@@ -144,6 +144,9 @@ pub struct Options {
     /// A `cognate.diff/1` report of this app's generated crate as the candidate: the report
     /// says, per route, whether a recorded request ran it and passed (`diff_coverage`).
     pub diff: Option<PathBuf>,
+    /// The `web` routes keep PHP's session through the bridge, though nothing the generated app
+    /// answers needs it: some of the app's pages stay in PHP, and a visitor has one login.
+    pub php_session: bool,
 }
 
 /// What `generate` produces: the files and the report. Nothing is written yet.
@@ -373,7 +376,7 @@ fn analyze_with_models(
     // own methods, the translated services), after the handlers.
     // MySQL handlers use the checked model and query subset.
     let tokens = body::login::tokens(&facts, &m.models, &db);
-    let analyze_once = |php_session: bool, failing: &BTreeMap<String, report::Gap>| {
+    let analyze_once = |session: routes::PhpSession, failing: &BTreeMap<String, report::Gap>| {
         routes::analyze_with_tables(
             &facts,
             &m.structs,
@@ -386,7 +389,7 @@ fn analyze_with_models(
             &m.query_only,
             Some(driver),
             rules == ModelRules::Rust && driver == ir::Driver::Sqlite,
-            php_session,
+            session,
             &tokens,
             failing,
             &|app, fields, relations| {
@@ -397,10 +400,10 @@ fn analyze_with_models(
     // Code that sends a job whose body isn't generated is refused before it writes, so it is
     // analyzed again with the jobs found so far. That may stop a job that sends one: until no
     // other job is found, which is at most once for each.
-    let analyze_routes = |php_session: bool| {
+    let analyze_routes = |session: routes::PhpSession| {
         let mut failing = BTreeMap::new();
         loop {
-            let r = analyze_once(php_session, &failing);
+            let r = analyze_once(session, &failing);
             let known = failing.len();
             for (job, gap) in &r.failing_jobs {
                 failing.entry(job.clone()).or_insert_with(|| gap.clone());
@@ -410,16 +413,22 @@ fn analyze_with_models(
             }
         }
     };
-    let mut r = analyze_routes(false);
+    let mut r = analyze_routes(routes::PhpSession::Own);
+    let authenticates_sessions = facts
+        .http_middleware
+        .as_ref()
+        .is_some_and(http_middleware::HttpMiddleware::web_authenticates_sessions);
+    let first_wiring = r.wiring(&facts);
     // Whether the web routes keep PHP's session is known once the bodies are translated; then a
     // redirect that needs the session, the framework's own login (`body_login.rs`), a route that
     // asks who is logged in and a view that reads what the session keeps are gaps.
     if (r.redirect_session
         || r.own_login
         || r.views_read_session
+        || authenticates_sessions
         || r.routes.web.iter().any(routes::asks_login))
         && !r.routes.web.is_empty()
-        && r.wiring(&facts).shares_session()
+        && (options.php_session || first_wiring.shares_session())
     {
         // Why the app needs PHP is what the first pass found: with PHP's session a page that reads
         // the logged-in user is a gap of its own, which would hide it.
@@ -429,7 +438,12 @@ fn analyze_with_models(
             .filter(|u| u.status == Status::Forwarded)
             .map(|u| (u.id, u.bridged))
             .collect();
-        r = analyze_routes(true);
+        let tenants = first_wiring.tenant || first_wiring.queue_tenant || first_wiring.end_tenant;
+        r = analyze_routes(if tenants {
+            routes::PhpSession::PhpWithTenants
+        } else {
+            routes::PhpSession::Php
+        });
         for u in &mut r.units {
             if u.status == Status::Forwarded
                 && let Some(bridged) = first.get(&u.id)
@@ -521,7 +535,12 @@ fn analyze_with_models(
             ));
         }
     }
-    let bridge = r.wiring(&facts);
+    let mut bridge = r.wiring(&facts);
+    bridge.php_session = options.php_session && !r.routes.web.is_empty();
+    if r.routes.web.is_empty() || !bridge.shares_session() {
+        // The app's own session keeps what its redirects flash.
+        bridge.session_flash.clear();
+    }
     units.extend(r.units);
     let disks = r.disks;
     // `adapter_call`: each wired package call is `bridged` on its handler's unit.
@@ -813,6 +832,7 @@ fn analyze_with_models(
         csrf: csrf_settings,
         http: facts.http_settings.clone(),
         flash_readers: r.flash_readers.clone(),
+        session_writers: r.session_writers.clone(),
         tokens: r.own_tokens.then(|| tokens.ok()).flatten(),
         validates_first: r.validates_first.clone(),
     };

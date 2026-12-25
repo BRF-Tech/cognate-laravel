@@ -90,6 +90,7 @@ fn generate(fixture: &Fixture, edits: &[Edit], route: Option<&Value>) -> [Genera
         package: Some("hooks-fixture".to_owned()),
         cognate: Default::default(),
         decisions: None,
+        php_session: false,
         diff: None,
     };
     let rust = cognate_gen::generate(&options).unwrap();

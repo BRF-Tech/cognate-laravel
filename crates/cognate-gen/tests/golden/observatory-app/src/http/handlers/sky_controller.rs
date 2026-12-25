@@ -69,11 +69,13 @@ pub async fn mirror() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD notes/{text}`.
 ///
-/// cognate: body not translated (not translated yet: ->with() on a redirect with the PHP app's session).
-/// - ->with() on a redirect with the PHP app's session at app/Http/Controllers/SkyController.php:72: the web routes keep PHP's session through the bridge
-/// Until it is, the handler answers `501 Not Implemented`.
-pub async fn flash() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\SkyController@flash isn't translated (see cognate/report.json)"))
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn flash(Params(text): Params<String>, request: laravel::http::Request) -> laravel::Result<Response> {
+    Ok({
+    let cognate_to = laravel::url::to("/");
+    crate::http::flash::with(&request, "status", &serde_json::json!(crate::php::json_leaf(&(text.clone()))?))?;
+    crate::php::redirect_response(cognate_to, 302)?
+})
 }
 
 /// PHP: `App\Http\Controllers\SkyController@store` (app/Http/Controllers/SkyController.php:22).

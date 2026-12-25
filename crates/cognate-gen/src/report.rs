@@ -535,6 +535,12 @@ impl NeedsPhp {
                 why: "users of this session guard log in to PHP".to_owned(),
             });
         }
+        if bridge.php_session {
+            parts.push(NeedsPhp {
+                part: "session".to_owned(),
+                why: "the web routes were asked to keep PHP's session".to_owned(),
+            });
+        }
         if bridge.tenant || bridge.end_tenant {
             parts.push(NeedsPhp {
                 part: "tenancy".to_owned(),

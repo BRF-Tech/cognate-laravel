@@ -44,14 +44,14 @@
 //! flash and ages it as it does on its own. Without the connector, or for a body it doesn't hold,
 //! the `500` above stays.
 //!
-//! A form PHP refuses (`Handler::invalid`) goes back to the page before it with its messages and
-//! its input in PHP's session, which this app can't write. When this app served that page to the
-//! browser ([`Served`]), laravel-rust's own session carries them to it. Any other page may be PHP's,
-//! which would show the form without a word (a route this app has may still be PHP's, where the
-//! connector's placement says so): behind the connector the same request goes to PHP
-//! ([`reroute`]), which redirects with its own session, as long as nothing has been written yet
-//! ([`VALIDATES_FIRST`]) and the connector holds the body. Everything else answers `501`
-//! ([`invalid_form`]).
+//! A request that may write the session holds it ([`writes_session`]): the touch saves nothing, and
+//! what the handler wrote and flashed goes to PHP's session with the one save after the action
+//! ([`Closing`], [`flashed`]), a refused form's messages and input (`Handler::invalid`) too.
+//!
+//! A refused form without a `Referer` goes back to the page PHP's session names, which this app
+//! doesn't know: behind the connector the same request goes to PHP ([`reroute`]), as long as
+//! nothing has been written yet ([`VALIDATES_FIRST`]) and the connector holds the body. Everything
+//! else answers `501` ([`invalid_form`]).
 
 #![allow(dead_code)]
 
@@ -70,6 +70,163 @@ struct PhpSession {
     token: Option<String>,
     /// The CSRF middleware adds `XSRF-TOKEN` (`shouldAddXsrfTokenCookie()`).
     xsrf: bool,
+}
+
+/// What the touch said about the session's user, when it asked ([`ASKED_GUARD`]).
+#[derive(Debug, Clone)]
+struct TouchedUser(Option<cognate::SessionUser>);
+
+/// What the request leaves for the end of it, where [`php_session`] closes PHP's session: the
+/// session writes of a handler, in PHP's order, and what PHP did when it ended the session.
+#[derive(Debug, Clone, Default)]
+pub struct Closing(std::sync::Arc<std::sync::Mutex<Left>>);
+
+#[derive(Debug, Default)]
+struct Left {
+    /// The touch saved nothing: `session_close` does.
+    held: bool,
+    ops: Vec<serde_json::Value>,
+    /// PHP ended the session, and saved it, and deletes this remember-me cookie.
+    ended: bool,
+    forget: Option<String>,
+}
+
+impl Closing {
+    fn left(&self) -> std::sync::MutexGuard<'_, Left> {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Takes a handler's session writes, when the request holds PHP's session; gives them back
+    /// otherwise.
+    pub fn take(&self, ops: Vec<serde_json::Value>) -> Option<Vec<serde_json::Value>> {
+        let mut left = self.left();
+        if !left.held {
+            return Some(ops);
+        }
+        left.ops.extend(ops);
+        None
+    }
+
+    fn end(&self, forget: Option<String>) {
+        let mut left = self.left();
+        left.ended = true;
+        left.forget = forget;
+    }
+}
+
+/// Whether the request saves PHP's session at its end: a refused form's input and messages go there
+/// then, the query's keys and a named error bag too.
+pub fn holds(request: &Request) -> bool {
+    request.extension::<Closing>().is_some_and(|closing| closing.left().held)
+}
+
+/// Answers the error in place of the response. Not a return: what the request wrote is still to be
+/// saved, and what PHP flashed for it is used up, as after any error page.
+fn fail(response: &mut Response, error: laravel::Error) {
+    let due = response.extensions_mut().remove::<XsrfDue>();
+    *response = laravel::http::IntoResponse::into_response(error);
+    if let Some(due) = due {
+        response.extensions_mut().insert(due);
+    }
+}
+
+/// `Arr::except()`: a key written with the dots comes before the path.
+fn leave_out(input: &mut serde_json::Map<String, serde_json::Value>, name: &str) {
+    if input.contains_key(name) {
+        input.retain(|key, _| key != name);
+    } else if let Some((first, rest)) = name.split_once('.')
+        && let Some(value) = input.get_mut(first)
+    {
+        forget(value, rest);
+    }
+}
+
+/// What is at the path, taken out. A list without one of its items but the last is a map of the
+/// indexes that are left, as in PHP.
+fn forget(value: &mut serde_json::Value, path: &str) {
+    let (first, rest) = path.split_once('.').map_or((path, None), |(first, rest)| (first, Some(rest)));
+    match value {
+        serde_json::Value::Object(fields) => match rest {
+            None => fields.retain(|key, _| key != first),
+            Some(rest) => {
+                if let Some(value) = fields.get_mut(first) {
+                    forget(value, rest);
+                }
+            }
+        },
+        serde_json::Value::Array(list) => {
+            let Some(at) = first.parse::<usize>().ok().filter(|at| at.to_string() == first && *at < list.len()) else {
+                return;
+            };
+            if let Some(rest) = rest {
+                forget(&mut list[at], rest);
+            } else if at + 1 == list.len() {
+                list.pop();
+            } else {
+                let left = std::mem::take(list).into_iter().enumerate().filter(|(i, _)| *i != at);
+                *value = serde_json::Value::Object(left.map(|(i, item)| (i.to_string(), item)).collect());
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The request may write PHP's session: any but one that reads, and a page whose handler does
+/// ([`SESSION_WRITERS`]).
+fn writes_session(request: &Request) -> bool {
+    !matches!(*request.method(), Method::GET | Method::HEAD | Method::OPTIONS)
+        || request.current_route().is_some_and(|route| {
+            is_flash_reader(
+                SESSION_WRITERS,
+                request.method().as_str(),
+                route.uri(),
+                route.domain(),
+            )
+        })
+}
+
+/// The flash keys the request's page reads ([`FLASH_KEYS`]); none where the generator couldn't
+/// tell them.
+fn flash_keys(request: &Request) -> &'static [&'static str] {
+    let Some(route) = request.current_route() else {
+        return &[];
+    };
+    FLASH_KEYS
+        .iter()
+        .find(|(methods, uri, domain, _)| {
+            *uri == route.uri()
+                && *domain == route.domain()
+                && methods.contains(&request.method().as_str())
+        })
+        .map_or(&[], |(.., keys)| keys)
+}
+
+/// What the handler flashed to this app's session, as writes of PHP's; none of it stays here.
+fn flashed(session: &laravel::session::Session) -> Vec<serde_json::Value> {
+    let keys: Vec<String> = session.get("_flash.new").unwrap_or_default();
+    let mut ops = Vec::new();
+    let mut values = serde_json::Map::new();
+    for key in keys {
+        let Some(value) = session.get::<serde_json::Value>(&key) else {
+            continue;
+        };
+        session.forget(&key);
+        match (key.as_str(), value) {
+            ("_old_input", value) => ops.push(serde_json::json!({ "op": "input", "values": value })),
+            ("errors", serde_json::Value::Object(bags)) => {
+                for (bag, fields) in bags {
+                    ops.push(serde_json::json!({ "op": "errors", "bag": bag, "values": fields }));
+                }
+            }
+            (_, value) => {
+                values.insert(key, value);
+            }
+        }
+    }
+    if !values.is_empty() {
+        ops.push(serde_json::json!({ "op": "flash", "values": values }));
+    }
+    ops
 }
 
 /// A response that passed the CSRF check: `php_session` adds `XSRF-TOKEN` to it.
@@ -110,8 +267,22 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let nonce = connector_nonce(&request);
     let peek = peeks(nonce.as_deref(), replayable(&request), reader);
     let visitor = cognate::SessionVisitor::from_request(&request);
+    let cookies = cookie_header(&request);
+    let previous = previous_url(&request);
+    let closing = Closing::default();
+    let held = writes_session(&request);
+    closing.left().held = held;
+    request.extensions_mut().insert(closing.clone());
+    let ask = cognate::SessionAsk {
+        guard: ASKED_GUARD,
+        hold: held,
+        flash: flash_keys(&request),
+        writes: if held { SESSION_KEYS } else { &[] },
+        flashes: if held { FLASHED_KEYS } else { &[] },
+        ..Default::default()
+    };
     let touched = bridge
-        .session_touch_from(&cookie_header(&request), previous_url(&request), peek, Some(visitor.clone()))
+        .session_touch_user(&cookies, previous.clone(), peek, visitor.clone(), ask)
         .await?;
     match after_touch(&touched, peek, reader) {
         Flash::Shown => {}
@@ -132,6 +303,9 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
             return Err(crate::errors::Exception::http(500, "Server Error"));
         }
     }
+    request
+        .extensions_mut()
+        .insert(TouchedUser(touched.user.clone()));
     let Some(settings) = touched.config.clone() else {
         // No session driver: PHP's StartSession does nothing and sends no cookie
         // (StartSession.php:52-54).
@@ -146,6 +320,9 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     name_session(&mut request, &settings.cookie, &id)?;
     let local = request.extension::<laravel::session::Session>().cloned().map(|session| {
         session.put("_token", &token);
+        for (key, value) in touched.flash.iter().flatten() {
+            session.now(key, value);
+        }
         (session.id(), session)
     });
     // Symfony's `Response::prepare` turns a cookie's `secure` on for an HTTPS request when the
@@ -156,6 +333,8 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         xsrf: touched.xsrf,
     });
     let form = Form::of(&mut request, nonce);
+    // Without a `Referer` PHP goes back to the page its own session names, which isn't told here.
+    let back = request.headers().get("referer").is_some_and(|v| !v.is_empty() && v.as_bytes() != b"0");
     // Remember form origins when validation may redirect here. Reading PHP's
     // flash alone needs no local history.
     let page = KEEP_FORM_HISTORY.then(|| Served::of(&request)).flatten();
@@ -163,10 +342,17 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     if let Some(page) = page.filter(|_| response.status().is_success()) {
         page.remember();
     }
-    crate::php::check_json_gap()?;
-    // Only a refused form leaves a flash here: a translated redirect that flashes needs PHP's
-    // session, and answers `501` before this.
-    if response.status().is_redirection() && form.first.any() {
+    // A refused form of a request that can't save what it leaves, or that doesn't say where to go
+    // back to. Nothing is saved when PHP answers instead, so it still finds its flash; an error of
+    // this app's own is an answer like any other, and the session is saved after it.
+    let mut messages = response.extensions_mut().remove::<RefusedForm>();
+    if let Err(error) = crate::php::check_json_gap() {
+        messages = None;
+        fail(&mut response, error);
+    }
+    let refused = form.first.any() || messages.is_some();
+    let first = form.first.clone();
+    if !(held && back) && response.status().is_redirection() && refused {
         match form.refused() {
             InvalidForm::Own => {}
             InvalidForm::Reroute(nonce) => {
@@ -174,12 +360,54 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
                 return reroute(&app_key, &nonce);
             }
             InvalidForm::NotHere => {
-                return Err(crate::php::not_translated(
+                messages = None;
+                fail(&mut response, crate::php::not_translated(
                     "a refused form whose messages and input belong in PHP's session",
                 ));
             }
         }
     }
+    let mut ops = std::mem::take(&mut closing.left().ops);
+    if let Some((_, session)) = &local {
+        if held {
+            if let Some(RefusedForm(messages)) = messages {
+                if let Some((input, bag)) = first.old_input() {
+                    ops.push(serde_json::json!({ "op": "input", "values": input, "refused": DONT_FLASH }));
+                    ops.push(serde_json::json!({ "op": "errors", "bag": bag, "values": messages }));
+                } else {
+                    fail(&mut response, crate::php::not_translated(
+                        "a refused form whose input wasn't validated before (src/php_session.rs)",
+                    ));
+                }
+            }
+            ops.extend(flashed(session));
+        } else if !refused && session.get::<Vec<String>>("_flash.new").is_some_and(|keys| !keys.is_empty()) {
+            fail(&mut response, crate::php::not_translated(
+                "a page that flashes to PHP's session without holding it (src/php_session.rs SESSION_WRITERS)",
+            ));
+        }
+        for key in touched.flash.iter().flat_map(|flash| flash.keys()) {
+            session.forget(key);
+        }
+        if held || touched.flash.is_some() {
+            session.forget("_flash");
+        }
+    }
+    // StartSession::saveSession(), after the action and its error page: the one save of a
+    // request that held the session.
+    let (ended, forget) = {
+        let mut left = closing.left();
+        (left.ended, left.forget.take())
+    };
+    let (id, token) = if held && !ended {
+        let named = format!("{}={id}", settings.cookie);
+        let saved = bridge
+            .session_close(&named, ops, previous, visitor.clone(), touched.flash_seen.clone())
+            .await?;
+        (saved.id.unwrap_or(id), saved.token.unwrap_or(token))
+    } else {
+        (id, token)
+    };
     // A session write that gave the session another ID (`regenerate()`, `migrate()`) sent its
     // cookie with the handler's response: the new ID's token comes from PHP, and this cookie
     // takes its place.
@@ -197,6 +425,11 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     };
     let now = crate::clock::now().as_second();
     let lifetime = settings.lifetime.saturating_mul(60);
+    if let Some(name) = forget {
+        // CookieJar::forget(): five years ago, never readable by a script.
+        let gone = now.saturating_sub(2_628_000 * 60).max(1);
+        append(&mut response, &set_cookie(&name, "", gone, &settings, https, true))?;
+    }
     // PHP's order: the CSRF middleware adds XSRF-TOKEN as the response passes it, then
     // StartSession adds the session cookie (StartSession.php:124).
     if response.extensions_mut().remove::<XsrfDue>().is_some() {
@@ -743,7 +976,7 @@ fn after_touch(touched: &cognate::SessionTouched, peek: bool, reader: bool) -> F
         // A pending flash without a peek can't be: fail closed rather than render.
         return if peek { Flash::Reroute } else { Flash::Fail };
     }
-    if touched.flash_consumed && reader {
+    if touched.flash_consumed && reader && touched.flash.is_none() {
         return Flash::Fail;
     }
     Flash::Shown
@@ -752,12 +985,17 @@ fn after_touch(touched: &cognate::SessionTouched, peek: bool, reader: bool) -> F
 /// Whether the request's first validation refused it, as `src/http/rules.rs` runs it: a refusal
 /// after one that passed isn't, since the app may have written something in between.
 #[derive(Debug, Clone, Default)]
-pub struct FirstRefusal(std::sync::Arc<std::sync::atomic::AtomicU8>);
+pub struct FirstRefusal(
+    std::sync::Arc<std::sync::atomic::AtomicU8>,
+    std::sync::Arc<std::sync::Mutex<Option<serde_json::Map<String, serde_json::Value>>>>,
+);
 
 impl FirstRefusal {
-    pub fn validated(request: &Request, refused: bool) {
+    /// `input`: `$request->input()`, which a refused form leaves for `old()`.
+    pub fn validated(request: &Request, refused: bool, input: &serde_json::Map<String, serde_json::Value>) {
         use std::sync::atomic::Ordering::Relaxed;
         if let Some(first) = request.extension::<FirstRefusal>() {
+            *first.1.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(input.clone());
             let _ = first.0.compare_exchange(0, if refused { 1 } else { 2 }, Relaxed, Relaxed);
             if refused {
                 let _ = first.0.compare_exchange(2, 3, Relaxed, Relaxed);
@@ -773,6 +1011,39 @@ impl FirstRefusal {
     fn any(&self) -> bool {
         matches!(self.0.load(std::sync::atomic::Ordering::Relaxed), 1 | 3)
     }
+
+    /// The input of the last validation, without what the app never flashes ([`DONT_FLASH`]), and
+    /// the error bag it names; `None` when nothing was validated.
+    fn old_input(&self) -> Option<(serde_json::Map<String, serde_json::Value>, String)> {
+        let mut input = self.1.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take()?;
+        let bag = input.get("_error_bag").and_then(|bag| bag.as_str()).unwrap_or("default").to_owned();
+        for name in DONT_FLASH {
+            leave_out(&mut input, name);
+        }
+        Some((input, bag))
+    }
+}
+
+/// The messages of a refused form (`Handler::invalid`), on the redirect back. Laravel Rust keeps
+/// them on the response, and its StartSession, which runs around [`php_session`], would write them
+/// to this app's own session.
+#[derive(Debug, Clone)]
+struct RefusedForm(serde_json::Value);
+
+/// Marks the redirect of a refused form with its messages; registered in `src/app.rs`.
+pub fn refused_form(mut response: Response, error: &laravel::Error, request: &Request) -> Response {
+    if response.status().is_redirection()
+        && let Some(invalid) = error.downcast_ref::<laravel::validation::InvalidInput>()
+    {
+        let messages = serde_json::to_value(invalid.errors()).unwrap_or_default();
+        if holds(request) {
+            // The redirect was made for this error just now: its flash is all it carries, in a type
+            // Laravel Rust doesn't export.
+            response.extensions_mut().clear();
+        }
+        response.extensions_mut().insert(RefusedForm(messages));
+    }
+    response
 }
 
 /// What `php_session` knows of a request before it runs, for a validation that refuses it.
@@ -1301,6 +1572,25 @@ mod php_session_tests {
     }
 
     #[test]
+    fn the_input_is_left_out_as_arr_except_leaves_it_out() {
+        for (name, input, want) in [
+            ("pin", serde_json::json!({"pin": 1, "x": 2}), serde_json::json!({"x": 2})),
+            ("a.b", serde_json::json!({"a.b": 1, "a": {"b": 2}}), serde_json::json!({"a": {"b": 2}})),
+            ("a.b", serde_json::json!({"a": {"b": 2, "c": 3}}), serde_json::json!({"a": {"c": 3}})),
+            ("a.0", serde_json::json!({"a": [1, 2]}), serde_json::json!({"a": {"1": 2}})),
+            ("a.1", serde_json::json!({"a": [1, 2]}), serde_json::json!({"a": [1]})),
+            ("a.1.b", serde_json::json!({"a": [1, {"b": 2}]}), serde_json::json!({"a": [1, []]})),
+            ("a.b", serde_json::json!({"a": "text"}), serde_json::json!({"a": "text"})),
+        ] {
+            let serde_json::Value::Object(mut left) = input else { panic!("{name}") };
+            leave_out(&mut left, name);
+            // An empty map is PHP's empty array.
+            let text = serde_json::Value::Object(left).to_string().replace("{}", "[]");
+            assert_eq!(text, want.to_string(), "{name}");
+        }
+    }
+
+    #[test]
     fn a_flash_reader_is_its_method_uri_and_domain() {
         let table: &[(&[&str], &str, Option<&str>)] = &[
             (&["GET", "HEAD"], "/", None),
@@ -1505,6 +1795,9 @@ pub const CSRF: PhpCsrf = PhpCsrf {
     unread: None,
 };
 
+/// No route reads who is logged in: the touch doesn't ask.
+const ASKED_GUARD: Option<&str> = None;
+
 /// The PHP names of the `web` group's GET routes, by Laravel Rust URI and domain: the previous
 /// route `storeCurrentUrl` keeps (StartSession.php:205-211).
 const ROUTE_NAMES: &[(&str, Option<&str>, &str)] = &[];
@@ -1517,8 +1810,27 @@ const FLASH_READERS: &[(&[&str], &str, Option<&str>)] = &[
     (&["GET", "HEAD"], "/desk/pin", None),
 ];
 
+/// The flash keys those of them read whose every read is known: the touch asks PHP for them, and
+/// the page shows them.
+const FLASH_KEYS: &[(&[&str], &str, Option<&str>, &[&str])] = &[];
+
+/// The `web` pages that may write PHP's session: the touch holds it, and it is saved once after
+/// the action. So does every request with another method than `GET`, `HEAD` and `OPTIONS`.
+const SESSION_WRITERS: &[(&[&str], &str, Option<&str>)] = &[
+    (&["GET", "HEAD"], "/desk/cover/{agent}", None),
+    (&["GET", "HEAD"], "/desk/hand-back", None),
+];
+
 /// The `web` routes that validate the request before anything else: when that refuses it,
 /// nothing has been written yet, and PHP can answer it instead.
 const VALIDATES_FIRST: &[(&[&str], &str, Option<&str>)] = &[];
 
 const KEEP_FORM_HISTORY: bool = false;
+
+/// The input a refused form never keeps, Laravel's own and the app's (`dontFlash()`).
+const DONT_FLASH: &[&str] = &["current_password", "password", "password_confirmation"];
+
+/// The keys this app may write in PHP's session, put and flashed. A touch that holds the session
+/// names them: PHP refuses one its configuration doesn't list before the action, not after it.
+const SESSION_KEYS: &[&str] = &["covering_for", "desk.shift", "desk_0574e233acd2ffc8a1963d6efb7ef16110bae4b5"];
+const FLASHED_KEYS: &[&str] = &[];

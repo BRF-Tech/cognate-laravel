@@ -1,0 +1,74 @@
+name: session
+
+# The user of PHP's session, end to end (php/tests/session/run.sh): php/tests/fixtures/lodge-app as PHP
+# serves it, and the golden programs of both targets, which share its session through the bridge. Every
+# state of a login is asked of all three: the answers, the cookies, the session left behind and the calls
+# to PHP. See docs/bridge.md, "session/touch".
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/cognate/**'
+      - 'crates/cognate-gen/**'
+      - 'crates/cognate-go-gen/**'
+      - 'go/**'
+      - 'php/src/Bridge/**'
+      - 'php/tests/session/**'
+      - 'php/tests/fixtures/lodge-app/**'
+      - 'composer.json'
+      - '.github/workflows/session.yml'
+  pull_request:
+    paths:
+      - 'crates/cognate/**'
+      - 'crates/cognate-gen/**'
+      - 'crates/cognate-go-gen/**'
+      - 'go/**'
+      - 'php/src/Bridge/**'
+      - 'php/tests/session/**'
+      - 'php/tests/fixtures/lodge-app/**'
+      - 'composer.json'
+      - '.github/workflows/session.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  session:
+    name: the user of PHP's session (Laravel 13, PHP 8.4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          tools: composer
+          coverage: none
+          extensions: pdo_sqlite, sqlite3, fileinfo, curl
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
+        with:
+          toolchain: stable
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: |
+            crates/cognate-go-gen/tests/golden/lodge-app/go.sum
+            go/go.sum
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target-golden
+          key: session-${{ runner.os }}-${{ hashFiles('crates/cognate-gen/tests/golden/lodge-app/Cargo.lock') }}
+          restore-keys: session-${{ runner.os }}-
+      - run: composer validate --strict --no-check-publish --working-dir=php/tests/fixtures/lodge-app
+      - name: Lint
+        run: find php/tests/session php/tests/fixtures/lodge-app -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Every state of a login, asked of PHP and of both programs
+        env:
+          RUSTFLAGS: -D warnings
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
+          GOFLAGS: -mod=readonly
+        run: bash php/tests/session/run.sh

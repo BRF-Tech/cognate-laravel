@@ -957,6 +957,23 @@ of `{"op": "put", "key", "value"}`, `{"op": "forget", "keys": [..]}`,
 `{"op": "regenerate", "destroy": bool}` and `{"op": "migrate", "destroy": bool}`, applied in
 order and saved once. The answer is `{"cookie": null | {"name", "header"}}`.
 
+What a redirect leaves for the next page has ops of its own: `{"op": "flash", "values": {..}}`
+(`->with()`; each key listed, exactly, in `cognate-bridge.session.flash`), `{"op": "input",
+"values": {..}}` (`->withInput()`) and `{"op": "errors", "bag", "values": {field: [text, ..]}}`
+(`->withErrors()`), each at most `cognate-bridge.session.max_flash` bytes (1 MiB). PHP stores the input
+as it gets it, but for one with `"refused": [name, ...]`, a refused form's: the caller left those names
+out, and PHP leaves out the others the app's exception handler never flashes (`$dontFlash`).
+
+`"close": true` makes the write the one save at the end of a request whose touch held the session
+(below): `ops` may then be empty, `previous` is kept as the touch keeps it, and the answer also has the
+session's `id` and `token`. `flash_seen` is what the touch answered under that name: only that ages, and
+what another request flashed in between stays for its page, unless both have the same name. The action
+has run by then, so the size limits here don't apply (the body's is `cognate-bridge.forward.max_body`), and
+the keys were checked at the touch (`writes`, `flashes`). What can still fail is the call itself: when PHP
+can't be reached between the touch and the close, the answer is `502`, what the action wrote in the
+database stays, and the session keeps what it had. The generated app doesn't repeat the call: PHP may have
+saved it.
+
 - **The allow list.** Every key a `put` or `forget` names must be listed, exactly, in
   `cognate-bridge.session.keys`. One that isn't refuses the whole write with
   `403 session_key_not_allowed` before anything is written, and the refusal is logged. There is
@@ -966,7 +983,7 @@ order and saved once. The answer is `{"cookie": null | {"name", "header"}}`.
   to `cognate/review.json` for the code owner.
 - **Values.** Null, booleans, numbers, text, and lists and maps of those (what
   `json_decode(.., true)` gives), at most `cognate-bridge.session.max_value` bytes (16 KiB) each as
-  JSON (`413 session_value_too_large`), 100 ops per call. No object and no serialized PHP. The
+  JSON (`413 session_value_too_large`), but in a close. No object and no serialized PHP. The
   body is decoded only after the signature passed.
 - **Which session.** The one the browser's PHP session cookie names (decrypted with the app's own
   `EncryptCookies` when it arrives encrypted, as `auth/user` does), never an ID from the body.
@@ -1026,9 +1043,11 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
 ```
 
 `POST /_cognate-bridge/session/touch`, body `{"cookies": {name: value}, "previous": null | {"url",
-"route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}}`. The answer is `{"id", "token", "started", "config": null |
+"route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}, "user"?: guard,
+"end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...],
+"flashes"?: [key, ...]}`. The answer is `{"id", "token", "started", "config": null |
 {"cookie", "lifetime", "expire_on_close", "path", "domain", "secure", "http_only", "same_site",
-"partitioned"}, "xsrf", "flash_consumed", "flash_pending"}`, and nothing else of the session.
+"partitioned"}, "xsrf", "flash_consumed", "flash_pending", "user"?, "flash"?, "flash_seen"?}`, and nothing else of the session.
 
 - **Which session.** The one the browser's PHP session cookie names (decrypted with the app's own
   `EncryptCookies` when it arrives encrypted), never an ID from the body; without a valid one, a
@@ -1047,12 +1066,39 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   (excluded paths, `originOnly`, `allowSameSite`) stays in PHP: the generator reads it from the
   app's code. No session attribute leaves PHP (a test asserts the exact key set, and that a
   stored value, the login key and `_previous` aren't in the answer).
+- **Who is logged in** (`"user": "web"`, the name of a session guard; `client` is then required).
+  The answer's `user` is `{"id", "ask", "password": {"hash", "mac"} | null, "ended"?}`: the key the
+  session holds for that guard, without the user's row, which the generated app reads itself. One
+  call to PHP then answers for the session and its user. `"ask": true` says that the session alone
+  doesn't decide (a remember-me cookie, a guard or provider that isn't Laravel's own, a peek), and
+  the app asks `auth/user`, as it does for a row it can't find. It is a guest only when `id` is
+  `null` and `ask` is `false`; a user PHP names whose row the app hasn't got is a `500`.
+  `password` is there when the `web` group runs `AuthenticateSession`: what the session keeps of the
+  user's password hash (`mac`: as an HMAC under `APP_KEY`). When it isn't the row's, the app sends
+  the touch again with `"end": true`: PHP compares the two itself, ends the session as
+  `AuthenticateSession` does, and says `"ended": true`; the page then answers PHP's
+  `AuthenticationException`. PHP keeps `intended`, the page the visitor asked for, in the session it
+  ended, and `forget` names the remember-me cookie to delete. The body names a guard, never a user. An older bridge package leaves
+  `user` out: an app whose `web` group runs `AuthenticateSession` then answers `502`, any other
+  asks `auth/user`.
 - **The flash.** `flash_consumed` says the session held a flash for this request (`_flash.old`
   wasn't empty). The save ages it as PHP's own save does (`Store::save`, Laravel 13.45
   `Session/Store.php:181-185`): this request consumed it, as the request that follows a redirect
-  with a flash does in PHP. Its values never leave PHP; a Rust page that may show them answers
-  `500` instead ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes),
+  with a flash does in PHP. With `"flash": [key, ..]` the answer has `flash`, the values of those keys
+  this request was flashed: `_old_input`, `errors` (the messages by bag and field) and the keys of
+  `cognate-bridge.session.flash`; any other key is `403 session_key_not_allowed`. An object, or a value the
+  session keeps under such a key without a flash, isn't told: the answer then has no `flash`, and
+  `flash_consumed` is true. A page that may show a flash it wasn't told answers `500` instead ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes),
   fail closed).
+- **A held session** (`"hold": true`), for a request that may write it. Laravel saves the session once,
+  after the action and its error page (`StartSession::handleStatefulRequest`), so the touch opens the
+  session and answers, and saves nothing; `session/write` with `close` saves it. A new session is the
+  exception: it is saved at once, since its token exists nowhere else. When the request fails between
+  the two calls, the session stays as it was. When another request ended the session meanwhile, the
+  close starts an empty one, where PHP would bring the old one back. `writes` and `flashes` are the keys
+  the request may put or forget, and flash; one the PHP app doesn't list is `403
+  session_key_not_allowed` here, before the action. `flash_seen` in the answer is the names of what was
+  flashed for this request; the close sends it back.
 - **A peek** (`"peek_flash": true`; anything but a boolean is `400`). Behind the connector
   ([connector.md](connector.md)), for a request it holds whole on a route that may show the
   flash, the generated app (Rust or Go) only peeks: when the session holds a flash for this
@@ -1163,11 +1209,11 @@ bridge's defenses, each covered by a test in
     waits for the request that would send them (re-entry)
     ([Callbacks](#signed-php--rust-callbacks)).
 15. **Session writes** (`session/write`) take only the keys `cognate-bridge.session.keys` lists,
-    one by one, and plain values, and write the session the browser's cookie names, never one
+    one by one, and plain values (a flash the keys of `cognate-bridge.session.flash`), and write the session the browser's cookie names, never one
     the body picks ([Writing the PHP session](#writing-the-php-session-session_write)).
 16. **A session touch** (`session/touch`) answers only the ID and CSRF token of the session the
-    browser's cookie names (or a new one), and the session cookie's settings: never the session's
-    data, never a session the body names
+    browser's cookie names (or a new one), the session cookie's settings, and, when asked, the key of
+    its user and the flash under the listed keys: never the session's other data, never a session the body names
     ([PHP's session on the web routes](#phps-session-on-the-web-routes-sessiontouch)).
 17. **A replay's act-as** in `auth/user` is answered only in a differential-test replay copy,
     with its own token ([`PhpUser`](#the-logged-in-php-user-phpuser)).
@@ -1196,8 +1242,8 @@ All endpoints are under `/{prefix}` (default `/_cognate-bridge`). Requests and r
 | `GET schema` | none | the schema document |
 | `POST call` | `{"service": "media", "method": "add", "args": {...}}` | the method's result |
 | `POST auth/user` | `{"cookies": {name: value}, "guard"?: "web", "replay"?: {act_as, token}}` | `{"user": {type, id, attributes, via} \| null}` |
-| `POST session/write` | `{"cookies": {name: value}, "ops": [{op, key?, value?, keys?, destroy?}, ...], "client"?: {ip, user_agent}}` | `{"cookie": {name, header} \| null}` |
-| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed", "flash_pending"}` |
+| `POST session/write` | `{"cookies": {name: value}, "ops": [{op, key?, value?, keys?, destroy?, values?, bag?}, ...], "client"?: {ip, user_agent}, "close"?: bool, "previous"?: null \| {"url", "route"}}` | `{"cookie": {name, header} \| null, "id"?, "token"?}` |
+| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}, "user"?: guard, "end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...], "flashes"?: [key, ...]}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed", "flash_pending", "user"?: {id, ask, password, ended?, forget?}, "flash"?: {key: value}, "flash_seen"?: [key, ...]}` |
 | `POST context/resolve` | `{"context": "tenant", "by": "domain", "value": "acme.example.com"}` | `{"context": {name, id, data} \| null}` |
 | `POST queue/dispatch` | a call, plus `"job": {queue?, delay?, tries?, timeout?, backoff?, callback?}`; `Idempotency-Key` required | `{"job", "connection", "queue", "expires_at"}` |
 | `POST batch` | `{"calls": [call, ...]}`, at most `cognate-bridge.max_batch` (100); no files, no Download results, no `Idempotency-Key` | `[{"status", "ok": true, "result"} \| {"status", "ok": false, "error"}, ...]`, in order; one call failing doesn't stop the others, nothing is rolled back |
@@ -1449,6 +1495,13 @@ Laravel 13 with PHP 8.4:
 - **Freshness**: the committed schema fixture, the example's generated clients and its generated
   adapters must match what the PHP app and the manifest produce (`cognate:schema`,
   `bridge generate --check`, `bridge adapters --check`).
+- **The user of PHP's session** ([`php/tests/session/run.sh`](../php/tests/session/run.sh), the
+  [`session` workflow](../.github/workflows/session.yml)): a small app as PHP serves it, and the
+  programs both generators write from it, which share its session. Every state of a login
+  (remembered, expired, the password changed elsewhere, the email not verified, the user deleted,
+  and so on) is asked of all three, with the sessions in the database and in files, with and
+  without `AuthenticateSession`: the same answer, cookies and session afterwards, no more calls
+  than the state needs, and `502` without PHP.
 - **End to end** ([`examples/medialibrary/e2e.sh`](../examples/medialibrary/e2e.sh)): the PHP app
   runs under `php artisan serve` on TCP, then under FrankenPHP on a Unix socket. Against each, the
   Rust app's tests log in to PHP, read the user through `PhpUser`, attach a file through

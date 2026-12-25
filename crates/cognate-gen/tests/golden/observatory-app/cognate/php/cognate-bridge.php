@@ -17,6 +17,8 @@ return [
     // for put and forget. PHP requires an exact match for each key.
     // The comments identify where the application uses each key.
     'session' => [
+        // What a redirect leaves for the next page (->with()), and what a page shows of it.
+        'flash' => ['status'],
         'keys' => [
             'observer', // app/Http/Controllers/SkyController.php:48, app/Http/Controllers/SkyController.php:40
         ],

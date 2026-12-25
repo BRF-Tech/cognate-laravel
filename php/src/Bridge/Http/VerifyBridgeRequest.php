@@ -85,6 +85,10 @@ final class VerifyBridgeRequest
     private function checkSize(Request $request, string $endpoint): string
     {
         $max = (int) $this->config->get('cognate-bridge.max_body', 1048576);
+        if ($endpoint === 'session/write') {
+            // A refused form's whole input, after the action: as large as a form PHP takes itself.
+            $max = max($max, (int) $this->config->get('cognate-bridge.forward.max_body', 64 * 1024 * 1024));
+        }
         $declared = $request->headers->get('Content-Length');
         if (BridgeController::isMultipart($request)) {
             if ($endpoint !== 'call') {

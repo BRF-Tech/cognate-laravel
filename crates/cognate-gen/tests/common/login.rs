@@ -266,7 +266,10 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
         json!([]),
     );
     for mut case in cases().into_iter().filter(|c| c.why.is_none()) {
-        case.why = Some(shares);
+        // Who is logged in comes from PHP's session; a login or logout here would be a second one.
+        if case.body.contains("Auth::attempt(") || case.body.contains("Auth::logout()") {
+            case.why = Some(shares);
+        }
         run(generate, app, &facts, &case, Some(&package));
     }
 }

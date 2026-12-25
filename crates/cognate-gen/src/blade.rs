@@ -1332,6 +1332,7 @@ impl Conv<'_> {
                 Some(Expr::Str(field)) => {
                     self.stack.push("error");
                     self.scoped.push("message".to_owned());
+                    self.reads_errors();
                     let field = jinja_str(&field);
                     format!(
                         "{{% if php_errors(\"has\", {field}) %}}{{% with message = php_errors(\"first\", {field}) %}}"
@@ -2123,6 +2124,7 @@ impl Conv<'_> {
                         Some(_) => String::new(),
                     };
                     if known {
+                        self.reads_errors();
                         return Some(format!("php_errors(\"{method}\"{field})"));
                     }
                 }
@@ -2574,6 +2576,14 @@ impl Conv<'_> {
             nullsafe: false,
         };
         Some(self.ask(key, call))
+    }
+
+    /// `$errors` or `@error`: what the previous request flashed.
+    fn reads_errors(&mut self) {
+        let line = self.line();
+        self.result
+            .flash
+            .push((line, crate::flash::ERRORS_READ.to_owned()));
     }
 
     fn session(&mut self, key: &str) -> String {

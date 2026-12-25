@@ -33,6 +33,8 @@ pub fn routes(route: &mut laravel::routing::Router) {
 /// or threw. The browser's cookies name the session (never an ID of the Rust app's choosing);
 /// the PHP side writes only the keys `cognate-bridge.session.keys` lists.
 pub struct SessionWrites {
+    /// Where a `web` request that holds PHP's session takes them.
+    closing: Option<crate::php_session::Closing>,
     cookies: String,
     visitor: Option<cognate::SessionVisitor>,
     ops: std::sync::Mutex<Vec<serde_json::Value>>,
@@ -48,6 +50,7 @@ impl SessionWrites {
             .collect::<Vec<_>>()
             .join("; ");
         Self {
+            closing: request.extension::<crate::php_session::Closing>().cloned(),
             cookies,
             visitor: Some(cognate::SessionVisitor::from_request(request)),
             ops: std::sync::Mutex::new(Vec::new()),
@@ -79,6 +82,14 @@ impl SessionWrites {
             return outcome;
         }
         crate::php::check_json_gap()?;
+        let ops = match &self.closing {
+            Some(closing) => closing.take(ops),
+            None => Some(ops),
+        };
+        let Some(ops) = ops else {
+            // Saved once, after the action (src/php_session.rs).
+            return outcome;
+        };
         let bridge = laravel::container::resolve::<dyn cognate::PhpBridge>().await?;
         let written = bridge
             .session_write_from(&self.cookies, serde_json::Value::Array(ops), self.visitor)
@@ -98,6 +109,7 @@ impl SessionWrites {
 async fn a_non_finite_value_stops_deferred_session_writes_even_on_error() {
     let result = crate::php::json_request(async {
         let pending = SessionWrites {
+            closing: None,
             cookies: String::new(),
             visitor: None,
             ops: std::sync::Mutex::new(Vec::new()),

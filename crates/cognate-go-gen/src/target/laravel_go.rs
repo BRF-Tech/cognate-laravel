@@ -1128,6 +1128,12 @@ impl Target for LaravelGo {
                 include_str!("../../templates/laravel-go/bridgeapp/websession_test.go").to_owned(),
             );
         }
+        if app.bridge.session_user.is_some() {
+            add(
+                "bridgeapp/sessionuser.go",
+                include_str!("../../templates/laravel-go/bridgeapp/sessionuser.go").to_owned(),
+            );
+        }
         if !app.bridge.session_keys.is_empty() {
             add(
                 "bridgeapp/session.go",
@@ -2103,6 +2109,8 @@ fn go_regex(re: &str) -> String {
 /// as a reader.
 fn flash_routes(app: &App) -> String {
     let mut readers: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    // What a PHP route's page reads; `None` as soon as one of its registrations isn't known.
+    let mut keys: BTreeMap<String, Option<BTreeSet<String>>> = BTreeMap::new();
     for r in &app.routes.web {
         let id = route_php_id(app, r);
         if id.is_empty() {
@@ -2110,6 +2118,13 @@ fn flash_routes(app: &App) -> String {
         }
         for f in &app.flash_readers {
             if f.methods == r.methods && f.uri == r.uri && f.domain == r.domain {
+                let read = keys
+                    .entry(id.clone())
+                    .or_insert_with(|| Some(BTreeSet::new()));
+                *read = read.take().zip(f.keys.as_ref()).map(|(mut read, keys)| {
+                    read.extend(keys.iter().cloned());
+                    read
+                });
                 let why = readers.entry(id.clone()).or_default();
                 for w in &f.why {
                     if !why.contains(w) {
@@ -2135,8 +2150,25 @@ fn flash_routes(app: &App) -> String {
         .filter(|id| !id.is_empty())
         .collect();
     let first = first.iter().map(|id| quote(id)).collect::<Vec<_>>();
+    let writers: BTreeSet<String> = app
+        .routes
+        .web
+        .iter()
+        .filter(|r| {
+            app.session_writers
+                .iter()
+                .any(|w| w.methods == r.methods && w.uri == r.uri && w.domain == r.domain)
+        })
+        .map(|r| route_php_id(app, r))
+        .filter(|id| !id.is_empty())
+        .collect();
+    let writers = writers.iter().map(|id| quote(id)).collect::<Vec<_>>();
+    let writers = format!(
+        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n",
+        writers.join(", ")
+    );
     let first = format!(
-        "\n// ValidatesFirst is this app's web routes that validate the request before anything else: when\n// that refuses it, nothing has been written yet, and PHP can answer it instead.\nvar ValidatesFirst = []string{{{}}}\n",
+        "{writers}\n// ValidatesFirst is this app's web routes that validate the request before anything else: when\n// that refuses it, nothing has been written yet, and PHP can answer it instead.\nvar ValidatesFirst = []string{{{}}}\n",
         first.join(", ")
     );
     if readers.is_empty() {
@@ -2148,9 +2180,16 @@ fn flash_routes(app: &App) -> String {
     for (id, why) in &readers {
         let _ = writeln!(
             s,
-            "\t{{PHP: {}, Why: []string{{{}}}}},",
+            "\t{{PHP: {}, Why: []string{{{}}}{}}},",
             quote(id),
-            why.iter().map(|w| quote(w)).collect::<Vec<_>>().join(", ")
+            why.iter().map(|w| quote(w)).collect::<Vec<_>>().join(", "),
+            match keys.get(id) {
+                Some(Some(keys)) => format!(
+                    ", Keys: []string{{{}}}",
+                    keys.iter().map(|k| quote(k)).collect::<Vec<_>>().join(", ")
+                ),
+                _ => String::new(),
+            }
         );
     }
     s.push_str("}\n");
@@ -2369,6 +2408,7 @@ fn middleware_expr(
         MiddlewareRef::Authenticate
             | MiddlewareRef::AuthenticateToken
             | MiddlewareRef::RedirectIfAuthenticated
+            | MiddlewareRef::RequireVerifiedUser
     ) && let Err(why) = session_user(app)
     {
         n.gap(unit, not_yet("the session guard", why));
@@ -2386,6 +2426,7 @@ fn middleware_expr(
             None => "php.FailClosed".to_owned(),
         },
         MiddlewareRef::RedirectIfAuthenticated => "php.RedirectIfAuthenticated".to_owned(),
+        MiddlewareRef::RequireVerifiedUser => "bridgeapp.Verified".to_owned(),
         MiddlewareRef::RequireVerifiedEmail | MiddlewareRef::ValidateSignature => {
             n.gap(
                 unit,
@@ -3128,7 +3169,20 @@ fn bootstrap(
     s.push_str("\tphp.CognateRoutes = routes.Cognate\n");
     if php_sessions(app) {
         s.push_str("\tphp.FlashReaders = routes.FlashReaders\n");
+        s.push_str("\tphp.SessionWriters = routes.SessionWriters\n");
         s.push_str("\tphp.ValidatesFirst = routes.ValidatesFirst\n");
+        let put: Vec<String> = app
+            .bridge
+            .session_keys
+            .iter()
+            .map(|(k, _)| quote(k))
+            .collect();
+        let flashed: Vec<String> = app.bridge.session_flash.iter().map(|k| quote(k)).collect();
+        for (name, keys) in [("SessionKeys", put), ("FlashedKeys", flashed)] {
+            if !keys.is_empty() {
+                let _ = writeln!(s, "\tbridgeapp.{name} = []string{{{}}}", keys.join(", "));
+            }
+        }
     } else if !app.routes.web.is_empty() {
         s.push_str("\tphp.OwnSession = true\n");
     }
@@ -3432,6 +3486,26 @@ fn bootstrap(
         } else {
             s.push_str("\t// The app took PHP's CSRF middleware out of its web group: no check.\n");
         }
+        if let (Some(ask), Some(_)) = (&app.bridge.session_user, user) {
+            let after = if app.csrf.class.is_some() {
+                "PreventRequestForgery"
+            } else {
+                "PhpSession"
+            };
+            let checks = if ask.checks_password {
+                ", ChecksPassword: true"
+            } else {
+                ""
+            };
+            let _ = writeln!(
+                s,
+                "\t// The user PHP's session names (bridgeapp/sessionuser.go).\n\tbridgeapp.AskedGuard = {0}\n\tm.Web = php.InsertAfter(m.Web, bridgeapp.{after}{{}}, bridgeapp.SessionUser{{Guard: {0}{checks}, Find: sessionUser}})",
+                quote(&ask.guard)
+            );
+            if let Some(notice) = ask.verified.as_ref().and_then(|v| v.notice.as_ref()) {
+                let _ = writeln!(s, "\tbridgeapp.VerificationNotice = {}", quote(notice));
+            }
+        }
         "bridgeapp.PreventRequestForgery{Except: []string{\"*\"}}"
     } else {
         // The app's own configuration in Laravel Go's check, which php.WrapNativeCSRF adapts below.
@@ -3485,11 +3559,27 @@ fn bootstrap(
     }
     s.push_str("}\n");
     if let Some(u) = user {
+        let mark = match app.bridge.session_user.as_ref().map(|ask| &ask.verified) {
+            Some(Some(v)) if v.must => {
+                let at = u.fields.iter().find(|f| f.name == "email_verified_at");
+                let at = at.map_or_else(String::new, |f| handlers::model_field(u, &f.name));
+                format!("\tctx = bridgeapp.WithVerified(ctx, user.{at} != nil)\n")
+            }
+            Some(Some(_)) => "\tctx = bridgeapp.WithVerified(ctx, true)\n".to_owned(),
+            _ => String::new(),
+        };
         let _ = write!(
             s,
-            "\n// actAs logs the user with this key in for one replayed request (X-Cognate-Replay-Act-As).\nfunc actAs(ctx context.Context, id string) (context.Context, bool, error) {{\n\tuser, err := php.Find[models.{0}](ctx, id)\n\tif err != nil || user == nil {{\n\t\treturn ctx, false, err\n\t}}\n\n\treturn auth.WithUser(ctx, user), true, nil\n}}\n",
-            u.name
+            "\n// actAs logs the user with this key in for one replayed request (X-Cognate-Replay-Act-As).\nfunc actAs(ctx context.Context, id string) (context.Context, bool, error) {{\n\tuser, err := php.Find[models.{0}](ctx, id)\n\tif err != nil || user == nil {{\n\t\treturn ctx, false, err\n\t}}\n{1}\n\treturn auth.WithUser(ctx, user), true, nil\n}}\n",
+            u.name, mark
         );
+        if app.bridge.session_user.is_some() {
+            let _ = write!(
+                s,
+                "\n// sessionUser logs the user with this key in for the request, and gives the password hash its row has.\nfunc sessionUser(ctx context.Context, id string) (context.Context, string, bool, error) {{\n\tuser, err := php.Find[models.{0}](ctx, id)\n\tif err != nil || user == nil {{\n\t\treturn ctx, \"\", false, err\n\t}}\n{1}\n\treturn auth.WithUser(ctx, user), user.AuthPassword(), true, nil\n}}\n",
+                u.name, mark
+            );
+        }
     }
     s
 }

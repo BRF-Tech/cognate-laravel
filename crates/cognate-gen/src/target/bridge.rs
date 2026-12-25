@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 
-use crate::ir::{App, CognateDep};
+use crate::ir::{App, CognateDep, FieldType};
 use crate::names::string_literal as lit;
 use crate::report::KnownDifference;
 
@@ -84,6 +84,60 @@ pub(super) fn csrf_const(app: &App) -> String {
     s
 }
 
+/// Who is logged in in PHP's session (`src/php_session.rs`): the guard the touch asks about, and
+/// what finds the user where a route reads it.
+fn session_user(app: &App) -> String {
+    let user = app.models.iter().find(|m| m.authenticatable);
+    let (Some(ask), Some(user)) = (&app.bridge.session_user, user) else {
+        return "\n/// No route reads who is logged in: the touch doesn't ask.\nconst ASKED_GUARD: Option<&str> = None;\n".to_owned();
+    };
+    let key = user.fields.iter().find(|f| f.name == "id" || f.key);
+    let parse = |ty: &str| {
+        format!(
+            "id\n        .as_i64()\n        .and_then(|id| {ty}::try_from(id).ok())\n        .or_else(|| id.as_str().and_then(|id| id.parse().ok()))"
+        )
+    };
+    let read = match key.map(|f| &f.ty) {
+        Some(FieldType::I16) => parse("i16"),
+        Some(FieldType::I32) => parse("i32"),
+        Some(FieldType::I64) => "id\n        .as_i64()\n        .or_else(|| id.as_str().and_then(|id| id.parse().ok()))".to_owned(),
+        _ => "id\n        .as_str()\n        .map(str::to_owned)\n        .or_else(|| id.as_i64().map(|id| id.to_string()))".to_owned(),
+    };
+    let mut s = include_str!("../../templates/laravel-rust/session_user.rs").to_owned();
+    let _ = write!(
+        s,
+        "\n/// The user of a key in PHP's session, read here.\nasync fn stored_user(id: &serde_json::Value) -> laravel::Result<Option<crate::models::{}>> {{\n    let key = {read};\n    match key {{\n        Some(key) => Ok(crate::models::{}::find(key).await?),\n        None => Ok(None),\n    }}\n}}\n\n/// PHP's default guard.\nconst SESSION_GUARD: &str = {};\n\n/// The guard the touch asks about.\nconst ASKED_GUARD: Option<&str> = Some(SESSION_GUARD);\n\n/// The PHP app's `web` group runs `AuthenticateSession`.\nconst CHECKS_PASSWORD: bool = {};\n",
+        user.name,
+        user.name,
+        lit(&ask.guard),
+        ask.checks_password
+    );
+    let is_verified = match &ask.verified {
+        Some(v) if v.must => "user.email_verified_at.is_some()",
+        _ => "true",
+    };
+    let _ = write!(
+        s,
+        "\n/// `hasVerifiedEmail()`; true for a user model that doesn't implement `MustVerifyEmail`.\npub fn is_verified({}: &crate::models::{}) -> Verified {{\n    Verified({is_verified})\n}}\n",
+        if is_verified == "true" { "_" } else { "user" },
+        user.name
+    );
+    if let Some(verified) = &ask.verified {
+        let _ = write!(
+            s,
+            "\n/// The path of the route named `verification.notice`.\nconst NOTICE: Option<&str> = {};\n",
+            match &verified.notice {
+                Some(path) => format!("Some({})", lit(path)),
+                None => "None".to_owned(),
+            }
+        );
+        s.push_str(include_str!(
+            "../../templates/laravel-rust/session_verified.rs"
+        ));
+    }
+    s
+}
+
 /// `read_query` of an app without `src/http/php_input.rs`.
 const READ_QUERY: &str = r"
 /// The query as `T`: the framework reads the URI at once, `None` when it doesn't.
@@ -112,6 +166,7 @@ pub fn php_session_module(app: &App) -> String {
         READ_QUERY
     });
     s.push_str(&csrf_const(app));
+    s.push_str(&session_user(app));
     let strings = |list: &[String]| list.iter().map(|x| lit(x)).collect::<Vec<_>>().join(", ");
     let option =
         |v: Option<&str>| v.map_or_else(|| "None".to_owned(), |v| format!("Some({})", lit(v)));
@@ -170,6 +225,41 @@ pub fn php_session_module(app: &App) -> String {
         s.push('\n');
     }
     s.push_str("];\n");
+    s.push_str("\n/// The flash keys those of them read whose every read is known: the touch asks PHP for them, and\n/// the page shows them.\nconst FLASH_KEYS: &[(&[&str], &str, Option<&str>, &[&str])] = &[");
+    let known = app
+        .flash_readers
+        .iter()
+        .filter_map(|r| Some((r, r.keys.as_ref()?)));
+    let mut any = false;
+    for (r, keys) in known {
+        any = true;
+        let _ = write!(
+            s,
+            "\n    (&[{}], {}, {}, &[{}]),",
+            strings(&r.methods),
+            lit(&r.uri),
+            option(r.domain.as_deref()),
+            strings(keys)
+        );
+    }
+    if any {
+        s.push('\n');
+    }
+    s.push_str("];\n");
+    s.push_str("\n/// The `web` pages that may write PHP's session: the touch holds it, and it is saved once after\n/// the action. So does every request with another method than `GET`, `HEAD` and `OPTIONS`.\nconst SESSION_WRITERS: &[(&[&str], &str, Option<&str>)] = &[");
+    for r in &app.session_writers {
+        let _ = write!(
+            s,
+            "\n    (&[{}], {}, {}),",
+            strings(&r.methods),
+            lit(&r.uri),
+            option(r.domain.as_deref())
+        );
+    }
+    if !app.session_writers.is_empty() {
+        s.push('\n');
+    }
+    s.push_str("];\n");
     s.push_str("\n/// The `web` routes that validate the request before anything else: when that refuses it,\n/// nothing has been written yet, and PHP can answer it instead.\nconst VALIDATES_FIRST: &[(&[&str], &str, Option<&str>)] = &[");
     for r in &app.validates_first {
         let _ = write!(
@@ -186,6 +276,28 @@ pub fn php_session_module(app: &App) -> String {
     s.push_str("];\n");
     let history = crate::flash::needs_form_history(app);
     let _ = writeln!(s, "\nconst KEEP_FORM_HISTORY: bool = {history};");
+    let never: Vec<String> = crate::ir::DONT_FLASH
+        .iter()
+        .map(|name| (*name).to_owned())
+        .chain(app.http.dont_flash.iter().cloned())
+        .collect();
+    let _ = writeln!(
+        s,
+        "\n/// The input a refused form never keeps, Laravel's own and the app's (`dontFlash()`).\nconst DONT_FLASH: &[&str] = &[{}];",
+        strings(&never)
+    );
+    let written: Vec<String> = app
+        .bridge
+        .session_keys
+        .iter()
+        .map(|(k, _)| k.clone())
+        .collect();
+    let _ = writeln!(
+        s,
+        "\n/// The keys this app may write in PHP's session, put and flashed. A touch that holds the session\n/// names them: PHP refuses one its configuration doesn't list before the action, not after it.\nconst SESSION_KEYS: &[&str] = &[{}];\nconst FLASHED_KEYS: &[&str] = &[{}];",
+        strings(&written),
+        strings(&app.bridge.session_flash)
+    );
     s
 }
 
@@ -194,11 +306,20 @@ pub fn first_refusal(app: &App, rules: &str) -> String {
     let told = |refused: bool| {
         if php_session_used(app) {
             format!(
-                "            crate::php_session::FirstRefusal::validated(request, {refused});\n"
+                "            crate::php_session::FirstRefusal::validated(request, {refused}, &data);\n"
             )
         } else {
             String::new()
         }
+    };
+    let rules = if php_session_used(app) {
+        // PHP's session takes the input and the messages as PHP leaves them.
+        rules.replace(
+            "if !request.expects_json() && ",
+            "if !request.expects_json() && !crate::php_session::holds(request) && ",
+        )
+    } else {
+        rules.to_owned()
     };
     rules
         .replace("            // cognate: passed\n", &told(false))
@@ -319,7 +440,7 @@ pub fn module(app: &App) -> String {
         s.push_str(ADAPTER_CALL);
     }
     if !app.bridge.session_keys.is_empty() {
-        s.push_str(SESSION_WRITE);
+        s.push_str(&session_write(php_session_used(app)));
     }
     if app.bridge.end_tenant {
         s.push_str(END_TENANT);
@@ -334,6 +455,32 @@ pub fn module(app: &App) -> String {
     s
 }
 
+/// [`SESSION_WRITE`]; where the `web` routes keep PHP's session, the request's one save takes them.
+fn session_write(web: bool) -> String {
+    let mut s = SESSION_WRITE.to_owned();
+    for (mark, code) in [
+        (
+            "    // cognate: closing field\n",
+            "    /// Where a `web` request that holds PHP's session takes them.\n    closing: Option<crate::php_session::Closing>,\n",
+        ),
+        (
+            "            // cognate: closing new\n",
+            "            closing: request.extension::<crate::php_session::Closing>().cloned(),\n",
+        ),
+        (
+            "        // cognate: closing take\n",
+            "        let ops = match &self.closing {\n            Some(closing) => closing.take(ops),\n            None => Some(ops),\n        };\n        let Some(ops) = ops else {\n            // Saved once, after the action (src/php_session.rs).\n            return outcome;\n        };\n",
+        ),
+        (
+            "            // cognate: closing none\n",
+            "            closing: None,\n",
+        ),
+    ] {
+        s = s.replace(mark, if web { code } else { "" });
+    }
+    s
+}
+
 /// `session_write` (docs/bridge.md): a handler's writes to the PHP app's session.
 const SESSION_WRITE: &str = r#"
 /// A handler's writes to the PHP app's session (`session_write`, docs/bridge.md), queued in PHP's
@@ -342,6 +489,7 @@ const SESSION_WRITE: &str = r#"
 /// or threw. The browser's cookies name the session (never an ID of the Rust app's choosing);
 /// the PHP side writes only the keys `cognate-bridge.session.keys` lists.
 pub struct SessionWrites {
+    // cognate: closing field
     cookies: String,
     visitor: Option<cognate::SessionVisitor>,
     ops: std::sync::Mutex<Vec<serde_json::Value>>,
@@ -357,6 +505,7 @@ impl SessionWrites {
             .collect::<Vec<_>>()
             .join("; ");
         Self {
+            // cognate: closing new
             cookies,
             visitor: Some(cognate::SessionVisitor::from_request(request)),
             ops: std::sync::Mutex::new(Vec::new()),
@@ -388,6 +537,7 @@ impl SessionWrites {
             return outcome;
         }
         crate::php::check_json_gap()?;
+        // cognate: closing take
         let bridge = laravel::container::resolve::<dyn cognate::PhpBridge>().await?;
         let written = bridge
             .session_write_from(&self.cookies, serde_json::Value::Array(ops), self.visitor)
@@ -407,6 +557,7 @@ impl SessionWrites {
 async fn a_non_finite_value_stops_deferred_session_writes_even_on_error() {
     let result = crate::php::json_request(async {
         let pending = SessionWrites {
+            // cognate: closing none
             cookies: String::new(),
             visitor: None,
             ops: std::sync::Mutex::new(Vec::new()),

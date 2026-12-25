@@ -96,6 +96,48 @@ class BridgeSessionWriteTest extends TestCase
         $this->bridge('POST', 'session/write', ['cookies' => $cookies, 'ops' => []])->assertStatus(400);
     }
 
+    public function test_the_save_at_the_end_of_a_request_has_no_limit_php_does_not_have(): void
+    {
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        config(['cognate-bridge.session.max_value' => 32, 'cognate-bridge.session.max_flash' => 32, 'cognate-bridge.max_body' => 1024]);
+
+        $deep = 'leaf';
+        for ($i = 0; $i < 100; $i++) {
+            $deep = ['in' => $deep];
+        }
+        $puts = array_fill(0, 101, ['op' => 'put', 'key' => 'shift_desk', 'value' => 7]);
+        $this->bridge('POST', 'session/write', ['cookies' => $cookies, 'close' => true, 'ops' => [
+            ...$puts,
+            ['op' => 'put', 'key' => 'shift_note', 'value' => str_repeat('x', 2048)],
+            ['op' => 'input', 'values' => ['title' => str_repeat('y', 2048), 'deep' => $deep]],
+        ]])->assertOk();
+
+        $data = $this->sessionData($id);
+        $this->assertSame([7, 2048], [$data['shift_desk'], strlen($data['shift_note'])]);
+        $this->assertSame($deep, $data['_old_input']['deep']);
+    }
+
+    public function test_a_refused_forms_input_is_kept_without_what_the_exception_handler_never_flashes(): void
+    {
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        app(\Illuminate\Contracts\Debug\ExceptionHandler::class)->dontFlash(['pin', 'card.cvc']);
+        $input = ['title' => 'Hello', 'pin' => '1234', 'password' => 'secret', 'card' => ['name' => 'Ada', 'cvc' => '999']];
+
+        foreach ([
+            [[], ['title' => 'Hello', 'card' => ['name' => 'Ada']]],
+            // Left out by the caller already, which found it under the key with the dot.
+            [['card.cvc'], ['title' => 'Hello', 'card' => ['name' => 'Ada', 'cvc' => '999']]],
+            [null, $input],
+        ] as [$refused, $kept]) {
+            $this->bridge('POST', 'session/write', ['cookies' => $cookies, 'close' => true, 'ops' => [
+                ['op' => 'input', 'values' => $input] + ($refused === null ? [] : ['refused' => $refused]),
+            ]])->assertOk();
+            $this->assertSame($kept, $this->sessionData($id)['_old_input']);
+        }
+    }
+
     public function test_regenerating_gives_a_new_id_and_the_cookie_php_would_set(): void
     {
         $cookies = $this->login();

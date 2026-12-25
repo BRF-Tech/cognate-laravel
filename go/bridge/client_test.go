@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -596,7 +597,7 @@ func TestSessionTouch(t *testing.T) {
 		t.Errorf("config %+v", touched.Config)
 	}
 	touched.Config = nil
-	if *touched != want {
+	if !reflect.DeepEqual(*touched, want) {
 		t.Errorf("touched %+v", *touched)
 	}
 

@@ -229,6 +229,8 @@ fn translation_groups_stop_before_the_first_writer() {
 }
 #[path = "common/scope_guard.rs"]
 mod scope_guard;
+#[path = "common/session_user.rs"]
+mod session_user;
 #[path = "common/soft_deletes.rs"]
 mod soft_deletes;
 
@@ -284,6 +286,7 @@ const FIXTURES: &[&str] = &[
     "writes-app",
     "yard-app",
     "cellar-app",
+    "lodge-app",
 ];
 
 fn root() -> PathBuf {
@@ -344,6 +347,10 @@ fn options(fixture: &str) -> Options {
         "writes-app" => (fixtures.join("app"), "writes-fixture-rust"),
         "yard-app" => (fixtures.join("app"), "yard-fixture-rust"),
         "cellar-app" => (fixtures.join("app"), "cellar-fixture-rust"),
+        "lodge-app" => (
+            root().join("../../php/tests/fixtures/lodge-app"),
+            "lodge-fixture-rust",
+        ),
         _ => (fixtures.join("app"), "translate-fixture-rust"),
     };
     Options {
@@ -356,6 +363,8 @@ fn options(fixture: &str) -> Options {
         cognate: cognate_gen::ir::CognateDep::Path("../../../../cognate".to_owned()),
         // A fixture may answer its needs_decision questions (synthetic decisions).
         decisions: Some(fixtures.join("decisions.json")).filter(|p| p.is_file()),
+        // The one app asked for PHP's session; php/tests/session runs it beside PHP.
+        php_session: fixture == "lodge-app",
         // A fixture may carry a differential test's results (synthetic `cognate.diff/1`).
         diff: Some(fixtures.join("diff.json")).filter(|p| p.is_file()),
     }
@@ -2944,10 +2953,10 @@ fn a_view_comparing_a_date_with_another_value_is_a_gap() {
     }
 }
 
-/// A page of an app that uses PHP's session can't ask the app's own guard who is logged in: `auth`
-/// and `guest` answer 501 there, and only there.
+/// Where the pages use PHP's session, `auth` and `guest` ask it who is logged in, on a page and on a
+/// route that writes.
 #[test]
-fn a_login_in_php_s_session_is_not_asked_of_the_app_s_own_guard() {
+fn a_login_in_php_s_session_is_found_on_every_web_route() {
     let fixture = "translate-app";
     let gaps = |package: bool| {
         let mut facts: serde_json::Value =
@@ -2959,6 +2968,12 @@ fn a_login_in_php_s_session_is_not_asked_of_the_app_s_own_guard() {
         for (uri, name, class) in [
             ("posts/stats", "auth", "Authenticate"),
             ("len/{word}", "guest", "RedirectIfAuthenticated"),
+            ("users/{name}", "auth", "Authenticate"),
+            (
+                "users/{user}/password/{password}",
+                "guest",
+                "RedirectIfAuthenticated",
+            ),
         ] {
             let route = routes.iter_mut().find(|r| r["uri"] == uri).unwrap();
             route["middleware"]
@@ -2985,10 +3000,7 @@ fn a_login_in_php_s_session_is_not_asked_of_the_app_s_own_guard() {
             .collect();
         (report.session, refused)
     };
-    let (session, mut refused) = gaps(true);
-    refused.sort();
-    assert_eq!(session, Some("php"));
-    assert_eq!(refused, ["GET|HEAD len/{word}", "GET|HEAD posts/stats"]);
+    assert_eq!(gaps(true), (Some("php"), Vec::new()));
     assert_eq!(gaps(false), (Some("own"), Vec::new()));
 }
 
@@ -3964,7 +3976,13 @@ fn the_report_names_the_apps_own_session_cookie_exactly_when_the_diff_ignores_it
 fn flash_readers_fail_closed() {
     let input = "<label>Target <input name=\"target\"></label>";
     let body_start = "<body>";
-    // (case, files written over the copy, expected: None = not a reader, Some(part of a reason))
+    // (case, files written over the copy, expected: None = not a reader, Some(part of a reason)).
+    // A page all of whose reads are known asks PHP for them (FLASH_KEYS); every other one fails closed.
+    let known = [
+        ("old()", "_old_input"),
+        ("layout-level session('status')", "status"),
+        ("$errors", "errors"),
+    ];
     type Case<'a> = (&'a str, Vec<(&'a str, String)>, Option<&'a str>);
     let cases: Vec<Case<'_>> = vec![
         ("proven flash-free", Vec::new(), None),
@@ -3975,6 +3993,14 @@ fn flash_readers_fail_closed() {
                 "<input name=\"target\" value=\"{{ old('target') }}\">".to_owned(),
             )],
             Some("old("),
+        ),
+        (
+            "$errors",
+            vec![(
+                "resources/views/sky.blade.php",
+                "<body>\n    @error('target')<p>{{ $message }}</p>@enderror".to_owned(),
+            )],
+            Some("$errors"),
         ),
         (
             "layout-level session('status')",
@@ -4067,6 +4093,9 @@ fn flash_readers_fail_closed() {
                     "{name}: {:#?}",
                     page.why
                 );
+                let key = known.iter().find(|(case, _)| *case == name);
+                let key = key.map(|(_, key)| vec![(*key).to_owned()]);
+                assert_eq!(page.keys, key, "{name}");
             }
         }
         // The JSON routes that render no view stay non-readers in every case.
@@ -4094,6 +4123,18 @@ fn flash_readers_fail_closed() {
             expected.is_some(),
             "{name}: {table}"
         );
+        let asked = known.iter().find(|(case, _)| *case == name);
+        assert_eq!(
+            module.contains("\"/\", None, &["),
+            asked.is_some(),
+            "{name}: FLASH_KEYS"
+        );
+        if let Some((_, key)) = asked {
+            assert!(module.contains(&format!("\"/\", None, &[\"{key}\"]),")));
+            let config = file_of(&generated, "cognate/php/cognate-bridge.php").unwrap();
+            // The app's own redirect flashes it; the old input and the messages need no entry.
+            assert!(config.contains("'flash' => ['status'],"), "{config}");
+        }
     }
 }
 
@@ -4109,8 +4150,10 @@ fn the_observatory_s_flash_readers_are_the_unproven_routes() {
         .expect("FLASH_READERS");
     assert!(!table.contains("\"/\", None)"), "{table}");
     assert!(!table.contains("\"/charts\""), "{table}");
-    // The flash route redirects with `->with()`, untranslated: unknown is a reader.
-    assert!(table.contains("\"/notes/{text}\""), "{table}");
+    // The flash route redirects with `->with()`: it writes PHP's session and shows nothing of it.
+    let (readers, writers) = table.split_once("const SESSION_WRITERS").unwrap();
+    assert!(!readers.contains("\"/notes/{text}\""), "{readers}");
+    assert!(writers.contains("\"/notes/{text}\""), "{writers}");
 }
 
 /// php-session-csrf: with older php-facts (no `excluded_middleware` on any route), the observatory's
@@ -13050,6 +13093,22 @@ fn who_is_logged_in_is_a_501_where_a_token_says_it() {
         "",
     );
     assert!(!gaps.is_empty() && refused, "{gaps:?}\n{body}");
+}
+
+/// A generated page that only reads finds the user of PHP's session; what writes stays PHP's.
+#[test]
+fn a_page_reads_the_user_of_phps_session() {
+    session_user::Target {
+        generate: |opts| cognate_gen::generate(opts).unwrap(),
+        routes: "src/routes/web.rs",
+        page: "route.get(\"/notes/create\",",
+        auth: "laravel::auth::Authenticate",
+        verified: "crate::php_session::verified",
+        app: "src/php_session.rs",
+        finds: "pub async fn session_user(",
+        checks: "const CHECKS_PASSWORD: bool = true;",
+    }
+    .check(&|| options("diff-app"));
 }
 
 #[test]

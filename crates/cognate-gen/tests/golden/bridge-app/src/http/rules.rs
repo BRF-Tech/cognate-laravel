@@ -117,18 +117,18 @@ where
         }
     }
     match check(rules, &data, &files, ignored).await? {
-        Ok(data) => {
-            crate::php_session::FirstRefusal::validated(request, false);
-            Ok(Valid { data, files: files.into_iter().filter_map(|(key, file)| Some((key, file.ok()?))).collect() })
+        Ok(valid) => {
+            crate::php_session::FirstRefusal::validated(request, false, &data);
+            Ok(Valid { data: valid, files: files.into_iter().filter_map(|(key, file)| Some((key, file.ok()?))).collect() })
         }
         Err(invalid) => {
-            crate::php_session::FirstRefusal::validated(request, true);
+            crate::php_session::FirstRefusal::validated(request, true, &data);
             // PHP's old input has the query's keys; without a body to merge them into,
             // laravel-rust's hasn't.
-            if !request.expects_json() && !crate::http::php_input::merges_query(request) {
+            if !request.expects_json() && !crate::php_session::holds(request) && !crate::http::php_input::merges_query(request) {
                 return Err(crate::http::php_input::not_here(request, "a validation redirect with old query input"));
             }
-            if !request.expects_json() && data.get("_error_bag").is_some_and(Value::is_string) {
+            if !request.expects_json() && !crate::php_session::holds(request) && data.get("_error_bag").is_some_and(Value::is_string) {
                 return Err(crate::http::php_input::not_here(request, "a validation redirect into a named error bag"));
             }
             Err(ValidationError::Invalid(invalid).into())

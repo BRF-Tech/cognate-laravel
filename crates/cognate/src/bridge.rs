@@ -152,6 +152,39 @@ pub trait PhpBridge: Send + Sync {
         self.session_touch(cookie_header, previous, peek_flash)
     }
 
+    /// [`session_touch_from`](Self::session_touch_from) that also asks what the session says about
+    /// the logged-in user of a guard ([`SessionTouched::user`]): one call for a page that shows its
+    /// user, instead of a touch and `auth/user`.
+    fn session_touch_user<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        previous: Option<PreviousUrl>,
+        peek_flash: bool,
+        client: SessionVisitor,
+        ask: SessionAsk<'a>,
+    ) -> BridgeFuture<'a, SessionTouched> {
+        let _ = (cookie_header, previous, peek_flash, client, ask);
+        Box::pin(async { Err(BridgeError::Unsupported("session_touch_user")) })
+    }
+
+    /// The one save at the end of a request whose touch held the session ([`SessionAsk::hold`]):
+    /// `ops` as for [`Self::session_write`] (they may be none) and `{"op": "flash", "values"}`,
+    /// `{"op": "input", "values"}`, `{"op": "errors", "bag", "values"}`, then `previous` as
+    /// `storeCurrentUrl` keeps it. `flash_seen` is the touch's ([`SessionTouched::flash_seen`]): what
+    /// another request flashed in between stays for the page it was meant for. The answer has the
+    /// session's ID and token after it.
+    fn session_close<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        ops: Vec<Value>,
+        previous: Option<PreviousUrl>,
+        client: SessionVisitor,
+        flash_seen: Option<Vec<String>>,
+    ) -> BridgeFuture<'a, SessionWritten> {
+        let _ = (cookie_header, ops, previous, client, flash_seen);
+        Box::pin(async { Err(BridgeError::Unsupported("session_close")) })
+    }
+
     /// The PHP side's protocol, schema digest and limits. The service provider checks them when
     /// the app boots.
     fn health(&self) -> BridgeFuture<'_, Health> {
@@ -457,6 +490,30 @@ impl PhpBridge for InContext<'_> {
     ) -> BridgeFuture<'a, SessionTouched> {
         self.bridge
             .session_touch_from(cookie_header, previous, peek_flash, client)
+    }
+
+    fn session_touch_user<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        previous: Option<PreviousUrl>,
+        peek_flash: bool,
+        client: SessionVisitor,
+        ask: SessionAsk<'a>,
+    ) -> BridgeFuture<'a, SessionTouched> {
+        self.bridge
+            .session_touch_user(cookie_header, previous, peek_flash, client, ask)
+    }
+
+    fn session_close<'a>(
+        &'a self,
+        cookie_header: &'a str,
+        ops: Vec<Value>,
+        previous: Option<PreviousUrl>,
+        client: SessionVisitor,
+        flash_seen: Option<Vec<String>>,
+    ) -> BridgeFuture<'a, SessionWritten> {
+        self.bridge
+            .session_close(cookie_header, ops, previous, client, flash_seen)
     }
 
     fn health(&self) -> BridgeFuture<'_, Health> {
@@ -778,6 +835,12 @@ impl ReplayActAs {
 pub struct SessionWritten {
     #[serde(default)]
     pub cookie: Option<SessionCookie>,
+    /// The session's ID after [`PhpBridge::session_close`].
+    #[serde(default)]
+    pub id: Option<String>,
+    /// Its CSRF token then.
+    #[serde(default)]
+    pub token: Option<String>,
 }
 
 /// Browser metadata for session storage. Identity stays in PHP.
@@ -836,6 +899,109 @@ pub struct SessionTouched {
     /// PHP must answer the request. `id`, `token` and `config` are `None`.
     #[serde(default)]
     pub flash_pending: bool,
+    /// What the session says about the logged-in user, when the touch asked
+    /// ([`PhpBridge::session_touch_user`]). `None` says nothing: ask `auth/user`.
+    #[serde(default)]
+    pub user: Option<SessionUser>,
+    /// What this request was flashed of the keys the touch asked for ([`SessionAsk::flash`]).
+    /// `None` when it didn't ask or a value can't leave PHP: then [`Self::flash_consumed`] decides.
+    #[serde(default)]
+    pub flash: Option<serde_json::Map<String, Value>>,
+    /// The names of what a held session was flashed for this request, for
+    /// [`PhpBridge::session_close`]: another request may flash something before it.
+    #[serde(default)]
+    pub flash_seen: Option<Vec<String>>,
+}
+
+/// What a touch asks of the session ([`PhpBridge::session_touch_user`]).
+#[derive(Debug, Clone, Default)]
+pub struct SessionAsk<'a> {
+    /// The guard whose user it names: one of `cognate-bridge.auth.guards`.
+    pub guard: Option<&'a str>,
+    /// The session is opened and not saved: [`PhpBridge::session_close`] saves it once at the end.
+    pub hold: bool,
+    /// The flash keys the page reads.
+    pub flash: &'a [&'a str],
+    /// The keys the request may put or forget, and flash: PHP refuses one that isn't listed
+    /// (`cognate-bridge.session.keys`, `.flash`) here, before the action, and not at the close.
+    pub writes: &'a [&'a str],
+    pub flashes: &'a [&'a str],
+    /// The page a visitor whose session is ended here asked for (`url.intended`).
+    pub intended: Option<String>,
+    /// The user's password isn't the one the session was made with: PHP looks for itself and ends
+    /// the session ([`SessionUser::ended`]) as `AuthenticateSession` does.
+    pub end: bool,
+}
+
+/// The user a PHP session names, without the user's row (`php/src/Bridge/SessionLogin.php`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct SessionUser {
+    /// The user's key; `None` when the session has no user. An answer without the field is refused:
+    /// that isn't a guest.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub id: Option<Value>,
+    /// The session alone doesn't decide: ask `auth/user`. Never a guest by assumption.
+    pub ask: bool,
+    /// The password hash the session keeps, when PHP's `AuthenticateSession` compares it.
+    pub password: Option<SessionPassword>,
+    /// PHP ended the session as asked ([`SessionAsk::end`]): the page answers PHP's
+    /// `AuthenticationException`.
+    #[serde(default)]
+    pub ended: bool,
+    /// The remember-me cookie PHP deletes with the session it ended.
+    #[serde(default)]
+    pub forget: Option<String>,
+}
+
+/// The session's `password_hash_<guard>`. Its `Debug` shows nothing of it.
+#[derive(Clone, PartialEq, Eq, Deserialize)]
+pub struct SessionPassword {
+    hash: String,
+    mac: bool,
+}
+
+impl std::fmt::Debug for SessionPassword {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SessionPassword(..)")
+    }
+}
+
+impl SessionPassword {
+    /// `AuthenticateSession::validatePasswordHash()`: the session's value is the HMAC-SHA256 of
+    /// the user's password hash, keyed with `app.key` as configured, or that hash itself (the
+    /// older form). Compared in constant time.
+    #[must_use]
+    pub fn matches(&self, app_key: &str, password_hash: &str) -> bool {
+        use hmac::{Hmac, KeyInit, Mac};
+        let mac = |key: &[u8], text: &str| {
+            Hmac::<sha2::Sha256>::new_from_slice(key)
+                .expect("HMAC accepts keys of any length")
+                .chain_update(text.as_bytes())
+        };
+        // Two texts are equal when their MACs under one key are.
+        let same = |a: &str, b: &str| {
+            mac(app_key.as_bytes(), a)
+                .verify(&mac(app_key.as_bytes(), b).finalize().into_bytes())
+                .is_ok()
+        };
+        !password_hash.is_empty()
+            && ((self.mac
+                && same(
+                    &hex(&mac(app_key.as_bytes(), password_hash)
+                        .finalize()
+                        .into_bytes()),
+                    &self.hash,
+                ))
+                || same(password_hash, &self.hash))
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    bytes.iter().fold(String::new(), |mut text, byte| {
+        let _ = write!(text, "{byte:02x}");
+        text
+    })
 }
 
 /// The PHP app's `config('session')` as the session cookie uses it.
@@ -856,7 +1022,8 @@ pub struct SessionSettings {
 
 impl SessionTouched {
     /// Checks the answer: an ID and a token are 40 ASCII letters and digits, and the cookie is
-    /// the PHP session cookie `session_cookie` names. A pending flash comes with nothing else.
+    /// the PHP session cookie `session_cookie` names. A pending flash comes with nothing else, and
+    /// only a session PHP just ended ([`SessionUser::ended`]) has no token.
     pub fn check(&self, session_cookie: &str) -> Result<(), BridgeError> {
         let id_like = |v: &str| v.len() == 40 && v.bytes().all(|b| b.is_ascii_alphanumeric());
         if self.flash_pending {
@@ -869,6 +1036,13 @@ impl SessionTouched {
         }
         match (&self.id, &self.token, &self.config) {
             (None, None, None) => Ok(()),
+            (Some(id), None, Some(config))
+                if self.user.as_ref().is_some_and(|user| user.ended)
+                    && id_like(id)
+                    && config.cookie == session_cookie =>
+            {
+                Ok(())
+            }
             (Some(id), Some(token), Some(config))
                 if id_like(id) && id_like(token) && config.cookie == session_cookie =>
             {
@@ -1093,6 +1267,42 @@ mod tests {
             };
             assert!(cookie.header_value().is_err(), "{header}");
         }
+    }
+
+    #[test]
+    fn a_sessions_password_hash_is_compared_as_authenticate_session_does() {
+        let password = |hash: &str, mac: bool| SessionPassword {
+            hash: hash.to_owned(),
+            mac,
+        };
+        // hash_hmac('sha256', 'stored-hash', 'base64:a2V5')
+        let mac = "c04bd81b2865c1508cf54419e1803e95887228ecece9c0e8c538ba4e210aa834";
+        assert!(password(mac, true).matches("base64:a2V5", "stored-hash"));
+        assert!(password("stored-hash", true).matches("base64:a2V5", "stored-hash"));
+        assert!(password("stored-hash", false).matches("base64:a2V5", "stored-hash"));
+        assert!(!password(mac, false).matches("base64:a2V5", "stored-hash"));
+        assert!(!password(mac, true).matches("base64:a2V5", "another-hash"));
+        assert!(!password(mac, true).matches("key", "stored-hash"));
+        assert!(!password("", true).matches("base64:a2V5", ""));
+        assert!(!format!("{:?}", password(mac, true)).contains(mac));
+    }
+
+    #[test]
+    fn only_a_session_php_just_ended_has_no_token() {
+        let answer = |ended: bool| -> SessionTouched {
+            serde_json::from_value(json!({
+                "user": {"id": null, "ask": false, "password": null, "ended": ended},
+                "id": "a".repeat(40), "token": null, "started": false, "xsrf": true,
+                "config": {"cookie": "app_php_session", "lifetime": 120, "expire_on_close": false,
+                    "path": "/", "domain": null, "secure": null, "http_only": true,
+                    "same_site": "lax", "partitioned": false},
+                "flash_consumed": false, "flash_pending": false
+            }))
+            .unwrap()
+        };
+        assert!(answer(true).check("app_php_session").is_ok());
+        assert!(answer(true).check("another").is_err());
+        assert!(answer(false).check("app_php_session").is_err());
     }
 
     #[test]

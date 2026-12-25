@@ -122,6 +122,8 @@ pub struct App {
     pub http: HttpSettings,
     /// The `web` routes that may show PHP's flash (php-session-csrf, fail closed: `flash.rs`).
     pub flash_readers: Vec<FlashReader>,
+    /// The `web` pages that may write PHP's session (`flash.rs`).
+    pub session_writers: Vec<SessionWriter>,
     /// Sanctum's personal access tokens, where the generated app issues or reads them.
     pub tokens: Option<crate::body::login::Tokens>,
     /// The `web` routes that validate the request before anything else.
@@ -148,6 +150,7 @@ impl App {
         app.routes.plain = self.rust_order.plain.clone();
         app.dispatchers = self.rust_order.dispatchers.clone();
         app.flash_readers = self.rust_order.flash_readers.clone();
+        app.session_writers = self.rust_order.session_writers.clone();
         app.validates_first = self.rust_order.validates_first.clone();
         app
     }
@@ -451,8 +454,35 @@ pub struct BridgeWiring {
     /// `session_write`: the PHP session keys translated handlers write through the bridge, each
     /// with the `file:line`s that write it (`cognate-bridge.session.keys`, the allow list).
     pub session_keys: Vec<(String, Vec<String>)>,
+    /// The flash keys the generated app writes to PHP's session and reads from it
+    /// (`cognate-bridge.session.flash`); the old input and the messages need no entry.
+    pub session_flash: Vec<String>,
     /// A translated body calls `tenancy()->end()` (`crate::bridge::end_tenant`).
     pub end_tenant: bool,
+    /// The caller asked for PHP's session on the `web` routes (`Options::php_session`).
+    pub php_session: bool,
+    /// The user PHP's session names, for the `web` routes that read who is logged in.
+    pub session_user: Option<SessionUser>,
+}
+
+/// What the generated app asks of the user in PHP's session (`session/touch` with `user`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionUser {
+    /// The PHP app's default guard.
+    pub guard: String,
+    /// The `web` group runs `AuthenticateSession`.
+    pub checks_password: bool,
+    /// What `verified` needs, where a route runs it (`MiddlewareRef::RequireVerifiedUser`).
+    pub verified: Option<Verified>,
+}
+
+/// Laravel's `EnsureEmailIsVerified` for this app's user model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Verified {
+    /// The model implements `MustVerifyEmail`: `email_verified_at` decides. Any other user passes.
+    pub must: bool,
+    /// The path of the route named `verification.notice`; PHP fails for its name without one.
+    pub notice: Option<String>,
 }
 
 impl BridgeWiring {
@@ -463,6 +493,7 @@ impl BridgeWiring {
             || !self.guards.is_empty()
             || !self.session_keys.is_empty()
             || self.end_tenant
+            || self.php_session
     }
 
     /// Whether the app's `web` routes keep PHP's session. A visitor has one session: where the PHP
@@ -477,6 +508,7 @@ impl BridgeWiring {
             || !self.guards.is_empty()
             || !self.session_keys.is_empty()
             || self.end_tenant
+            || self.php_session
     }
 }
 
@@ -1106,6 +1138,8 @@ pub struct RustOrder {
     pub not_here: Vec<(String, String)>,
     /// [`App::flash_readers`] for this registration.
     pub flash_readers: Vec<FlashReader>,
+    /// [`App::session_writers`] for this registration.
+    pub session_writers: Vec<SessionWriter>,
     /// [`App::validates_first`] for this registration.
     pub validates_first: Vec<ValidatesFirst>,
 }
@@ -1130,6 +1164,18 @@ pub struct FlashReader {
     pub uri: String,
     pub domain: Option<String>,
     pub why: Vec<String>,
+    /// The flash keys its page reads, when every reason is a read of one: the touch asks PHP for
+    /// them (`session/touch` with `flash`) and the page shows them.
+    pub keys: Option<Vec<String>>,
+}
+
+/// A `web` page (a route that answers `GET`) whose handler may leave something in PHP's session:
+/// the touch holds the session, and it is saved once at the end. Every other method does so always.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionWriter {
+    pub methods: Vec<String>,
+    pub uri: String,
+    pub domain: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -1166,6 +1212,8 @@ pub enum MiddlewareRef {
     AuthenticateToken,
     RedirectIfAuthenticated,
     RequireVerifiedEmail,
+    /// The same on a user of PHP's session (`SessionUser::verified`).
+    RequireVerifiedUser,
     ValidateSignature,
     /// A generated middleware function: `module::function`.
     Stub(String),

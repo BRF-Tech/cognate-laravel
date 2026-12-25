@@ -396,7 +396,7 @@ fn text(v: &Value) -> String {
 }
 
 /// The path of the route PHP's `route($name)` gives, or why it can't be written.
-fn named(facts: &Facts, name: &str) -> Option<Result<String, String>> {
+pub(crate) fn named(facts: &Facts, name: &str) -> Option<Result<String, String>> {
     let r = facts
         .routes
         .iter()

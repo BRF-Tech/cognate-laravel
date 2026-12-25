@@ -76,6 +76,8 @@ fn translation_groups_stop_before_the_first_writer() {
 }
 #[path = "../../cognate-gen/tests/common/scope_guard.rs"]
 mod scope_guard;
+#[path = "../../cognate-gen/tests/common/session_user.rs"]
+mod session_user;
 #[path = "../../cognate-gen/tests/common/soft_deletes.rs"]
 mod soft_deletes;
 
@@ -126,6 +128,7 @@ const FIXTURES: &[&str] = &[
     "writes-app",
     "yard-app",
     "cellar-app",
+    "lodge-app",
     "desk-app",
     "courier-app",
 ];
@@ -139,6 +142,7 @@ const PHP_APPS: &[&str] = &[
     "kiln-app",
     "granary-app",
     "keyed-app",
+    "lodge-app",
 ];
 
 /// The checkout Cognate's fixtures are read from: this repository (two levels above this crate),
@@ -173,6 +177,7 @@ fn options(fixture: &str) -> Options {
         package: Some(package),
         cognate: cognate_gen::ir::CognateDep::default(),
         decisions: Some(fixtures.join("decisions.json")).filter(|p| p.is_file()),
+        php_session: fixture == "lodge-app",
         diff: Some(fixtures.join("diff.json")).filter(|p| p.is_file()),
     }
 }
@@ -8433,4 +8438,24 @@ fn a_file_of_passed_on_responses_imports_no_php() {
         "{code}"
     );
     assert!(!code.contains("\"app/php\""), "{code}");
+}
+
+/// A generated page that only reads finds the user of PHP's session; what writes stays PHP's.
+#[test]
+fn a_page_reads_the_user_of_phps_session() {
+    session_user::Target {
+        generate: |opts| {
+            let (facts, db) = cognate_gen::load(opts).unwrap();
+            let analysis = cognate_gen::analyze(opts, facts, db).unwrap();
+            cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+        },
+        routes: "routes/web.go",
+        page: "route.Get(\"/notes/create\",",
+        auth: "php.Authenticate",
+        verified: "bridgeapp.Verified",
+        app: "bootstrap/app.go",
+        finds: "bridgeapp.SessionUser{",
+        checks: "ChecksPassword: true",
+    }
+    .check(&|| options("diff-app"));
 }

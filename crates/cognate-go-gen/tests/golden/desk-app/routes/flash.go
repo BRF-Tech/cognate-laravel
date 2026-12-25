@@ -11,6 +11,10 @@ var FlashReaders = []php.FlashReader{
 	{PHP: "GET|HEAD desk/pin", Why: []string{"its handler `App\\Http\\Controllers\\DeskController@pin` isn't translated (not translated yet: session key the code doesn't prove (a decision: see cognate/review.json))"}},
 }
 
+// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the
+// touch holds it, and it is saved once after the action.
+var SessionWriters = []string{"GET|HEAD desk/cover/{agent}", "GET|HEAD desk/hand-back"}
+
 // ValidatesFirst is this app's web routes that validate the request before anything else: when
 // that refuses it, nothing has been written yet, and PHP can answer it instead.
 var ValidatesFirst = []string{}

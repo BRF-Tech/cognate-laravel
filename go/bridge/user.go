@@ -345,6 +345,31 @@ type SessionOp struct {
 	value   any
 	keys    []string
 	destroy bool
+	values  json.RawMessage
+	bag     string
+	refused []string
+}
+
+// FlashValues keeps values, a JSON object, for the next request (->with()). Each key must be listed
+// in cognate-bridge.session.flash.
+func FlashValues(values json.RawMessage) SessionOp {
+	return SessionOp{op: "flash", values: values}
+}
+
+// FlashInput keeps input, a JSON object, for old() on the next request.
+func FlashInput(input json.RawMessage) SessionOp {
+	return SessionOp{op: "input", values: input}
+}
+
+// FlashRefused is FlashInput for a form the validation refused, without the names the app's exception
+// handler never flashes, which are left out already: PHP leaves out one that isn't among them.
+func FlashRefused(input json.RawMessage, without []string) SessionOp {
+	return SessionOp{op: "input", values: input, refused: without}
+}
+
+// FlashErrors keeps the messages of a bag, a JSON object of lists by field, for the next request.
+func FlashErrors(bag string, messages json.RawMessage) SessionOp {
+	return SessionOp{op: "errors", values: messages, bag: bag}
 }
 
 // Put stores value (null, a boolean, a number, text, or lists and maps of those) under key.
@@ -392,6 +417,13 @@ func (o SessionOp) MarshalJSON() ([]byte, error) {
 			Op      string `json:"op"`
 			Destroy bool   `json:"destroy"`
 		}{o.op, o.destroy})
+	case "flash", "input", "errors":
+		return marshal(struct {
+			Op      string          `json:"op"`
+			Bag     string          `json:"bag,omitempty"`
+			Values  json.RawMessage `json:"values"`
+			Refused []string        `json:"refused,omitempty"`
+		}{o.op, o.bag, o.values, o.refused})
 	}
 
 	return nil, fmt.Errorf("bridge: a SessionOp needs Put, Forget, Regenerate or Migrate")
@@ -401,6 +433,9 @@ func (o SessionOp) MarshalJSON() ([]byte, error) {
 // session's ID or started one.
 type SessionWritten struct {
 	Cookie *SessionCookie `json:"cookie"`
+	// ID and Token are the session's after [Client.SessionClose].
+	ID    string `json:"id"`
+	Token string `json:"token"`
 }
 
 // SessionCookie is PHP's session cookie as its StartSession would set it, with the plain
@@ -436,14 +471,50 @@ func (c *Client) SessionWriteFrom(ctx context.Context, cookies []*http.Cookie, c
 	if err != nil {
 		return nil, err
 	}
-	if ops == nil {
-		ops = []SessionOp{}
+
+	return c.sessionWrite(ctx, session, sessionWriteBody{Cookies: PhpCookies(cookies, session), Ops: ops, Client: client})
+}
+
+type sessionWriteBody struct {
+	Cookies  map[string]string `json:"cookies"`
+	Ops      []SessionOp       `json:"ops"`
+	Client   *SessionVisitor   `json:"client,omitempty"`
+	Close    bool              `json:"close,omitempty"`
+	Previous *PreviousURL      `json:"previous,omitempty"`
+	// FlashSeen is sent empty too: nothing was seen.
+	FlashSeen *[]string `json:"flash_seen,omitempty"`
+}
+
+// SessionClose is the one save at the end of a request whose touch held the session
+// (SessionAsk.Hold): ops in order (there may be none), then previous as storeCurrentUrl keeps it.
+// seen is the touch's FlashSeen: what another request flashed in between stays for the page it was
+// meant for. The answer has the session's ID and token after it.
+func (c *Client) SessionClose(ctx context.Context, cookies []*http.Cookie, previous *PreviousURL, client *SessionVisitor, seen []string, ops ...SessionOp) (*SessionWritten, error) {
+	session, err := c.SessionCookieName(ctx)
+	if err != nil {
+		return nil, err
 	}
-	body, err := marshal(struct {
-		Cookies map[string]string `json:"cookies"`
-		Ops     []SessionOp       `json:"ops"`
-		Client  *SessionVisitor   `json:"client,omitempty"`
-	}{PhpCookies(cookies, session), ops, client})
+	write := sessionWriteBody{Cookies: PhpCookies(cookies, session), Ops: ops, Client: client, Close: true, Previous: previous}
+	if seen != nil {
+		write.FlashSeen = &seen
+	}
+	written, err := c.sessionWrite(ctx, session, write)
+	if err != nil {
+		return nil, err
+	}
+	if len(written.ID) != 40 || !isAlphanumeric(written.ID) || len(written.Token) != 40 || !isAlphanumeric(written.Token) {
+		// An older package saved the session and dropped what it didn't know.
+		return nil, &InvalidResponseError{Reason: "the session write's answer has no session ID and token: update brf-tech/cognate-laravel in the PHP app"}
+	}
+
+	return written, nil
+}
+
+func (c *Client) sessionWrite(ctx context.Context, session string, write sessionWriteBody) (*SessionWritten, error) {
+	if write.Ops == nil {
+		write.Ops = []SessionOp{}
+	}
+	body, err := marshal(write)
 	if err != nil {
 		return nil, &ConfigError{Reason: "couldn't encode the session write: " + err.Error()}
 	}

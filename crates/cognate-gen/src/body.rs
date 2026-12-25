@@ -1283,7 +1283,12 @@ pub(crate) fn validated_when_resolved(
 
 /// Whether the app's class or interface `class` implements `interface`, directly or through an
 /// app interface it implements or extends (at most 8 deep).
-fn implements(facts: &crate::facts::Facts, class: &str, interface: &str, depth: usize) -> bool {
+pub(crate) fn implements(
+    facts: &crate::facts::Facts,
+    class: &str,
+    interface: &str,
+    depth: usize,
+) -> bool {
     if depth > 8 {
         return false;
     }

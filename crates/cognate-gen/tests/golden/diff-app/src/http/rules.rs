@@ -117,8 +117,8 @@ where
         }
     }
     match check(rules, &data, &files, ignored).await? {
-        Ok(data) => {
-            Ok(Valid { data, files: files.into_iter().filter_map(|(key, file)| Some((key, file.ok()?))).collect() })
+        Ok(valid) => {
+            Ok(Valid { data: valid, files: files.into_iter().filter_map(|(key, file)| Some((key, file.ok()?))).collect() })
         }
         Err(invalid) => {
             // PHP's old input has the query's keys; without a body to merge them into,

@@ -1,0 +1,75 @@
+package bridge
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestSessionPasswordIsComparedAsAuthenticateSessionDoes(t *testing.T) {
+	// hash_hmac('sha256', 'stored-hash', 'base64:a2V5')
+	const mac = "c04bd81b2865c1508cf54419e1803e95887228ecece9c0e8c538ba4e210aa834"
+	for _, c := range []struct {
+		hash    string
+		mac     bool
+		key     string
+		stored  string
+		matches bool
+	}{
+		{mac, true, "base64:a2V5", "stored-hash", true},
+		{"stored-hash", true, "base64:a2V5", "stored-hash", true},
+		{"stored-hash", false, "base64:a2V5", "stored-hash", true},
+		{mac, false, "base64:a2V5", "stored-hash", false},
+		{mac, true, "base64:a2V5", "another-hash", false},
+		{mac, true, "key", "stored-hash", false},
+		{"", true, "base64:a2V5", "", false},
+	} {
+		var user SessionUser
+		answer := fmt.Sprintf(`{"id": 7, "ask": false, "password": {"hash": %q, "mac": %t}}`, c.hash, c.mac)
+		if err := json.Unmarshal([]byte(answer), &user); err != nil {
+			t.Fatal(err)
+		}
+		if got := user.Password.Matches(c.key, c.stored); got != c.matches {
+			t.Errorf("%q with mac %t against %q: %t", c.hash, c.mac, c.stored, got)
+		}
+		if shown := fmt.Sprintf("%v %+v %#v %v", user.Password, user, user.Password, *user.Password); c.hash != "" && strings.Contains(shown, c.hash) {
+			t.Errorf("the hash is printed: %s", shown)
+		}
+	}
+}
+
+func TestOnlyASessionPHPJustEndedHasNoToken(t *testing.T) {
+	for _, ended := range []bool{true, false} {
+		s := newStandin(t, false)
+		client := s.client(t, func(cfg *Config) { cfg.SessionCookie = "php_session" })
+		s.sessionTouch = func(w http.ResponseWriter, nonce string, _ []byte) {
+			s.answer(w, nonce, http.StatusOK, fmt.Sprintf(`{"ok":true,"result":{"user":{"id":null,"ask":false,"password":null,"ended":%t},"id":%q,"token":null,"started":false,"config":{"cookie":"php_session","lifetime":120,"path":"/","http_only":true},"xsrf":true,"flash_consumed":false,"flash_pending":false}}`, ended, strings.Repeat("a", 40)))
+		}
+		touched, err := client.SessionTouchUser(context.Background(), ParseCookies("php_session=enc"), nil, false, &SessionVisitor{IP: "192.0.2.7", UserAgent: "Example Browser"}, SessionAsk{Guard: "web", End: true})
+		if ended && (err != nil || !touched.User.Ended) || !ended && err == nil {
+			t.Errorf("ended %t: %+v, %v", ended, touched, err)
+		}
+		if got := string(s.seen()[0].Body); got != `{"client":{"ip":"192.0.2.7","user_agent":"Example Browser"},"cookies":{"php_session":"enc"},"previous":null,"user":"web","end":true}` {
+			t.Errorf("body %s", got)
+		}
+	}
+}
+
+func TestAHeldSessionIsAskedForAndClosedOnce(t *testing.T) {
+	s := newStandin(t, false)
+	client := s.client(t, func(cfg *Config) { cfg.SessionCookie = "php_session" })
+	id, token := strings.Repeat("a", 40), strings.Repeat("t", 40)
+	s.sessionTouch = func(w http.ResponseWriter, nonce string, _ []byte) {
+		s.answer(w, nonce, http.StatusOK, fmt.Sprintf(`{"ok":true,"result":{"flash":{"status":"Pinned."},"id":%q,"token":%q,"started":false,"config":{"cookie":"php_session","lifetime":120,"path":"/","http_only":true},"xsrf":true,"flash_consumed":true,"flash_pending":false}}`, id, token))
+	}
+	touched, err := client.SessionTouchUser(context.Background(), ParseCookies("php_session=enc"), nil, false, nil, SessionAsk{Hold: true, Flash: []string{"status", "errors"}})
+	if err != nil || string(touched.Flash["status"]) != `"Pinned."` || len(touched.Flash) != 1 {
+		t.Errorf("%+v, %v", touched, err)
+	}
+	if got := string(s.seen()[0].Body); got != `{"cookies":{"php_session":"enc"},"previous":null,"hold":true,"flash":["status","errors"]}` {
+		t.Errorf("body %s", got)
+	}
+}

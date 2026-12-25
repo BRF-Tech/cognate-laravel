@@ -60,6 +60,15 @@ func XSRFCookie(ctx context.Context, cfg SessionConfig, token string) *http.Cook
 	return c
 }
 
+// ForgetCookie is CookieJar::forget(): name expired five years ago, not readable by scripts.
+func ForgetCookie(ctx context.Context, cfg SessionConfig, name string) *http.Cookie {
+	c := sessionConfigCookie(cfg, name, "")
+	c.HttpOnly = true
+	lastFor(c, Now(ctx), -2628000)
+
+	return c
+}
+
 // sessionConfigCookie is Symfony's Cookie with the session config's path (empty is `/`),
 // domain, secure flag, SameSite and partitioned flag. A SameSite of null is Go's default mode,
 // which Laravel Go's own default (request.go:631-633) doesn't replace.
@@ -276,6 +285,31 @@ func TokensMatch(sessionToken string, token any) bool {
 type FlashReader struct {
 	PHP string
 	Why []string
+	// Keys are the flash keys the page reads, when the generator could tell every one: the touch
+	// asks PHP for them, and the page shows them.
+	Keys []string
+}
+
+// SessionWriters is the app's web pages (by PHP route) that may write PHP's session
+// (routes.SessionWriters). Every request but one that reads may.
+var SessionWriters []string
+
+// WritesSession reports whether the request may write PHP's session: then the touch holds it and it
+// is saved once, after the action.
+func WritesSession(r *web.Request) bool {
+	return !IsReading(r) || slices.Contains(SessionWriters, cognateOwn(r))
+}
+
+// FlashKeys are the flash keys the request's page reads; none where the generator couldn't tell.
+func FlashKeys(r *web.Request) []string {
+	id := cognateOwn(r)
+	for _, f := range FlashReaders {
+		if id != "" && f.PHP == id {
+			return f.Keys
+		}
+	}
+
+	return nil
 }
 
 // FlashReaders is the app's web routes that may show PHP's flash (routes.FlashReaders). A route is

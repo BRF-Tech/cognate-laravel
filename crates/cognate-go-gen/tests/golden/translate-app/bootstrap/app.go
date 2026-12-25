@@ -30,6 +30,7 @@ import (
 func Options() laravel.Options {
 	php.CognateRoutes = routes.Cognate
 	php.FlashReaders = routes.FlashReaders
+	php.SessionWriters = routes.SessionWriters
 	php.ValidatesFirst = routes.ValidatesFirst
 	php.Views = resources.Views
 	php.ErrorViews["401"] = php.ErrorView{Before: "\n\n", After: "\n"}

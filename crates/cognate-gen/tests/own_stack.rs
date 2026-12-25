@@ -20,6 +20,7 @@ fn a_deep_expression_is_translated_whatever_the_callers_stack() {
         package: Some("deep-rust".to_owned()),
         cognate: cognate_gen::ir::CognateDep::default(),
         decisions: None,
+        php_session: false,
         diff: None,
     };
     let caller = std::thread::Builder::new().stack_size(512 * 1024);

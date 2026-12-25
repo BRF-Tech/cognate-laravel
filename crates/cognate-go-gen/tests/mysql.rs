@@ -64,6 +64,7 @@ fn mysql_schema_and_connection_are_shared_by_both_targets() {
         package: Some("mysql-fixture".to_owned()),
         cognate: Default::default(),
         decisions: None,
+        php_session: false,
         diff: None,
     };
     let rust = cognate_gen::generate(&options).unwrap();
@@ -256,6 +257,7 @@ class Filtered extends \Illuminate\Foundation\Http\FormRequest {
         package: Some("checked-reads".into()),
         cognate: Default::default(),
         decisions: None,
+        php_session: false,
         diff: None,
     };
     let rust = cognate_gen::generate(&options).unwrap();
@@ -534,6 +536,7 @@ class {class} {{
         package: Some("checked-paths".into()),
         cognate: Default::default(),
         decisions: None,
+        php_session: false,
         diff: None,
     };
     let rust = cognate_gen::generate(&options).unwrap();

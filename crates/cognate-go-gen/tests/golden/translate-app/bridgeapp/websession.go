@@ -27,6 +27,34 @@ import (
 
 type touchedKey struct{}
 
+type closingKey struct{}
+
+// closing is what the request leaves for the end of it, where PhpSession closes PHP's session: the
+// session writes of a handler, in PHP's order, and what PHP did when it ended the session.
+type closing struct {
+	// held says the touch saved nothing: SessionClose does.
+	held bool
+	ops  []bridge.SessionOp
+	// ended says PHP ended the session, and saved it; it deletes the remember-me cookie forget.
+	ended  bool
+	forget string
+}
+
+func closingOf(r *web.Request) *closing {
+	c, _ := r.Value(closingKey{}).(*closing)
+
+	return c
+}
+
+// AskedGuard is the guard whose user the touch asks about; empty where no route reads who is
+// logged in, and then it doesn't ask.
+var AskedGuard string
+
+// SessionKeys and FlashedKeys are the keys this app may write in PHP's session, put and flashed. A
+// touch that holds the session names them: PHP refuses one its configuration doesn't list before the
+// action, not after it.
+var SessionKeys, FlashedKeys []string
+
 // QuietSessionCookie runs outside StartSession, which attaches the local cookie
 // after PhpSession returns. Never suppress an existing session's refresh.
 type quietKey struct{}
@@ -71,10 +99,11 @@ var QuietSessionCookie = web.MiddlewareFunc(func(r *web.Request, next web.Next) 
 // signed with this app's peer key (laravel-go) and bound to the connector's nonce, tells the
 // connector to send the request to PHP, which shows the flash.
 //
-// A form PHP refuses (php.InvalidForm) leaves its messages and input in PHP's session, which this
-// app can't write. A page this app served the browser gets them from its own session; for another page
-// the connector sends the same request to PHP in the same way, as long as nothing has been written
-// yet; the rest answers 501.
+// A request that may write the session (php.WritesSession) holds it: the touch saves nothing, and what
+// the handler wrote and flashed is saved once after the action, a refused form's messages and input too.
+// A refused form without a Referer goes back to the page PHP's session names, which this app doesn't
+// know: the connector sends the same request to PHP in the same way, as long as nothing has been
+// written yet; else the answer is 501 (php.InvalidForm).
 type PhpSession struct{}
 
 // Handle runs the request with PHP's session started.
@@ -84,11 +113,17 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	reader := php.ReadsFlash(r)
 	peek := php.PeeksFlash(r, reader)
-	touched, err := Client.SessionTouchFrom(r, r.Cookies(), previousURL(r), peek, bridge.VisitorOf(r))
+	left := &closing{held: php.WritesSession(r)}
+	previous := previousURL(r)
+	ask := bridge.SessionAsk{Guard: AskedGuard, Hold: left.held, Flash: php.FlashKeys(r)}
+	if left.held {
+		ask.Writes, ask.Flashes = SessionKeys, FlashedKeys
+	}
+	touched, err := Client.SessionTouchUser(r, r.Cookies(), previous, peek, bridge.VisitorOf(r), ask)
 	if err != nil {
 		return web.Fail(err)
 	}
-	switch php.AfterTouch(touched.FlashConsumed, touched.FlashPending, peek, reader) {
+	switch php.AfterTouch(touched.FlashConsumed && touched.Flash == nil, touched.FlashPending, peek, reader) {
 	case php.FlashReroute:
 		// Behind the connector: PHP answers this request, with its flash.
 		return flashReroute(php.CognateNonce(r))
@@ -100,7 +135,16 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 
 		return web.Fail(php.HTTP(http.StatusInternalServerError, "Server Error"))
 	}
-	r = php.WithFirstValidation(r.WithContext(context.WithValue(r.Context(), touchedKey{}, touched)))
+	ctx := context.WithValue(context.WithValue(r.Context(), touchedKey{}, touched), closingKey{}, left)
+	r = php.WithFirstValidation(r.WithContext(ctx))
+	if left.held {
+		r = php.WithPHPFlash(r)
+	}
+	if r.HasSession() && len(touched.Flash) > 0 {
+		if err := php.ShowFlash(r.Session(), touched.Flash); err != nil {
+			return web.Fail(err)
+		}
+	}
 	if touched.Config != nil {
 		r = php.WithPageToken(r, touched.Token)
 	}
@@ -115,7 +159,15 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	if touched.Config == nil {
 		return res
 	}
+	if res.Header.Get(bridge.HeaderCognateDirective) != "" {
+		// PHP answers the request instead, with its session as it was.
+		return res
+	}
 	cfg := sessionConfig(*touched.Config)
+	id, res := left.close(r, res, touched, previous)
+	if left.forget != "" {
+		res = res.WithCookie(php.ForgetCookie(r, cfg, left.forget))
+	}
 	if quiet, ok := r.Context().Value(quietKey{}).(*bool); ok && r.HasSession() && cfg.Cookie != config.From(r).Session.Cookie {
 		*quiet = quietSession(r.Session(), before, token)
 	}
@@ -123,7 +175,48 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 		return res
 	}
 
-	return res.WithCookie(php.SessionCookie(r, cfg, touched.ID))
+	return res.WithCookie(php.SessionCookie(r, cfg, id))
+}
+
+// close is StartSession::saveSession(), after the action and its error page: the one save of a
+// request that held the session, with what the handler wrote and flashed. The session's ID after it.
+func (c *closing) close(r *web.Request, res *web.Response, touched *bridge.SessionTouched, previous *bridge.PreviousURL) (string, *web.Response) {
+	ops := c.ops
+	if r.HasSession() && !c.held {
+		php.HideFlash(r.Session(), touched.Flash)
+	}
+	if r.HasSession() && c.held {
+		flashed, err := php.TakeFlash(r.Session(), touched.Flash)
+		if err != nil {
+			return touched.ID, web.Fail(err)
+		}
+		if flashed.Input != nil {
+			input := bridge.FlashInput(flashed.Input)
+			if php.Refused(r) {
+				input = bridge.FlashRefused(flashed.Input, php.DontFlash)
+			}
+			ops = append(ops, input)
+		}
+		for _, bag := range flashed.Errors {
+			ops = append(ops, bridge.FlashErrors(bag.Name, bag.Messages))
+		}
+		if flashed.Values != nil {
+			ops = append(ops, bridge.FlashValues(flashed.Values))
+		}
+	}
+	if !c.held || c.ended {
+		return touched.ID, res
+	}
+	saved, err := Client.SessionClose(r, withSessionID(r.Cookies(), touched.Config.Cookie, touched.ID), previous, bridge.VisitorOf(r), touched.FlashSeen, ops...)
+	if err != nil {
+		return touched.ID, web.Fail(err)
+	}
+	if saved.Token != touched.Token && php.HasCookie(res, "XSRF-TOKEN") {
+		// $request->session()->token() after the action.
+		res = res.WithCookie(php.XSRFCookie(r, sessionConfig(*touched.Config), saved.Token))
+	}
+
+	return saved.ID, res
 }
 
 func init() {
@@ -270,6 +363,20 @@ func sessionCookieValue(res *web.Response, name string) string {
 	}
 
 	return ""
+}
+
+// withSessionID is the request's cookies with PHP's session cookie naming the session
+// PhpSession started (its plain ID, which the bridge's PHP side takes as it takes a decrypted
+// cookie).
+func withSessionID(cookies []*http.Cookie, name, id string) []*http.Cookie {
+	out := []*http.Cookie{{Name: name, Value: id}}
+	for _, c := range cookies {
+		if c.Name != name {
+			out = append(out, c)
+		}
+	}
+
+	return out
 }
 
 const keepFormHistory = false

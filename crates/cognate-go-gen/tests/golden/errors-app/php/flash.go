@@ -9,12 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"math"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 
+	"go.laravel.com/session"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 )
@@ -169,6 +171,157 @@ func onlyKeys(input Object, keys []string) Object {
 	return kept
 }
 
+type phpFlashKey struct{}
+
+// WithPHPFlash is the request whose flash goes to PHP's session at its end.
+func WithPHPFlash(r *web.Request) *web.Request {
+	return r.WithContext(context.WithValue(r.Context(), phpFlashKey{}, new(bool)))
+}
+
+func flashesToPHP(r *web.Request) bool {
+	_, to := r.Value(phpFlashKey{}).(*bool)
+
+	return to
+}
+
+// Refused says a refused form left the input the request flashed.
+func Refused(r *web.Request) bool {
+	refused, ok := r.Value(phpFlashKey{}).(*bool)
+
+	return ok && *refused
+}
+
+// ShowFlash puts what PHP flashed for this request where session(), old() and $errors read it, for
+// this request alone.
+func ShowFlash(s *session.Session, flash map[string]json.RawMessage) error {
+	for key, raw := range flash {
+		value, err := DecodeJSON(string(raw))
+		if err != nil {
+			return err
+		}
+		if key != "errors" {
+			s.Now(key, sessionKept(value))
+
+			continue
+		}
+		bags := map[string][]validation.FieldError{}
+		names, _ := value.(Object)
+		for _, bag := range names {
+			fields, _ := bag.Value.(Object)
+			bags[bag.Key] = []validation.FieldError{}
+			for _, p := range fields {
+				field := validation.FieldError{Field: p.Key}
+				list, _ := p.Value.([]any)
+				for _, m := range list {
+					field.Messages = append(field.Messages, Str(m))
+				}
+				bags[bag.Key] = append(bags[bag.Key], field)
+			}
+		}
+		s.Now(key, bags)
+	}
+
+	return nil
+}
+
+// Flashes is what a request flashed for the next one, each a JSON object.
+type Flashes struct {
+	Values json.RawMessage
+	Input  json.RawMessage
+	Errors []FlashedBag
+}
+
+// A FlashedBag is one bag's messages by field.
+type FlashedBag struct {
+	Name     string
+	Messages json.RawMessage
+}
+
+// TakeFlash takes what the handler flashed, and what ShowFlash put there, out of this app's session:
+// PHP's keeps it.
+func TakeFlash(s *session.Session, shown map[string]json.RawMessage) (Flashes, error) {
+	var out Flashes
+	var kept struct {
+		FlashNew []string `json:"flash_new"`
+	}
+	if err := json.Unmarshal(s.Encode(), &kept); err != nil {
+		return out, err
+	}
+	var values Object
+	for _, key := range kept.FlashNew {
+		if key == "errors" {
+			bags := s.ErrorBags()
+			for _, name := range slices.Sorted(maps.Keys(bags)) {
+				var fields Object
+				for _, f := range bags[name] {
+					list := make([]any, len(f.Messages))
+					for i, m := range f.Messages {
+						list[i] = m
+					}
+					fields = append(fields, Pair{Key: f.Field, Value: list})
+				}
+				out.Errors = append(out.Errors, FlashedBag{Name: name, Messages: jsonObject(fields)})
+			}
+			s.Forget(key)
+
+			continue
+		}
+		value := s.Get(key)
+		if wrapped, ok := value.(map[string]any); ok {
+			if text, ok := wrapped[sessionJSON].(string); ok {
+				decoded, err := DecodeJSON(text)
+				if err != nil {
+					return out, err
+				}
+				value = decoded
+			}
+		}
+		s.Forget(key)
+		if key != oldInput {
+			values = append(values, Pair{Key: key, Value: value})
+
+			continue
+		}
+		input, _ := value.(Object)
+		out.Input = jsonObject(input)
+	}
+	if len(values) > 0 {
+		out.Values = jsonObject(values)
+	}
+	HideFlash(s, shown)
+
+	return out, nil
+}
+
+// HideFlash takes what ShowFlash put there out of this app's session.
+func HideFlash(s *session.Session, shown map[string]json.RawMessage) {
+	for key := range shown {
+		s.Forget(key)
+	}
+}
+
+func jsonObject(o Object) json.RawMessage {
+	if len(o) == 0 {
+		return json.RawMessage("{}")
+	}
+
+	return json.RawMessage(JSONEncode(o, JSONPreserveZeroFraction))
+}
+
+// IntendedURL is what redirect()->guest() keeps for a session PHP just emptied: a page's own URL;
+// for another request the one before it, which only the Referer still names. Empty for a request
+// that gets JSON.
+func IntendedURL(r *web.Request) string {
+	switch {
+	case ExpectsJSON(r):
+		return ""
+	case r.Method == http.MethodGet:
+		return phpURL(r.FullURL())
+	}
+
+	return previousURL(r)
+}
+
 // oldInput is the session's key for old().
 const oldInput = "_old_input"
 
@@ -180,6 +333,9 @@ func flashInput(r *web.Request, input Object) {
 func Flashed(r *web.Request, res *web.Response, flash ...Flash) *web.Response {
 	if !r.HasSession() {
 		return web.Fail(errors.New("a redirect's flash data on a route without a session"))
+	}
+	if !OwnSession && !flashesToPHP(r) {
+		return web.Fail(NotTranslatedHere("a page that flashes to PHP's session without holding it (routes.SessionWriters)"))
 	}
 	for _, f := range flash {
 		f(r)
@@ -225,7 +381,8 @@ func invalidRedirect(r *web.Request, e *Exception) *web.Response {
 	if !r.HasSession() {
 		return RedirectResponse(to, 302)
 	}
-	if !OwnSession {
+	// Without a Referer PHP goes back to the page its own session names, which isn't told here.
+	if referer := r.Header.Get("Referer"); !OwnSession && (!flashesToPHP(r) || referer == "" || referer == "0") {
 		switch InvalidForm(ownPage(r), firstRefused(r), CognateNonce(r) != "" && Replayable(r) && validatesFirst(r)) {
 		case InvalidReroute:
 			return RerouteToPHP(r)
@@ -241,6 +398,9 @@ func invalidRedirect(r *web.Request, e *Exception) *web.Response {
 		}
 	}
 	flashInput(r, except(in, DontFlash))
+	if refused, ok := r.Value(phpFlashKey{}).(*bool); ok {
+		*refused = true
+	}
 	var fields validation.Errors
 	for _, p := range e.Errors {
 		field := validation.FieldError{Field: p.Key}

@@ -30,6 +30,7 @@ which routes can be judged that way.
 | `--out <DIR>` | The crate's directory. Default `./cognate-generated`. A directory inside the app is refused; so is a non-empty directory that doesn't hold `cognate/report.json` from an earlier run. If a previous `cognate/bridge-adapters.json` or `cognate/php/cognate-bridge.php` would be left behind, generation stops before writing anything. Choose an empty `--out` or review and remove those files first. |
 | `--name <NAME>` | The crate's package name. Default `<app>-rust`. |
 | `--cognate-path <DIR>` | Take the `cognate` crate (the bridge's Rust side) from this path, written into `Cargo.toml` as given. Default: the git repository. Only apps that use the bridge depend on it. |
+| `--session php` | Keep PHP's session on the `web` routes through the bridge ([`session/touch`](bridge.md#phps-session-on-the-web-routes-sessiontouch)), for an app whose other pages stay in PHP. PHP logs in and out; the generated GET pages read who is logged in. |
 | `--decisions <FILE>` | A `cognate.decisions/1` file: a human's answers to the report's `needs_decision` questions, each bound to the code it answers ([Decisions](#decisions---decisions)). The `decisions` object of a run's `cognate/review.json`, once approved, is such a file. |
 | `--diff <FILE>` | A `cognate.diff/1` report ([diff.md](diff.md)) with this app's generated crate as the candidate. The report then says, per route, whether a recorded request ran it and what its answer proved ([Diff coverage](#diff-coverage-what-the-differential-test-judged)). |
 
@@ -1419,21 +1420,32 @@ them under the rules `cookie-attr-case` and `cookie-attr-order`, which it counts
 summary.
 
 **What stays in the Rust app's own session.** Its `_token` (set to PHP's on every request,
-above), laravel-rust's own previous URL, the flash laravel-rust writes for its own validation
-redirect (the errors and old input a converted view reads back), and its guard's login. What the
-PHP app reads is read and written in PHP's session through the bridge (`session/write`, the
-guards). Two things are gaps that fail closed with `501`: `redirect()->with(..)`, `withErrors()` and
-`withInput()` (a flash into PHP's session), and `session('key')` in a view when the app or one of its
-packages writes that key other than by a flash, or the app writes a key the code computes
+above), laravel-rust's own previous URL, and its guard's login. What the PHP app reads is read and
+written in PHP's session through the bridge (`session/write`, the guards). Two things are gaps that
+fail closed with `501`: `back()` and `redirect()->intended()` (a page PHP's session names), and
+`session('key')` in a view when the app or one of its packages writes that key other than by a flash,
+or the app writes a key the code computes
 (`session() in a view with the PHP app's session`). For any other key the value is a flash, below. A
 key that only a package writes, under a name it computes, isn't seen: the page shows no value for it.
 
-**PHP's flash: fail closed.** When PHP redirects with a flash (a failed validation's errors and
+**One save, at the end.** A request that may write PHP's session (every `web` request but a `GET`,
+`HEAD` or `OPTIONS`, and the pages in `SESSION_WRITERS`, whose handler validates, flashes or writes
+the session) holds it: the touch opens it and saves nothing. What the handler wrote, and what it
+flashed (`redirect()->with(..)`, `withErrors()`, `withInput()`, a refused form's messages and input),
+goes to PHP in one `session/write` after the action and its error page, as Laravel's `StartSession`
+saves it. When PHP can't be reached for that save, the answer is `502` and what the handler wrote to the
+database stays. A refused form without a `Referer` goes back to the page PHP's session names, which the
+app doesn't know: behind the connector PHP answers it, else it is a `501`, and the session is saved
+after it as after any page.
+
+**PHP's flash: shown, or fail closed.** A page whose every read of the flash is known by its key
+(`old()`, `$errors`, `@error`, `session('status')`) asks the touch for those keys (`FLASH_KEYS`) and
+shows them, whoever flashed them; `cognate/php/cognate-bridge.php` lists the keys in `session.flash`,
+which the PHP app must have. The rest of this section is about every other page. When PHP redirects with a flash (a failed validation's errors and
 old input, `->with('status', ..)`), the next request of the `web` group consumes it: PHP's
 StartSession ages the flash when it saves the session (`Store::save`, `Session/Store.php:181-185`),
 and so does the touch (`flash_consumed` in its answer). A PHP page there shows the flash; the Rust
-page can't, since no session value leaves PHP, and `old()` in a converted view reads
-laravel-rust's own flash. So a route that may show it answers `500 Server Error`, PHP's rendering
+page can't, since it doesn't know what to ask for. So a route that may show it answers `500 Server Error`, PHP's rendering
 of an exception it can't handle (the error page, or `{"message": "Server Error"}` for a JSON
 request), when the touch says PHP's flash was there; never a page without it. Every other route
 drops the flash, as PHP does on a page that doesn't show it. Behind the connector

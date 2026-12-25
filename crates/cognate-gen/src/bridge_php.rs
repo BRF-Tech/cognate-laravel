@@ -62,15 +62,25 @@ fn php_config_text(bridge: &BridgeWiring) -> String {
     if bridge.tenant {
         s.push_str("\n    // tenant_context: resolve tenants by `id`.\n    // PHP uses stancl/tenancy to initialize the selected tenant.\n    'contexts' => [\n        'tenant' => \\Cognate\\Bridge\\Context\\StanclTenancy::class,\n    ],\n");
     }
+    let quoted = |key: &str| format!("'{}'", key.replace('\\', "\\\\").replace('\'', "\\'"));
+    let flash: Vec<String> = bridge.session_flash.iter().map(|k| quoted(k)).collect();
+    let flash = if flash.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "        // What a redirect leaves for the next page (->with()), and what a page shows of it.\n        'flash' => [{}],\n",
+            flash.join(", ")
+        )
+    };
+    if bridge.session_keys.is_empty() && !flash.is_empty() {
+        let _ = write!(s, "\n    'session' => [\n{flash}    ],\n");
+    }
     if !bridge.session_keys.is_empty() {
-        s.push_str("\n    // session_write: POST /_cognate-bridge/session/write accepts only these keys\n    // for put and forget. PHP requires an exact match for each key.\n    // The comments identify where the application uses each key.\n    'session' => [\n        'keys' => [\n");
+        s.push_str("\n    // session_write: POST /_cognate-bridge/session/write accepts only these keys\n    // for put and forget. PHP requires an exact match for each key.\n    // The comments identify where the application uses each key.\n    'session' => [\n");
+        s.push_str(&flash);
+        s.push_str("        'keys' => [\n");
         for (key, at) in &bridge.session_keys {
-            let _ = writeln!(
-                s,
-                "            '{}', // {}",
-                key.replace('\\', "\\\\").replace('\'', "\\'"),
-                at.join(", ")
-            );
+            let _ = writeln!(s, "            {}, // {}", quoted(key), at.join(", "));
         }
         s.push_str("        ],\n    ],\n");
     }

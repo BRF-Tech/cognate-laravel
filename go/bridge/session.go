@@ -2,6 +2,10 @@ package bridge
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 
@@ -36,6 +40,88 @@ type SessionTouched struct {
 	XSRF          bool           `json:"xsrf"`
 	FlashConsumed bool           `json:"flash_consumed"`
 	FlashPending  bool           `json:"flash_pending"`
+	// User is what the session says about the logged-in user, when the touch asked
+	// ([Client.SessionTouchUser]). Nil says nothing: ask [Client.AuthUser].
+	User *SessionUser `json:"user"`
+	// Flash is what this request was flashed of the keys the touch asked for (SessionAsk.Flash).
+	// Nil when it didn't ask or a value can't leave PHP: then FlashConsumed decides.
+	Flash map[string]json.RawMessage `json:"flash"`
+	// FlashSeen is the names of what a held session was flashed for this request, for
+	// [Client.SessionClose]: another request may flash something before it.
+	FlashSeen []string `json:"flash_seen"`
+}
+
+// SessionAsk is what a touch asks of the session. Guard is the guard whose user it names. Hold
+// opens the session without saving it: [Client.SessionClose] saves it once at the end. Flash is
+// the flash keys the page reads. Intended is the page a visitor whose session is ended here asked
+// for (`url.intended`). End says the user's password isn't the
+// one the session was made with: PHP looks for itself and ends the session (SessionUser.Ended) as
+// AuthenticateSession does. Writes and Flashes are the keys the request may put or forget, and
+// flash: PHP refuses one that isn't listed (`cognate-bridge.session.keys`, `.flash`) here, before
+// the action, and not at the close.
+type SessionAsk struct {
+	Guard    string
+	End      bool
+	Hold     bool
+	Flash    []string
+	Writes   []string
+	Flashes  []string
+	Intended string
+}
+
+// SessionUser is the user a PHP session names, without the user's row
+// (php/src/Bridge/SessionLogin.php). RawID is the user's key, null when the session has no user.
+// Ask says the session alone doesn't decide: ask [Client.AuthUser], never assume a guest.
+// Password is the password hash the session keeps, when PHP's AuthenticateSession compares it.
+type SessionUser struct {
+	RawID    json.RawMessage  `json:"id"`
+	Ask      bool             `json:"ask"`
+	Password *SessionPassword `json:"password"`
+	// Ended says PHP ended the session as asked (SessionAsk.End): the page answers PHP's
+	// AuthenticationException.
+	Ended bool `json:"ended"`
+	// Forget is the remember-me cookie PHP deletes with the session it ended.
+	Forget string `json:"forget"`
+}
+
+// SessionPassword is the session's password_hash_<guard>. Printing it shows nothing of it.
+type SessionPassword struct {
+	hash string
+	mac  bool
+}
+
+// UnmarshalJSON reads the answer's {"hash", "mac"}.
+func (p *SessionPassword) UnmarshalJSON(data []byte) error {
+	var fields struct {
+		Hash string `json:"hash"`
+		MAC  bool   `json:"mac"`
+	}
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	p.hash, p.mac = fields.Hash, fields.MAC
+
+	return nil
+}
+
+// String keeps the hash out of every log and error text.
+func (SessionPassword) String() string { return "SessionPassword(..)" }
+
+// GoString is String for %#v.
+func (p SessionPassword) GoString() string { return p.String() }
+
+// Matches is AuthenticateSession::validatePasswordHash(): the session's value is the HMAC-SHA256
+// of the user's password hash, keyed with app.key as configured, or that hash itself (the older
+// form). Compared in constant time.
+func (p SessionPassword) Matches(appKey, passwordHash string) bool {
+	if passwordHash == "" {
+		return false
+	}
+	h := hmac.New(sha256.New, []byte(appKey))
+	h.Write([]byte(passwordHash))
+	keyed := p.mac && subtle.ConstantTimeCompare([]byte(hex.EncodeToString(h.Sum(nil))), []byte(p.hash)) == 1
+
+	return keyed || subtle.ConstantTimeCompare([]byte(passwordHash), []byte(p.hash)) == 1
 }
 
 // SessionConfig is the PHP app's config('session') as its cookies read it. A null in PHP is
@@ -76,6 +162,13 @@ type sessionTouchBody struct {
 	Cookies   map[string]string `json:"cookies"`
 	Previous  *PreviousURL      `json:"previous"`
 	PeekFlash bool              `json:"peek_flash,omitempty"`
+	User      string            `json:"user,omitempty"`
+	End       bool              `json:"end,omitempty"`
+	Hold      bool              `json:"hold,omitempty"`
+	Flash     []string          `json:"flash,omitempty"`
+	Writes    []string          `json:"writes,omitempty"`
+	Flashes   []string          `json:"flashes,omitempty"`
+	Intended  string            `json:"intended,omitempty"`
 }
 
 // SessionTouch starts and saves the PHP session the browser's cookies name (POST
@@ -93,11 +186,30 @@ func (c *Client) SessionTouch(ctx context.Context, cookies []*http.Cookie, previ
 
 // SessionTouchFrom includes the browser information for the database session row.
 func (c *Client) SessionTouchFrom(ctx context.Context, cookies []*http.Cookie, previous *PreviousURL, peek bool, client *SessionVisitor) (*SessionTouched, error) {
+	return c.SessionTouchUser(ctx, cookies, previous, peek, client, SessionAsk{})
+}
+
+// SessionTouchUser is [Client.SessionTouchFrom] that also asks what the session says about the
+// logged-in user of a guard (SessionTouched.User): one call for a page that shows its user, instead
+// of a touch and [Client.AuthUser]. An empty ask asks nothing.
+func (c *Client) SessionTouchUser(ctx context.Context, cookies []*http.Cookie, previous *PreviousURL, peek bool, client *SessionVisitor, ask SessionAsk) (*SessionTouched, error) {
 	session, err := c.SessionCookieName(ctx)
 	if err != nil {
 		return nil, err
 	}
-	body, err := marshal(sessionTouchBody{Client: client, Cookies: PhpCookies(cookies, session), Previous: previous, PeekFlash: peek})
+	body, err := marshal(sessionTouchBody{
+		Client:    client,
+		Cookies:   PhpCookies(cookies, session),
+		Previous:  previous,
+		PeekFlash: peek,
+		User:      ask.Guard,
+		End:       ask.End,
+		Hold:      ask.Hold,
+		Flash:     ask.Flash,
+		Writes:    ask.Writes,
+		Flashes:   ask.Flashes,
+		Intended:  ask.Intended,
+	})
 	if err != nil {
 		return nil, &ConfigError{Reason: "couldn't encode the session touch: " + err.Error()}
 	}
@@ -109,6 +221,10 @@ func (c *Client) SessionTouchFrom(ctx context.Context, cookies []*http.Cookie, p
 	var touched SessionTouched
 	if err := json.Unmarshal(result.result, &touched); err != nil {
 		return nil, &InvalidResponseError{Reason: "the session touch's answer isn't valid: " + err.Error()}
+	}
+	if touched.User != nil && len(touched.User.RawID) == 0 {
+		// Not a guest: PHP writes null for one.
+		return nil, &InvalidResponseError{Reason: "the session touch's answer has a user without a key"}
 	}
 	if touched.FlashPending {
 		// A pending flash comes alone: PHP left the session as it was.
@@ -127,7 +243,8 @@ func (c *Client) SessionTouchFrom(ctx context.Context, cookies []*http.Cookie, p
 		return nil, &InvalidResponseError{Reason: "the session touch answered another session cookie than the PHP session cookie"}
 	case len(touched.ID) != 40 || !isAlphanumeric(touched.ID):
 		return nil, &InvalidResponseError{Reason: "the session touch's answer has no session ID"}
-	case touched.Token == "":
+	case touched.Token == "" && (touched.User == nil || !touched.User.Ended):
+		// Only a session PHP just ended has none.
 		return nil, &InvalidResponseError{Reason: "the session touch's answer has no CSRF token"}
 	case touched.Config.Lifetime < 0:
 		return nil, &InvalidResponseError{Reason: "the session touch's answer has a negative lifetime"}

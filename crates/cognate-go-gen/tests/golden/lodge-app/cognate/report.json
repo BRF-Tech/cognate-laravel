@@ -1,0 +1,629 @@
+{
+  "schema": "cognate.generate/2",
+  "generator": {
+    "name": "cognate-gen",
+    "version": "0.0.1"
+  },
+  "target": {
+    "id": "laravel-go",
+    "version": "go.laravel.com v0.5.0"
+  },
+  "inputs": {
+    "app": "lodge-app",
+    "php_facts": {
+      "schema": "cognate.php-facts/1",
+      "generated_at": "2026-12-25T19:53:32Z"
+    },
+    "database": {
+      "driver": "sqlite",
+      "tables": 3,
+      "views": 0
+    }
+  },
+  "summary": {
+    "units": 32,
+    "by_status": {
+      "generated": 27,
+      "needs_decision": 1,
+      "partial": 4
+    },
+    "by_kind": {
+      "error_pages": {
+        "generated": 1
+      },
+      "exceptions": {
+        "generated": 1
+      },
+      "handler": {
+        "generated": 11,
+        "partial": 2
+      },
+      "input": {
+        "generated": 1,
+        "needs_decision": 1
+      },
+      "migration": {
+        "generated": 1
+      },
+      "model": {
+        "generated": 1
+      },
+      "route": {
+        "generated": 11,
+        "partial": 2
+      }
+    }
+  },
+  "routes": {
+    "total": 13,
+    "registered": 13,
+    "complete": 11,
+    "forwarded": 0,
+    "body_only": 0,
+    "stub_categories": {
+      "not translated yet: Auth::attempt()": 1,
+      "not translated yet: Auth::logout()": 1
+    },
+    "route_gaps": []
+  },
+  "coverage": {
+    "methods_total": 11,
+    "methods_translated": 9,
+    "expressions_total": 98,
+    "expressions_translated": 65
+  },
+  "units": [
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\User",
+      "status": "generated",
+      "file": "models/user.go",
+      "source": "app/Models/User.php",
+      "details": {
+        "fields": 8,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "migration",
+      "id": "migration:base",
+      "status": "generated",
+      "reasons": [
+        "`migrations` left out: Laravel's migration history is excluded from the generated base schema"
+      ],
+      "file": "database/migrations/migrations.go",
+      "details": {
+        "tables": 2,
+        "views": 0
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD /",
+      "status": "generated",
+      "file": "routes/web.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET /",
+        "php": "App\\Http\\Controllers\\LodgeController@hall"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD board",
+      "status": "generated",
+      "file": "routes/web.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET board",
+        "php": "App\\Http\\Controllers\\BoardController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD desk",
+      "status": "generated",
+      "file": "routes/web.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET desk",
+        "php": "App\\Http\\Controllers\\LodgeController@desk"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD keys",
+      "status": "generated",
+      "file": "routes/web.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET keys",
+        "php": "App\\Http\\Controllers\\LodgeController@keys"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD login",
+      "status": "generated",
+      "file": "routes/web.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET login",
+        "php": "App\\Http\\Controllers\\DoorController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD me",
+      "status": "generated",
+      "file": "routes/web.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET me",
+        "php": "App\\Http\\Controllers\\LodgeController@me"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD storage/{path}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET storage/{path}",
+        "php": "Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111)"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD verify",
+      "status": "generated",
+      "file": "routes/web.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET verify",
+        "php": "App\\Http\\Controllers\\LodgeController@verify"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST board",
+      "status": "generated",
+      "file": "routes/web.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST board",
+        "php": "App\\Http\\Controllers\\BoardController@pin"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST board/full",
+      "status": "generated",
+      "file": "routes/web.go",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST board/full",
+        "php": "App\\Http\\Controllers\\BoardController@full"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST login",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/web.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST login",
+        "php": "App\\Http\\Controllers\\DoorController@enter"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST logout",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/web.go",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST logout",
+        "php": "App\\Http\\Controllers\\DoorController@leave"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT storage/{path}",
+      "status": "generated",
+      "file": "routes/plain.go",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT storage/{path}",
+        "php": "Closure (vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119)"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BoardController@full",
+      "status": "generated",
+      "file": "handlers/board_controller.go",
+      "source": "app/Http/Controllers/BoardController.php:21",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BoardController@pin",
+      "status": "generated",
+      "file": "handlers/board_controller.go",
+      "source": "app/Http/Controllers/BoardController.php:14",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 17,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BoardController@show",
+      "status": "generated",
+      "file": "handlers/board_controller.go",
+      "source": "app/Http/Controllers/BoardController.php:9",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DoorController@enter",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: Auth::attempt()"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Auth::attempt()",
+          "location": "app/Http/Controllers/DoorController.php:19",
+          "evidence": "the generated app still needs the PHP app and shares its session (cognate/report.json, `needs_php`): its own login would be a second one"
+        }
+      ],
+      "file": "handlers/door_controller.go",
+      "source": "app/Http/Controllers/DoorController.php:15",
+      "details": {
+        "expressions": 24,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DoorController@leave",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: Auth::logout()"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "Auth::logout()",
+          "location": "app/Http/Controllers/DoorController.php:30",
+          "evidence": "the generated app still needs the PHP app and shares its session (cognate/report.json, `needs_php`): its own login would be a second one"
+        },
+        {
+          "class": "not_yet",
+          "construct": "session()->invalidate()",
+          "location": "app/Http/Controllers/DoorController.php:31",
+          "evidence": "the generated app still needs the PHP app and shares its session (cognate/report.json, `needs_php`): its own login would be a second one"
+        },
+        {
+          "class": "not_yet",
+          "construct": "session()->regenerateToken()",
+          "location": "app/Http/Controllers/DoorController.php:32",
+          "evidence": "the generated app still needs the PHP app and shares its session (cognate/report.json, `needs_php`): its own login would be a second one"
+        }
+      ],
+      "file": "handlers/door_controller.go",
+      "source": "app/Http/Controllers/DoorController.php:28",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\DoorController@show",
+      "status": "generated",
+      "file": "handlers/door_controller.go",
+      "source": "app/Http/Controllers/DoorController.php:10",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LodgeController@desk",
+      "status": "generated",
+      "file": "handlers/lodge_controller.go",
+      "source": "app/Http/Controllers/LodgeController.php:15",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LodgeController@hall",
+      "status": "generated",
+      "file": "handlers/lodge_controller.go",
+      "source": "app/Http/Controllers/LodgeController.php:10",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LodgeController@keys",
+      "status": "generated",
+      "file": "handlers/lodge_controller.go",
+      "source": "app/Http/Controllers/LodgeController.php:30",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LodgeController@me",
+      "status": "generated",
+      "file": "handlers/lodge_controller.go",
+      "source": "app/Http/Controllers/LodgeController.php:20",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LodgeController@verify",
+      "status": "generated",
+      "file": "handlers/lodge_controller.go",
+      "source": "app/Http/Controllers/LodgeController.php:25",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:ReceiveFile (storage.local.upload)",
+      "status": "generated",
+      "reasons": [
+        "Laravel's local disk `local` (root `storage/app/private`, from Laravel's default `local` disk) uses the signature, status, path and header rules of `Illuminate\\Filesystem\\ReceiveFile`. no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+      ],
+      "file": "handlers/storage.go",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+      "details": {
+        "disk": "local",
+        "function": "receive_local"
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:ServeFile (storage.local)",
+      "status": "generated",
+      "reasons": [
+        "Laravel's local disk `local` (root `storage/app/private`, from Laravel's default `local` disk) uses the signature, status, path and header rules of `Illuminate\\Filesystem\\ServeFile`. no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)"
+      ],
+      "file": "handlers/storage.go",
+      "source": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+      "details": {
+        "disk": "local",
+        "function": "serve_local"
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:BoardPinInput",
+      "status": "generated",
+      "reasons": [
+        "authenticated (from POST board: auth)"
+      ],
+      "file": "inputs/board_controller_inputs.go",
+      "source": "app/Http/Controllers/BoardController.php:16",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:DoorEnterInput",
+      "status": "needs_decision",
+      "reasons": [
+        "authorization not derivable: the route runs `guest`: a sign-up or login form; `anyone` is likely, but a human decides"
+      ],
+      "file": "inputs/door_controller_inputs.go",
+      "source": "app/Http/Controllers/DoorController.php:17",
+      "details": {
+        "fields": 2
+      }
+    },
+    {
+      "kind": "exceptions",
+      "id": "exceptions:bootstrap/app.php",
+      "status": "generated",
+      "file": "php/errors.go",
+      "source": "bootstrap/app.php:12",
+      "details": {
+        "render_callbacks": 0
+      }
+    },
+    {
+      "kind": "error_pages",
+      "id": "error_pages",
+      "status": "generated",
+      "reasons": [
+        "Laravel's error views come from Laravel 13.45's copy, for the Laravel 13.46.0 php-facts records (no vendor/ directory to read the app's); the app's `resources/views/errors` overrides come first",
+        "The error page uses the last locale set by `App::setLocale` during the request, falling back to `config('app.locale')`.",
+        "the app has no language files: `__($key)` in an error view prints its key, as PHP's translator does without a line"
+      ],
+      "file": "php/errors.go",
+      "details": {
+        "converted": [
+          "401",
+          "402",
+          "403",
+          "404",
+          "419",
+          "429",
+          "500",
+          "503"
+        ],
+        "json_when": "`$request->expectsJson()` (Laravel's default)",
+        "templates": "resources/errors",
+        "views": {
+          "401": "templates/laravel/errors/401.blade.php",
+          "402": "templates/laravel/errors/402.blade.php",
+          "403": "templates/laravel/errors/403.blade.php",
+          "404": "templates/laravel/errors/404.blade.php",
+          "419": "templates/laravel/errors/419.blade.php",
+          "429": "templates/laravel/errors/429.blade.php",
+          "500": "templates/laravel/errors/500.blade.php",
+          "503": "templates/laravel/errors/503.blade.php"
+        }
+      }
+    }
+  ],
+  "needs_decision": [
+    {
+      "unit": "input:DoorEnterInput",
+      "question": "Who may submit `DoorEnterInput` (App\\Http\\Controllers\\DoorController@enter)? Reached by POST login.",
+      "options": [
+        "anyone",
+        "authenticated",
+        "authorize (a policy or a custom check)"
+      ],
+      "emitted": "`authorize` returns false: every request is refused with 403 until a human decides",
+      "hint": "the route runs `guest`: a sign-up or login form; `anyone` is likely, but a human decides",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/DoorController.php",
+          "sha256": "a6d9d54d8de400507292e35c60046ff8c23be79577b22f93092886496735b509"
+        }
+      }
+    }
+  ],
+  "review": [
+    {
+      "unit": "input:DoorEnterInput",
+      "kind": "authorization",
+      "question": "Who may submit `DoorEnterInput`? Reached by POST login.",
+      "found": [
+        "`POST login` runs no middleware of the app and no `auth`"
+      ],
+      "why": "a route reaches the input without a middleware that checks who the caller is",
+      "proposed": {
+        "id": "R-1",
+        "unit": "input:DoorEnterInput",
+        "answer": "authenticated",
+        "middleware": [],
+        "by": "generator proposal (to review)",
+        "at": "2026-12-25",
+        "binds": {
+          "input": {
+            "file": "app/Http/Controllers/DoorController.php",
+            "sha256": "a6d9d54d8de400507292e35c60046ff8c23be79577b22f93092886496735b509"
+          }
+        },
+        "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
+      },
+      "owner_fix": [
+        "Put an authenticating middleware on `POST login`: Laravel's `auth`, or one of the app's that refuses with 401/403 and records the caller."
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "class": "not_yet",
+      "construct": "Auth::attempt()",
+      "count": 1,
+      "first": "app/Http/Controllers/DoorController.php:19"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Auth::logout()",
+      "count": 1,
+      "first": "app/Http/Controllers/DoorController.php:30"
+    },
+    {
+      "class": "not_yet",
+      "construct": "session()->invalidate()",
+      "count": 1,
+      "first": "app/Http/Controllers/DoorController.php:31"
+    },
+    {
+      "class": "not_yet",
+      "construct": "session()->regenerateToken()",
+      "count": 1,
+      "first": "app/Http/Controllers/DoorController.php:32"
+    }
+  ],
+  "bridge": {
+    "by_strategy": {},
+    "by_package": {},
+    "wired": {},
+    "unwired": {}
+  },
+  "session": "php",
+  "needs_php": [
+    {
+      "part": "guard:web",
+      "why": "users of this session guard log in to PHP"
+    },
+    {
+      "part": "session",
+      "why": "the web routes were asked to keep PHP's session"
+    }
+  ],
+  "deferred": [
+    {
+      "kind": "feature tests (#[laravel::test])",
+      "count": 0,
+      "note": "planned for v0.3: the differential test replays the same requests against both apps meanwhile (no audit.json to count them)"
+    }
+  ],
+  "warnings": [
+    "no audit.json given: package routes and config files are recognised by namespace and name only"
+  ]
+}

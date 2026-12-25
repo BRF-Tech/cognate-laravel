@@ -3,7 +3,8 @@
 //!
 //! The session is the generated app's own (the framework's `StartSession`), so the page that reads
 //! the flash must be one it answers. Where the app keeps PHP's session through the bridge
-//! ([`super::app::AppCtx::php_session`]), a redirect that needs the session is a gap.
+//! ([`super::app::AppCtx::php_session`]), the flash goes there with the request's one save
+//! (`session/write` with `close`), and a redirect that reads the session is a gap.
 
 use super::{E, GapClass, Mode, T, Ty};
 use crate::php::{self, Expr};
@@ -214,8 +215,21 @@ impl T<'_, '_> {
         }
     }
 
-    /// Marks a redirect that needs the generated app's own session.
+    /// Marks a redirect that reads the session, which must be the generated app's own.
     fn redirect_session(&mut self, line: u32, what: &str) -> Option<()> {
+        self.redirect_leaves(line, what)?;
+        if self.ctx.app.is_some_and(|app| app.php_session) {
+            return self.redirect_gap(
+                line,
+                &format!("{what} with the PHP app's session"),
+                "the web routes keep PHP's session through the bridge".to_owned(),
+            );
+        }
+        Some(())
+    }
+
+    /// Marks a redirect that leaves something in the session.
+    fn redirect_leaves(&mut self, line: u32, what: &str) -> Option<()> {
         if self.ctx.mode != Mode::Handler {
             return self.redirect_gap(
                 line,
@@ -225,13 +239,6 @@ impl T<'_, '_> {
         }
         if let Some(app) = self.ctx.app {
             app.redirect_session.set(true);
-            if app.php_session {
-                return self.redirect_gap(
-                    line,
-                    &format!("{what} with the PHP app's session"),
-                    "the web routes keep PHP's session through the bridge".to_owned(),
-                );
-            }
         }
         self.needs_request = true;
         Some(())
@@ -307,7 +314,7 @@ impl T<'_, '_> {
             }
             _ => return self.redirect_gap(line, &what, String::new()),
         }
-        self.redirect_session(line, &what)
+        self.redirect_leaves(line, &what)
     }
 
     fn flash_with(&mut self, line: u32, key: &str, value: &Expr) -> Option<Flash> {
@@ -316,6 +323,9 @@ impl T<'_, '_> {
             || key.starts_with('_')
             || !key.bytes().all(plain)
             || RESERVED.contains(&key)
+            // A login's own: PHP's side of a shared session refuses them (`SessionFlash::allow`).
+            || key.starts_with("login_")
+            || key.starts_with("password_hash_")
         {
             return self.redirect_gap(
                 line,

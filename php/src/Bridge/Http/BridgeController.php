@@ -454,7 +454,8 @@ final class BridgeController
             return [];
         }
         try {
-            $input = json_decode($body, true, 64, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
+            // A session write holds a form's input, which PHP reads 512 levels deep, inside its own.
+            $input = json_decode($body, true, 600, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
         } catch (JsonException) {
             throw BridgeException::badRequest('The request body is not valid JSON.');
         }
