@@ -437,7 +437,9 @@ fn run_with(
     std::fs::write(&facts_file, facts.to_string()).unwrap();
     let got = generate(&to, &facts_file);
 
-    if what == "a file no rule asks for" {
+    // Only Rust refuses file names, so only its apps list the routes that read files.
+    let rust = got.files.iter().any(|f| f.path.ends_with(".rs"));
+    if rust && what == "a file no rule asks for" {
         let check = got
             .files
             .iter()
@@ -453,10 +455,12 @@ fn run_with(
             .0;
         assert!(early.contains("\"POST door\""), "{early}");
     }
-    if matches!(
-        what,
-        "a stored picture" | "all without validation" | "text only"
-    ) {
+    if rust
+        && matches!(
+            what,
+            "a stored picture" | "all without validation" | "text only"
+        )
+    {
         let input = got
             .files
             .iter()
