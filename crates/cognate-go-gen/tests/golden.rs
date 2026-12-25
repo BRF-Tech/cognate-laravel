@@ -50,6 +50,30 @@ mod queue_drivers;
 mod report_counts;
 #[path = "../../cognate-gen/tests/common/route_middleware.rs"]
 mod route_middleware;
+
+#[test]
+fn translation_groups_stop_before_the_first_writer() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("routes-app");
+    route_middleware::translation_keys(&mut opts, dir.path());
+    let out = outputs_of(&opts, false);
+    let guard = out["php/cognate.go"]
+        .split_once("return next(r)")
+        .unwrap()
+        .0;
+    route_middleware::check_translation_keys(
+        &serde_json::from_str(&out["cognate/report.json"]).unwrap(),
+        guard,
+    );
+    assert!(guard.contains("InputOpt(") && guard.contains("QueryCast("));
+    assert!(guard.contains("QueryText("));
+    let body = out["handlers/loom_controller.go"]
+        .split_once("func LoomControllerAsked(")
+        .unwrap()
+        .1;
+    let before = body.split_once("php.Create[").unwrap().0;
+    assert!(before.contains("OnlyStops(") && before.contains("QueryCast("));
+}
 #[path = "../../cognate-gen/tests/common/scope_guard.rs"]
 mod scope_guard;
 #[path = "../../cognate-gen/tests/common/soft_deletes.rs"]

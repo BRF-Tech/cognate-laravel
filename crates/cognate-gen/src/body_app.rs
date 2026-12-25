@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::writes::Write;
 use super::{Counts, Ctx, E, InputRead, Mode, S, T, Ty, field_ty};
+use crate::hooks;
 use crate::ir::{self, FieldType, RelationKind};
 use crate::names;
 use crate::php::{self, BinOp, Expr, Stmt, UnOp};
@@ -5635,7 +5636,8 @@ impl T<'_, '_> {
         Some(out)
     }
 
-    /// The PHP method `class::method`, on the class or one of its app parents.
+    /// The PHP method `class::method`, on the class or one of its app parents. Not a parent's
+    /// where a trait may have one: PHP takes the trait's.
     pub(super) fn find_method(&self, class: &str, method: &str) -> Option<php::FunctionLike> {
         let app = self.ctx.app?;
         let mut owner = class.to_owned();
@@ -5644,6 +5646,9 @@ impl T<'_, '_> {
             let c = parsed.class(&owner)?;
             if let Some(m) = c.method(method) {
                 return Some(m.clone());
+            }
+            if hooks::in_traits(app.facts, c, method, hooks::MODEL) {
+                return None;
             }
             match c.extends.clone() {
                 Some(p) if p.trim_start_matches('\\').starts_with("App\\") => {
@@ -5681,6 +5686,9 @@ impl T<'_, '_> {
             };
             if let Some(m) = c.method(method) {
                 found = Some((file, c.clone(), m.clone()));
+                break;
+            }
+            if hooks::in_traits(app.facts, c, method, hooks::MODEL) {
                 break;
             }
             match c.extends.clone() {
@@ -7364,8 +7372,8 @@ impl T<'_, '_> {
         )))
     }
 
-    /// Whether the model class (or an app parent) defines an accessor for `attr`: a
-    /// `get<Attr>Attribute()` method or an `Attribute`-returning `<attr>()` method.
+    /// Whether the model class, one of its traits or a parent defines an accessor for `attr`, or
+    /// may: a `get<Attr>Attribute()` method or an `Attribute`-returning `<attr>()` method.
     fn has_accessor(&self, class: &str, attr: &str) -> bool {
         let studly: String = attr
             .split('_')
@@ -7381,9 +7389,14 @@ impl T<'_, '_> {
         if let Some(f) = camel.get(..1) {
             camel = f.to_lowercase() + &camel[1..];
         }
-        self.find_method(class, &format!("get{studly}Attribute"))
-            .is_some()
-            || self.find_method(class, &camel).is_some()
+        self.app().is_none_or(|app| {
+            [&format!("get{studly}Attribute"), &camel]
+                .into_iter()
+                .any(|name| {
+                    let method = hooks::Member::Method(name);
+                    hooks::find(app.facts, class, method, hooks::MODEL) != hooks::Found::Absent
+                })
+        })
     }
 
     /// The attributes PHP's model holds when the `created` observers of a `firstOrCreate()` /
@@ -7470,39 +7483,16 @@ impl T<'_, '_> {
         Some(Ok(out))
     }
 
-    /// Whether the model's class (or one of the app's classes it extends) declares
-    /// `protected $attributes = [..]` with defaults: they come first in `getAttributes()`.
+    /// Whether the model's class, one of its traits or a parent declares
+    /// `protected $attributes = [..]` with defaults, or may: they come first in
+    /// `getAttributes()`.
     pub(super) fn model_has_default_attributes(&self, class: &str) -> bool {
         let Some(app) = self.app() else {
             return true;
         };
-        let mut owner = class.to_owned();
-        for _ in 0..8 {
-            let Some((_, parsed)) = app.facts.class(&owner) else {
-                return false;
-            };
-            let Some(c) = parsed.class(&owner) else {
-                return false;
-            };
-            if c.properties.iter().any(|p| {
-                p.name == "attributes"
-                    && !p.is_static
-                    && match &p.default {
-                        None => false,
-                        Some(Expr::Array(a)) => !a.is_empty(),
-                        Some(_) => true,
-                    }
-            }) {
-                return true;
-            }
-            match c.extends.as_deref().map(|p| p.trim_start_matches('\\')) {
-                Some(p) if p.starts_with("App\\") || p.starts_with("Modules\\") => {
-                    owner = p.to_owned()
-                }
-                _ => return false,
-            }
-        }
-        false
+        let attributes = hooks::Member::Property("attributes");
+        let found = hooks::find(app.facts, class, attributes, hooks::MODEL);
+        matches!(found, hooks::Found::Unknown(_)) || found.places().iter().any(|p| !p.inert)
     }
 
     /// An observer's method (or one it inherits from an app class), for the rules that look at
@@ -9443,9 +9433,9 @@ impl T<'_, '_> {
     /// The connection a model always reads (`getConnectionName()` returning a constant), if any.
     pub(super) fn pinned_connection(&self, class: &str) -> Option<String> {
         let app = self.app()?;
-        let (_, parsed) = app.facts.class(class)?;
-        let c = parsed.class(class)?;
-        let m = c.method("getConnectionName")?;
+        let name = "getConnectionName";
+        let found = hooks::find(app.facts, class, hooks::Member::Method(name), hooks::MODEL);
+        let m = hooks::method_at(app.facts, found.places().first()?, name)?;
         match m.body.first() {
             Some(Stmt::Return(_, Some(Expr::Str(s)))) => Some(s.clone()),
             Some(Stmt::Return(_, Some(Expr::Call(n, a)))) if n == "config" && a.len() == 1 => {

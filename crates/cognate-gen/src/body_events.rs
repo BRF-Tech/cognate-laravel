@@ -15,7 +15,7 @@
 //! that is broadcast or waits for the commit, and an event whose constructor computes.
 
 use super::{AppS, S, T};
-use crate::facts::EventListener;
+use crate::facts::{EventListener, Facts};
 use crate::names;
 use crate::php::{self, Expr, Stmt};
 use crate::report::GapClass;
@@ -30,6 +30,42 @@ const NOT_NOW: &[&str] = &[
     "ShouldDispatchAfterCommit",
     "ShouldQueue",
 ];
+
+/// The interfaces a class has: its own, its parents' and those they extend. And the first parent
+/// whose source isn't the app's.
+fn interfaces(facts: &Facts, class: &str) -> (Vec<String>, Option<String>) {
+    let mut unread = None;
+    let mut names: Vec<String> = Vec::new();
+    for name in std::iter::once(class.to_owned()).chain(facts.ancestors(class)) {
+        match facts
+            .class(&name)
+            .as_ref()
+            .and_then(|(_, p)| p.class(&name))
+        {
+            Some(c) => names.extend(c.implements.iter().cloned()),
+            None => unread = Some(name),
+        }
+    }
+    let mut i = 0;
+    while i < names.len() {
+        let name = names[i].trim_start_matches('\\').to_owned();
+        i += 1;
+        if let Some(c) = facts
+            .class(&name)
+            .as_ref()
+            .and_then(|(_, p)| p.class(&name))
+        {
+            let more: Vec<String> = c
+                .parents
+                .iter()
+                .filter(|p| !names.contains(p))
+                .cloned()
+                .collect();
+            names.extend(more);
+        }
+    }
+    (names, unread)
+}
 
 /// Whether `pattern` (`orders.*`) matches `name` as `Str::is` does.
 pub(super) fn str_is(pattern: &str, name: &str) -> bool {
@@ -122,8 +158,17 @@ impl T<'_, '_> {
             );
             return Some(None);
         }
-        if let Some(i) = c
-            .implements
+        let (interfaces, unread) = interfaces(app.facts, &class);
+        if let Some(parent) = unread {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &format!("event `{base}` of a parent class that isn't in the app's code"),
+                format!("`{parent}` may broadcast it or hold it until the transaction commits"),
+            );
+            return Some(None);
+        }
+        if let Some(i) = interfaces
             .iter()
             .find(|i| NOT_NOW.contains(&names::basename(i)))
         {

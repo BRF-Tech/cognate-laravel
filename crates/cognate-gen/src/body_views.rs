@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 
 use super::{E, T, Ty};
 use crate::blade::ViewCall;
+use crate::hooks;
 use crate::names;
 use crate::php::{self, BinOp, Expr, Stmt, UnOp};
 use crate::report::{Gap, GapClass};
@@ -605,7 +606,12 @@ impl T<'_, '_> {
                 php::visit_stmt(s, &mut |e| {
                     if let Expr::MethodCall { object, method, .. } = e
                         && php::is_this(object)
-                        && self.find_method(&c, method).is_some()
+                        && (self.find_method(&c, method).is_some()
+                            || self.ctx.app.is_some_and(|app| {
+                                let method = hooks::Member::Method(method);
+                                hooks::find(app.facts, &c, method, hooks::MODEL)
+                                    != hooks::Found::Absent
+                            }))
                     {
                         todo.push((c.clone(), method.clone()));
                     }

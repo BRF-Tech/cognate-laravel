@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 
 use super::app::{AppE, AppS, column_of, column_of_name};
 use super::{E, S, T, Ty};
+use crate::hooks;
 use crate::ir::{self, FieldType};
 use crate::names;
 use crate::php::{self, Expr, Stmt};
@@ -242,19 +243,22 @@ impl T<'_, '_> {
         let Some(c) = parsed.class(class) else {
             return Err("its class isn't found".to_owned());
         };
-        if c.methods.iter().any(|f| {
-            matches!(
-                f.name.as_str(),
-                "uniqueIds" | "newUniqueId" | "usesUniqueIds"
-            )
-        }) {
-            return Err("the model's own unique ids".to_owned());
+        let facts = self.app().ok_or("outside the app")?.facts;
+        for name in ["uniqueIds", "newUniqueId", "usesUniqueIds"] {
+            let method = hooks::Member::Method(name);
+            let found = hooks::find(facts, class, method, hooks::MODEL);
+            if let hooks::Found::Own(_) = found {
+                return Err("the model's own unique ids".to_owned());
+            }
+            if let Some(why) = found.elsewhere(method) {
+                return Err(why);
+            }
         }
         let app_parent = c
             .extends
             .as_deref()
             .is_some_and(|p| p.trim_start_matches('\\').starts_with("App\\"));
-        let has = c.traits.iter().any(|t| {
+        let gives = |t: &str| {
             matches!(
                 t.trim_start_matches('\\'),
                 "Illuminate\\Database\\Eloquent\\Concerns\\HasUuids"
@@ -262,7 +266,11 @@ impl T<'_, '_> {
                     | "Illuminate\\Database\\Eloquent\\Concerns\\HasVersion4Uuids"
                     | "Illuminate\\Database\\Eloquent\\Concerns\\HasVersion7Uuids"
             )
-        });
+        };
+        let has = c.traits.iter().any(|t| gives(t));
+        if !has && hooks::lineage(facts, class).iter().any(|t| gives(t)) {
+            return Err("a key that a trait of its trait, or of its parent, gives".to_owned());
+        }
         if !has && app_parent {
             return Err("a key its parent class may give".to_owned());
         }

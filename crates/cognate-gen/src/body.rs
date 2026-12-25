@@ -611,6 +611,22 @@ impl E {
     }
 }
 
+/// A query cast can raise PHP's array-to-string warning inside a translation probe.
+/// The probe must let that error wait until the original statement.
+pub fn casts_query(e: &E) -> bool {
+    let mut found = false;
+    walk::each_call(e, &mut |v| {
+        found |= matches!(
+            v,
+            walk::Visit::Op {
+                op: "query_cast",
+                ..
+            }
+        );
+    });
+    found
+}
+
 /// `view()`'s data, with `compact('a', 'b')` as the array it makes of those variables.
 fn view_data(args: &[php::Arg]) -> Option<Expr> {
     let data = Expr::positional(args, 1)?;

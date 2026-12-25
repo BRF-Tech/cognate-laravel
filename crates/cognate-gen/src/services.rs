@@ -27,6 +27,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::facts::Facts;
+use crate::hooks;
 use crate::ir;
 use crate::names;
 use crate::php::{self, AssignOp, BinOp, ClassKind, Expr, FunctionLike, Stmt, UnOp, Visibility};
@@ -608,7 +609,21 @@ fn provider_calls(
     out: &mut Vec<BootCall>,
     depth: usize,
 ) -> std::result::Result<(), String> {
-    let Some((declaring, file, m)) = method_in_chain(facts, from, phase) else {
+    let found = method_in_chain(facts, from, phase);
+    // A trait's method is the one PHP runs, before a parent's. What a package's class does is
+    // never about one of the app's.
+    let member = hooks::Member::Method(phase);
+    if let Some(place) = hooks::find(facts, from, member, hooks::LARAVEL)
+        .places()
+        .iter()
+        .find(|p| p.alias || found.as_ref().is_none_or(|(c, ..)| *c != p.class))
+    {
+        return Err(format!(
+            "`{from}` takes its `{phase}()` from a trait ({}), which the generator doesn't follow",
+            place.at
+        ));
+    }
+    let Some((declaring, file, m)) = found else {
         return Ok(());
     };
     if depth > 8 {

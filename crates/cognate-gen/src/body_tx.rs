@@ -16,6 +16,7 @@
 
 use super::writes::Write;
 use super::{AppE, AppS, E, Mode, S, T, Ty};
+use crate::hooks;
 use crate::ir::{ConfigBool, ConfigText, QueueConfig};
 use crate::names;
 use crate::php::{self, Expr, Stmt};
@@ -447,7 +448,10 @@ impl T<'_, '_> {
             let Some(c) = parsed.class(&owner) else {
                 return false;
             };
-            if methods.iter().any(|m| c.method(m).is_some()) {
+            if methods
+                .iter()
+                .any(|m| c.method(m).is_some() || hooks::in_traits(app.facts, c, m, hooks::MODEL))
+            {
                 return false;
             }
             match c.extends.as_deref().map(|p| p.trim_start_matches('\\')) {
@@ -893,6 +897,18 @@ impl T<'_, '_> {
             );
             return Some(None);
         }
+        // Such a job's `handle()` only fails: known here, before anything is written.
+        let mut unread = Vec::new();
+        crate::classes::job_hooks(app.facts, &c, &file, &mut unread);
+        if let Some(first) = unread.into_iter().next() {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                &format!("dispatch of `{base}`, whose job isn't generated"),
+                format!("{}: {}", first.construct, first.evidence),
+            );
+            return Some(None);
+        }
         if sync {
             // `Dispatcher::dispatchSync`: the job on the `sync` connection (`onConnection('sync')`).
             connection = Some("sync".to_owned());
@@ -1125,7 +1141,8 @@ const OPTIONS: [&str; 5] = ["connection", "queue", "delay", "afterCommit", "midd
 /// of the class itself. In a constructor that is any call on `$this`, since the method may set one.
 /// Or where it implements one of Laravel's queue interfaces other than `ShouldQueue` and, on the
 /// class itself, `ShouldQueueAfterCommit`: the generated app takes no unique lock
-/// (`ShouldBeUnique`) and encrypts no payload (`ShouldBeEncrypted`).
+/// (`ShouldBeUnique`) and encrypts no payload (`ShouldBeEncrypted`). Or a parent, a trait or an
+/// interface of it that isn't in the app's source, which may do any of these.
 fn unread_options(facts: &crate::facts::Facts, class: &str) -> Option<String> {
     const INTERFACES: &str = "Illuminate\\Contracts\\Queue\\";
     const ATTRIBUTES: &str = "Illuminate\\Queue\\Attributes\\";
@@ -1136,10 +1153,17 @@ fn unread_options(facts: &crate::facts::Facts, class: &str) -> Option<String> {
     while i < names.len() {
         let name = names[i].clone();
         i += 1;
-        let Some((file, parsed)) = facts.class(&name) else {
-            continue;
-        };
-        let Some(c) = parsed.class(&name) else {
+        let read = facts.class(&name);
+        let Some((file, c)) = read
+            .as_ref()
+            .and_then(|(file, parsed)| Some((file, parsed.class(&name)?)))
+        else {
+            // PHP's own interfaces have no namespace.
+            if name.contains('\\') && !hooks::JOB.has(&name) {
+                return Some(format!(
+                    "`{name}` isn't in the app's source and may set one of them"
+                ));
+            }
             continue;
         };
         // An interface's own parents are in `parents`.
@@ -2067,13 +2091,27 @@ pub fn boot_hooks(facts: &crate::facts::Facts, class: &str) -> Vec<BootHook> {
                 events: None,
             });
         }
-        if name == class || c.kind == php::ClassKind::Trait {
+        let alias = |n: &str| c.trait_aliases.iter().any(|a| a.eq_ignore_ascii_case(n));
+        if alias("booted") || alias("boot") {
+            out.push(BootHook {
+                why: format!(
+                    "`{owner}` ({file}) gives a trait's method the name `boot()` or `booted()`, which may register model events on `{base}`"
+                ),
+                events: None,
+            });
+        }
+        if name == class {
             continue;
         }
+        let what = if c.kind == php::ClassKind::Trait {
+            "a trait"
+        } else {
+            "an ancestor"
+        };
         if c.method("booted").is_some() || c.method("boot").is_some() {
             out.push(BootHook {
                 why: format!(
-                    "`{owner}::booted()` ({file}), an ancestor of `{base}`, may register model events"
+                    "`{owner}::booted()` ({file}), {what} of `{base}`, may register model events"
                 ),
                 events: None,
             });
@@ -2081,7 +2119,7 @@ pub fn boot_hooks(facts: &crate::facts::Facts, class: &str) -> Vec<BootHook> {
         if text.contains("$dispatchesEvents") {
             out.push(BootHook {
                 why: format!(
-                    "`{owner}` ({file}), an ancestor of `{base}`, declares model events, which aren't read yet"
+                    "`{owner}` ({file}), {what} of `{base}`, declares model events, which aren't read yet"
                 ),
                 events: None,
             });

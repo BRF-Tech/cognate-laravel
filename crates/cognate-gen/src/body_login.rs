@@ -14,6 +14,7 @@ use std::collections::BTreeSet;
 
 use super::{AppE, AppS, E, GapClass, HParam, Mode, S, T, Ty};
 use crate::facts::Facts;
+use crate::hooks;
 use crate::names;
 use crate::php::{self, Arg, AssignOp, BinOp, Expr, FunctionLike, Stmt, UnOp};
 
@@ -538,23 +539,22 @@ pub fn tokens(
     if user.soft {
         return Err(format!("`{}` is soft-deleted", user.class));
     }
-    let class = facts.class(&user.class);
-    let own = class.as_ref().and_then(|(_, f)| f.class(&user.class));
-    if let Some(m) = own.and_then(|c| {
-        c.methods.iter().find(|m| {
-            [
-                "tokens",
-                "createToken",
-                "generateTokenString",
-                "currentAccessToken",
-                "withAccessToken",
-                "getMorphClass",
-            ]
-            .iter()
-            .any(|n| m.name.eq_ignore_ascii_case(n))
-        })
-    }) {
-        return Err(format!("`{}` has its own `{}()`", user.class, m.name));
+    for name in [
+        "tokens",
+        "createToken",
+        "generateTokenString",
+        "currentAccessToken",
+        "withAccessToken",
+        "getMorphClass",
+    ] {
+        let method = hooks::Member::Method(name);
+        let found = hooks::find(facts, &user.class, method, hooks::MODEL);
+        if let hooks::Found::Own(_) = found {
+            return Err(format!("`{}` has its own `{name}()`", user.class));
+        }
+        if let Some(why) = found.elsewhere(method) {
+            return Err(why);
+        }
     }
     let key = user
         .fields
