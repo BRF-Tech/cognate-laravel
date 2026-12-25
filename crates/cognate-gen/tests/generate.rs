@@ -1545,7 +1545,7 @@ fn the_php_apps_database_cache_store_is_shared() {
         "crate::php_cache::remember::<i64, _>(&cognate_cache_key, crate::php_cache::Ttl::Seconds(cognate_cache_ttl), crate::php_cache::Returns { function: \"App\\\\Models\\\\Ferry::fareCount\", ty: \"int\", strict: false },",
         "crate::php_cache::forget(&cognate_cache_key).await?;",
         "return Ok(cognate_cached);",
-        ").kind).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned))",
+        "crate::php::json_finite(&(cognate_this.clone()).kind)?.as_str().map(str::to_owned)",
     ] {
         assert!(functions.contains(part), "{part}\n{functions}");
     }
