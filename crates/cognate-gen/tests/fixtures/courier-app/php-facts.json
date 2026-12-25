@@ -1,0 +1,905 @@
+{
+  "schema": "cognate.php-facts/1",
+  "generated_at": "2026-12-25T00:00:00Z",
+  "generator": {
+    "package": "brf-tech/cognate-laravel",
+    "version": "0.0.1",
+    "laravel": "13.45.0"
+  },
+  "app_root": "crates/cognate-gen/tests/fixtures/courier-app/app",
+  "types": {
+    "models": [
+      {
+        "class": "App\\Models\\Mark",
+        "file": "app/Models/Mark.php",
+        "line": 8,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Parcel",
+        "file": "app/Models/Parcel.php",
+        "line": 8,
+        "abstract": false
+      },
+      {
+        "class": "App\\Models\\Partner",
+        "file": "app/Models/Partner.php",
+        "line": 7,
+        "abstract": false
+      }
+    ]
+  },
+  "laravel": {
+    "routes": [
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/send",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@send",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:26",
+        "order": 0,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/route",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@route",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:36",
+        "order": 1,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/sort",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@sort",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:45",
+        "order": 2,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/drop",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@drop",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:53",
+        "order": 3,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/later",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@later",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:65",
+        "order": 4,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/nested",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@nested",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:78",
+        "order": 5,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/undo",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@undo",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:92",
+        "order": 6,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/stop",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@stop",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:104",
+        "order": 7,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/weigh/{grams}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@weigh",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:116",
+        "order": 8,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/lost",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@lost",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:125",
+        "order": 9,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/reject/{kind}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@reject",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:133",
+        "order": 10,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/relay",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@relay",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:141",
+        "order": 11,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/notify/{partner}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@notify",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:148",
+        "order": 12,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          },
+          {
+            "parameter": "partner",
+            "variable": "partner",
+            "class": "App\\Models\\Partner",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/ask/{partner}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@ask",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:156",
+        "order": 13,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          },
+          {
+            "parameter": "partner",
+            "variable": "partner",
+            "class": "App\\Models\\Partner",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/call/{partner}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@call",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:163",
+        "order": 14,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          },
+          {
+            "parameter": "partner",
+            "variable": "partner",
+            "class": "App\\Models\\Partner",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/poll/{partner}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@poll",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:172",
+        "order": 15,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          },
+          {
+            "parameter": "partner",
+            "variable": "partner",
+            "class": "App\\Models\\Partner",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/parcels/{parcel}/seal",
+        "name": null,
+        "action": "App\\Http\\Controllers\\ParcelController@seal",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/ParcelController.php:181",
+        "order": 16,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "parcel",
+            "variable": "parcel",
+            "class": "App\\Models\\Parcel",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      }
+    ],
+    "models": [
+      {
+        "class": "App\\Models\\Mark",
+        "raw": {
+          "class": "App\\Models\\Mark",
+          "database": "sqlite",
+          "table": "marks",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "parcel_id",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "seen",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "note",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "try_no",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": []
+        }
+      },
+      {
+        "class": "App\\Models\\Parcel",
+        "raw": {
+          "class": "App\\Models\\Parcel",
+          "database": "sqlite",
+          "table": "parcels",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "code",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "status",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "grams",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": [
+            {
+              "name": "marks",
+              "type": "HasMany",
+              "related": "App\\Models\\Mark"
+            }
+          ],
+          "events": [],
+          "observers": []
+        }
+      },
+      {
+        "class": "App\\Models\\Partner",
+        "raw": {
+          "class": "App\\Models\\Partner",
+          "database": "sqlite",
+          "table": "partners",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "label",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "secret",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "url",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": []
+        }
+      }
+    ],
+    "providers": [
+      "App\\Providers\\AppServiceProvider"
+    ],
+    "events": {
+      "events": {},
+      "wildcards": []
+    },
+    "http_middleware": {
+      "global": [
+        "Illuminate\\Http\\Middleware\\ValidatePathEncoding",
+        "Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks",
+        "Illuminate\\Http\\Middleware\\TrustProxies",
+        "Illuminate\\Http\\Middleware\\HandleCors",
+        "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestsDuringMaintenance",
+        "Illuminate\\Http\\Middleware\\ValidatePostSize",
+        "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings",
+        "Illuminate\\Foundation\\Http\\Middleware\\ConvertEmptyStringsToNull"
+      ],
+      "groups": {
+        "web": [
+          "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+          "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+          "Illuminate\\Session\\Middleware\\StartSession",
+          "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+          "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "api": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ]
+      },
+      "aliases": {
+        "auth": "Illuminate\\Auth\\Middleware\\Authenticate",
+        "auth.basic": "Illuminate\\Auth\\Middleware\\AuthenticateWithBasicAuth",
+        "auth.session": "Illuminate\\Session\\Middleware\\AuthenticateSession",
+        "cache.headers": "Illuminate\\Http\\Middleware\\SetCacheHeaders",
+        "can": "Illuminate\\Auth\\Middleware\\Authorize",
+        "guest": "Illuminate\\Auth\\Middleware\\RedirectIfAuthenticated",
+        "password.confirm": "Illuminate\\Auth\\Middleware\\RequirePassword",
+        "precognitive": "Illuminate\\Foundation\\Http\\Middleware\\HandlePrecognitiveRequests",
+        "signed": "Illuminate\\Routing\\Middleware\\ValidateSignature",
+        "throttle": "Illuminate\\Routing\\Middleware\\ThrottleRequests",
+        "verified": "Illuminate\\Auth\\Middleware\\EnsureEmailIsVerified"
+      },
+      "settings": {
+        "cors": {
+          "config": {
+            "paths": [
+              "api/*",
+              "sanctum/csrf-cookie"
+            ],
+            "allowed_methods": [
+              "*"
+            ],
+            "allowed_origins": [
+              "*"
+            ],
+            "allowed_origins_patterns": [],
+            "allowed_headers": [
+              "*"
+            ],
+            "exposed_headers": [],
+            "max_age": 0,
+            "supports_credentials": false
+          },
+          "skip": 0
+        },
+        "proxies": {
+          "at": null,
+          "headers": null,
+          "config": null
+        },
+        "trim": {
+          "except": [],
+          "skip": 0
+        },
+        "empty_to_null": {
+          "skip": 0
+        },
+        "cookies": {
+          "clear": [],
+          "serialize": false,
+          "session": "laravel-session"
+        },
+        "signature": {
+          "except": []
+        },
+        "guests": "default",
+        "users": "default"
+      }
+    }
+  },
+  "lazy_loading": {
+    "recorded": false,
+    "violations": []
+  },
+  "errors": []
+}

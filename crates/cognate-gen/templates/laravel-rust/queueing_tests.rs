@@ -194,6 +194,111 @@ mod tests {
         }
     }
 
+    /// The same app with the `database` queue as its default, which a test then sends to.
+    fn database_app() -> laravel::Application {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let file = std::env::temp_dir().join(format!(
+            "cognate-queue-tables-{}-{n}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&file);
+        crate::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_envs([
+                ("DATABASE_URL", format!("sqlite://{}?mode=rwc", file.display()).as_str()),
+                ("QUEUE_CONNECTION", "database"),
+                // PHP's own setting, which its table keeps.
+                ("DB_QUEUE_TABLE", "jobs"),
+                ("CACHE_STORE", "memory"),
+                ("SESSION_DRIVER", "memory"),
+            ])
+            .create()
+    }
+
+    async fn queued(table: &str) -> laravel::Result<i64> {
+        let jobs = laravel::db::default_connection()?.table(table);
+        Ok(i64::try_from(jobs.count().await?).unwrap_or(i64::MAX))
+    }
+
+    static SITE: &[Site] = &[Site {
+        at: "test",
+        connection: Some("database"),
+        after_commit: Some(true),
+        inside: false,
+        then: &[],
+    }];
+
+    async fn refused(name: &str, reason: &str) {
+        for error in [
+            ready(SITE).await.unwrap_err(),
+            dispatch(probe("refused"), Some(true), Some("database"), None, "test")
+                .await
+                .unwrap_err(),
+        ] {
+            crate::errors::guard_tests::assert_guard(name, &error);
+            let message = crate::errors::Exception::caught(&error, &[]).message;
+            assert!(message.contains(reason), "{name}: {message}");
+        }
+    }
+
+    #[laravel::test(app = database_app)]
+    async fn the_database_queue_keeps_its_jobs_in_tables_of_its_own() -> laravel::Result<()> {
+        // PHP's own tables are there, and stay empty.
+        for table in [
+            "CREATE TABLE jobs (id INTEGER PRIMARY KEY, payload TEXT, available_at INTEGER NOT NULL)",
+            "CREATE TABLE failed_jobs (id INTEGER PRIMARY KEY, uuid TEXT, failed_at TIMESTAMP)",
+        ] {
+            laravel::db::default_connection()?
+                .query(table)
+                .statement()
+                .await?;
+        }
+        refused("no table", "`cognate_jobs` isn't there").await;
+
+        laravel::db::transaction(async |tx| crate::queue_tables::create(tx).await).await?;
+        ready(SITE).await?;
+        dispatch(probe("now"), None, Some("database"), Some("mail"), "test").await?;
+        assert_eq!(queued("cognate_jobs").await?, 1);
+        let row: Option<(String, i64)> = laravel::db::default_connection()?
+            .table("cognate_jobs")
+            .select(["queue", "attempts"])
+            .first()
+            .await?;
+        assert_eq!(row, Some(("mail".to_owned(), 0)));
+
+        // After the commit, and never on a rollback.
+        laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+            dispatch(probe("later"), Some(true), Some("database"), None, "test").await?;
+            assert_eq!(queued("cognate_jobs").await?, 1);
+            Ok(())
+        })
+        .await?;
+        assert_eq!(queued("cognate_jobs").await?, 2);
+        let failed = laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+            dispatch(probe("never"), Some(true), Some("database"), None, "test").await?;
+            Err(rollback())
+        })
+        .await;
+        assert!(failed.is_err());
+        assert_eq!(queued("cognate_jobs").await?, 2);
+        assert_eq!(queued("jobs").await?, 0);
+        assert_eq!(queued("failed_jobs").await?, 0);
+        Ok(())
+    }
+
+    #[laravel::test(app = database_app)]
+    async fn a_queue_table_of_php_is_refused_before_anything_is_written() -> laravel::Result<()> {
+        let database = laravel::db::default_connection()?;
+        database
+            .query("CREATE TABLE cognate_jobs (id INTEGER PRIMARY KEY, payload TEXT, available_at INTEGER NOT NULL)")
+            .statement()
+            .await?;
+        refused("PHP's table", "`cognate_jobs` is PHP's own").await;
+        assert_eq!(queued("cognate_jobs").await?, 0);
+        Ok(())
+    }
+
     #[laravel::test(app = probe_app)]
     async fn a_job_php_pushes_before_the_commit_fails_closed_inside_a_transaction() -> laravel::Result<()> {
         probe_table().await?;

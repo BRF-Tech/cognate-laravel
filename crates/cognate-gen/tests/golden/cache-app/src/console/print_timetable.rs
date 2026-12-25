@@ -29,7 +29,7 @@ pub(crate) async fn run(
         out.line(Some("error"), "No line is running.");
         return Ok(1);
     };
-    let timetable = crate::app_code::ferry_timetable(ferry.clone()).await?;
+    let timetable = Box::pin(crate::app_code::ferry_timetable(ferry.clone())).await?;
     let text = crate::php::json_text({
     let timetable = crate::errors::php_value(&timetable.clone());
     #[allow(unused_parens)]
@@ -39,7 +39,7 @@ pub(crate) async fn run(
     })()
     .map_err(crate::errors::Exception::php)?;
     crate::errors::php_json(&cognate_value)?
-});
+})?;
     let stops = {
     let timetable = crate::errors::php_value(&timetable.clone());
     #[allow(unused_parens)]

@@ -29,6 +29,6 @@ pub(crate) async fn run(
         out.line(Some("error"), "No line is running.");
         return Ok(1);
     };
-    out.line(None, &format!("Fares: {}", crate::app_code::ferry_fare_count(ferry.clone()).await?));
+    out.line(None, &format!("Fares: {}", Box::pin(crate::app_code::ferry_fare_count(ferry.clone())).await?));
     Ok(0)
 }

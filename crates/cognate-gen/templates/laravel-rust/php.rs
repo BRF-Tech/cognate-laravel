@@ -48,6 +48,34 @@ pub fn only_stops<T>(answer: laravel::Result<T>) -> laravel::Result<()> {
     }
 }
 
+/// `+`, `-` and `*` of two integers: past them PHP goes on with a float, which the typed integer
+/// here can't hold.
+pub fn int_add(a: i64, b: i64) -> laravel::Result<i64> {
+    a.checked_add(b).ok_or_else(|| overflow("+"))
+}
+
+pub fn int_sub(a: i64, b: i64) -> laravel::Result<i64> {
+    a.checked_sub(b).ok_or_else(|| overflow("-"))
+}
+
+pub fn int_mul(a: i64, b: i64) -> laravel::Result<i64> {
+    a.checked_mul(b).ok_or_else(|| overflow("*"))
+}
+
+fn overflow(op: &str) -> laravel::Error {
+    not_translated(format!("an integer overflow in {op}: PHP goes on with a float"))
+}
+
+/// [`int_add`] on a model's integer column, in the column's own type.
+pub fn column_add<T: Into<i64> + TryFrom<i64>>(a: T, b: T) -> laravel::Result<T> {
+    T::try_from(int_add(a.into(), b.into())?).map_err(|_| overflow("+"))
+}
+
+/// [`int_sub`] on a model's integer column, in the column's own type.
+pub fn column_sub<T: Into<i64> + TryFrom<i64>>(a: T, b: T) -> laravel::Result<T> {
+    T::try_from(int_sub(a.into(), b.into())?).map_err(|_| overflow("-"))
+}
+
 /// What a rule of `crate::php_version` answers: PHP's warning is Laravel's `ErrorException`.
 fn versioned<T>(answer: crate::php_version::Answer<T>) -> laravel::Result<T> {
     answer.map_err(|stop| match stop {
@@ -76,6 +104,17 @@ pub(crate) fn numeric_decode(error: &laravel::Error) -> Option<laravel::Error> {
 /// `null` for an optional slot.
 pub fn none<T>() -> Option<T> {
     None
+}
+
+/// What Laravel answers with a value a route returns or `response($value, $status)` is given
+/// (`Router::toResponse`, `Response::setContent`): an array, a model's too, as JSON, any other
+/// value as its text, null as an empty page.
+pub fn content(value: Value, status: u16) -> laravel::Result<laravel::http::Response> {
+    use laravel::http::IntoResponse;
+    if value.is_array() || value.is_object() {
+        return Ok(Json(value).checked()?.with_status(status));
+    }
+    Ok(laravel::view::Html::raw(json_text(value)?).with_status(status))
 }
 
 /// The response Laravel's `Redirector` gives (`redirect($to)`, `->to()`, `->away()`,
@@ -799,8 +838,7 @@ pub fn bind_opt_text(v: Value) -> laravel::Result<Option<String>> {
     match v {
         Value::Null => Ok(None),
         Value::Bool(b) => Ok(Some(if b { "1" } else { "0" }.to_owned())),
-        Value::Array(_) | Value::Object(_) => Err(error(&["ErrorException", "Exception", "Throwable"], "Array to string conversion".to_owned())),
-        other => Ok(Some(json_text(other))),
+        other => json_text(other).map(Some),
     }
 }
 
@@ -833,7 +871,7 @@ pub fn input_text_or(v: Option<Value>, default: impl Into<String>) -> laravel::R
             "`false`, a list or an object sent where the app reads a text",
         )),
         Value::Bool(true) => Ok(Some("1".to_owned())),
-        other => Ok(Some(json_text(other))),
+        other => Ok(Some(plain_text(other))),
     }
 }
 
@@ -957,9 +995,18 @@ pub fn must_some<T>(v: Option<T>, method: impl AsRef<str>) -> laravel::Result<T>
     })
 }
 
-/// PHP's `(string)` of an array value: null and false are `""`, true `"1"`, floats with
-/// `precision=14` (`%.14G`), an array `"Array"` (PHP's warning is left out).
-pub fn json_text(v: Value) -> String {
+/// PHP's `(string)` of an array value ([`plain_text`]); an array is Laravel's `ErrorException` for
+/// PHP's "Array to string conversion" warning.
+pub fn json_text(v: Value) -> laravel::Result<String> {
+    match v {
+        Value::Array(_) | Value::Object(_) => Err(error(&["ErrorException", "Exception", "Throwable"], "Array to string conversion".to_owned())),
+        other => Ok(plain_text(other)),
+    }
+}
+
+/// PHP's `(string)` of a scalar: null and false are `""`, true `"1"`, floats with `precision=14`
+/// (`%.14G`). The callers have refused an array.
+pub fn plain_text(v: Value) -> String {
     match v {
         Value::Null | Value::Bool(false) => String::new(),
         Value::Bool(true) => "1".to_owned(),
@@ -990,13 +1037,13 @@ impl ModelIds for String {
     }
 }
 
-/// An array value: `null` has no id, any other scalar its `(string)` ([`json_text`]: `true` is
+/// An array value: `null` has no id, any other scalar its `(string)` ([`plain_text`]: `true` is
 /// `"1"`, `false` `""`). An array never gets here: `where_opt_*` answers 501 for it first.
 impl ModelIds for Value {
     fn model_ids(&self) -> Vec<String> {
         match self {
             Value::Null => Vec::new(),
-            other => vec![json_text(other.clone())],
+            other => vec![plain_text(other.clone())],
         }
     }
 }
@@ -1404,12 +1451,7 @@ pub fn date_from_text_in(
             format!("SQLSTATE[22007]: Invalid datetime format: 7 ERROR:  invalid input syntax for type timestamp: \"{v}\""),
         ));
     }
-    let Some((y, mo, d, h, mi, s)) = php_date_parts(&v) else {
-        return Err(not_translated(OTHER_DATE_TEXT));
-    };
-    // PHP rolls an overflowing day into the next month: not translated.
-    let wall = laravel::time::civil::DateTime::new(y, mo, d, h, mi, s, 0)
-        .map_err(|_| not_translated(OTHER_DATE_TEXT))?;
+    let wall = date_wall(&v, tz).ok_or_else(|| not_translated(OTHER_DATE_TEXT))?;
     crate::clock::from_db_wall_in(wall, tz).map(crate::clock::DbTime::at)
 }
 
@@ -1486,13 +1528,9 @@ pub fn date_cast_from_text(v: String) -> laravel::Result<DateColumn> {
             format!("SQLSTATE[22007]: Invalid datetime format: 7 ERROR:  invalid input syntax for type date: \"{v}\""),
         ));
     }
-    let Some((y, mo, d, _, _, _)) = php_date_parts(&v) else {
-        return Err(not_translated(OTHER_DATE_TEXT));
-    };
-    // PHP rolls an overflowing day into the next month: not translated (as `date_from_text`).
-    laravel::time::civil::Date::new(y, mo, d)
-        .map(Into::into)
-        .map_err(|_| not_translated(OTHER_DATE_TEXT))
+    date_wall(&v, crate::clock::timezone())
+        .map(|wall| wall.date().into())
+        .ok_or_else(|| not_translated(OTHER_DATE_TEXT))
 }
 
 pub fn opt_date_cast_from_text(v: Option<String>) -> laravel::Result<Option<DateColumn>> {
@@ -1568,67 +1606,120 @@ pub fn uncast_time_text_in(
         .map_err(|_| "a wall time the app's zone can't hold")
 }
 
-/// The wall time of a date text in the forms [`date_from_text`] reads.
-fn php_date_parts(v: &str) -> Option<(i16, i8, i8, i8, i8, i8)> {
-    fn digits(s: &str, min: usize, max: usize) -> Option<(i64, &str)> {
-        let n = s.bytes().take_while(u8::is_ascii_digit).count();
-        if n < min || n > max {
+/// Validation checks the calendar day. Eloquent stores the parsed wall
+/// clock, while a date comparison uses the explicit offset to get Unix seconds.
+pub(crate) struct Calendar {
+    pub wall: Option<laravel::time::civil::DateTime>,
+    offset: Option<i32>,
+}
+
+impl Calendar {
+    pub fn instant(&self) -> Option<i64> {
+        let wall = self.wall?;
+        let instant = match self.offset {
+            Some(offset) => laravel::time::tz::Offset::from_seconds(offset).ok()?.to_timestamp(wall).ok()?,
+            None => crate::clock::from_db_wall_in(wall, crate::clock::timezone()).ok()?.at(),
+        };
+        Some(instant.as_second())
+    }
+}
+
+pub(crate) fn calendar(text: &str) -> Option<Calendar> {
+    use laravel::time::civil::Date;
+    use laravel::validation::regex::Regex;
+    static PATTERN: std::sync::LazyLock<Regex> =
+        std::sync::LazyLock::new(|| Regex::new(r"COGNATE_CALENDAR_PATTERN").unwrap());
+    if !text.is_ascii() {
+        return None;
+    }
+    let captures = PATTERN.captures(text.trim())?;
+    let field = |name: &str| captures.name(name).map_or("", |m| m.as_str());
+    let number = |name: &str| field(name).parse::<i8>().unwrap_or(0);
+    let (year, month, day): (i16, i8, i8) = if !field("ymd").is_empty() {
+        let ymd = field("ymd");
+        if ymd.bytes().all(|b| b.is_ascii_digit()) {
+            (ymd[..4].parse().ok()?, ymd[4..6].parse().ok()?, ymd[6..].parse().ok()?)
+        } else {
+            let mut parts = ymd.split(['-', '/']);
+            (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?, parts.next()?.parse().ok()?)
+        }
+    } else if !field("mdy").is_empty() || !field("dmy").is_empty() {
+        let us = !field("mdy").is_empty();
+        let mut parts = field(if us { "mdy" } else { "dmy" }).split(['/', '-', '.']);
+        let a = parts.next()?.parse().ok()?;
+        let b = parts.next()?.parse().ok()?;
+        let year = parts.next()?.parse().ok()?;
+        if us { (year, a, b) } else { (year, b, a) }
+    } else {
+        let first = !field("first").is_empty();
+        let name = field(if first { "first" } else { "month" });
+        let months = ["January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"];
+        let month = months.iter().position(|m| m.eq_ignore_ascii_case(name) || m[..3].eq_ignore_ascii_case(name))?;
+        (field(if first { "yyyy" } else { "year" }).parse().ok()?,
+            (month + 1) as i8, number(if first { "dom" } else { "day" }))
+    };
+    let (mut h, mi, sec) = (number("hour"), number("minute"), number("second"));
+    if !field("ampm").is_empty() {
+        if !(1..=12).contains(&h) {
             return None;
         }
-        Some((s[..n].parse().ok()?, &s[n..]))
+        h = h % 12 + if field("ampm").eq_ignore_ascii_case("pm") { 12 } else { 0 };
     }
-    fn standard(s: &str) -> Option<(i64, i64, i64, &str)> {
-        let (y, r) = digits(s, 4, 4)?;
-        let r = r.strip_prefix('-')?;
-        let (mo, r) = digits(r, 1, 2)?;
-        let r = r.strip_prefix('-')?;
-        let (d, r) = digits(r, 1, 2)?;
-        Some((y, mo, d, r))
-    }
-    // `isStandardDateFormat()`: `^(\d{4})-(\d{1,2})-(\d{1,2})$`, the start of that day.
-    if let Some((y, mo, d, "")) = standard(v) {
-        return Some((y as i16, i8::try_from(mo).ok()?, i8::try_from(d).ok()?, 0, 0, 0));
-    }
-    let t = v.trim();
-    let (y, mo, d, r) = standard(t)?;
-    if mo > 12 || d > 31 {
-        return None;
-    }
-    let r = r.strip_prefix('T').or_else(|| r.strip_prefix('t')).or_else(|| r.strip_prefix(' '))?;
-    let (h, r) = digits(r, 2, 2)?;
-    let r = r.strip_prefix(':')?;
-    let (mi, mut r) = digits(r, 2, 2)?;
-    let mut s = 0;
-    if let Some(rest) = r.strip_prefix(':') {
-        let (sec, rest) = digits(rest, 2, 2)?;
-        s = sec;
-        r = rest;
-        if let Some(rest) = r.strip_prefix('.') {
-            let (_, rest) = digits(rest, 1, 9)?;
-            r = rest;
+    let zone = field("zone");
+    let offset = if zone.starts_with(['+', '-']) {
+        let digits = zone[1..].replace(':', "");
+        let hours = digits[..2].parse::<i32>().ok()?;
+        let minutes = if digits.len() == 4 { digits[2..].parse::<i32>().ok()? } else { 0 };
+        if hours > 14 || minutes > 59 {
+            return None;
         }
-    }
-    let zone_ok = match r {
-        "" | "Z" | "z" => true,
-        z => {
-            let z = z.strip_prefix('+').or_else(|| z.strip_prefix('-'));
-            match z {
-                Some(z) => match digits(z, 2, 2) {
-                    Some((_, "")) => true,
-                    Some((_, rest)) => {
-                        let rest = rest.strip_prefix(':').unwrap_or(rest);
-                        matches!(digits(rest, 2, 2), Some((_, "")))
-                    }
-                    None => false,
-                },
-                None => false,
+        let sign = if zone.starts_with('-') { -1 } else { 1 };
+        Some(sign * (hours * 3600 + minutes * 60))
+    } else {
+        (!zone.is_empty()).then_some(0)
+    };
+    let mut day = Date::new(year, month, day).ok().filter(|_| year > 0);
+    if let Some(d) = day {
+        let weekday = field("weekday");
+        if !weekday.is_empty() {
+            let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+            if !names[d.weekday().to_monday_zero_offset() as usize].eq_ignore_ascii_case(&weekday[..3]) {
+                return None;
             }
         }
-    };
-    if !zone_ok || h > 23 || mi > 59 || s > 59 {
+        if h == 24 && mi == 0 && sec == 0 && field("fraction").is_empty() {
+            day = Some(d.tomorrow().ok()?);
+            h = 0;
+        }
+    }
+    if h > 23 || mi > 59 || sec > 59 {
         return None;
     }
-    Some((y as i16, mo as i8, d as i8, h as i8, mi as i8, s as i8))
+    Some(Calendar {
+        wall: day.map(|d| d.at(h, mi, sec, 0)),
+        offset,
+    })
+}
+
+/// An eight-digit numeric string passes through is_numeric() before
+/// isStandardDateFormat(): Eloquent treats it as Unix seconds.
+fn date_wall(text: &str, tz: &laravel::time::tz::TimeZone) -> Option<laravel::time::civil::DateTime> {
+    let text = text.trim();
+    if text.len() == 8 && text.bytes().all(|b| b.is_ascii_digit()) {
+        let stamp = laravel::time::Timestamp::from_second(text.parse().ok()?).ok()?;
+        return Some(tz.to_datetime(stamp));
+    }
+    let parsed = calendar(text)?;
+    let wall = parsed.wall?;
+    // An explicit zone preserves the wall clock even inside a local DST gap.
+    // Refuse when this column's representation would silently move it.
+    if parsed.offset.is_some()
+        && matches!(tz.to_ambiguous_timestamp(wall).offset(), laravel::time::tz::AmbiguousOffset::Gap { .. })
+    {
+        return None;
+    }
+    Some(wall)
 }
 
 /// A date column's value written from text, as the raw attribute PHP keeps (`fromDateTime()`'s
@@ -1750,6 +1841,31 @@ where
     F: std::future::Future<Output = laravel::Result<T>>,
 {
     f.await
+}
+
+/// Eloquent's `createOrFirst()` after its first look (Laravel 13.45 `Eloquent\Builder`): `create`
+/// inserts the row and runs the model's events, in a savepoint when a transaction is open
+/// (`withSavepointIfNeeded`), and a unique violation from any of it reads the row with `first`,
+/// or is the error when there is none. The model, and whether this call created it.
+#[allow(dead_code)]
+pub async fn create_or_first<T, C, F>(create: C, first: F) -> laravel::Result<(T, bool)>
+where
+    C: AsyncFnOnce() -> laravel::Result<T>,
+    F: std::future::Future<Output = laravel::Result<Option<T>>>,
+{
+    let created = if laravel::db::in_transaction()? {
+        laravel::db::transaction(async |_tx| -> laravel::Result<T> { create().await }).await
+    } else {
+        create().await
+    };
+    match created {
+        Ok(row) => Ok((row, true)),
+        Err(error) if laravel::db::is_unique_violation(&error) => match first.await? {
+            Some(row) => Ok((row, false)),
+            None => Err(error),
+        },
+        Err(error) => Err(error),
+    }
 }
 
 /// An array from `(key, value)` pairs in order, as PHP holds it: a list when the keys are
@@ -1904,7 +2020,8 @@ pub fn check_json_gap() -> laravel::Result<()> {
 
 /// A JSON answer (`response()->json()`, an array or a model a route returns): laravel-rust's
 /// `Json` with the text Laravel's `JsonResponse` writes (`json_encode` with no flags): its
-/// floats, `/` and characters outside ASCII ([`PhpJsonText`]).
+/// floats, `/` and characters outside ASCII ([`PhpJsonText`]). A null is `{}`, as Symfony's
+/// constructor puts an empty `ArrayObject` in its place (`JsonResponse::__construct`).
 pub struct Json<T>(pub T);
 
 impl Json<Value> {
@@ -1947,7 +2064,7 @@ impl<T: serde::Serialize> laravel::http::IntoResponse for Json<T> {
                     laravel::http::header::CONTENT_TYPE,
                     laravel::http::HeaderValue::from_static("application/json"),
                 )],
-                body,
+                if body == b"null" { b"{}".to_vec() } else { body },
             )),
             Err(e) => laravel::http::IntoResponse::into_response(laravel::Error::new(
                 laravel::http::StatusCode::INTERNAL_SERVER_ERROR,
@@ -2461,7 +2578,7 @@ fn loose_scalar_eq(a: &Value, b: &Value) -> laravel::Result<bool> {
             match numeric(s) {
                 Some(p) => Ok(n.as_f64() == Some(p)),
                 // PHP 8: a non-numeric string against a number compares the number as text.
-                None => Ok(json_text(Value::Number(n.clone())) == *s),
+                None => Ok(plain_text(Value::Number(n.clone())) == *s),
             }
         }
         _ => Err(not_translated("unique() of arrays, booleans or null isn't translated")),
@@ -2494,13 +2611,7 @@ pub fn coll_unique(v: &Value) -> laravel::Result<Value> {
 pub fn implode(separator: String, v: Value) -> laravel::Result<String> {
     let mut parts = Vec::new();
     for (_, x) in foreach_entries(&v)? {
-        if matches!(x, Value::Array(_) | Value::Object(_)) {
-            return Err(error(
-                &["ErrorException", "Exception", "Throwable"],
-                "Array to string conversion".to_owned(),
-            ));
-        }
-        parts.push(json_text(x));
+        parts.push(json_text(x)?);
     }
     Ok(parts.join(&separator))
 }
@@ -3609,11 +3720,17 @@ mod tests {
             assert_eq!(json_int(Value::String(text.into())).unwrap(), want, "{text}");
         }
         assert_eq!(json_int(serde_json::json!(3.99)).unwrap(), 3);
-        assert_eq!(json_text(serde_json::json!(1.5)), "1.5");
-        assert_eq!(json_text(serde_json::json!(0.1)), "0.1");
-        assert_eq!(json_text(serde_json::json!(1e20)), "1.0E+20");
-        assert_eq!(json_text(serde_json::json!(0.00001)), "1.0E-5");
-        assert_eq!(json_text(serde_json::json!(true)), "1");
+        assert_eq!(plain_text(serde_json::json!(1.5)), "1.5");
+        assert_eq!(plain_text(serde_json::json!(0.1)), "0.1");
+        assert_eq!(plain_text(serde_json::json!(1e20)), "1.0E+20");
+        assert_eq!(plain_text(serde_json::json!(0.00001)), "1.0E-5");
+        assert_eq!(plain_text(serde_json::json!(true)), "1");
+        assert_eq!(json_text(serde_json::json!(true)).unwrap(), "1");
+        for array in [serde_json::json!([]), serde_json::json!({"a": 1})] {
+            let error = json_text(array).unwrap_err();
+            let raised = error.downcast_ref::<Exception>().unwrap();
+            assert_eq!((raised.classes[0], raised.message.as_str()), ("ErrorException", "Array to string conversion"));
+        }
         assert_eq!(json_int(serde_json::json!(true)).unwrap(), 1);
         assert_eq!(json_int(serde_json::json!([])).unwrap(), 0);
         assert_eq!(json_int(serde_json::json!([0])).unwrap(), 1);
@@ -3710,6 +3827,30 @@ mod tests {
         assert_eq!(at("2030-01-02 03:04:05").as_deref(), Some("2030-01-02T03:04:05Z"));
         assert_eq!(at("2030-01-02T03:04").as_deref(), Some("2030-01-02T03:04:00Z"));
         assert_eq!(at("2030-01-02T03:04:05.123+03:00").as_deref(), Some("2030-01-02T03:04:05Z"));
+        for (text, stored) in [
+            ("2026-1-5", "2026-01-05T00:00:00Z"),
+            ("2026/12/31", "2026-12-31T00:00:00Z"),
+            ("12/31/2026", "2026-12-31T00:00:00Z"),
+            ("01/02/2026", "2026-01-02T00:00:00Z"),
+            ("31.12.2026", "2026-12-31T00:00:00Z"),
+            ("31-12-2026", "2026-12-31T00:00:00Z"),
+            ("20261231", "1970-08-23T12:07:11Z"),
+            ("31 December 2026", "2026-12-31T00:00:00Z"),
+            ("December 31, 2026", "2026-12-31T00:00:00Z"),
+            ("31 Dec 2026 10:30 PM", "2026-12-31T22:30:00Z"),
+            ("Thu, 31 Dec 2026 12:01 AM UTC", "2026-12-31T00:01:00Z"),
+            ("Thursday, December 31, 2026", "2026-12-31T00:00:00Z"),
+            ("2026-12-31T10:30Z", "2026-12-31T10:30:00Z"),
+            ("2026-12-31T10:30:45.123456+03:00", "2026-12-31T10:30:45Z"),
+            ("2026-12-31 10:30 UTC", "2026-12-31T10:30:00Z"),
+            ("2026-12-31 24:00", "2027-01-01T00:00:00Z"),
+            (" 2026-12-31 ", "2026-12-31T00:00:00Z"),
+        ] {
+            assert_eq!(at(text).as_deref(), Some(stored), "{text}");
+        }
+        for text in ["2026-12-31 +1 day", "@123", "2026W53", "2026-12-31 10:30 Europe/Berlin", "2026-12-31 10:30 CET", "first day of December 2026", "12/31/26"] {
+            assert_eq!(date_from_text_in(text.into(), &utc).unwrap_err().status().as_u16(), 501, "{text}");
+        }
         assert_eq!(at("tomorrow"), None);
         assert_eq!(at("2030-02-30"), None);
         assert!(date_from_text_in(String::new(), &utc).is_err());

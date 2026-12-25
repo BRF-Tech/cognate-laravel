@@ -20,8 +20,8 @@ and the decisions left to a human (Cognate's report, with this target's gaps).
 OPTIONS:
     --php-facts <FILE>     The app's php-facts.json (Cognate's php/bin/cognate-facts)
     --audit <FILE>         The app's audit.json (cargo cognate audit); recognises package code
-    --database <URL>       Read the live schema: sqlite:<path> or pgsql:<database>
-                           (PostgreSQL through psql, with DB_HOST, DB_PORT, DB_USERNAME and
+    --database <URL>       Read the live schema: sqlite:<path>, pgsql:<database> or mysql:<database>
+                           (psql or mysql, with DB_HOST, DB_PORT, DB_USERNAME and
                            DB_PASSWORD from the environment)
     --pg-schema <NAME>     A PostgreSQL schema to read; repeat for more [default: public]
     --schema <FILE>        Read the schema from a cognate.db-schema/1 file instead
@@ -122,6 +122,11 @@ pub fn main(args: &[String]) -> ExitCode {
         (Some(url), None) => {
             if let Some(path) = url.strip_prefix("sqlite:") {
                 SchemaSource::Sqlite(PathBuf::from(path))
+            } else if let Some(db) = url.strip_prefix("mysql:") {
+                if !pg_schemas.is_empty() {
+                    return usage("--pg-schema is not supported with mysql:");
+                }
+                SchemaSource::MySql(db.to_owned())
             } else if let Some(db) = url
                 .strip_prefix("pgsql:")
                 .or_else(|| url.strip_prefix("postgres:"))
@@ -134,7 +139,9 @@ pub fn main(args: &[String]) -> ExitCode {
                     schemas: pg_schemas.clone(),
                 }
             } else {
-                return usage("--database takes sqlite:<path> or pgsql:<database>");
+                return usage(
+                    "--database takes sqlite:<path>, pgsql:<database> or mysql:<database>",
+                );
             }
         }
     };

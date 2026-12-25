@@ -43,7 +43,7 @@ const OBJECTS: [&str; 3] = ["Straight", "Twisted", "Pinned"];
 /// The controller's injected property of each of those classes.
 const INJECTED: [&str; 3] = ["straight", "twisted", "pinned"];
 /// What those methods answer with.
-const VALUES: [&str; 3] = ["'plain'", "php_uname()", "sprintf('%.1f', 2.5)"];
+const VALUES: [&str; 3] = ["'plain'", "php_uname()", "number_format(2.5, 1)"];
 
 /// Which of a row's three names stands in the place of its `@`.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -254,7 +254,7 @@ fn each(code: &str) -> String {
     let values = [
         "round(2.5) > 1.0 ? 'plain' : 'flat'",
         "php_uname()",
-        "sprintf('%.1f', 2.5)",
+        "number_format(2.5, 1)",
     ];
     METHODS
         .iter()
@@ -603,7 +603,12 @@ pub fn check(
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|g| !g["evidence"].as_str().unwrap_or("").contains("`sprintf`"))
+        .filter(|g| {
+            !g["evidence"]
+                .as_str()
+                .unwrap_or("")
+                .contains("`number_format`")
+        })
         .collect();
     if gaps.len() != 1 {
         bad.push(format!("{what}: the service that calls it has {gaps:?}"));

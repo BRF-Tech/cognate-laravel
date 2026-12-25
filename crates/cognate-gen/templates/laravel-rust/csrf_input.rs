@@ -20,9 +20,7 @@ async fn csrf_input(request: &mut Request) -> laravel::Result<(serde_json::Value
     }
     // There is no input tree for a text body, empty JSON or a JSON list. As in
     // merge_input, query() only reads the URI and runs the input transforms.
-    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
-    let mut probe = std::pin::pin!(request.query::<CsrfQuery>());
-    let std::task::Poll::Ready(query) = std::future::Future::poll(probe.as_mut(), &mut cx) else {
+    let Some(query) = read_query::<CsrfQuery>(request) else {
         return Err(crate::php::not_translated("reading the CSRF token from the query"));
     };
     let field = query?._token;

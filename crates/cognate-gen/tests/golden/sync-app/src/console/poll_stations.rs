@@ -27,6 +27,7 @@ pub(crate) async fn run(
     cognate_arg_slug: String,
     out: &mut crate::console_php::Out<'_>,
 ) -> laravel::Result<u8> {
+    crate::queueing::ready(&[crate::queueing::Site { at: "app/Console/Commands/PollStations.php:16", connection: None, after_commit: None, inside: false, then: &[] }]).await?;
     crate::queueing::dispatch(crate::jobs::PollStation { slug: cognate_arg_slug.clone() }, None, None, None, "app/Console/Commands/PollStations.php:16").await?;
     out.line(None, &format!("queued a reading of {}", cognate_arg_slug.clone()));
     Ok(0)

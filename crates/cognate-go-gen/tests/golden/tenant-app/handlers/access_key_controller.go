@@ -50,5 +50,5 @@ func AccessKeyControllerByDigest(r *web.Request, params []string) *web.Response 
 	for _, row := range cognate_go1 {
 		cognate_go2 = append(cognate_go2, php.Object{{Key: "id", Value: row.ID}})
 	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.Content(cognate_go2, 200)
 }

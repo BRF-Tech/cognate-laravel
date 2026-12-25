@@ -596,6 +596,7 @@ fn job(
     // PHP's failure hook: laravel-rust's `failed`, which gets the error that failed the job
     // (docs/queues.md, "Handling failures") on a fresh instance, as PHP's worker unserializes one.
     let mut failed = None;
+    let mut failed_parts = Vec::new();
     if let Some(f) = class.method("failed") {
         let var = f
             .params
@@ -628,7 +629,10 @@ fn job(
                         .to_owned(),
                     bridge: None,
                 }),
-                Ok(s) if out.runtime_gaps.is_empty() => failed = Some((var, s)),
+                Ok(s) if out.runtime_gaps.is_empty() => {
+                    failed = Some((var, s));
+                    failed_parts = out.parts;
+                }
                 Ok(_) => gaps.extend(out.runtime_gaps),
                 Err(g) => gaps.extend(g),
             }
@@ -636,6 +640,7 @@ fn job(
     }
     let mut statements = None;
     let mut runtime_gaps = Vec::new();
+    let mut parts = Vec::new();
     let mut attempt = false;
     match class.method("handle") {
         Some(h) => {
@@ -649,6 +654,7 @@ fn job(
                     statements = Some(s);
                     runtime_gaps = out.runtime_gaps;
                     attempt = out.attempt;
+                    parts = out.parts;
                 }
                 Ok(_) => {}
                 Err(g) => gaps.extend(g),
@@ -677,8 +683,14 @@ fn job(
         unit = unit.reason(
             "The analysis covers the full body. The listed gaps identify unsupported execution paths.",
         );
-        unit.gaps = runtime_gaps;
+        unit.gaps = runtime_gaps.clone();
     }
+    let serializes_models = class.traits.iter().any(|t| {
+        matches!(
+            t.trim_start_matches('\\'),
+            "Illuminate\\Queue\\SerializesModels" | "Illuminate\\Foundation\\Queue\\Queueable"
+        )
+    });
     (
         ir::Job {
             name,
@@ -694,6 +706,10 @@ fn job(
             failed,
             body: statements,
             gaps,
+            runtime_gaps,
+            parts,
+            failed_parts,
+            serializes_models,
             tenant: tenancy,
         },
         unit,
@@ -796,7 +812,7 @@ fn command(
         unit = unit.reason(
             "The analysis covers the full body. The listed gaps identify unsupported execution paths.",
         );
-        unit.gaps = runtime_gaps;
+        unit.gaps = runtime_gaps.clone();
     }
     Some((
         ir::Command {
@@ -809,6 +825,7 @@ fn command(
             args,
             body: statements,
             gaps,
+            runtime_gaps,
         },
         unit,
         counts,

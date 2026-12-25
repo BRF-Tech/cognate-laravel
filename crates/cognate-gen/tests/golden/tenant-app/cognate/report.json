@@ -4025,7 +4025,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST api/v1/coffers/pass",
-        "php": "App\\Http\\Controllers\\CofferController@storePass"
+        "php": "App\\Http\\Controllers\\CofferController@storePass",
+        "stops_after_write": [
+          "after middleware `App\\Http\\Middleware\\TenantFromAccessKey` may write: app/Http/Controllers/CofferController.php:41: a text over 72 bytes to hash"
+        ]
       }
     },
     {

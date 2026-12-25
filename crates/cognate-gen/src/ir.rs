@@ -27,6 +27,8 @@ pub struct App {
     pub sections: Vec<Section>,
     pub routes: Routes,
     pub middleware: Vec<MiddlewareStub>,
+    /// Translated middleware that may write, by generated module.
+    pub writing_middleware: std::collections::BTreeMap<String, String>,
     pub handlers: Vec<HandlerModule>,
     pub inputs: Vec<InputModule>,
     /// Route dispatchers: one Laravel Rust route standing for PHP routes it can't register as
@@ -559,6 +561,14 @@ pub struct Job {
     /// `None`: not translated (`gaps` says why); `handle` fails.
     pub body: Option<Vec<crate::body::S>>,
     pub gaps: Vec<crate::report::Gap>,
+    /// The paths of a translated `handle` that fail closed while it runs.
+    pub runtime_gaps: Vec<crate::report::Gap>,
+    /// What `handle` does, statement by statement (`late.rs`), and `failed`.
+    pub parts: Vec<crate::late::Part>,
+    pub failed_parts: Vec<crate::late::Part>,
+    /// `SerializesModels` (which `Queueable` has): a model property travels as its key and is
+    /// read again where the job runs.
+    pub serializes_models: bool,
     /// stancl/tenancy's `QueueTenancyBootstrapper` (where the app registers it): the job carries
     /// the key of the tenant it was dispatched in (`tenant_id`) and runs in it.
     pub tenant: Option<String>,
@@ -577,6 +587,8 @@ pub struct Command {
     pub args: Vec<CommandArg>,
     pub body: Option<Vec<crate::body::S>>,
     pub gaps: Vec<crate::report::Gap>,
+    /// The paths of a translated `handle` that fail closed while it runs.
+    pub runtime_gaps: Vec<crate::report::Gap>,
 }
 
 #[derive(Debug, Clone)]
@@ -688,6 +700,7 @@ pub enum Driver {
     #[default]
     Sqlite,
     Postgres,
+    MySql,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -942,10 +955,24 @@ pub struct MorphEnum {
 
 // ---------------------------------------------------------------------------------------------
 // The base migration
+
+#[derive(Debug, Clone)]
+pub struct MySqlMigration {
+    pub statements: Vec<String>,
+    pub settings: MySqlSettings,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct MySqlSettings {
+    pub timezone: Option<LangSetting>,
+    pub collation: Option<LangSetting>,
+}
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Default)]
 pub struct Migration {
+    /// MySQL uses the same verified statements in both targets.
+    pub mysql: Option<MySqlMigration>,
     pub tables: Vec<Table>,
     pub views: Vec<View>,
     /// Tables left out, with the reason.

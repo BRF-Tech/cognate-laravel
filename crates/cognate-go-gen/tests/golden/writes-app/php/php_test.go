@@ -921,13 +921,21 @@ func TestSessionCookiesLikePHP(t *testing.T) {
 	if c.Name != "laravel_session" || c.Value != id || c.Path != "/" || c.Domain != "" || c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode {
 		t.Errorf("session cookie %+v", c)
 	}
-	// expires = now() + 120 minutes, from the request's clock; Max-Age the whole lifetime.
-	if !c.Expires.Equal(at(2024, 3, 30, 12, 0, 0, 0)) || c.MaxAge != 7200 {
+	// expires comes from the request clock. The fixed date is already past
+	// at transmission, so net/http must send Max-Age=0.
+	if !c.Expires.Equal(at(2024, 3, 30, 12, 0, 0, 0)) || c.MaxAge != -1 {
 		t.Errorf("session cookie lasts until %s, Max-Age %d", c.Expires, c.MaxAge)
 	}
 	x := XSRFCookie(ctx, cfg, "token")
-	if x.Name != "XSRF-TOKEN" || x.Value != "token" || x.HttpOnly || x.SameSite != http.SameSiteLaxMode || !x.Expires.Equal(c.Expires) || x.MaxAge != 7200 {
+	if x.Name != "XSRF-TOKEN" || x.Value != "token" || x.HttpOnly || x.SameSite != http.SameSiteLaxMode || !x.Expires.Equal(c.Expires) || x.MaxAge != -1 {
 		t.Errorf("XSRF-TOKEN %+v", x)
+	}
+
+	// A live request still receives the remaining lifetime in seconds.
+	start := time.Now().Unix()
+	live := SessionCookie(context.Background(), cfg, id)
+	if live.MaxAge <= 0 || live.MaxAge < int(live.Expires.Unix()-time.Now().Unix()) || live.MaxAge > int(live.Expires.Unix()-start) {
+		t.Errorf("unexpected remaining session lifetime %d", live.MaxAge)
 	}
 
 	// expire_on_close: the session cookie lasts as long as the browser; XSRF-TOKEN still the
@@ -937,7 +945,7 @@ func TestSessionCookiesLikePHP(t *testing.T) {
 	if c := SessionCookie(ctx, closing, id); !c.Expires.IsZero() || c.MaxAge != 0 {
 		t.Errorf("expire_on_close session cookie %+v", c)
 	}
-	if x := XSRFCookie(ctx, closing, "token"); x.MaxAge != 7200 {
+	if x := XSRFCookie(ctx, closing, "token"); x.MaxAge != -1 || !x.Expires.Equal(c.Expires) {
 		t.Errorf("expire_on_close XSRF-TOKEN %+v", x)
 	}
 
@@ -1267,6 +1275,44 @@ func TestNativeCSRFPrecognition(t *testing.T) {
 	}
 }
 
+type bridgeFailure struct{}
+
+func (bridgeFailure) Error() string   { return "private transport details" }
+func (bridgeFailure) StatusCode() int { return http.StatusBadGateway }
+
+func TestBridgeFailureThroughTheKernel(t *testing.T) {
+	views, pages, callback := Views, ErrorViews, RenderCallback
+	t.Cleanup(func() { Views, ErrorViews, RenderCallback = views, pages, callback })
+	Views = fstest.MapFS{"errors/5xx.tmpl": {Data: []byte("Unavailable")}}
+	ErrorViews = map[string]ErrorView{"5xx": {Before: "<p>", After: "</p>"}}
+	RenderCallback = nil
+
+	for _, c := range []struct {
+		err    error
+		status int
+	}{
+		{fmt.Errorf("session: %w", bridgeFailure{}), http.StatusBadGateway},
+		{errors.New("private application details"), http.StatusInternalServerError},
+	} {
+		kernel := web.Kernel{
+			Handler: func(*web.Request) *web.Response { return web.Fail(c.err) },
+			Errors:  web.Errors{Render: Render},
+		}
+		for accept, body := range map[string]string{
+			"text/html":        "<p>Unavailable</p>",
+			"application/json": "{\n    \"message\": \"Server Error\"\n}",
+		} {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.Header.Set("Accept", accept)
+			out := httptest.NewRecorder()
+			kernel.ServeHTTP(out, req)
+			if out.Code != c.status || out.Body.String() != body {
+				t.Errorf("%s: got %d %q, want %d %q", accept, out.Code, out.Body.String(), c.status, body)
+			}
+		}
+	}
+}
+
 func TestNativeCSRFThroughTheKernel(t *testing.T) {
 	major, views, pages, callback := LaravelMajor, Views, ErrorViews, RenderCallback
 	t.Cleanup(func() {
@@ -1582,9 +1628,70 @@ func TestIntBindingsLikePHP(t *testing.T) {
 	}
 }
 
+func TestDateRuleAccepts24h01AndPlus15h00WithoutRelaxingTimestamps(t *testing.T) {
+	for _, text := range []string{"2024-02-29 24:01", "2024-02-29T12:00:00+15:00"} {
+		if !isDate(ruleCall{}, text) || calendar(text) != nil {
+			t.Errorf("expected only the date rule to accept %q", text)
+		}
+	}
+	for _, text := range []string{"2023-02-29 24:01", "2023-02-29T12:00:00+15:00"} {
+		if isDate(ruleCall{}, text) {
+			t.Errorf("accepted an invalid day in %q", text)
+		}
+	}
+}
+
+func TestCalendarRuleAndWrite(t *testing.T) {
+	defer func(z *time.Location) { Zone = z }(Zone)
+	Zone = time.UTC
+	for _, c := range []struct{ text, stored string }{
+		{"2026-1-5", "2026-01-05 00:00:00"},
+		{"2026/12/31", "2026-12-31 00:00:00"},
+		{"12/31/2026", "2026-12-31 00:00:00"},
+		{"01/02/2026", "2026-01-02 00:00:00"},
+		{"31.12.2026", "2026-12-31 00:00:00"},
+		{"31-12-2026", "2026-12-31 00:00:00"},
+		{"20261231", "1970-08-23 12:07:11"},
+		{"31 December 2026", "2026-12-31 00:00:00"},
+		{"December 31, 2026", "2026-12-31 00:00:00"},
+		{"31 Dec 2026 10:30 PM", "2026-12-31 22:30:00"},
+		{"Thu, 31 Dec 2026 12:01 AM UTC", "2026-12-31 00:01:00"},
+		{"Thursday, December 31, 2026", "2026-12-31 00:00:00"},
+		{"2026-12-31T10:30Z", "2026-12-31 10:30:00"},
+		{"2026-12-31T10:30:45.123456+03:00", "2026-12-31 10:30:45"},
+		{"2026-12-31 10:30 UTC", "2026-12-31 10:30:00"},
+		{"2026-12-31 24:00", "2027-01-01 00:00:00"},
+		{" 2026-12-31 ", "2026-12-31 00:00:00"},
+	} {
+		at, err := DateFromText(c.text)
+		if !isDate(ruleCall{}, c.text) || err != nil || DBTime(at).Format("2006-01-02 15:04:05") != c.stored {
+			t.Errorf("date %q: got %v, %v, want %s", c.text, at, err, c.stored)
+		}
+	}
+	for _, text := range []string{"tomorrow", "10:30 PM", "2026-02-31", "2025-02-29", "31.02.2026", "123"} {
+		if isDate(ruleCall{}, text) {
+			t.Errorf("accepted %q without a real calendar day", text)
+		}
+	}
+	for _, text := range []string{"2026-12-31 +1 day", "@123", "2026W53", "2026-12-31 10:30 Europe/Berlin", "2026-12-31 10:30 CET", "first day of December 2026", "12/31/26"} {
+		_, err := DateFromText(text)
+		if e, ok := err.(*Exception); !ok || !e.InstanceOf(NotTranslatedClass) {
+			t.Errorf("expected a write refusal for %q", text)
+		}
+		func() {
+			defer func() {
+				if e, ok := recover().(*Exception); !ok || !e.InstanceOf(NotTranslatedClass) {
+					t.Errorf("expected a validation refusal for %q", text)
+				}
+			}()
+			isDate(ruleCall{}, text)
+		}()
+	}
+}
+
 // Text written to a date column as PHP stores it (PHP-made: the scratch app's D cases, app zone
 // Europe/Berlin): the text's own wall clock; what only strtotime() reads, a day past its month
-// and a wall time the zone skips fail closed; "0" is the database's error.
+// and an offset clock the app's zone cannot hold fail closed; "0" is the database's error.
 func TestDateFromTextLikePHP(t *testing.T) {
 	defer func(z *time.Location) { Zone = z }(Zone)
 	berlin, err := time.LoadLocation("Europe/Berlin")
@@ -1595,6 +1702,8 @@ func TestDateFromTextLikePHP(t *testing.T) {
 	for text, want := range map[string]string{
 		"2030-01-02":                 "2030-01-02 00:00:00",
 		"2030-1-2":                   "2030-01-02 00:00:00",
+		"2030-03-31 02:30:00":        "2030-03-31 03:30:00",
+		"20 March 2030":              "2030-03-20 00:00:00",
 		"2030-01-02 03:04:05":        "2030-01-02 03:04:05",
 		"2030-01-02T03:04":           "2030-01-02 03:04:00",
 		"2030-01-02T03:04:05.123456": "2030-01-02 03:04:05",
@@ -1607,7 +1716,7 @@ func TestDateFromTextLikePHP(t *testing.T) {
 			t.Errorf("DateFromText(%q) = %v %v, PHP stores %s", text, at, err, want)
 		}
 	}
-	for _, text := range []string{"tomorrow", "2030-02-30", "2030-03-31 02:30:00", "20 March 2030"} {
+	for _, text := range []string{"tomorrow", "2030-02-30", "2030-03-31 02:30:00Z", "20 March 2030 +1 day"} {
 		_, err := DateFromText(text)
 		if e, ok := err.(*Exception); !ok || !e.InstanceOf(NotTranslatedClass) {
 			t.Errorf("DateFromText(%q): %v, the generated code fails closed there", text, err)
@@ -2884,6 +2993,74 @@ func TestAMissingModelIsPHPsModelNotFoundException(t *testing.T) {
 		if !e.InstanceOf(`Illuminate\Database\Eloquent\ModelNotFoundException`) {
 			t.Errorf("%s(%s %q): %v, want ModelNotFoundException", c.call, c.kind, c.key, e.Classes)
 		}
+	}
+}
+
+// A null: `{}` from response()->json(), an empty page from the router and response().
+func TestANullAsAResponsesBody(t *testing.T) {
+	var none *string
+	for _, c := range []struct {
+		name string
+		res  *web.Response
+		body string
+		kind string
+	}{
+		{"json(null)", JSONResponse(nil, 404), "{}", "application/json"},
+		{"json() of a nil pointer", JSONResponse(none, 404), "{}", "application/json"},
+		{"json([null])", JSONResponse([]any{nil}, 404), "[null]", "application/json"},
+		{"json('null')", JSONResponse("null", 404), `"null"`, "application/json"},
+		{"response(null)", Content(nil, 404), "", "text/html; charset=utf-8"},
+		{"response() of a nil pointer", Content(none, 404), "", "text/html; charset=utf-8"},
+		{"response() of text", Content("a/b", 404), "a/b", "text/html; charset=utf-8"},
+		{"response(true)", Content(true, 404), "1", "text/html; charset=utf-8"},
+		{"response() of an array", Content(Object{{Key: "a", Value: nil}}, 404), `{"a":null}`, "application/json"},
+	} {
+		if kind := c.res.Header.Get("Content-Type"); c.res.Status != 404 || string(c.res.Body) != c.body || kind != c.kind {
+			t.Errorf("%s: %d %q %q, want 404 %q %q", c.name, c.res.Status, kind, c.res.Body, c.kind, c.body)
+		}
+	}
+}
+
+// A nullable key that is null is no key in ModelNotFoundException's message.
+func TestAMissingModelsNullKey(t *testing.T) {
+	var none *string
+	if e := Caught(ModelNotFound(`App\Models\Packet`, none)); e.Message != `No query results for model [App\Models\Packet].` {
+		t.Errorf("%q", e.Message)
+	}
+}
+
+// An enum column's text that is no case's is PHP's ValueError where the attribute is read.
+func TestAnEnumColumnOfNoCase(t *testing.T) {
+	raised := func(read func()) (message string) {
+		defer func() {
+			if e, ok := recover().(*Exception); ok {
+				message = e.Message
+			}
+		}()
+		read()
+
+		return ""
+	}
+	const class = `App\Enums\State`
+	const want = `"OPEN" is not a valid backing value for enum ` + class
+	open, bad := "open", "OPEN"
+	row := Object{{Key: "state", Value: EnumColumn(open, class, "open")}, {Key: "was", Value: EnumColumnPtr(nil, class, "open")}}
+	if got := JSONEncode(row, 0); got != `{"state":"open","was":null}` {
+		t.Error(got)
+	}
+	for name, read := range map[string]func(){
+		"json":   func() { JSONResponse(Object{{Key: "state", Value: EnumColumn(bad, class, "open")}}, 200) },
+		"encode": func() { JSONEncode(EnumColumnPtr(&bad, class, "open"), 0) },
+		"text":   func() { Str(EnumColumn(bad, class, "open")) },
+		"pluck":  func() { Cases(class, "open")(bad) },
+		"null":   func() { CasesOrNull(class, "open")(&bad) },
+	} {
+		if got := raised(read); got != want {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+	if got := CasesOrNull(class, "open")(nil); got != nil {
+		t.Errorf("a null: %v", got)
 	}
 }
 
@@ -4707,5 +4884,49 @@ func TestAnUploadedFileIsValidatedAndStored(t *testing.T) {
 	}
 	if v, _, err := send("", ""); err != nil || v.HasFile("cover") {
 		t.Errorf("a file input left empty: %v", err)
+	}
+}
+
+// The names a request sends as PHP registers them; the recorded answers of a generated app are
+// skein-values.json's.
+func TestParseStrReadsNamesAsPHP(t *testing.T) {
+	for text, want := range map[string]string{
+		"a[]=x&a[k]=y&a[]=z":                 `{"a":{"0":"x","k":"y","1":"z"}}`,
+		"a[5]=x&a[]=y&a[-9]=n&a[]=z":         `{"a":{"5":"x","6":"y","-9":"n","7":"z"}}`,
+		"a[07]=x&a[]=y":                      `{"a":{"07":"x","0":"y"}}`,
+		"a=t&a[]=x&a[][b]=y":                 `{"a":["x",{"b":"y"}]}`,
+		"a.b c=1&d[e.f]=2&g[h.i=3&[j]=4&=5":  `{"a_b_c":"1","d":{"e.f":"2"},"g_h_i":"3"}`,
+		"a[b][c=1&a[d]e=2&%20f=%zz%26":       `{"a":{"b":"1","d":"2"},"f":"%zz&"}`,
+		"a[9223372036854775807]=x&a[]=y&b[]": `{"a":{"9223372036854775807":"x"},"b":[""]}`,
+		"a" + strings.Repeat("[b]", 65):      `[]`,
+	} {
+		if got := JSONEncode(phpArray(ParseStr(text)), 0); got != want {
+			t.Errorf("ParseStr(%q) = %s, want %s", text, got, want)
+		}
+	}
+}
+
+func TestIntegersStopAtTheirEnd(t *testing.T) {
+	if n := IntSub(-1, math.MinInt64) + IntAdd(math.MinInt64, math.MaxInt64) + IntMul(math.MinInt64, 1) - math.MinInt64; n != math.MaxInt64-1 {
+		t.Errorf("the sums are %d", n)
+	}
+	if n := ColumnSub(ColumnAdd[int32](math.MaxInt32, -1), math.MaxInt32); n != -1 {
+		t.Errorf("the column is %d", n)
+	}
+	for name, fn := range map[string]func(){
+		"0 - min":  func() { IntSub(0, math.MinInt64) },
+		"max + 1":  func() { IntAdd(math.MaxInt64, 1) },
+		"-1 * min": func() { IntMul(-1, math.MinInt64) },
+		"int32":    func() { ColumnAdd[int32](math.MaxInt32, 1) },
+		"int16":    func() { ColumnSub[int16](math.MinInt16, 1) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s doesn't stop", name)
+				}
+			}()
+			fn()
+		}()
 	}
 }

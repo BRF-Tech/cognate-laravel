@@ -169,7 +169,7 @@ func NewReading(rt *phprt.Rt, columns phprt.Value, matches phprt.Value, ratio fl
 
 // Headline is PHP's `App\Services\Mosaic\Reading->headline()` (app/Services/Mosaic/Reading.php:29).
 func (this *Reading) Headline(rt *phprt.Rt) string {
-	panic(phprt.Untranslated("App\\Services\\Mosaic\\Reading::headline"))
+	return phprt.Sprintf("%s: %d (x%s, %d rows)", this.F_grade.Value(), this.F_points, this.F_ratio, phprt.Count(this.F_matches))
 }
 
 // Scored is PHP's `App\Services\Mosaic\Reading->scored()` (app/Services/Mosaic/Reading.php:24).

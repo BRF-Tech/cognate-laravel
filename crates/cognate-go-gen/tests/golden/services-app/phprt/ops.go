@@ -33,7 +33,7 @@ func IntAdd(a, b int64) int64 {
 // IntSub is - of two ints.
 func IntSub(a, b int64) int64 {
 	s := a - b
-	if (b < 0 && a > 0 && s < 0) || (b > 0 && a < 0 && s >= 0) {
+	if (b < 0 && a >= 0 && s < 0) || (b > 0 && a < 0 && s >= 0) {
 		overflow("-")
 	}
 
@@ -235,7 +235,7 @@ func checkedAdd(a, b int64) (int64, bool) {
 func checkedSub(a, b int64) (int64, bool) {
 	s := a - b
 
-	return s, !((b < 0 && a > 0 && s < 0) || (b > 0 && a < 0 && s >= 0))
+	return s, !((b < 0 && a >= 0 && s < 0) || (b > 0 && a < 0 && s >= 0))
 }
 
 func checkedMul(a, b int64) (int64, bool) {

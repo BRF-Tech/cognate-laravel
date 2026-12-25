@@ -92,6 +92,10 @@ const PHPRT: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/phprt/helpers.go"),
     ),
     (
+        "phprt/sprintf.go",
+        include_str!("../../templates/laravel-go/phprt/sprintf.go"),
+    ),
+    (
         "phprt/random.go",
         include_str!("../../templates/laravel-go/phprt/random.go"),
     ),
@@ -280,10 +284,6 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/middleware.go"),
     ),
     (
-        "php/cognate.go",
-        include_str!("../../templates/laravel-go/php/cognate.go"),
-    ),
-    (
         "php/routing.go",
         include_str!("../../templates/laravel-go/php/routing.go"),
     ),
@@ -307,6 +307,10 @@ const RUNTIME: &[(&str, &str)] = &[
     (
         "php/coll.go",
         include_str!("../../templates/laravel-go/php/coll.go"),
+    ),
+    (
+        "php/loops.go",
+        include_str!("../../templates/laravel-go/php/loops.go"),
     ),
     (
         "php/lang.go",
@@ -383,12 +387,46 @@ impl Target for LaravelGo {
         let n = &self.notes;
         for (path, text) in RUNTIME {
             let mut source = (*text).to_owned();
+            if *path == "php/validate_dates.go" {
+                source = source.replace(
+                    "COGNATE_CALENDAR_PATTERN",
+                    cognate_gen::inputs::CALENDAR_PATTERN,
+                );
+            }
+            if *path == "php/models.go" && app.driver == Driver::MySql {
+                source = source.replace(
+                    "db.Table(table).InsertReturning[T](ctx, ",
+                    "mysqlInsert[T](ctx, table, ",
+                );
+                source.push_str(include_str!(
+                    "../../templates/laravel-go/mysql_insert.go.inc"
+                ));
+            }
+            if *path == "php/clock.go" && app.driver == Driver::MySql {
+                source = source.replace(
+                    "func readDBTime(t time.Time) (time.Time, error) {",
+                    "func readDBTime(t time.Time) (time.Time, error) {\n\tif t.IsZero() {\n\t\treturn t, NotTranslatedHere(\"MySQL zero date\")\n\t}",
+                );
+            }
+            if *path == "php/errors.go" && app.driver == Driver::MySql {
+                source = source.replace(
+                    "func Of(r *web.Request, err error) *Exception {",
+                    "func Of(r *web.Request, err error) *Exception {\n\tif mysqlIntegerOverflow(err) {\n\t\treturn &Exception{Classes: []string{NotTranslatedClass}, Message: \"MySQL integer outside the signed 64-bit range\", Cause: err}\n\t}",
+                );
+                source.push_str(include_str!("../../templates/laravel-go/mysql_scan.go.inc"));
+            }
             if *path == "php/replay.go" && tenancy(app) && app.driver == Driver::Postgres {
                 add_tenant_reconnect(&mut source);
             }
             add(path, source);
         }
         add("php/versions.go", php_versions(app));
+        if app.driver == Driver::MySql {
+            add(
+                "php/mysql_scan_test.go",
+                include_str!("../../templates/laravel-go/mysql_scan_test.go.inc").to_owned(),
+            );
+        }
         if app.driver == Driver::Sqlite {
             add(
                 "php/sqlite.go",
@@ -446,7 +484,6 @@ impl Target for LaravelGo {
             add(&file, r.code);
         }
         for (kind, what) in [
-            (Kind::Job, "queued jobs"),
             (Kind::Command, "console commands"),
             (Kind::Policy, "policies"),
             (Kind::Config, "config sections"),
@@ -471,17 +508,13 @@ impl Target for LaravelGo {
             );
         }
 
-        // Models and the base migration.
+        // Models.
         add("models/models.go", models::package_doc(HEADER, app));
         for m in &app.models {
             let file = format!("models/{}.go", m.module);
             n.file(format!("model:{}", m.class), file.clone());
             add(&file, models::model(HEADER, app, m));
         }
-        add(
-            "database/migrations/migrations.go",
-            models::migration(HEADER, app),
-        );
 
         // Views.
         let (view_files, converted, unconverted) = views::convert_all(&app.views);
@@ -547,12 +580,20 @@ impl Target for LaravelGo {
         // Every function's signature, before any is dropped (`--all-gaps` renders a dropped one
         // again below).
         let all_sigs = sigs.clone();
+        // The queued jobs, with the functions: a job calls functions and sends jobs, and a function
+        // sends jobs. One nothing translated sends isn't rendered.
+        let mut jobs: BTreeSet<String> = match app.queue {
+            Some(_) => app.jobs.iter().map(|j| j.name.clone()).collect(),
+            None => BTreeSet::new(),
+        };
+        let mut job_failed: BTreeMap<String, handlers::Unsupported> = BTreeMap::new();
         loop {
             let cx = Ctx {
                 app,
                 views: &converted,
                 inputs: &rendered_inputs,
                 functions: &sigs,
+                jobs: &jobs,
                 all_gaps: self.all_gaps,
             };
             let mut dropped = Vec::new();
@@ -564,12 +605,24 @@ impl Target for LaravelGo {
                     dropped.push((f.rust.clone(), e));
                 }
             }
-            if dropped.is_empty() {
+            let mut dropped_jobs = Vec::new();
+            for j in app.jobs.iter().filter(|j| jobs.contains(&j.name)) {
+                if let Err(e) = handlers::job(&cx, j, &|body| {
+                    stub_gap(app, &stubbed, &BTreeMap::new(), body)
+                }) {
+                    dropped_jobs.push((j.name.clone(), e));
+                }
+            }
+            if dropped.is_empty() && dropped_jobs.is_empty() {
                 break;
             }
             for (name, e) in dropped {
                 sigs.remove(&name);
                 fn_failed.insert(name, e);
+            }
+            for (name, e) in dropped_jobs {
+                jobs.remove(&name);
+                job_failed.insert(name, e);
             }
         }
         // `--all-gaps`: a function's gaps were recorded in the round it was dropped, when the
@@ -589,6 +642,7 @@ impl Target for LaravelGo {
                     views: &converted,
                     inputs: &rendered_inputs,
                     functions: &with_self,
+                    jobs: &jobs,
                     all_gaps: true,
                 };
                 let Err(again) = handlers::app_function(&cx, f) else {
@@ -613,6 +667,7 @@ impl Target for LaravelGo {
             views: &converted,
             inputs: &rendered_inputs,
             functions: &sigs,
+            jobs: &jobs,
             all_gaps: self.all_gaps,
         };
         let mut tiny_functions = BTreeMap::new();
@@ -671,6 +726,101 @@ impl Target for LaravelGo {
             }
             add("handlers/app_code.go", s);
         }
+        // The base migration, and the queue's.
+        add(
+            "database/migrations/migrations.go",
+            models::migration(HEADER, app, !jobs.is_empty()),
+        );
+
+        // The queued jobs (handlers/jobs.go).
+        let mut tiny_jobs: BTreeMap<String, String> = BTreeMap::new();
+        let mut job_code = Vec::new();
+        for j in &app.jobs {
+            let unit = format!("job:{}", j.php_class);
+            if !jobs.contains(&j.name) {
+                match job_failed.get(&j.name) {
+                    Some(e) => {
+                        for g in e.all() {
+                            n.gap(&unit, handlers::gap_of(&g, Some(j.source.clone())));
+                        }
+                        if e.services {
+                            n.services(&unit, &e.construct, Some(j.source.clone()));
+                        }
+                    }
+                    None => n.gap(
+                        &unit,
+                        not_yet(
+                            "a queued job no translated code sends",
+                            "the Laravel Go target renders the jobs its own code sends",
+                        ),
+                    ),
+                }
+                n.whole(unit, None);
+                continue;
+            }
+            let Ok(r) = handlers::job(&cx, j, &|_| None) else {
+                n.whole(unit, None);
+                continue;
+            };
+            let bodies = [
+                j.body.as_deref(),
+                j.failed.as_ref().map(|(_, b)| b.as_slice()),
+            ];
+            let tiny = r.tiny.clone().or_else(|| {
+                let reached = bodies
+                    .into_iter()
+                    .flatten()
+                    .flat_map(|b| reached(app, b, &|_| false).functions);
+                reached
+                    .into_iter()
+                    .find_map(|f| tiny_functions.get(&f).cloned())
+            });
+            if let Some(column) = tiny {
+                n.gap(&unit, tiny_gap(&column));
+                tiny_jobs.insert(j.name.clone(), column);
+            }
+            n.file(unit, "handlers/jobs.go");
+            job_code.push(r);
+        }
+        let job_types: Vec<String> = app
+            .jobs
+            .iter()
+            .filter(|j| jobs.contains(&j.name))
+            .map(|j| handlers::job_type(&j.name))
+            .collect();
+        if let Some(q) = app.queue.as_ref().filter(|_| !job_code.is_empty()) {
+            let mut imports = BTreeSet::new();
+            for r in &job_code {
+                imports.extend(r.imports.iter().cloned());
+            }
+            let mut s = format!(
+                "{HEADER}\n// The app's queued jobs: what PHP keeps of one in its queue, `handle()` and `failed()`.\n\npackage handlers\n\n"
+            );
+            s.push_str(&golang::imports(&imports));
+            for r in &job_code {
+                s.push('\n');
+                s.push_str(&r.code);
+            }
+            add("handlers/jobs.go", s);
+            add(
+                "php/queueing.go",
+                include_str!("../../templates/laravel-go/php/queueing.go").to_owned(),
+            );
+            add("php/queues_app.go", queues_app(app, q));
+        }
+        // The column of a job a body may run in its request, that can stop it.
+        let tiny_job = |body: &[S]| {
+            if tiny_jobs.is_empty() {
+                return None;
+            }
+            handlers::jobs_of(app, body)
+                .iter()
+                .find_map(|j| tiny_jobs.get(j))
+                .map(|column| tiny_gap(column))
+        };
+        if let Some(code) = handlers::records_file(HEADER, app) {
+            add("handlers/records.go", code);
+        }
         // (module, function) -> the Go function, and whether it fails closed with gaps.
         let mut functions: BTreeMap<(String, String), (String, Vec<Gap>)> = BTreeMap::new();
         // Of a rendered handler that can reach one of the services' stubs: it runs up to there.
@@ -712,6 +862,7 @@ impl Target for LaravelGo {
                         .as_deref()
                         .map(tiny_gap)
                         .or_else(|| stub_gap(app, &stubbed, &tiny_functions, &t.stmts))
+                        .or_else(|| tiny_job(&t.stmts))
                 {
                     n.gap(&unit, g.clone());
                     reaching.insert((m.module.clone(), h.function.clone()), g);
@@ -962,7 +1113,15 @@ impl Target for LaravelGo {
         if php_sessions(app) {
             add(
                 "bridgeapp/websession.go",
-                include_str!("../../templates/laravel-go/bridgeapp/websession.go").to_owned(),
+                format!(
+                    "{}\nconst keepFormHistory = {}\n",
+                    include_str!("../../templates/laravel-go/bridgeapp/websession.go"),
+                    cognate_gen::flash::needs_form_history(app)
+                ),
+            );
+            add(
+                "bridgeapp/websession_test.go",
+                include_str!("../../templates/laravel-go/bridgeapp/websession_test.go").to_owned(),
             );
         }
         if !app.bridge.session_keys.is_empty() {
@@ -981,6 +1140,12 @@ impl Target for LaravelGo {
             add(
                 "bridgeapp/tenancy.go",
                 include_str!("../../templates/laravel-go/bridgeapp/tenancy.go").to_owned(),
+            );
+        } else if app.bridge.end_tenant && !tenancy(app) {
+            // `tenancy()->end()` in an app whose translated code starts no tenant.
+            add(
+                "bridgeapp/tenancy.go",
+                include_str!("../../templates/laravel-go/bridgeapp/no_tenancy.go").to_owned(),
             );
         }
         if let Some(lang) = &app.lang {
@@ -1031,7 +1196,8 @@ impl Target for LaravelGo {
                         .tiny
                         .as_deref()
                         .map(tiny_gap)
-                        .or_else(|| stub_gap(app, &stubbed, &tiny_functions, body));
+                        .or_else(|| stub_gap(app, &stubbed, &tiny_functions, body))
+                        .or_else(|| tiny_job(body));
                     if let Some(g) = &gap {
                         n.gap(&unit, g.clone());
                     }
@@ -1132,6 +1298,23 @@ impl Target for LaravelGo {
                 &[],
             ),
         );
+        let mut early = cognate_gen::late::early_routes(app);
+        early.extend(not_rendered.iter().cloned());
+        let mut guard = String::new();
+        if !early.is_empty() {
+            guard.push_str("\t// No application middleware may write for a handler that cannot run.\n\tswitch own {\n");
+            let ids = early
+                .iter()
+                .map(|id| quote(id))
+                .collect::<Vec<_>>()
+                .join(",\n\t\t");
+            let _ = writeln!(guard, "\tcase {ids}:\n\t\treturn NotTranslated()\n\t}}");
+        }
+        add(
+            "php/cognate.go",
+            include_str!("../../templates/laravel-go/php/cognate.go")
+                .replace("\t// cognate: refuse stubs before middleware\n", &guard),
+        );
         add("routes/cognate.go", cognate_routes(app));
         if php_sessions(app) {
             add("routes/flash.go", flash_routes(app));
@@ -1169,6 +1352,7 @@ impl Target for LaravelGo {
                     .flat_map(|c| &c.members)
                     .any(|m| m.key.0 < 2),
                 &web_first,
+                &job_types,
             ),
         );
 
@@ -1182,6 +1366,72 @@ impl Target for LaravelGo {
             .collect();
         n.guards(app, &stubbed.keys().cloned().collect(), &closed);
 
+        if !job_types.is_empty() {
+            // php/queueing.go wraps it, for the jobs that wait for the commit.
+            for f in out.iter_mut().filter(|f| f.path == "php/transaction.go") {
+                f.contents = f
+                    .contents
+                    .replace(
+                        "\n// TransactionValue is DB::transaction()",
+                        "\n// transactionValue is DB::transaction()",
+                    )
+                    .replace(
+                        "func TransactionValue[T any](",
+                        "func transactionValue[T any](",
+                    );
+            }
+        }
+        // What only some apps' code calls.
+        let called = |names: &[&str]| {
+            out.iter()
+                .filter(|f| f.path.starts_with("handlers/"))
+                .any(|f| names.iter().any(|name| f.contents.contains(name)))
+        };
+        let worker = called(&[
+            "php.HashHmac(",
+            "php.ShiftTime(",
+            "php.IntListAt(",
+            "php.IntListOr(",
+        ]);
+        let http = called(&[
+            "php.NewHTTPRequest(",
+            "php.JSONHeader(",
+            "*php.HTTPResponse",
+        ]);
+        if worker {
+            out.push(OutFile {
+                path: "php/worker.go".to_owned(),
+                contents: include_str!("../../templates/laravel-go/php/worker.go").to_owned(),
+            });
+        }
+        if http {
+            out.push(OutFile {
+                path: "php/http_client.go".to_owned(),
+                contents: include_str!("../../templates/laravel-go/php/http_client.go")
+                    .replace("GUZZLE_MAJOR", &app.guzzle_major.to_string()),
+            });
+        }
+
+        if self.all_gaps {
+            let calls: BTreeMap<_, _> = app
+                .app_fns
+                .iter()
+                .map(|f| (f.rust.as_str(), f.key.as_str()))
+                .collect();
+            let call = format!("{TARGET_ID}: {}", handlers::OMITTED_CALL);
+            let job = format!("{TARGET_ID}: {}", handlers::OMITTED_JOB);
+            n.include_causes(|gap| {
+                if gap.construct == call {
+                    calls
+                        .get(gap.evidence.as_str())
+                        .map(|key| format!("function:{key}"))
+                } else if gap.construct == job {
+                    Some(format!("job:{}", gap.evidence))
+                } else {
+                    None
+                }
+            });
+        }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         out
     }
@@ -1191,6 +1441,10 @@ impl LaravelGo {
     fn go_mod(&self, app: &App) -> String {
         let mut s = format!("module app\n\ngo 1.27\n\nrequire {LARAVEL_GO}\n\n");
         let mut indirect = include_str!("../../templates/laravel-go/go.mod.indirect").to_owned();
+        if app.driver == Driver::MySql {
+            indirect = indirect.replacen("require (\n", "require (\n\tfilippo.io/edwards25519 v1.2.0 // indirect\n", 1)
+                .replace("\tgithub.com/google/uuid", "\tgithub.com/go-sql-driver/mysql v1.10.1 // indirect\n\tgithub.com/google/uuid");
+        }
         // php/sqlite.go opens the database with it.
         if app.driver == Driver::Sqlite {
             let line = indirect
@@ -1227,6 +1481,43 @@ impl LaravelGo {
         }
         s
     }
+}
+
+/// `php/queues_app.go`: the app's queue connections, as `config/queue.php` gives them to a
+/// dispatch.
+fn queues_app(app: &App, q: &cognate_gen::ir::QueueConfig) -> String {
+    use cognate_gen::ir::{ConfigBool, ConfigText};
+    let tenants = tenancy(app) || app.app_fns.iter().any(|f| f.tenant);
+    let default = match &q.default {
+        ConfigText::Literal(v) => quote(v),
+        ConfigText::Env(var, d) => format!(
+            "queueName({}, {})",
+            quote(var),
+            quote(d.as_deref().unwrap_or("null"))
+        ),
+    };
+    let mut s = format!(
+        "{HEADER}\npackage php\n\n// QueueTenants: the app has tenants, whose jobs a worker would have to run in their tenant.\nconst QueueTenants = {tenants}\n\n// queueTargetOf is the connection PHP sends a job to, as `{}` defines it: the one the job\n// names, else queue.default.\nfunc queueTargetOf(connection *string) (queueTarget, error) {{\n\tvar name string\n\tif connection != nil {{\n\t\tname = *connection\n\t}} else {{\n\t\tname = {default}\n\t}}\n\tswitch name {{\n\tcase \"null\":\n\t\treturn queueTarget{{name, \"null\", false}}, nil\n",
+        q.source
+    );
+    let mut seen: BTreeSet<&str> = ["null"].into();
+    for (name, driver, after) in &q.connections {
+        if !seen.insert(name) {
+            continue;
+        }
+        let after = match after {
+            ConfigBool::Literal(b) => b.to_string(),
+            ConfigBool::Env(var, d) => format!("queueFlag({}, {d})", quote(var)),
+        };
+        let _ = write!(
+            s,
+            "\tcase {}:\n\t\treturn queueTarget{{name, {}, {after}}}, nil\n",
+            quote(name),
+            quote(driver)
+        );
+    }
+    s.push_str("\t}\n\n\treturn queueTarget{}, queueNotConfigured(name)\n}\n");
+    s
 }
 
 /// Whether the app forwards prefixes to PHP (`http_forward`).
@@ -2571,6 +2862,7 @@ fn resources_go(views: bool, namespaces: bool, errors: bool) -> String {
 
 fn env_example(driver: Driver, bridge: &BridgeWiring) -> String {
     let connection = match driver {
+        Driver::MySql => "mysql",
         Driver::Postgres => "pgsql",
         Driver::Sqlite => "sqlite",
     };
@@ -2616,6 +2908,7 @@ fn bootstrap(
     converted: &BTreeSet<String>,
     groups: bool,
     web_first: &[String],
+    jobs: &[String],
 ) -> String {
     let user = session_user(app).ok().flatten();
     let mut imports: BTreeSet<String> = [
@@ -2637,6 +2930,11 @@ fn bootstrap(
     .collect();
     let driver = match app.driver {
         Driver::Sqlite => "go.laravel.com/db/sqlite",
+        Driver::MySql => {
+            imports.insert("net".to_owned());
+            imports.insert("strings".to_owned());
+            "go.laravel.com/db/mysql"
+        }
         Driver::Postgres => "go.laravel.com/db/postgres",
     };
     imports.insert(driver.to_owned());
@@ -2650,7 +2948,7 @@ fn bootstrap(
     if uses_bridge(app) {
         imports.insert("app/bridgeapp".to_owned());
     }
-    if web_first.iter().any(|m| m.starts_with("handlers.")) {
+    if !jobs.is_empty() || web_first.iter().any(|m| m.starts_with("handlers.")) {
         imports.insert("app/handlers".to_owned());
     }
     let mut s = format!(
@@ -2735,10 +3033,10 @@ fn bootstrap(
             quote(&api_prefix)
         ),
     ]);
-    let driver_var = if app.driver == Driver::Sqlite {
-        "php.SQLite{Driver: sqlite.Driver}"
-    } else {
-        "postgres.Driver"
+    let driver_var = match app.driver {
+        Driver::Sqlite => "php.SQLite{Driver: sqlite.Driver}",
+        Driver::Postgres => "postgres.Driver",
+        Driver::MySql => "mysql.Driver",
     };
     fields.push(vec![
         "Drivers:".to_owned(),
@@ -2746,6 +3044,13 @@ fn bootstrap(
     ]);
     fields.push(vec!["Migrations:".to_owned(), "migrations.All,".to_owned()]);
     fields.push(vec!["Morphs:".to_owned(), "models.Morphs,".to_owned()]);
+    if !jobs.is_empty() {
+        let list: Vec<String> = jobs.iter().map(|j| format!("handlers.{j}{{}}")).collect();
+        fields.push(vec![
+            "Jobs:".to_owned(),
+            format!("[]any{{{}}},", list.join(", ")),
+        ]);
+    }
     fields.push(vec!["Configure:".to_owned(), "configure,".to_owned()]);
     fields.push(vec!["Middleware:".to_owned(), "stacks,".to_owned()]);
     fields.push(vec![
@@ -2759,10 +3064,16 @@ fn bootstrap(
     let (default_connection, sqlite_init) = match app.driver {
         Driver::Sqlite => ("sqlite", true),
         Driver::Postgres => ("pgsql", false),
+        Driver::MySql => ("mysql", false),
+    };
+    let url = if app.driver == Driver::MySql {
+        "\tcfg.Database.URL = databaseURL(env)\n"
+    } else {
+        "\tif cfg.Database.URL == \"\" {\n\t\tcfg.Database.URL = databaseURL(env)\n\t}\n"
     };
     let _ = write!(
         s,
-        "// configure reads the settings Laravel Go has no variable for the way PHP reads them:\n// DATABASE_URL from PHP's DB_* names (Laravel Go reads only DATABASE_URL and takes\n// DB_CONNECTION as a named connection, config/database.go:97-113), timestamps written to the\n// second as Eloquent writes them (DB_TIME_PRECISION defaults to microseconds), and the app's\n// time zone (config('app.timezone'); Laravel Go has none).\nfunc configure(cfg *config.Config, env *config.Env) {{\n\tif cfg.Database.URL == \"\" {{\n\t\tcfg.Database.URL = databaseURL(env)\n\t}}\n\tcfg.Database.Default = \"\"\n\tcfg.Database.TimePrecision = time.Second\n\t// Local disk mounts would add routes outside PHP's route table.\n\t// PHP's served disks have their own routes and signature checks.\n\tfor name, disk := range cfg.Filesystems.Disks {{\n\t\tif local, ok := disk.(config.LocalDisk); ok {{\n\t\t\tlocal.Mount = \"\"\n\t\t\tcfg.Filesystems.Disks[name] = local\n\t\t}}\n\t}}\n"
+        "// configure reads the settings Laravel Go has no variable for the way PHP reads them:\n// DATABASE_URL from PHP's DB_* names (Laravel Go reads only DATABASE_URL and takes\n// DB_CONNECTION as a named connection, config/database.go:97-113), timestamps written to the\n// second as Eloquent writes them (DB_TIME_PRECISION defaults to microseconds), and the app's\n// time zone (config('app.timezone'); Laravel Go has none).\nfunc configure(cfg *config.Config, env *config.Env) {{\n{url}\tcfg.Database.Default = \"\"\n\tcfg.Database.TimePrecision = time.Second\n\t// Local disk mounts would add routes outside PHP's route table.\n\t// PHP's served disks have their own routes and signature checks.\n\tfor name, disk := range cfg.Filesystems.Disks {{\n\t\tif local, ok := disk.(config.LocalDisk); ok {{\n\t\t\tlocal.Mount = \"\"\n\t\t\tcfg.Filesystems.Disks[name] = local\n\t\t}}\n\t}}\n"
     );
     // The connector's route check (php/cognate.go): TRUSTED_PROXIES and the key that signs its
     // answers.
@@ -2791,6 +3102,11 @@ fn bootstrap(
     }
     if !app.services.is_empty() {
         s.push_str("\t// The services read env() as PHP does: the process environment, with .env's values.\n\t_ = env.Export()\n");
+    } else if !jobs.is_empty() {
+        s.push_str("\t// php/queueing.go reads env() as PHP does: the process environment, with .env's values.\n\t_ = env.Export()\n");
+    }
+    if !jobs.is_empty() {
+        s.push_str("\tphp.QueueConfigured(cfg)\n");
     }
     s.push_str("\tphp.AppDebug = env.Bool(\"APP_DEBUG\", false)\n");
     // PHP's isJson() by the app's Laravel major (php/input.go IsJSON); unknown without it.
@@ -2803,6 +3119,23 @@ fn bootstrap(
             s,
             "\tphp.TrimExcept = append(php.TrimExcept, {})",
             keys.join(", ")
+        );
+    }
+    if let Some(mysql) = &app.migration.mysql {
+        let setting = |item: &Option<cognate_gen::ir::LangSetting>, fallback: &str| {
+            let Some(item) = item else {
+                return quote(fallback);
+            };
+            match &item.env {
+                Some(key) => format!("env.String({}, {})", quote(key), quote(&item.default)),
+                None => quote(&item.default),
+            }
+        };
+        let zone = setting(&mysql.settings.timezone, "");
+        let collation = setting(&mysql.settings.collation, "utf8mb4_unicode_ci");
+        let _ = writeln!(
+            s,
+            "\tcfg.Database.Init = append(cfg.Database.Init, mysqlSession({zone}, {collation}))"
         );
     }
     if sqlite_init {
@@ -2842,11 +3175,16 @@ fn bootstrap(
         s,
         "\tif zone, err := time.LoadLocation({zone}); err == nil {{\n\t\tphp.Zone = zone\n\t}}\n}}\n\n"
     );
-    let _ = write!(
-        s,
-        "// databaseURL is the URL of PHP's default connection (config/database.php's defaults). Another\n// connection's name keeps the app from starting: it isn't taken for SQLite.\nfunc databaseURL(env *config.Env) string {{\n\tconnection := env.Value(\"DB_CONNECTION\", {}, func(name string) (string, error) {{\n\t\tif name == \"sqlite\" || name == \"pgsql\" {{\n\t\t\treturn name, nil\n\t\t}}\n\n\t\treturn \"\", fmt.Errorf(\"the app reaches the connections sqlite and pgsql, not %q (set DATABASE_URL for one of another name)\", name)\n\t}})\n\tif connection == \"pgsql\" {{\n\t\tu := url.URL{{\n\t\t\tScheme: \"postgres\",\n\t\t\tUser:   url.UserPassword(env.String(\"DB_USERNAME\", \"root\"), env.String(\"DB_PASSWORD\", \"\")),\n\t\t\tHost:   env.String(\"DB_HOST\", \"127.0.0.1\") + \":\" + env.String(\"DB_PORT\", \"5432\"),\n\t\t\tPath:   \"/\" + env.String(\"DB_DATABASE\", \"laravel\"),\n\t\t}}\n\t\tquery := url.Values{{}}\n\t\tquery.Set(\"sslmode\", env.String(\"DB_SSLMODE\", \"prefer\"))\n\t\tu.RawQuery = query.Encode()\n\n\t\treturn u.String()\n\t}}\n\n\treturn \"sqlite:\" + env.String(\"DB_DATABASE\", \"database/database.sqlite\")\n}}\n\n",
-        quote(default_connection)
-    );
+    if app.driver == Driver::MySql {
+        s.push_str(include_str!("../../templates/laravel-go/mysql.go.inc"));
+        s.push('\n');
+    } else {
+        let _ = write!(
+            s,
+            "// databaseURL is the URL of PHP's default connection (config/database.php's defaults). Another\n// connection's name keeps the app from starting: it isn't taken for SQLite.\nfunc databaseURL(env *config.Env) string {{\n\tconnection := env.Value(\"DB_CONNECTION\", {}, func(name string) (string, error) {{\n\t\tif name == \"sqlite\" || name == \"pgsql\" {{\n\t\t\treturn name, nil\n\t\t}}\n\n\t\treturn \"\", fmt.Errorf(\"the app reaches the connections sqlite and pgsql, not %q (set DATABASE_URL for one of another name)\", name)\n\t}})\n\tif connection == \"pgsql\" {{\n\t\tu := url.URL{{\n\t\t\tScheme: \"postgres\",\n\t\t\tUser:   url.UserPassword(env.String(\"DB_USERNAME\", \"root\"), env.String(\"DB_PASSWORD\", \"\")),\n\t\t\tHost:   env.String(\"DB_HOST\", \"127.0.0.1\") + \":\" + env.String(\"DB_PORT\", \"5432\"),\n\t\t\tPath:   \"/\" + env.String(\"DB_DATABASE\", \"laravel\"),\n\t\t}}\n\t\tquery := url.Values{{}}\n\t\tquery.Set(\"sslmode\", env.String(\"DB_SSLMODE\", \"prefer\"))\n\t\tu.RawQuery = query.Encode()\n\n\t\treturn u.String()\n\t}}\n\n\treturn \"sqlite:\" + env.String(\"DB_DATABASE\", \"database/database.sqlite\")\n}}\n\n",
+            quote(default_connection)
+        );
+    }
 
     // The middleware stacks.
     s.push_str("// stacks makes Laravel Go's default middleware PHP's (laravel.go:998-1036): no\n// SecurityHeaders or TrustHosts (PHP's skeleton has neither), PHP's TrimStrings and\n// ConvertEmptyStringsToNull where the generated code reads input (php.Input), the replay shim\n// first, and the session guard of the app's user model on the web routes.\nfunc stacks(m *laravel.Middleware, _ *config.Config) {\n\tm.Global.Remove(middleware.SecurityHeaders{}, middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})\n");
@@ -2887,7 +3225,7 @@ fn bootstrap(
         // the except list, originOnly, allowSameSite, and whether its Laravel major takes the
         // origin step (Laravel 13 only, from php-facts); none when the app took the middleware
         // out of its web group; every web request refused (501) while part of it couldn't be read.
-        s.push_str("\t// PHP's StartSession and PreventRequestForgery where PHP's web group runs them, after\n\t// Laravel Go's EncryptCookies and StartSession: PHP's session cookie and XSRF-TOKEN on every\n\t// web response, PHP's token checked (bridgeapp/websession.go). Laravel Go's ValidateCSRFToken\n\t// (laravel.go:1013) is the only middleware taken out of its web group.\n\tm.Web.Remove(middleware.ValidateCSRFToken{})\n\tm.Web = php.InsertAfter(m.Web, middleware.StartSession{}, bridgeapp.PhpSession{})\n");
+        s.push_str("\t// PHP's StartSession and PreventRequestForgery where PHP's web group runs them, after\n\t// Laravel Go's EncryptCookies and StartSession: PHP's session cookie and XSRF-TOKEN on every\n\t// web response, PHP's token checked (bridgeapp/websession.go). Laravel Go's ValidateCSRFToken\n\t// (laravel.go:1013) is the only middleware taken out of its web group.\n\tm.Web.Remove(middleware.ValidateCSRFToken{})\n\tm.Web = php.InsertAfter(m.Web, middleware.StartSession{}, bridgeapp.PhpSession{})\n\tm.Web.Prepend(bridgeapp.QuietSessionCookie)\n");
         if app.csrf.class.is_some() {
             let _ = writeln!(s, "\t// {}.", app.csrf.rules);
             for e in &app.csrf.evidence {

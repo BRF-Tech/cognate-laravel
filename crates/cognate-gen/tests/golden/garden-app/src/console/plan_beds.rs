@@ -38,10 +38,10 @@ pub(crate) async fn run(
     while n <= beds {
         if n == fallow {
             out.line(None, &format!("bed {} rests", n));
-            n = n + 1_i64;
+            n = crate::php::int_add(n, 1_i64)?;
             continue;
         }
-        let sown = crate::clock::sub_days(crate::clock::sub_months(today.clone(), (n * 4_i64) + 1_i64)?, n * 2_i64)?;
+        let sown = crate::clock::sub_days(crate::clock::sub_months(today.clone(), crate::php::int_add(crate::php::int_mul(n, 4_i64)?, 1_i64)?)?, crate::php::int_mul(n, 2_i64)?)?;
         let ripe = crate::clock::add_days(crate::clock::add_months(sown.clone(), 3_i64)?, n)?;
         let months = crate::clock::diff_in_months(sown.clone(), today.clone())?;
         let days = crate::clock::diff_in_days(ripe.clone(), sown.clone())?;
@@ -67,12 +67,12 @@ pub(crate) async fn run(
     .map_err(crate::errors::Exception::php)?;
     crate::errors::php_text(&cognate_value)?
 }));
-        laid = laid + 1_i64;
-        n = n + 1_i64;
+        laid = crate::php::int_add(laid, 1_i64)?;
+        n = crate::php::int_add(n, 1_i64)?;
     }
     let mut left = laid;
     while left > 0_i64 {
-        left = left - 1_i64;
+        left = crate::php::int_sub(left, 1_i64)?;
         if left == 1_i64 {
             break;
         }

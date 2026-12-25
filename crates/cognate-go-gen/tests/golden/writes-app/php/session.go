@@ -84,12 +84,11 @@ func sessionConfigCookie(cfg SessionConfig, name, value string) *http.Cookie {
 }
 
 // lastFor gives a cookie Symfony's `expires` (now plus the minutes, from the request's clock)
-// and `Max-Age`. Symfony counts Max-Age from the real time, which differs from a replay's
-// frozen clock; the full lifetime is what a browser sees outside a replay. A lifetime of 0
-// sends `Max-Age=0`, as PHP's does.
+// and Max-Age. Symfony counts the remaining seconds from the real clock, even
+// when the request clock is frozen. net/http writes a negative age as Max-Age=0.
 func lastFor(c *http.Cookie, now time.Time, minutes int) {
 	c.Expires = now.Add(time.Duration(minutes) * time.Minute).UTC()
-	c.MaxAge = minutes * 60
+	c.MaxAge = int(c.Expires.Unix() - time.Now().Unix())
 	if c.MaxAge <= 0 {
 		c.MaxAge = -1
 	}

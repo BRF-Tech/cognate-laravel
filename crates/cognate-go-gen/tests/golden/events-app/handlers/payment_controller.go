@@ -6,9 +6,12 @@
 package handlers
 
 import (
+	"app/inputs"
+	"app/models"
 	"app/php"
 	"app/phprt"
 	"app/services"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
 
@@ -16,11 +19,53 @@ import (
 //
 // Routes: `POST api/accounts/{account}/payments`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an exception value of this kind (AppE::Exc): Raise
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func PaymentControllerPay(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	account_key := params[0]
+	_ = account_key
+	cognate_go1, err := php.IntKey(r, account_key, 64, "eq")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Account]().Where("id", "=", cognate_go1), account_key, "App\\Models\\Account")
+	if err != nil {
+		return web.Fail(err)
+	}
+	account := cognate_go2
+	_ = account
+	data, err := inputs.ValidatePaymentPayInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = data
+	var payment models.Payment
+	_ = payment
+	if cognate_error_21 := func() (cognate_raised error) {
+		defer php.Raised(&cognate_raised)
+		cognate_go3, err := AppLedgerCharge(r, &account, php.JSONInt(php.InputRaw(data, "amount", false)))
+		if err != nil {
+			return err
+		}
+		payment = cognate_go3
+		return nil
+	}(); cognate_error_21 != nil {
+		cognate_go4 := php.Caught(cognate_error_21)
+		_ = cognate_go4
+		if !php.RaisedAsPHP(cognate_go4) {
+			return web.Fail(php.NotTranslatedHere("a catch of an error the generated code doesn't raise as PHP's"))
+		}
+		if cognate_go4.InstanceOf("RuntimeException") {
+			e := cognate_go4
+			_ = e
+			cognate_go5, err := AppPaymentControllerRefusal(r, e)
+			if err != nil {
+				return web.Fail(err)
+			}
+			return web.Fail(cognate_go5)
+		}
+		return web.Fail(cognate_error_21)
+	}
+	return php.JSONResponse(php.Object{{Key: "payment", Value: payment.ID}, {Key: "amount", Value: payment.Amount}}, 200)
 }
 
 // PaymentControllerRates is PHP's `App\Http\Controllers\PaymentController@rates` (app/Http/Controllers/PaymentController.php:30).

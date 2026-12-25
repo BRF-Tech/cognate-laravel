@@ -6,6 +6,8 @@
 package handlers
 
 import (
+	"context"
+
 	"app/models"
 	"app/php"
 	"app/phprt"
@@ -107,33 +109,140 @@ func OrderControllerReopen(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/orders/{number}/{total}`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a body that fails closed on some paths (runtime gaps): job pushed to a queue inside a transaction
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerStore(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	if err := php.QueueReady(r, php.QueueSite{At: "app/Services/Checkout.php:18", Inside: true}, php.QueueSite{At: "app/Services/Checkout.php:19", AfterCommit: php.Ptr(true)}); err != nil {
+		return web.Fail(err)
+	}
+	number := params[0]
+	_ = number
+	total_text := params[1]
+	_ = total_text
+	cognate_go1, err := php.RouteInt(total_text, "App\\Http\\Controllers\\OrderController::store(): Argument #2 ($total) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	total := cognate_go1
+	_ = total
+	cognate_go2, err := AppCheckoutPlace(r, number, total)
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go2
+	_ = order
+	return php.JSONResponse(php.Object{{Key: "id", Value: order.ID}, {Key: "status", Value: order.Status}}, 201)
 }
 
 // OrderControllerBill is PHP's `App\Http\Controllers\OrderController@bill` (app/Http/Controllers/OrderController.php:34).
 //
 // Routes: `POST api/orders/{order}/bill`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Dispatch
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerBill(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	if err := php.QueueReady(r, php.QueueSite{At: "app/Http/Controllers/OrderController.php:43"}); err != nil {
+		return web.Fail(err)
+	}
+	order_key := params[0]
+	_ = order_key
+	cognate_go1, err := php.IntKey(r, order_key, 64, "eq")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Order]().Where("id", "=", cognate_go1), order_key, "App\\Models\\Order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go2
+	_ = order
+	cognate_go8, err := php.TransactionValue(r, func(ctx context.Context) (models.Invoice, error) {
+		r := r.WithContext(ctx)
+		_ = r
+		cognate_go3 := order.ID
+		cognate_go4 := order.Total
+		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go7, err := php.Create[models.Invoice](r, "invoices", db.Values{"order_id": cognate_go3, "amount": cognate_go4, "created_at": cognate_go5, "updated_at": cognate_go6}, nil)
+		if err != nil {
+			return models.Invoice{}, err
+		}
+		invoice := cognate_go7
+		_ = invoice
+		if err := AppInvoiceObserverCreated(r, invoice); err != nil {
+			return models.Invoice{}, err
+		}
+		return invoice, nil
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	invoice := cognate_go8
+	_ = invoice
+	cognate_go10, err := php.TransactionValue(r, func(ctx context.Context) (int64, error) {
+		r := r.WithContext(ctx)
+		_ = r
+		cognate_go9, err := php.Count(r, model.Query[models.Invoice]().Where("order_id", "=", order.ID))
+		if err != nil {
+			return 0, err
+		}
+		return cognate_go9, nil
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	issued := cognate_go10
+	_ = issued
+	if err := php.Dispatch(r, JobIssueInvoice{OrderId: order.ID}, php.JobSend{Queue: "billing", At: "app/Http/Controllers/OrderController.php:43"}); err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "invoice", Value: invoice.ID}, {Key: "issued", Value: issued}}, 201)
 }
 
 // OrderControllerConfirm is PHP's `App\Http\Controllers\OrderController@confirm` (app/Http/Controllers/OrderController.php:24).
 //
 // Routes: `POST api/orders/{order}/confirm`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Dispatch
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func OrderControllerConfirm(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	if err := php.QueueReady(r, php.QueueSite{At: "app/Http/Controllers/OrderController.php:28", AfterCommit: php.Ptr(true)}); err != nil {
+		return web.Fail(err)
+	}
+	order_key := params[0]
+	_ = order_key
+	cognate_go1, err := php.IntKey(r, order_key, 64, "eq")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Order]().Where("id", "=", cognate_go1), order_key, "App\\Models\\Order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	order := cognate_go2
+	_ = order
+	if err := php.Transaction(r, func(ctx context.Context) error {
+		r := r.WithContext(ctx)
+		_ = r
+		cognate_go3 := db.Values{}
+		cognate_go4 := false
+		cognate_go6 := "confirmed"
+		cognate_go3["status"] = cognate_go6
+		cognate_go4 = cognate_go4 || cognate_go6 != order.Status
+		if cognate_go4 {
+			cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+			cognate_go3["updated_at"] = cognate_go7
+			if _, err := model.Query[models.Order]().Where("id", "=", order.ID).Update(r, cognate_go3); err != nil {
+				return err
+			}
+			order.Status = cognate_go6
+			order.UpdatedAt = php.FromDB(cognate_go7)
+		}
+		if err := php.Dispatch(r, JobIssueInvoice{OrderId: order.ID}, php.JobSend{AfterCommit: php.Ptr(true), At: "app/Http/Controllers/OrderController.php:28"}); err != nil {
+			return err
+		}
+		return nil
+	}); err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(php.Object{{Key: "status", Value: order.Status}}, 200)
 }
 
 // OrderControllerParent is PHP's `App\Http\Controllers\OrderController@parent` (app/Http/Controllers/OrderController.php:99).
@@ -302,7 +411,7 @@ func OrderControllerRevise(r *web.Request, params []string) *web.Response {
 	order.Status = "revised"
 	cognate_go4 := order.Revision
 	_ = cognate_go4
-	order.Revision += int64(1)
+	order.Revision = php.ColumnAdd(order.Revision, int64(1))
 	if php.Changed(order.Status, cognate_go3) || php.Changed(order.Revision, cognate_go4) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
 		cognate_go6, err := model.Query[models.Order]().Where("id", "=", order.ID).Update(r, db.Values{"status": order.Status, "revision": order.Revision, "updated_at": cognate_go5})

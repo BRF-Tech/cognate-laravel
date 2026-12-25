@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -339,16 +340,8 @@ func InputScalar(r *web.Request, key string) *string {
 // QueryText is $request->query($key) read as text: the query string's value after the global
 // middleware, nil when it is missing or empty. A list (key[]=..) answers 501.
 func QueryText(r *web.Request, key string) *string {
-	query, _ := cleanInput(ParseStr(r.URL.RawQuery), "").(Object)
-	if changes, ok := r.Context().Value(mergedInputKey{}).(Object); ok {
-		if source, _ := InputSource(r); source == SourceQuery {
-			for _, p := range changes {
-				query.Set(p.Key, p.Value)
-			}
-		}
-	}
-	v, ok := query.Get(key)
-	if !ok || v == nil {
+	v := queryValue(r, key)
+	if v == nil {
 		return nil
 	}
 	text, ok := v.(string)
@@ -357,6 +350,31 @@ func QueryText(r *web.Request, key string) *string {
 	}
 
 	return &text
+}
+
+// QueryCast is (string) $request->query($key, $default): a list is PHP's "Array to string
+// conversion".
+func QueryCast(r *web.Request, key, def string) string {
+	v := queryValue(r, key)
+	if v == nil {
+		return def
+	}
+
+	return JSONText(v)
+}
+
+func queryValue(r *web.Request, key string) any {
+	query, _ := cleanInput(ParseStr(r.URL.RawQuery), "").(Object)
+	if changes, ok := r.Context().Value(mergedInputKey{}).(Object); ok {
+		if source, _ := InputSource(r); source == SourceQuery {
+			for _, p := range changes {
+				query.Set(p.Key, p.Value)
+			}
+		}
+	}
+	v, _ := query.Get(key)
+
+	return v
 }
 
 // multipartKey holds a multipart POST's body, kept by keepMultipart before Laravel Go's
@@ -590,67 +608,120 @@ func decodeOrdered(dec *json.Decoder) (any, error) {
 	return nil, io.ErrUnexpectedEOF
 }
 
-// ParseStr is PHP's parse_str() of a query string or form body: `a[b]` nests, `a[]`
-// appends, `+` is a space, a later key replaces an earlier one.
+// ParseStr is PHP's parse_str() of a query string or form body (php_register_variable_ex,
+// main/php_variables.c): `a[b]` nests, `a[]` gets the key after the greatest integer one, a later
+// value replaces an earlier one in its place.
 func ParseStr(text string) Object {
-	out := Object{}
+	var out fields
 	for _, part := range strings.Split(text, "&") {
 		if part == "" {
 			continue
 		}
-		rawKey, rawValue, _ := strings.Cut(part, "=")
-		key, err := url.QueryUnescape(rawKey)
-		if err != nil {
-			key = rawKey
+		name, value, _ := strings.Cut(part, "=")
+		if base, path, ok := fieldName(urlDecode(name)); ok {
+			out.set(base, path, urlDecode(value))
 		}
-		value, err := url.QueryUnescape(rawValue)
-		if err != nil {
-			value = rawValue
+	}
+
+	return out.object()
+}
+
+// fields is an array of fields while they are read: each value is a string or a *fields.
+type fields struct {
+	pairs []Pair
+	at    map[string]int
+	// next is the key `[]` gets, one past the greatest integer key; full, that there is none.
+	next int64
+	any  bool
+	full bool
+}
+
+func (f *fields) object() Object {
+	out := Object{}
+	for _, p := range f.pairs {
+		if inner, ok := p.Value.(*fields); ok {
+			p.Value = inner.object()
 		}
-		base, rest, nested := strings.Cut(key, "[")
-		if base == "" {
-			continue
-		}
-		var path []string
-		if nested && strings.Contains(rest, "]") {
-			for {
-				seg, after, ok := strings.Cut(rest, "]")
-				if !ok {
-					break
-				}
-				path = append(path, seg)
-				if !strings.HasPrefix(after, "[") {
-					break
-				}
-				rest = after[1:]
-			}
-		} else if nested {
-			base = key
-		}
-		out = setPath(out, base, path, value)
+		out = append(out, p)
 	}
 
 	return out
 }
 
-func setPath(o Object, key string, path []string, value any) Object {
-	if len(path) == 0 {
-		o.Set(key, value)
-		return o
+func (f *fields) entry(key string) *Pair {
+	if i, ok := f.at[key]; ok {
+		return &f.pairs[i]
 	}
-	child, _ := o.Get(key)
-	inner, ok := child.(Object)
-	if !ok {
-		inner = Object{}
+	if n, err := strconv.ParseInt(key, 10, 64); err == nil && strconv.FormatInt(n, 10) == key && (!f.any || n >= f.next) {
+		f.any, f.full, f.next = true, n == math.MaxInt64, n+1
 	}
-	next := path[0]
-	if next == "" {
-		next = strconv.Itoa(len(inner))
+	if f.at == nil {
+		f.at = map[string]int{}
 	}
-	inner = setPath(inner, next, path[1:], value)
-	o.Set(key, inner)
+	f.at[key] = len(f.pairs)
+	f.pairs = append(f.pairs, Pair{Key: key})
 
-	return o
+	return &f.pairs[len(f.pairs)-1]
+}
+
+func (f *fields) set(key string, path []string, value string) {
+	for _, next := range path {
+		entry := f.entry(key)
+		inner, ok := entry.Value.(*fields)
+		if !ok {
+			inner = &fields{}
+			entry.Value = inner
+		}
+		if next == "" {
+			// PHP drops the value when no key is left.
+			if inner.full {
+				return
+			}
+			next = strconv.FormatInt(inner.next, 10)
+		}
+		f, key = inner, next
+	}
+	f.entry(key).Value = value
+}
+
+// fieldName is a field's name as PHP registers it: the text before the first `[`, with `_` for each
+// dot and blank, and the keys in brackets, "" for `[]`. A first bracket that isn't closed is a `_`
+// too; a later one ends the keys. Not ok for a name PHP drops.
+func fieldName(name string) (string, []string, bool) {
+	name, _, _ = strings.Cut(name, "\x00")
+	name = strings.TrimLeft(name, " ")
+	plain := strings.NewReplacer(" ", "_", ".", "_").Replace
+	base, rest, nested := strings.Cut(name, "[")
+	if base == "" {
+		return "", nil, false
+	}
+	var path []string
+	for nested {
+		// max_input_nesting_level
+		if len(path) == 64 {
+			return "", nil, false
+		}
+		// One blank after the bracket is passed over to find `[ ]`.
+		blank := 0
+		if rest != "" && strings.IndexByte(" \t\n\v\f\r", rest[0]) >= 0 {
+			blank = 1
+		}
+		end := strings.IndexByte(rest[blank:], ']')
+		if end < 0 {
+			if path == nil {
+				return plain(base) + "_" + plain(rest), nil, true
+			}
+			break
+		}
+		key := ""
+		if end > 0 {
+			key = rest[:blank+end]
+		}
+		path = append(path, key)
+		rest, nested = strings.CutPrefix(rest[blank+end+1:], "[")
+	}
+
+	return plain(base), path, true
 }
 
 // invisibleRunes are Str::INVISIBLE_CHARACTERS past Unicode's blanks, and the NUL of trim().

@@ -308,25 +308,26 @@ func StampsControllerPlainIncrement(r *web.Request, params []string) *web.Respon
 	row := cognate_go1
 	_ = row
 	cognate_go2 := int64(1)
-	cognate_go3, err := db.Table("plains").Where("id", "=", row.ID).Update(r, db.Values{"hits": php.Adding("hits", cognate_go2)})
+	cognate_go3 := php.ColumnAdd(row.Hits, cognate_go2)
+	cognate_go4, err := db.Table("plains").Where("id", "=", row.ID).Update(r, db.Values{"hits": php.Adding("hits", cognate_go2)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go3
-	row.Hits += cognate_go2
-	cognate_go4, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code))
+	_ = cognate_go4
+	row.Hits = cognate_go3
+	cognate_go5, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go5, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code).WhereNotNull("created_at"))
+	cognate_go6, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code).WhereNotNull("created_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go6, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code).WhereNotNull("updated_at"))
+	cognate_go7, err := php.Count(r, model.Query[models.Plain]().Where("label", "=", code).WhereNotNull("updated_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go4}, {Key: "created", Value: cognate_go5}, {Key: "updated", Value: cognate_go6}}, 200)
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go5}, {Key: "created", Value: cognate_go6}, {Key: "updated", Value: cognate_go7}}, 200)
 }
 
 // StampsControllerPlainInserted is PHP's `App\Http\Controllers\StampsController@plainInserted` (app/Http/Controllers/StampsController.php:235).
@@ -695,26 +696,27 @@ func StampsControllerStampedIncrement(r *web.Request, params []string) *web.Resp
 	row := cognate_go1
 	_ = row
 	cognate_go2 := int64(1)
-	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go4, err := model.Query[models.Stamped]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go3, "hits": php.Adding("hits", cognate_go2)})
+	cognate_go3 := php.ColumnAdd(row.Hits, cognate_go2)
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := model.Query[models.Stamped]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go4, "hits": php.Adding("hits", cognate_go2)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go4
-	row.Hits += cognate_go2
-	cognate_go5, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code))
+	_ = cognate_go5
+	row.Hits = cognate_go3
+	cognate_go6, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go6, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code).WhereNotNull("created_at"))
+	cognate_go7, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code).WhereNotNull("created_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go7, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code).WhereNotNull("updated_at"))
+	cognate_go8, err := php.Count(r, model.Query[models.Stamped]().Where("label", "=", code).WhereNotNull("updated_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go5}, {Key: "created", Value: cognate_go6}, {Key: "updated", Value: cognate_go7}}, 200)
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go6}, {Key: "created", Value: cognate_go7}, {Key: "updated", Value: cognate_go8}}, 200)
 }
 
 // StampsControllerStampedInserted is PHP's `App\Http\Controllers\StampsController@stampedInserted` (app/Http/Controllers/StampsController.php:96).
@@ -1251,25 +1253,26 @@ func StampsControllerUndatedIncrement(r *web.Request, params []string) *web.Resp
 	row := cognate_go1
 	_ = row
 	cognate_go2 := int64(1)
-	cognate_go3, err := db.Table("undateds").Where("id", "=", row.ID).Update(r, db.Values{"hits": php.Adding("hits", cognate_go2)})
+	cognate_go3 := php.ColumnAdd(row.Hits, cognate_go2)
+	cognate_go4, err := db.Table("undateds").Where("id", "=", row.ID).Update(r, db.Values{"hits": php.Adding("hits", cognate_go2)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go3
-	row.Hits += cognate_go2
-	cognate_go4, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code))
+	_ = cognate_go4
+	row.Hits = cognate_go3
+	cognate_go5, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go5, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code).WhereNotNull("created_at"))
+	cognate_go6, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code).WhereNotNull("created_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go6, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code).WhereNotNull("updated_at"))
+	cognate_go7, err := php.Count(r, model.Query[models.Undated]().Where("label", "=", code).WhereNotNull("updated_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go4}, {Key: "created", Value: cognate_go5}, {Key: "updated", Value: cognate_go6}}, 200)
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go5}, {Key: "created", Value: cognate_go6}, {Key: "updated", Value: cognate_go7}}, 200)
 }
 
 // StampsControllerUndatedInserted is PHP's `App\Http\Controllers\StampsController@undatedInserted` (app/Http/Controllers/StampsController.php:374).

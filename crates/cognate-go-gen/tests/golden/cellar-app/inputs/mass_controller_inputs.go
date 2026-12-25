@@ -279,7 +279,7 @@ func ValidateMassNewsetRowInput(r *web.Request) (MassNewsetRowInput, error) {
 //
 // cognate-go: who may submit it isn't settled for the Laravel Go target (needs_decision): it refuses every request (fails closed).
 //
-// cognate-go: rule not translated by Cognate: `due`: `date` reads Y-m-d, Y-m-d H:i[:s] and ISO 8601; most other text PHP's `strtotime()` may read answers 501
+// cognate-go: rule not translated by Cognate: `due`: `date` reads calendar dates, English month names and ISO timestamps. Other strtotime forms can answer 501
 type MassPlainrulesRowInput = php.Validated
 
 // ValidateMassPlainrulesRowInput validates the request's input as PHP's validate() does.

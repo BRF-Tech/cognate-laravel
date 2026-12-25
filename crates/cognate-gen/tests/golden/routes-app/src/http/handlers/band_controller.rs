@@ -186,17 +186,19 @@ pub async fn together(Params(band_key): Params<String>, mut request: laravel::ht
     };
     crate::php::only_stops(crate::php::ids_fit(crate::php::sent_value(crate::http::middleware::input_value(&mut request, "skills").await?)))?;
     laravel::db::transaction(async |_cognate_tx| -> laravel::Result<()> {
-        {
-            let cognate_v0 = "moved".to_owned();
-            if cognate_v0 != band.name {
-                let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-                laravel::model::update!(Band::query().filter(Band::id.eq(band.id)) { name: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
-                band.name = cognate_v0;
-                band.updated_at = cognate_now;
+        Box::pin(async {
+            {
+                let cognate_v0 = "moved".to_owned();
+                if cognate_v0 != band.name {
+                    let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+                    laravel::model::update!(Band::query().filter(Band::id.eq(band.id)) { name: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+                    band.name = cognate_v0;
+                    band.updated_at = cognate_now;
+                }
             }
-        }
-        let _ = crate::php::JoinTable { table: "band_skill", own: "band_id", related: "skill_id", created_at: None, updated_at: None }.sync(band.id, crate::php::sent_value(crate::http::middleware::input_value(&mut request, "skills").await?), false).await?;
-        Ok(())
+            let _ = crate::php::JoinTable { table: "band_skill", own: "band_id", related: "skill_id", created_at: None, updated_at: None }.sync(band.id, crate::php::sent_value(crate::http::middleware::input_value(&mut request, "skills").await?), false).await?;
+            Ok(())
+        }).await
     })
     .await.map_err(crate::errors::Exception::committed)?;
     Ok(Json(serde_json::json!({ "name": (crate::php::json_finite(&(band.name.clone()))?) })).checked()?.into_response())

@@ -59,6 +59,7 @@ pub fn configure() -> ApplicationBuilder {
         // (src/http/php_input.rs).
         .with_middleware(|middleware, _| {
             middleware.prepend(crate::http::php_input::merge_input);
+            middleware.prepend(crate::http::php_input::clear_names);
         })
         .with_middleware(|middleware, _| {
             middleware.prepend(crate::replay::replay);
@@ -68,6 +69,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
                 web.remove::<laravel::http::middleware::PreventRequestForgery>();
+                web.prepend(crate::php_session::quiet_session_cookie);
                 web.append(crate::php_session::php_session);
                 web.append(crate::php_session::php_csrf);
             });

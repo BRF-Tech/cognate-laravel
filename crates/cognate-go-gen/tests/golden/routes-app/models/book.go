@@ -54,9 +54,9 @@ func (m Book) PHPArray() php.Object {
 	out = append(out, php.Pair{Key: "title", Value: m.Title})
 	out = append(out, php.Pair{Key: "pages", Value: m.Pages})
 	out = append(out, php.Pair{Key: "copies", Value: m.Copies})
-	out = append(out, php.Pair{Key: "stock", Value: m.Stock})
-	out = append(out, php.Pair{Key: "binding", Value: m.Binding})
-	out = append(out, php.Pair{Key: "wear", Value: m.Wear})
+	out = append(out, php.Pair{Key: "stock", Value: php.EnumColumn(m.Stock, "App\\Enums\\Stock", "in", "out")})
+	out = append(out, php.Pair{Key: "binding", Value: php.EnumColumn(m.Binding, "App\\Enums\\Binding", "cloth", "half-calf")})
+	out = append(out, php.Pair{Key: "wear", Value: php.EnumColumnPtr(m.Wear, "App\\Enums\\Wear", "new", "worn")})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
 	for _, name := range m.cognate_goLoaded {

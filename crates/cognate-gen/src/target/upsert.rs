@@ -117,58 +117,83 @@ pub fn upsert(u: &Upsert) -> String {
     if u.live_only {
         cond.push(format!("{m}::deleted_at.is_null()"));
     }
-    let mut parts: Vec<String> = u
-        .values
-        .iter()
-        .enumerate()
-        .map(|(i, (f, _))| format!("{f}: cognate_v{i}.clone()"))
-        .collect();
-    parts.extend(u.stamps.iter().map(|(f, e)| format!("{f}: {}", top(e))));
-    let branches = u.update || !u.on_created.is_empty() || !u.on_saved.is_empty();
-    let created = if branches || u.with_created {
+    let hooked = !u.before.is_empty() || !u.on_created.is_empty() || !u.on_saved.is_empty();
+    // `updateOrCreate()` saves the row it found.
+    let found_saves = u.update && !(u.values.is_empty() && u.on_saved.is_empty());
+    let created = if found_saves || u.with_created {
         "cognate_created"
     } else {
         "_"
     };
     let mutable = if u.mutable { "mut " } else { "" };
-    let found_or_created = format!(
-        "match {m}::first_or_create({}, laravel::model::create!({m} {{ {}, .. }})).found_or_created().await? {{ laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }}",
-        cond.join(" & "),
-        parts.join(", ")
-    );
-    if u.before.is_empty() {
+    // A JSON column's value stays as given; the database may have reordered its keys.
+    let kept = |row: &str| -> String {
+        u.values
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, v))| super::app_code::keeps_order(v))
+            .map(|(i, (f, _))| format!("{row}.{f} = cognate_v{i}.clone(); "))
+            .collect()
+    };
+    if !hooked {
+        let mut parts: Vec<String> = u
+            .values
+            .iter()
+            .enumerate()
+            .map(|(i, (f, _))| format!("{f}: cognate_v{i}.clone()"))
+            .collect();
+        parts.extend(u.stamps.iter().map(|(f, e)| format!("{f}: {}", top(e))));
+        let kept = kept("cognate_row");
+        let made = if kept.is_empty() {
+            "Created(cognate_row) => (cognate_row, true)".to_owned()
+        } else {
+            format!("Created(mut cognate_row) => {{ {kept}(cognate_row, true) }}")
+        };
+        let found_or_created = format!(
+            "match {m}::first_or_create({}, laravel::model::create!({m} {{ {}, .. }})).found_or_created().await? {{ laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::{made} }}",
+            cond.join(" & "),
+            parts.join(", ")
+        );
         let _ = write!(
             b,
             "let ({mutable}{UPSERTED}, {created}) = {found_or_created}; "
         );
     } else {
-        // Observers before the insert (v0.12, `body_hooks.rs`): the find; when it finds nothing,
-        // the new model in memory, the observers on it, then the find-or-create.
-        let mut draft: Vec<String> = Vec::new();
+        // The find; when it finds nothing, PHP's `create()` with every event it fires, inside the
+        // savepoint and the `catch` of `createOrFirst()` (`crate::php::create_or_first`): what an
+        // observer throws takes the insert back in a transaction, and a unique violation, the
+        // insert's or an observer's, reads the row.
+        let mut given: Vec<String> = Vec::new();
         for (i, (f, _)) in u.find.iter().enumerate() {
             if !u.values.iter().any(|(x, _)| x == f) {
-                draft.push(format!("{f}: cognate_f{i}.clone()"));
+                given.push(format!("{f}: cognate_f{i}.clone()"));
             }
         }
         for (i, (f, _)) in u.values.iter().enumerate() {
-            draft.push(format!("{f}: cognate_v{i}.clone()"));
+            given.push(format!("{f}: cognate_v{i}.clone()"));
         }
-        draft.extend(
-            u.draft_defaults
-                .iter()
-                .map(|f| format!("{f}: Default::default()")),
-        );
-        draft.push("__connection: Default::default()".to_owned());
+        let filter = cond.join(" & ");
         let _ = write!(
             b,
-            "let ({mutable}{UPSERTED}, {created}) = match {m}::query().filter({}).first().await? {{ Some(cognate_row) => (cognate_row, false), None => {{ let {} = {m} {{ {} }}; {}{found_or_created} }} }}; ",
-            cond.join(" & "),
-            crate::body::hooks::DRAFT,
-            draft.join(", "),
-            calls(&u.before)
+            "let ({mutable}{UPSERTED}, {created}) = match {m}::query().filter({filter}).first().await? {{ Some(cognate_row) => (cognate_row, false), None => crate::php::create_or_first(async || -> laravel::Result<{m}> {{ "
         );
-    }
-    if branches {
+        // Observers before the insert (v0.12, `body_hooks.rs`) read the new model in memory.
+        if !u.before.is_empty() {
+            let mut draft = given.clone();
+            draft.extend(
+                u.draft_defaults
+                    .iter()
+                    .map(|f| format!("{f}: Default::default()")),
+            );
+            draft.push("__connection: Default::default()".to_owned());
+            let _ = write!(
+                b,
+                "let {} = {m} {{ {} }}; {}",
+                crate::body::hooks::DRAFT,
+                draft.join(", "),
+                calls(&u.before)
+            );
+        }
         // A `created` observer that reads `getAttributes()`: the raw attributes the create left.
         let raw = match &u.created_raw {
             Some(attrs) => format!(
@@ -182,63 +207,75 @@ pub fn upsert(u: &Upsert) -> String {
             ),
             None => String::new(),
         };
+        given.extend(u.stamps.iter().map(|(f, e)| format!("{f}: {}", top(e))));
+        let writes = u
+            .on_created
+            .iter()
+            .chain(&u.on_saved)
+            .any(|e| crate::body::upsert::writes_var(e, UPSERTED));
+        let kept = kept(UPSERTED);
         let _ = write!(
             b,
-            "if cognate_created {{ {raw}{}{}}}",
+            "let {}{UPSERTED} = laravel::model::create!({m} {{ {}, .. }}).await?; {kept}{raw}{}{}Ok({UPSERTED}) }}, async {{ {m}::query().filter({filter}).shared_lock().first().await }}).await? }}; ",
+            if writes || !kept.is_empty() {
+                "mut "
+            } else {
+                ""
+            },
+            given.join(", "),
             calls(&u.on_created),
             calls(&u.on_saved)
         );
-        if u.update {
-            b.push_str(" else { ");
-            if !u.values.is_empty() {
-                let dirty: Vec<String> = u
-                    .values
-                    .iter()
-                    .zip(&u.compare)
-                    .enumerate()
-                    .map(|(i, ((f, _), c))| {
-                        differs(&format!("cognate_v{i}"), &format!("{UPSERTED}.{f}"), *c)
-                    })
-                    .collect();
-                let dirty = match &u.changes {
-                    Some(_) => dirty_flags_inline(&mut b, &dirty),
-                    None => dirty,
-                };
-                let _ = write!(b, "if {} {{ ", dirty.join(" || "));
-                let mut sets: Vec<String> = u
-                    .values
-                    .iter()
-                    .enumerate()
-                    .map(|(i, (f, _))| format!("{f}: cognate_v{i}.clone()"))
-                    .collect();
-                if let Some(t) = &u.touch {
-                    let _ = write!(b, "let cognate_now = {}; ", top(t));
-                    if u.changes.is_some() {
-                        let _ = write!(b, "{} ", touched(UPSERTED));
-                    }
-                    sets.push("updated_at: cognate_now.clone()".to_owned());
+    }
+    if found_saves {
+        b.push_str("if !cognate_created { ");
+        if !u.values.is_empty() {
+            let dirty: Vec<String> = u
+                .values
+                .iter()
+                .zip(&u.compare)
+                .enumerate()
+                .map(|(i, ((f, _), c))| {
+                    differs(&format!("cognate_v{i}"), &format!("{UPSERTED}.{f}"), *c)
+                })
+                .collect();
+            let dirty = match &u.changes {
+                Some(_) => dirty_flags_inline(&mut b, &dirty),
+                None => dirty,
+            };
+            let _ = write!(b, "if {} {{ ", dirty.join(" || "));
+            let mut sets: Vec<String> = u
+                .values
+                .iter()
+                .enumerate()
+                .map(|(i, (f, _))| format!("{f}: cognate_v{i}.clone()"))
+                .collect();
+            if let Some(t) = &u.touch {
+                let _ = write!(b, "let cognate_now = {}; ", top(t));
+                if u.changes.is_some() {
+                    let _ = write!(b, "{} ", touched(UPSERTED));
                 }
-                let _ = write!(
-                    b,
-                    "laravel::model::update!({m}::query().filter({m}::id.eq({UPSERTED}.id)) {{ {} }}).await?; ",
-                    sets.join(", ")
-                );
-                for (i, (f, _)) in u.values.iter().enumerate() {
-                    let _ = write!(b, "{UPSERTED}.{f} = cognate_v{i}; ");
-                }
-                if u.touch.is_some() {
-                    let _ = write!(b, "{UPSERTED}.updated_at = cognate_now; ");
-                }
-                if let Some(c) = &u.changes {
-                    let _ = write!(b, "{} ", bind_changes(c));
-                }
-                b.push_str(&calls(&u.on_updated));
-                b.push_str("} ");
+                sets.push("updated_at: cognate_now.clone()".to_owned());
             }
-            b.push_str(&calls(&u.on_saved));
-            b.push('}');
+            let _ = write!(
+                b,
+                "laravel::model::update!({m}::query().filter({m}::id.eq({UPSERTED}.id)) {{ {} }}).await?; ",
+                sets.join(", ")
+            );
+            for (i, (f, _)) in u.values.iter().enumerate() {
+                let _ = write!(b, "{UPSERTED}.{f} = cognate_v{i}; ");
+            }
+            if u.touch.is_some() {
+                let _ = write!(b, "{UPSERTED}.updated_at = cognate_now; ");
+            }
+            if let Some(c) = &u.changes {
+                let _ = write!(b, "{} ", bind_changes(c));
+            }
+            b.push_str(&calls(&u.on_updated));
+            b.push_str("} ");
         }
-        b.push(' ');
+        b.push_str(&calls(&u.on_saved));
+        b.push_str("} ");
     }
     if u.with_created {
         let _ = write!(b, "({UPSERTED}, cognate_created)");
@@ -344,7 +381,20 @@ pub fn draft_save(s: &mut String, d: &DraftSave, ind: &str) {
         let _ = write!(b, "cognate_create = cognate_create.{f}({}); ", top(e));
     }
     // From here the model is in the database; nothing reads the flag after `save()`.
-    let _ = write!(b, "{v} = cognate_create.await?; ");
+    if d.json.is_empty() {
+        let _ = write!(b, "{v} = cognate_create.await?; ");
+    } else {
+        b.push_str("let mut cognate_row = cognate_create.await?; ");
+        for f in &d.json {
+            let keep = format!("cognate_row.{f} = {v}.{f}.clone();");
+            let _ = if d.given.contains(f) {
+                write!(b, "{keep} ")
+            } else {
+                write!(b, "if {} {{ {keep} }} ", set_flag(&d.var, f))
+            };
+        }
+        let _ = write!(b, "{v} = cognate_row; ");
+    }
     if let Some(raw) = &d.created_raw {
         let _ = write!(
             b,

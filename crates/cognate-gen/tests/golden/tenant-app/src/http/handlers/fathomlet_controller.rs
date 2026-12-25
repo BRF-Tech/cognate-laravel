@@ -99,7 +99,7 @@ pub async fn cast_encoded(Params(id_text): Params<String>) -> laravel::Result<Re
         })()
         .map_err(crate::errors::Exception::php)?;
         crate::errors::php_json(&cognate_value)?
-    })).into_response())
+    })?).into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@castModelView` (app/Http/Controllers/FathomletController.php:166).
@@ -231,7 +231,7 @@ pub async fn columns() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn columns_cast() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::Value::Array(Fathomlet::query().get().await?.into_iter().map(|row| Ok(serde_json::json!({ "id": (crate::php::json_leaf(&row.id)?), "fcast": (crate::php::json_leaf(&row.fcast)?) }))).collect::<laravel::Result<Vec<_>>>()?)))?).checked()?.into_response())
+    Ok(crate::php::content(crate::php::json_finite(&(serde_json::Value::Array(Fathomlet::query().get().await?.into_iter().map(|row| Ok(serde_json::json!({ "id": (crate::php::json_leaf(&row.id)?), "fcast": (crate::php::json_leaf(&row.fcast)?) }))).collect::<laravel::Result<Vec<_>>>()?)))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@pluck` (app/Http/Controllers/FathomletController.php:50).
@@ -271,7 +271,7 @@ pub async fn since() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn false_return() -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(crate::php::json_text(serde_json::json!(false))).into_response())
+    Ok(laravel::view::Html::raw(crate::php::json_text(serde_json::json!(false))?).into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@intReturn` (app/Http/Controllers/FathomletController.php:146).
@@ -298,7 +298,7 @@ pub async fn null_return() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn true_return() -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(crate::php::json_text(serde_json::json!(true))).into_response())
+    Ok(laravel::view::Html::raw(crate::php::json_text(serde_json::json!(true))?).into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@lower` (app/Http/Controllers/FathomletController.php:91).

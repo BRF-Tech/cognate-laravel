@@ -16,7 +16,7 @@ use crate::models::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn shelf(Params(herbarium): Params<String>) -> laravel::Result<Response> {
-    Ok(crate::app_code::herbarium_controller_open_shelf(herbarium.clone()).await?.into_response())
+    Ok(Box::pin(crate::app_code::herbarium_controller_open_shelf(herbarium.clone())).await?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HerbariumController@shelfLogged` (app/Http/Controllers/HerbariumController.php:27).

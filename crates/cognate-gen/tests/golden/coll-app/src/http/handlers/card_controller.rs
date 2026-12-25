@@ -16,7 +16,7 @@ use crate::models::*;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn back(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(crate::app_code::card_controller_face(code.clone(), "cards.back".to_owned()).await?.into_response())
+    Ok(Box::pin(crate::app_code::card_controller_face(code.clone(), "cards.back".to_owned())).await?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CardController@front` (app/Http/Controllers/CardController.php:13).
@@ -25,7 +25,7 @@ pub async fn back(Params(code): Params<String>) -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn front(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(crate::app_code::card_controller_face(code.clone(), "cards.front".to_owned()).await?.into_response())
+    Ok(Box::pin(crate::app_code::card_controller_face(code.clone(), "cards.front".to_owned())).await?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\CardController@stamped` (app/Http/Controllers/CardController.php:23).

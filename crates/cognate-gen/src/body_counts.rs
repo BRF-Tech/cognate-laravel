@@ -73,6 +73,17 @@ impl T<'_, '_> {
                 return None;
             }
             let related = self.ctx.app?.model(&relation.target)?;
+            // Laravel counts with SQL equality. Both targets group by the exact
+            // key in memory, which need not agree with a MySQL text collation.
+            if self.ctx.app?.driver == Some(ir::Driver::MySql)
+                && !crate::mysql::integer_count_keys(m, related, relation)
+            {
+                self.count_gap(
+                    line,
+                    format!("MySQL relation `{name}` without integer keys"),
+                );
+                return None;
+            }
             out.push((name, related.soft.then(|| related.name.clone())));
         }
         Some(out)

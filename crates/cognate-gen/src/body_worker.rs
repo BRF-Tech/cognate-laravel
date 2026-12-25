@@ -30,6 +30,8 @@ pub struct WorkerState {
     /// Inside a `foreach` over a list of paths or files: a plain Rust `for`, so `continue` and
     /// `break` are Rust's.
     pub loops: usize,
+    /// What the body does, statement by statement (`late.rs`).
+    pub parts: Vec<crate::late::Part>,
 }
 
 /// `Illuminate\Filesystem\Filesystem`: the `File` facade's object, which a `handle()` may take.

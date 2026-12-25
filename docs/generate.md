@@ -24,7 +24,7 @@ which routes can be judged that way.
 | `<APP_DIR>` | The PHP app. Only read: route files, controllers, models, jobs, commands, policies, Blade views, `config/*.php`, `composer.json`. `.env*` files are never opened. |
 | `--php-facts <FILE>` | `cognate.php-facts/1` from `php/bin/cognate-facts` ([php-facts.md](php-facts.md)): `route:list` with each route's `where()` constraints and router order, `model:show` for every model. Required. |
 | `--audit <FILE>` | `cognate.audit/1` from `cargo cognate audit` ([audit.md](audit.md)). Optional: it tells package code (Filament, Livewire, ...) from app code by layer, and package config files from app config files by package name. |
-| `--database <URL>` | The live schema. `sqlite:<path>` opens the file read-only. `pgsql:<database>` runs one catalog query through `psql`, with `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` from the environment (the password goes through `PGPASSWORD`, never the command line). Any other URL stops the command: MySQL and MariaDB aren't supported yet, and are planned. |
+| `--database <URL>` | The live schema. `sqlite:<path>` opens the file read-only. `pgsql:<database>` runs one catalog query through `psql`, with `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` from the environment (the password goes through `PGPASSWORD`, never the command line). `mysql:<database>` reads the [MySQL 8.4 base schema](#mysql-84-base-migrations). Other drivers, including MariaDB, stop generation. |
 | `--pg-schema <NAME>` | A PostgreSQL schema to read, repeatable, in order. Default `public`. The first one is the default schema; give a tenant schema after it to type the tenant models. |
 | `--schema <FILE>` | A `cognate.db-schema/1` file instead of a database (every run writes one, see below). |
 | `--out <DIR>` | The crate's directory. Default `./cognate-generated`. A directory inside the app is refused; so is a non-empty directory that doesn't hold `cognate/report.json` from an earlier run. If a previous `cognate/bridge-adapters.json` or `cognate/php/cognate-bridge.php` would be left behind, generation stops before writing anything. Choose an empty `--out` or review and remove those files first. |
@@ -38,6 +38,53 @@ Exit codes: `0` written, `1` failed, `2` bad arguments.
 The types come from the live database, not from the PHP migrations, so the generated models
 match the tables the PHP app actually runs on. Point `--database` at a database the PHP app has
 migrated: production, staging, or a test database built by the app's own migrations.
+
+### MySQL 8.4 base migrations
+
+Use `--database mysql:app_db` with the MySQL 8.4 client in PATH. Pass the database name alone.
+The catalog reader uses `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` from the environment,
+or `DB_SOCKET` for a local socket. Give it access to all tables and constraints in the source
+database. It reads information_schema and writes no source rows. Saved MySQL schemas include
+`mysql_collation` for each table. Column defaults are the catalog values without SQL quotes.
+
+Both targets create InnoDB tables, their primary and secondary keys, then their foreign keys.
+The migration preserves integer signedness, AUTO_INCREMENT, nullability, text lengths,
+supported utf8mb4 collations, timestamp precision and referential actions. It omits Laravel's
+migration history. Use a fresh database. MySQL can commit DDL even when a later statement fails.
+Views, generated columns, mixed column collations, expression or prefix indexes, and unsupported
+types such as FLOAT and ENUM stop generation with a diagnostic.
+
+Model queries require an auto-incrementing unsigned BIGINT `id`, a complete supported row
+layout and `utf8mb4_unicode_ci`. Text key lookups, ordering and `LIKE` run on the server
+so its case, accent and trailing-space rules apply. Supported actions include form writes,
+single-key updates that return the number of changed rows, shared and exclusive locking
+reads, and literal batches for `upsert`. A batch needs complete rows, explicit positive
+IDs, one text column to update and no automatic timestamps. MySQL checks every unique
+index for conflicts, even when the second argument names only `id`. An unsupported query
+in a controller action can produce a named 501 before the write.
+
+For the generated application set `DB_CONNECTION=mysql`, `DB_DATABASE`, `DB_USERNAME`,
+`DB_PASSWORD`, `DB_HOST` and `DB_PORT`, or use a MySQL `DATABASE_URL` without query options.
+Generated applications use TCP. Socket overrides, custom driver options and split connections
+are unsupported. The PHP connection's `timezone` may be a literal or an `env()` setting.
+Without that setting every new connection uses the server default. The application clock
+retains its own time zone. Laravel Rust 0.5.0 sets UTC in `db/driver/mysql.rs:78`.
+The generated connection restores the PHP setting through `ConnectionConfig::initialize`
+on each new connection (`db/pools.rs:345–350`).
+
+A middleware may ask the database for a text column with a value that is text in PHP: a string
+in the code, a header or a `hash()`. Any other query in a middleware answers 501, a number the
+request sent among them, because MySQL compares a number with a text column as numbers.
+
+A view that reads a relation joined on text needs that relation loaded with `with()` or `load()`;
+otherwise the page answers 501. PHP looks up each row by the column's collation there, and the
+generated app would match the rows by their exact text.
+
+The isolated [.github/scripts/test-mysql.sh](../.github/scripts/test-mysql.sh) test needs
+a MySQL 8.4 installation at `MYSQL_BASEDIR` and a short, writable `MYSQL_TEST_ROOT` path.
+It starts its own server, builds both generated applications, runs migrations twice and
+compares catalog records. It also checks simultaneous and replacement connections,
+HTTP responses, affected-row counts and stored values.
 
 ## Output
 
@@ -462,7 +509,9 @@ same transaction. Left out, and listed: Laravel's own `migrations` table, tables
 PostgreSQL schemas (tenant schemas), and expression or partial indexes.
 
 Run it on a fresh database. On the database the PHP app already uses, don't run it: the tables
-exist. Record it as run instead, in Laravel Rust's migration log.
+exist. Record it as run instead, in Laravel Rust's migration log. An app with queued jobs has a second
+migration, `0001_01_01_000001_cognate_queue_tables.rs`: run that one on PHP's database too
+([below](#the-database-queue)).
 
 ## Configuration
 
@@ -1465,6 +1514,15 @@ writes `0.3`. Passing the same value to `response()->json()` writes `0.300000000
 The first uses PHP's 14 significant digits. A JSON response uses `serialize_precision=-1`.
 A JSON response's text is `json_encode`'s without flags on both targets: `/` as `\/`, a character
 outside ASCII as `\uXXXX`. `response()->json()` with encoding options answers 501.
+
+### A null as a response's body
+
+`response()->json($value)` whose value is null answers `{}`: Symfony's `JsonResponse` puts an empty
+object in its place. Null inside an array stays `null`. A null a route returns, and the null
+`response(null, $status)` is given, is an empty `text/html` page. Where only the run tells what a
+returned value or `response($value)`'s is (a model `first()` may not find, a column with an `array`
+cast), both targets decide then, as Laravel does: an array or a model is JSON, any other value is
+its text.
 Laravel binds a floating-point SQL parameter using the same text as the scalar response.
 For a typed double the Rust target parses that text before binding it.
 
@@ -1583,8 +1641,9 @@ The guards, each with its reason:
   infinity as text and the generated parameter has type `f64`. PostgreSQL can also return
   special `numeric` values as text that the Rust decimal decoder refuses. The guard matches
   those specific column errors. Other database errors follow the usual exception path.
-- **An integer overflow in `+`, `-` or `*`** of a translated service: PHP goes on with a float,
-  which the typed integer can't hold.
+- **An integer overflow in `+`, `-` or `*`** (`++`, `--`, `+=`, `-=` and a model's `increment()` and
+  `decrement()` too): PHP goes on with a float, which the typed integer can't hold. A model's column
+  stops before its row is written.
 - **`hash()` and `hash_hmac()` with another algorithm than `sha256`** in a translated service:
   only `sha256` is written.
 - **`in_array()` without `strict` between values of different types**, and **`unique()` of arrays,
@@ -1629,7 +1688,9 @@ write ([Validated inputs](#validated-inputs)) and nothing is written. These stay
 - a conversion of a value computed in the body (`trim($data['tons'])` for an integer column);
 - a stored value the generated model checks when it is read;
 - what a function or service of the app checks when it is called after a write;
-- a view rendered after a write.
+- a view rendered after a write;
+- the same in a queued job the handler sends, which the `sync` queue runs in the request. The
+  report names the job, too.
 
 The report names each such handler and its routes in `details.stops_after_write`, with the
 `file:line` and the reason, and `cargo cognate generate` prints the list. Their status doesn't
@@ -1910,10 +1971,9 @@ with `X-Cognate-Replay-Diff-Error`; the headers are removed before the app sees 
   envelope (`ForwardReplay.config`), and PHP's shim parses and checks it as for a direct request.
   Not seen either: what the generated code reads from the environment itself rather than
   from the config tree, `QUEUE_CONNECTION` (`crate::queueing::target`, PHP's `queue.default`
-  as `config/queue.php` writes it): run the candidate with the PHP copy's value. A candidate
-  left on the default (`database`) pushes a job to laravel-rust's database queue, whose
-  `available_at` is a timestamp where Laravel's `jobs` table has an integer, and the request
-  fails at the commit (v0.10, the first pilot: three requests, `sync` in the copy).
+  as `config/queue.php` writes it): run the candidate with the PHP copy's value. On the `database`
+  driver the candidate writes to [its own tables](#the-database-queue), which its database needs
+  too: run the migration `cognate_queue_tables` there, or a request that may send a job answers 501.
 - `X-Cognate-Replay-Http-Fakes` (base64 of a JSON list) gives the request's HTTP client calls the answers
   the recording holds for them, in order, and refuses any other call
   ([Laravel's HTTP client](#laravels-http-client)); a replayed request without it gets no
@@ -2239,8 +2299,11 @@ them as Laravel's validator does:
 - **What it doesn't follow answers `501`, and only when PHP would have run it**: another rule object, a
   closure, a key that starts with `*`, an argument or a kind of value that isn't covered. No rule is
   skipped. The report lists what can be told ahead of a request.
-- `date` and the comparisons with a date read `Y-m-d`, `Y-m-d H:i`, `Y-m-d H:i:s` and ISO 8601
-  text; other text that `strtotime()` may read answers `501`.
+- `date` checks the calendar day. Both targets accept `Y-m-d`, `Y/m/d`, `m/d/Y`, `d.m.Y`, `d-m-Y`,
+  `Ymd`, and English dates such as `31 Dec 2026` and `December 31, 2026`. A matching weekday may
+  precede the date. A time may follow with minutes, optional seconds and fraction, AM or PM,
+  and an optional `Z`, `UTC` or numeric offset. An impossible day or a word like `tomorrow`
+  fails validation. Relative suffixes, week dates and named regions can answer `501`.
 - `exists` and `unique` ask the default connection, for a column of a model the app has.
 - `current_password` compares with the hash of the user the handler's guard gives, where the app keeps the
   session itself; with a guard's name (`current_password:api`) or in a bridged app it answers 501.
@@ -2513,11 +2576,11 @@ Since v0.9 the handler rules also translate:
   soft-deleted; the model's JSON has `posts_count` where PHP puts it. A condition, an alias
   (`posts as total`) or an order of the JSON's keys the target can't give is a gap.
 - **Dates.** Text written to a date or timestamp column is parsed like Eloquent's `fromDateTime()`
-  (`crate::php::date_from_text`): `Y-m-d` is the start of the day, `Y-m-d H:i:s` and the ISO 8601
-  forms keep the text's own wall time (the offset isn't applied, the fraction is dropped), `""` and
-  `"0"` are the database's error. Text only `strtotime()` reads (`tomorrow`, `+1 day`, an
-  overflowing day) answers 501 there: a path of the body that isn't translated, listed as the
-  unit's gap, so the route doesn't count as complete.
+  (`crate::php::date_from_text`). Calendar text uses the forms listed for the `date` rule.
+  The column keeps the text's own wall clock to whole seconds. An explicit offset inside a
+  local clock gap answers 501 when the column cannot preserve that clock. Eloquent treats
+  eight digits as Unix seconds on write, even when `date` accepted the digits as `Ymd`.
+  Text outside the supported forms can answer 501, so the report keeps the route partial.
 - **Arrays.** `$a[$k1][$k2] = $v` and `$a[] = $v` on an array variable (`crate::php::json_set`:
   missing levels become arrays, a list stays a list while its keys stay `0..n`, `[]` takes the next
   integer key, writing into a scalar is PHP's `Error`), when the value needs the body rules (a
@@ -3374,8 +3437,9 @@ and `after_commit`, with `env()` read by PHP's rules):
 | after commit: `ShouldQueueAfterCommit` (unless `$afterCommit` is `false`), the job's `afterCommit`, else the connection's `after_commit` | held until the transaction commits, dropped when it rolls back, run now outside one (`laravel::db::after_commit`). What a `sync` one throws leaves `DB::transaction()` as it was thrown (`crate::errors::Exception::committed`), not as the `AfterCommitError` laravel-rust wraps it in |
 | the `sync` driver | run in place, in the caller's transaction (`laravel::queue::dispatch_sync`: the job's context keeps the caller's transaction, laravel-rust-core 0.1.5 `src/context/mod.rs:656-661`), so a rollback undoes what it wrote |
 | the `deferred`, `background` and `failover` drivers | 501, before the job goes anywhere: PHP runs the job after the answer and only when the answer's status is below 400 (`deferred` in its own process, `background` in one it starts), or tries a list of connections in turn, and Laravel Rust's queue does neither (below) |
-| any other driver, outside a transaction | pushed now to laravel-rust's connection of the same name (`laravel::queue::dispatch(..).on_connection(..)`) |
-| any other driver, inside a transaction | PHP pushes it before the commit. laravel-rust holds every dispatch until the commit (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, the one way out of the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`): (a). The generated code answers 501 on this path only (a [run-time guard](#run-time-guards)) |
+| the `database` driver, outside a transaction | pushed now to laravel-rust's connection of the same name (`laravel::queue::dispatch(..).on_connection(..)`), in [the app's own tables](#the-database-queue) |
+| `redis`, `sqs` and any other driver | 501, before the job goes anywhere: the generated app has only the `sync` and `database` drivers |
+| the `database` driver, inside a transaction | PHP pushes it before the commit. laravel-rust holds every dispatch until the commit (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, the one way out of the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`): (a). The generated code answers 501 on this path only (a [run-time guard](#run-time-guards)) |
 
 A dispatch that isn't after commit for every connection and doesn't name `sync`, and can run
 inside a transaction, makes its unit `partial` with that (a) gap (`job pushed to a queue inside a
@@ -3383,9 +3447,42 @@ transaction`), though its body is translated in full: inside a `DB::transaction(
 one of the app's functions, which a caller may run inside one (the gap then reaches the callers
 that do, and stays the function's own). A handler's own statements run outside a transaction.
 A route whose handler has the gap doesn't count in `routes.complete`. The job's connection
-must exist in Laravel Rust's queue configuration under PHP's name (`database`, `redis`, `sqs`,
-`sync`). `crate::queueing::in_transaction()` tells a transaction from none by registering a
+must exist in Laravel Rust's queue configuration under PHP's name (`database` or `sync`), or the
+request answers 501. `crate::queueing::in_transaction()` tells a transaction from none by registering a
 no-op `after_commit` callback (it runs at once only outside one).
+
+<a id="the-database-queue"></a>
+**The `database` queue.** The generated app keeps its jobs in tables of its own and never reads or
+writes PHP's `jobs`, `failed_jobs` and `job_batches`. The two layouts differ (Laravel Rust stores
+times as timestamps, PHP's `jobs` as integers), and so do the payloads: PHP's holds a `serialize()`d
+command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names the tables:
+
+| PHP | Generated |
+|---|---|
+| `jobs` | `cognate_jobs` |
+| `failed_jobs` | `cognate_failed_jobs` |
+| `job_batches` | `cognate_job_batches`, `cognate_job_batch_jobs` |
+
+- `COGNATE_QUEUE_PREFIX` replaces `cognate_`; an empty value keeps it. `DB_QUEUE_TABLE` and
+  `DB_QUEUE_FAILED_TABLE` aren't read: a shared `.env` has PHP's names in them.
+- The migration `0001_01_01_000001_cognate_queue_tables.rs` makes the four tables and touches no
+  other. On PHP's database, record the base migration as run and run this one.
+- The tables are on the default database connection (or `DB_QUEUE_CONNECTION`), also for a job sent
+  while a tenant's connection is current: the job carries its tenant's key.
+- **Who runs a job: the side that sent it.** A job PHP sends waits in `jobs` for
+  `php artisan queue:work`; one the generated app sends waits in `cognate_jobs` for the generated
+  app's own `queue:work`. While both apps answer routes, run both workers. With only PHP's, the
+  jobs of the routes that moved wait forever. A job sent before a route moved stays PHP's: keep
+  PHP's worker until its `jobs` table is empty. Between the two sides jobs have no order, and
+  `queue:failed` and `queue:retry` see only their own side's.
+- A handler or a command that may send a job checks first, before anything of it runs
+  (`crate::queueing::ready`), and answers 501 with the reason when a table isn't there, when it is
+  PHP's, when the connection's driver isn't `sync` or `database`, or when PHP would push the job
+  inside a transaction. The check covers every job the code may send, on any path, and those the
+  sent jobs send on `sync`. A middleware checks all of these but the transaction, which stops at the
+  dispatch.
+- What fails after that fails as in PHP: an after-commit job whose push fails leaves
+  `DB::transaction()` as an error, with the rows committed.
 
 **Queue drivers that answer 501.** A job on a connection whose driver is `deferred`, `background`
 or `failover` isn't sent, since any other way would run it at another time or although the answer
@@ -3394,9 +3491,8 @@ failed. The driver decides, not the connection's name:
 - **The app's PHP names the connection** (`->onConnection('..')`, the job's `$connection`,
   `dispatchSync()`, which uses the connection `sync`, or a `queue.default` without `env()`): the
   dispatch is a gap (`job on the queue driver ..`), and the handler is a stub.
-- **The environment names it** (`QUEUE_CONNECTION`): the generated code answers 501 at the dispatch
-  (a [run-time guard](#run-time-guards)). What the handler wrote before that stays written unless a
-  transaction holds it. The report has the gap only when the default in `config/queue.php` is such
+- **The environment names it** (`QUEUE_CONNECTION`): the generated code answers 501 before the
+  handler's first statement (a [run-time guard](#run-time-guards)). The report has the gap only when the default in `config/queue.php` is such
   a connection, so check the value you run with. `target` also knows the connections of the three
   names that Laravel 12 and 13 add to the app's own `config/queue.php`.
 - **`failover`** is refused whatever its list holds. Laravel's own goes from `database` to
@@ -3552,10 +3648,12 @@ An observer the queue runs (`ShouldQueue`) or that waits for the commit
   the row; when there is none it builds the new model in memory (`cognate_draft`: the attributes
   `array_merge($attributes, $values)` and a relation's foreign key give, the other fields at their
   defaults, `__connection` included), calls the observer methods on it in PHP's order (event by
-  event, each event's observers in registration order), then runs the find-or-create as before
-  (laravel-rust 0.1.5 `first_or_create`, src/model/write.rs:557-571: it finds again and inserts,
-  reading the row on a unique violation, as `createOrFirst()` does). An exception an observer
-  throws goes up with nothing written, as in PHP. Translated shapes: observer methods declared
+  event, each event's observers in registration order), then inserts. All of a create's observers,
+  `created` and `saved` too, run where `createOrFirst()` runs them (`crate::php::create_or_first`,
+  the Go target's `php.FirstOrCreateWith`): inside its savepoint when a transaction is open, so
+  what one throws takes the insert back, and inside its `catch`, so a unique violation of an
+  observer's own write reads the row, as the insert's does
+  ([Laravel's answers](../crates/cognate-gen/tests/fixtures/observed-writes.json)). Translated shapes: observer methods declared
   `void` (or with no return type) that only read attributes the arrays give (`$model->email`):
   PHP's new model has nothing else yet (no key, no timestamps). Gaps, with the reason: an
   observer that returns a value (it can stop the write or the other listeners), one that sets an
@@ -4628,12 +4726,9 @@ differential test covers behaviour, on the same requests.
   `ValidatesAttributes::validateDate`, `Validation/Concerns/ValidatesAttributes.php:593-610`), and
   Eloquent's `asDateTime` passes what isn't `Y-m-d` or the connection's date format to
   `Date::parse` (`Database/Eloquent/Concerns/HasAttributes.php:1562-1606`); nothing in the app
-  narrows the format. The generated `date` rule has no `strtotime()` grammar either: it reads
-  `Y-m-d`, `Y-m-d H:i[:s]` and ISO 8601, and answers 501 for any other text. The route
-  stays translated with a run-time gap: the forms the generated code reads (`Y-m-d`,
-  `Y-m-d H:i(:s(.u))`, `T` or a space, `Z` or an offset) are written as PHP writes them, any other
-  text answers 501. No recorded request sends the field. Closing it means porting
-  timelib's date grammar (PHP's `parse_date.re`) into `src/php.rs`: producible, but its own item.
+  narrows the format. Both targets use the same calendar formats for validation and
+  writing. The route keeps a runtime gap for input outside those formats, including
+  relative expressions. No recorded request sends the field.
 - The shared cache store covers `return Cache::rememberForever()` / `sear()` / `remember()` (an
   integer or `null` time to live) as a statement of one of the app's functions, and
   `Cache::forget()` as a statement anywhere, on the `database` and `array` stores; the value

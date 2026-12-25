@@ -17,7 +17,16 @@ import (
 	"go.laravel.com/db/sqlite"
 )
 
-func TestAWrittenModelLeavesOutWhatPHPsJSONDoes(t *testing.T) {
+// writtenCase is a request, PHP's answer to it and the rows PHP leaves.
+type writtenCase struct {
+	Method, Path, Type, Sent, Body, Rows string
+	Status                               int
+}
+
+// writtenCases sends the cases of <stem>.json to the generated app, each over the rows of
+// <stem>-rows.json, and reports each one whose answer isn't right.
+func writtenCases(t *testing.T, stem string, count int, right func(c writtenCase, status int, body, before, after string) bool) {
+	t.Helper()
 	read := func(name string, into any) {
 		t.Helper()
 		text, err := os.ReadFile("../../../cognate-gen/tests/fixtures/" + name)
@@ -51,7 +60,7 @@ func TestAWrittenModelLeavesOutWhatPHPsJSONDoes(t *testing.T) {
 		Create, Reset []string
 		Rows          string
 	}
-	read("written-models-rows.json", &setup)
+	read(stem+"-rows.json", &setup)
 	rows := func() string {
 		t.Helper()
 		all, err := db.SelectOne[string](ctx, setup.Rows)
@@ -66,12 +75,9 @@ func TestAWrittenModelLeavesOutWhatPHPsJSONDoes(t *testing.T) {
 	t.Setenv("DB_CONNECTION", "sqlite")
 	t.Setenv("DB_DATABASE", file)
 	app := routesApp(t)
-	var cases []struct {
-		Method, Path, Type, Sent, Body, Rows string
-		Status                               int
-	}
-	read("written-models.json", &cases)
-	if len(cases) != 56 {
+	var cases []writtenCase
+	read(stem+".json", &cases)
+	if len(cases) != count {
 		t.Fatalf("%d cases", len(cases))
 	}
 	for _, c := range cases {
@@ -83,7 +89,15 @@ func TestAWrittenModelLeavesOutWhatPHPsJSONDoes(t *testing.T) {
 		res := httptest.NewRecorder()
 		app.ServeHTTP(res, req)
 		after := rows()
-		right := res.Code == c.Status && res.Body.String() == c.Body && after == c.Rows
+		if !right(c, res.Code, res.Body.String(), before, after) {
+			t.Errorf("%s %s %s: %d %s, rows %s\nPHP: %d %s, rows %s", c.Method, c.Path, c.Sent, res.Code, res.Body, after, c.Status, c.Body, c.Rows)
+		}
+	}
+}
+
+func TestAWrittenModelLeavesOutWhatPHPsJSONDoes(t *testing.T) {
+	writtenCases(t, "written-models", 56, func(c writtenCase, status int, body, before, after string) bool {
+		right := status == c.Status && body == c.Body && after == c.Rows
 		// A relation the model hides is loaded on it: the generated app would show it, so the
 		// handler answers 501 and writes nothing. What the rules refuse may be PHP's answer.
 		hides := strings.HasSuffix(c.Path, "/carry") || strings.HasSuffix(c.Path, "/strap")
@@ -91,10 +105,9 @@ func TestAWrittenModelLeavesOutWhatPHPsJSONDoes(t *testing.T) {
 		// number, so the handler answers 501 before it writes.
 		kept := strings.Contains(c.Sent, "&depot_id=") && c.Status != 422
 		if kept || hides && (c.Status != 422 || !right) {
-			right = res.Code == 501 && after == before
+			right = status == 501 && after == before
 		}
-		if !right {
-			t.Errorf("%s %s %s: %d %s, rows %s\nPHP: %d %s, rows %s", c.Method, c.Path, c.Sent, res.Code, res.Body, after, c.Status, c.Body, c.Rows)
-		}
-	}
+
+		return right
+	})
 }

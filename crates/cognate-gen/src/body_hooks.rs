@@ -12,9 +12,8 @@
 //!
 //! The generated find-or-create finds the row; when there is none it builds the new model in
 //! memory (`cognate_draft`: the attributes `array_merge($attributes, $values)` and a relation's
-//! foreign key give, the others at their defaults), calls the observers on it, then runs the
-//! find-or-create as before (laravel-rust 0.1.5 `first_or_create`, src/model/write.rs:557-571:
-//! it finds again and inserts, reading the row on a unique violation, as `createOrFirst()` does).
+//! foreign key give, the others at their defaults), calls the observers on it, then inserts, all
+//! inside `createOrFirst()`'s savepoint and `catch` (`crate::php::create_or_first`).
 //! Translated: observer methods declared `void` (or with no return type) that only read
 //! attributes the arrays give (`$model->email`): PHP's new model has nothing else yet (no
 //! timestamps, no key). An observer that returns a value (it can stop the write), changes the

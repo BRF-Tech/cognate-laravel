@@ -231,6 +231,7 @@ impl T<'_, '_> {
                     php::Param {
                         name: THIS.to_owned(),
                         hint: Some(class.clone()),
+                        union: false,
                         nullable: false,
                         default: None,
                         variadic: false,

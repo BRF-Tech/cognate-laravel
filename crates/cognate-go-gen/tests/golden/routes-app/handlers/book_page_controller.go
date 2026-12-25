@@ -101,14 +101,7 @@ func BookPageControllerFound(r *web.Request, params []string) *web.Response {
 	}
 	cognate_go1 := model.Query[models.Book]()
 	if php.Truthy(php.InputText(r, "search")) {
-		cognate_go2, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
-			cognate_i2 := php.InputText(r, "search")
-			_ = cognate_i2
-			return phprt.Concat("%", phprt.ToStr(phprt.OptValue(cognate_i2)), "%")
-		})
-		if err != nil {
-			return web.Fail(err)
-		}
+		cognate_go2 := "%" + php.JSONText(php.SentValue(php.InputOpt(r, "search"))) + "%"
 		cognate_go1 = cognate_go1.WhereLike("title", cognate_go2, php.LikeMatchesCase(r))
 	}
 	cognate_go3 := cognate_go1
@@ -139,14 +132,7 @@ func BookPageControllerFound(r *web.Request, params []string) *web.Response {
 	_ = cognate_books_page
 	cognate_go9 := model.Query[models.Book]().OrderBy("id")
 	if php.Truthy(php.InputText(r, "search")) {
-		cognate_go10, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
-			cognate_i5 := php.InputText(r, "search")
-			_ = cognate_i5
-			return phprt.Concat("%", phprt.ToStr(phprt.OptValue(cognate_i5)), "%")
-		})
-		if err != nil {
-			return web.Fail(err)
-		}
+		cognate_go10 := "%" + php.JSONText(php.SentValue(php.InputOpt(r, "search"))) + "%"
 		cognate_go9 = cognate_go9.WhereLike("title", cognate_go10, php.LikeMatchesCase(r))
 	}
 	cognate_go11 := cognate_go9

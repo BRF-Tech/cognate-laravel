@@ -85,6 +85,7 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
         );
         return answer(&nonce(&request), &expected, &matched);
     }
+    // cognate: refuse stubs before middleware
     let mut response = next.run(request).await;
     response.extensions_mut().insert(Checked);
     Ok(response)

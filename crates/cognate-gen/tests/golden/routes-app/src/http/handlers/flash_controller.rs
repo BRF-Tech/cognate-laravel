@@ -19,16 +19,7 @@ use crate::http::inputs::flash_controller_inputs::*;
 pub async fn back(mut request: laravel::http::Request) -> laravel::Result<Response> {
     Ok({
     let cognate_to = crate::http::flash::previous(&request);
-    let cognate_kept = serde_json::json!(crate::php::json_leaf(&({
-        let cognate_i0 = crate::http::middleware::input_text(&mut request, "kept").await?.as_deref().map(crate::php_rt::Str::from);
-        #[allow(unused_parens)]
-        let cognate_value = (|| -> crate::php_rt::Result<_> {
-            use crate::php_rt;
-            Ok(php_rt::concat(&[php_rt::Str::from("Kept "), php_rt::to_str(&match cognate_i0.clone() { Some(v) => php_rt::Value::Str(v), None => php_rt::Value::Null })?]))
-        })()
-        .map_err(crate::errors::Exception::php)?;
-        crate::errors::php_text(&cognate_value)?
-    }))?);
+    let cognate_kept = serde_json::json!(crate::php::json_leaf(&(format!("Kept {}", crate::php::json_text(crate::php::sent_value(crate::http::middleware::input_value(&mut request, "kept").await?))?)))?);
     crate::http::flash::with(&request, "success", &cognate_kept)?;
     crate::php::redirect_response(cognate_to, 302)?
 })

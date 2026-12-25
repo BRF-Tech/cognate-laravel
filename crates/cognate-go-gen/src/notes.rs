@@ -13,6 +13,10 @@ use cognate_gen::body::adapters::AdapterUse;
 use cognate_gen::report::{Bridge, Gap, GapClass, Kind, Review, Status};
 use cognate_gen::target::OutFile;
 
+/// Why php/http_client.go may answer 501 once a request was sent.
+const HTTP_STOPS: &str =
+    "an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it";
+
 /// The construct of the gap every unit that needs the services layer gets.
 pub const SERVICES_GAP: &str = "services/islands: pending Cognate R2";
 
@@ -68,6 +72,31 @@ impl Recorder {
         let list = notes.gaps.entry(unit.to_owned()).or_default();
         if !list.contains(&gap) {
             list.push(gap);
+        }
+    }
+
+    /// Append causes after the caller's own gaps, keeping the callee's source location.
+    /// A recursive call or a diamond in the call graph must not repeat a cause.
+    pub fn include_causes(&self, callee: impl Fn(&Gap) -> Option<String>) {
+        let mut notes = self.0.borrow_mut();
+        let original = notes.gaps.clone();
+        for gaps in notes.gaps.values_mut() {
+            let mut visited = BTreeSet::new();
+            let mut next = 0;
+            while next < gaps.len() {
+                let target = callee(&gaps[next]);
+                next += 1;
+                if let Some(unit) = target
+                    && visited.insert(unit.clone())
+                    && let Some(causes) = original.get(&unit)
+                {
+                    for cause in causes {
+                        if !gaps.contains(cause) {
+                            gaps.push(cause.clone());
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -142,7 +171,7 @@ impl Recorder {
             notes.whole.contains_key(unit) || closed.contains(unit)
         });
         notes.guards = found;
-        notes.late = cognate_gen::late::found(app);
+        notes.late = cognate_gen::late::found(app, Some(HTTP_STOPS));
         let Notes { late, whole, .. } = &mut *notes;
         late.retain(|id, _| !whole.contains_key(id) && !closed.contains(id));
     }

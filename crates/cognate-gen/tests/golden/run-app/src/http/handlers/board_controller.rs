@@ -30,7 +30,7 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
     let data = crate::http::rules::validate::<BoardStoreInput>(&mut request, &[]).await?;
     crate::http::rules::opt_text("name", data.value("name")?)?;
     let label = laravel::model::create!(Label { name: crate::http::rules::text("name", data.index("name")?)?, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    let _ = crate::app_code::change_log_created_label(label.clone()).await?;
+    let _ = Box::pin(crate::app_code::change_log_created_label(label.clone())).await?;
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(label.id))?) })).checked()?.with_status(201))
 }
 

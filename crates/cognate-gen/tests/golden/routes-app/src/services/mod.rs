@@ -10,14 +10,29 @@
 use crate::php_rt::{self, PhpObject};
 
 pub mod enums;
+pub mod weaving;
+pub mod weaving_contracts;
+pub mod weaving_knots;
+pub mod weaving_looms;
+pub mod weaving_patterns;
 
 pub use enums::*;
+pub use weaving::*;
+pub use weaving_contracts::*;
+pub use weaving_knots::*;
+pub use weaving_looms::*;
+pub use weaving_patterns::*;
 
 /// The configuration the translated services read with `config()`, as the PHP app's
 /// `config/*.php` sets it (`php_rt::set_config` before a service call from a request).
 pub fn php_config() -> php_rt::Value {
     #[allow(unused_mut)]
     let mut tree: Vec<(String, ConfigNode)> = Vec::new();
+    push(&mut tree, &["weaving", "knots", "book"], crate::php_rt::Value::Str(crate::php_rt::Str::from("App\\Weaving\\PatternBook")));
+    push(&mut tree, &["weaving", "knots", "flat"], crate::php_rt::Value::Str(crate::php_rt::Str::from("App\\Weaving\\Knots\\FlatKnot")));
+    push(&mut tree, &["weaving", "knots", "gone"], crate::php_rt::Value::Str(crate::php_rt::Str::from("App\\Weaving\\Knots\\GoneKnot")));
+    push(&mut tree, &["weaving", "knots", "none"], crate::php_rt::Value::Str(crate::php_rt::Str::from("")));
+    push(&mut tree, &["weaving", "knots", "reef"], crate::php_rt::Value::Str(crate::php_rt::Str::from("\\App\\Weaving\\Knots\\ReefKnot")));
     config_array(tree)
 }
 
@@ -90,6 +105,73 @@ impl php_rt::Api for Api {
     fn construct(&self, class: &str, args: &mut [php_rt::Value]) -> php_rt::Result<php_rt::Value> {
         let _ = &args;
         match class {
+            "App\\Weaving\\BaseLoom" => {
+                let r = crate::services::weaving::BaseLoom::new()?;
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\Draft" => {
+                let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let a1 = php_rt::expect_str(args.get(1).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let a2 = php_rt::expect_str(args.get(2).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = crate::services::weaving::Draft::new(a0, a1, a2)?;
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\EmptyBobbin" => {
+                let r = crate::services::weaving::EmptyBobbin::new()?;
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\PatternBook" => {
+                let r = crate::services::weaving::PatternBook::new()?;
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\UnknownPattern" => {
+                let r = crate::services::weaving::UnknownPattern::new()?;
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\WeavingDesk" => {
+                let mut a0 = php_rt::expect_obj::<PatternBook>(&args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = crate::services::weaving::WeavingDesk::new(&mut a0)?;
+                if let Some(slot) = args.get_mut(0) { *slot = php_rt::Value::object(a0); }
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\WeavingFault" => {
+                let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let a1 = php_rt::expect_str(match args.get(1).cloned() { Some(v) => v, None => php_rt::Value::Str(php_rt::Str::from("weaving")) })?;
+                let a2 = php_rt::expect_int(match args.get(2).cloned() { Some(v) => v, None => php_rt::Value::from(422_i64) })?;
+                let r = crate::services::weaving::WeavingFault::new(a0, a1, a2)?;
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\Weft" => {
+                let a0 = php_rt::expect_obj::<Draft>(&args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let a1 = args.get(1).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?;
+                let a2 = args.get(2).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?;
+                let r = crate::services::weaving::Weft::new(&a0, a1, a2)?;
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\Knots\\FlatKnot" => {
+                let r = crate::services::weaving_knots::FlatKnot::new()?;
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\Knots\\ReefKnot" => {
+                let r = crate::services::weaving_knots::ReefKnot::new()?;
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\Looms\\PlainLoom" => {
+                let r = crate::services::weaving_looms::PlainLoom::new()?;
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\Looms\\TwillLoom" => {
+                let r = crate::services::weaving_looms::TwillLoom::new()?;
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\Patterns\\PlainPattern" => {
+                let r = crate::services::weaving_patterns::PlainPattern::new()?;
+                Ok(php_rt::Value::object(r))
+            }
+            "App\\Weaving\\Patterns\\TwillPattern" => {
+                let r = crate::services::weaving_patterns::TwillPattern::new()?;
+                Ok(php_rt::Value::object(r))
+            }
             _ => Err(php_rt::Throwable::new("Error", format!("Class {class} not found"))),
         }
     }
@@ -126,6 +208,135 @@ impl php_rt::Api for Api {
             }
         };
         match (class, method.to_ascii_lowercase().as_str()) {
+            ("App\\Weaving\\BaseLoom", "draft") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::BaseLoom>(object)?;
+                let a0 = php_rt::expect_int(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let a1 = php_rt::expect_str(args.get(1).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.draft(a0, a1)?;
+                Ok(php_rt::Value::object(r))
+            }
+            ("App\\Weaving\\EmptyBobbin", "httpstatus") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::EmptyBobbin>(object)?;
+                let r = this.http_status()?;
+                Ok(php_rt::Value::from(r))
+            }
+            ("App\\Weaving\\EmptyBobbin", "reason") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::EmptyBobbin>(object)?;
+                let r = this.reason()?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Weaving\\PatternBook", "add") => {
+                let mut this = php_rt::expect_obj::<crate::services::weaving::PatternBook>(object)?;
+                let a0 = crate::services::weaving_contracts::dyn_pattern(&args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                this.add(&*a0)?;
+                *object = php_rt::Value::object(this);
+                Ok(php_rt::Value::Null)
+            }
+            ("App\\Weaving\\PatternBook", "lookup") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::PatternBook>(object)?;
+                let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.lookup(a0)?;
+                Ok(match r { Some(v) => v.clone_value(), None => php_rt::Value::Null })
+            }
+            ("App\\Weaving\\UnknownPattern", "httpstatus") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::UnknownPattern>(object)?;
+                let r = this.http_status()?;
+                Ok(php_rt::Value::from(r))
+            }
+            ("App\\Weaving\\UnknownPattern", "reason") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::UnknownPattern>(object)?;
+                let r = this.reason()?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Weaving\\WeavingDesk", "freecode") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::WeavingDesk>(object)?;
+                let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.free_code(a0)?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Weaving\\WeavingDesk", "knot") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::WeavingDesk>(object)?;
+                let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.knot(a0)?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Weaving\\WeavingDesk", "tie") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::WeavingDesk>(object)?;
+                let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.tie(a0)?;
+                Ok(php_rt::Value::from(r))
+            }
+            ("App\\Weaving\\WeavingDesk", "weave") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::WeavingDesk>(object)?;
+                let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let a1 = php_rt::expect_str(args.get(1).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let a2 = php_rt::expect_int(args.get(2).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let a3 = php_rt::expect_int(args.get(3).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.weave(a0, a1, a2, a3)?;
+                Ok(php_rt::Value::object(r))
+            }
+            ("App\\Weaving\\WeavingFault", "httpstatus") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::WeavingFault>(object)?;
+                let r = this.http_status()?;
+                Ok(php_rt::Value::from(r))
+            }
+            ("App\\Weaving\\WeavingFault", "reason") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::WeavingFault>(object)?;
+                let r = this.reason()?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Weaving\\Weft", "skein") => {
+                let this = php_rt::expect_obj::<crate::services::weaving::Weft>(object)?;
+                let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.skein(a0)?;
+                Ok(r)
+            }
+            ("App\\Weaving\\Knots\\FlatKnot", "tie") => {
+                let this = php_rt::expect_obj::<crate::services::weaving_knots::FlatKnot>(object)?;
+                let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.tie(a0)?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Weaving\\Knots\\ReefKnot", "tie") => {
+                let this = php_rt::expect_obj::<crate::services::weaving_knots::ReefKnot>(object)?;
+                let a0 = php_rt::expect_str(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.tie(a0)?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Weaving\\Looms\\PlainLoom", "draft") => {
+                let this = php_rt::expect_obj::<crate::services::weaving_looms::PlainLoom>(object)?;
+                let a0 = php_rt::expect_int(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let a1 = php_rt::expect_str(args.get(1).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.draft(a0, a1)?;
+                Ok(php_rt::Value::object(r))
+            }
+            ("App\\Weaving\\Looms\\TwillLoom", "draft") => {
+                let this = php_rt::expect_obj::<crate::services::weaving_looms::TwillLoom>(object)?;
+                let a0 = php_rt::expect_int(args.get(0).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let a1 = php_rt::expect_str(args.get(1).cloned().ok_or_else(|| php_rt::Throwable::new("ArgumentCountError", "Too few arguments"))?)?;
+                let r = this.draft(a0, a1)?;
+                Ok(php_rt::Value::object(r))
+            }
+            ("App\\Weaving\\Patterns\\PlainPattern", "id") => {
+                let this = php_rt::expect_obj::<crate::services::weaving_patterns::PlainPattern>(object)?;
+                let r = this.id()?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Weaving\\Patterns\\PlainPattern", "loomclass") => {
+                let this = php_rt::expect_obj::<crate::services::weaving_patterns::PlainPattern>(object)?;
+                let r = this.loom_class()?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Weaving\\Patterns\\TwillPattern", "id") => {
+                let this = php_rt::expect_obj::<crate::services::weaving_patterns::TwillPattern>(object)?;
+                let r = this.id()?;
+                Ok(php_rt::Value::Str(r))
+            }
+            ("App\\Weaving\\Patterns\\TwillPattern", "loomclass") => {
+                let this = php_rt::expect_obj::<crate::services::weaving_patterns::TwillPattern>(object)?;
+                let r = this.loom_class()?;
+                Ok(php_rt::Value::Str(r))
+            }
             _ => Err(php_rt::Throwable::new(
                 "Error",
                 format!("Call to undefined method {class}::{method}()"),

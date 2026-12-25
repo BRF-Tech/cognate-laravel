@@ -13,49 +13,49 @@ use crate::models::*;
 
 /// PHP: `App\Observers\LogbookObserver::created<Beacon>` (app/Observers/LogbookObserver.php:11).
 pub async fn logbook_observer_created_beacon(mut model: Beacon, mut cognate_attributes: serde_json::Value) -> laravel::Result<()> {
-    let _ = crate::app_code::logbook_write_beacon("created".to_owned(), model.clone(), cognate_attributes.clone()).await?;
+    let _ = Box::pin(crate::app_code::logbook_write_beacon("created".to_owned(), model.clone(), cognate_attributes.clone())).await?;
     return Ok(());
 }
 
 /// PHP: `App\Observers\LogbookObserver::created<Mooring>` (app/Observers/LogbookObserver.php:11).
 pub async fn logbook_observer_created_mooring(mut model: Mooring, mut cognate_attributes: serde_json::Value) -> laravel::Result<()> {
-    let _ = crate::app_code::logbook_write_mooring("created".to_owned(), model.clone(), cognate_attributes.clone()).await?;
+    let _ = Box::pin(crate::app_code::logbook_write_mooring("created".to_owned(), model.clone(), cognate_attributes.clone())).await?;
     return Ok(());
 }
 
 /// PHP: `App\Observers\LogbookObserver::created<Quay>` (app/Observers/LogbookObserver.php:11).
 pub async fn logbook_observer_created_quay(mut model: Quay, mut cognate_attributes: serde_json::Value) -> laravel::Result<()> {
-    let _ = crate::app_code::logbook_write_quay("created".to_owned(), model.clone(), cognate_attributes.clone()).await?;
+    let _ = Box::pin(crate::app_code::logbook_write_quay("created".to_owned(), model.clone(), cognate_attributes.clone())).await?;
     return Ok(());
 }
 
 /// PHP: `App\Observers\LogbookObserver::created<Warden>` (app/Observers/LogbookObserver.php:11).
 pub async fn logbook_observer_created_warden(mut model: Warden, mut cognate_attributes: serde_json::Value) -> laravel::Result<()> {
-    let _ = crate::app_code::logbook_write_warden("created".to_owned(), model.clone(), cognate_attributes.clone()).await?;
+    let _ = Box::pin(crate::app_code::logbook_write_warden("created".to_owned(), model.clone(), cognate_attributes.clone())).await?;
     return Ok(());
 }
 
 /// PHP: `App\Observers\LogbookObserver::updated<Beacon>` (app/Observers/LogbookObserver.php:16).
 pub async fn logbook_observer_updated_beacon(mut model: Beacon, mut cognate_changes: serde_json::Value) -> laravel::Result<()> {
-    let _ = crate::app_code::logbook_write_beacon("updated".to_owned(), model.clone(), cognate_changes.clone()).await?;
+    let _ = Box::pin(crate::app_code::logbook_write_beacon("updated".to_owned(), model.clone(), cognate_changes.clone())).await?;
     return Ok(());
 }
 
 /// PHP: `App\Observers\LogbookObserver::updated<Hull>` (app/Observers/LogbookObserver.php:16).
 pub async fn logbook_observer_updated_hull(mut model: Hull, mut cognate_changes: serde_json::Value) -> laravel::Result<()> {
-    let _ = crate::app_code::logbook_write_hull("updated".to_owned(), model.clone(), cognate_changes.clone()).await?;
+    let _ = Box::pin(crate::app_code::logbook_write_hull("updated".to_owned(), model.clone(), cognate_changes.clone())).await?;
     return Ok(());
 }
 
 /// PHP: `App\Observers\LogbookObserver::updated<Mooring>` (app/Observers/LogbookObserver.php:16).
 pub async fn logbook_observer_updated_mooring(mut model: Mooring, mut cognate_changes: serde_json::Value) -> laravel::Result<()> {
-    let _ = crate::app_code::logbook_write_mooring("updated".to_owned(), model.clone(), cognate_changes.clone()).await?;
+    let _ = Box::pin(crate::app_code::logbook_write_mooring("updated".to_owned(), model.clone(), cognate_changes.clone())).await?;
     return Ok(());
 }
 
 /// PHP: `App\Observers\LogbookObserver::updated<Warden>` (app/Observers/LogbookObserver.php:16).
 pub async fn logbook_observer_updated_warden(mut model: Warden, mut cognate_changes: serde_json::Value) -> laravel::Result<()> {
-    let _ = crate::app_code::logbook_write_warden("updated".to_owned(), model.clone(), cognate_changes.clone()).await?;
+    let _ = Box::pin(crate::app_code::logbook_write_warden("updated".to_owned(), model.clone(), cognate_changes.clone())).await?;
     return Ok(());
 }
 

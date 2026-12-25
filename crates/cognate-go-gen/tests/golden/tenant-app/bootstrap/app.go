@@ -12,6 +12,7 @@ import (
 
 	"app/bridgeapp"
 	"app/database/migrations"
+	"app/handlers"
 	"app/models"
 	"app/php"
 	"app/resources"
@@ -42,6 +43,7 @@ func Options() laravel.Options {
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,
 		Morphs:     models.Morphs,
+		Jobs:       []any{handlers.JobMarkNoteSeen{}},
 		Configure:  configure,
 		Middleware: stacks,
 		Errors:     web.Errors{Render: php.Render},
@@ -77,6 +79,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 	// The services read env() as PHP does: the process environment, with .env's values.
 	_ = env.Export()
+	php.QueueConfigured(cfg)
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	php.LaravelMajor = 13
 	if zone, err := time.LoadLocation(env.String("APP_TIMEZONE", "UTC")); err == nil {

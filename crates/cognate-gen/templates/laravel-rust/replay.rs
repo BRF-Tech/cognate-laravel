@@ -617,10 +617,12 @@ pub async fn replay(request: Request, next: Next) -> laravel::Result<Response> {
 
     // `config([...])` of the recorded test and the recorded answers of its HTTP client calls,
     // for this request only (none given: an empty list, so any call is refused).
-    let run = with_config(
+    // The clock, configuration and HTTP replay scopes nest on the worker stack.
+    // Carry a pointer across each scope, even for a large request.
+    let run = Box::pin(with_config(
         checked.config,
-        replay_http(checked.http, next.run(Request::from_http(http))),
-    );
+        Box::pin(replay_http(checked.http, Box::pin(next.run(Request::from_http(http))))),
+    ));
     Ok(match frozen {
         Some(at) => crate::clock::frozen(at, run).await,
         None => run.await,

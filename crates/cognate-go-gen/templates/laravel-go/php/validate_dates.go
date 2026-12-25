@@ -17,13 +17,13 @@ import (
 // read in the forms apps send (`Y-m-d`, with a time, ISO 8601), as a number Carbon takes for a
 // timestamp, or as a single word; any other is a 501.
 
-const unreadDate = "a date text that isn't Y-m-d, Y-m-d H:i[:s] or ISO 8601"
+const unreadDate = "a date outside the supported calendar and timestamp formats"
 
 var (
-	datePattern    = regexp.MustCompile(`^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:[Tt ]([0-9]{2}):([0-9]{2})(?::([0-9]{2})(\.[0-9]{1,9})?)?(Z|z|[+-][0-9]{2}(?::?[0-9]{2})?)?)?\z`)
+	datePattern    = regexp.MustCompile(`COGNATE_CALENDAR_PATTERN`)
 	wordPattern    = regexp.MustCompile(`^[A-Za-z]+\z`)
 	namePattern    = regexp.MustCompile(`^[a-z]+(?:_[a-z]+)+\z`)
-	timePattern    = regexp.MustCompile(`^-?(?:[0-9]{1,4}|[0-9]{1,2}\.[0-9]{1,2})\z`)
+	timePattern    = regexp.MustCompile(`(?i)^(?:-?(?:[0-9]{1,4}|[0-9]{1,2}\.[0-9]{1,2})|[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?: *(?:am|pm))?)\z`)
 	stampPattern   = regexp.MustCompile(`^(?:-?[0-9]{1,11}\.[0-9]+|-[0-9]{1,11})\z`)
 	offsetPattern  = regexp.MustCompile(`^([+-])([0-9]{2}):([0-9]{2})`)
 	knownDateWords = strings.Fields(dateWords)
@@ -136,9 +136,126 @@ const (
 	dateUnknown
 )
 
+type calendarDate struct {
+	wall     carbonWall
+	location *time.Location
+}
+
+func (c *calendarDate) real() bool {
+	w := c.wall
+
+	return w.y >= 1 && w.y <= 9999 && w.mo >= 1 && w.mo <= 12 && w.d >= 1 && w.d <= int64(daysIn(int(w.y), int(w.mo)))
+}
+
+// calendar reads only complete dates. Its output keeps the wall clock
+// separate from the zone and fraction used for instant comparisons.
+func calendar(text string) *calendarDate {
+	text = strings.TrimSpace(text)
+	for i := range len(text) {
+		if text[i] >= 128 {
+			return nil
+		}
+	}
+	m := datePattern.FindStringSubmatch(text)
+	if m == nil {
+		return nil
+	}
+	field := func(name string) string { return m[datePattern.SubexpIndex(name)] }
+	var year, month, day string
+	switch {
+	case field("ymd") != "":
+		ymd := field("ymd")
+		if strings.ContainsAny(ymd, "-/") {
+			parts := strings.Split(strings.ReplaceAll(ymd, "/", "-"), "-")
+			year, month, day = parts[0], parts[1], parts[2]
+		} else {
+			year, month, day = ymd[:4], ymd[4:6], ymd[6:]
+		}
+	case field("mdy") != "":
+		parts := strings.Split(field("mdy"), "/")
+		month, day, year = parts[0], parts[1], parts[2]
+	case field("dmy") != "":
+		parts := strings.Split(strings.ReplaceAll(field("dmy"), ".", "-"), "-")
+		day, month, year = parts[0], parts[1], parts[2]
+	default:
+		name := field("month")
+		day, year = field("day"), field("year")
+		if name == "" {
+			name, day, year = field("first"), field("dom"), field("yyyy")
+		}
+		for i := time.January; i <= time.December; i++ {
+			if strings.EqualFold(name, i.String()) || strings.EqualFold(name, i.String()[:3]) {
+				month = strconv.Itoa(int(i))
+
+				break
+			}
+		}
+		if month == "" {
+			return nil
+		}
+	}
+	h, _ := strconv.Atoi(field("hour"))
+	mi, _ := strconv.Atoi(field("minute"))
+	s, _ := strconv.Atoi(field("second"))
+	if ampm := field("ampm"); ampm != "" {
+		if h < 1 || h > 12 {
+			return nil
+		}
+		h %= 12
+		if strings.EqualFold(ampm, "pm") {
+			h += 12
+		}
+	}
+	zone := field("zone")
+	var location *time.Location
+	if zone != "" {
+		location = time.UTC
+	}
+	if strings.HasPrefix(zone, "+") || strings.HasPrefix(zone, "-") {
+		digits := strings.ReplaceAll(zone[1:], ":", "") + "00"
+		hours, _ := strconv.Atoi(digits[:2])
+		minutes, _ := strconv.Atoi(digits[2:4])
+		if hours > 14 || minutes > 59 {
+			return nil
+		}
+		offset := hours*3600 + minutes*60
+		if zone[0] == '-' {
+			offset = -offset
+		}
+		location = time.FixedZone("", offset)
+	}
+	y, _ := strconv.Atoi(year)
+	mo, _ := strconv.Atoi(month)
+	d, _ := strconv.Atoi(day)
+	if y > 0 && mo >= 1 && mo <= 12 && d >= 1 && d <= daysIn(y, mo) {
+		at := time.Date(y, time.Month(mo), d, 0, 0, 0, 0, time.UTC)
+		if w := field("weekday"); w != "" && !strings.EqualFold(w[:3], at.Weekday().String()[:3]) {
+			return nil
+		}
+		if h == 24 && mi == 0 && s == 0 && field("fraction") == "" {
+			next := at.AddDate(0, 0, 1)
+			y, mo, d = next.Year(), int(next.Month()), next.Day()
+			h = 0
+		}
+	}
+	if h > 23 || mi > 59 || s > 59 {
+		return nil
+	}
+
+	micros, _ := strconv.ParseInt((strings.TrimPrefix(field("fraction"), ".") + "000000")[:6], 10, 64)
+
+	return &calendarDate{
+		wall: carbonWall{
+			y: int64(y), mo: int64(mo), d: int64(d),
+			h: int64(h), mi: int64(mi), s: int64(s), us: micros,
+		},
+		location: location,
+	}
+}
+
 // parseDate is Carbon::parse() of a text in the app's zone.
 func (v *validator) parseDate(text string) (time.Time, dateState) {
-	if match := datePattern.FindStringSubmatch(text); match != nil {
+	if match := calendar(text); match != nil {
 		return dateOf(match)
 	}
 	switch {
@@ -214,21 +331,16 @@ func (v *validator) dateWord(word string) (time.Time, dateState) {
 	return time.Time{}, dateUnknown
 }
 
-// dateOf is the time a match of datePattern stands for.
-func dateOf(match []string) (time.Time, dateState) {
-	var part [7]int64
-	for i := 1; i < 7; i++ {
-		part[i], _ = strconv.ParseInt(match[i], 10, 64)
-	}
-	if part[2] > 12 || part[3] > 31 {
+// dateOf preserves the explicit offset for comparisons.
+func dateOf(c *calendarDate) (time.Time, dateState) {
+	w := c.wall
+	if w.mo > 12 || w.d > 31 {
 		return time.Time{}, dateNone
 	}
-	if part[1] == 0 || part[2] == 0 || part[3] == 0 || part[4] > 23 || part[5] > 59 || part[6] > 59 {
+	if w.y == 0 || w.mo == 0 || w.d == 0 {
 		return time.Time{}, dateUnknown
 	}
-	micros, _ := strconv.ParseInt((strings.TrimPrefix(match[7], ".") + "000000")[:6], 10, 64)
-	w := carbonWall{y: part[1], mo: part[2], d: part[3], h: part[4], mi: part[5], s: part[6], us: micros}
-	if match[8] == "" {
+	if c.location == nil {
 		at, err := carbonResolve(w, false, false)
 		if err != nil {
 			return time.Time{}, dateUnknown
@@ -236,22 +348,13 @@ func dateOf(match []string) (time.Time, dateState) {
 
 		return at, dateRead
 	}
-	offset := 0
-	if match[8] != "Z" && match[8] != "z" {
-		digits := strings.ReplaceAll(match[8][1:], ":", "") + "00"
-		h, _ := strconv.Atoi(digits[:2])
-		mi, _ := strconv.Atoi(digits[2:4])
-		if h > 14 || mi > 59 {
-			return time.Time{}, dateUnknown
-		}
-		offset = h*3600 + mi*60
-		if match[8][0] == '-' {
-			offset = -offset
-		}
-	}
 
-	return time.Date(int(w.y), time.Month(w.mo), int(w.d), int(w.h), int(w.mi), int(w.s), int(micros)*1000, time.FixedZone("", offset)), dateRead
+	return time.Date(int(w.y), time.Month(w.mo), int(w.d), int(w.h), int(w.mi), int(w.s), int(w.us)*1000, c.location), dateRead
 }
+
+// The date rule checks the original day even when PHP normalizes hour 24
+// or accepts a numeric offset outside the range we store.
+var dayWithTime = regexp.MustCompile(`^([0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ](?:[01][0-9]|2[0-4]):[0-5][0-9](?::[0-5][0-9])?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?\z`)
 
 // isDate is validateDate(): strtotime() reads it, and date_parse() finds a day of the calendar.
 func isDate(call ruleCall, value any) bool {
@@ -259,28 +362,20 @@ func isDate(call ruleCall, value any) bool {
 		return false
 	}
 	text := Str(value)
-	// Without a digit there is no year; up to four digits are a time or nothing.
-	if !strings.ContainsAny(text, "0123456789") || timePattern.MatchString(text) {
+	if !strings.ContainsAny(text, "0123456789") || timePattern.MatchString(strings.TrimSpace(text)) {
 		return false
 	}
-	match := datePattern.FindStringSubmatch(text)
+	match := calendar(text)
+	if match == nil {
+		if parts := dayWithTime.FindStringSubmatch(strings.TrimSpace(text)); parts != nil {
+			match = calendar(parts[1])
+		}
+	}
 	if match == nil {
 		stop(unreadDate)
 	}
-	y, _ := strconv.Atoi(match[1])
-	mo, _ := strconv.Atoi(match[2])
-	d, _ := strconv.Atoi(match[3])
-	if y < 1 || mo < 1 || mo > 12 || d < 1 || d > daysIn(y, mo) {
-		return false
-	}
-	h, _ := strconv.Atoi(match[4])
-	mi, _ := strconv.Atoi(match[5])
-	s, _ := strconv.Atoi(match[6])
-	if h > 24 || mi > 59 || s > 59 {
-		stop(unreadDate)
-	}
 
-	return true
+	return match.real()
 }
 
 // dateFormat is validateDateFormat(): a format that reads the text and writes it again.

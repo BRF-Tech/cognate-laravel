@@ -1,0 +1,102 @@
+CREATE TABLE barges (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP(6) NULL,
+  updated_at TIMESTAMP(6) NULL
+);
+CREATE TABLE entries (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  slug VARCHAR(255) NOT NULL UNIQUE
+);
+CREATE TABLE samples (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  payload JSON NULL,
+  created_at DATETIME(6) NULL,
+  updated_at DATETIME(6) NULL
+);
+CREATE TABLE users (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  avatar_path VARCHAR(255) NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL
+);
+CREATE TABLE categories (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  slug VARCHAR(255) NOT NULL UNIQUE,
+  description TEXT NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL
+);
+CREATE TABLE posts (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NULL,
+  category_id BIGINT UNSIGNED NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  slug VARCHAR(255) NOT NULL,
+  body TEXT NOT NULL,
+  status VARCHAR(255) NOT NULL DEFAULT 'draft',
+  cover_path VARCHAR(255) NULL,
+  published_at TIMESTAMP NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  deleted_at TIMESTAMP NULL,
+  UNIQUE KEY posts_slug_unique (slug),
+  CONSTRAINT posts_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT posts_category_fk FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE
+);
+CREATE TABLE comments (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  post_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  body TEXT NOT NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  CONSTRAINT comments_post_fk FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
+  CONSTRAINT comments_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE tags (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL UNIQUE,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL
+);
+CREATE TABLE post_tag (
+  post_id BIGINT UNSIGNED NOT NULL,
+  tag_id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (post_id, tag_id),
+  CONSTRAINT pivot_post_fk FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
+  CONSTRAINT pivot_tag_fk FOREIGN KEY (tag_id) REFERENCES tags (id) ON DELETE CASCADE
+);
+CREATE TABLE personal_access_tokens (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  tokenable_type VARCHAR(255) NOT NULL,
+  tokenable_id BIGINT UNSIGNED NOT NULL,
+  name TEXT NOT NULL,
+  token VARCHAR(64) NOT NULL UNIQUE,
+  abilities TEXT NULL,
+  last_used_at TIMESTAMP NULL,
+  expires_at TIMESTAMP NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  KEY tokenable_index (tokenable_type, tokenable_id),
+  KEY expires_at_index (expires_at)
+);
+CREATE TABLE jobs (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  queue VARCHAR(255) NOT NULL,
+  payload LONGTEXT NOT NULL,
+  attempts TINYINT UNSIGNED NOT NULL,
+  reserved_at INT UNSIGNED NULL,
+  available_at INT UNSIGNED NOT NULL,
+  created_at INT UNSIGNED NOT NULL,
+  KEY jobs_queue_index (queue)
+);
+CREATE TABLE failed_jobs (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  payload LONGTEXT NOT NULL,
+  failed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

@@ -50,11 +50,23 @@ func NoteControllerBoard(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/v1/central/notes/{id}/seen`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Dispatch
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func NoteControllerSeenCentral(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	if err := php.QueueReady(r, php.QueueSite{At: "app/Http/Controllers/NoteController.php:48"}); err != nil {
+		return web.Fail(err)
+	}
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\NoteController::seenCentral(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	if err := php.Dispatch(r, JobMarkNoteSeen{NoteId: id}, php.JobSend{At: "app/Http/Controllers/NoteController.php:48"}); err != nil {
+		return web.Fail(err)
+	}
+	return php.NoContent()
 }
 
 // NoteControllerIndex is PHP's `App\Http\Controllers\NoteController@index` (app/Http/Controllers/NoteController.php:11).
@@ -71,7 +83,7 @@ func NoteControllerIndex(r *web.Request, params []string) *web.Response {
 	for _, row := range cognate_go1 {
 		cognate_go2 = append(cognate_go2, php.Object{{Key: "id", Value: row.ID}, {Key: "title", Value: row.Title}})
 	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.Content(cognate_go2, 200)
 }
 
 // NoteControllerArchive is PHP's `App\Http\Controllers\NoteController@archive` (app/Http/Controllers/NoteController.php:16).
@@ -111,9 +123,21 @@ func NoteControllerArchive(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/v1/notes/{id}/seen`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::Dispatch
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func NoteControllerSeen(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	if err := php.QueueReady(r, php.QueueSite{At: "app/Http/Controllers/NoteController.php:29"}); err != nil {
+		return web.Fail(err)
+	}
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\NoteController::seen(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	if err := php.Dispatch(r, JobMarkNoteSeen{NoteId: id}, php.JobSend{At: "app/Http/Controllers/NoteController.php:29"}); err != nil {
+		return web.Fail(err)
+	}
+	return php.NoContent()
 }

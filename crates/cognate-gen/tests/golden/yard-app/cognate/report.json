@@ -988,7 +988,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST api/hits/made",
-        "php": "App\\Http\\Controllers\\YardController@made"
+        "php": "App\\Http\\Controllers\\YardController@made",
+        "stops_after_write": [
+          "app/Http/Controllers/YardController.php:402: an integer operation whose result may leave the integers"
+        ]
       }
     },
     {
@@ -1127,7 +1130,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST api/hits/{id}/twice",
-        "php": "App\\Http\\Controllers\\YardController@twice"
+        "php": "App\\Http\\Controllers\\YardController@twice",
+        "stops_after_write": [
+          "app/Http/Controllers/YardController.php:378: an integer operation whose result may leave the integers"
+        ]
       }
     },
     {
@@ -1794,7 +1800,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST api/new/kTxMade",
-        "php": "App\\Http\\Controllers\\YardController@kTxMade"
+        "php": "App\\Http\\Controllers\\YardController@kTxMade",
+        "stops_after_write": [
+          "app/Http/Controllers/YardController.php:920: an integer operation whose result may leave the integers"
+        ]
       }
     },
     {
@@ -3476,7 +3485,10 @@
         "expressions": 20,
         "expressions_translated": 20,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/YardController.php:920: an integer operation whose result may leave the integers"
+        ]
       }
     },
     {
@@ -3752,7 +3764,10 @@
         "expressions": 12,
         "expressions_translated": 12,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/YardController.php:402: an integer operation whose result may leave the integers"
+        ]
       }
     },
     {
@@ -4897,7 +4912,10 @@
         "expressions": 13,
         "expressions_translated": 13,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/YardController.php:378: an integer operation whose result may leave the integers"
+        ]
       }
     },
     {

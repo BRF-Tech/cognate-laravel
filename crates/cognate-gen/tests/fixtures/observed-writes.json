@@ -1,0 +1,425 @@
+[
+    {
+        "method": "GET",
+        "path": "/api/buoys/chart",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "",
+        "status": 200,
+        "body": "{\"deep\":[{\"name\":\"north\",\"depth\":6},{\"name\":\"east\",\"depth\":0}],\"held\":[{\"name\":\"north\",\"anchors\":[\"bow\",\"stern\"]},{\"name\":\"south\",\"anchors\":[]},{\"name\":\"east\",\"anchors\":[]}]}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=new&depth=7",
+        "status": 200,
+        "body": "{\"id\":4,\"depth\":7,\"lit\":true,\"marks\":{\"side\":\"port\",\"path\":\"a\\/b\"},\"new\":true}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|new|-|7|1|{\"side\":\"port\",\"path\":\"a\\/b\"}|1 # created twice|-;creating new|-;created new|{\"name\":\"new\",\"depth\":7,\"lit\":true,\"marks\":\"{\\\"side\\\":\\\"port\\\",\\\"path\\\":\\\"a\\\\\\/b\\\"}\",\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":4};saved new 4|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys",
+        "type": "application/json",
+        "sent": "{\"name\":\"new\",\"depth\":7}",
+        "status": 200,
+        "body": "{\"id\":4,\"depth\":7,\"lit\":true,\"marks\":{\"side\":\"port\",\"path\":\"a\\/b\"},\"new\":true}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|new|-|7|1|{\"side\":\"port\",\"path\":\"a\\/b\"}|1 # created twice|-;creating new|-;created new|{\"name\":\"new\",\"depth\":7,\"lit\":true,\"marks\":\"{\\\"side\\\":\\\"port\\\",\\\"path\\\":\\\"a\\\\\\/b\\\"}\",\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":4};saved new 4|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/inside",
+        "type": "application/json",
+        "sent": "{\"name\":\"new\"}",
+        "status": 200,
+        "body": "{\"id\":4}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|new|-|4|0|-|1 # created twice|-;before|-;creating new|-;created new|{\"name\":\"new\",\"depth\":4,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":4};saved new 4|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/caught",
+        "type": "application/json",
+        "sent": "{\"name\":\"new\"}",
+        "status": 200,
+        "body": "{\"done\":true}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|new|-|4|0|-|1 # created twice|-;creating new|-;created new|{\"name\":\"new\",\"depth\":4,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":4};saved new 4|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/moor",
+        "type": "application/json",
+        "sent": "{\"name\":\"new\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|-;creating new|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/sound",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=new&depth=3",
+        "status": 200,
+        "body": "{\"id\":4,\"depth\":3}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|new|-|3|0|-|1 # created twice|-;creating new|-;created new|{\"name\":\"new\",\"depth\":3,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":4};saved new 4|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/sound",
+        "type": "application/json",
+        "sent": "{\"name\":\"new\",\"depth\":9}",
+        "status": 200,
+        "body": "{\"id\":4,\"depth\":9}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|new|-|9|0|-|1 # created twice|-;creating new|-;created new|{\"name\":\"new\",\"depth\":9,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":4};saved new 4|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=north&depth=7",
+        "status": 200,
+        "body": "{\"id\":1,\"depth\":3,\"lit\":true,\"marks\":{\"side\":\"port\"},\"new\":false}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys",
+        "type": "application/json",
+        "sent": "{\"name\":\"north\",\"depth\":7}",
+        "status": 200,
+        "body": "{\"id\":1,\"depth\":3,\"lit\":true,\"marks\":{\"side\":\"port\"},\"new\":false}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/inside",
+        "type": "application/json",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"id\":1}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|-;before|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/caught",
+        "type": "application/json",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"done\":true}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/moor",
+        "type": "application/json",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"id\":1}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/sound",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=north&depth=3",
+        "status": 200,
+        "body": "{\"id\":1,\"depth\":3}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|-;saved north 1|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/sound",
+        "type": "application/json",
+        "sent": "{\"name\":\"north\",\"depth\":9}",
+        "status": 200,
+        "body": "{\"id\":1,\"depth\":9}",
+        "rows": "1|north|A|9|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|-;updated north 9|-;saved north 1|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=sunk&depth=7",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys",
+        "type": "application/json",
+        "sent": "{\"name\":\"sunk\",\"depth\":7}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/inside",
+        "type": "application/json",
+        "sent": "{\"name\":\"sunk\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/caught",
+        "type": "application/json",
+        "sent": "{\"name\":\"sunk\"}",
+        "status": 200,
+        "body": "{\"done\":true}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|-;caught Sunk|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/moor",
+        "type": "application/json",
+        "sent": "{\"name\":\"sunk\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/sound",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=sunk&depth=3",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/sound",
+        "type": "application/json",
+        "sent": "{\"name\":\"sunk\",\"depth\":9}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=raced&depth=7",
+        "status": 200,
+        "body": "{\"id\":4,\"depth\":null,\"lit\":false,\"marks\":null,\"new\":false}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|raced|-|-|0|-|1 # created twice|-;creating raced|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys",
+        "type": "application/json",
+        "sent": "{\"name\":\"raced\",\"depth\":7}",
+        "status": 200,
+        "body": "{\"id\":4,\"depth\":null,\"lit\":false,\"marks\":null,\"new\":false}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|raced|-|-|0|-|1 # created twice|-;creating raced|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/inside",
+        "type": "application/json",
+        "sent": "{\"name\":\"raced\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/caught",
+        "type": "application/json",
+        "sent": "{\"name\":\"raced\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/moor",
+        "type": "application/json",
+        "sent": "{\"name\":\"raced\"}",
+        "status": 200,
+        "body": "{\"id\":4}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|raced|-|-|0|-|1 # created twice|-;creating raced|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/sound",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=raced&depth=3",
+        "status": 200,
+        "body": "{\"id\":4,\"depth\":3}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|raced|-|3|0|-|1 # created twice|-;creating raced|-;updated raced 3|-;saved raced 4|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/sound",
+        "type": "application/json",
+        "sent": "{\"name\":\"raced\",\"depth\":9}",
+        "status": 200,
+        "body": "{\"id\":4,\"depth\":9}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|raced|-|9|0|-|1 # created twice|-;creating raced|-;updated raced 9|-;saved raced 4|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=cursed&depth=7",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|cursed|-|7|1|{\"side\":\"port\",\"path\":\"a\\/b\"}|1 # created twice|-;creating cursed|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys",
+        "type": "application/json",
+        "sent": "{\"name\":\"cursed\",\"depth\":7}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|cursed|-|7|1|{\"side\":\"port\",\"path\":\"a\\/b\"}|1 # created twice|-;creating cursed|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/inside",
+        "type": "application/json",
+        "sent": "{\"name\":\"cursed\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/caught",
+        "type": "application/json",
+        "sent": "{\"name\":\"cursed\"}",
+        "status": 200,
+        "body": "{\"done\":true}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|-;caught Cursed|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/moor",
+        "type": "application/json",
+        "sent": "{\"name\":\"cursed\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|-;creating cursed|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/sound",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=cursed&depth=3",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|cursed|-|3|0|-|1 # created twice|-;creating cursed|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/sound",
+        "type": "application/json",
+        "sent": "{\"name\":\"cursed\",\"depth\":9}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|cursed|-|9|0|-|1 # created twice|-;creating cursed|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=twice&depth=7",
+        "status": 200,
+        "body": "{\"id\":4,\"depth\":7,\"lit\":true,\"marks\":{\"side\":\"port\",\"path\":\"a\\/b\"},\"new\":false}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|twice|-|7|1|{\"side\":\"port\",\"path\":\"a\\/b\"}|1 # created twice|-;creating twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys",
+        "type": "application/json",
+        "sent": "{\"name\":\"twice\",\"depth\":7}",
+        "status": 200,
+        "body": "{\"id\":4,\"depth\":7,\"lit\":true,\"marks\":{\"side\":\"port\",\"path\":\"a\\/b\"},\"new\":false}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|twice|-|7|1|{\"side\":\"port\",\"path\":\"a\\/b\"}|1 # created twice|-;creating twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/inside",
+        "type": "application/json",
+        "sent": "{\"name\":\"twice\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/caught",
+        "type": "application/json",
+        "sent": "{\"name\":\"twice\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/moor",
+        "type": "application/json",
+        "sent": "{\"name\":\"twice\"}",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|-;creating twice|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/sound",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "name=twice&depth=3",
+        "status": 200,
+        "body": "{\"id\":4,\"depth\":3}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|twice|-|3|0|-|1 # created twice|-;creating twice|-;saved twice 4|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/buoys/sound",
+        "type": "application/json",
+        "sent": "{\"name\":\"twice\",\"depth\":9}",
+        "status": 200,
+        "body": "{\"id\":4,\"depth\":9}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0;4|twice|-|9|0|-|1 # created twice|-;creating twice|-;saved twice 4|- #  # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/markers",
+        "type": "application/json",
+        "sent": "{\"name\":\"open\"}",
+        "status": 200,
+        "body": "{\"id\":1}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|-;saving open|-;creating open|-;created open|-;saved open|- # 1|open|seen # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/markers",
+        "type": "application/json",
+        "sent": "{\"name\":\"shut\"}",
+        "status": 200,
+        "body": "{\"id\":1}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|-;saving shut|-;creating shut|-;created shut|-;saved shut|- # 1|shut|seen # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/slips",
+        "type": "application/json",
+        "sent": "{\"name\":\"open\"}",
+        "status": 200,
+        "body": "{\"id\":1}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # 1|open|seen"
+    },
+    {
+        "method": "POST",
+        "path": "/api/slips",
+        "type": "application/json",
+        "sent": "{\"name\":\"shut\"}",
+        "status": 200,
+        "body": "{\"id\":null}",
+        "rows": "1|north|A|3|1|{\"side\":\"port\"}|0;2|south|-|-|0|-|0;3|east|-|0|0|-|0 # created twice|- #  # "
+    }
+]

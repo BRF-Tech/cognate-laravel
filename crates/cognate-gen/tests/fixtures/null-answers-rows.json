@@ -1,0 +1,31 @@
+{
+    "create": [
+        "CREATE TABLE lockets (id INTEGER PRIMARY KEY, name VARCHAR(20) NOT NULL, state VARCHAR(20) NOT NULL, was VARCHAR(20), notes TEXT NOT NULL, extra TEXT, opened_at DATETIME NOT NULL, closed_at DATETIME, created_at DATETIME, updated_at DATETIME)"
+    ],
+    "sets": {
+        "known": [
+            "DELETE FROM lockets",
+            "INSERT INTO lockets VALUES (1, 'gold', 'packed', NULL, '{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}}', '[1,2]', '2026-01-02 03:04:05', NULL, '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO lockets VALUES (2, 'tin', 'on the way', 'received', '{}', NULL, '2025-12-31 23:59:59', '2026-02-03 04:05:06', NULL, NULL)",
+            "INSERT INTO lockets VALUES (3, 'jet', 'received', NULL, '\"a/ü\"', 'null', '2026-01-02 03:04:05', NULL, NULL, NULL)",
+            "INSERT INTO lockets VALUES (4, 'ash', 'received', NULL, 'false', '', '2026-01-02 03:04:05', NULL, NULL, NULL)"
+        ],
+        "unknown": [
+            "DELETE FROM lockets",
+            "INSERT INTO lockets VALUES (1, 'gold', 'packed', NULL, '{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}}', '[1,2]', '2026-01-02 03:04:05', NULL, '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO lockets VALUES (2, 'tin', 'on the way', 'received', '{}', NULL, '2025-12-31 23:59:59', '2026-02-03 04:05:06', NULL, NULL)",
+            "INSERT INTO lockets VALUES (3, 'jet', 'received', NULL, '\"a/ü\"', 'null', '2026-01-02 03:04:05', NULL, NULL, NULL)",
+            "INSERT INTO lockets VALUES (4, 'ash', 'received', NULL, 'false', '', '2026-01-02 03:04:05', NULL, NULL, NULL)",
+            "UPDATE lockets SET state = 'OPEN' WHERE id = 1",
+            "UPDATE lockets SET was = 'shut' WHERE id = 2"
+        ],
+        "unknown_null": [
+            "DELETE FROM lockets",
+            "INSERT INTO lockets VALUES (1, 'gold', 'packed', NULL, '{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}}', '[1,2]', '2026-01-02 03:04:05', NULL, '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO lockets VALUES (2, 'tin', 'on the way', 'received', '{}', NULL, '2025-12-31 23:59:59', '2026-02-03 04:05:06', NULL, NULL)",
+            "INSERT INTO lockets VALUES (3, 'jet', 'received', NULL, '\"a/ü\"', 'null', '2026-01-02 03:04:05', NULL, NULL, NULL)",
+            "INSERT INTO lockets VALUES (4, 'ash', 'received', NULL, 'false', '', '2026-01-02 03:04:05', NULL, NULL, NULL)",
+            "UPDATE lockets SET was = 'shut' WHERE id = 2"
+        ]
+    }
+}

@@ -23,8 +23,8 @@
   "summary": {
     "units": 48,
     "by_status": {
-      "generated": 27,
-      "partial": 21
+      "generated": 29,
+      "partial": 19
     },
     "by_kind": {
       "error_pages": {
@@ -37,8 +37,8 @@
         "partial": 1
       },
       "handler": {
-        "generated": 8,
-        "partial": 7
+        "generated": 9,
+        "partial": 6
       },
       "input": {
         "generated": 4
@@ -50,30 +50,29 @@
         "generated": 4
       },
       "route": {
-        "generated": 8,
-        "partial": 13
+        "generated": 9,
+        "partial": 12
       }
     }
   },
   "routes": {
     "total": 21,
     "registered": 21,
-    "complete": 8,
+    "complete": 9,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 4,
       "not translated yet: config() in an app without translated services": 1,
-      "not translated yet: laravel-go: Laravel's HTTP client": 1,
       "not translated yet: the logged-in user": 1
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 14,
-    "methods_translated": 6,
+    "methods_translated": 7,
     "expressions_total": 230,
-    "expressions_translated": 85
+    "expressions_translated": 108
   },
   "units": [
     {
@@ -584,18 +583,10 @@
     {
       "kind": "route",
       "id": "route:POST api/notes/{note}/preview",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: Laravel's HTTP client",
-          "location": "app/Http/Controllers/NoteController.php:36",
-          "evidence": "Http"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff": {
           "class": "no_recorded_request",
           "requests": 0,
@@ -607,7 +598,10 @@
           "not_judged": 0
         },
         "diff_key": "POST api/notes/{note}/preview",
-        "php": "App\\Http\\Controllers\\NoteController@preview"
+        "php": "App\\Http\\Controllers\\NoteController@preview",
+        "stops_after_write": [
+          "app/Http/Controllers/NoteController.php:38: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+        ]
       }
     },
     {
@@ -742,22 +736,17 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\NoteController@preview",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: Laravel's HTTP client",
-          "location": "app/Http/Controllers/NoteController.php:36",
-          "evidence": "Http"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/note_controller.go",
       "source": "app/Http/Controllers/NoteController.php:36",
       "details": {
         "expressions": 23,
-        "expressions_translated": 0,
+        "expressions_translated": 23,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/NoteController.php:38: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+        ]
       }
     },
     {
@@ -1157,12 +1146,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go: Laravel's HTTP client",
-      "count": 2,
-      "first": "app/Http/Controllers/NoteController.php:36"
-    },
-    {
-      "class": "not_yet",
       "construct": "query on a relation of this kind",
       "count": 2,
       "first": "app/Http/Controllers/NoteController.php:65"
@@ -1237,24 +1220,24 @@
     "recorded": 12,
     "replayed": 12,
     "complete": {
-      "routes": 8,
+      "routes": 9,
       "verified_by_tests": 3,
       "verified_by_smoke_only": 1,
       "verified_error_path_only": 0,
       "fail": 0,
       "setup_gap": 1,
       "not_judged": 0,
-      "no_recorded_request": 3
+      "no_recorded_request": 4
     },
     "not_complete": {
-      "routes": 13,
+      "routes": 12,
       "verified_by_tests": 2,
       "verified_by_smoke_only": 0,
       "verified_error_path_only": 1,
       "fail": 1,
       "setup_gap": 0,
       "not_judged": 0,
-      "no_recorded_request": 9
+      "no_recorded_request": 8
     },
     "requests": {
       "replayed": 12,

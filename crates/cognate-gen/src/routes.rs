@@ -363,6 +363,11 @@ pub(crate) fn analyze_with_tables(
     // The app-level rules: the app's own methods a handler calls, its models, and the request
     // attributes its translated middleware set (every app middleware is translated first, so a
     // handler reached by several routes knows them all).
+    // A checked action shares the application's translated helpers, request
+    // inputs and feature flags. Keep unrelated workers out of the model pool.
+    let mysql = driver == Some(ir::Driver::MySql);
+    let empty = BTreeMap::new();
+    let worker_structs = if mysql { &empty } else { structs };
     let mut app = body::AppCtx::new(facts, structs, models, &route_names, services);
     app.kept_models = kept.clone();
     app.query_only = query_only;
@@ -1195,7 +1200,14 @@ pub(crate) fn analyze_with_tables(
 
     // Jobs and commands call the app's functions and services as handlers do: those are
     // translated into the same `src/app_code.rs`.
-    let classes = classes(&app, &ctx_fields, &relations);
+    let classes = if mysql {
+        let mut worker = body::AppCtx::new(facts, worker_structs, &[], &route_names, services);
+        worker.driver = driver;
+        worker.kept_models = kept.clone();
+        classes(&worker, &ctx_fields, &relations)
+    } else {
+        classes(&app, &ctx_fields, &relations)
+    };
     let mut decided = b.apply_decisions(facts, answers);
     decided.extend(app.resolve_decided.borrow().iter().cloned());
     b.review.extend(app.reviews.borrow().iter().cloned());
@@ -2802,6 +2814,70 @@ fn misplaced_in_web(m: &str) -> crate::http_middleware::Unapplied {
     }
 }
 
+/// Packages whose middleware has no `terminate()` an app's class could inherit.
+const WITHOUT_TERMINATE: &[&str] = &["Illuminate\\", "Stancl\\Tenancy\\"];
+
+/// Whether PHP may run a `terminate()` of the middleware `class` after the answer is sent
+/// (`Kernel::terminateMiddleware`): (where it is, the evidence). The method is the class's own,
+/// one of its traits' (under its own name or an alias) or an ancestor's, the nearest first. A
+/// parent or trait whose source the app hasn't got may have one.
+fn terminates(facts: &Facts, class: &str) -> Option<(Option<String>, String)> {
+    let class = class.trim_start_matches('\\');
+    for owner in std::iter::once(class.to_owned()).chain(facts.ancestors(class)) {
+        let mut names = vec![owner];
+        let mut seen = BTreeSet::new();
+        let mut empty = false;
+        while let Some(name) = names.pop() {
+            if !seen.insert(name.clone()) {
+                continue;
+            }
+            let read = facts.class(&name);
+            let Some((at, c)) = read
+                .as_ref()
+                .and_then(|(at, parsed)| Some((at, parsed.class(&name)?)))
+            else {
+                if WITHOUT_TERMINATE.iter().any(|p| name.starts_with(p)) {
+                    continue;
+                }
+                return Some((
+                    None,
+                    format!("`{name}` isn't in the app's source and may have a `terminate()`"),
+                ));
+            };
+            if let Some(m) = c.method("terminate").filter(|m| !m.is_abstract) {
+                if !m.body.is_empty() {
+                    return Some((
+                        Some(format!("{at}:{}", m.line)),
+                        format!("`{name}::terminate()` runs after the answer is sent"),
+                    ));
+                }
+                empty = true;
+                continue;
+            }
+            if c.trait_aliases
+                .iter()
+                .any(|a| a.eq_ignore_ascii_case("terminate"))
+            {
+                return Some((
+                    Some(format!("{at}:{}", c.line)),
+                    format!(
+                        "`{name}` names a trait's method `terminate()`, which runs after the answer is sent"
+                    ),
+                ));
+            }
+            names.extend(
+                c.traits
+                    .iter()
+                    .map(|t| t.trim_start_matches('\\').to_owned()),
+            );
+        }
+        if empty {
+            return None;
+        }
+    }
+    None
+}
+
 /// The app's middleware `class`: `handle()` translated, or the gaps that stopped it. `None` for a
 /// class that isn't the app's or has no `handle()`.
 #[allow(clippy::type_complexity)]
@@ -2844,6 +2920,34 @@ fn translate_middleware(
         host_params: Vec::new(),
     };
     let (mut result, counts, uses) = body::translate_middleware(&ctx, handle);
+    let mut stopped = Vec::new();
+    if let Some(app) = mctx.app
+        && app.driver == Some(ir::Driver::MySql)
+        && let Some(reason) = crate::mysql::middleware_query(handle, app)
+    {
+        stopped.push(Gap {
+            class: GapClass::NotYet,
+            construct: "unverified MySQL middleware query".to_owned(),
+            location: Some(format!("{file}:{}", handle.line)),
+            evidence: format!("`{class}`: {reason}"),
+            bridge: None,
+        });
+    }
+    if let Some((location, evidence)) = terminates(facts, class) {
+        stopped.push(Gap {
+            class: GapClass::NotYet,
+            construct: "middleware with a `terminate()` method".to_owned(),
+            location: Some(location.unwrap_or_else(|| format!("{file}:{}", handle.line))),
+            evidence,
+            bridge: None,
+        });
+    }
+    if !stopped.is_empty() {
+        if let Err(g) = result {
+            stopped.extend(g);
+        }
+        result = Err(stopped);
+    }
     // Default-deny (`attributes::unread_in_chain`): an attribute the generator doesn't read on
     // the middleware's class stops it, as a gap in its `handle()` does.
     let unread = crate::attributes::unread_in_chain(facts, class, crate::attributes::ALLOWED);
@@ -3472,6 +3576,7 @@ impl Builder {
         views: &crate::view_files::Views<'_>,
         app: &body::AppCtx<'_>,
     ) -> (String, String, bool) {
+        let mysql = (app.driver == Some(ir::Driver::MySql)).then_some(app);
         let action = if r.action == "Closure" {
             format!("Closure@{}", r.path.clone().unwrap_or_else(|| r.label()))
         } else {
@@ -3627,7 +3732,9 @@ impl Builder {
                         None => format!("{file}:{}", f.line),
                     });
                     // A form request it takes, as the `validate()` it is.
-                    let (mut f, form) = match form_request::open(facts, &f) {
+                    let opened = form_request::open(facts, &f);
+                    let unknown_form = mysql.is_some() && matches!(&opened, Some(Err(_)));
+                    let (mut f, form) = match opened {
                         Some(Ok(o)) => (o.handler.clone(), Some(o)),
                         _ => (f, None),
                     };
@@ -3639,6 +3746,36 @@ impl Builder {
                     form_request::read_input(&mut f, uri_params);
                     app.guard.replace(guard);
                     // Inputs for every validate() in the body.
+                    let checked = mysql.filter(|ctx| {
+                        r.bindings.iter().flatten().all(|b| {
+                            b.field.as_deref() == Some("id")
+                                || (f.body.len() == 1
+                                    && b.field_from == "route"
+                                    && ctx
+                                        .structs
+                                        .get(&b.class)
+                                        .and_then(|name| ctx.models.get(name))
+                                        .is_some_and(|m| {
+                                            m.fields.iter().any(|field| {
+                                                Some(field.name.as_str()) == b.field.as_deref()
+                                                    && field.column.is_none()
+                                                    && !field.nullable
+                                                    && !field.json_text
+                                                    && field.ty == ir::FieldType::Text
+                                            })
+                                        }))
+                        }) && (crate::mysql::verified_action(&f, ctx)
+                            || crate::mysql::controller(&class, &f, ctx))
+                    });
+                    // A successfully opened FormRequest already includes the
+                    // authorization and validation code in the checked action.
+                    let mut unverified = if unknown_form {
+                        Some("FormRequest".to_owned())
+                    } else {
+                        mysql
+                            .filter(|_| checked.is_none())
+                            .map(|ctx| crate::mysql::unmeasured(&f, ctx))
+                    };
                     let calls = inputs::validate_calls(&f.body);
                     let routes = reach.get(&r.action).cloned().unwrap_or_default();
                     let mut first_input: Option<(String, String, ir::Input)> = None;
@@ -3680,6 +3817,12 @@ impl Builder {
                             facts,
                         ) {
                             Ok(input) => {
+                                if mysql.is_some()
+                                    && let Some(reason) =
+                                        crate::mysql::validation_query(&input.rules, app)
+                                {
+                                    unverified = Some(reason.to_owned());
+                                }
                                 // Where it stands, for a `validate()` that isn't the first
                                 // statement (`body_app.rs`).
                                 app.inputs.borrow_mut().insert(
@@ -3780,14 +3923,28 @@ impl Builder {
                     app.adapters
                         .scope
                         .replace(Some((format!("handler:{php_label}"), sessionless)));
-                    let (b, c) = body::translate(
-                        &ctx,
-                        &f,
-                        uri_params,
-                        r.defaults.as_deref(),
-                        input_ref,
-                        &binds,
-                    );
+                    let (b, c) = if let Some(reason) = unverified {
+                        let construct = format!("unverified MySQL {reason}");
+                        (Body::Stub(body::Stub {
+                            category: construct.clone(),
+                            gaps: vec![Gap {
+                                class: GapClass::NotYet,
+                                construct,
+                                location: source.clone(),
+                                evidence: "This query has not been verified against Laravel on MySQL. No statements run.".to_owned(),
+                                bridge: None,
+                            }],
+                        }), Counts::default())
+                    } else {
+                        body::translate(
+                            &ctx,
+                            &f,
+                            uri_params,
+                            r.defaults.as_deref(),
+                            input_ref,
+                            &binds,
+                        )
+                    };
                     app.adapters.scope.replace(None);
                     app.guard.take();
                     // `session_write`: the keys each kept write proves, for the PHP side's allow

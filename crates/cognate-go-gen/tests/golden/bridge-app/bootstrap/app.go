@@ -129,6 +129,7 @@ func stacks(m *laravel.Middleware, _ *config.Config) {
 	// (laravel.go:1013) is the only middleware taken out of its web group.
 	m.Web.Remove(middleware.ValidateCSRFToken{})
 	m.Web = php.InsertAfter(m.Web, middleware.StartSession{}, bridgeapp.PhpSession{})
+	m.Web.Prepend(bridgeapp.QuietSessionCookie)
 	// php-facts records Laravel 13.45.0: PreventRequestForgery's rules (a `Sec-Fetch-Site` that says same-origin passes before the token, PreventRequestForgery.php:143-160).
 	m.Web = php.InsertAfter(m.Web, bridgeapp.PhpSession{}, bridgeapp.PreventRequestForgery{OriginCheck: true})
 	// The connector's route check, first in both stacks (php/cognate.go), and behind the

@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# Run inside a disposable job with MySQL Community Server 8.4 and its client.
+# Only the server initialized here receives DDL. No inherited connection is used.
+set +x
+set -euo pipefail
+umask 077
+repo=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
+cd "$repo"
+unset MYSQL_PWD MYSQL_HOST MYSQL_TCP_PORT MYSQL_UNIX_PORT DATABASE_URL DB_URL DB_SOCKET
+unset DB_READ_HOSTS DB_WRITE_URL DB_TIMEZONE MYSQL_ATTR_SSL_CA DB_CHARSET DB_COLLATION
+: "${MYSQL_TEST_ROOT:?set an empty test parent on the build volume}"
+: "${MYSQL_BASEDIR:?set the MySQL 8.4 installation prefix}"
+export PATH="$MYSQL_BASEDIR/bin:$MYSQL_BASEDIR/sbin:$PATH"
+mysqld --no-defaults --version | grep -E 'Ver 8\.4\.'
+work=$(mktemp -d "$MYSQL_TEST_ROOT/clock.XXXXXXXX")
+[[ $work == /* && ${#work} -lt 82 ]]
+mkdir "$work/server"
+server=$work/server
+runner=()
+if [[ $EUID -eq 0 ]]; then
+    chmod 711 "$work"
+    chown nobody:nogroup "$server"
+    runner=(setpriv --reuid=nobody --regid=nogroup --clear-groups)
+fi
+export DB_HOST=127.0.0.1 DB_PORT=33306 DB_USERNAME=schema_writer DB_CONNECTION=mysql
+DB_PASSWORD=$(openssl rand -hex 24)
+export DB_PASSWORD
+args=(--no-defaults --basedir="$MYSQL_BASEDIR" --datadir="$server/data" --tmpdir="$server"
+    --socket="$server/mysql.sock" --pid-file="$server/mysql.pid" --log-error="$server/errors.log"
+    --mysqlx=OFF --skip-log-bin --secure-file-priv=NULL --default-time-zone=+03:00
+    --innodb-buffer-pool-size=64M --innodb-redo-log-capacity=32M)
+pid=
+stop_server() {
+    if [[ -n $pid ]]; then
+        if kill -0 "$pid" 2>/dev/null; then kill -TERM "$pid"; fi
+        wait "$pid"
+        pid=
+    fi
+}
+trap stop_server EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+start_server() {
+    "${runner[@]}" mysqld "${args[@]}" "$@" &
+    pid=$!
+    for attempt in {1..60}; do
+        kill -0 "$pid"
+        if "$client" --no-defaults --no-login-paths --socket="$server/mysql.sock" --protocol=socket -uroot -e 'SELECT 1' >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+client=$(command -v mysql)
+timeout 90 "${runner[@]}" mysqld "${args[@]}" --initialize-insecure
+start_server --skip-networking
+admin=$(openssl rand -hex 24)
+{
+    printf "CREATE USER 'schema_writer'@'127.0.0.1' IDENTIFIED BY '%s';\n" "$DB_PASSWORD"
+    for name in source_schema rust_schema go_schema; do
+        printf 'CREATE DATABASE %s CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\n' "$name"
+        printf "GRANT ALL ON %s.* TO 'schema_writer'@'127.0.0.1';\n" "$name"
+    done
+    printf "ALTER USER 'root'@'localhost' IDENTIFIED BY '%s';\n" "$admin"
+} | "$client" --no-defaults --no-login-paths --socket="$server/mysql.sock" --protocol=socket -uroot 2>/dev/null
+# Load just the zone exercised by the gap and fold tests.
+mysql_tzinfo_to_sql /usr/share/zoneinfo/Europe/Berlin Europe/Berlin |
+    MYSQL_PWD=$admin "$client" --no-defaults --no-login-paths --socket="$server/mysql.sock" --protocol=socket -uroot mysql
+stop_server
+MYSQL_PWD=$admin start_server --bind-address=127.0.0.1 --port="$DB_PORT" --skip-name-resolve
+unset admin
+sql() {
+    MYSQL_PWD=$DB_PASSWORD "$client" --no-defaults --no-login-paths --default-character-set=utf8mb4 --protocol=TCP -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" -BNr "$@"
+}
+sql source_schema < .github/scripts/mysql-schema.sql
+export APP_ENV=local APP_DEBUG=false SESSION_DRIVER=file CACHE_STORE=memory QUEUE_CONNECTION=sync
+APP_KEY="base64:$(openssl rand -base64 32)"
+export APP_KEY
+export COGNATE_BRIDGE_URL=http://127.0.0.1:9 COGNATE_BRIDGE_BOOT_CHECK=false
+COGNATE_BRIDGE_SECRET=$(openssl rand -hex 32)
+export COGNATE_BRIDGE_SECRET
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$work/target}"
+fixture="$repo/crates/cognate-gen/tests/fixtures/routes-app"
+cargo build --locked -p cargo-cognate -p cargo-cognate-go
+cp -a "$fixture/app" "$work/app"
+mkdir -p "$work/app/config"
+cat > "$work/app/config/database.php" <<'PHP'
+<?php
+return ['connections' => ['mysql' => [
+    'driver' => 'mysql',
+    'timezone' => env('DB_TIMEZONE'),
+    'charset' => env('DB_CHARSET', 'utf8mb4'),
+    'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+    'strict' => true,
+]]];
+PHP
+source .github/scripts/mysql-values.sh
+mysql_fixture
+inputs=(generate "$work/app" --php-facts "$work/mysql-facts.json" --database mysql:source_schema)
+rust=("$CARGO_TARGET_DIR/debug/cargo-cognate" "${inputs[@]}" --name clock-rust --cognate-path "$repo/crates/cognate")
+# No route of the test has a login: a person decides that anyone may send its input.
+"${rust[@]}" --out "$work/review"
+jq '.decisions | .decisions |= map(if .unit | startswith("input:") then .answer = "anyone" | del(.middleware, .binds.middleware) else . end)' \
+    "$work/review/cognate/review.json" > "$work/decisions.json"
+"${rust[@]}" --out "$work/rust" --decisions "$work/decisions.json"
+"$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${inputs[@]}" --name clock-go --out "$work/go" --cognate-go-path "$repo/go"
+cmp "$work/rust/cognate/schema.json" "$work/go/cognate/schema.json"
+snapshot() {
+    sql "$1" < crates/cognate-gen/src/mysql.sql | jq -cS 'select(.table != "migrations")'
+}
+snapshot source_schema > "$work/expected"
+grep -q '"table":"posts"' "$work/expected"
+(
+    cd "$work/rust"
+    export DB_DATABASE=rust_schema
+    echo 'Building the Rust application'
+    cargo build --bin clock-rust
+    for pass in 1 2; do timeout 60 "$CARGO_TARGET_DIR/debug/clock-rust" migrate; done
+    cat "$repo/.github/scripts/mysql-pool.rs" >> src/mysql.rs
+    cargo test --lib mysql:: -- --nocapture
+)
+(
+    cd "$work/go"
+    export DB_DATABASE=go_schema
+    echo 'Building the Go application'
+    go build -o "$work/clock-go" .
+    for pass in 1 2; do timeout 60 "$work/clock-go" migrate; done
+    cp "$repo/.github/scripts/mysql-pool.go" bootstrap/mysql_pool_test.go
+    go test -count=1 -v ./bootstrap
+    go test -count=1 -v ./php -run '^TestMySQLColumnValues$'
+)
+for target in rust go; do
+    snapshot "${target}_schema" > "$work/$target.catalog"
+    diff -u "$work/expected" "$work/$target.catalog"
+done
+mysql_values rust "$CARGO_TARGET_DIR/debug/clock-rust" 18101 rust_schema
+mysql_values go "$work/clock-go" 18102 go_schema
+echo 'MySQL catalog, migrations, connection pools and values agree.'

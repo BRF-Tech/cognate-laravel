@@ -244,6 +244,8 @@ fn model_events(raw: &Value) -> Option<ModelEvents> {
 
 pub struct Facts {
     pub app_dir: PathBuf,
+    /// The model list came from the fallback directory scan rather than PHPStan.
+    pub(crate) scanned_models: bool,
     pub php_facts_schema: String,
     pub php_facts_generated_at: Option<String>,
     /// The version of `laravel/framework` the facts were taken with (`generator.laravel`,
@@ -505,6 +507,7 @@ impl Facts {
         warnings.extend(stale);
         let mut facts = Facts {
             app_dir: app_dir.to_path_buf(),
+            scanned_models: facts["stages"]["model:show"]["model_source"] == "scan",
             php_facts_schema: schema,
             php_facts_generated_at: string(&facts["generated_at"]),
             laravel_version: string(&facts["generator"]["laravel"]),
@@ -698,6 +701,38 @@ impl Facts {
         out.sort();
         out.dedup();
         out
+    }
+
+    /// Source candidates for diagnostics when PHPStan was unavailable. Inspect
+    /// app and Modules even without a PSR-4 map. Never traverse a link or vendor.
+    pub(crate) fn model_sources(&self) -> Vec<String> {
+        let mut files = Vec::new();
+        let mut dirs = vec![PathBuf::from("app"), PathBuf::from("Modules")];
+        while let Some(dir) = dirs.pop() {
+            let root = self.app_dir.join(&dir);
+            if root.is_symlink() {
+                continue;
+            }
+            let Ok(entries) = std::fs::read_dir(root) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let Ok(kind) = entry.file_type() else {
+                    continue;
+                };
+                let path = dir.join(entry.file_name());
+                if kind.is_dir() && entry.file_name() != "vendor" {
+                    dirs.push(path);
+                } else if kind.is_file() && path.extension().is_some_and(|e| e == "php") {
+                    let path = path.to_string_lossy().replace('\\', "/");
+                    if !path.ends_with(".blade.php") {
+                        files.push(path);
+                    }
+                }
+            }
+        }
+        files.sort();
+        files
     }
 
     /// Lists `*.php` files directly in a directory of the app (relative paths, sorted).

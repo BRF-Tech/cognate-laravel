@@ -25,6 +25,26 @@ use crate::facts::Facts;
 use crate::ir;
 use crate::view_files::Views;
 
+/// A validation failure can redirect to a page served by this app even when the
+/// validation isn't the handler's first action. Keep local form history for web
+/// controllers with inputs, including handlers under a route dispatcher. Reading
+/// flash alone (or validating only API requests) doesn't require that history.
+pub fn needs_form_history(app: &ir::App) -> bool {
+    // routes.rs groups each controller's validated inputs under "{module}_inputs".
+    let validates = |module: &str| {
+        app.inputs
+            .iter()
+            .any(|m| m.module.strip_suffix("_inputs") == Some(module) && !m.inputs.is_empty())
+    };
+    !app.validates_first.is_empty()
+        || app.routes.web.iter().any(|r| match &r.target {
+            ir::RouteTarget::Handler { module, .. } => validates(module),
+            ir::RouteTarget::Dispatch { function } => app.dispatchers.iter().any(|d| {
+                &d.function == function && d.candidates.iter().any(|c| validates(&c.module))
+            }),
+        })
+}
+
 /// What the analysis reads.
 pub struct Inputs<'a> {
     pub routes: &'a ir::Routes,
@@ -131,7 +151,7 @@ fn starts_with_validation(body: &Body) -> bool {
         )
 }
 
-fn writes_nothing(facts: &Facts, stub: &ir::MiddlewareStub) -> bool {
+pub(crate) fn writes_nothing(facts: &Facts, stub: &ir::MiddlewareStub) -> bool {
     let Some(stmts) = &stub.body else {
         return false;
     };

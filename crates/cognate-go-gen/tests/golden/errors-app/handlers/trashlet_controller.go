@@ -294,7 +294,7 @@ func TrashletControllerFirst(r *web.Request, params []string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.Content(cognate_go1, 200)
 }
 
 // TrashletControllerFirstOrCreate is PHP's `App\Http\Controllers\TrashletController@firstOrCreate` (app/Http/Controllers/TrashletController.php:93).

@@ -69,6 +69,21 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("buoys", |table| {
+            table.id();
+            table.string("name");
+            table.string("slot").nullable();
+            table.big_integer("depth").nullable();
+            table.boolean("lit").default(false);
+            table.text("marks").nullable();
+            table.big_integer("barge_id").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+            table.unique(["name"]).name("buoys_name_unique");
+            table.unique(["slot"]).name("buoys_slot_unique");
+        })
+        .await?;
+    tx.schema()
         .create("chests", |table| {
             table.id();
             table.string("name");
@@ -99,6 +114,36 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.big_integer("tons");
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("lockets", |table| {
+            table.id();
+            table.string("name");
+            table.string("state");
+            table.string("was").nullable();
+            table.text("notes");
+            table.text("extra").nullable();
+            table.timestamp("opened_at");
+            table.timestamp("closed_at").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("loglines", |table| {
+            table.id();
+            table.string("code");
+            table.text("changes").nullable();
+            table.unique(["code"]).name("loglines_code_unique");
+        })
+        .await?;
+    tx.schema()
+        .create("markers", |table| {
+            table.id();
+            table.string("name");
+            table.string("note").nullable();
+            table.unique(["name"]).name("markers_name_unique");
         })
         .await?;
     tx.schema()
@@ -146,9 +191,25 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("skeins", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("bobbin");
+            table.big_integer("held").default(0);
+        })
+        .await?;
+    tx.schema()
         .create("skills", |table| {
             table.id();
             table.string("name");
+        })
+        .await?;
+    tx.schema()
+        .create("slips", |table| {
+            table.id();
+            table.string("name");
+            table.string("note").nullable();
+            table.unique(["name"]).name("slips_name_unique");
         })
         .await?;
     tx.schema()

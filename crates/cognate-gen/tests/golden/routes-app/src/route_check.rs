@@ -88,6 +88,26 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
         );
         return answer(&nonce(&request), &expected, &matched);
     }
+    // No application middleware may write for a handler that cannot run.
+    if matches!(own(&request), Some(
+        "GET|HEAD //{account}.params.test/params/host/{id}"
+        | "GET|HEAD api/counts/odd"
+        | "GET|HEAD api/pages/counted"
+        | "GET|HEAD ledger-givers"
+        | "GET|HEAD params/swap/{a}/{b}"
+        | "GET|HEAD route-methods/anchors/{anchor}"
+        | "GET|HEAD route-methods/anchors/{word}"
+        | "PATCH api/barges/{barge}/rig/{rig}"
+        | "POST api/books/bound"
+        | "POST api/books/branch"
+        | "POST api/books/page"
+        | "POST api/books/plain"
+        | "POST api/hampers/recheck"
+        | "POST api/skeins/hush"
+        | "POST api/slips"
+    )) {
+        return Err(crate::php::not_translated("handler not translated (see cognate/report.json)"));
+    }
     let mut response = next.run(request).await;
     response.extensions_mut().insert(Checked);
     Ok(response)
@@ -910,6 +930,12 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["PATCH"], "/api/books/plain", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_books_plain)),
     (&["PATCH"], "/api/books/{book}", None, Owner::Route("PATCH api/books/{book}")),
     (&["PATCH"], "/api/books/{book}/refile", None, Owner::Route("PATCH api/books/{book}/refile")),
+    (&["POST"], "/api/buoys", None, Owner::Route("POST api/buoys")),
+    (&["POST"], "/api/buoys/caught", None, Owner::Route("POST api/buoys/caught")),
+    (&["GET", "HEAD"], "/api/buoys/chart", None, Owner::Route("GET|HEAD api/buoys/chart")),
+    (&["POST"], "/api/buoys/inside", None, Owner::Route("POST api/buoys/inside")),
+    (&["POST"], "/api/buoys/moor", None, Owner::Route("POST api/buoys/moor")),
+    (&["POST"], "/api/buoys/sound", None, Owner::Route("POST api/buoys/sound")),
     (&["POST"], "/api/chests", None, Owner::Route("POST api/chests")),
     (&["PUT"], "/api/chests/{chest}", None, Owner::Route("PUT api/chests/{chest}")),
     (&["PUT"], "/api/chests/{chest}/move", None, Owner::Route("PUT api/chests/{chest}/move")),
@@ -941,6 +967,46 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/api/keys/same/{text}", None, Owner::Route("GET|HEAD api/keys/same/{text}")),
     (&["GET", "HEAD"], "/api/keys/shelf/{text}", None, Owner::Route("GET|HEAD api/keys/shelf/{text}")),
     (&["GET", "HEAD"], "/api/keys/sure/{text}", None, Owner::Route("GET|HEAD api/keys/sure/{text}")),
+    (&["GET", "HEAD"], "/api/lockets/all", None, Owner::Route("GET|HEAD api/lockets/all")),
+    (&["GET", "HEAD"], "/api/lockets/answer-column", None, Owner::Route("GET|HEAD api/lockets/answer-column")),
+    (&["GET", "HEAD"], "/api/lockets/answer-false", None, Owner::Route("GET|HEAD api/lockets/answer-false")),
+    (&["GET", "HEAD"], "/api/lockets/answer-held", None, Owner::Route("GET|HEAD api/lockets/answer-held")),
+    (&["GET", "HEAD"], "/api/lockets/answer-list", None, Owner::Route("GET|HEAD api/lockets/answer-list")),
+    (&["GET", "HEAD"], "/api/lockets/answer-missing", None, Owner::Route("GET|HEAD api/lockets/answer-missing")),
+    (&["GET", "HEAD"], "/api/lockets/answer-none", None, Owner::Route("GET|HEAD api/lockets/answer-none")),
+    (&["GET", "HEAD"], "/api/lockets/answer-notes", None, Owner::Route("GET|HEAD api/lockets/answer-notes")),
+    (&["GET", "HEAD"], "/api/lockets/answer-null", None, Owner::Route("GET|HEAD api/lockets/answer-null")),
+    (&["GET", "HEAD"], "/api/lockets/answer-number", None, Owner::Route("GET|HEAD api/lockets/answer-number")),
+    (&["GET", "HEAD"], "/api/lockets/answer-true", None, Owner::Route("GET|HEAD api/lockets/answer-true")),
+    (&["GET", "HEAD"], "/api/lockets/bare", None, Owner::Route("GET|HEAD api/lockets/bare")),
+    (&["GET", "HEAD"], "/api/lockets/column", None, Owner::Route("GET|HEAD api/lockets/column")),
+    (&["GET", "HEAD"], "/api/lockets/emptied", None, Owner::Route("GET|HEAD api/lockets/emptied")),
+    (&["GET", "HEAD"], "/api/lockets/filled", None, Owner::Route("GET|HEAD api/lockets/filled")),
+    (&["GET", "HEAD"], "/api/lockets/found", None, Owner::Route("GET|HEAD api/lockets/found")),
+    (&["GET", "HEAD"], "/api/lockets/gone", None, Owner::Route("GET|HEAD api/lockets/gone")),
+    (&["GET", "HEAD"], "/api/lockets/held", None, Owner::Route("GET|HEAD api/lockets/held")),
+    (&["GET", "HEAD"], "/api/lockets/listed", None, Owner::Route("GET|HEAD api/lockets/listed")),
+    (&["GET", "HEAD"], "/api/lockets/missing", None, Owner::Route("GET|HEAD api/lockets/missing")),
+    (&["GET", "HEAD"], "/api/lockets/name", None, Owner::Route("GET|HEAD api/lockets/name")),
+    (&["GET", "HEAD"], "/api/lockets/names", None, Owner::Route("GET|HEAD api/lockets/names")),
+    (&["GET", "HEAD"], "/api/lockets/none", None, Owner::Route("GET|HEAD api/lockets/none")),
+    (&["GET", "HEAD"], "/api/lockets/nothing", None, Owner::Route("GET|HEAD api/lockets/nothing")),
+    (&["GET", "HEAD"], "/api/lockets/one", None, Owner::Route("GET|HEAD api/lockets/one")),
+    (&["GET", "HEAD"], "/api/lockets/pluck-closed", None, Owner::Route("GET|HEAD api/lockets/pluck-closed")),
+    (&["GET", "HEAD"], "/api/lockets/pluck-created", None, Owner::Route("GET|HEAD api/lockets/pluck-created")),
+    (&["GET", "HEAD"], "/api/lockets/pluck-extra", None, Owner::Route("GET|HEAD api/lockets/pluck-extra")),
+    (&["GET", "HEAD"], "/api/lockets/pluck-name", None, Owner::Route("GET|HEAD api/lockets/pluck-name")),
+    (&["GET", "HEAD"], "/api/lockets/pluck-notes", None, Owner::Route("GET|HEAD api/lockets/pluck-notes")),
+    (&["GET", "HEAD"], "/api/lockets/pluck-opened", None, Owner::Route("GET|HEAD api/lockets/pluck-opened")),
+    (&["GET", "HEAD"], "/api/lockets/pluck-state", None, Owner::Route("GET|HEAD api/lockets/pluck-state")),
+    (&["GET", "HEAD"], "/api/lockets/pluck-was", None, Owner::Route("GET|HEAD api/lockets/pluck-was")),
+    (&["GET", "HEAD"], "/api/lockets/returned-column", None, Owner::Route("GET|HEAD api/lockets/returned-column")),
+    (&["GET", "HEAD"], "/api/lockets/returned-false", None, Owner::Route("GET|HEAD api/lockets/returned-false")),
+    (&["GET", "HEAD"], "/api/lockets/returned-notes", None, Owner::Route("GET|HEAD api/lockets/returned-notes")),
+    (&["GET", "HEAD"], "/api/lockets/returned-text", None, Owner::Route("GET|HEAD api/lockets/returned-text")),
+    (&["GET", "HEAD"], "/api/lockets/some", None, Owner::Route("GET|HEAD api/lockets/some")),
+    (&["GET", "HEAD"], "/api/lockets/wrapped", None, Owner::Route("GET|HEAD api/lockets/wrapped")),
+    (&["POST"], "/api/markers", None, Owner::Route("POST api/markers")),
     (&["GET", "HEAD"], "/api/pages/books", None, Owner::Route("GET|HEAD api/pages/books")),
     (&["GET", "HEAD"], "/api/pages/busy", None, Owner::Route("GET|HEAD api/pages/busy")),
     (&["GET", "HEAD"], "/api/pages/counted", None, Owner::Route("GET|HEAD api/pages/counted")),
@@ -979,6 +1045,22 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/api/shelves/{shelf}/inside", None, Owner::Route("GET|HEAD api/shelves/{shelf}/inside")),
     (&["GET", "HEAD"], "/api/shelves/{shelf}/loaded", None, Owner::Route("GET|HEAD api/shelves/{shelf}/loaded")),
     (&["GET", "HEAD"], "/api/shelves/{shelf}/more", None, Owner::Route("GET|HEAD api/shelves/{shelf}/more")),
+    (&["POST"], "/api/skeins", None, Owner::Route("POST api/skeins")),
+    (&["POST"], "/api/skeins/hush", None, Owner::Route("POST api/skeins/hush")),
+    (&["GET", "HEAD"], "/api/skeins/knot/{zone}", None, Owner::Route("GET|HEAD api/skeins/knot/{zone}")),
+    (&["POST"], "/api/skeins/load/{id}", None, Owner::Route("POST api/skeins/load/{id}")),
+    (&["POST"], "/api/skeins/reach", None, Owner::Route("POST api/skeins/reach")),
+    (&["GET", "HEAD"], "/api/skeins/sift", None, Owner::Route("GET|HEAD api/skeins/sift")),
+    (&["POST"], "/api/skeins/sift", None, Owner::Route("POST api/skeins/sift")),
+    (&["POST"], "/api/skeins/sort", None, Owner::Route("POST api/skeins/sort")),
+    (&["GET", "HEAD"], "/api/skeins/spell", None, Owner::Route("GET|HEAD api/skeins/spell")),
+    (&["POST"], "/api/skeins/spell", None, Owner::Route("POST api/skeins/spell")),
+    (&["POST"], "/api/skeins/spread", None, Owner::Route("POST api/skeins/spread")),
+    (&["POST"], "/api/skeins/tally", None, Owner::Route("POST api/skeins/tally")),
+    (&["POST"], "/api/skeins/tie", None, Owner::Route("POST api/skeins/tie")),
+    (&["POST"], "/api/skeins/walk", None, Owner::Route("POST api/skeins/walk")),
+    (&["POST"], "/api/skeins/weave/{pattern}/{zone}", None, Owner::Route("POST api/skeins/weave/{pattern}/{zone}")),
+    (&["POST"], "/api/slips", None, Owner::Route("POST api/slips")),
     (&["GET", "HEAD"], "/params/swap/{a}/{b}", None, Owner::Route("GET|HEAD params/swap/{a}/{b}")),
     (&["GET", "HEAD"], "/route-methods/anchors/{anchor}", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_route_methods_anchors_anchor)),
     (&["GET", "HEAD"], "/route-methods/badges/{badge?}", None, Owner::Route("GET|HEAD route-methods/badges/{badge?}")),

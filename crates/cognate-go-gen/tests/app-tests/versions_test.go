@@ -159,6 +159,8 @@ func callFixture(op string, args []Value) Value {
 		// Not in the runtime: what the cost it reads gives.
 		_, cost, ok := php.PasswordInfo(a.(string))
 		return !ok || cost != args[1].(int64)
+	case "sprintf":
+		return Sprintf(a.(string), args[1:]...)
 	case "hexdec":
 		return Hexdec(a.(string))
 	case "mod":
@@ -202,8 +204,8 @@ func TestVersionAnswers(t *testing.T) {
 	four := []int{83, 84, 85, 86}
 	rows, stopped := 0, 0
 	for _, c := range fixture.Cases {
-		// The Go target translates neither.
-		if c.Op == "sprintf" || c.Op == "array_rand" {
+		// The Go target doesn't translate it.
+		if c.Op == "array_rand" {
 			continue
 		}
 		rows++
@@ -269,4 +271,4 @@ func TestVersionRulesAnswerAsPHP(t *testing.T) {
 }
 
 // The cases this target runs, and those the versions answer differently.
-const versionsRun = "versions: 332 83\n"
+const versionsRun = "versions: 1063 205\n"

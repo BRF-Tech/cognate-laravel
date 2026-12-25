@@ -541,6 +541,37 @@ fn generated_files_name_only_their_own_target() {
     output_terms::check("laravel-rust");
 }
 
+/// TenantFromAccessKey writes last_used_at before calling the action. An unsupported
+/// controller must stop even before that lookup. A runtime gap instead names the writer.
+#[test]
+fn a_stub_precedes_the_middleware_write() {
+    let out = outputs("tenant-app");
+    let check = &out["src/route_check.rs"];
+    let first = check.split_once("pub async fn route_check(").unwrap().1;
+    let (guard, _) = first
+        .split_once("let mut response = next.run(request)")
+        .unwrap();
+    assert!(guard.contains("\"GET|HEAD api/v1/access-keys\""));
+    assert!(guard.contains("return Err(crate::php::not_translated"));
+    assert!(!guard.contains("\"GET|HEAD api/v1/notes\""));
+    let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+    let reason = |id: &str| {
+        report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap()["details"]["stops_after_write"]
+            .clone()
+    };
+    assert!(reason("route:GET|HEAD api/v1/access-keys").is_null());
+    assert!(
+        reason("route:POST api/v1/coffers/pass")
+            .to_string()
+            .contains("TenantFromAccessKey")
+    );
+}
+
 #[test]
 fn output_matches_the_golden_files() {
     for fixture in FIXTURES {
@@ -736,8 +767,8 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
             // The inputs a fixture lets anyone submit: the rafts and skiffs routes', for the
             // route-methods table's rows, the barges routes', for validate-order.json's, the
             // chests routes', for row-routes.json's, the shelves routes', for api-resources.json's,
-            // the hampers routes', for typed-reads.json's, and the satchels routes', for
-            // written-models.json's.
+            // the hampers routes', for typed-reads.json's, the satchels routes', for
+            // written-models.json's, and the skeins routes', for skein-values.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
                 [
@@ -748,6 +779,13 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "BargeSealInput",
                     "BargeWeighInput",
                     "BookIntakeChangeInput",
+                    "BuoyCaughtInput",
+                    "BuoyInsideInput",
+                    "BuoyMarkInput",
+                    "BuoyMoorInput",
+                    "BuoySlipInput",
+                    "BuoySoundInput",
+                    "BuoyStoreInput",
                     "ChestMoveInput",
                     "ChestStoreInput",
                     "ChestUpdateInput",
@@ -773,6 +811,10 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "SatchelWearInput",
                     "ShelfRenameInput",
                     "ShelfStoreInput",
+                    "SkeinSiftInput",
+                    "SkeinStoreInput",
+                    "SkeinTallyInput",
+                    "SkeinTieInput",
                     "SkiffAttachInput",
                     "SkiffStoreInput"
                 ],
@@ -889,6 +931,13 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "BargeSealInput",
             "BargeWeighInput",
             "BookIntakeChangeInput",
+            "BuoyCaughtInput",
+            "BuoyInsideInput",
+            "BuoyMarkInput",
+            "BuoyMoorInput",
+            "BuoySlipInput",
+            "BuoySoundInput",
+            "BuoyStoreInput",
             "ChestMoveInput",
             "ChestStoreInput",
             "ChestUpdateInput",
@@ -913,6 +962,10 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "SatchelWearInput",
             "ShelfRenameInput",
             "ShelfStoreInput",
+            "SkeinSiftInput",
+            "SkeinStoreInput",
+            "SkeinTallyInput",
+            "SkeinTieInput",
             "SkiffAttachInput",
             "SkiffStoreInput"
         ]
@@ -948,6 +1001,13 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:BargeSealInput",
             "input:BargeWeighInput",
             "input:BookIntakeChangeInput",
+            "input:BuoyCaughtInput",
+            "input:BuoyInsideInput",
+            "input:BuoyMarkInput",
+            "input:BuoyMoorInput",
+            "input:BuoySlipInput",
+            "input:BuoySoundInput",
+            "input:BuoyStoreInput",
             "input:ChestMoveInput",
             "input:ChestStoreInput",
             "input:ChestUpdateInput",
@@ -972,6 +1032,10 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:SatchelWearInput",
             "input:ShelfRenameInput",
             "input:ShelfStoreInput",
+            "input:SkeinSiftInput",
+            "input:SkeinStoreInput",
+            "input:SkeinTallyInput",
+            "input:SkeinTieInput",
             "input:SkiffAttachInput",
             "input:SkiffStoreInput"
         ],
@@ -984,7 +1048,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 33, "{warned:?}");
+    assert_eq!(warned.len(), 44, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
@@ -1273,7 +1337,7 @@ fn the_sync_fixture_is_translated_in_full() {
         "__connection: Default::default()",
         "if cognate_exists_roof {",
         "crate::php::json_identical(&roof.settings, &cognate_was_roof_settings)",
-        "Some(cognate_of) => crate::app_code::bed_tallest_seedling(",
+        "Some(cognate_of) => Box::pin(crate::app_code::bed_tallest_seedling(",
         "i64::try_from(Bed::query().count().await?).unwrap_or(i64::MAX)",
     ] {
         assert!(sync.contains(part), "{part}\n{sync}");
@@ -1503,8 +1567,8 @@ fn an_updated_observer_reads_what_each_update_changed() {
         "let cognate_changes = ",
         "if cognate_d0 || cognate_d1",
         // `creating` on the new model, before the insert (v0.12, `body_hooks.rs`).
-        "None => { let cognate_draft = Warden { ",
-        "crate::app_code::warden_observer_creating(cognate_draft.clone()).await?",
+        "None => crate::php::create_or_first(async || -> laravel::Result<Warden> { let cognate_draft = Warden { ",
+        "Box::pin(crate::app_code::warden_observer_creating(cognate_draft.clone())).await?",
     ] {
         assert!(open.contains(part), "{part}\n{open}");
     }
@@ -1947,12 +2011,12 @@ fn a_middleware_reads_the_tenant_the_handler_started() {
     let mw = &out["src/http/middleware/stamp_note_titles.rs"];
     assert!(
         mw.contains(
-            "let (mut response, cognate_kept) = crate::bridge::keep_tenant(next.run(request)).await;"
+            "let (mut response, cognate_kept) = crate::bridge::keep_tenant(Box::pin(next.run(request))).await;"
         ),
         "{mw}"
     );
     assert!(
-        mw.contains("crate::bridge::resume_tenant(cognate_kept, async move {"),
+        mw.contains("crate::bridge::resume_tenant(cognate_kept, Box::pin(async move {"),
         "{mw}"
     );
     assert!(mw.contains("crate::php::coll_collapse("), "{mw}");
@@ -3095,6 +3159,33 @@ fn session_writes_go_through_the_bridge_with_the_keys_the_code_proves() {
     );
     assert!(review.found.iter().any(|f| f.contains("session([...])")));
     assert!(report.needs_decision.iter().any(|d| d.unit == review.unit));
+}
+
+#[test]
+fn a_nullable_arrow_in_a_tenant_can_return_a_missing_model() {
+    let mut opts = options("run-app");
+    let copy = tempfile::tempdir().unwrap();
+    copy_tree(&opts.app_dir, copy.path());
+    opts.app_dir = copy.path().to_owned();
+    let path = opts
+        .app_dir
+        .join("app/Http/Controllers/BoardController.php");
+    let source = std::fs::read_to_string(&path).unwrap();
+    for hint in ["?Board", "Board|null", "null|Board"] {
+        let insert = format!(
+            "$first = $ws->run(fn (): {hint} => Board::query()->first());\n        abort_if($first === null, 404);\n        "
+        );
+        let at = source.find("$boards =").unwrap();
+        let mut edited = source.clone();
+        edited.insert_str(at, &insert);
+        std::fs::write(&path, edited).unwrap();
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let handler = file_of(&generated, "src/http/handlers/board_controller.rs").unwrap();
+        let first = handler.split("let boards =").next().unwrap();
+        assert!(first.contains("run_in::<Option<Board>, _>"), "{handler}");
+        assert!(first.contains("let Some(first)"), "{handler}");
+        assert!(!first.contains("must_some("), "{handler}");
+    }
 }
 
 #[test]
@@ -6634,7 +6725,8 @@ fn the_php_input_module_is_the_template() {
         );
         let app = &out["src/app.rs"];
         assert!(
-            app.contains("middleware.prepend(crate::http::php_input::merge_input);"),
+            app.contains("middleware.prepend(crate::http::php_input::merge_input);\n")
+                && app.contains("middleware.prepend(crate::http::php_input::clear_names);\n"),
             "{fixture}"
         );
         assert!(
@@ -10618,6 +10710,16 @@ fn round_follows_the_apps_declared_php_range() {
     assert_eq!(guards("Odds\\Ladder"), [number("Odds/Ladder", 74)]);
 }
 
+/// `src/route_check.rs` without the list of the handlers it refuses before any middleware runs.
+fn without_early_refusals(src: &str) -> String {
+    let from = "    // No application middleware may write for a handler that cannot run.\n";
+    let Some((head, rest)) = src.split_once(from) else {
+        return src.to_owned();
+    };
+    let (_, tail) = rest.split_once("\n    }\n").unwrap();
+    format!("{head}{tail}")
+}
+
 /// Behaviour PHP changed between minor versions keys on the app's declared PHP range (the root
 /// composer.json's `require.php`), never on the PHP the facts were taken with: a PostgreSQL
 /// `double precision` or `real` column without a cast, which PHP's PDO fetches as text on 8.3 and
@@ -10726,7 +10828,14 @@ fn php_version_keyed_sites_follow_the_apps_declared_php_range() {
             {
                 continue;
             }
-            if out.get(path) != base.get(path) {
+            // The handlers refused before middleware are those the range leaves a 501, checked above.
+            let same = if path == "src/route_check.rs" {
+                out.get(path).map(|s| without_early_refusals(s))
+                    == base.get(path).map(|s| without_early_refusals(s))
+            } else {
+                out.get(path) == base.get(path)
+            };
+            if !same {
                 bad.push(format!(
                     "`{range}`: {path} differs from the fixture as committed"
                 ));
@@ -12134,6 +12243,16 @@ fn a_middleware_the_route_does_not_name_is_applied_or_refused() {
     check_middleware(route_middleware::CASES, route_middleware::skipped_is_named);
 }
 
+#[test]
+fn authenticate_session_stops_web_routes_in_both_session_modes() {
+    route_middleware::authenticate_session(
+        options,
+        |opts| cognate_gen::generate(opts).unwrap(),
+        "src/routes/web.rs",
+        ".middleware(middleware::",
+    );
+}
+
 /// What PHP runs before the `web` group's own middleware starts the generated `web` group.
 #[test]
 fn a_middleware_before_the_web_group_starts_it() {
@@ -12218,6 +12337,16 @@ fn a_handler_that_defers_is_not_translated() {
     });
 }
 
+#[test]
+fn installed_package_versions_guard_model_queries() {
+    let opts = options("tenant-app");
+    package_middleware::check_versions(&opts.app_dir, &opts.php_facts, &|app, facts| {
+        let mut opts = options("tenant-app");
+        (opts.app_dir, opts.php_facts) = (app, facts);
+        cognate_gen::generate(&opts).unwrap()
+    });
+}
+
 /// A job PHP would run after the answer, or send to the first connection that takes it, isn't
 /// sent another way: its handler is a stub.
 #[test]
@@ -12228,6 +12357,44 @@ fn a_job_on_a_deferred_queue_is_not_translated() {
         opts.app_dir = app;
         cognate_gen::generate(&opts).unwrap()
     });
+}
+
+/// The app's `database` queue has tables of its own, beside PHP's, and a handler that may send a
+/// job asks for them before its first statement.
+#[test]
+fn a_database_queue_has_its_own_tables() {
+    let got = cognate_gen::generate(&options("tx-app")).unwrap();
+    let file = |path: &str| {
+        let file = got.files.iter().find(|f| f.path == path);
+        file.unwrap_or_else(|| panic!("no {path}")).contents.clone()
+    };
+    assert!(file("src/app.rs").contains(
+        "crate::queue_tables::configure(config, env.get::<String>(\"COGNATE_QUEUE_PREFIX\"));"
+    ));
+    assert!(
+        file("database/migrations/0001_01_01_000001_cognate_queue_tables.rs")
+            .contains("crate::queue_tables::create(tx).await")
+    );
+    let handlers = file("src/http/handlers/order_controller.rs");
+    let bill = &handlers[handlers.find("pub async fn bill(").unwrap()..];
+    let first = bill.lines().nth(1).unwrap();
+    assert!(
+        first.contains("crate::queueing::ready(&[")
+            && first.contains("OrderController.php:43")
+            && first.contains("inside: false"),
+        "{first}"
+    );
+    // Through a function, inside its transaction.
+    let store = &handlers[handlers.find("pub async fn store(").unwrap()..];
+    let first = store.lines().nth(1).unwrap();
+    assert!(
+        first.contains("Checkout.php:18\", connection: None, after_commit: None, inside: true"),
+        "{first}"
+    );
+
+    // An app that has no job has none of it.
+    let got = cognate_gen::generate(&options("routes-app")).unwrap();
+    assert!(!got.files.iter().any(|f| f.path.contains("queue")));
 }
 
 /// The environment chooses the connection when `config/queue.php` reads it from there: the
@@ -12601,4 +12768,31 @@ fn who_is_logged_in_is_a_501_where_a_token_says_it() {
         "",
     );
     assert!(!gaps.is_empty() && refused, "{gaps:?}\n{body}");
+}
+
+#[test]
+fn a_service_reached_without_middleware_still_has_its_hash_helper() {
+    // PermitDesk::admit hashes a stamp in app_code, without a middleware
+    // computing a hash of its own. Keep the service and its route intact.
+    let mut opts = options("flow-app");
+    let dir = tempfile::tempdir().unwrap();
+    let mut facts: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&opts.php_facts).unwrap()).unwrap();
+    for route in facts["laravel"]["routes"].as_array_mut().unwrap() {
+        route["middleware"] = serde_json::json!([]);
+    }
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    let generated = cognate_gen::generate(&opts).unwrap();
+    let files: BTreeMap<_, _> = generated
+        .files
+        .iter()
+        .map(|f| (f.path.as_str(), f.contents.as_str()))
+        .collect();
+    assert!(
+        files
+            .get("src/app_code.rs")
+            .is_some_and(|code| code.contains("middleware::sha256_hex("))
+    );
+    assert!(files["src/http/middleware/mod.rs"].contains("pub fn sha256_hex("));
 }

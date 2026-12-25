@@ -1199,6 +1199,8 @@ pub enum QEnd {
     /// `update([...])` on a query: `(field, value)` written to every row it matches, `updated_at`
     /// included, how many (v0.11).
     Update(Vec<(String, E)>),
+    /// Complete literal rows. Both drivers return the affected row count.
+    MySqlUpsert(Box<crate::mysql::Upsert>),
     /// `pluck('col')` a loop goes over: the column's values in its own type (v0.11).
     PluckList(String),
     /// The page's rows (`PageState`): `offset(..)->limit(..)->get()`. With `true`, a
@@ -2538,7 +2540,9 @@ impl T<'_, '_> {
 
     /// An expression this module translates, or `None` to leave it to the handler rules.
     pub(super) fn app_expr(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
-        self.app()?;
+        if let Some(q) = crate::mysql::upsert(e, self.app()?) {
+            return Some(Some((E::App(Box::new(AppE::Query(Box::new(q)))), Ty::Int)));
+        }
         if let Some(out) = self.record_expr(line, e) {
             return Some(out);
         }
@@ -3227,6 +3231,9 @@ impl T<'_, '_> {
             return None;
         };
         let (v, ty) = self.expr(line, x)?;
+        if let Some(text) = self.sent_as_text(&v) {
+            return Some(Some((text, Ty::Str)));
+        }
         match ty {
             Ty::Json => Some(Some((
                 E::App(Box::new(AppE::Php {
@@ -5691,6 +5698,16 @@ impl T<'_, '_> {
             );
             return None;
         };
+        if app.driver == Some(ir::Driver::MySql)
+            && let Some(reason) = crate::mysql::nested_query(&m)
+        {
+            self.app_gap(
+                m.line,
+                "unverified MySQL application method",
+                format!("`{key}`: {reason}"),
+            );
+            return None;
+        }
         let rust = {
             let mut names_ = app.names.borrow_mut();
             let mut base = format!(
@@ -7051,6 +7068,7 @@ impl T<'_, '_> {
         let driver = match u.driver {
             ir::Driver::Sqlite => "sqlite",
             ir::Driver::Postgres => "pgsql",
+            ir::Driver::MySql => "mysql",
         };
         Some(E::App(Box::new(AppE::Php {
             op: if opt {
@@ -7068,7 +7086,7 @@ impl T<'_, '_> {
             construct: "text written to a date column in a form only strtotime() reads".to_owned(),
             location: Some(format!("{}:{line}", self.ctx.file)),
             evidence: format!(
-                "`{column}`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads `Y-m-d`, `Y-m-d H:i(:s(.u))` with `T` or a space and an optional `Z`/offset, as PHP stores them (the text's own wall time), and answers 501 for other text"
+                "`{column}`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads common numeric dates, English months, 12-hour times and ISO timestamps. Eight-digit numeric strings are Unix seconds on write. Other forms can answer 501"
             ),
             bridge: None,
         };
@@ -9612,7 +9630,17 @@ impl T<'_, '_> {
                     args: vec![x, E::Int(bits), E::Str(op.to_owned())],
                 })));
             }
+            // PDO binds integers and booleans numerically. Comparing a MySQL text
+            // column to a number can match entirely different rows than its string
+            // spelling. Check the original value before any text conversion.
             let (x, from_opt) = match xt {
+                Ty::Json if want == Ty::Str && t.app()?.driver == Some(ir::Driver::MySql) => (
+                    E::App(Box::new(AppE::Php {
+                        op: "sent_opt_text",
+                        args: vec![x, E::Bool(true)],
+                    })),
+                    true,
+                ),
                 a if *a == want => (x, false),
                 Ty::Opt(inner) if **inner == want => (x, true),
                 // Text on SQLite's one-byte integer column: the integer it spells.
@@ -9683,6 +9711,12 @@ impl T<'_, '_> {
         };
         let filter_value = |t: &mut Self, f: &ir::Field, v: &Expr, op: &str| -> Option<E> {
             let (x, xt) = t.expr(line, v)?;
+            if f.ty == FieldType::Text
+                && t.app()?.driver == Some(ir::Driver::MySql)
+                && let Some(raw) = x.input_raw(true)
+            {
+                return to_column(t, f, raw, &Ty::Json, op);
+            }
             to_column(t, f, x.for_column(), &xt, op)
         };
         let guard = |q: &mut AppQuery, f: &ir::Field, v: E| -> E {

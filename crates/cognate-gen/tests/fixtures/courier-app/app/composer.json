@@ -1,0 +1,9 @@
+{
+    "name": "cognate/courier-fixture",
+    "description": "A tiny Laravel app's sources for the generator's queued job tests: jobs sent between two writes, in a transaction and after its commit, a model as a job field, a job that fails, and a signed HTTP call. The recorders of its answers run it in a Laravel app.",
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    }
+}

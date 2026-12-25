@@ -33,7 +33,7 @@ pub(crate) async fn run(
     cognate_arg_detailed: bool,
     out: &mut crate::console_php::Out<'_>,
 ) -> laravel::Result<u8> {
-    let open = crate::app_code::order_stats_count_open().await?;
+    let open = Box::pin(crate::app_code::order_stats_count_open()).await?;
     let limit = crate::console_php::text_to_int(&cognate_arg_limit.clone());
     out.line(Some("info"), &{
     crate::php_rt::set_config(crate::php::php_config());

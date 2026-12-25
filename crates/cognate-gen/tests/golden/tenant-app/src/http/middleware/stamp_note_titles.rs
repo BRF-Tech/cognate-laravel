@@ -12,14 +12,14 @@ use crate::models::*;
 #[middleware]
 pub async fn stamp_note_titles(mut request: Request, next: Next) -> laravel::Result<Response> {
     crate::http::middleware::mark_passed(&mut request, "App\\Http\\Middleware\\StampNoteTitles");
-    let (mut response, cognate_kept) = crate::bridge::keep_tenant(next.run(request)).await;
-    crate::bridge::resume_tenant(cognate_kept, async move {
+    let (mut response, cognate_kept) = crate::bridge::keep_tenant(Box::pin(next.run(request))).await;
+    crate::bridge::resume_tenant(cognate_kept, Box::pin(async move {
         let mut titles = serde_json::json!([]);
         if crate::php::tenancy_initialized() {
             titles = crate::php::coll_values(&serde_json::json!(crate::php::json_leaf(&(crate::php::coll_unique(&serde_json::json!(crate::php::json_leaf(&({ let mut cognate_out = Vec::new(); for (cognate_k, cognate_item) in crate::php::foreach_entries(&serde_json::json!(crate::php::json_leaf(&(crate::php::coll_collapse({ let mut cognate_out = Vec::new(); for (_, n) in (&Note::query().order_by(Note::id).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push(serde_json::json!([(crate::php::json_leaf(&(n.title.clone()))?), (crate::php::json_leaf(&(n.title.clone()))?)])); } cognate_out })?))?))? { let t = crate::php::strict_text(cognate_item)?; cognate_out.push((cognate_k, serde_json::json!(crate::php::json_leaf(&(if t.clone().contains(&" ".to_owned()) { t.clone() } else { format!("note:{}", t.clone()) }))?))); } crate::php::keyed_array(cognate_out) }))?))?))?))?;
         }
         crate::http::middleware::set_header(&mut response, "x-note-titles", &crate::php::trim(&format!("notes {}", crate::php::implode(",".to_owned(), titles.clone())?))?, true)?;
         Ok(response)
-    })
+    }))
     .await
 }

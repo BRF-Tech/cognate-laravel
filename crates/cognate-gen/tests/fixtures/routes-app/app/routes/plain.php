@@ -257,3 +257,77 @@ Route::middleware('web')->controller(\App\Http\Controllers\LanternController::cl
     Route::get('lanterns/{colour}', 'dark');
     Route::get('lanterns/{colour}/lit', 'lit');
 });
+
+// A null where a response's body goes, and a column's cast where pluck() and toArray() read it.
+Route::middleware('api')->controller(\App\Http\Controllers\LocketController::class)->group(function (): void {
+    Route::get('api/lockets/none', 'none');
+    Route::get('api/lockets/bare', 'bare');
+    Route::get('api/lockets/gone', 'gone');
+    Route::get('api/lockets/emptied', 'emptied');
+    Route::get('api/lockets/column', 'column');
+    Route::get('api/lockets/filled', 'filled');
+    Route::get('api/lockets/name', 'name');
+    Route::get('api/lockets/wrapped', 'wrapped');
+    Route::get('api/lockets/listed', 'listed');
+    Route::get('api/lockets/nothing', 'nothing');
+    Route::get('api/lockets/missing', 'missing');
+    Route::get('api/lockets/held', 'held');
+    Route::get('api/lockets/returned-column', 'returnedColumn');
+    Route::get('api/lockets/returned-notes', 'returnedNotes');
+    Route::get('api/lockets/returned-text', 'returnedText');
+    Route::get('api/lockets/returned-false', 'returnedFalse');
+    Route::get('api/lockets/answer-null', 'answerNull');
+    Route::get('api/lockets/answer-none', 'answerNone');
+    Route::get('api/lockets/answer-missing', 'answerMissing');
+    Route::get('api/lockets/answer-held', 'answerHeld');
+    Route::get('api/lockets/answer-column', 'answerColumn');
+    Route::get('api/lockets/answer-notes', 'answerNotes');
+    Route::get('api/lockets/answer-number', 'answerNumber');
+    Route::get('api/lockets/answer-true', 'answerTrue');
+    Route::get('api/lockets/answer-false', 'answerFalse');
+    Route::get('api/lockets/answer-list', 'answerList');
+    Route::get('api/lockets/pluck-notes', 'pluckNotes');
+    Route::get('api/lockets/pluck-extra', 'pluckExtra');
+    Route::get('api/lockets/pluck-state', 'pluckState');
+    Route::get('api/lockets/pluck-was', 'pluckWas');
+    Route::get('api/lockets/pluck-opened', 'pluckOpened');
+    Route::get('api/lockets/pluck-closed', 'pluckClosed');
+    Route::get('api/lockets/pluck-created', 'pluckCreated');
+    Route::get('api/lockets/pluck-name', 'pluckName');
+    Route::get('api/lockets/all', 'all');
+    Route::get('api/lockets/some', 'some');
+    Route::get('api/lockets/names', 'names');
+    Route::get('api/lockets/one', 'one');
+    Route::get('api/lockets/found', 'found');
+});
+
+// Find-or-creates of models with observers.
+Route::middleware('api')->controller(\App\Http\Controllers\BuoyController::class)->group(function (): void {
+    Route::post('api/buoys', 'store');
+    Route::post('api/buoys/inside', 'inside');
+    Route::post('api/buoys/caught', 'caught');
+    Route::post('api/buoys/moor', 'moor');
+    Route::post('api/buoys/sound', 'sound');
+    Route::post('api/markers', 'mark');
+    Route::post('api/slips', 'slip');
+    Route::get('api/buoys/chart', 'chart');
+});
+
+// Counted loops, keyed collections, value objects and exceptions used as values.
+Route::middleware('api')->controller(\App\Http\Controllers\SkeinController::class)->group(function (): void {
+    Route::post('api/skeins', 'store');
+    Route::post('api/skeins/walk', 'walk');
+    Route::post('api/skeins/reach', 'reach');
+    Route::post('api/skeins/tally', 'tally');
+    Route::post('api/skeins/sort', 'sort');
+    Route::post('api/skeins/tie', 'tie');
+    Route::post('api/skeins/weave/{pattern}/{zone}', 'weave');
+    Route::get('api/skeins/knot/{zone}', 'knot');
+    Route::get('api/skeins/sift', 'sift');
+    Route::post('api/skeins/sift', 'sift');
+    Route::post('api/skeins/spread', 'spread');
+    Route::post('api/skeins/load/{id}', 'load');
+    Route::get('api/skeins/spell', 'spell');
+    Route::post('api/skeins/spell', 'spell');
+    Route::post('api/skeins/hush', 'hush');
+});

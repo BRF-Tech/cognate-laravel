@@ -148,9 +148,25 @@ func NoteControllerAttach(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/notes/{note}/preview`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - Laravel's HTTP client: Http
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func NoteControllerPreview(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	note_key := params[0]
+	_ = note_key
+	cognate_go1, err := php.IntKey(r, note_key, 64, "eq")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Note]().Where("id", "=", cognate_go1), note_key, "App\\Models\\Note")
+	if err != nil {
+		return web.Fail(err)
+	}
+	note := cognate_go2
+	_ = note
+	cognate_go3, err := php.NewHTTPRequest("POST", "https://preview.test/notes").Header("X-Note", php.Ptr(php.Str(note.ID)), false).Data(php.Object{{Key: "title", Value: note.Title}}).Send(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	response := cognate_go3
+	_ = response
+	return php.JSONResponse(php.Object{{Key: "status", Value: response.Status()}, {Key: "body", Value: response.Body()}}, 200)
 }

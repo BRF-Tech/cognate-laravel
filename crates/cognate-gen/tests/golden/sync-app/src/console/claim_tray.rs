@@ -29,22 +29,24 @@ pub(crate) async fn run(
 ) -> laravel::Result<u8> {
     let gardener = cognate_arg_gardener.clone();
     let label = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<Option<String>> {
-        let tray = Tray::query().filter(Tray::state.eq("idle".to_owned())).order_by(Tray::id).lock_for_update().skip_locked().first().await?;
-        let Some(mut tray) = tray.clone() else {
-            return Ok(crate::php::none());
-        };
-        {
-            let cognate_v0 = "busy".to_owned();
-            let cognate_v1 = Some(gardener.clone());
-            if cognate_v0 != tray.state || cognate_v1 != tray.holder {
-                let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-                laravel::model::update!(Tray::query().filter(Tray::id.eq(tray.id)) { state: cognate_v0.clone(), holder: cognate_v1.clone(), updated_at: cognate_now.clone() }).await?;
-                tray.state = cognate_v0;
-                tray.holder = cognate_v1;
-                tray.updated_at = cognate_now;
+        Box::pin(async {
+            let tray = Tray::query().filter(Tray::state.eq("idle".to_owned())).order_by(Tray::id).lock_for_update().skip_locked().first().await?;
+            let Some(mut tray) = tray.clone() else {
+                return Ok(crate::php::none());
+            };
+            {
+                let cognate_v0 = "busy".to_owned();
+                let cognate_v1 = Some(gardener.clone());
+                if cognate_v0 != tray.state || cognate_v1 != tray.holder {
+                    let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+                    laravel::model::update!(Tray::query().filter(Tray::id.eq(tray.id)) { state: cognate_v0.clone(), holder: cognate_v1.clone(), updated_at: cognate_now.clone() }).await?;
+                    tray.state = cognate_v0;
+                    tray.holder = cognate_v1;
+                    tray.updated_at = cognate_now;
+                }
             }
-        }
-        return Ok(Some(tray.label.clone()));
+            return Ok(Some(tray.label.clone()));
+        }).await
     })
     .await.map_err(crate::errors::Exception::committed)?;
     let Some(label) = label.clone() else {

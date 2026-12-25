@@ -11,6 +11,14 @@ use laravel::prelude::*;
 
 use crate::models::*;
 
+/// PHP: `App\Weaving\Weft`: a value object that holds models (its constructor promotes them).
+#[derive(Debug, Clone)]
+pub struct Weft {
+    pub draft: crate::services::weaving::Draft,
+    pub first: Option<Skein>,
+    pub by_code: Vec<(serde_json::Value, Skein)>,
+}
+
 /// PHP: `App\Http\Controllers\LanternController::render` (app/Http/Controllers/LanternController.php:20).
 pub async fn lantern_controller_render(mut colour: String, mut view: String) -> laravel::Result<Response> {
     return Ok({ /* view names: lanterns.dark, lanterns.lit; `$view` of the private method LanternController::render() (app/Http/Controllers/LanternController.php:20): every call passes a literal ('dark' at app/Http/Controllers/LanternController.php:12, 'lit' at app/Http/Controllers/LanternController.php:17); nothing else calls it, and it doesn't change `$view` */ let cognate_view: String = format!("lanterns.{}", view.clone()); match cognate_view.as_str() { "lanterns.dark" | "lanterns.lit" => laravel::view::view(cognate_view.clone(), serde_json::json!({ "colour": (crate::php::view_float(&(colour.clone()))?) })).into_response(), _ => return Err(crate::errors::Exception::app(&["InvalidArgumentException", "LogicException", "Exception", "Throwable"], match cognate_view.split_once("::") { Some((cognate_ns, _)) if !["dock"].contains(&cognate_ns) => format!("No hint path defined for [{cognate_ns}]."), _ => format!("View [{cognate_view}] not found.") }, Vec::new())), } });
@@ -23,12 +31,12 @@ pub async fn barge_aboard(mut cognate_this: Barge) -> laravel::Result<i64> {
 
 /// PHP: `App\Models\Barge::berth` (app/Models/Barge.php:103).
 pub async fn barge_berth(mut cognate_this: Barge) -> laravel::Result<String> {
-    return Ok(if crate::app_code::barge_is_bare(cognate_this.clone()).await? { "bare".to_owned() } else { "tall".to_owned() });
+    return Ok(if Box::pin(crate::app_code::barge_is_bare(cognate_this.clone())).await? { "bare".to_owned() } else { "tall".to_owned() });
 }
 
 /// PHP: `App\Models\Barge::berths` (app/Models/Barge.php:37).
 pub async fn barge_berths(mut cognate_this: Barge) -> laravel::Result<i64> {
-    return Ok(cognate_this.id * 3_i64);
+    return Ok(crate::php::int_mul(cognate_this.id, 3_i64)?);
 }
 
 /// PHP: `App\Models\Barge::bow` (app/Models/Barge.php:97).
@@ -101,4 +109,258 @@ pub async fn barge_share(mut cognate_this: Barge) -> laravel::Result<f64> {
 /// PHP: `App\Models\Barge::sides` (app/Models/Barge.php:62).
 pub async fn barge_sides(mut cognate_this: Barge) -> laravel::Result<serde_json::Value> {
     return Ok(serde_json::json!([("port".to_owned()), ("a/b <c>".to_owned()), (crate::php::json_leaf(&(cognate_this.name.clone()))?)]));
+}
+
+/// PHP: `App\Observers\BuoyObserver::created` (app/Observers/BuoyObserver.php:25).
+pub async fn buoy_observer_created(mut buoy: Buoy, mut cognate_attributes: serde_json::Value) -> laravel::Result<()> {
+    if buoy.name.clone() == "cursed".to_owned() {
+        return Err(crate::errors::Exception::app(&["LogicException", "Exception", "Throwable"], "Cursed".to_owned(), vec![]));
+    }
+    let _ = { let cognate_j0 = crate::php::opt_php_json(cognate_attributes.clone()); let mut cognate_row = laravel::model::create!(Logline { code: format!("created {}", buoy.name.clone()), changes: cognate_j0.clone(), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
+    return Ok(());
+}
+
+/// PHP: `App\Observers\BuoyObserver::creating` (app/Observers/BuoyObserver.php:12).
+pub async fn buoy_observer_creating(mut buoy: Buoy) -> laravel::Result<()> {
+    if buoy.name.clone() == "sunk".to_owned() {
+        return Err(crate::errors::Exception::app(&["LogicException", "Exception", "Throwable"], "Sunk".to_owned(), vec![]));
+    }
+    if buoy.name.clone() == "raced".to_owned() {
+        let _ = laravel::model::create!(Twin { name: buoy.name.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    }
+    let _ = laravel::model::create!(Logline { code: format!("creating {}", buoy.name.clone()), .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Observers\BuoyObserver::saved` (app/Observers/BuoyObserver.php:40).
+pub async fn buoy_observer_saved(mut buoy: Buoy) -> laravel::Result<()> {
+    let _ = laravel::model::create!(Logline { code: format!("saved {} {}", buoy.name.clone(), buoy.id), .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Observers\BuoyObserver::updated` (app/Observers/BuoyObserver.php:35).
+pub async fn buoy_observer_updated(mut buoy: Buoy) -> laravel::Result<()> {
+    let _ = laravel::model::create!(Logline { code: {
+        let cognate_i4 = crate::php_rt::Str::from(format!("updated {} ", buoy.name.clone()).as_str());
+        let cognate_i5 = buoy.depth.clone();
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(php_rt::concat(&[cognate_i4.clone(), php_rt::to_str(&match cognate_i5.clone() { Some(v) => php_rt::Value::from(v), None => php_rt::Value::Null })?]))
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        crate::errors::php_text(&cognate_value)?
+    }, .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Observers\MarkerObserver::created` (app/Observers/MarkerObserver.php:15).
+pub async fn marker_observer_created(mut marker: Marker) -> laravel::Result<()> {
+    let _ = laravel::model::create!(Logline { code: format!("created {}", marker.name.clone()), .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Observers\MarkerObserver::creating` (app/Observers/MarkerObserver.php:20).
+pub async fn marker_observer_creating(mut marker: Marker) -> laravel::Result<()> {
+    let _ = laravel::model::create!(Logline { code: format!("creating {}", marker.name.clone()), .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Observers\MarkerObserver::saved` (app/Observers/MarkerObserver.php:10).
+pub async fn marker_observer_saved(mut marker: Marker) -> laravel::Result<()> {
+    let _ = laravel::model::create!(Logline { code: format!("saved {}", marker.name.clone()), .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Observers\MarkerObserver::saving` (app/Observers/MarkerObserver.php:25).
+pub async fn marker_observer_saving(mut marker: Marker) -> laravel::Result<()> {
+    let _ = laravel::model::create!(Logline { code: format!("saving {}", marker.name.clone()), .. }).await?;
+    return Ok(());
+}
+
+/// PHP: `App\Weaving\WeavingDesk::fault` (app/Weaving/WeavingDesk.php:64).
+pub async fn weaving_desk_fault(mut e: crate::errors::Exception) -> laravel::Result<crate::errors::Exception> {
+    let reason = (e.clone()).message.clone();
+    return Ok(crate::errors::Exception::value(&["App\\Weaving\\WeavingFault", "RuntimeException", "Exception", "Throwable"], {
+        let reason = crate::php_rt::Str::from(reason.clone().as_str());
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok({ let __m = php_rt::Value::Str(reason.clone()); if php_rt::identical(&__m, &php_rt::Value::Str(php_rt::Str::from("frayed"))) { php_rt::Str::from("The thread is frayed.") } else if php_rt::identical(&__m, &php_rt::Value::Str(php_rt::Str::from("short"))) { php_rt::Str::from("The thread is too short.") } else { php_rt::Str::from("The loom stopped.") } })
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        crate::errors::php_text(&cognate_value)?
+    }, vec![("reason", serde_json::json!(crate::php::json_leaf(&(reason.clone()))?)), ("httpStatus", serde_json::json!(crate::php::json_leaf(&({
+        let reason = crate::php_rt::Str::from(reason.clone().as_str());
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok({ let __m = php_rt::Value::Str(reason.clone()); if php_rt::identical(&__m, &php_rt::Value::Str(php_rt::Str::from("short"))) { 409_i64 } else if php_rt::identical(&__m, &php_rt::Value::Str(php_rt::Str::from("frayed"))) { 422_i64 } else { 500_i64 } })
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        cognate_value
+    }))?))]));
+}
+
+/// PHP: `App\Weaving\WeavingDesk::freeCode` (app/Weaving/WeavingDesk.php:84).
+pub async fn weaving_desk_free_code(mut stem: String) -> laravel::Result<String> {
+    let mut try_ = 0_i64;
+    while try_ < 3_i64 {
+        let code = format!("{}-{}", stem.clone(), try_);
+        if !Skein::query().filter(Skein::code.eq(code.clone())).exists().await? {
+            return Ok(code.clone());
+        }
+        try_ = crate::php::int_add(try_, 1_i64)?;
+    }
+    return Ok(format!("{}-long", stem.clone()));
+}
+
+/// PHP: `App\Weaving\WeavingDesk::knot` (app/Weaving/WeavingDesk.php:32).
+pub async fn weaving_desk_knot(mut zone: String) -> laravel::Result<String> {
+    let pattern = {
+        let cognate_i0 = {
+        crate::php_rt::set_config(crate::php::php_config());
+        crate::services::weaving::PatternBook::cognate_booted().map_err(crate::errors::Exception::php)?
+    };
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(cognate_i0.lookup(php_rt::Str::from("plain"))?)
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        cognate_value
+    };
+    let Some(pattern) = pattern.clone() else {
+        return Err(crate::errors::Exception::app(&["App\\Weaving\\UnknownPattern", "App\\Weaving\\WeavingFault", "RuntimeException", "Exception", "Throwable"], "No such pattern.".to_owned(), vec![("reason", serde_json::Value::from("pattern_unknown".to_owned())), ("httpStatus", serde_json::Value::from(404_i64))]));
+    };
+    let loom = {
+        crate::php_rt::set_config(crate::php::php_config());
+        let cognate_class: String = {
+        let pattern = pattern.clone();
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(pattern.loom_class()?)
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        crate::errors::php_text(&cognate_value)?
+    };
+        let cognate_obj: Box<dyn crate::services::weaving_contracts::Loom> = match cognate_class.trim_start_matches('\\').to_ascii_lowercase().as_str() {
+            "app\\weaving\\looms\\plainloom" => Box::new(crate::services::weaving_looms::PlainLoom::new().map_err(crate::errors::Exception::php)?),
+            "app\\weaving\\looms\\twillloom" => Box::new(crate::services::weaving_looms::TwillLoom::new().map_err(crate::errors::Exception::php)?),
+            _ => return Err(crate::errors::Exception::php(crate::php_rt::Throwable::new("Illuminate\\Contracts\\Container\\BindingResolutionException", format!("Target class [{}] does not exist.", cognate_class)))),
+        };
+        cognate_obj
+    };
+    let draft = {
+        let loom = loom.clone();
+        let zone = crate::php_rt::Str::from(zone.clone().as_str());
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(loom.draft(1_i64, zone.clone())?)
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        cognate_value
+    };
+    return Ok({
+        let draft = draft.clone();
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(draft.knot.clone())
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        crate::errors::php_text(&cognate_value)?
+    });
+}
+
+/// PHP: `App\Weaving\WeavingDesk::tie` (app/Weaving/WeavingDesk.php:45).
+pub async fn weaving_desk_tie(mut code: String) -> laravel::Result<i64> {
+    let mut id = 0_i64;
+    #[allow(unused_mut)]
+    let () = match async {
+        id = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<i64> {
+            Box::pin(async {
+                let skein = laravel::model::create!(Skein { code: code.clone(), bobbin: 8_i64, .. }).await?;
+                if ((code.clone() == "frayed".to_owned()) || (code.clone() == "short".to_owned())) || (code.clone() == "odd".to_owned()) {
+                    return Err(crate::errors::Exception::app(&["LogicException", "Exception", "Throwable"], code.clone(), vec![]));
+                }
+                return Ok(skein.id);
+            }).await
+        })
+        .await.map_err(crate::errors::Exception::committed)?;
+        Ok::<_, laravel::Error>(())
+    }
+    .await
+    {
+        Ok(cognate_value) => cognate_value,
+        Err(cognate_error_48) => {
+            let cognate_caught = crate::errors::Exception::caught(&cognate_error_48, &[("Anchor", "App\\Models\\Anchor"), ("Badge", "App\\Models\\Badge"), ("Band", "App\\Models\\Band"), ("Barge", "App\\Models\\Barge"), ("Book", "App\\Models\\Book"), ("Buoy", "App\\Models\\Buoy"), ("Chest", "App\\Models\\Chest"), ("Crew", "App\\Models\\Crew"), ("Depot", "App\\Models\\Depot"), ("Hamper", "App\\Models\\Hamper"), ("Locket", "App\\Models\\Locket"), ("Logline", "App\\Models\\Logline"), ("Marker", "App\\Models\\Marker"), ("Pannier", "App\\Models\\Pannier"), ("Parcel", "App\\Models\\Parcel"), ("Port", "App\\Models\\Port"), ("Room", "App\\Models\\Room"), ("Satchel", "App\\Models\\Satchel"), ("Shelf", "App\\Models\\Shelf"), ("Skein", "App\\Models\\Skein"), ("Skill", "App\\Models\\Skill"), ("Slip", "App\\Models\\Slip"), ("Twin", "App\\Models\\Twin")]);
+            if cognate_caught.is("LogicException") {
+                #[allow(unused_variables)]
+                let e = cognate_caught.clone();
+                return Err((Box::pin(crate::app_code::weaving_desk_fault(e.clone())).await?).raise());
+            }
+            return Err(cognate_error_48);
+        }
+    };
+    return Ok(id);
+}
+
+/// PHP: `App\Weaving\WeavingDesk::weave` (app/Weaving/WeavingDesk.php:15).
+pub async fn weaving_desk_weave(mut pattern_id: String, mut zone: String, mut part: i64, mut bobbin: i64) -> laravel::Result<crate::app_code::Weft> {
+    let pattern = {
+        let cognate_i0 = {
+        crate::php_rt::set_config(crate::php::php_config());
+        crate::services::weaving::PatternBook::cognate_booted().map_err(crate::errors::Exception::php)?
+    };
+        let pattern_id = crate::php_rt::Str::from(pattern_id.clone().as_str());
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(cognate_i0.lookup(pattern_id.clone())?)
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        cognate_value
+    };
+    let Some(pattern) = pattern.clone() else {
+        return Err(crate::errors::Exception::app(&["App\\Weaving\\UnknownPattern", "App\\Weaving\\WeavingFault", "RuntimeException", "Exception", "Throwable"], "No such pattern.".to_owned(), vec![("reason", serde_json::Value::from("pattern_unknown".to_owned())), ("httpStatus", serde_json::Value::from(404_i64))]));
+    };
+    let ready = (&{ let mut cognate_out = Vec::new(); for (cognate_k, skein) in (&Skein::query().filter(Skein::bobbin.eq(bobbin)).order_by(Skein::id).get().await?).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { if skein.held < 5_i64 { cognate_out.push((cognate_k, skein)); } } cognate_out }).iter().map(|(_, cognate_m)| cognate_m.clone()).collect::<Vec<_>>();
+    if (ready.clone()).is_empty() {
+        return Err(crate::errors::Exception::app(&["App\\Weaving\\EmptyBobbin", "App\\Weaving\\WeavingFault", "RuntimeException", "Exception", "Throwable"], "No thread is left.".to_owned(), vec![("reason", serde_json::Value::from("bobbin_empty".to_owned())), ("httpStatus", serde_json::Value::from(409_i64))]));
+    }
+    let loom = {
+        crate::php_rt::set_config(crate::php::php_config());
+        let cognate_class: String = {
+        let pattern = pattern.clone();
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(pattern.loom_class()?)
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        crate::errors::php_text(&cognate_value)?
+    };
+        let cognate_obj: Box<dyn crate::services::weaving_contracts::Loom> = match cognate_class.trim_start_matches('\\').to_ascii_lowercase().as_str() {
+            "app\\weaving\\looms\\plainloom" => Box::new(crate::services::weaving_looms::PlainLoom::new().map_err(crate::errors::Exception::php)?),
+            "app\\weaving\\looms\\twillloom" => Box::new(crate::services::weaving_looms::TwillLoom::new().map_err(crate::errors::Exception::php)?),
+            _ => return Err(crate::errors::Exception::php(crate::php_rt::Throwable::new("Illuminate\\Contracts\\Container\\BindingResolutionException", format!("Target class [{}] does not exist.", cognate_class)))),
+        };
+        cognate_obj
+    };
+    let draft = {
+        let loom = loom.clone();
+        let part = part;
+        let zone = crate::php_rt::Str::from(zone.clone().as_str());
+        #[allow(unused_parens)]
+        let cognate_value = (|| -> crate::php_rt::Result<_> {
+            use crate::php_rt;
+            Ok(loom.draft(part, zone.clone())?)
+        })()
+        .map_err(crate::errors::Exception::php)?;
+        cognate_value
+    };
+    return Ok(crate::app_code::Weft { draft: draft.clone(), first: (&ready.clone()).first().cloned(), by_code: crate::php::php_keyed({ let mut cognate_out = Vec::new(); for (_, cognate_item) in (&ready.clone()).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((serde_json::json!(crate::php::json_leaf(&(cognate_item.code.clone()))?), cognate_item)); } cognate_out })? });
 }

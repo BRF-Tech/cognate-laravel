@@ -57,8 +57,8 @@ the same recordings as a Rust one ([Differential testing](diff.md)).
 Both targets render the same analysis of the PHP app. They differ in what they can render, and in the
 shape of the code:
 
-- **Coverage.** Jobs, console commands, policy classes, config sections and Laravel's HTTP client aren't
-  rendered in Go, nor are morph relations. A many-to-many relation is written, loaded and shown in
+- **Coverage.** Console commands, policy classes and config sections aren't rendered in Go, nor are
+  morph relations. [Queued jobs](#queued-jobs) and the HTTP client are rendered in part. A many-to-many relation is written, loaded and shown in
   JSON.
 - **JSON bytes.** The Go app writes PHP's JSON escapes. The Rust app writes the same values with
   literal slashes and UTF-8 ([JSON response bytes](#json-response-bytes)).
@@ -176,9 +176,22 @@ the database changes per table. File names such as `web/response.go` are in the 
 | IR | Laravel Go | Where PHP differs, and what the generated code does |
 | --- | --- | --- |
 | `App` | `main.go`: `laravel.Run(bootstrap.Options())` (`command.go`); `laravel.Options` (`laravel.go`); `Routes{Web, API, APIPrefix, Bare, Health}` (`laravel.go`) | `.env` is loaded by `Run`, process variables take precedence (`config/env.go`) |
-| `Driver` | `Options.Drivers` opt-in (`laravel.go`): `db/postgres` (pgx v5.12, `db/postgres/postgres.go`), `db/sqlite` (`modernc.org/sqlite`, `db/sqlite/sqlite.go`) | Laravel Go reads `DATABASE_URL`, `DB_CONNECTION`, `DB_TIME_PRECISION`, ... and never `DB_HOST`/`DB_DATABASE` (`config/database.go`): the generated config builds the URL from PHP's `DB_*` names. Timestamps are written to the second, as PHP writes them (default: microseconds). Laravel Go enables sticky reads by default. For a split connection, the generated app [defaults to replica reads or requires an explicit `DB_STICKY`](generate.md#reads-after-writes) according to the PHP configuration. |
+| `Driver` | `Options.Drivers` opt-in (`laravel.go`): `db/postgres` (pgx v5.12, `db/postgres/postgres.go`), `db/sqlite` (`modernc.org/sqlite`, `db/sqlite/sqlite.go`), `db/mysql` for MySQL 8.4 | Laravel Go reads `DATABASE_URL`, `DB_CONNECTION`, `DB_TIME_PRECISION`, ... and never `DB_HOST`/`DB_DATABASE` (`config/database.go`): the generated config builds the URL from PHP's `DB_*` names. Timestamps are written to the second, as PHP writes them (default: microseconds). Laravel Go enables sticky reads by default. For a split connection, the generated app [defaults to replica reads or requires an explicit `DB_STICKY`](generate.md#reads-after-writes) according to the PHP configuration. |
 | `timezone` | none: Laravel Go uses the server's zone (`docs/time.md`, `internal/scope/clock.go`) | the generated clock carries `app.timezone` itself (`php.Zone`) |
 | `Migration` | `db.Migration{Name, Run, NoTransaction}` (`db/migrate.go`) in `Options.Migrations`; `migrations(id, migration, batch)`, the same table as PHP (`db/migrate.go`); no down migrations (`docs/migrations.md`) | a PHP migration name counts as run on both sides, as with Laravel Rust; `migrate:fresh` drops `current_schema()`'s tables (`db/schema.go`); PostgreSQL `timestamps()` is `timestamp(6)` (`db/schema_grammar.go`), PHP `timestamp(0)`: the base migration writes the live column types |
+
+### MySQL connections
+
+The [MySQL 8.4 base migration](generate.md#mysql-84-base-migrations) uses the same statements
+as the Rust target. Laravel Go 0.5.0 sets `time_zone` to UTC in `db/mysql/mysql.go:56`.
+The generated bootstrap restores the PHP connection's setting or the server default through
+`Database.Init` on every physical connection (`db/db.go:254`), including after a reconnect.
+
+For MySQL, the generated app counts changed rows on update. To return a newly inserted
+model it calls `InsertGetID` and reads the row by that ID. The ID comes from the insert
+result itself, so the read does not depend on session state in the connection pool.
+Laravel Go 0.5.0's `InsertReturning` requires a database that supports `RETURNING`
+(`db/write.go`).
 
 ### Models and queries
 
@@ -193,7 +206,7 @@ the database changes per table. File names such as `web/response.go` are in the 
 | `Relation` | `model:"belongs_to\|has_many\|..."` tags (`model/model.go`), `With`/`Load` (`model/load.go`) | no lazy loading, an unloaded relation is just nil: the generated code eager-loads every relation a body reads. It loads belongs-to, has-one and has-many relations without an order of their own; reading any other kind answers 501 |
 | `E::Query` | `model.Query[T]()` (`model/query.go`): `Where*`, `OrderBy`, `Limit`, `First`/`Find`, `Count`, `Exists`, `Pluck`, `LockForUpdate` (a no-op on SQLite, `db/query.go`) | `First` returns `*db.NotFoundError` (a 404 with "Not Found", `web/error.go`) where PHP's `first()` returns null and `firstOrFail()` says "No query results for model [App\Models\X] 1": the generated code maps both. A filter with an optional value on a NOT NULL column (PHP's `where($col, null)` matches no row there) runs the query only when the value is there; otherwise the result is the empty one (no rows, null, 0, false, `[]`), and `firstOrFail()`/`findOrFail()` throw the same ModelNotFoundException as without a row (without a key for `firstOrFail()` and `findOrFail(null)`, whose key is bound before the guards, as on the Rust target) |
 | writes | `model.Create` reloads the row (`RETURNING *`, `model/write.go`); `Save` writes every column and always touches `updated_at` (`model/write.go`); `Update` skips a no-op (`model/write.go`); `Increment` (`model/write.go`); no mass-assignment rules (the generator applies the PHP model's), an unknown column panics (`model/model.go`) | PHP's `save()` on a clean model runs no query: the generated code checks the dirty set it tracks. A write to a model variable (`AppS::Write`: `update([...])` where every value is written, `increment()`/`decrement()`) is a keyed `Update` with `updated_at` from the request's clock and an increment as `"column" + n` (`php.Adding`, so NULL stays NULL), then the same values on the variable (a time as Eloquent reads it back), as the Rust target's `keyed_update`. `fresh()` and `refresh()` read the row again by its key, [on the writer](generate.md#reads-after-writes) (`db.Writer`). `fresh()` gives a copy without relations (`php.Find`), or null once the row is gone. `refresh()` puts the row into the variable (`php.FirstOrFail`: a row that is gone is ModelNotFoundException without a key), then loads the top-level relations the variable had again (`php.Load`), by the new row's keys and with ordinary read routing, as PHP and the Rust target do. `$m->attr = ..; $m->save()` (`AppS::Snapshot`, `SetField`, `Save`) holds each attribute's original before its first change and writes only when one differs from it (isDirty(): `php.Changed`, `PtrChanged`, and `TimeChanged` in whole seconds as originalIsEquivalent() compares dates), the changed attributes and `updated_at` by the model's key, then runs the `updated` observers, as the Rust target does; getChanges() in an observer and the change check of a JSON attribute fail closed. An array value bound to an integer column is `php.BindInt`, as Connection::prepareBindings() and PDO bind it |
-| find-or-create | `FirstOrCreate` (sorts its where clauses, reads from the writer, `model/write.go`), `UpdateOrCreate` (`model/write.go`); **no `FirstOrNew`** | `firstOrCreate()` and `updateOrCreate()` go through `php.FirstOrCreate`, with PHP's timestamps; `updateOrCreate()` then writes a found row only when a value differs. An upsert that finds by a JSON column, or on a model whose observers read the changes, answers 501 |
+| find-or-create | `FirstOrCreate` (sorts its where clauses, reads from the writer, `model/write.go`), `UpdateOrCreate` (`model/write.go`); **no `FirstOrNew`** | `firstOrCreate()` and `updateOrCreate()` go through `php.FirstOrCreate`, with PHP's timestamps; `updateOrCreate()` then writes a found row only when a value differs. On a model with observers `php.FirstOrCreateWith` runs a create's inside `createOrFirst()`'s savepoint and `catch`, as PHP does. An upsert that finds by a JSON column, or on a model whose observers read the changes, answers 501 |
 | model events | hooks `Creating`, `Updating`, `Deleting` (`model/hooks.go`); events `Created`, `Updated` (with `Changes`), `Deleted` (`model/events.go`); listeners run after the commit by default (`docs/events.md`), `laravel.ListenAtDispatch` runs them in place (`docs/events.md`) | no `saving`/`saved`/`retrieved`, no observer classes, no `getOriginal`/`isDirty`/`wasChanged`: the generated code calls the translated observer methods itself at PHP's points, as the Rust target does |
 | `DB::transaction` | `php.Transaction` over `db.Transaction` (`db/tx.go`): a `BEGIN` on a lost connection runs once more, nested = savepoint (`db/tx.go`), `db.AfterCommit` (`db/tx.go`) | — |
 | `E::Island`, `E::Service`, `ServiceModule` | — | a typed tree (`php_ir`) that the Go target prints over its own PHP runtime (`app/phprt`), see [The services and the islands in Go](#the-services-and-the-islands-in-go) |
@@ -482,7 +495,8 @@ middleware that reads the tenant after `$next` (`NextInto { kept }`) uses
 `KeepTenant`/`ResumeTenant`; `InTenant` records the tenant there wherever it runs, `$tenant->run()`
 doesn't (stancl's `TenantRun::run` gives the tenant back when it ends).
 `tenancy()->initialized` and `tenant()?->getTenantKey()` read it back; `$tenant->run(fn)` and
-`tenancy()->central(fn)` run the callback there and come back. `initialize()` in a tenant's
+`tenancy()->central(fn)` run the callback there and come back. `tenancy()->end()` returns at once
+when no tenant is initialized; inside one it answers 501. `initialize()` in a tenant's
 `run()` callback runs the rest of the callback in that tenant, which ends with it (`RunIn` gives
 the callback a keep place of its own). Inside any
 other callback (`DB::transaction()`, `tenancy()->central()`, a collection's) or a `try` block it
@@ -584,15 +598,17 @@ statement's. The generated code is
 the same (the body still fails closed at its first gap); only `cognate/report.json` lists more,
 for measuring which gaps to close first. A statement still counts once, at its first gap. An app
 function the target can't render also lists its calls of the other functions it can't render, after
-its own gaps, even when both were dropped in the same round. Gaps of the shared analysis (a body it doesn't
-translate) are listed per statement either way.
+its own gaps, even when both were dropped in the same round. When an omitted function or job
+blocks a caller, the report follows those calls and appends the underlying gaps with their
+original source locations. Each gap appears once per caller, including in recursive call chains.
+The shared analysis lists gaps per statement in either mode.
 
 The constructs the target doesn't render yet:
 
-- **Whole kinds of unit:** jobs, console commands, policy classes and config sections. A handler that
+- **Whole kinds of unit:** console commands, policy classes and config sections. A handler that
   asks a policy (`Gate::authorize()`, `$user->can()`) or a view with `@can` has the check
   [written into it](generate.md#what-the-logged-in-user-may-do), as on Laravel Rust.
-- **Calls:** Laravel's HTTP client, adapter calls (`PackageCall`), `Cache::remember()` callbacks,
+- **Calls:** what [queued jobs and the HTTP client](#queued-jobs) leave out, adapter calls (`PackageCall`), `Cache::remember()` callbacks,
   console and `File` statements.
 - **Models:** morph, ordered relations and many-to-many ones with pivot attributes; `encrypted` casts of other types than text
   (`encrypted:array`, ...); `create()` with a key the model generates (`HasUuids`, `HasUlids`);
@@ -601,21 +617,28 @@ The constructs the target doesn't render yet:
 - **Routes:** `throttle`, `verified` and `signed`; a path segment that mixes text and a parameter;
   routes whose order Laravel Go's router can't keep. A middleware that isn't translated, or whose
   body has one of these constructs, fails closed.
-- **Values:** some Carbon operations and date format letters, building an exception value other than
-  one of the app's with literal arguments, some PHP runtime operations (the rendered ones are in
-  `templates/php/values.go` and `templates/php/coll.go`).
+- **Values:** some Carbon operations and date format letters, some PHP runtime operations (the
+  rendered ones are in `templates/php/values.go` and `templates/php/coll.go`), a collection that
+  keeps its keys (`filter()`, `keyBy()`) in `map()`, `first()`, `take()` or a count without
+  `values()` first, and a `foreach` over an array whose key or value variable the body has before
+  the loop.
 - **Views and inputs:** views that call model methods; uploaded files in inputs.
-- **Services:** `app($class)` with a computed name; a runtime function the printer has no Go for (the
-  report names it).
+- **Services:** a runtime function the printer has no Go for (the report names it).
+
+Two answers depend on the value, so the request stops with a 501 that names it when it runs:
+
+- `app($class)` with a computed name builds the classes the analysis lists for its interface, a
+  leading `\` left out. When the analysis identifies a class the container cannot build, the
+  generated code throws the recorded PHP exception only if the request selects that class.
+  Names outside the analyzed set still stop.
+- A sum, a difference or a product of integers that leaves them stops: PHP goes on with a float.
 
 Where Laravel Go differs from PHP for the kinds that are still missing:
 
 | IR | Laravel Go | PHP |
 |---|---|---|
-| `Job` | every dispatch waits for the commit, `sync` too (`queue/queue.go`); its tables differ (`queue/migration.go`) | `after_commit` is false by default |
 | `Command` | `Info`, `Warn` and `Error` write to stderr with markers (`console/console.go`) | plain lines on stdout |
 | `Section` | `config.Config` is a fixed struct read from the environment (`config/config.go`) | the app's own `config/*.php` |
-| HTTP client | sends `User-Agent: Laravel-Go` (`httpclient/client.go`); concurrent requests go through `task.Run` | Guzzle's `User-Agent`; `Http::pool` |
 
 A services method the target can't print is written as a stub: it answers 501 when it runs. The
 code that calls it is written all the same and runs up to that call, so the report names the stub
@@ -623,6 +646,50 @@ where it can be reached, at any depth: the app function, handler or middleware g
 `a call that reaches a services method the target doesn't render`, and so does each of its routes,
 which is then not counted complete. On the Rust target, which prints every method the analysis
 translates, the same route is complete.
+
+## Queued jobs
+
+A job the app's translated code sends is a struct in `handlers/jobs.go`: PHP's constructor
+properties, `Run` (`handle()`) and `Fail` (`failed()`). `php/queueing.go` sends it by the rules of
+[the Rust target](generate.md#transactions-jobs-and-model-events), read from the app's
+`config/queue.php` at run time:
+
+- After commit (`ShouldQueueAfterCommit`, `->afterCommit()`, the connection's `after_commit`): held
+  until the outermost transaction commits. What a `sync` one throws leaves `DB::transaction()`.
+- The `sync` driver: run in place, in the caller's transaction, with `failed()` before its error goes
+  on to the caller.
+- The `database` driver: Laravel Go's queue and its own worker (`queue:work`), in tables of the app's
+  own: `cognate_jobs`, `cognate_failed_jobs`, `cognate_job_batches` and `cognate_job_batch_jobs`.
+  `COGNATE_QUEUE_PREFIX` replaces `cognate_`; `DB_QUEUE_TABLE`, which names PHP's table, isn't read.
+  The migration `0001_01_01_000001_cognate_queue_tables` makes them: run it on PHP's database too.
+  A job is run by the side that sent it, PHP's `jobs` by PHP's worker and `cognate_jobs` by this
+  app's: while both apps answer routes, run both workers, and keep PHP's until its table is empty.
+- `tries`, `backoff`, `$timeout`, `$maxExceptions` and `$this->attempts()` are the worker's. A model
+  property travels as its key and its loaded relations, and is read again before `handle()`. If its
+  row is gone, the job fails for good.
+
+What this app can't send answers 501 before the request writes anything (`php.QueueReady`, the first
+line of each handler and middleware that may send a job): another driver, a `database` connection
+whose table is missing or PHP's, a job for a worker in an app with tenants, and a job PHP pushes to
+the table inside a transaction, before its commit (Laravel Go pushes it after). A handler that sends a
+job the target doesn't render answers 501 as a whole.
+
+Jobs the target doesn't render: a nullable model or array property, a model whose relations have
+relations of their own, a model property without `SerializesModels`, `$tries` below 1, a job that
+starts a tenant or calls a PHP adapter, and what the shared analysis leaves out.
+
+`php/http_client.go` is Laravel's HTTP client for one request: `withHeaders()`, `withBody()`,
+`withToken()`, `acceptJson()`, `asJson()`, `timeout()`, JSON data, and the response's status, body,
+JSON and headers, over HTTP/1.1 with Guzzle's `User-Agent` and redirects. `Http::pool()`, `retry()`,
+`asForm()` and a query are gaps. What Guzzle refuses is the exception PHP throws, so a job's
+`failed()` and its next try run as in PHP: a sixth redirect, a redirect to another scheme and a URL
+without one are a `ConnectionException`, a URL `parse_url()` can't read is Guzzle's
+`MalformedUriException`, and a body in an encoding curl doesn't know is a `ConnectionException`, or
+the failed response's `RequestException`. Where Guzzle 7 and 8 differ, the client follows the one the
+app has. `gzip` and `deflate` are decoded. `br` and `zstd`, which
+curl may be built with, answer 501. So do a URL with a `{name}` in it, and reading the text of an
+error that curl words, or that Guzzle words anew from release to release. A
+replayed request gets the answers it was recorded with and sends nothing.
 
 ## Compatibility kit, Go side
 

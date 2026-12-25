@@ -13,6 +13,7 @@ pub mod http_client;
 pub mod jobs;
 pub mod models;
 pub mod queueing;
+pub mod queue_tables;
 pub mod app_code;
 pub mod clock;
 pub mod route_check;

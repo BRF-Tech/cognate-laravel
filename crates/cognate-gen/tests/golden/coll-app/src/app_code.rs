@@ -18,7 +18,7 @@ pub async fn card_controller_face(mut code: String, mut side: String) -> laravel
         return Err(crate::errors::Exception::http(404, String::new()));
     };
     let card = serde_json::json!({ "side": (crate::php::json_leaf(&(side.clone()))?), "title": (crate::php::json_leaf(&(shelf.name.clone()))?), "labels": (crate::php::json_leaf(&(crate::php::json_of(shelf.labels.clone())))?), "ratio": (1.5_f64), "whole": (2.0_f64), "note": ("a/b <c> & 'd'".to_owned()) });
-    return Ok({ /* view names: cards.front, cards.back; `$side` of the private method CardController::face() (app/Http/Controllers/CardController.php:31): every call passes a literal ('cards.front' at app/Http/Controllers/CardController.php:15, 'cards.back' at app/Http/Controllers/CardController.php:20); nothing else calls it, and it doesn't change `$side` */ let cognate_view: String = side.clone(); match cognate_view.as_str() { "cards.back" => laravel::view::view(cognate_view.clone(), serde_json::json!({ "shelf": (crate::php::view_float(&(shelf.clone()))?), "card": (crate::php::view_float(&(card.clone()))?) })).into_response(), "cards.front" => { let cognate_data = serde_json::json!({ "shelf": (crate::php::view_float(&(shelf.clone()))?), "card": (crate::php::view_float(&(card.clone()))?) }); let cognate_call_0 = async { Ok::<serde_json::Value, laravel::Error>(serde_json::json!(crate::php::view_float(&(crate::app_code::shelf_caption(shelf.clone(), "en".to_owned()).await?))?)) }.await; let cognate_call_1 = async { Ok::<serde_json::Value, laravel::Error>(serde_json::json!(crate::php::view_float(&(crate::app_code::shelf_caption(shelf.clone(), "fr".to_owned()).await?))?)) }.await; crate::views::render(&cognate_view, cognate_data, vec![crate::views::call(0, &["resources/views/cards/front.blade.php"], cognate_call_0), crate::views::call(1, &["resources/views/cards/front.blade.php"], cognate_call_1)])? }, _ => return Err(crate::errors::Exception::app(&["InvalidArgumentException", "LogicException", "Exception", "Throwable"], match cognate_view.split_once("::") { Some((cognate_ns, _)) if !["catalog"].contains(&cognate_ns) => format!("No hint path defined for [{cognate_ns}]."), _ => format!("View [{cognate_view}] not found.") }, Vec::new())), } });
+    return Ok({ /* view names: cards.front, cards.back; `$side` of the private method CardController::face() (app/Http/Controllers/CardController.php:31): every call passes a literal ('cards.front' at app/Http/Controllers/CardController.php:15, 'cards.back' at app/Http/Controllers/CardController.php:20); nothing else calls it, and it doesn't change `$side` */ let cognate_view: String = side.clone(); match cognate_view.as_str() { "cards.back" => laravel::view::view(cognate_view.clone(), serde_json::json!({ "shelf": (crate::php::view_float(&(shelf.clone()))?), "card": (crate::php::view_float(&(card.clone()))?) })).into_response(), "cards.front" => { let cognate_data = serde_json::json!({ "shelf": (crate::php::view_float(&(shelf.clone()))?), "card": (crate::php::view_float(&(card.clone()))?) }); let cognate_call_0 = async { Ok::<serde_json::Value, laravel::Error>(serde_json::json!(crate::php::view_float(&(Box::pin(crate::app_code::shelf_caption(shelf.clone(), "en".to_owned())).await?))?)) }.await; let cognate_call_1 = async { Ok::<serde_json::Value, laravel::Error>(serde_json::json!(crate::php::view_float(&(Box::pin(crate::app_code::shelf_caption(shelf.clone(), "fr".to_owned())).await?))?)) }.await; crate::views::render(&cognate_view, cognate_data, vec![crate::views::call(0, &["resources/views/cards/front.blade.php"], cognate_call_0), crate::views::call(1, &["resources/views/cards/front.blade.php"], cognate_call_1)])? }, _ => return Err(crate::errors::Exception::app(&["InvalidArgumentException", "LogicException", "Exception", "Throwable"], match cognate_view.split_once("::") { Some((cognate_ns, _)) if !["catalog"].contains(&cognate_ns) => format!("No hint path defined for [{cognate_ns}]."), _ => format!("View [{cognate_view}] not found.") }, Vec::new())), } });
 }
 
 /// PHP: `App\Http\Controllers\ShelfController::cardOf` (app/Http/Controllers/ShelfController.php:94).
@@ -46,13 +46,13 @@ pub async fn shelf_name_in(mut cognate_this: Shelf, mut locale: String) -> larav
 
 /// PHP: `App\Observers\BookObserver::created<Book>` (app/Observers/BookObserver.php:10).
 pub async fn book_observer_created_book(mut model: Book, mut cognate_attributes: serde_json::Value) -> laravel::Result<()> {
-    let _ = crate::app_code::trail_note_book("created".to_owned(), Some(model.clone()), cognate_attributes.clone()).await?;
+    let _ = Box::pin(crate::app_code::trail_note_book("created".to_owned(), Some(model.clone()), cognate_attributes.clone())).await?;
     return Ok(());
 }
 
 /// PHP: `App\Observers\BookObserver::created<Shelf>` (app/Observers/BookObserver.php:10).
 pub async fn book_observer_created_shelf(mut model: Shelf, mut cognate_attributes: serde_json::Value) -> laravel::Result<()> {
-    let _ = crate::app_code::trail_note_shelf("created".to_owned(), Some(model.clone()), cognate_attributes.clone()).await?;
+    let _ = Box::pin(crate::app_code::trail_note_shelf("created".to_owned(), Some(model.clone()), cognate_attributes.clone())).await?;
     return Ok(());
 }
 
@@ -64,7 +64,7 @@ pub async fn trail_describe_book(mut target: Option<Book>) -> laravel::Result<Op
     if true {
         let text = crate::php::null_json();
         if !crate::php::json_empty(text.clone()) {
-            return Ok(Some(crate::php::json_text(text.clone())));
+            return Ok(Some(crate::php::json_text(text.clone())?));
         }
     }
     if true {
@@ -76,7 +76,7 @@ pub async fn trail_describe_book(mut target: Option<Book>) -> laravel::Result<Op
     if true {
         let text = crate::php::null_json();
         if !crate::php::json_empty(text.clone()) {
-            return Ok(Some(crate::php::json_text(text.clone())));
+            return Ok(Some(crate::php::json_text(text.clone())?));
         }
     }
     return Ok(Some(target.id.to_string()));
@@ -90,13 +90,13 @@ pub async fn trail_describe_shelf(mut target: Option<Shelf>) -> laravel::Result<
     if true {
         let text = crate::php::null_json();
         if !crate::php::json_empty(text.clone()) {
-            return Ok(Some(crate::php::json_text(text.clone())));
+            return Ok(Some(crate::php::json_text(text.clone())?));
         }
     }
     if true {
         let text = crate::php::null_json();
         if !crate::php::json_empty(text.clone()) {
-            return Ok(Some(crate::php::json_text(text.clone())));
+            return Ok(Some(crate::php::json_text(text.clone())?));
         }
     }
     if true {
@@ -114,7 +114,7 @@ pub async fn trail_note_book(mut verb: String, mut target: Option<Book>, mut dif
     let Some(member) = member.clone() else {
         return Ok(());
     };
-    let _ = { let cognate_j0 = crate::php::opt_php_json(diff.clone()); let mut cognate_row = laravel::model::create!(TrailEntry { action: verb.clone(), actor: format!("{}:{}", (member.clone()).class.to_owned(), crate::php::json_text((member.clone()).data.id.clone())), actor_name: crate::php::bind_opt_text((member.clone()).attribute("name"))?, subject: crate::php::bind_opt_text(match target.clone() { Some(target) => serde_json::json!("App\\Models\\Book".to_owned()), None => crate::php::null_json() })?, label: crate::app_code::trail_describe_book(target.clone()).await?, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
+    let _ = { let cognate_j0 = crate::php::opt_php_json(diff.clone()); let mut cognate_row = laravel::model::create!(TrailEntry { action: verb.clone(), actor: format!("{}:{}", (member.clone()).class.to_owned(), crate::php::json_text((member.clone()).data.id.clone())?), actor_name: crate::php::bind_opt_text((member.clone()).attribute("name"))?, subject: crate::php::bind_opt_text(match target.clone() { Some(target) => serde_json::json!("App\\Models\\Book".to_owned()), None => crate::php::null_json() })?, label: Box::pin(crate::app_code::trail_describe_book(target.clone())).await?, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     return Ok(());
 }
 
@@ -124,6 +124,6 @@ pub async fn trail_note_shelf(mut verb: String, mut target: Option<Shelf>, mut d
     let Some(member) = member.clone() else {
         return Ok(());
     };
-    let _ = { let cognate_j0 = crate::php::opt_php_json(diff.clone()); let mut cognate_row = laravel::model::create!(TrailEntry { action: verb.clone(), actor: format!("{}:{}", (member.clone()).class.to_owned(), crate::php::json_text((member.clone()).data.id.clone())), actor_name: crate::php::bind_opt_text((member.clone()).attribute("name"))?, subject: crate::php::bind_opt_text(match target.clone() { Some(target) => serde_json::json!("App\\Models\\Shelf".to_owned()), None => crate::php::null_json() })?, label: crate::app_code::trail_describe_shelf(target.clone()).await?, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
+    let _ = { let cognate_j0 = crate::php::opt_php_json(diff.clone()); let mut cognate_row = laravel::model::create!(TrailEntry { action: verb.clone(), actor: format!("{}:{}", (member.clone()).class.to_owned(), crate::php::json_text((member.clone()).data.id.clone())?), actor_name: crate::php::bind_opt_text((member.clone()).attribute("name"))?, subject: crate::php::bind_opt_text(match target.clone() { Some(target) => serde_json::json!("App\\Models\\Shelf".to_owned()), None => crate::php::null_json() })?, label: Box::pin(crate::app_code::trail_describe_shelf(target.clone())).await?, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     return Ok(());
 }

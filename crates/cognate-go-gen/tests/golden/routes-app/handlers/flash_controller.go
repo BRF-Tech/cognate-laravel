@@ -10,7 +10,6 @@ import (
 
 	"app/inputs"
 	"app/php"
-	"app/phprt"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 )
@@ -24,14 +23,7 @@ func FlashControllerBack(r *web.Request, params []string) *web.Response {
 	if why := php.InputNotHere(r); why != "" {
 		return web.Fail(php.NotTranslatedHere(why))
 	}
-	cognate_go1, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
-		cognate_i0 := php.InputText(r, "kept")
-		_ = cognate_i0
-		return phprt.Concat("Kept ", phprt.ToStr(phprt.OptValue(cognate_i0)))
-	})
-	if err != nil {
-		return web.Fail(err)
-	}
+	cognate_go1 := "Kept " + php.JSONText(php.SentValue(php.InputOpt(r, "kept")))
 	return php.Flashed(r, php.RedirectBack(r, 302), php.FlashWith("success", cognate_go1))
 }
 

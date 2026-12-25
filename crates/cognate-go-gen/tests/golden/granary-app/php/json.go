@@ -309,6 +309,8 @@ func (c *jsonCheck) walk(v any, depth int) bool {
 		}
 	}
 	switch v := v.(type) {
+	case notACase:
+		v.raise()
 	case unsupportedSQLiteTiny:
 		c.msg = sqliteTinyGap
 
@@ -494,6 +496,8 @@ func encodeValue(b *strings.Builder, v any, flags, depth int) {
 		}
 	}
 	switch v := v.(type) {
+	case notACase:
+		v.raise()
 	case bool:
 		if v {
 			b.WriteString("true")
@@ -716,6 +720,11 @@ func encodeFloat(b *strings.Builder, f float64, flags int) {
 		text += ".0"
 	}
 	b.WriteString(text)
+}
+
+// Gcvt is gcvt for the services' runtime (sprintf()'s `%g`, `%G`, `%h` and `%H`).
+func Gcvt(f float64, precision int, expChar byte) string {
+	return gcvt(f, precision, expChar)
 }
 
 // gcvt is PHP's php_gcvt (main/snprintf.c): precision -1 is mode 0 (the shortest digits that

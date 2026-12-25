@@ -117,7 +117,7 @@ pub async fn instframework() -> laravel::Result<Response> {
 /// - binary Instanceof at app/Services/Handles/Parents.php:138
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn instiface(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::parents_instiface(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::parents_instiface(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ParentsController@insttypedclass` (app/Http/Controllers/ParentsController.php:142).
@@ -249,7 +249,7 @@ pub async fn subdirectret() -> laravel::Result<Response> {
 /// - call of `Parents::readTally()`, not translated at app/Services/Handles/Parents.php:124
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn subiface(Params(code): Params<String>) -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(crate::app_code::parents_subiface(code.clone()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "label": (crate::php::json_finite(&(Box::pin(crate::app_code::parents_subiface(code.clone())).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ParentsController@subinst` (app/Http/Controllers/ParentsController.php:47).

@@ -5,14 +5,54 @@ declare(strict_types=1);
 namespace Cognate\Audit\Facts;
 
 /**
- * Fallback model list when PHPStan didn't run: classes declared in `app/Models`,
- * `Modules/<module>/app/Models`, `Modules/<module>/Models` and `Modules/<module>/Entities`.
- * Only the class declaration is read (tokens), nothing is loaded; `model:show`
- * rejects anything that turns out not to be a model.
+ * Without PHPStan, inspect Models directories at any depth under app, as well
+ * as the conventional module model and entity directories. Only declarations
+ * are read here. Artisan's model:show checks the candidates.
  */
 final class ModelScanner
 {
-    private const PATTERNS = ['app/Models', 'Modules/*/app/Models', 'Modules/*/Models', 'Modules/*/Entities'];
+    /**
+     * Walk one component at a time so even links above a Models directory
+     * cannot bring in files from another tree.
+     *
+     * @return \Generator<int, string>
+     */
+    private static function files(string $dir, bool $inModels = false): \Generator
+    {
+        if (is_link($dir) || ! is_dir($dir)) {
+            return;
+        }
+        foreach (new \FilesystemIterator($dir) as $entry) {
+            $name = $entry->getFilename();
+            if ($entry->isLink() || $name === 'vendor') {
+                continue;
+            }
+            if ($entry->isDir()) {
+                yield from self::files($entry->getPathname(), $inModels || $name === 'Models');
+            } elseif ($inModels && $entry->isFile() && $entry->getExtension() === 'php') {
+                yield $entry->getPathname();
+            }
+        }
+    }
+
+    /** @return \Generator<int, string> */
+    private static function candidates(string $root): \Generator
+    {
+        yield from self::files($root.'/app');
+        $modules = $root.'/Modules';
+        if (is_link($modules) || ! is_dir($modules)) {
+            return;
+        }
+        foreach (new \FilesystemIterator($modules) as $module) {
+            if ($module->isLink() || ! $module->isDir() || $module->getFilename() === 'vendor') {
+                continue;
+            }
+            $dir = $module->getPathname();
+            yield from self::files($dir.'/app');
+            yield from self::files($dir.'/Models', true);
+            yield from self::files($dir.'/Entities', true);
+        }
+    }
 
     /**
      * @return list<array{class: string, file: string, line: int, abstract: bool}>
@@ -20,18 +60,10 @@ final class ModelScanner
     public static function scan(string $root): array
     {
         $models = [];
-        foreach (self::PATTERNS as $pattern) {
-            foreach (glob($root.'/'.$pattern, GLOB_ONLYDIR) ?: [] as $dir) {
-                $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
-                foreach ($iterator as $file) {
-                    if (! $file->isFile() || $file->getExtension() !== 'php') {
-                        continue;
-                    }
-                    foreach (self::classesIn((string) file_get_contents($file->getPathname())) as $class) {
-                        $relative = substr(str_replace('\\', '/', $file->getPathname()), strlen($root) + 1);
-                        $models[$class['class']] = $class + ['file' => $relative];
-                    }
-                }
+        foreach (self::candidates($root) as $path) {
+            $relative = str_replace('\\', '/', substr($path, strlen($root) + 1));
+            foreach (self::classesIn((string) file_get_contents($path)) as $class) {
+                $models[$class['class']] = $class + ['file' => $relative];
             }
         }
         ksort($models, SORT_STRING);

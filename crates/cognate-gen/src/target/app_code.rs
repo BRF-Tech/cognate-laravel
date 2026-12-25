@@ -54,6 +54,7 @@ const FALLIBLE: &[&str] = &[
     "uncast_time_text",
     "opt_uncast_time_text",
     "json_get_key",
+    "json_text",
     "json_index",
     "implode",
     "route_int",
@@ -396,11 +397,21 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
                     );
                 }
             }
+            // The transaction machinery holds its callback across several awaits. Keep
+            // the potentially large service body behind a pointer at that boundary.
+            let nested = tenant.is_none();
+            if nested {
+                let _ = writeln!(s, "{ind}    Box::pin(async {{");
+            }
             for b in body {
-                stmt(s, b, depth + 1);
+                stmt(s, b, depth + 1 + usize::from(nested));
             }
             if *falls_through {
-                let _ = writeln!(s, "{ind}    Ok(())");
+                let indent = if nested { "        " } else { "    " };
+                let _ = writeln!(s, "{ind}{indent}Ok(())");
+            }
+            if nested {
+                let _ = writeln!(s, "{ind}    }}).await");
             }
             // What an after-commit job throws leaves PHP's `DB::transaction()` as it was thrown.
             // `$tenant->run()` isn't a transaction.
@@ -420,7 +431,14 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
             op,
             value,
         } => {
-            let _ = writeln!(s, "{ind}{}.{field} {op} {};", names::ident(var), top(value));
+            let var = names::ident(var);
+            let value = top(value);
+            let value = match *op {
+                "+=" => format!("crate::php::column_add({var}.{field}, {value})?"),
+                "-=" => format!("crate::php::column_sub({var}.{field}, {value})?"),
+                _ => value,
+            };
+            let _ = writeln!(s, "{ind}{var}.{field} = {value};");
         }
         AppS::Save {
             var,
@@ -804,9 +822,14 @@ pub fn app_expr(e: &AppE) -> String {
             let by_ref = args
                 .iter()
                 .any(|x| matches!(x, E::App(b) if matches!(&**b, AppE::RefMut { .. })));
+            // Keep each callee's state out of the caller's future. Observer calls can
+            // themselves await services, so boxing just the outer handler is too late.
             if !by_ref {
                 a.extend(args.iter().map(expr));
-                return format!("crate::app_code::{function}({}).await?", a.join(", "));
+                return format!(
+                    "Box::pin(crate::app_code::{function}({})).await?",
+                    a.join(", ")
+                );
             }
             // The other arguments first (they may read the model), then the call with the
             // model borrowed: PHP evaluates them left to right, and a variable has no effect.
@@ -820,7 +843,7 @@ pub fn app_expr(e: &AppE) -> String {
                 }
             }
             format!(
-                "{{ {lets}crate::app_code::{function}({}).await? }}",
+                "{{ {lets}Box::pin(crate::app_code::{function}({})).await? }}",
                 a.join(", ")
             )
         }
@@ -1136,6 +1159,23 @@ pub fn app_expr(e: &AppE) -> String {
                 lit(key)
             )
         }
+        // `(string) $request->query('key', 'default')`.
+        AppE::Php {
+            op: "query_cast",
+            args,
+        } => match args.as_slice() {
+            [E::App(read), E::Str(default)] => {
+                let AppE::QueryParam(key) = &**read else {
+                    unreachable!("query_cast takes a read of the query")
+                };
+                format!(
+                    "crate::http::middleware::query_cast(&request, {}, {})?",
+                    lit(key),
+                    lit(default)
+                )
+            }
+            _ => unreachable!("query_cast takes a read of the query and a text"),
+        },
         AppE::Php {
             op: "json_has",
             args,
@@ -1370,6 +1410,7 @@ pub fn app_expr(e: &AppE) -> String {
         } => {
             // A JSON column's value stays as given on PHP's model; `jsonb` reorders its keys.
             let mut json = Vec::new();
+            let mut sent_json = Vec::new();
             let if_sent = |f: &str| sent.iter().find(|(x, _)| x == f).map(|(_, c)| c);
             let parts: Vec<String> = fields
                 .iter()
@@ -1396,6 +1437,17 @@ pub fn app_expr(e: &AppE) -> String {
                 );
                 for (f, v) in fields {
                     let Some(c) = if_sent(f) else { continue };
+                    if keeps_order(v) {
+                        let i = json.len() + sent_json.len();
+                        let _ = write!(
+                            create,
+                            "if {} {{ let cognate_value = {}; cognate_new = cognate_new.{f}(cognate_value.clone()); cognate_j{i} = Some(cognate_value); }} ",
+                            top(c),
+                            top(v)
+                        );
+                        sent_json.push((i, f));
+                        continue;
+                    }
                     let _ = write!(
                         create,
                         "if {} {{ cognate_new = cognate_new.{f}({}); }} ",
@@ -1406,19 +1458,26 @@ pub fn app_expr(e: &AppE) -> String {
                 create.push_str("cognate_new.await? }");
                 create
             };
-            if json.is_empty() {
+            if json.is_empty() && sent_json.is_empty() {
                 return create;
             }
-            let lets: String = json
+            let mut lets: String = json
                 .iter()
                 .enumerate()
                 .map(|(i, (_, v))| format!("let cognate_j{i} = {v}; "))
                 .collect();
-            let sets: String = json
+            let mut sets: String = json
                 .iter()
                 .enumerate()
                 .map(|(i, (f, _))| format!("cognate_row.{f} = cognate_j{i}; "))
                 .collect();
+            for (i, f) in &sent_json {
+                let _ = write!(lets, "let mut cognate_j{i} = None; ");
+                let _ = write!(
+                    sets,
+                    "if let Some(cognate_value) = cognate_j{i} {{ cognate_row.{f} = cognate_value; }} "
+                );
+            }
             format!("{{ {lets}let mut cognate_row = {create}; {sets}cognate_row }}")
         }
         AppE::Held {
@@ -1810,7 +1869,7 @@ fn null_of(ty: &FieldType) -> Option<String> {
 }
 
 /// A value given to a JSON column: PHP's model keeps its keys in the order given.
-fn keeps_order(v: &E) -> bool {
+pub(super) fn keeps_order(v: &E) -> bool {
     matches!(v, E::App(a) if matches!(&**a, AppE::Column { value, col } if col.ty == FieldType::Json && !is_null(value)))
 }
 
@@ -2073,6 +2132,22 @@ fn query(q: &AppQuery) -> String {
         // Laravel's `Builder::delete()` / `update()`: one statement, no model events (v0.11).
         QEnd::Delete => format!("i64::try_from({s}.delete().await?).unwrap_or(i64::MAX)"),
         QEnd::PluckList(f) => format!("{s}.pluck({m}::{f}).await?"),
+        QEnd::MySqlUpsert(write) => {
+            let mut rows = Vec::new();
+            for (id, text) in &write.rows {
+                let mut row = format!("laravel::db::Values::new().set(\"id\", {id}_i64)");
+                for (key, value) in text {
+                    let _ = write!(row, ".set({}, {}.to_owned())", lit(key), lit(value));
+                }
+                rows.push(row);
+            }
+            let rows = rows.join(", ");
+            format!(
+                "i64::try_from(laravel::db::table({}).upsert(vec![{rows}], [\"id\"], [{}]).await?).unwrap_or(i64::MAX)",
+                lit(&write.table),
+                lit(&write.update)
+            )
+        }
         QEnd::Update(sets) => {
             let mut values = "laravel::db::Values::new()".to_owned();
             for (f, v) in sets {
@@ -2104,7 +2179,7 @@ fn query(q: &AppQuery) -> String {
             QEnd::Pluck(_) | QEnd::PluckCast(..) | QEnd::GetFields(_) => {
                 "serde_json::json!([])".to_owned()
             }
-            QEnd::Delete | QEnd::Update(_) => "0_i64".to_owned(),
+            QEnd::Delete | QEnd::Update(_) | QEnd::MySqlUpsert(_) => "0_i64".to_owned(),
             QEnd::PluckList(_) => "Vec::new()".to_owned(),
             // PHP's `findOrFail(null)`, or `where($col, null)->firstOrFail()`: no row, its
             // `ModelNotFoundException` without a key.

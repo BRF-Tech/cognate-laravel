@@ -119,6 +119,19 @@ impl T<'_, '_> {
                 );
                 return None;
             }
+            // An Eloquent builder update binds literal strings unchanged. Let
+            // MySQL resolve the session zone, DST gaps and fractional seconds.
+            if self
+                .ctx
+                .app
+                .is_some_and(|a| a.driver == Some(ir::Driver::MySql))
+                && f.ty == FieldType::Timestamp
+                && col == "updated_at"
+                && let Expr::Str(raw) = &item.value
+            {
+                sets.push((f.name.clone(), E::Str(raw.clone())));
+                continue;
+            }
             let (field, v) = self.column_value(line, m, col, &item.value)?;
             if !Self::plain_write(&v) {
                 self.gap(

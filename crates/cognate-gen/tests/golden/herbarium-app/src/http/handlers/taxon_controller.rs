@@ -17,7 +17,7 @@ use crate::php::Json;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn show(Params(code): Params<String>) -> laravel::Result<Response> {
-    let taxon = crate::app_code::taxon_controller_resolve_taxon(code.clone()).await?;
+    let taxon = Box::pin(crate::app_code::taxon_controller_resolve_taxon(code.clone())).await?;
     let Some(taxon) = taxon.clone() else {
         return Err(crate::errors::Exception::http(404, "No such taxon.".to_owned()));
     };
@@ -60,7 +60,7 @@ pub async fn show(Params(code): Params<String>) -> laravel::Result<Response> {
 /// - condition that isn't a boolean at app/Http/Controllers/TaxonController.php:52
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn badge(Params(code): Params<String>) -> laravel::Result<Response> {
-    let taxon = crate::app_code::taxon_controller_resolve_taxon(code.clone()).await?;
+    let taxon = Box::pin(crate::app_code::taxon_controller_resolve_taxon(code.clone())).await?;
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/TaxonController.php:52, isn't translated (see cognate/report.json)"));
 }
 
@@ -71,7 +71,7 @@ pub async fn badge(Params(code): Params<String>) -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn loan(Params((code, sheets_text)): Params<(String, String)>) -> laravel::Result<Response> {
     let sheets = crate::php::route_int(sheets_text.clone(), "App\\Http\\Controllers\\TaxonController::loan(): Argument #2 ($sheets) must be of type int, string given".to_owned())?;
-    let taxon = crate::app_code::taxon_controller_resolve_taxon(code.clone()).await?;
+    let taxon = Box::pin(crate::app_code::taxon_controller_resolve_taxon(code.clone())).await?;
     let Some(taxon) = taxon.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };
@@ -84,7 +84,7 @@ pub async fn loan(Params((code, sheets_text)): Params<(String, String)>) -> lara
         })()
         .map_err(crate::errors::Exception::php)?;
         crate::errors::php_text(&cognate_value)?
-    }))?), "sheets": (crate::php::json_finite(&(crate::app_code::taxon_controller_allowed(taxon.clone(), sheets).await?))?) })).checked()?.into_response())
+    }))?), "sheets": (crate::php::json_finite(&(Box::pin(crate::app_code::taxon_controller_allowed(taxon.clone(), sheets)).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TaxonController@peek` (app/Http/Controllers/TaxonController.php:26).
@@ -93,7 +93,7 @@ pub async fn loan(Params((code, sheets_text)): Params<(String, String)>) -> lara
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn peek(Params(code): Params<String>) -> laravel::Result<Response> {
-    let taxon = crate::app_code::taxon_controller_resolve_taxon(code.clone()).await?;
+    let taxon = Box::pin(crate::app_code::taxon_controller_resolve_taxon(code.clone())).await?;
     Ok(Json(serde_json::json!({ "known": (crate::php::json_finite(&(taxon.clone().is_some()))?), "name": (crate::php::json_finite(&({
         let taxon = taxon.clone();
         #[allow(unused_parens)]

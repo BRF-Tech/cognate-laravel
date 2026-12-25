@@ -10,8 +10,8 @@ import (
 )
 
 // What PHP answers differently from 8.3 to 8.6, by version: the conversions of a float no int holds
-// and of NAN, trim()'s default characters, which `$2y$` texts are hashes and the messages of some
-// errors. The app's composer.json
+// and of NAN, trim()'s default characters, sprintf()'s precision without digits, which `$2y$` texts
+// are hashes and the messages of some errors. The app's composer.json
 // (require.php) says which versions run it (Versions). Where they all answer alike, that is the
 // answer; where they don't, the request stops with the 501 that says so (versionsDiffer), and only
 // for the values the difference shows on.

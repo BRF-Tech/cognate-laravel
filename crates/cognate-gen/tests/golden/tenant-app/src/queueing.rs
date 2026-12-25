@@ -13,10 +13,15 @@
 //!   caller's transaction, laravel-rust-core 0.1.5 `src/context/mod.rs:656-661`);
 //! - the `deferred`, `background` and `failover` drivers: laravel-rust has none of them, so the
 //!   dispatch answers 501 before the job goes anywhere (`unsent`);
-//! - any other driver: pushed at once, outside a transaction with `laravel::queue::dispatch`.
+//! - the `database` driver: laravel-rust's own queue, in this app's own tables
+//!   (`src/queue_tables.rs`), pushed at once outside a transaction with `laravel::queue::dispatch`.
 //!   Inside one PHP pushes it before the commit, which laravel-rust doesn't do (it holds every
 //!   dispatch until the commit: laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`), so that
-//!   path answers 501 (`crate::php::not_translated`), never a silent wait.
+//!   path answers 501 (`crate::php::not_translated`), never a silent wait;
+//! - any other driver answers 501.
+//!
+//! A handler, a middleware or a command that may send a job asks `ready` first, so a 501 of these
+//! comes before its first write.
 
 #![allow(dead_code)]
 
@@ -41,6 +46,8 @@ where
     J: laravel::queue::Job + Send + 'static,
 {
     let target = target(connection)?;
+    // Also before a job that waits: its 501 after the commit would come too late.
+    sendable(&target).await?;
     run(job, &target, after_commit, queue.map(str::to_owned), site).await
 }
 
@@ -76,10 +83,7 @@ where
         return laravel::queue::dispatch_sync(job).await;
     }
     if in_transaction().await? {
-        return Err(crate::php::not_translated(format!(
-            "a job dispatched to the `{}` queue inside a transaction ({site}): PHP pushes it before the commit, laravel-rust can't (see cognate/report.json)",
-            target.connection
-        )));
+        return Err(pushed_inside(target, site));
     }
     push(job, target, queue).await
 }
@@ -166,6 +170,123 @@ fn not_configured(name: &str) -> laravel::Error {
         errors: serde_json::Value::Null,
     }
     .raise()
+}
+
+/// A place that may send a job, and the places the job's own code sends jobs from.
+pub struct Site {
+    /// Where PHP dispatches it.
+    pub at: &'static str,
+    /// The connection the job names (`None`: `queue.default`).
+    pub connection: Option<&'static str>,
+    /// What the job says about it (`None`: the connection decides).
+    pub after_commit: Option<bool>,
+    /// It may run inside a transaction.
+    pub inside: bool,
+    pub then: &'static [Site],
+}
+
+/// Answers a request that may send a job this app can't send, before anything of it runs: a 501
+/// once a row is written would leave PHP's work half done. A connection PHP doesn't have is PHP's
+/// own exception, thrown where the job is sent.
+pub async fn ready(sites: &'static [Site]) -> laravel::Result<()> {
+    let mut left: Vec<(&Site, bool)> = sites.iter().rev().map(|site| (site, false)).collect();
+    while let Some((site, inside)) = left.pop() {
+        let target = match target(site.connection) {
+            Ok(target) => target,
+            Err(guard) if guard.status().as_u16() == 501 => return Err(guard),
+            Err(_) => continue,
+        };
+        let inside = inside || site.inside;
+        let waits = site.after_commit.unwrap_or(target.after_commit);
+        if target.driver == "sync" {
+            left.extend(site.then.iter().rev().map(|then| (then, inside && !waits)));
+            continue;
+        }
+        sendable(&target).await?;
+        if inside && !waits {
+            return Err(pushed_inside(&target, site.at));
+        }
+    }
+    Ok(())
+}
+
+/// The 501 of a job PHP pushes before the commit.
+fn pushed_inside(target: &Target, site: &str) -> laravel::Error {
+    crate::php::not_translated(format!(
+        "a job dispatched to the `{}` queue inside a transaction ({site}): PHP pushes it before the commit, laravel-rust can't (see cognate/report.json)",
+        target.connection
+    ))
+}
+
+/// Whether this app can send a job to `target`: in place, or to its own `database` queue, whose
+/// tables are there (src/queue_tables.rs).
+async fn sendable(target: &Target) -> laravel::Result<()> {
+    use laravel::config::queue::{ConnectionConfig, FailedJobs};
+    let name = &target.connection;
+    if target.driver == "sync" {
+        return Ok(());
+    }
+    if target.driver != "database" {
+        return Err(crate::php::not_translated(format!(
+            "a job on the queue connection `{name}` (driver `{}`): the generated app sends jobs on the `sync` and `database` drivers",
+            target.driver
+        )));
+    }
+    let config = laravel::config();
+    let Some(ConnectionConfig::Database(jobs)) = config.queue.connections.get(name) else {
+        return Err(crate::php::not_translated(format!(
+            "a job on the queue connection `{name}`, which laravel-rust's configuration hasn't got with the driver `database`"
+        )));
+    };
+    own_table(name, jobs.connection.as_deref(), &jobs.table, "available_at").await?;
+    if let FailedJobs::Database(failed) = &config.queue.failed {
+        own_table(name, failed.connection.as_deref(), &failed.table, "failed_at").await?;
+    }
+    Ok(())
+}
+
+/// Refuses a queue table that isn't there, or that is PHP's. `time` is a column laravel-rust keeps
+/// as a timestamp; PHP's `failed_jobs`, whose `failed_at` is one too, has no `job_id`.
+async fn own_table(
+    queue: &str,
+    connection: Option<&str>,
+    table: &str,
+    time: &str,
+) -> laravel::Result<()> {
+    static FOUND: std::sync::Mutex<std::collections::BTreeSet<(String, String)>> =
+        std::sync::Mutex::new(std::collections::BTreeSet::new());
+    let database = match connection {
+        Some(name) => laravel::db::connection(name).map_err(|_| {
+            crate::php::not_translated(format!(
+                "a job on the queue connection `{queue}`: its database connection `{name}` isn't in laravel-rust's configuration"
+            ))
+        })?,
+        None => laravel::db::default_connection()?,
+    };
+    let key = (database.name().to_owned(), table.to_owned());
+    // Each test has a database of its own.
+    let keep = laravel::config().app.env.as_str() != "testing";
+    let found = || FOUND.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if keep && found().contains(&key) {
+        return Ok(());
+    }
+    let columns = database.schema().columns(table).await?;
+    let Some(at) = columns.iter().find(|column| column.name == time) else {
+        return Err(crate::php::not_translated(format!(
+            "a job on the queue connection `{queue}`: its table `{table}` isn't there (the migration `cognate_queue_tables` makes it)"
+        )));
+    };
+    let kind = at.type_name.to_ascii_lowercase();
+    let own = kind.contains("timestamp") || kind.contains("datetime");
+    if !own || (time == "failed_at" && !columns.iter().any(|column| column.name == "job_id")) {
+        return Err(crate::php::not_translated(format!(
+            "a job on the queue connection `{queue}`: its table `{table}` is PHP's own, which only PHP's workers read (COGNATE_QUEUE_PREFIX names this app's)"
+        )));
+    }
+    if keep {
+        found().insert(key);
+    }
+    Ok(())
 }
 
 /// The connection PHP sends a job to, as `config/queue.php` defines it: the one the job names, else

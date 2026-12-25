@@ -58,31 +58,29 @@ pub async fn tenant(key: &str) -> laravel::Result<(cognate::PhpContext, String)>
 /// back; afterwards the tenant before it (or none) is current again, as `run()` restores it. A
 /// tenant the callback initializes ends with it too: `keep_tenant` holds it here, so neither a
 /// caller nor a middleware around `$next` goes on in it.
-pub async fn run_in<T, F>(key: &str, future: F) -> laravel::Result<T>
+pub fn run_in<T, F>(key: &str, future: F) -> impl std::future::Future<Output = laravel::Result<T>>
 where
     F: std::future::Future<Output = laravel::Result<T>>,
 {
-    let (context, connection) = tenant(key).await?;
-    run_scope(context, connection, future).await
+    run_scope(tenant(key), future)
 }
 
-/// `run_in` once the tenant is resolved. The callback's future is boxed before the scope holds
-/// it, so the scope's own future stays small. Unboxed, each `run_in` inside a `run_in` (a queued
-/// job, run synchronously, that dispatches another) held the whole callback once more, and a
-/// debug build overflowed tokio's 2 MiB worker stack.
+/// Box the callback before the first await. Otherwise every enclosing future, from tenant
+/// resolution to the HTTP handler, carries the entire callback across its suspension points.
 fn run_scope<T, F>(
-    context: cognate::PhpContext,
-    connection: String,
+    resolve: impl std::future::Future<Output = laravel::Result<(cognate::PhpContext, String)>>,
     future: F,
 ) -> impl std::future::Future<Output = laravel::Result<T>>
 where
     F: std::future::Future<Output = laravel::Result<T>>,
 {
-    let scoped = Box::pin(cognate::with_context(
-        context,
-        laravel::db::using_connection(connection, future),
-    ));
+    let callback = Box::pin(future);
     async move {
+        let (context, connection) = resolve.await?;
+        let scoped = cognate::with_context(
+            context,
+            laravel::db::using_connection(connection, callback),
+        );
         let (out, _) = keep_tenant(scoped).await;
         out
     }
@@ -90,24 +88,49 @@ where
 
 #[cfg(test)]
 mod run_scope_tests {
-    /// `run_in`'s scope doesn't grow with the callback: a callback that holds 64 KiB across an
-    /// await (a large job's future is that size) stays behind a box.
     #[test]
-    fn the_scope_does_not_hold_the_callback() {
-        let callback = async {
+    fn a_route_can_run_large_tenant_callbacks_on_a_small_stack() {
+        async fn action() -> laravel::Result<usize> {
             let buffer = [7u8; 64 * 1024];
-            std::future::ready(()).await;
-            Ok::<usize, laravel::Error>(buffer.iter().map(|b| usize::from(*b)).sum())
+            tokio::task::yield_now().await;
+            assert_eq!(cognate::current_context("tenant").unwrap().id, "north");
+            Ok(buffer.iter().map(|b| usize::from(*b)).sum())
+        }
+
+        assert!(std::mem::size_of_val(&action()) >= 64 * 1024);
+        let route = async {
+            for _ in 0..2 {
+                let tenant = cognate::PhpContext {
+                    name: "tenant".to_owned(),
+                    id: "north".to_owned(),
+                    data: Default::default(),
+                };
+                let connection = laravel::config().database.default.clone();
+                let resolved = std::future::ready(Ok((tenant, connection)));
+                let result = super::run_scope(resolved, action()).await.unwrap();
+                assert_eq!(result, 7 * 64 * 1024);
+                assert!(cognate::current_context("tenant").is_none());
+            }
         };
-        assert!(std::mem::size_of_val(&callback) >= 64 * 1024);
-        let tenant = cognate::PhpContext {
-            name: "tenant".to_owned(),
-            id: "north".to_owned(),
-            data: Default::default(),
-        };
-        let scope = super::run_scope(tenant, "tenant".to_owned(), callback);
-        let size = std::mem::size_of_val(&scope);
-        assert!(size < 4 * 1024, "run_in's scope is {size} bytes");
+        let size = std::mem::size_of_val(&route);
+        assert!(size < 4 * 1024, "route holds {size} bytes");
+        std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(move || {
+                tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap()
+                    .block_on(async {
+                        let app = laravel::Application::configure()
+                            .for_testing(env!("CARGO_MANIFEST_DIR"))
+                            .create();
+                        app.scope(async || route.await).await
+                    })
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 }
 
@@ -127,20 +150,16 @@ where
 /// its connection unless it names another, and `cognate::current_context("tenant")` is the tenant
 /// (stancl's `tenant()`; `tenancy()->initialized` is `is_some()`), which later bridge calls run
 /// in too (`cognate::with_context`).
-pub async fn in_tenant<F>(
+pub fn in_tenant<F>(
     context: cognate::PhpContext,
     connection: String,
     future: F,
-) -> laravel::Result<laravel::http::Response>
+) -> impl std::future::Future<Output = laravel::Result<laravel::http::Response>>
 where
     F: std::future::Future<Output = laravel::Result<laravel::http::Response>>,
 {
-    // stancl's `tenancy()->initialize()` keeps the tenant for the rest of PHP's request: a
-    // middleware that reads it after `$next` (`keep_tenant`) sees it there.
-    let _ = COGNATE_KEPT_TENANT.try_with(|kept| {
-        *kept.borrow_mut() = Some((context.clone(), connection.clone()));
-    });
-    cognate::with_context(context, laravel::db::using_connection(connection, future)).await
+    // Pass a pointer through the task-local scopes, even for a large handler body.
+    resume_tenant(Some((context, connection)), Box::pin(future))
 }
 
 tokio::task_local! {

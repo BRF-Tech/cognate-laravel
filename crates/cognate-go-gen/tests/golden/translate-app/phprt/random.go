@@ -28,6 +28,44 @@ type mtState struct {
 
 var mt mtState
 
+// randomSource is where random_int() and random_bytes() read their bytes when a test has set it.
+var randomSource struct {
+	sync.Mutex
+	read func([]byte) error
+}
+
+// SetRandomSource makes read the source of random_int() and random_bytes() until restore runs, so a
+// test gets the numbers PHP was given. Only a test calls it: without one, the bytes are the
+// operating system's.
+func SetRandomSource(read func([]byte) error) (restore func()) {
+	randomSource.Lock()
+	defer randomSource.Unlock()
+	before := randomSource.read
+	randomSource.read = read
+
+	return func() {
+		randomSource.Lock()
+		defer randomSource.Unlock()
+		randomSource.read = before
+	}
+}
+
+// secureBytes fills b with bytes no one can guess.
+func secureBytes(b []byte) {
+	randomSource.Lock()
+	read := randomSource.read
+	randomSource.Unlock()
+	if read == nil {
+		read = func(b []byte) error {
+			_, err := rand.Read(b)
+			return err
+		}
+	}
+	if err := read(b); err != nil {
+		Throw(`Random\RandomException`, "Cannot open source device ("+err.Error()+")")
+	}
+}
+
 func twist(m, u, v uint32, php bool) uint32 {
 	mix := (u & 0x80000000) | (v & 0x7fffffff)
 	lo := v & 1
@@ -181,9 +219,7 @@ func RandomBytes(n int64) string {
 		Throw("ValueError", "random_bytes(): Argument #1 ($length) must be greater than 0")
 	}
 	buf := make([]byte, n)
-	if _, err := rand.Read(buf); err != nil {
-		Throw(`Random\RandomException`, "Cannot open source device ("+err.Error()+")")
-	}
+	secureBytes(buf)
 
 	return string(buf)
 }
@@ -196,9 +232,7 @@ func RandomInt(min, max int64) int64 {
 	umax := uint64(max) - uint64(min)
 	read64 := func() uint64 {
 		var b [8]byte
-		if _, err := rand.Read(b[:]); err != nil {
-			Throw(`Random\RandomException`, "Cannot open source device ("+err.Error()+")")
-		}
+		secureBytes(b[:])
 		return binary.LittleEndian.Uint64(b[:])
 	}
 	r := read64()

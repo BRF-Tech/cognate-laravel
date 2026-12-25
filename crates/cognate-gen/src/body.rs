@@ -908,6 +908,8 @@ pub enum E {
         /// (`crate::php::int_key`): `/notes/abc` finds no row on SQLite and is PostgreSQL's error.
         /// 8 is SQLite's one-byte integer. `None` for a text key and for `column`.
         bits: Option<i64>,
+        /// Pass PHP's original route text to MySQL even for integer columns.
+        mysql_text: bool,
         /// Without the rows PHP soft-deleted.
         soft: bool,
     },
@@ -952,6 +954,10 @@ pub enum E {
     JsonResponse {
         value: Box<E>,
         status: u16,
+        /// The value's run tells whether it is JSON: the router's and `response($value)`'s own
+        /// rule (`Router::toResponse`, `Response::setContent`), an array or a model as JSON, any
+        /// other value as its text, null as an empty page. `response()->json()` is always JSON.
+        content: bool,
     },
     /// An HTML (text) response.
     Text {
@@ -2084,6 +2090,12 @@ pub fn translate(
                         .map(|(c, _)| c.clone())
                         .unwrap_or_default(),
                     key: Box::new(E::Var(format!("{name}_key"), key_ty.clone())),
+                    // MySQL compares the original parameter text with the integer key.
+                    // Parsing it first changes matches such as "1e0" and "1x".
+                    mysql_text: ctx
+                        .app
+                        .is_some_and(|a| a.driver == Some(crate::ir::Driver::MySql))
+                        && bind_bits.contains_key(name),
                     column: bind_columns.get(name).cloned(),
                     bits: bind_bits.get(name).copied(),
                     soft: ctx.app.and_then(|a| a.model(model)).is_some_and(|m| m.soft),
@@ -2481,6 +2493,8 @@ pub struct WorkerBody {
     pub runtime_gaps: Vec<Gap>,
     /// The body reads `$this->attempts()`: a job's `handle` takes laravel-rust's `&Attempt`.
     pub attempt: bool,
+    /// What the body does, statement by statement (`late.rs`).
+    pub parts: Vec<crate::late::Part>,
 }
 
 /// Translates a job's, command's or policy's method body with the given variables in scope and,
@@ -2509,6 +2523,7 @@ fn finish_worker(mut t: T<'_, '_>, f: &php::FunctionLike) -> WorkerBody {
         counts,
         runtime_gaps,
         attempt: t.worker.attempt,
+        parts: t.worker.parts,
     }
 }
 
@@ -2530,10 +2545,18 @@ fn translate_unit_with(
         php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
     }
     let mut stmts = Vec::new();
+    let mut marks = Vec::new();
     let mut ok = true;
     for s in &f.body {
+        let calls = t.package_calls;
         match t.stmt(s) {
             Some(out) => {
+                marks.push(reads::mark(
+                    s,
+                    stmts.len(),
+                    &ctx.effectful_injected(),
+                    t.package_calls > calls,
+                ));
                 t.credit_stmt(s);
                 stmts.extend(out);
             }
@@ -2561,6 +2584,7 @@ fn translate_unit_with(
     let counts = t.counts;
     mark_mutable_with(&mut stmts, &t.force_mut);
     if ok && t.gaps.is_empty() {
+        t.worker.parts = reads::job_parts(&stmts, &marks);
         if t.uses_locale {
             // Outside a request PHP's locale is the configured one.
             stmts.insert(
@@ -2897,10 +2921,48 @@ impl T<'_, '_> {
         (v, ty)
     }
 
+    /// `$request->input('key')` or `$request->query('key')`, with a text as its default or none
+    /// (`??` too), in a string context or under `(string)`: PHP converts the value the request
+    /// sent, so a list or an object is its "Array to string conversion".
+    pub(crate) fn sent_as_text(&self, v: &E) -> Option<E> {
+        self.ctx.app?;
+        let php = |op, args| E::App(Box::new(AppE::Php { op, args }));
+        let is_query = |v: &E| matches!(v, E::App(a) if matches!(&**a, AppE::QueryParam(_)));
+        let is_input = |v: &E| {
+            matches!(v, E::Input(_))
+                || matches!(v, E::App(a) if matches!(&**a, AppE::Php { op: "input_text_or", .. }))
+        };
+        let (read, default) = match v {
+            E::UnwrapOr(read, default) if matches!(&**default, E::Str(_)) => {
+                (&**read, Some((**default).clone()))
+            }
+            read => (read, None),
+        };
+        if is_query(read) {
+            let default = default.unwrap_or_else(|| E::Str(String::new()));
+            return Some(php("query_cast", vec![read.clone(), default]));
+        }
+        if !is_input(read) {
+            return None;
+        }
+        let sent = read.input_raw(false)?;
+        let sent = match default {
+            Some(default) => {
+                let default = self.to_json(default, &Ty::Str);
+                php("json_or", vec![sent, default])
+            }
+            None => sent,
+        };
+        Some(php("json_text", vec![sent]))
+    }
+
     /// An operand of `.` or a part of an interpolation: JSON as its text (`json_as_text`), and
     /// an optional route parameter's variable that is `null` without the parameter
     /// (`route_nulls`) as PHP reads `null` there, empty (an `int` one's value as its text).
     fn text_operand(&self, v: E, ty: Ty) -> (E, Ty) {
+        if let Some(text) = self.sent_as_text(&v) {
+            return (text, Ty::Str);
+        }
         let (v, ty) = self.json_as_text(v, ty);
         let op = if ty == Ty::Opt(Box::new(Ty::Str)) {
             "opt_text_or_empty"
@@ -3169,6 +3231,12 @@ pub fn middleware_params(f: &php::FunctionLike) -> Result<Vec<(String, Option<St
         if p.variadic || p.by_ref || p.nullable {
             return Err(format!(
                 "`${}`: a variadic, by-reference or nullable middleware parameter",
+                p.name
+            ));
+        }
+        if p.union {
+            return Err(format!(
+                "`${}`: a middleware parameter of more than one type (PHP coerces the route's text)",
                 p.name
             ));
         }
@@ -4973,6 +5041,7 @@ impl T<'_, '_> {
             return Some(E::JsonResponse {
                 value: Box::new(self.json(v, &ty)),
                 status: 200,
+                content: false,
             });
         }
         match e {
@@ -4995,16 +5064,16 @@ impl T<'_, '_> {
                     };
                     let status = self.status(line, status)?;
                     let (v, ty) = self.expr(line, body)?;
-                    Some(match ty {
-                        Ty::Str => E::Text {
-                            value: Box::new(v),
-                            status,
-                        },
-                        _ => E::JsonResponse {
-                            value: Box::new(self.json(v, &ty)),
-                            status,
-                        },
-                    })
+                    if ty == Ty::Response {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "response() of a response",
+                            String::new(),
+                        );
+                        return None;
+                    }
+                    self.content(line, body, v, ty, Some(status))
                 }
             },
             Expr::MethodCall {
@@ -5040,6 +5109,7 @@ impl T<'_, '_> {
                         Some(E::JsonResponse {
                             value: Box::new(self.json(v, &ty)),
                             status,
+                            content: false,
                         })
                     }
                     "noContent" if args.is_empty() => Some(E::NoContent),
@@ -5062,40 +5132,52 @@ impl T<'_, '_> {
             }
             other => {
                 let (v, ty) = self.expr(line, other)?;
-                // Router::toResponse writes scalars as HTML. json_encode() returns
-                // string|false even though the island carries it as a mixed value.
-                let text = |op, v| E::App(Box::new(AppE::Php { op, args: vec![v] }));
-                let value = match &ty {
-                    Ty::Response => return Some(v),
-                    Ty::Str => v,
-                    Ty::Null => E::Str(String::new()),
-                    Ty::Int => E::ToText(Box::new(v)),
-                    Ty::Float => text("float_text", v),
-                    Ty::Opt(t) if **t == Ty::Float => text("opt_float_text", v),
-                    Ty::Opt(t) if **t == Ty::Int => text("opt_int_text_or_empty", v),
-                    Ty::Opt(t) if **t == Ty::Str => text("opt_text_or_empty", v),
-                    Ty::Bool => text("json_text", self.to_json(v, &ty)),
-                    Ty::Opt(t) if **t == Ty::Bool => text("json_text", self.to_json(v, &ty)),
-                    Ty::Json if matches!(other, Expr::Call(f, _) if f == "json_encode") => {
-                        text("json_text", v)
-                    }
-                    _ => {
-                        let status = match &ty {
-                            Ty::Model(_) | Ty::OptModel(_) => self.model_status(line, &v)?,
-                            _ => 200,
-                        };
-                        return Some(E::JsonResponse {
-                            value: Box::new(self.json(v, &ty)),
-                            status,
-                        });
-                    }
-                };
-                Some(E::Text {
-                    value: Box::new(value),
-                    status: 200,
-                })
+                if ty == Ty::Response {
+                    return Some(v);
+                }
+                self.content(line, other, v, ty, None)
             }
         }
+    }
+
+    /// What Laravel answers with a value that isn't a response: one a route returns
+    /// (`Router::toResponse`, `given` is `None`) or `response($e, $status)`'s. Both write an array
+    /// or a model as JSON and any other value as text/html, null as no text. The router gives a
+    /// model the request created its 201.
+    fn content(&mut self, line: u32, e: &Expr, v: E, ty: Ty, given: Option<u16>) -> Option<E> {
+        // json_encode() returns string|false even though the island carries it as a mixed value.
+        let text = |op, v| E::App(Box::new(AppE::Php { op, args: vec![v] }));
+        let value = match &ty {
+            Ty::Str => v,
+            Ty::Null => E::Str(String::new()),
+            Ty::Int => E::ToText(Box::new(v)),
+            Ty::Float => text("float_text", v),
+            Ty::Opt(t) if **t == Ty::Float => text("opt_float_text", v),
+            Ty::Opt(t) if **t == Ty::Int => text("opt_int_text_or_empty", v),
+            Ty::Opt(t) if **t == Ty::Str => text("opt_text_or_empty", v),
+            Ty::Bool => text("json_text", self.to_json(v, &ty)),
+            Ty::Opt(t) if **t == Ty::Bool => text("json_text", self.to_json(v, &ty)),
+            Ty::Json if matches!(e, Expr::Call(f, _) if f == "json_encode") => text("json_text", v),
+            _ => {
+                let status = match (given, &ty) {
+                    (Some(status), _) => status,
+                    (None, Ty::Model(_) | Ty::OptModel(_)) => self.model_status(line, &v)?,
+                    (None, _) => 200,
+                };
+                let value = self.json(v, &ty);
+                let content = matches!(ty, Ty::Json | Ty::Opt(_) | Ty::OptModel(_))
+                    && !matches!(value, E::JsonObject(_) | E::JsonArray(_));
+                return Some(E::JsonResponse {
+                    value: Box::new(value),
+                    status,
+                    content,
+                });
+            }
+        };
+        Some(E::Text {
+            value: Box::new(value),
+            status: given.unwrap_or(200),
+        })
     }
 
     /// `view('name', [...])`: the converted view, with the relations it reads loaded first
@@ -5162,7 +5244,7 @@ impl T<'_, '_> {
                     let deep = match self.view_paths(
                         line,
                         k,
-                        &i.value,
+                        (&i.value, &v),
                         &ty,
                         &entry.paths,
                         &entry.source,
@@ -5356,7 +5438,7 @@ impl T<'_, '_> {
         &mut self,
         line: u32,
         key: &str,
-        value: &Expr,
+        (value, made): (&Expr, &E),
         ty: &Ty,
         paths: &std::collections::BTreeSet<(String, String)>,
         source: &str,
@@ -5423,6 +5505,40 @@ impl T<'_, '_> {
                         format!("`${key}`: `{p}` in {source}; {at}"),
                     ));
                 }
+            }
+        }
+        if app.driver == Some(crate::ir::Driver::MySql) {
+            // PHP asks for each of these where the view reads it. The generated app loads them
+            // for all rows at once, as `with()` does, and that matches a text key exactly.
+            let loaded = self
+                .loaded_of(value)
+                .or_else(|| app::eager_paths(made))
+                .unwrap_or_default();
+            let mut text = std::collections::BTreeSet::new();
+            for p in &wanted {
+                for (end, _) in p.match_indices('.').chain([(p.len(), "")]) {
+                    let path = &p[..end];
+                    if loaded.contains(path) || self.php_loads(value, path) {
+                        continue;
+                    }
+                    let joined = self
+                        .relation_steps(root, path)
+                        .and_then(|steps| steps.last().cloned())
+                        .and_then(|(model, field)| {
+                            let m = app.model(&model)?;
+                            let r = m.relations.iter().find(|r| r.field == field)?;
+                            Some(crate::mysql::integer_keys(m, r, &app.models))
+                        });
+                    if joined != Some(true) {
+                        text.insert(path.to_owned());
+                    }
+                }
+            }
+            for path in text {
+                wrong.push((
+                    "view reads an unloaded MySQL relation without integer keys",
+                    format!("`${key}`: `{path}` in {source}"),
+                ));
             }
         }
         let mut linked = false;
@@ -6023,7 +6139,8 @@ impl T<'_, '_> {
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
-                    let deep = match self.view_paths(line, k, &i.value, &ty, &paths, "its views") {
+                    let given = (&i.value, &v);
+                    let deep = match self.view_paths(line, k, given, &ty, &paths, "its views") {
                         Some(d) => d,
                         None => {
                             ok = false;
@@ -7853,6 +7970,41 @@ impl T<'_, '_> {
             (Vec::new(), Vec::new(), None, None);
         let mut connection: Option<String> = None;
         let last = links.len() - 1;
+        // PHP's `where()` asks for null with `is null`, and fails for it with an ordering.
+        // Neither target compares a column with a value of another type.
+        let compared = |t: &mut Self, name: &str, ty: &Ty| -> Option<()> {
+            if t.ctx.mode != Mode::Middleware {
+                return Some(());
+            }
+            let column = fields.iter().find(|(f, ..)| f == name).map(|(_, x, _)| x);
+            if matches!(
+                (column, ty),
+                (Some(FieldType::Text), Ty::Int | Ty::Float | Ty::Bool)
+                    | (
+                        Some(FieldType::I16 | FieldType::I32 | FieldType::I64),
+                        Ty::Str | Ty::Float | Ty::Bool
+                    )
+                    | (Some(FieldType::Bool), Ty::Str | Ty::Int | Ty::Float)
+            ) {
+                t.gap(
+                    line,
+                    GapClass::NotYet,
+                    "middleware query with a value of another type than the column",
+                    format!("`{model}::{name}`: {ty:?}"),
+                );
+                return None;
+            }
+            if matches!(ty, Ty::Opt(_)) {
+                t.gap(
+                    line,
+                    GapClass::NotYet,
+                    "middleware query with a value that may be null",
+                    "check it against null first (`if (! $value) abort(...)`)".to_owned(),
+                );
+                return None;
+            }
+            Some(())
+        };
         for (i, (m, args)) in links.iter().enumerate() {
             let pos = |n: usize| Expr::positional(args, n);
             match (*m, args.len()) {
@@ -7872,6 +8024,7 @@ impl T<'_, '_> {
                 ("where", 2) => {
                     let f = field(self, pos(0)?, true)?;
                     let (v, ty) = self.expr(line, pos(1)?)?;
+                    compared(self, &f, &ty)?;
                     filters.push((f, "eq", float_binding(v.for_column(), &ty)));
                 }
                 ("where", 3) => {
@@ -7905,6 +8058,7 @@ impl T<'_, '_> {
                         }
                     };
                     let (v, ty) = self.expr(line, pos(2)?)?;
+                    compared(self, &f, &ty)?;
                     let v = v.for_column();
                     filters.push((f, op, float_binding(v, &ty)));
                 }
@@ -8403,6 +8557,7 @@ Route::get('/json', fn () => response()->json(1.5, 201));
                 vec![S::Return(E::JsonResponse {
                     value: Box::new(E::ToJson(Box::new(E::Float(1.5)))),
                     status: 201,
+                    content: false,
                 })],
             ]
         );

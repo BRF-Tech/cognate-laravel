@@ -109,12 +109,42 @@ pub fn query_text(request: &laravel::http::Request, key: &str) -> laravel::Resul
             _ => Err(crate::php::not_translated("a non-text query value from merge()")),
         };
     }
+    match sent_query(request, key) {
+        Sent::Text(text) => Ok(text),
+        Sent::List => Err(crate::php::not_translated(format!(
+            "a list sent as `{key}`, which the app reads as text"
+        ))),
+    }
+}
+
+/// `(string) $request->query($key, $default)`: a list is PHP's "Array to string conversion".
+#[allow(dead_code)]
+pub fn query_cast(request: &laravel::http::Request, key: &str, default: &str) -> laravel::Result<String> {
+    if let Some(v) = request.extension::<MergedQuery>().and_then(|m| m.0.get(key)) {
+        return match v {
+            serde_json::Value::Null => Ok(default.to_owned()),
+            v => crate::php::json_text(v.clone()),
+        };
+    }
+    match sent_query(request, key) {
+        Sent::Text(text) => Ok(text.unwrap_or_else(|| default.to_owned())),
+        Sent::List => crate::php::json_text(serde_json::json!([])),
+    }
+}
+
+/// What a query holds under a name.
+enum Sent {
+    Text(Option<String>),
+    List,
+}
+
+fn sent_query(request: &laravel::http::Request, key: &str) -> Sent {
     let query = request.uri().query().unwrap_or("");
     let mut found = None;
     let mut list = false;
     for pair in query.split('&') {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-        let name = query_decode(k);
+        let name = php_name(&query_decode(k));
         if name == key {
             found = Some(query_decode(v));
             list = false;
@@ -123,13 +153,25 @@ pub fn query_text(request: &laravel::http::Request, key: &str) -> laravel::Resul
         }
     }
     if list {
-        return Err(crate::php::not_translated(format!(
-            "a list sent as `{key}`, which the app reads as text"
-        )));
+        return Sent::List;
     }
-    Ok(found
-        .map(|s| crate::php::trimmed(key, &s).to_owned())
-        .filter(|s| !s.is_empty()))
+    Sent::Text(
+        found
+            .map(|s| crate::php::trimmed(key, &s).to_owned())
+            .filter(|s| !s.is_empty()),
+    )
+}
+
+/// A query's name as PHP registers it: `_` for each dot and blank before the first `[`, and for
+/// a `[` that is never closed.
+fn php_name(name: &str) -> String {
+    let name = name.split('\0').next().unwrap_or_default().trim_start_matches(' ');
+    let (base, keys) = name.split_at(name.find('[').unwrap_or(name.len()));
+    let base = base.replace(['.', ' '], "_");
+    match keys.strip_prefix('[') {
+        Some(open) if !open.contains(']') => format!("{base}_{}", open.replace(['.', ' '], "_")),
+        _ => base + keys,
+    }
 }
 
 fn query_decode(s: &str) -> String {
@@ -199,7 +241,7 @@ fn scalar_text(value: Option<serde_json::Value>) -> Option<String> {
     match value? {
         serde_json::Value::String(s) => Some(s),
         // A float as PHP prints it: `7.0` is `7`.
-        n @ serde_json::Value::Number(_) => Some(crate::php::json_text(n)),
+        n @ serde_json::Value::Number(_) => Some(crate::php::plain_text(n)),
         serde_json::Value::Bool(true) => Some("1".to_owned()),
         _ => None,
     }

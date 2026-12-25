@@ -39,7 +39,7 @@ pub(crate) async fn run(
         Ok(())
     })
     .await?;
-    let _ = crate::app_code::desk_assign_to(campus.id.clone()).await?;
+    let _ = Box::pin(crate::app_code::desk_assign_to(campus.id.clone())).await?;
     out.line(Some("info"), &format!("Campus open: {}", campus.id.clone()));
     Ok(0)
 }

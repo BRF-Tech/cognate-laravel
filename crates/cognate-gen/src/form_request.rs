@@ -578,6 +578,36 @@ fn only_variable(body: &[Stmt], is: &dyn Fn(&Expr) -> bool) -> Option<(usize, St
     (writes == 1 && !before.contains(&name)).then_some((i, name))
 }
 
+/// A text lookup may read only the unmodified result of the preceding validation.
+pub(crate) fn validated_text(prefix: &[Stmt], variable: &str, column: &str) -> bool {
+    let Some((at, name)) = only_variable(prefix, &|e| {
+        matches!(e, Expr::MethodCall { object, method, .. }
+            if method == "validate" && crate::inputs::is_request(object))
+    }) else {
+        return false;
+    };
+    if name != variable || changes_input(&prefix[at + 1..], Some(variable)) {
+        return false;
+    }
+    let Stmt::Expr(_, Expr::Assign { value, .. }) = &prefix[at] else {
+        return false;
+    };
+    let Expr::MethodCall { args, .. } = value.as_ref() else {
+        return false;
+    };
+    Expr::positional(args, 0).is_some_and(|rules| {
+        rule_texts(rules).iter().any(|(key, texts)| {
+            key == column
+                && texts.as_ref().is_some_and(|rules| {
+                    rules.iter().any(|r| r == "required")
+                        && rules
+                            .iter()
+                            .any(|r| matches!(r.as_str(), "string" | "email"))
+                })
+        })
+    })
+}
+
 /// `$request->x` and `$request['x']` after `$data = $request->validate(..)`, for a field a rule
 /// names: `Request::__get()` answers `$request->all()`'s value, else the route's parameter `x`.
 /// The validator passed that value on in `$data`, unless a rule may have left it out, so they

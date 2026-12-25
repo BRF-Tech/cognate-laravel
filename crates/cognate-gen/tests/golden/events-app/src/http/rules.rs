@@ -852,12 +852,8 @@ impl Checker<'_> {
                 _ => false,
             },
             "date" => match value {
-                Value::String(s) => match date(s) {
-                    Some(Date::At { real, .. }) => real,
-                    Some(Date::No) => false,
-                    None => return Err(date_gap()),
-                },
-                Value::Number(_) => return Err(date_gap()),
+                Value::String(s) => valid_calendar(s)?,
+                Value::Number(n) => valid_calendar(&n.to_string())?,
                 _ => false,
             },
             "date_format" => {
@@ -1586,7 +1582,11 @@ fn email(s: &str) -> Option<bool> {
     if local.is_empty() || domain.is_empty() {
         return Some(false);
     }
-    if !local.bytes().all(|b| b.is_ascii_alphanumeric() || b".!#$%&'*+-/=?^_`{|}~".contains(&b))
+    if !local.chars().all(|c| {
+        c.is_ascii_alphanumeric()
+            || ".!#$%&'*+-/=?^_`{|}~".contains(c)
+            || matches!(c, 'À'..='Ö' | 'Ø'..='ö' | 'ø'..='ſ')
+    })
         || !domain.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
         || local.len() > 64
         || domain.split('.').any(|l| l.len() >= 63)
@@ -1599,6 +1599,17 @@ fn email(s: &str) -> Option<bool> {
         return Some(false);
     }
     Some(!domain.starts_with('-') && !domain.ends_with('-') && !domain.contains("-."))
+}
+
+#[test]
+fn latin_email_local_part() {
+    for name in ["test+tag", "élève", "Český", "Özışık", "søren"] {
+        assert_eq!(email(&format!("{name}@example.test")), Some(true));
+    }
+    assert_eq!(email("é..e@example.test"), Some(false));
+    assert_eq!(email("a×b@example.test"), None);
+    assert_eq!(email("a÷b@example.test"), None);
+    assert_eq!(email("a@é.test"), None);
 }
 
 fn mac(s: &str) -> bool {
@@ -1776,7 +1787,73 @@ enum Date {
 }
 
 fn date_gap() -> laravel::Error {
-    not_translated("a date text that isn't Y-m-d, Y-m-d H:i[:s] or ISO 8601")
+    not_translated("a date outside the supported calendar and timestamp formats")
+}
+
+fn valid_calendar(text: &str) -> laravel::Result<bool> {
+    use std::sync::LazyLock;
+    static NO_DAY: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)^(?:-?(?:[0-9]{1,4}|[0-9]{1,2}\.[0-9]{1,2})|[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?: *(?:am|pm))?)\z").unwrap()
+    });
+    if !text.bytes().any(|b| b.is_ascii_digit()) || NO_DAY.is_match(text.trim()) {
+        return Ok(false);
+    }
+    // Laravel checks the original day, even when PHP normalizes hour 24
+    // or accepts a numeric offset outside the range we store.
+    static DAY_WITH_TIME: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^([0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ](?:[01][0-9]|2[0-4]):[0-5][0-9](?::[0-5][0-9])?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?\z").unwrap()
+    });
+    let parsed = date(text).or_else(|| {
+        let parts = DAY_WITH_TIME.captures(text.trim())?;
+        date(parts.get(1)?.as_str())
+    });
+    match parsed.ok_or_else(date_gap)? {
+        Date::At { real, .. } => Ok(real),
+        Date::No => Ok(false),
+    }
+}
+
+#[test]
+fn date_rule_accepts_24_01_and_plus_15_00_without_relaxing_timestamps() {
+    for text in ["2024-02-29 24:01", "2024-02-29T12:00:00+15:00"] {
+        assert!(valid_calendar(text).unwrap(), "{text}");
+        assert!(date(text).is_none(), "{text}");
+        assert!(crate::php::calendar(text).is_none(), "{text}");
+    }
+    for text in ["2023-02-29 24:01", "2023-02-29T12:00:00+15:00"] {
+        assert!(!valid_calendar(text).unwrap(), "{text}");
+    }
+}
+
+#[test]
+fn calendar_rule_checks_the_day_before_writing() {
+    for text in [
+        "2026-1-5",
+        "2026/12/31",
+        "12/31/2026",
+        "01/02/2026",
+        "31.12.2026",
+        "31-12-2026",
+        "20261231",
+        "31 December 2026",
+        "December 31, 2026",
+        "31 Dec 2026 10:30 PM",
+        "Thu, 31 Dec 2026 12:01 AM UTC",
+        "Thursday, December 31, 2026",
+        "2026-12-31T10:30Z",
+        "2026-12-31T10:30:45.123456+03:00",
+        "2026-12-31 10:30 UTC",
+        "2026-12-31 24:00",
+        " 2026-12-31 ",
+    ] {
+        assert!(valid_calendar(text).unwrap(), "{text}");
+    }
+    for text in ["tomorrow", "10:30 PM", "2026-02-31", "2025-02-29", "31.02.2026", "123"] {
+        assert!(!valid_calendar(text).unwrap(), "{text}");
+    }
+    for text in ["2026-12-31 +1 day", "@123", "2026W53", "2026-12-31 10:30 Europe/Berlin", "2026-12-31 10:30 CET", "first day of December 2026", "12/31/26"] {
+        assert_eq!(valid_calendar(text).unwrap_err().status().as_u16(), 501, "{text}");
+    }
 }
 
 /// A text as `strtotime()` reads it, in the forms this app's code knows; `None` for any other.
@@ -1789,51 +1866,9 @@ fn date(s: &str) -> Option<Date> {
             .any(|w| lower == *w || (lower.len() > 6 && w.len() >= 6 && lower.starts_with(w)));
         return (!known && (!s.contains('_') || lower == s)).then_some(Date::No);
     }
-    let b = s.as_bytes();
-    let two = |at: usize| -> Option<i64> { b.get(at..at + 2).filter(|p| p.iter().all(u8::is_ascii_digit)).map(|p| i64::from(p[0] - b'0') * 10 + i64::from(p[1] - b'0')) };
-    let is = |at: usize, c: &[u8]| b.get(at).is_some_and(|x| c.contains(x));
-    if b.len() < 10 || !is(4, b"-") || !is(7, b"-") || !s.is_ascii() {
-        return None;
-    }
-    let year = two(0)? * 100 + two(2)?;
-    let (month, day) = (two(5)?, two(8)?);
-    if b.len() > 10 {
-        if !is(10, b" T") || !is(13, b":") {
-            return None;
-        }
-        let (hour, minute) = (two(11)?, two(14)?);
-        let mut at = 16;
-        let mut second = 0;
-        let seconds = is(16, b":");
-        if seconds {
-            second = two(17)?;
-            at = 19;
-            if is(19, b".") {
-                let n = b[20..].iter().take_while(|c| c.is_ascii_digit()).count();
-                if n == 0 || n > 6 {
-                    return None;
-                }
-                at = 20 + n;
-            }
-        }
-        let zone = &s[at..];
-        let offset = zone.len() == 6 && is(at, b"+-") && is(at + 3, b":") && two(at + 1)? <= 14 && two(at + 4)? < 60;
-        if !(zone.is_empty() || (seconds && (zone == "Z" || offset))) || hour > 23 || minute > 59 || second > 59 {
-            return None;
-        }
-    }
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let last = match month {
-        2 => 28 + i64::from(leap),
-        4 | 6 | 9 | 11 => 30,
-        1..=12 => 31,
-        _ => 0,
-    };
-    let real = year >= 1 && day >= 1 && day <= last;
-    let at = real
-        .then(|| crate::clock::from_db_text_in(s, crate::clock::timezone()).ok())
-        .flatten()
-        .map(|t| crate::clock::at(t).as_second());
+    let parsed = crate::php::calendar(s)?;
+    let real = parsed.wall.is_some();
+    let at = parsed.instant();
     Some(Date::At { real, at })
 }
 
@@ -2419,6 +2454,7 @@ mod tests {
         laravel::Application::configure()
             .with_middleware(|middleware, _| {
                 middleware.prepend(crate::http::php_input::merge_input);
+                middleware.prepend(crate::http::php_input::clear_names);
             })
             .with_routing(|routing, _| {
                 routing.routes(|route| {

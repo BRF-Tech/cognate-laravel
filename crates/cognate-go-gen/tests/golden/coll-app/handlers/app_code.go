@@ -176,7 +176,7 @@ func AppTrailDescribeBook(r *web.Request, target *models.Book) (*string, error) 
 		var text any = nil
 		_ = text
 		if !(!php.Truthy(text)) {
-			return php.Ptr(php.Str(text)), nil
+			return php.Ptr(php.JSONText(text)), nil
 		}
 	}
 	if true {
@@ -190,7 +190,7 @@ func AppTrailDescribeBook(r *web.Request, target *models.Book) (*string, error) 
 		var text any = nil
 		_ = text
 		if !(!php.Truthy(text)) {
-			return php.Ptr(php.Str(text)), nil
+			return php.Ptr(php.JSONText(text)), nil
 		}
 	}
 	return php.Ptr(php.Str(cognate_go1.ID)), nil
@@ -207,14 +207,14 @@ func AppTrailDescribeShelf(r *web.Request, target *models.Shelf) (*string, error
 		var text any = nil
 		_ = text
 		if !(!php.Truthy(text)) {
-			return php.Ptr(php.Str(text)), nil
+			return php.Ptr(php.JSONText(text)), nil
 		}
 	}
 	if true {
 		var text any = nil
 		_ = text
 		if !(!php.Truthy(text)) {
-			return php.Ptr(php.Str(text)), nil
+			return php.Ptr(php.JSONText(text)), nil
 		}
 	}
 	if true {
@@ -241,7 +241,7 @@ func AppTrailNoteBook(r *web.Request, verb string, target *models.Book, diff any
 	cognate_go2 := *member
 	_ = cognate_go2
 	cognate_go3 := verb
-	cognate_go4 := cognate_go2.Class + ":" + php.Str(cognate_go2.Key())
+	cognate_go4 := cognate_go2.Class + ":" + php.JSONText(cognate_go2.Key())
 	cognate_go5 := cognate_go4
 	cognate_go6, err := php.BindOptText(cognate_go2.Attribute("name"))
 	if err != nil {
@@ -296,7 +296,7 @@ func AppTrailNoteShelf(r *web.Request, verb string, target *models.Shelf, diff a
 	cognate_go2 := *member
 	_ = cognate_go2
 	cognate_go3 := verb
-	cognate_go4 := cognate_go2.Class + ":" + php.Str(cognate_go2.Key())
+	cognate_go4 := cognate_go2.Class + ":" + php.JSONText(cognate_go2.Key())
 	cognate_go5 := cognate_go4
 	cognate_go6, err := php.BindOptText(cognate_go2.Attribute("name"))
 	if err != nil {

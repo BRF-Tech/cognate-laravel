@@ -20,6 +20,10 @@ pub enum Step {
     Call(String),
     /// It runs a member of the app's services.
     Service(String),
+    /// It sends a queued job, by its name: on the `sync` queue it runs in the request.
+    Job(String),
+    /// It sends a request with Laravel's HTTP client.
+    Http,
     /// It reads rows of a model, or of the relation `path` of one.
     Rows { model: String, path: String },
     /// It may answer 501. `early`: the same check runs before the body's first write too.
@@ -58,6 +62,7 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
         | "sent_opt_bool" | "input_text_or" | "bind_text" | "bind_opt_text" => {
             "a value of the request in another type than the code reads"
         }
+        "int_arithmetic" => "an integer operation whose result may leave the integers",
         "in_array_loose" => "`in_array()` of values of different types",
         "mb_strtolower" | "mb_strtoupper" => "a letter whose case PHP versions change differently",
         "int_key" | "text_int_key" | "json_get_key" | "json_index" => {
@@ -82,6 +87,8 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
 
 struct Look<'a> {
     app: &'a App,
+    /// Why the target's HTTP client may answer 501, if it may.
+    http: Option<&'a str>,
     fns: BTreeMap<&'a str, &'a AppFn>,
 }
 
@@ -89,7 +96,7 @@ struct Look<'a> {
 #[derive(Default)]
 struct Seen<'a> {
     reasons: Vec<String>,
-    /// The functions being walked, each with whether rows were written at its call.
+    /// The functions and jobs being walked, each with whether rows were written at its call.
     open: BTreeSet<(&'a str, bool)>,
 }
 
@@ -105,6 +112,16 @@ impl<'a> Look<'a> {
             for step in &part.steps {
                 match step {
                     Step::Call(name) => now |= self.call(name, &at, now, seen),
+                    // On a queue the job's own row is written.
+                    Step::Job(name) => {
+                        self.job(name, now, seen);
+                        now = true;
+                    }
+                    Step::Http if now => {
+                        if let Some(why) = self.http {
+                            seen.add(&at, why);
+                        }
+                    }
                     Step::Service(member) if now => {
                         seen.add(&at, &format!("a call of `{member}`, which may stop"));
                     }
@@ -140,13 +157,23 @@ impl<'a> Look<'a> {
         if !seen.open.insert((name, written)) {
             return false;
         }
-        let file = f
-            .source
-            .rsplit_once(':')
-            .map_or(f.source.as_str(), |(f, _)| f);
-        let wrote = self.walk(file, &f.parts, written, seen);
+        let wrote = self.walk(file_of(&f.source), &f.parts, written, seen);
         seen.open.remove(&(name, written));
         wrote
+    }
+
+    /// What the job `name` does: its `handle()`, then its `failed()`, after what that wrote.
+    fn job(&self, name: &str, written: bool, seen: &mut Seen<'a>) {
+        let Some(j) = self.app.jobs.iter().find(|j| j.name == name) else {
+            return;
+        };
+        if !seen.open.insert((j.name.as_str(), written)) {
+            return;
+        }
+        let file = file_of(&j.source);
+        let wrote = self.walk(file, &j.parts, written, seen);
+        self.walk(file, &j.failed_parts, wrote, seen);
+        seen.open.remove(&(j.name.as_str(), written));
     }
 
     /// Why a row of `model` (of its relation `path`) may stop when it is read: a column whose
@@ -188,28 +215,140 @@ impl Seen<'_> {
     }
 }
 
-/// The reasons of each handler that has any, and of its routes, by unit.
-pub fn found(app: &App) -> BTreeMap<String, Vec<String>> {
+/// PHP middleware may already have written by the time the handler runs. Keep this
+/// route-specific: another registration of the same handler may have no middleware.
+fn writer<'a>(app: &'a App, r: &crate::ir::Route) -> Option<&'a str> {
+    r.middleware.iter().find_map(|m| {
+        let crate::ir::MiddlewareRef::Stub(path) = m else {
+            return None;
+        };
+        let module = path.split("::").next()?;
+        app.writing_middleware.get(module).map(String::as_str)
+    })
+}
+
+fn registrations(app: &App) -> impl Iterator<Item = &crate::ir::Route> {
+    app.routes
+        .web
+        .iter()
+        .chain(&app.routes.api)
+        .chain(&app.routes.plain)
+}
+
+/// Matched route IDs to refuse after the connector check and before application middleware.
+/// A guard prefix still runs when it cannot follow a middleware write.
+pub fn early_routes(app: &App) -> BTreeSet<String> {
+    let mut stubs = BTreeMap::new();
+    for module in &app.handlers {
+        for h in &module.handlers {
+            let whole = match &h.body {
+                Body::Stub(_) => true,
+                Body::Translated(t) if t.cut.is_some() => false,
+                _ => continue,
+            };
+            stubs.insert((module.module.as_str(), h.function.as_str()), whole);
+        }
+    }
+    let mut ids = BTreeSet::new();
+    for r in registrations(app) {
+        let refuses = |module: &str, function: &str| {
+            stubs
+                .get(&(module, function))
+                .is_some_and(|whole| *whole || writer(app, r).is_some())
+        };
+        let domain = r.domain.as_deref();
+        match &r.target {
+            crate::ir::RouteTarget::Handler { module, function } if refuses(module, function) => {
+                ids.insert(crate::connector::route_id(&r.methods, domain, &r.php_uri));
+            }
+            crate::ir::RouteTarget::Dispatch { function } => {
+                if let Some(d) = app.dispatchers.iter().find(|d| &d.function == function) {
+                    for c in &d.candidates {
+                        if (c.not_here.is_some() || refuses(&c.module, &c.function))
+                            && let Some((_, uri)) = c.php_route.split_once(' ')
+                        {
+                            ids.insert(crate::connector::route_id(&c.methods, domain, uri));
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    ids
+}
+
+/// `source` without its line.
+fn file_of(source: &str) -> &str {
+    source.rsplit_once(':').map_or(source, |(file, _)| file)
+}
+
+/// The reasons of each handler and queued job that has any, and of the handler's routes, by unit.
+/// `http`: why the target's HTTP client may answer 501, if it may.
+pub fn found(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
     let look = Look {
         app,
+        http,
         fns: app.app_fns.iter().map(|f| (f.rust.as_str(), f)).collect(),
     };
+    let mut writers = BTreeMap::new();
+    for r in registrations(app) {
+        if let Some(middleware) = writer(app, r) {
+            writers.insert(format!("{} {}", r.methods.join("|"), r.php_uri), middleware);
+            if let crate::ir::RouteTarget::Dispatch { function } = &r.target
+                && let Some(d) = app.dispatchers.iter().find(|d| &d.function == function)
+            {
+                for c in &d.candidates {
+                    writers.insert(c.php_route.clone(), middleware);
+                }
+            }
+        }
+    }
     let mut out = BTreeMap::new();
     for h in app.handlers.iter().flat_map(|m| &m.handlers) {
         let Body::Translated(t) = &h.body else {
             continue;
         };
         let source = h.source.as_deref().unwrap_or(&h.php);
-        let file = source.rsplit_once(':').map_or(source, |(f, _)| f);
         let mut seen = Seen::default();
+        let file = file_of(source);
         look.walk(file, &t.parts, false, &mut seen);
-        if seen.reasons.is_empty() {
+        if !seen.reasons.is_empty() {
+            for r in &h.routes {
+                out.insert(format!("route:{r}"), seen.reasons.clone());
+            }
+            out.insert(format!("handler:{}", h.php), seen.reasons);
+        }
+        if t.cut.is_some() {
             continue;
         }
-        for r in &h.routes {
-            out.insert(format!("route:{r}"), seen.reasons.clone());
+        for route in &h.routes {
+            let Some(middleware) = writers.get(route) else {
+                continue;
+            };
+            let mut after = Seen::default();
+            look.walk(file, &t.parts, true, &mut after);
+            for gap in &t.runtime_gaps {
+                after.add(gap.location.as_deref().unwrap_or(source), &gap.construct);
+            }
+            if !after.reasons.is_empty() {
+                out.insert(
+                    format!("route:{route}"),
+                    after
+                        .reasons
+                        .into_iter()
+                        .map(|why| format!("after middleware `{middleware}` may write: {why}"))
+                        .collect(),
+                );
+            }
         }
-        out.insert(format!("handler:{}", h.php), seen.reasons);
+    }
+    for j in app.jobs.iter().filter(|j| j.body.is_some()) {
+        let mut seen = Seen::default();
+        look.job(&j.name, false, &mut seen);
+        if !seen.reasons.is_empty() {
+            out.insert(format!("job:{}", j.php_class), seen.reasons);
+        }
     }
     out
 }

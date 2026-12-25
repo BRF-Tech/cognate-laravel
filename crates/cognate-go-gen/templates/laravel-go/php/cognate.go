@@ -133,6 +133,7 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 
 		return cognateAnswer(r.Request, claim, matched)
 	}
+	// cognate: refuse stubs before middleware
 	r, refused := parseCheck(r)
 	if refused != nil {
 		return refused

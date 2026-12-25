@@ -531,7 +531,8 @@
         "diff_key": "POST api/accounts/{account}/payments",
         "php": "App\\Http\\Controllers\\PaymentController@pay",
         "stops_after_write": [
-          "app/Http/Controllers/PaymentController.php:21: a value for an integer column that isn't written as a whole number"
+          "app/Http/Controllers/PaymentController.php:21: a value for an integer column that isn't written as a whole number",
+          "app/Services/Ledger.php:21: an integer operation whose result may leave the integers"
         ]
       }
     },
@@ -982,7 +983,8 @@
         "methods": 1,
         "methods_translated": 1,
         "stops_after_write": [
-          "app/Http/Controllers/PaymentController.php:21: a value for an integer column that isn't written as a whole number"
+          "app/Http/Controllers/PaymentController.php:21: a value for an integer column that isn't written as a whole number",
+          "app/Services/Ledger.php:21: an integer operation whose result may leave the integers"
         ]
       }
     },

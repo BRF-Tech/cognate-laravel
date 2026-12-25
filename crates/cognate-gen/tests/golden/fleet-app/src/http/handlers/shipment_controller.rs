@@ -18,6 +18,6 @@ use crate::php::Json;
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn quote(Params(tariff): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
     let grams = 1_i64.max(crate::php::input_integer(crate::http::middleware::input_value(&mut request, "grams").await?, 250_i64)?);
-    let zone = crate::php::mb_substr(&crate::php::trim(&crate::php::opt_text_or_empty(crate::php::input_text_or(crate::http::middleware::input_value(&mut request, "zone").await?, "metro".to_owned())?))?, 0_i64, Some(8_i64));
-    Ok(Json(crate::php::json_finite(&(crate::app_code::shipping_desk_quote(tariff.clone(), zone.clone(), grams).await?))?).checked()?.into_response())
+    let zone = crate::php::mb_substr(&crate::php::trim(&crate::php::json_text(crate::php::sent_or(crate::http::middleware::input_value(&mut request, "zone").await?, "metro".to_owned()))?)?, 0_i64, Some(8_i64));
+    Ok(Json(crate::php::json_finite(&(Box::pin(crate::app_code::shipping_desk_quote(tariff.clone(), zone.clone(), grams)).await?))?).checked()?.into_response())
 }

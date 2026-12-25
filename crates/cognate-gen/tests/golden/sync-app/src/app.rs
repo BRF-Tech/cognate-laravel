@@ -31,6 +31,10 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
+        // The `database` queue keeps its jobs in this app's own tables (src/queue_tables.rs).
+        .with_config(|config, env| {
+            crate::queue_tables::configure(config, env.get::<String>("COGNATE_QUEUE_PREFIX"));
+        })
         // The SQLite file keeps the journal mode PHP gives it (src/sqlite.rs).
         .with_config(|config, _| {
             let mode: Option<String> = None;

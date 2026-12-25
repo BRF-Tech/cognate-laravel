@@ -20,6 +20,8 @@ import (
 // 14, a date as Carbon's __toString (`Y-m-d H:i:s` in its zone).
 func Str(v any) string {
 	switch v := v.(type) {
+	case notACase:
+		v.raise()
 	case nil:
 		return ""
 	case string:
@@ -67,6 +69,17 @@ func Str(v any) string {
 	}
 
 	return fmt.Sprint(v)
+}
+
+// JSONText is (string) of a value that may be an array: PHP's "Array to string conversion", which
+// Laravel turns into an ErrorException, for one.
+func JSONText(v any) string {
+	switch v.(type) {
+	case Object, []any:
+		panic(Thrown("Array to string conversion", "ErrorException", "Exception", "Throwable"))
+	}
+
+	return Str(v)
 }
 
 // Truthy is PHP's truthiness of a value: "", "0", 0, 0.0, null, false and an empty array are

@@ -1,7 +1,8 @@
 /// SQLite applies integer affinity but can still store a real, text or a blob.
 /// A missing inner value records unsupported storage, distinct from a SQL
 /// NULL in the outer Option. Loading the model never exposes that value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The default is that missing value: an attribute a new model doesn't have yet.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SqliteTiny<T>(Option<T>);
 
 pub fn sqlite_tiny<T>(value: T) -> SqliteTiny<T> {
