@@ -250,32 +250,47 @@ pub fn early_routes(app: &App) -> BTreeSet<String> {
         }
     }
     let mut ids = BTreeSet::new();
-    for r in registrations(app) {
-        let refuses = |module: &str, function: &str| {
-            stubs
+    each_registration(app, |id, module, function, writes, unavailable| {
+        if unavailable
+            || stubs
                 .get(&(module, function))
-                .is_some_and(|whole| *whole || writer(app, r).is_some())
+                .is_some_and(|whole| *whole || writes)
+        {
+            ids.insert(id);
+        }
+    });
+    ids
+}
+
+/// Visit the handler that actually owns each PHP registration. Two registrations of
+/// the same handler need not have the same middleware.
+pub(crate) fn each_registration(app: &App, mut visit: impl FnMut(String, &str, &str, bool, bool)) {
+    for r in registrations(app) {
+        let writes = writer(app, r).is_some();
+        let id = |methods: &[String], uri: &str| {
+            crate::connector::route_id(methods, r.domain.as_deref(), uri)
         };
-        let domain = r.domain.as_deref();
         match &r.target {
-            crate::ir::RouteTarget::Handler { module, function } if refuses(module, function) => {
-                ids.insert(crate::connector::route_id(&r.methods, domain, &r.php_uri));
+            crate::ir::RouteTarget::Handler { module, function } => {
+                visit(id(&r.methods, &r.php_uri), module, function, writes, false);
             }
             crate::ir::RouteTarget::Dispatch { function } => {
                 if let Some(d) = app.dispatchers.iter().find(|d| &d.function == function) {
                     for c in &d.candidates {
-                        if (c.not_here.is_some() || refuses(&c.module, &c.function))
-                            && let Some((_, uri)) = c.php_route.split_once(' ')
-                        {
-                            ids.insert(crate::connector::route_id(&c.methods, domain, uri));
+                        if let Some((_, uri)) = c.php_route.split_once(' ') {
+                            visit(
+                                id(&c.methods, uri),
+                                &c.module,
+                                &c.function,
+                                writes,
+                                c.not_here.is_some(),
+                            );
                         }
                     }
                 }
             }
-            _ => {}
         }
     }
-    ids
 }
 
 /// `source` without its line.

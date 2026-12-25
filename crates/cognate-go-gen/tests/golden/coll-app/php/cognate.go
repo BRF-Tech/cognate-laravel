@@ -138,7 +138,6 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 	case "GET|HEAD api/books/{code}/summary",
 		"GET|HEAD api/shelves",
 		"POST api/lockers/{code}",
-		"POST api/shelves",
 		"POST api/shelves/{name}/stock":
 		return NotTranslated()
 	}

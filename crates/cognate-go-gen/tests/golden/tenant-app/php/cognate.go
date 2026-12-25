@@ -257,6 +257,13 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 		"POST api/v1/tidemarks":
 		return NotTranslated()
 	}
+	switch own {
+	case "POST api/v1/notes/{id}/seen":
+		if err := QueueReady(r, QueueSite{At: "app/Http/Controllers/NoteController.php:29"}); err != nil {
+			return web.Fail(err)
+		}
+		r = r.WithContext(context.WithValue(r.Context(), queueCheckedKey{}, "App\\Http\\Controllers\\NoteController@seen"))
+	}
 	r, refused := parseCheck(r)
 	if refused != nil {
 		return refused
@@ -447,4 +454,11 @@ func cognateAnswer(r *http.Request, expected, matched string) *web.Response {
 	response.Header.Set(cognateSignature, signature)
 
 	return response
+}
+
+type queueCheckedKey struct{}
+
+// QueueChecked reports whether this request already checked the handler before middleware.
+func QueueChecked(r *web.Request, handler string) bool {
+	return r.Context().Value(queueCheckedKey{}) == handler
 }

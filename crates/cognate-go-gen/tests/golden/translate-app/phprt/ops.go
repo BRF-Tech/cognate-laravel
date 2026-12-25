@@ -405,6 +405,8 @@ func Max(values ...Value) Value {
 
 // Identical is ===.
 func Identical(a, b Value) bool {
+	checkOperand(a)
+	checkOperand(b)
 	switch x := a.(type) {
 	case nil:
 		return b == nil
@@ -494,8 +496,19 @@ func isNaN(v Value) bool {
 	return ok && math.IsNaN(f)
 }
 
+// Check both operands before a type mismatch can short-circuit the comparison.
+func checkOperand(v Value) {
+	switch v.(type) {
+	case nil, bool, int64, float64, string, *Array, Object:
+		return
+	}
+	panic(unknownValue(v))
+}
+
 // Compare is <=>, PHP 8's rules.
 func Compare(a, b Value) int {
+	checkOperand(a)
+	checkOperand(b)
 	as, aStr := a.(string)
 	bs, bStr := b.(string)
 	switch {

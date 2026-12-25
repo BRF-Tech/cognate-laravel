@@ -523,6 +523,12 @@ report. See [the Rust target's examples](generate.md#floating-point-values).
 
 For `tinyint(1)` attributes and dates, see [SQLite model values](generate.md#sqlite-model-values).
 
+In an observer, `$model->getAttributes()` holds a date given as text as Laravel does: the text
+`fromDateTime()` stores, `null` for none
+([Laravel's answers](../crates/cognate-gen/tests/fixtures/coupon-rolls.json)). A coupon used in a
+`DB::transaction()` after `lockForUpdate()` is used as often as it allows: the Go app tests send the
+requests at once on PostgreSQL.
+
 SQLite can store integers, real numbers and text in the same `NUMERIC` column. PHP
 preserves the stored type for an uncast attribute and formats a `decimal:2` value
 as a string. Converting a large real number to text in the driver can change its digits.

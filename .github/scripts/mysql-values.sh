@@ -5,8 +5,21 @@ mysql_fixture() {
 <?php
 namespace App\Models;
 class Barge extends \Illuminate\Database\Eloquent\Model {
+    public function badges(): \Illuminate\Database\Eloquent\Relations\MorphMany {
+        return $this->morphMany(Badge::class, 'owner');
+    }
     public function entries(): \Illuminate\Database\Eloquent\Relations\HasMany {
         return $this->hasMany(Entry::class, 'name', 'name');
+    }
+}
+PHP
+    cat > "$work/app/app/Models/Badge.php" <<'PHP'
+<?php
+namespace App\Models;
+class Badge extends \Illuminate\Database\Eloquent\Model {
+    public $timestamps = false;
+    public function owner(): \Illuminate\Database\Eloquent\Relations\MorphTo {
+        return $this->morphTo();
     }
 }
 PHP
@@ -68,6 +81,8 @@ use Illuminate\Http\Request;
 class BargeController {
     public function lookup(Request $request) { return response()->json(Barge::where('name', $request->input('name'))->first()); }
     public function property(Request $request) { return response()->json(Barge::where('name', $request->name)->first()); }
+    public function badges() { return response()->json(Barge::with('badges')->orderBy('id')->get()); }
+    public function owners() { return response()->json(\App\Models\Badge::with('owner')->orderBy('id')->get()); }
     public function byCount() { return Barge::withCount('entries')->orderBy('id')->get(); }
     private function drop(mixed $value): int { return Entry::where('name', $value)->delete(); }
     public function helper(Request $request) { return response()->json($this->drop($request->input('name'))); }
@@ -110,7 +125,12 @@ PHP
       (.laravel.models[] | select(.class=="App\\Models\\Barge")) as $barge |
       (.laravel.routes[] | select(.action=="App\\Http\\Controllers\\BargeController@rename")) as $route |
       .laravel.models=[
-        ($barge | .raw.relations=[{"name":"entries","type":"HasMany","related":"App\\Models\\Entry"}]),
+        ($barge | .raw.relations=[{"name":"entries","type":"HasMany","related":"App\\Models\\Entry"},
+           {"name":"badges","type":"MorphMany","related":"App\\Models\\Badge"}]),
+        ($barge | .class="App\\Models\\Badge" | .raw.class=.class | .raw.table="badges"
+           | .raw.relations=[{"name":"owner","type":"MorphTo","related":"App\\Models\\Badge"}]
+           | .raw.attributes |= [(.[]|select(.name=="id")), (.[]|select(.name=="name")|.name="owner_type"),
+             (.[]|select(.name=="id")|.name="owner_id"|.increments=false|.unique=false)]),
         (["Sample","Decoded"][] as $type | $barge | .class=("App\\Models\\"+$type)
            | .raw.class=.class | .raw.table="samples" | .raw.relations=[]
            | .raw.attributes |= map(if .name=="name" then .name="payload" | .type="text" | .nullable=true
@@ -118,7 +138,7 @@ PHP
         ($barge | .class="App\\Models\\Entry" | .raw.class=.class | .raw.table="entries"
            | .raw.relations=[] | .raw.attributes |= (map(select(.name=="name" or .name=="id")) + [(.[]|select(.name=="name")|.name="slug"|.unique=true)]))
       ] |
-      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","relation","optional","refusesent","refusenamed","lazypage","loadedpage"]
+      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","relation","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners"]
         | to_entries | map(.key as $i | .value as $act | $route |
           .order=$i | .action=("App\\Http\\Controllers\\BargeController@"+$act) |
           (if $act=="refusesent" then .middleware+=["App\\Http\\Middleware\\RefuseSent"]
@@ -163,6 +183,28 @@ SQL
     }
     local row='{"id":1,"name":"Caf\u00e9","created_at":"2026-10-25T02:30:00.654321Z","updated_at":"2026-03-29T01:59:59.123456Z"}'
     for key in 1 01 1x 1.0 1e0; do check GET "barges/$key" 200 "$row"; done
+    # MySQL can match a noncanonical type on the parent side. PHP retains
+    # its spelling in JSON and resolves class names only on the inverse side.
+    if [[ $target == rust ]]; then
+        local parent='{"id":2,"name":"Beta","created_at":null,"updated_at":null'
+        local tag encoded badge
+        for tag in 'app\models\barge' 'App\Models\Barge ' 'App\Models\Bárge' ''; do
+            sql "$schema" -e "REPLACE INTO badges VALUES (1,UNHEX('$(printf '%s' "$tag" | od -An -tx1 | tr -d ' \n')'),2)"
+            encoded=$(printf '%s' "$tag" | jq -aRs .)
+            badge="{\"id\":1,\"owner_type\":$encoded,\"owner_id\":2"
+            if [[ -z $tag ]]; then
+                check POST check/owners 501
+            else
+                check POST check/badges 200 "[${row%?},\"badges\":[]},$parent,\"badges\":[$badge}]}]"
+                if [[ $tag == 'app\models\barge' ]]; then
+                    check POST check/owners 200 "[$badge,\"owner\":$parent}}]"
+                else
+                    check POST check/owners 500
+                fi
+            fi
+            [[ $(sql "$schema" -e 'SELECT CONCAT(owner_type,"!") FROM badges WHERE id=1') == "$tag!" ]]
+        done
+    fi
     check GET barges/9 404
     for key in cafe CAFE caf%C3%A9 CAFE%20; do check GET "key/$key" 200 "$row"; done
     check GET key/missing 404

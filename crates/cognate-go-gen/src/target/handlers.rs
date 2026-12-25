@@ -204,7 +204,16 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
                     } else {
                         body
                     };
-                    let ready = queue_ready(cx, &t.stmts, Some(&t.runtime_gaps));
+                    let mut ready = queue_ready(cx, &t.stmts, Some(&t.runtime_gaps));
+                    if !ready.is_empty()
+                        && cognate_gen::queue_sites::checks_before_middleware(cx.app, h)
+                    {
+                        let check = ready.trim_end().replace('\n', "\n\t");
+                        ready = format!(
+                            "\tif !php.QueueChecked(r, {}) {{\n\t{check}\n\t}}\n",
+                            quote(&h.php)
+                        );
+                    }
                     if !ready.is_empty() {
                         imports.insert("app/php".to_owned());
                     }
@@ -1709,10 +1718,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                             read
                         }
                     }
-                    "time" | "opt_time" if time && f.nullable => {
+                    // A date given as text (`wall`) is held as the text the column gets, which the
+                    // field reads back as this wall clock.
+                    "time" | "opt_time" | "wall" | "opt_wall" if time && f.nullable => {
                         format!("php.OptDateTimeText({read})")
                     }
-                    "time" | "opt_time" if time => {
+                    "time" | "opt_time" | "wall" | "opt_wall" if time => {
                         format!("php.CarbonFormat({read}, \"Y-m-d H:i:s\")")
                     }
                     _ => {
@@ -8485,57 +8496,9 @@ struct JobSend<'s> {
     site: &'s str,
 }
 
-/// One dispatch a body reaches.
-struct Sent {
-    /// `ir::Job::name`.
-    job: String,
-    after_commit: Option<bool>,
-    connection: Option<String>,
-    site: String,
-}
-
 /// The job a dispatch's path (`crate::jobs::X`) names.
 fn job_name(path: &str) -> &str {
     path.rsplit("::").next().unwrap_or(path)
-}
-
-/// Every dispatch `body` reaches, through the app's functions, once per place.
-fn sent(app: &App, body: &[S]) -> Vec<Sent> {
-    let mut out: Vec<Sent> = Vec::new();
-    let mut add = |body: &[S]| {
-        walk::each_call_in_stmts(body, &mut |v| {
-            if let walk::Visit::Dispatch(AppS::Dispatch {
-                path,
-                after_commit,
-                connection,
-                site,
-                ..
-            }) = v
-                && !out
-                    .iter()
-                    .any(|s| s.site == *site && s.job == job_name(path))
-            {
-                out.push(Sent {
-                    job: job_name(path).to_owned(),
-                    after_commit: *after_commit,
-                    connection: connection.clone(),
-                    site: site.clone(),
-                });
-            }
-        });
-    };
-    add(body);
-    let reached = walk::reached(app, body, &|_| false);
-    for f in app
-        .app_fns
-        .iter()
-        .filter(|f| reached.functions.contains(&f.rust))
-    {
-        if let Ok(stmts) = &f.body {
-            add(stmts);
-        }
-    }
-    out
 }
 
 /// The jobs `body` may run in its own request, on the `sync` driver: those it sends, and those
@@ -8544,7 +8507,7 @@ pub(super) fn jobs_of(app: &App, body: &[S]) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
     let mut bodies = vec![body];
     while let Some(body) = bodies.pop() {
-        for s in sent(app, body) {
+        for s in cognate_gen::queue_sites::sent(app, body) {
             if !names.insert(s.job.clone()) {
                 continue;
             }
@@ -8561,65 +8524,45 @@ pub(super) fn jobs_of(app: &App, body: &[S]) -> BTreeSet<String> {
 /// this app can't send answers 501 there, before a row is written. `gaps`: the body's run-time
 /// gaps, which name the dispatches inside a transaction (`None`: not known, so each may be).
 fn queue_ready(cx: &Ctx, body: &[S], gaps: Option<&[Gap]>) -> String {
-    let sites = queue_sites(cx.app, body, gaps, &mut Vec::new());
+    let sites = cognate_gen::queue_sites::queue_sites(cx.app, body, gaps);
     if sites.is_empty() {
         return String::new();
     }
-    let list: Vec<String> = sites.iter().map(|s| format!("php.QueueSite{s}")).collect();
+    let list = queue_list(&sites, "php.");
     format!(
-        "\tif err := php.QueueReady(r, {}); err != nil {{\n\t\treturn web.Fail(err)\n\t}}\n",
-        list.join(", ")
+        "\tif err := php.QueueReady(r, {list}); err != nil {{\n\t\treturn web.Fail(err)\n\t}}\n"
     )
 }
 
-/// The dispatches of `body` as `php.QueueSite` values without their type, each with those of the
-/// job it sends (`within`: the jobs around it, for a job that sends itself).
-fn queue_sites(
-    app: &App,
-    body: &[S],
-    gaps: Option<&[Gap]>,
-    within: &mut Vec<String>,
-) -> Vec<String> {
-    let mut out = Vec::new();
-    for s in sent(app, body) {
-        // The analysis gives no gap to a dispatch on `sync`, which may then be inside one too.
-        let inside = s.after_commit != Some(true)
-            && (s.connection.as_deref() == Some("sync")
-                || gaps.is_none_or(|gaps| {
-                    gaps.iter().any(|g| {
-                        g.construct == PUSHED_INSIDE && g.location.as_deref() == Some(&s.site)
-                    })
-                }));
-        let mut fields = vec![format!("At: {}", quote(&s.site))];
+/// The same sites in a handler (php.QueueSite) or the route check (in package php).
+pub(super) fn queue_list(sites: &[cognate_gen::queue_sites::QueueSite], prefix: &str) -> String {
+    fn one(s: &cognate_gen::queue_sites::QueueSite, prefix: &str) -> String {
+        let mut fields = vec![format!("At: {}", quote(&s.at))];
         if let Some(c) = &s.connection {
-            fields.push(format!("Connection: php.Ptr({})", quote(c)));
+            fields.push(format!("Connection: {prefix}Ptr({})", quote(c)));
         }
         if let Some(b) = s.after_commit {
-            fields.push(format!("AfterCommit: php.Ptr({b})"));
+            fields.push(format!("AfterCommit: {prefix}Ptr({b})"));
         }
-        if inside {
+        if s.inside {
             fields.push("Inside: true".to_owned());
         }
-        if !within.contains(&s.job) {
-            within.push(s.job.clone());
-            let mut then = Vec::new();
-            for j in app.jobs.iter().filter(|j| j.name == s.job) {
-                if let Some(body) = &j.body {
-                    then.extend(queue_sites(app, body, Some(&j.runtime_gaps), within));
-                }
-                if let Some((_, body)) = &j.failed {
-                    // Its run-time gaps would keep the job untranslated.
-                    then.extend(queue_sites(app, body, None, within));
-                }
-            }
-            within.pop();
-            if !then.is_empty() {
-                fields.push(format!("Then: []php.QueueSite{{{}}}", then.join(", ")));
-            }
+        if !s.then.is_empty() {
+            let then = s
+                .then
+                .iter()
+                .map(|site| one(site, prefix))
+                .collect::<Vec<_>>()
+                .join(", ");
+            fields.push(format!("Then: []{prefix}QueueSite{{{then}}}"));
         }
-        out.push(format!("{{{}}}", fields.join(", ")));
+        format!("{{{}}}", fields.join(", "))
     }
-    out
+    sites
+        .iter()
+        .map(|site| format!("{prefix}QueueSite{}", one(site, prefix)))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// The Go type of a rendered job.

@@ -16,9 +16,13 @@ package phprt
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
+	"reflect"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"app/php"
@@ -518,6 +522,11 @@ func TypeName(v Value) string {
 	return "mixed"
 }
 
+// An unexpected Go representation is a translation gap, never a PHP value.
+func unknownValue(v Value) error {
+	return Untranslated(fmt.Sprintf("a Go value of type %T in a PHP expression", v))
+}
+
 // ToBool is (bool).
 func ToBool(v Value) bool {
 	if f, ok := v.(float64); ok {
@@ -543,9 +552,11 @@ func isTrue(v Value) bool {
 		return v != "" && v != "0"
 	case *Array:
 		return v.Len() > 0
+	case Object:
+		return true
 	}
 
-	return true
+	panic(unknownValue(v))
 }
 
 // FloatToInt is (int) of a float (php.FloatToInt).
@@ -590,9 +601,11 @@ func ToInt(v Value) int64 {
 			return 1
 		}
 		return 0
+	case Object:
+		return 1
 	}
 
-	return 1
+	panic(unknownValue(v))
 }
 
 // ToFloat is (float).
@@ -623,9 +636,11 @@ func ToFloat(v Value) float64 {
 			return 1
 		}
 		return 0
+	case Object:
+		return 1
 	}
 
-	return 1
+	panic(unknownValue(v))
 }
 
 // FloatToStr is a float as echo and (string) print it (precision=14).
@@ -667,7 +682,7 @@ func ToStr(v Value) string {
 		Throw("Error", "Object of class "+v.ClassName()+" could not be converted to string")
 	}
 
-	return ""
+	panic(unknownValue(v))
 }
 
 // ToArray is (array).
@@ -1127,30 +1142,111 @@ func (p *jsonParser) str() (string, bool) {
 
 // FromJSON is a handler's array value (json_decode($json, true)) as PHP's value.
 func FromJSON(v any) Value {
+	return fromJSON(v, 0)
+}
+
+func fromJSON(v any, depth int) Value {
+	if depth > 512 {
+		NotTranslated("a cyclic or deeply nested handler value")
+	}
 	switch v := v.(type) {
+	case nil, string, int64, float64, bool:
+		return v
+	case time.Time:
+		return php.CarbonJSON(v)
+	case json.RawMessage:
+		return fromJSON(php.JSONColumn(string(v)), depth+1)
+	// A handler can build an array from nullable columns before JSON encoding.
+	// PHP sees the scalar or null, including when the pointer is inside an array.
+	case *string:
+		return OptValue(v)
+	case *int64:
+		return OptValue(v)
+	case *float64:
+		return OptValue(v)
+	case *bool:
+		return OptValue(v)
 	case php.Object:
 		a := NewArray()
 		for _, p := range v {
-			a.set(keyOfString(p.Key), FromJSON(p.Value))
+			a.set(keyOfString(p.Key), fromJSON(p.Value, depth+1))
 		}
 		return a
 	case []any:
 		a := NewArray()
 		for i, x := range v {
-			a.set(int64(i), FromJSON(x))
+			a.set(int64(i), fromJSON(x, depth+1))
 		}
 		return a
 	case json.Number:
 		if i, err := v.Int64(); err == nil && !strings.ContainsAny(string(v), ".eE") {
 			return i
 		}
-		f, _ := v.Float64()
+		f, err := v.Float64()
+		if err != nil && !math.IsInf(f, 0) {
+			NotTranslated("an invalid JSON number in a handler value")
+		}
 		return f
 	case int:
 		return int64(v)
 	}
 
-	return v
+	// A nullable service object keeps its methods. A backed enum crosses the
+	// JSON boundary as its backing value. Never call a method on a nil pointer.
+	rv := reflect.ValueOf(v)
+	if rv.Kind() == reflect.Pointer && rv.IsNil() {
+		return nil
+	}
+	switch x := v.(type) {
+	case interface {
+		CaseName() string
+		Value() string
+	}:
+		return x.Value()
+	case interface {
+		CaseName() string
+		Value() int64
+	}:
+		return x.Value()
+	case *Array, Object:
+		return x
+	case php.Arrayable:
+		return fromJSON(x.PHPArray(), depth+1)
+	}
+	switch rv.Kind() {
+	case reflect.Pointer:
+		return fromJSON(rv.Elem().Interface(), depth+1)
+	case reflect.Map:
+		if rv.Type().Key().Kind() != reflect.String {
+			panic(unknownValue(v))
+		}
+		// Like php.encodeReflected, sort unordered keys. php.Object above keeps order.
+		keys := rv.MapKeys()
+		sort.Slice(keys, func(i, j int) bool { return keys[i].String() < keys[j].String() })
+		a := NewArray()
+		for _, key := range keys {
+			a.set(keyOfString(key.String()), fromJSON(rv.MapIndex(key).Interface(), depth+1))
+		}
+		return a
+	case reflect.Slice, reflect.Array:
+		if rv.Kind() == reflect.Slice && rv.Type().Elem().Kind() == reflect.Uint8 {
+			return string(rv.Bytes())
+		}
+		a := NewArray()
+		for i := 0; i < rv.Len(); i++ {
+			a.set(int64(i), fromJSON(rv.Index(i).Interface(), depth+1))
+		}
+		return a
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return rv.Int()
+	case reflect.Float32, reflect.Float64:
+		return rv.Float()
+	case reflect.String:
+		return rv.String()
+	case reflect.Bool:
+		return rv.Bool()
+	}
+	panic(unknownValue(v))
 }
 
 // ToJSON is PHP's value as a handler's array value: a list as a list, another array as an

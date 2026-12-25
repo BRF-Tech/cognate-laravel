@@ -178,6 +178,68 @@ pub async fn marker_observer_saving(mut marker: Marker) -> laravel::Result<()> {
     return Ok(());
 }
 
+/// PHP: `App\Observers\RollObserver::created` (app/Observers/RollObserver.php:11).
+pub async fn roll_observer_created(mut roll: Roll, mut cognate_attributes: serde_json::Value) -> laravel::Result<()> {
+    let _ = { let cognate_j0 = crate::php::opt_php_json(cognate_attributes.clone()); let mut cognate_row = laravel::model::create!(Logline { code: format!("rolled {}", roll.id), changes: cognate_j0.clone(), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
+    return Ok(());
+}
+
+/// PHP: `App\Printing\CouponPrinter::freeCode` (app/Printing/CouponPrinter.php:41).
+pub async fn coupon_printer_free_code(mut stem: Option<String>) -> laravel::Result<String> {
+    let mut try_ = 0_i64;
+    while try_ < 3_i64 {
+        let code = Box::pin(crate::app_code::coupon_printer_make_code(stem.clone())).await?;
+        if !Coupon::query().filter(Coupon::code.eq(code.clone())).exists().await? {
+            return Ok(code.clone());
+        }
+        try_ = crate::php::int_add(try_, 1_i64)?;
+    }
+    return Ok(format!("{}{}", match stem.clone() { Some(stem) if crate::php::text_truthy(stem.clone()) => format!("{}-", stem.clone()), _ => "".to_owned() }, crate::php::random_hex(8_i64)?.to_ascii_uppercase()));
+}
+
+/// PHP: `App\Printing\CouponPrinter::makeCode` (app/Printing/CouponPrinter.php:34).
+pub async fn coupon_printer_make_code(mut stem: Option<String>) -> laravel::Result<String> {
+    let token = crate::php::random_hex(5_i64)?.to_ascii_uppercase();
+    return Ok(match stem.clone() { Some(stem) if crate::php::text_truthy(stem.clone()) => format!("{}-{}", stem.clone(), token.clone()), _ => token.clone() });
+}
+
+/// PHP: `App\Printing\CouponPrinter::nextCode` (app/Printing/CouponPrinter.php:65).
+pub async fn coupon_printer_next_code(mut stem: String) -> laravel::Result<String> {
+    let mut try_ = 0_i64;
+    while try_ < 3_i64 {
+        let code = format!("{}-{}", stem.clone(), try_);
+        if !Coupon::query().filter(Coupon::code.eq(code.clone())).exists().await? {
+            return Ok(code.clone());
+        }
+        try_ = crate::php::int_add(try_, 1_i64)?;
+    }
+    return Ok(format!("{}-late", stem.clone()));
+}
+
+/// PHP: `App\Printing\CouponPrinter::number` (app/Printing/CouponPrinter.php:54).
+pub async fn coupon_printer_number(mut roll: Roll) -> laravel::Result<i64> {
+    let mut printed = 0_i64;
+    let mut i = 0_i64;
+    while i < roll.quantity {
+        let _ = laravel::model::create!(Coupon { roll_id: roll.id, code: Box::pin(crate::app_code::coupon_printer_next_code(match roll.stem.clone() { Some(value) => value, None => "n".to_owned() })).await?, max_uses: roll.max_uses, closes_at: crate::clock::at(roll.closes_at).map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+        printed = crate::php::int_add(printed, 1_i64)?;
+        i = crate::php::int_add(i, 1_i64)?;
+    }
+    return Ok(printed);
+}
+
+/// PHP: `App\Printing\CouponPrinter::print` (app/Printing/CouponPrinter.php:15).
+pub async fn coupon_printer_print(mut roll: Roll) -> laravel::Result<i64> {
+    let mut printed = 0_i64;
+    let mut i = 0_i64;
+    while i < roll.quantity {
+        let _ = laravel::model::create!(Coupon { roll_id: roll.id, code: Box::pin(crate::app_code::coupon_printer_free_code(roll.stem.clone())).await?, state: "active".to_owned(), max_uses: roll.max_uses, gift_id: roll.gift_id.clone(), closes_at: crate::clock::at(roll.closes_at).map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+        printed = crate::php::int_add(printed, 1_i64)?;
+        i = crate::php::int_add(i, 1_i64)?;
+    }
+    return Ok(printed);
+}
+
 /// PHP: `App\Weaving\WeavingDesk::fault` (app/Weaving/WeavingDesk.php:64).
 pub async fn weaving_desk_fault(mut e: crate::errors::Exception) -> laravel::Result<crate::errors::Exception> {
     let reason = (e.clone()).message.clone();
@@ -296,7 +358,7 @@ pub async fn weaving_desk_tie(mut code: String) -> laravel::Result<i64> {
     {
         Ok(cognate_value) => cognate_value,
         Err(cognate_error_48) => {
-            let cognate_caught = crate::errors::Exception::caught(&cognate_error_48, &[("Anchor", "App\\Models\\Anchor"), ("Badge", "App\\Models\\Badge"), ("Band", "App\\Models\\Band"), ("Barge", "App\\Models\\Barge"), ("Book", "App\\Models\\Book"), ("Buoy", "App\\Models\\Buoy"), ("Chest", "App\\Models\\Chest"), ("Crew", "App\\Models\\Crew"), ("Depot", "App\\Models\\Depot"), ("Hamper", "App\\Models\\Hamper"), ("Locket", "App\\Models\\Locket"), ("Logline", "App\\Models\\Logline"), ("Marker", "App\\Models\\Marker"), ("Pannier", "App\\Models\\Pannier"), ("Parcel", "App\\Models\\Parcel"), ("Port", "App\\Models\\Port"), ("Room", "App\\Models\\Room"), ("Satchel", "App\\Models\\Satchel"), ("Shelf", "App\\Models\\Shelf"), ("Skein", "App\\Models\\Skein"), ("Skill", "App\\Models\\Skill"), ("Slip", "App\\Models\\Slip"), ("Twin", "App\\Models\\Twin")]);
+            let cognate_caught = crate::errors::Exception::caught(&cognate_error_48, &[("Anchor", "App\\Models\\Anchor"), ("Badge", "App\\Models\\Badge"), ("Band", "App\\Models\\Band"), ("Barge", "App\\Models\\Barge"), ("Book", "App\\Models\\Book"), ("Buoy", "App\\Models\\Buoy"), ("Chest", "App\\Models\\Chest"), ("Coupon", "App\\Models\\Coupon"), ("Crew", "App\\Models\\Crew"), ("Depot", "App\\Models\\Depot"), ("Fair", "App\\Models\\Fair"), ("Gift", "App\\Models\\Gift"), ("Hamper", "App\\Models\\Hamper"), ("Locket", "App\\Models\\Locket"), ("Logline", "App\\Models\\Logline"), ("Marker", "App\\Models\\Marker"), ("Pannier", "App\\Models\\Pannier"), ("Parcel", "App\\Models\\Parcel"), ("Pool", "App\\Models\\Pool"), ("Port", "App\\Models\\Port"), ("Roll", "App\\Models\\Roll"), ("Room", "App\\Models\\Room"), ("Satchel", "App\\Models\\Satchel"), ("Shelf", "App\\Models\\Shelf"), ("Skein", "App\\Models\\Skein"), ("Skill", "App\\Models\\Skill"), ("Slip", "App\\Models\\Slip"), ("Twin", "App\\Models\\Twin")]);
             if cognate_caught.is("LogicException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();

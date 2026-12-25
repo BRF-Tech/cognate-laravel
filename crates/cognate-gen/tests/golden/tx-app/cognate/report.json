@@ -219,6 +219,9 @@
         "body": "translated",
         "diff_key": "POST api/orders/{order}/bill",
         "php": "App\\Http\\Controllers\\OrderController@bill",
+        "run_time_guards": [
+          "app/Http/Controllers/OrderController.php:43: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+        ],
         "stops_after_write": [
           "app/Observers/InvoiceObserver.php:17: an integer operation whose result may leave the integers"
         ]
@@ -233,7 +236,10 @@
       "details": {
         "body": "translated",
         "diff_key": "POST api/orders/{order}/confirm",
-        "php": "App\\Http\\Controllers\\OrderController@confirm"
+        "php": "App\\Http\\Controllers\\OrderController@confirm",
+        "run_time_guards": [
+          "app/Http/Controllers/OrderController.php:28: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+        ]
       }
     },
     {
@@ -271,6 +277,9 @@
         "expressions_translated": 38,
         "methods": 1,
         "methods_translated": 1,
+        "run_time_guards": [
+          "app/Http/Controllers/OrderController.php:43: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+        ],
         "stops_after_write": [
           "app/Observers/InvoiceObserver.php:17: an integer operation whose result may leave the integers"
         ]
@@ -286,7 +295,10 @@
         "expressions": 18,
         "expressions_translated": 18,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "run_time_guards": [
+          "app/Http/Controllers/OrderController.php:28: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+        ]
       }
     },
     {
@@ -404,7 +416,11 @@
         "expressions": 17,
         "expressions_translated": 17,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "run_time_guards": [
+          "app/Services/Checkout.php:18: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)",
+          "app/Services/Checkout.php:19: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+        ]
       }
     },
     {

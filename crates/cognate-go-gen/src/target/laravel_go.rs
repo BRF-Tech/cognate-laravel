@@ -1310,10 +1310,34 @@ impl Target for LaravelGo {
                 .join(",\n\t\t");
             let _ = writeln!(guard, "\tcase {ids}:\n\t\treturn NotTranslated()\n\t}}");
         }
+        let mut check = include_str!("../../templates/laravel-go/php/cognate.go").to_owned();
+        let mut queues = cognate_gen::queue_sites::early(app);
+        // A dispatcher can be unavailable even though its handler is emitted.
+        if !queues.is_empty() && !job_code.is_empty() {
+            check.push_str("\ntype queueCheckedKey struct{}\n\n// QueueChecked reports whether this request already checked the handler before middleware.\nfunc QueueChecked(r *web.Request, handler string) bool {\n\treturn r.Context().Value(queueCheckedKey{}) == handler\n}\n");
+        }
+        queues.retain(|id, _| !early.contains(id));
+        if !queues.is_empty() && !job_code.is_empty() {
+            guard.push_str("\tswitch own {\n");
+            for (id, h) in queues {
+                let cognate_gen::body::Body::Translated(t) = &h.body else {
+                    continue;
+                };
+                let sites =
+                    cognate_gen::queue_sites::queue_sites(app, &t.stmts, Some(&t.runtime_gaps));
+                let list = handlers::queue_list(&sites, "");
+                let _ = writeln!(
+                    guard,
+                    "\tcase {}:\n\t\tif err := QueueReady(r, {list}); err != nil {{\n\t\t\treturn web.Fail(err)\n\t\t}}\n\t\tr = r.WithContext(context.WithValue(r.Context(), queueCheckedKey{{}}, {}))",
+                    quote(&id),
+                    quote(&h.php)
+                );
+            }
+            guard.push_str("\t}\n");
+        }
         add(
             "php/cognate.go",
-            include_str!("../../templates/laravel-go/php/cognate.go")
-                .replace("\t// cognate: refuse stubs before middleware\n", &guard),
+            check.replace("\t// cognate: refuse stubs before middleware\n", &guard),
         );
         add("routes/cognate.go", cognate_routes(app));
         if php_sessions(app) {
@@ -1483,11 +1507,15 @@ impl LaravelGo {
     }
 }
 
+pub(crate) fn queue_tenants(app: &App) -> bool {
+    tenancy(app) || app.app_fns.iter().any(|f| f.tenant)
+}
+
 /// `php/queues_app.go`: the app's queue connections, as `config/queue.php` gives them to a
 /// dispatch.
 fn queues_app(app: &App, q: &cognate_gen::ir::QueueConfig) -> String {
     use cognate_gen::ir::{ConfigBool, ConfigText};
-    let tenants = tenancy(app) || app.app_fns.iter().any(|f| f.tenant);
+    let tenants = queue_tenants(app);
     let default = match &q.default {
         ConfigText::Literal(v) => quote(v),
         ConfigText::Env(var, d) => format!(

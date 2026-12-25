@@ -1983,7 +1983,11 @@ fn checked_finite<T: ?Sized + serde::Serialize>(value: &T) -> laravel::Result<bo
             Err(not_translated(FLOAT_JSON_GAP))
         }
         Err(ProbeError::NotFinite) => Ok(false),
-        _ => Ok(true),
+        Err(ProbeError::Other) => Err(laravel::Error::new(
+            laravel::http::StatusCode::INTERNAL_SERVER_ERROR,
+            ProbeError::Other,
+        )),
+        Ok(()) => Ok(true),
     }
 }
 

@@ -200,11 +200,16 @@ pub fn generate_with(
     let guards = guards::found(&analysis.app, &Default::default(), &|unit| {
         not_here.iter().any(|(id, _)| id == unit)
     });
+    let queues = queue_sites::readiness(&analysis.app, false);
     let late = late::found(&analysis.app, None);
     let mut generated = render(analysis, &target::default_target());
     route_order_notes(&mut generated, &not_here);
     guards::note(&mut generated.report, &guards);
     late::note(&mut generated.report, &late);
+    if !queues.is_empty() {
+        queue_sites::note(&mut generated.report, &queues);
+        generated.report.finish();
+    }
     Ok(generated)
 }
 

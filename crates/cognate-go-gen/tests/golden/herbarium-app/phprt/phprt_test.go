@@ -5,8 +5,10 @@ package phprt
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -159,6 +161,115 @@ func TestRequestsRunTheServicesSideBySide(t *testing.T) {
 	}
 	if v := Config(nil, "cognate-go.unset", "default"); v != "default" {
 		t.Errorf("a nil Rt's config(\"cognate-go.unset\") = %v", v)
+	}
+}
+
+func TestNullableScalarsInHandlerArrays(t *testing.T) {
+	for _, test := range []struct {
+		input any
+		want  Value
+	}{
+		{Some("blue"), "blue"}, {Some(""), ""}, {(*string)(nil), nil},
+		{Some(int64(0)), int64(0)}, {(*int64)(nil), nil},
+		{Some(1.25), 1.25}, {(*float64)(nil), nil},
+		{Some(false), false}, {(*bool)(nil), nil},
+	} {
+		data := FromJSON(php.Object{{Key: "items", Value: []any{test.input}}})
+		items := Get(data, "items")
+		got := Get(items, int64(0))
+		if !Identical(got, test.want) {
+			t.Errorf("%T became %T (%v), want %T (%v)", test.input, got, got, test.want, test.want)
+		}
+		if _, ok := GetOpt(items, int64(0)); ok != (test.want != nil) {
+			t.Errorf("isset for %T = %v", test.input, ok)
+		}
+	}
+}
+
+type textCase string
+
+func (c textCase) CaseName() string { return "Blue" }
+func (c textCase) Value() string    { return string(c) }
+
+type numberCase int64
+
+func (c numberCase) CaseName() string { return "One" }
+func (c numberCase) Value() int64     { return int64(c) }
+
+// The expected values are the PHP JSON round trip, including Carbon's UTC time
+// and the backing values of enums. The same inputs can occur at any nesting level.
+func TestNullableHandlerValues(t *testing.T) {
+	timestamp := time.Date(2024, 1, 2, 3, 4, 5, 123456000, time.FixedZone("east", 3*3600))
+	raw := json.RawMessage(`{"x":[0,false]}`)
+	var decoded any = php.Object{{Key: "x", Value: []any{Some(int64(0)), Some(false)}}}
+	for _, test := range []struct {
+		name  string
+		input any
+		null  any
+		want  string
+	}{
+		{"text", Some("blue"), (*string)(nil), `"blue"`},
+		{"integer", Some(int64(0)), (*int64)(nil), "0"},
+		{"float", Some(1.25), (*float64)(nil), "1.25"},
+		{"bool", Some(false), (*bool)(nil), "false"},
+		{"date", &timestamp, (*time.Time)(nil), `"2024-01-02T00:04:05.123456Z"`},
+		{"text_enum", Some(textCase("blue")), (*textCase)(nil), `"blue"`},
+		{"int_enum", Some(numberCase(1)), (*numberCase)(nil), "1"},
+		{"json", &raw, (*json.RawMessage)(nil), string(raw)},
+		{"decoded", &decoded, (*any)(nil), string(raw)},
+	} {
+		for _, empty := range []bool{false, true} {
+			input, want := test.input, test.want
+			if empty {
+				input, want = test.null, "null"
+			}
+			for _, shape := range []struct {
+				name  string
+				value any
+				json  string
+			}{
+				{"root", input, want},
+				{"object", php.Object{{Key: "x", Value: input}}, `{"x":` + want + "}"},
+				{"list", []any{input}, "[" + want + "]"},
+				{"nested", map[string][]any{"x": {php.Object{{Key: "y", Value: input}}}}, `{"x":[{"y":` + want + "}]}"},
+			} {
+				got := FromJSON(shape.value)
+				if !Identical(got, JsonDecodeAssoc(shape.json)) {
+					t.Errorf("%s null=%t %s: got %v, want %s", test.name, empty, shape.name, ToJSON(got), shape.json)
+				}
+				t.Logf("PHP_VALUE %s %t %s %s", test.name, empty, shape.name, php.JSONEncode(ToJSON(got), 0))
+			}
+		}
+	}
+}
+
+func TestUnknownValuesStopBeforeCoercion(t *testing.T) {
+	type unknown struct{}
+	bad := unknown{}
+	for name, run := range map[string]func(){
+		"entry":  func() { FromJSON([]any{&bad}) },
+		"text":   func() { ToStr(bad) },
+		"int":    func() { ToInt(bad) },
+		"float":  func() { ToFloat(bad) },
+		"truth":  func() { TruthyOpt(bad, true) },
+		"strict": func() { Identical(nil, bad) },
+		"loose":  func() { LooseEq(bad, "0") },
+		"order":  func() { Compare(NewArray(), bad) },
+	} {
+		err := Run(run)
+		var e *php.Exception
+		if !errors.As(err, &e) || !e.InstanceOf(php.NotTranslatedClass) || !strings.Contains(e.Message, "unknown") {
+			t.Errorf("%s: expected a named translation gap, got %v", name, err)
+		}
+	}
+	// PHP's warning stays an ErrorException and its normal scalar rules still apply.
+	err := Run(func() { ToStr(NewArray()) })
+	var e *php.Exception
+	if !errors.As(err, &e) || !e.InstanceOf("ErrorException") || e.Message != "Array to string conversion" {
+		t.Fatalf("array cast: %v", err)
+	}
+	if ToStr(nil) != "" || ToInt("bad") != 0 || ToFloat(false) != 0 || ToBool("0") || !LooseEq(false, "0") {
+		t.Fatal("PHP scalar conversions changed")
 	}
 }
 

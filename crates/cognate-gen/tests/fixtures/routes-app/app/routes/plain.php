@@ -331,3 +331,11 @@ Route::middleware('api')->controller(\App\Http\Controllers\SkeinController::clas
     Route::post('api/skeins/spell', 'spell');
     Route::post('api/skeins/hush', 'hush');
 });
+
+// Coupons printed in loops by a service, and used once under a row lock.
+Route::middleware('api')->controller(\App\Http\Controllers\CouponController::class)->group(function (): void {
+    Route::post('api/coupons/issue', 'issue');
+    Route::post('api/coupons/number', 'number');
+    Route::post('api/coupons/inside', 'inside');
+    Route::post('api/coupons/punch', 'punch');
+});

@@ -1,0 +1,32 @@
+{
+    "create": [
+        "CREATE TABLE pools (id INTEGER PRIMARY KEY, name VARCHAR(20) NOT NULL)",
+        "CREATE TABLE fairs (id INTEGER PRIMARY KEY, name VARCHAR(20) NOT NULL, pool_id INTEGER)",
+        "CREATE TABLE gifts (id INTEGER PRIMARY KEY, pool_id INTEGER NOT NULL, name VARCHAR(20) NOT NULL)",
+        "CREATE TABLE rolls (id INTEGER PRIMARY KEY, fair_id INTEGER, name VARCHAR(40) NOT NULL, quantity INTEGER NOT NULL DEFAULT 0, stem VARCHAR(20), max_uses INTEGER NOT NULL DEFAULT 1, mode VARCHAR(20) NOT NULL DEFAULT 'hand', gift_id INTEGER, closes_at DATETIME, created_at DATETIME, updated_at DATETIME)",
+        "CREATE TABLE coupons (id INTEGER PRIMARY KEY, roll_id INTEGER NOT NULL, code VARCHAR(40) NOT NULL UNIQUE, state VARCHAR(20) NOT NULL DEFAULT 'active', max_uses INTEGER NOT NULL DEFAULT 1, uses INTEGER NOT NULL DEFAULT 0, gift_id INTEGER, closes_at DATETIME, created_at DATETIME, updated_at DATETIME)",
+        "CREATE TABLE loglines (id INTEGER PRIMARY KEY, code VARCHAR(40) NOT NULL UNIQUE, changes TEXT)",
+        "INSERT INTO pools (name) VALUES ('north'), ('south')",
+        "INSERT INTO fairs (name, pool_id) VALUES ('spring', 1), ('bare', NULL)",
+        "INSERT INTO gifts (pool_id, name) VALUES (1, 'kite'), (2, 'drum')"
+    ],
+    "reset": [
+        "DELETE FROM rolls",
+        "DELETE FROM coupons",
+        "DELETE FROM loglines",
+        "INSERT INTO coupons (roll_id, code, max_uses, uses, closes_at) VALUES (90, 'free', 2, 0, NULL), (90, 'last', 2, 1, '2099-01-01 00:00:00'), (90, 'used', 1, 1, NULL), (90, 'closed', 3, 0, '2020-01-01 00:00:00'), (90, 'many', 3, 0, NULL), (90, 'old-0', 1, 0, NULL), (90, 'AAAAAAAAAA', 1, 0, NULL)"
+    ],
+    "rows": "SELECT (SELECT coalesce(group_concat(id || '|' || coalesce(fair_id, '-') || '|' || CASE WHEN name LIKE 'Fair 20__-__-__ __:__' THEN 'Fair <now>' ELSE name END || '|' || quantity || '|' || coalesce(stem, '-') || '|' || max_uses || '|' || mode || '|' || coalesce(gift_id, '-') || '|' || coalesce(strftime('%Y-%m-%d %H:%M:%S', closes_at), '-') || '|' || (created_at IS NOT NULL), ';'), '') FROM (SELECT * FROM rolls ORDER BY id)) || ' # ' || (SELECT coalesce(group_concat(id || '|' || roll_id || '|' || CASE WHEN length(code) > 10 AND substr(code, -10) NOT GLOB '*[^0-9A-F]*' THEN substr(code, 1, length(code) - 10) || '<10>' WHEN length(code) = 10 AND id > 7 AND code NOT GLOB '*[^0-9A-F]*' THEN '<10>' ELSE code END || '|' || state || '|' || uses || '/' || max_uses || '|' || coalesce(gift_id, '-') || '|' || coalesce(strftime('%Y-%m-%d %H:%M:%S', closes_at), '-'), ';'), '') FROM (SELECT * FROM coupons ORDER BY id)) || ' # ' || (SELECT coalesce(group_concat(code || '|' || replace(replace(changes, json_extract(changes, '$.updated_at'), '<time>'), json_extract(changes, '$.name'), '<name>'), ';'), '') FROM (SELECT * FROM loglines ORDER BY id))",
+    "pgsql": [
+        "CREATE TABLE pools (id BIGSERIAL PRIMARY KEY, name VARCHAR(20) NOT NULL)",
+        "CREATE TABLE fairs (id BIGSERIAL PRIMARY KEY, name VARCHAR(20) NOT NULL, pool_id BIGINT)",
+        "CREATE TABLE gifts (id BIGSERIAL PRIMARY KEY, pool_id BIGINT NOT NULL, name VARCHAR(20) NOT NULL)",
+        "CREATE TABLE rolls (id BIGSERIAL PRIMARY KEY, fair_id BIGINT, name VARCHAR(40) NOT NULL, quantity BIGINT NOT NULL DEFAULT 0, stem VARCHAR(20), max_uses BIGINT NOT NULL DEFAULT 1, mode VARCHAR(20) NOT NULL DEFAULT 'hand', gift_id BIGINT, closes_at TIMESTAMP(0), created_at TIMESTAMP(0), updated_at TIMESTAMP(0))",
+        "CREATE TABLE coupons (id BIGSERIAL PRIMARY KEY, roll_id BIGINT NOT NULL, code VARCHAR(40) NOT NULL UNIQUE, state VARCHAR(20) NOT NULL DEFAULT 'active', max_uses BIGINT NOT NULL DEFAULT 1, uses BIGINT NOT NULL DEFAULT 0, gift_id BIGINT, closes_at TIMESTAMP(0), created_at TIMESTAMP(0), updated_at TIMESTAMP(0))",
+        "CREATE TABLE loglines (id BIGSERIAL PRIMARY KEY, code VARCHAR(40) NOT NULL UNIQUE, changes TEXT)",
+        "INSERT INTO pools (name) VALUES ('north'), ('south')",
+        "INSERT INTO fairs (name, pool_id) VALUES ('spring', 1), ('bare', NULL)",
+        "INSERT INTO gifts (pool_id, name) VALUES (1, 'kite'), (2, 'drum')",
+        "INSERT INTO coupons (roll_id, code, max_uses, uses, closes_at) VALUES (90, 'free', 2, 0, NULL), (90, 'last', 2, 1, '2099-01-01 00:00:00'), (90, 'used', 1, 1, NULL), (90, 'closed', 3, 0, '2020-01-01 00:00:00'), (90, 'many', 3, 0, NULL), (90, 'old-0', 1, 0, NULL), (90, 'AAAAAAAAAA', 1, 0, NULL)"
+    ]
+}

@@ -3,20 +3,72 @@
 
 //! Rust enums for the PHP backed enums the models cast to.
 
-use laravel::Enum;
 use serde::{Deserialize, Serialize};
 
+// Eloquent casts on access. Keep an unrecognized column verbatim while the row
+// is in memory, including when comparing dirty fields. It is neither a case
+// accepted from input nor a value that can be serialized as part of a response.
+macro_rules! backed_column {
+    ($name:ident, $($case:ident => $text:literal,)*) => {
+        impl laravel::Enum for $name {
+            const VARIANTS: &'static [Self] = &[$(Self::$case,)*];
+        }
+
+        impl laravel::db::Decode for $name {
+            fn decode(row: &laravel::db::Row, index: usize) -> laravel::Result<Self> {
+                let raw = <String as laravel::db::Decode>::decode(row, index)?;
+                Ok(match raw.as_str() {
+                    $($text => Self::$case,)*
+                    _ => Self::__CognateUncast(raw),
+                })
+            }
+        }
+
+        impl laravel::db::Nullable for $name {
+            fn null() -> laravel::db::Value<'static> {
+                laravel::db::Value::Text(None)
+            }
+        }
+
+        impl laravel::db::JsonElement for $name {}
+
+        impl From<$name> for laravel::db::Value<'_> {
+            fn from(value: $name) -> Self {
+                match value {
+                    $($name::$case => Self::Text(Some(std::borrow::Cow::Borrowed($text))),)*
+                    $name::__CognateUncast(raw) => Self::Text(Some(std::borrow::Cow::Owned(raw))),
+                }
+            }
+        }
+
+        impl From<&$name> for laravel::db::Value<'_> {
+            fn from(value: &$name) -> Self { value.clone().into() }
+        }
+
+        impl From<&&$name> for laravel::db::Value<'_> {
+            fn from(value: &&$name) -> Self { (*value).into() }
+        }
+    };
+}
+
 /// PHP `App\Enums\Binding`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Binding {
     #[serde(rename = "cloth")]
     Cloth,
     #[serde(rename = "half-calf")]
     HalfCalf,
+    #[doc(hidden)]
+    #[serde(skip)]
+    __CognateUncast(String),
 }
+backed_column!(Binding,
+    Cloth => "cloth",
+    HalfCalf => "half-calf",
+);
 
 /// PHP `App\Enums\ParcelState`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ParcelState {
     #[serde(rename = "packed")]
     Packed,
@@ -24,22 +76,44 @@ pub enum ParcelState {
     OnTheWay,
     #[serde(rename = "received")]
     Received,
+    #[doc(hidden)]
+    #[serde(skip)]
+    __CognateUncast(String),
 }
+backed_column!(ParcelState,
+    Packed => "packed",
+    OnTheWay => "on the way",
+    Received => "received",
+);
 
 /// PHP `App\Enums\Stock`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Stock {
     #[serde(rename = "in")]
     In,
     #[serde(rename = "out")]
     Out,
+    #[doc(hidden)]
+    #[serde(skip)]
+    __CognateUncast(String),
 }
+backed_column!(Stock,
+    In => "in",
+    Out => "out",
+);
 
 /// PHP `App\Enums\Wear`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Wear {
     #[serde(rename = "new")]
     New,
     #[serde(rename = "worn")]
     Worn,
+    #[doc(hidden)]
+    #[serde(skip)]
+    __CognateUncast(String),
 }
+backed_column!(Wear,
+    New => "new",
+    Worn => "worn",
+);

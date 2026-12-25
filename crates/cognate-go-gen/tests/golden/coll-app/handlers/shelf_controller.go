@@ -6,6 +6,7 @@
 package handlers
 
 import (
+	"app/inputs"
 	"app/models"
 	"app/php"
 	"go.laravel.com/db"
@@ -93,11 +94,76 @@ func ShelfControllerIndex(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/shelves`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a raw attribute of this kind: Shelf: opt_wall
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func ShelfControllerStore(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	data, err := inputs.ValidateShelfStoreInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	_ = data
+	_ = php.InputColumnPtr[string](data, "name", true)
+	_ = php.InputColumnPtr[string](data, "opens_at", true)
+	_ = php.InputExactPtr[int64](data, "count", true)
+	cognate_go1, err := php.OptDateFromText(php.InputColumnPtr[string](data, "opens_at", true))
+	if err = php.OnlyStops(err); err != nil {
+		return web.Fail(err)
+	}
+	_ = cognate_go1
+	cognate_go2 := php.InputColumn[string](data, "name", false)
+	cognate_go3, err := php.OptDateFromText(php.InputColumnPtr[string](data, "opens_at", true))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go4 := php.OptDBTime(cognate_go3)
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go7, err := php.Create[models.Shelf](r, "shelves", db.Values{"name": cognate_go2, "opens_at": cognate_go4, "created_at": cognate_go5, "updated_at": cognate_go6}, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	shelf := cognate_go7
+	_ = shelf
+	var cognate_attributes any = php.Object{{Key: "name", Value: shelf.Name}, {Key: "opens_at", Value: php.OptDateTimeText(shelf.OpensAt)}, {Key: "updated_at", Value: php.OptDateTimeText(shelf.UpdatedAt)}, {Key: "created_at", Value: php.OptDateTimeText(shelf.CreatedAt)}, {Key: "id", Value: shelf.ID}}
+	_ = cognate_attributes
+	if err := AppBookObserverCreatedShelf(r, shelf, cognate_attributes); err != nil {
+		return web.Fail(err)
+	}
+	cognate_go8 := php.InputExactPtr[int64](data, "count", true)
+	var cognate_go9 int64
+	if cognate_go8 != nil {
+		cognate_go9 = *cognate_go8
+	} else {
+		cognate_go9 = int64(1)
+	}
+	count := cognate_go9
+	_ = count
+	made := int64(0)
+	_ = made
+	volume := int64(1)
+	_ = volume
+	for volume <= count {
+		cognate_go10 := shelf.ID
+		cognate_go11 := "Volume " + php.Str(volume)
+		cognate_go12 := cognate_go11
+		cognate_go13 := int64(5)
+		cognate_go14 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go15 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go16, err := php.Create[models.Book](r, "books", db.Values{"shelf_id": cognate_go10, "title": cognate_go12, "price": cognate_go13, "created_at": cognate_go14, "updated_at": cognate_go15}, nil)
+		if err != nil {
+			return web.Fail(err)
+		}
+		cognate_created := cognate_go16
+		_ = cognate_created
+		cognate_attributes = php.Object{{Key: "shelf_id", Value: cognate_created.ShelfId}, {Key: "title", Value: cognate_created.Title}, {Key: "price", Value: cognate_created.Price}, {Key: "updated_at", Value: php.OptDateTimeText(cognate_created.UpdatedAt)}, {Key: "created_at", Value: php.OptDateTimeText(cognate_created.CreatedAt)}, {Key: "id", Value: cognate_created.ID}}
+		if err := AppBookObserverCreatedBook(r, cognate_created, cognate_attributes); err != nil {
+			return web.Fail(err)
+		}
+		cognate_go17 := php.IntAdd(made, int64(1))
+		made = cognate_go17
+		cognate_go18 := php.IntAdd(volume, int64(1))
+		volume = cognate_go18
+	}
+	return php.JSONResponse(php.Object{{Key: "shelf_id", Value: shelf.ID}, {Key: "made", Value: made}}, 201)
 }
 
 // ShelfControllerRelabel is PHP's `App\Http\Controllers\ShelfController@relabel` (app/Http/Controllers/ShelfController.php:128).

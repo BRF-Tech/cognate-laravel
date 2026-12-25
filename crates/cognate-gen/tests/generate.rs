@@ -549,10 +549,20 @@ fn a_stub_precedes_the_middleware_write() {
     let check = &out["src/route_check.rs"];
     let first = check.split_once("pub async fn route_check(").unwrap().1;
     let (guard, _) = first
-        .split_once("let mut response = next.run(request)")
+        .split_once("let mut response = QUEUE_CHECKED.scope(checked, next.run(request))")
         .unwrap();
     assert!(guard.contains("\"GET|HEAD api/v1/access-keys\""));
     assert!(guard.contains("return Err(crate::php::not_translated"));
+    assert!(guard.contains("Some(\"POST api/v1/notes/{id}/seen\") =>"));
+    assert!(guard.contains("crate::queueing::ready("));
+    assert!(!guard.contains("central/notes/"));
+    let handler = &out["src/http/handlers/note_controller.rs"];
+    assert_eq!(
+        handler
+            .matches("if !crate::route_check::queue_checked(")
+            .count(),
+        1
+    );
     assert!(!guard.contains("\"GET|HEAD api/v1/notes\""));
     let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
     let reason = |id: &str| {
@@ -768,7 +778,8 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
             // route-methods table's rows, the barges routes', for validate-order.json's, the
             // chests routes', for row-routes.json's, the shelves routes', for api-resources.json's,
             // the hampers routes', for typed-reads.json's, the satchels routes', for
-            // written-models.json's, and the skeins routes', for skein-values.json's.
+            // written-models.json's, the skeins routes', for skein-values.json's, and the coupons
+            // routes', for coupon-rolls.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
                 [
@@ -789,6 +800,10 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "ChestMoveInput",
                     "ChestStoreInput",
                     "ChestUpdateInput",
+                    "CouponInsideInput",
+                    "CouponIssueInput",
+                    "CouponNumberInput",
+                    "CouponPunchInput",
                     "FlashStoreInput",
                     "HamperBookInput",
                     "HamperCrewInput",
@@ -941,6 +956,10 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "ChestMoveInput",
             "ChestStoreInput",
             "ChestUpdateInput",
+            "CouponInsideInput",
+            "CouponIssueInput",
+            "CouponNumberInput",
+            "CouponPunchInput",
             "FlashStoreInput",
             "HamperBookInput",
             "HamperCrewInput",
@@ -1011,6 +1030,10 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:ChestMoveInput",
             "input:ChestStoreInput",
             "input:ChestUpdateInput",
+            "input:CouponInsideInput",
+            "input:CouponIssueInput",
+            "input:CouponNumberInput",
+            "input:CouponPunchInput",
             "input:FlashStoreInput",
             "input:HamperBookInput",
             "input:HamperCrewInput",
@@ -1048,7 +1071,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 44, "{warned:?}");
+    assert_eq!(warned.len(), 48, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
@@ -1522,7 +1545,7 @@ fn the_php_apps_database_cache_store_is_shared() {
         "crate::php_cache::remember::<i64, _>(&cognate_cache_key, crate::php_cache::Ttl::Seconds(cognate_cache_ttl), crate::php_cache::Returns { function: \"App\\\\Models\\\\Ferry::fareCount\", ty: \"int\", strict: false },",
         "crate::php_cache::forget(&cognate_cache_key).await?;",
         "return Ok(cognate_cached);",
-        ").kind).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned))",
+        "crate::php::json_finite(&(cognate_this.clone()).kind)?.as_str().map(str::to_owned)",
     ] {
         assert!(functions.contains(part), "{part}\n{functions}");
     }

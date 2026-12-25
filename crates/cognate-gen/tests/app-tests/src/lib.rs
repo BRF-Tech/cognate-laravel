@@ -6,6 +6,7 @@ mod api_pages;
 mod api_resources;
 mod band_skills;
 mod bridge_form;
+mod coupon_rolls;
 mod driver_values;
 mod error_pages;
 mod http_settings;

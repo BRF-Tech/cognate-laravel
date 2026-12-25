@@ -2036,6 +2036,95 @@ fn date_cast(f: &Field) -> bool {
     f.ty == FieldType::Date && f.uncast_time.is_none()
 }
 
+// MySQL may select a child through a case- or accent-insensitive comparison.
+// Keep the original column for the model's attributes. Resolve the class only
+// when loading the inverse relation, where PHP class names ignore ASCII case.
+fn mysql_morph_tag(app: &App, model: &Model, e: &MorphEnum) -> String {
+    let nullable = model
+        .fields
+        .iter()
+        .any(|f| matches!(&f.ty, FieldType::MorphType(n) if n == &e.name) && f.nullable);
+    let optional = model
+        .relations
+        .iter()
+        .any(|r| r.kind == RelationKind::MorphTo && r.target == e.name && r.optional);
+    // PHP skips an empty discriminator. A required MorphSlot cannot hold a
+    // missing parent. Conversely an optional slot would silently accept an
+    // unknown nonempty class, for which PHP raises an exception.
+    let (unsupported, reason) = if optional {
+        (
+            "self.raw.as_deref().is_some_and(|text| !text.is_empty())",
+            "unknown morph class on an optional relation",
+        )
+    } else {
+        (
+            "self.raw.as_deref() == Some(\"\")",
+            "empty morph type on a required relation",
+        )
+    };
+    let mut cases = String::new();
+    for (_, parent) in &e.variants {
+        if let Some(m) = app.models.iter().find(|m| &m.name == parent) {
+            let _ = writeln!(
+                cases,
+                "            if text.eq_ignore_ascii_case({}) {{ return Some(MorphType::of::<{parent}>()); }}",
+                lit(&m.class)
+            );
+        }
+    }
+    let name = &e.name;
+    let tag = format!("__Cognate{name}Tag");
+    format!(
+        r#"/// Preserve the stored spelling even when the relation uses a canonical model name.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(transparent)]
+pub struct {tag} {{
+    raw: Option<String>,
+    #[serde(skip)]
+    target: Option<MorphType<{name}>>,
+}}
+
+impl laravel::db::Decode for {tag} {{
+    const NULLABLE: bool = {nullable};
+    fn decode(row: &laravel::db::Row, index: usize) -> laravel::Result<Self> {{
+        let raw = <Option<String> as laravel::db::Decode>::decode(row, index)?;
+        let target = raw.as_deref().and_then(|text| {{
+            if let Some(exact) = MorphType::<{name}>::parse(text) {{ return Some(exact); }}
+{cases}            None
+        }});
+        Ok(Self {{ raw, target }})
+    }}
+}}
+
+impl laravel::model::ForeignKey<MorphType<{name}>> for {tag} {{
+    fn key(&self) -> Option<&MorphType<{name}>> {{
+        if self.target.is_none() && {unsupported} {{
+            crate::php::stop_request("{reason}");
+        }}
+        self.target.as_ref()
+    }}
+
+    fn __from_key(key: MorphType<{name}>) -> Self {{
+        Self {{ raw: Some(key.name().to_owned()), target: Some(key) }}
+    }}
+}}
+
+impl From<{tag}> for laravel::db::Value<'_> {{
+    fn from(value: {tag}) -> Self {{ value.raw.into() }}
+}}
+
+impl From<&{tag}> for laravel::db::Value<'_> {{
+    fn from(value: &{tag}) -> Self {{ value.raw.clone().into() }}
+}}
+
+impl From<&&{tag}> for laravel::db::Value<'_> {{
+    fn from(value: &&{tag}) -> Self {{ (*value).into() }}
+}}
+
+"#
+    )
+}
+
 fn model(app: &App, m: &Model) -> String {
     let mut uses: BTreeSet<&str> = BTreeSet::new();
     let mut model_uses: BTreeSet<&str> = BTreeSet::from(["model"]);
@@ -2126,6 +2215,9 @@ fn model(app: &App, m: &Model) -> String {
             let _ = writeln!(s, "    {variant}({model}),");
         }
         s.push_str("}\n\n");
+        if app.driver == Driver::MySql {
+            s.push_str(&mysql_morph_tag(app, m, e));
+        }
     }
     let _ = writeln!(s, "/// `{}` (table `{}`).", m.class, m.table);
     for n in &m.notes {
@@ -2186,7 +2278,9 @@ fn model(app: &App, m: &Model) -> String {
             (FieldType::Date, Driver::Sqlite) => "crate::php::SqliteDate".to_owned(),
             _ => field_type(&f.ty),
         };
-        let ty = if f.nullable {
+        let ty = if let (FieldType::MorphType(name), Driver::MySql) = (&f.ty, app.driver) {
+            format!("__Cognate{name}Tag")
+        } else if f.nullable {
             format!("Option<{ty}>")
         } else {
             ty
@@ -2245,19 +2339,73 @@ fn model(app: &App, m: &Model) -> String {
 }
 
 fn enums(app: &App) -> String {
-    let mut s = format!(
-        "{HEADER}\n//! Rust enums for the PHP backed enums the models cast to.\n\nuse laravel::Enum;\nuse serde::{{Deserialize, Serialize}};\n"
+    let mut s = format!("{HEADER}\n//! Rust enums for the PHP backed enums the models cast to.\n");
+    s.push_str(
+        r#"
+use serde::{Deserialize, Serialize};
+
+// Eloquent casts on access. Keep an unrecognized column verbatim while the row
+// is in memory, including when comparing dirty fields. It is neither a case
+// accepted from input nor a value that can be serialized as part of a response.
+macro_rules! backed_column {
+    ($name:ident, $($case:ident => $text:literal,)*) => {
+        impl laravel::Enum for $name {
+            const VARIANTS: &'static [Self] = &[$(Self::$case,)*];
+        }
+
+        impl laravel::db::Decode for $name {
+            fn decode(row: &laravel::db::Row, index: usize) -> laravel::Result<Self> {
+                let raw = <String as laravel::db::Decode>::decode(row, index)?;
+                Ok(match raw.as_str() {
+                    $($text => Self::$case,)*
+                    _ => Self::__CognateUncast(raw),
+                })
+            }
+        }
+
+        impl laravel::db::Nullable for $name {
+            fn null() -> laravel::db::Value<'static> {
+                laravel::db::Value::Text(None)
+            }
+        }
+
+        impl laravel::db::JsonElement for $name {}
+
+        impl From<$name> for laravel::db::Value<'_> {
+            fn from(value: $name) -> Self {
+                match value {
+                    $($name::$case => Self::Text(Some(std::borrow::Cow::Borrowed($text))),)*
+                    $name::__CognateUncast(raw) => Self::Text(Some(std::borrow::Cow::Owned(raw))),
+                }
+            }
+        }
+
+        impl From<&$name> for laravel::db::Value<'_> {
+            fn from(value: &$name) -> Self { value.clone().into() }
+        }
+
+        impl From<&&$name> for laravel::db::Value<'_> {
+            fn from(value: &&$name) -> Self { (*value).into() }
+        }
+    };
+}
+"#,
     );
     for e in &app.enums {
         let _ = writeln!(
             s,
-            "\n/// PHP `{}`.\n#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]\npub enum {} {{",
+            "\n/// PHP `{}`.\n#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]\npub enum {} {{",
             e.php_class, e.name
         );
         for (variant, value) in &e.variants {
             let _ = writeln!(s, "    #[serde(rename = {})]\n    {variant},", lit(value));
         }
-        s.push_str("}\n");
+        s.push_str("    #[doc(hidden)]\n    #[serde(skip)]\n    __CognateUncast(String),\n}\n");
+        let _ = writeln!(s, "backed_column!({},", e.name);
+        for (variant, value) in &e.variants {
+            let _ = writeln!(s, "    {variant} => {},", lit(value));
+        }
+        s.push_str(");\n");
     }
     s
 }
@@ -3744,10 +3892,28 @@ fn cognate_rs(app: &App) -> String {
             "        {ids}\n    )) {{\n        return Err(crate::php::not_translated(\"handler not translated (see cognate/report.json)\"));\n    }}"
         );
     }
+    let mut check = include_str!("../../templates/laravel-rust/route_check.rs").to_owned();
+    let queues = crate::queue_sites::early(app);
+    if !queues.is_empty() {
+        guard.push_str("    let checked = match own(&request) {\n");
+        for (id, h) in queues {
+            let crate::body::Body::Translated(t) = &h.body else {
+                continue;
+            };
+            let _ = writeln!(guard, "        Some({}) => {{", lit(&id));
+            guard.push_str(&queue_ready(app, &t.stmts, &t.runtime_gaps, "            "));
+            let _ = writeln!(guard, "            Some({})\n        }}", lit(&h.php));
+        }
+        guard.push_str("        _ => None,\n    };\n");
+        check = check.replace(
+            "let mut response = next.run(request).await;",
+            "let mut response = QUEUE_CHECKED.scope(checked, next.run(request)).await;",
+        );
+        check.push_str("\ntokio::task_local! {\n    static QUEUE_CHECKED: Option<&'static str>;\n}\n\n/// Whether this request already checked the handler before middleware.\npub fn queue_checked(handler: &str) -> bool {\n    QUEUE_CHECKED.try_with(|h| *h == Some(handler)).unwrap_or(false)\n}\n");
+    }
     let mut s = format!(
         "{HEADER}\n{}",
-        include_str!("../../templates/laravel-rust/route_check.rs")
-            .replace("    // cognate: refuse stubs before middleware\n", &guard)
+        check.replace("    // cognate: refuse stubs before middleware\n", &guard)
     );
     s.push_str("\n/// This app's routes: (methods, URI, domain, what answers).\npub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[\n");
     let api_prefix = app.routes.api_prefix.as_deref().unwrap_or("/api");
@@ -5204,6 +5370,12 @@ fn translated(app: &App, h: &Handler, t: &crate::body::Translated) -> String {
         }
     }
     let mut body = queue_ready(app, &t.stmts, &t.runtime_gaps, "    ");
+    if !body.is_empty() && crate::queue_sites::checks_before_middleware(app, h) {
+        body = format!(
+            "    if !crate::route_check::queue_checked({}) {{\n    {body}    }}\n",
+            lit(&h.php)
+        );
+    }
     body.push_str(&absent_prelude);
     if valid_prelude.is_empty() {
         own_stmts(&mut body, &t.stmts, 1, true);

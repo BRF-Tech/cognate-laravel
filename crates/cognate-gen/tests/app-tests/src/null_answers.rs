@@ -6,22 +6,6 @@ use laravel::db::{self, AssertSqlSafe};
 use laravel::testing::MakesHttpRequests;
 use serde_json::Value;
 
-/// Rows with an enum column's text that is no case's, where PHP answers what it read.
-const UNREAD: [&str; 12] = [
-    "unknown /api/lockets/column",
-    "unknown /api/lockets/filled",
-    "unknown /api/lockets/returned-column",
-    "unknown /api/lockets/returned-notes",
-    "unknown /api/lockets/answer-column",
-    "unknown /api/lockets/answer-notes",
-    "unknown /api/lockets/names",
-    "unknown /api/lockets/one",
-    "unknown_null /api/lockets/column",
-    "unknown_null /api/lockets/returned-column",
-    "unknown_null /api/lockets/answer-column",
-    "unknown_null /api/lockets/names",
-];
-
 fn app() -> laravel::Application {
     crate::routes_app(&[
         ("DB_CONNECTION", "null_answers"),
@@ -51,7 +35,6 @@ async fn a_null_and_a_cast_column_answer_as_php(app: laravel::Application) -> la
     assert_eq!(cases.len(), 120);
 
     let mut wrong = Vec::new();
-    let mut unread = Vec::new();
     let mut rows = "";
     for case in &cases {
         if rows != case["rows"].as_str().unwrap() {
@@ -59,10 +42,7 @@ async fn a_null_and_a_cast_column_answer_as_php(app: laravel::Application) -> la
             run(&setup["sets"][rows]).await?;
         }
         let response = app
-            .request(
-                laravel::http::Method::GET,
-                case["path"].as_str().unwrap(),
-            )
+            .request(laravel::http::Method::GET, case["path"].as_str().unwrap())
             .header("accept", "application/json")
             .await;
         let status = response.status().as_u16();
@@ -76,12 +56,6 @@ async fn a_null_and_a_cast_column_answer_as_php(app: laravel::Application) -> la
         } else {
             response.text()
         };
-        // The model's enum field holds one of the cases, so a row with another text can't be read
-        // at all: a 500 also where PHP reads only the row's other attributes.
-        if status == 500 && rows != "known" && case["status"] != 500 {
-            unread.push(format!("{rows} {}", case["path"].as_str().unwrap()));
-            continue;
-        }
         if u64::from(status) != case["status"].as_u64().unwrap()
             || content_type.as_deref() != case["type"].as_str()
             || body != case["body"].as_str().unwrap()
@@ -96,6 +70,49 @@ async fn a_null_and_a_cast_column_answer_as_php(app: laravel::Application) -> la
         cases.len(),
         wrong.join("\n")
     );
-    assert_eq!(unread, UNREAD);
+    Ok(())
+}
+
+#[laravel::test(app = app)]
+async fn only_reading_the_enum_cast_requires_a_case(
+    _app: laravel::Application,
+) -> laravel::Result<()> {
+    use ::app::models::{Locket, ParcelState};
+    use laravel::Enum;
+
+    let setup: Value =
+        serde_json::from_str(include_str!("../../fixtures/null-answers-rows.json")).unwrap();
+    run(&setup["create"]).await?;
+    run(&setup["sets"]["unknown"]).await?;
+    assert_eq!(
+        ParcelState::VARIANTS,
+        &[
+            ParcelState::Packed,
+            ParcelState::OnTheWay,
+            ParcelState::Received
+        ]
+    );
+    assert!(serde_json::from_str::<ParcelState>(r#""OPEN""#).is_err());
+    let mut row = Locket::find(1).await?.unwrap();
+    assert!(!ParcelState::VARIANTS.contains(&row.state));
+    assert!(serde_json::to_value(&row.state).is_err());
+    assert!(serde_json::to_value(&row).is_err());
+    assert_eq!(
+        Locket::query()
+            .filter(Locket::state.eq(ParcelState::Packed))
+            .count()
+            .await?,
+        0
+    );
+    row.update().name("gold".to_owned()).await?;
+    row.update().name("changed".to_owned()).await?;
+    let stored: (String, String) = db::default_connection()?
+        .query(AssertSqlSafe(
+            "SELECT name, state FROM lockets WHERE id = 1".to_owned(),
+        ))
+        .select_one_as()
+        .await?
+        .unwrap();
+    assert_eq!(stored, ("changed".to_owned(), "OPEN".to_owned()));
     Ok(())
 }

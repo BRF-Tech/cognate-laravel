@@ -42,16 +42,17 @@ async fn a_page_answers_as_php(app: laravel::Application) -> laravel::Result<()>
     let mut wrong = Vec::new();
     for case in &cases {
         let response = app
-            .request(
-                laravel::http::Method::GET,
-                case["path"].as_str().unwrap(),
-            )
+            .request(laravel::http::Method::GET, case["path"].as_str().unwrap())
             .header("host", "localhost")
             .header("accept", "application/json")
             .await;
         let (status, body) = (response.status().as_u16(), response.text());
         // A relation the model declares before the counted one: PHP shows the count first.
-        if case["path"].as_str().unwrap().starts_with("/api/pages/counted") {
+        if case["path"]
+            .as_str()
+            .unwrap()
+            .starts_with("/api/pages/counted")
+        {
             if status != 501 {
                 wrong.push(format!("{status} {body}\n  want 501: {case}"));
             }

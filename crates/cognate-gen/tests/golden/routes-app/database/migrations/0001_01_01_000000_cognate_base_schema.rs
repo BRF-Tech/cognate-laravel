@@ -92,6 +92,21 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("coupons", |table| {
+            table.id();
+            table.big_integer("roll_id");
+            table.string("code");
+            table.string("state").default("active");
+            table.big_integer("max_uses").default(1);
+            table.big_integer("uses").default(0);
+            table.big_integer("gift_id").nullable();
+            table.timestamp("closes_at").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+            table.unique(["code"]).name("coupons_code_unique");
+        })
+        .await?;
+    tx.schema()
         .create("crews", |table| {
             table.id();
             table.big_integer("barge_id");
@@ -105,6 +120,20 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("name");
             table.timestamp("created_at").nullable();
             table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("fairs", |table| {
+            table.id();
+            table.string("name");
+            table.big_integer("pool_id").nullable();
+        })
+        .await?;
+    tx.schema()
+        .create("gifts", |table| {
+            table.id();
+            table.big_integer("pool_id");
+            table.string("name");
         })
         .await?;
     tx.schema()
@@ -158,9 +187,30 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("pools", |table| {
+            table.id();
+            table.string("name");
+        })
+        .await?;
+    tx.schema()
         .create("ports", |table| {
             table.id();
             table.string("name");
+        })
+        .await?;
+    tx.schema()
+        .create("rolls", |table| {
+            table.id();
+            table.big_integer("fair_id").nullable();
+            table.string("name");
+            table.big_integer("quantity").default(0);
+            table.string("stem").nullable();
+            table.big_integer("max_uses").default(1);
+            table.string("mode").default("hand");
+            table.big_integer("gift_id").nullable();
+            table.timestamp("closes_at").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
         })
         .await?;
     tx.schema()

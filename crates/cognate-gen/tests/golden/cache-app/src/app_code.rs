@@ -13,7 +13,7 @@ use crate::models::*;
 
 /// PHP: `App\Models\Fare::toTimetableRow` (app/Models/Fare.php:19).
 pub async fn fare_to_timetable_row(mut cognate_this: Fare) -> laravel::Result<serde_json::Value> {
-    return Ok(serde_json::json!({ "label": (crate::php::json_leaf(&(cognate_this.label.clone()))?), "kind": (crate::php::json_leaf(&(serde_json::to_value((cognate_this.clone()).kind).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned)).unwrap_or_default()))?), "price": (crate::php::json_leaf(&(cognate_this.price))?), "bike": (crate::php::json_leaf(&(cognate_this.bike))?) }));
+    return Ok(serde_json::json!({ "label": (crate::php::json_leaf(&(cognate_this.label.clone()))?), "kind": (crate::php::json_leaf(&(crate::php::json_finite(&(cognate_this.clone()).kind)?.as_str().map(str::to_owned).unwrap_or_default()))?), "price": (crate::php::json_leaf(&(cognate_this.price))?), "bike": (crate::php::json_leaf(&(cognate_this.bike))?) }));
 }
 
 /// PHP: `App\Models\Ferry::fareCount` (app/Models/Ferry.php:68).

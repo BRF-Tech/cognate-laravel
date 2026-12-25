@@ -47,7 +47,7 @@ pub async fn show(Params(parcel_key): Params<String>) -> laravel::Result<Respons
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Parcel", crate::php::model_ids(&parcel_key.clone()))),
     };
-    Ok(Json(serde_json::json!({ "depot": (crate::php::json_finite(&(parcel.depot_id.clone()))?), "state": (crate::php::json_finite(&(serde_json::to_value((parcel.clone()).state).ok().and_then(|cognate_v| cognate_v.as_str().map(str::to_owned)).unwrap_or_default()))?), "grams": (crate::php::json_finite(&(parcel.grams))?), "updated_at": (crate::php::json_finite(&(crate::php::opt_time_json(crate::clock::at(parcel.updated_at))))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "depot": (crate::php::json_finite(&(parcel.depot_id.clone()))?), "state": (crate::php::json_finite(&(crate::php::json_finite(&(parcel.clone()).state)?.as_str().map(str::to_owned).unwrap_or_default()))?), "grams": (crate::php::json_finite(&(parcel.grams))?), "updated_at": (crate::php::json_finite(&(crate::php::opt_time_json(crate::clock::at(parcel.updated_at))))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\ParcelFormController@change` (app/Http/Controllers/ParcelFormController.php:21).

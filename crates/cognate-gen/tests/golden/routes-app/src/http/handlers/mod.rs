@@ -11,6 +11,7 @@ pub mod book_page_controller;
 pub mod buoy_controller;
 pub mod chest_controller;
 pub mod closures;
+pub mod coupon_controller;
 pub mod defaults_controller;
 pub mod dispatch;
 pub mod flash_controller;
