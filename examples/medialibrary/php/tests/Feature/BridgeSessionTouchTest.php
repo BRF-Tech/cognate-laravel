@@ -116,6 +116,41 @@ class BridgeSessionTouchTest extends TestCase
         $this->assertSame(Carbon::now()->getTimestamp(), (int) DB::table('sessions')->where('id', $result['id'])->value('last_activity'));
     }
 
+    public function test_a_garbage_collection_in_the_touch_neither_loses_a_new_session_nor_brings_one_back(): void
+    {
+        config(['session.driver' => 'database', 'session.table' => 'sessions', 'session.lottery' => [1, 1]]);
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $row = static fn () => DB::table('sessions')->where('id', $id);
+        $data = static fn (): array => unserialize(base64_decode((string) $row()->value('payload')));
+        $key = auth()->guard('web')->getName();
+        $touch = fn (): array => $this->bridge('POST', 'session/touch', ['cookies' => $cookies])->assertOk()->json('result');
+
+        // A session in use stays as it was.
+        $this->assertSame($id, $touch()['id']);
+        $this->assertArrayHasKey($key, $data());
+
+        // An expired one: its row is deleted by this very request, and the new session is there.
+        $live = (array) $row()->first();
+        $row()->update(['last_activity' => 1]);
+        $new = $touch();
+        $this->assertSame([$id, 1], [$new['id'], $row()->count()]);
+        $this->assertSame($new['token'], $data()['_token']);
+        $this->assertArrayNotHasKey($key, $data());
+
+        // A logout in another tab, between this request's garbage collection and its save, stands.
+        $row()->update($live);
+        $collected = 0;
+        DB::listen(function ($query) use (&$collected, $row): void {
+            if (str_starts_with($query->sql, 'delete') && str_contains($query->sql, 'last_activity')) {
+                $collected++;
+                $row()->delete();
+            }
+        });
+        $touch();
+        $this->assertSame([1, 0], [$collected, $row()->count()]);
+    }
+
     public function test_database_session_rows_follow_the_browser_through_logout(): void
     {
         config(['session.driver' => 'database', 'session.table' => 'sessions', 'cognate-bridge.session.keys' => ['desk']]);

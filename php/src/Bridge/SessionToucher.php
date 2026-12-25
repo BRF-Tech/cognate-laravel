@@ -205,6 +205,12 @@ final class SessionToucher
         $lottery = $session['lottery'] ?? [2, 100];
         if (is_array($lottery) && count($lottery) === 2 && random_int(1, max(1, (int) $lottery[1])) <= (int) $lottery[0]) {
             $store->getHandler()->gc(((int) ($session['lifetime'] ?? 0)) * 60);
+            if ($fresh) {
+                // The database handler takes the expired row it read for one it can update, and that row is
+                // gone now: the save looks again. Not for a session that was read: when its row is gone, it
+                // was logged out meanwhile, and mustn't come back.
+                $store->setExists(false);
+            }
         }
         $user = null;
         if ($asked) {

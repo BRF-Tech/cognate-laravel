@@ -6,7 +6,7 @@ declare(strict_types=1);
 // its session: the same status, place, kind and body, the same cookies, the same session left behind, and
 // no more calls to PHP than the state needs. run.sh starts the servers.
 //
-//   php cases.php --mode=<name> --auth-session=yes|no --app=<dir> --database=<file> --php=<port>
+//   php cases.php --mode=<name> --auth-session=yes|no --collect=yes|no --app=<dir> --database=<file> --php=<port>
 //     --log=<the PHP server's log> --secrets=<file> --program=<name>:<port>:<port without PHP>..
 
 const OWN_COOKIE = 'lodge-own';
@@ -79,7 +79,7 @@ final class Browser
     }
 }
 
-$options = getopt('', ['mode:', 'auth-session:', 'app:', 'database:', 'php:', 'log:', 'secrets:', 'program:']);
+$options = getopt('', ['mode:', 'auth-session:', 'collect:', 'app:', 'database:', 'php:', 'log:', 'secrets:', 'program:']);
 $mode = $options['mode'];
 $authed = $options['auth-session'] === 'yes';
 $php = (int) $options['php'];
@@ -244,6 +244,28 @@ $deletes = fn (array $cookies) => array_filter($cookies, fn ($c) => str_starts_w
 
 $secret((string) $db->query("select password from users where email = 'ada@example.com'")->fetchColumn());
 $secret(OTHER_HASH);
+// A garbage collection at every request: Laravel loses the session it makes in an expired row's place, unless a
+// login gives it another ID. The programs keep it; what PHP keeps, they must.
+if ($options['collect'] === 'yes') {
+    $lost = 0;
+    foreach (array_filter($states, fn (array $state) => str_starts_with($state[0], 'expired session')) as $state) {
+        foreach ($pages as [$page, $json]) {
+            $answers = [];
+            foreach (['php' => [$php]] + $programs as $program => [$port]) {
+                [$browser, $email] = $visitor($state);
+                $answers[$program] = $browser->ask($port, $page, $json)['xsrf'];
+                $forget($email);
+            }
+            $lost += $answers['php'] === "the session's" ? 0 : 1;
+            foreach ($programs as $program => $_) {
+                $check($answers[$program] === "the session's", "$state[0], $page, $program: XSRF-TOKEN: $answers[$program], PHP $answers[php]");
+            }
+        }
+    }
+    $check($lost > 0, 'PHP lost no session, so nothing was measured');
+    echo "$mode: PHP lost $lost sessions; $done checks passed, ".count($failures)." failed\n";
+    exit($failures === [] ? 0 : 1);
+}
 foreach ($states as $state) {
     [$name, , $remembered] = $state;
     $who = $state[$authed ? 5 : 4];

@@ -1060,7 +1060,9 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
 - **What PHP does to it**, as `StartSession` does for its own requests: the garbage collection
   lottery (`collectGarbage`), the previous URL and route name when the Rust app sends them (it
   does when `storeCurrentUrl` would keep them: a `GET` on a route, not AJAX, not a prefetch), then
-  `Store::save()`: the database handler's `last_activity`, the file handler's file.
+  `Store::save()`: the database handler's `last_activity`, the file handler's file. One difference is
+  meant: when the lottery deletes this session's own expired row, Laravel's database handler updates a
+  row that is gone and loses the new session, unless a login gives it another ID; the touch saves it.
 - **What comes back.** The ID and the token (40 ASCII letters and digits, checked by the client),
   whether the session is new, the session cookie's settings from `config('session')`, and whether
   the `web` group's CSRF middleware sends `XSRF-TOKEN` (its `shouldAddXsrfTokenCookie()`; the
