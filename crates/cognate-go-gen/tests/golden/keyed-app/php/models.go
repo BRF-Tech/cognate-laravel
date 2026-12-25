@@ -524,6 +524,29 @@ func Pluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]an
 	return ReadDB(values)
 }
 
+// PluckAs is Pluck of a column whose cast makes another value of what the column holds: each value
+// is read as the model's field is (V, its type), then by the cast.
+func PluckAs[T, V any](ctx context.Context, q *model.Builder[T], column string, read func(V) any) ([]any, error) {
+	values, err := q.Pluck[V](ctx, column)
+	if err != nil {
+		return nil, err
+	}
+	if values, err = ReadDB(values); err != nil {
+		return nil, err
+	}
+	out := make([]any, len(values))
+	for i, v := range values {
+		out[i] = read(v)
+	}
+
+	return out, nil
+}
+
+// AsIs is a value PHP holds as the column's Go type does: a time, null for a nil pointer.
+func AsIs[V any](v V) any {
+	return plain(v)
+}
+
 // DecryptPluck is pluck($column) of an `encrypted` column: Eloquent casts each value it plucks,
 // so each one is decrypted (Decrypt, which fails closed on a payload it can't open); null stays
 // null.

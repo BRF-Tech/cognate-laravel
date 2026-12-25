@@ -485,7 +485,7 @@ func LockerControllerPluckLabel(r *web.Request, params []string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.Content(cognate_go1, 200)
 }
 
 // LockerControllerPluckPin is PHP's `App\Http\Controllers\LockerController@pluckPin` (app/Http/Controllers/LockerController.php:434).
@@ -498,7 +498,7 @@ func LockerControllerPluckPin(r *web.Request, params []string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.Content(cognate_go1, 200)
 }
 
 // LockerControllerPluckSecret is PHP's `App\Http\Controllers\LockerController@pluckSecret` (app/Http/Controllers/LockerController.php:77).
@@ -511,7 +511,7 @@ func LockerControllerPluckSecret(r *web.Request, params []string) *web.Response 
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(cognate_go1, 200)
+	return php.Content(cognate_go1, 200)
 }
 
 // LockerControllerPluckShape is PHP's `App\Http\Controllers\LockerController@pluckShape` (app/Http/Controllers/LockerController.php:281).

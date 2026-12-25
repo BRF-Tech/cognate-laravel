@@ -35,7 +35,7 @@ func (m *Pennant) PHPLoaded(relations ...string) {
 func (m Pennant) PHPArray() php.Object {
 	out := php.Object{}
 	out = append(out, php.Pair{Key: "id", Value: m.ID})
-	out = append(out, php.Pair{Key: "tone", Value: m.Tone})
+	out = append(out, php.Pair{Key: "tone", Value: php.EnumColumn(m.Tone, "App\\Enums\\MeterMode", "idle", "live")})
 
 	return out
 }

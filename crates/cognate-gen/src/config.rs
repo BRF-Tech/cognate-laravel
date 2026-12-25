@@ -128,6 +128,146 @@ fn journal_mode(facts: &Facts) -> JournalMode {
     }
 }
 
+/// Read the PHP connection without booting the application or reading a deployment's .env.
+pub(crate) fn mysql_settings(facts: &Facts) -> crate::Result<ir::MySqlSettings> {
+    const FILE: &str = "config/database.php";
+    match facts.parse(FILE) {
+        Some(file) if file.parse_errors == 0 => mysql_connection(file.returned()),
+        None if !facts.app_dir.join(FILE).exists() => mysql_connection(None),
+        _ => Err(crate::Error::new(
+            "cannot read the MySQL connection in config/database.php".into(),
+        )),
+    }
+}
+
+fn mysql_connection(root: Option<&Expr>) -> crate::Result<ir::MySqlSettings> {
+    let bad = |key: &str| {
+        crate::Error::new(format!(
+            "unsupported config/database.php setting: connections.mysql.{key}"
+        ))
+    };
+    let mut settings = ir::MySqlSettings::default();
+    let mut strict = false;
+    let mut value = root.ok_or_else(|| bad("strict"))?;
+    for key in ["connections", "mysql"] {
+        let entries = fields(value).ok_or_else(|| bad(key))?;
+        value = entries
+            .filter(|(name, _)| *name == key)
+            .last()
+            .ok_or_else(|| bad(key))?
+            .1;
+    }
+    for (key, v) in fields(value).ok_or_else(|| bad("options"))? {
+        let setting = || match v {
+            Expr::Str(s) => Some(ir::LangSetting {
+                env: None,
+                default: s.clone(),
+            }),
+            Expr::Call(f, args) if f == "env" && matches!(args.len(), 1 | 2) => {
+                let Expr::Str(name) = Expr::positional(args, 0)? else {
+                    return None;
+                };
+                let default = match Expr::positional(args, 1) {
+                    Some(Expr::Str(s)) => s.clone(),
+                    None | Some(Expr::Null) => String::new(),
+                    _ => return None,
+                };
+                Some(ir::LangSetting {
+                    env: Some(name.clone()),
+                    default,
+                })
+            }
+            _ => None,
+        };
+        match (key, v) {
+            ("timezone", Expr::Null) => {}
+            ("timezone", _) => {
+                let zone = setting().ok_or_else(|| bad(key))?;
+                if (zone.default.is_empty() && zone.env.is_none())
+                    || !zone
+                        .default
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"+-:/_".contains(&b))
+                {
+                    return Err(bad(key));
+                }
+                settings.timezone = Some(zone);
+            }
+            ("collation", _) => {
+                let collation = setting().ok_or_else(|| bad(key))?;
+                if !crate::mysql::supported_collation(&collation.default) {
+                    return Err(bad(key));
+                }
+                settings.collation = Some(collation);
+            }
+            ("driver", Expr::Str(s)) if s == "mysql" => {}
+            ("strict", Expr::Bool(true)) => strict = true,
+            ("prefix_indexes", _) | ("engine", Expr::Null) => {}
+            ("prefix", Expr::Str(s)) if s.is_empty() => {}
+            ("charset", _)
+                if setting().is_some_and(|s| {
+                    s.default == "utf8mb4" && s.env.as_deref().is_none_or(|k| k == "DB_CHARSET")
+                }) => {}
+            ("options", Expr::Array(items)) if items.is_empty() => {}
+            ("options", _) if standard_mysql_options(v) => {}
+            ("url" | "unix_socket" | "host" | "port" | "username" | "database" | "password", _) => {
+                let expected = match key {
+                    "unix_socket" => "DB_SOCKET".to_owned(),
+                    _ => format!("DB_{}", key.to_ascii_uppercase()),
+                };
+                if !matches!(v, Expr::Call(f, args) if f == "env"
+                    && matches!(Expr::positional(args, 0), Some(Expr::Str(s)) if s == &expected))
+                {
+                    return Err(bad(key));
+                }
+            }
+            _ => return Err(bad(key)),
+        }
+    }
+    if !strict {
+        return Err(bad("strict"));
+    }
+    Ok(settings)
+}
+
+// The stock skeleton optionally supplies just MYSQL_ATTR_SSL_CA. Generated apps
+// refuse the variable at startup until both targets can configure that CA.
+fn standard_mysql_options(v: &Expr) -> bool {
+    let Expr::Ternary {
+        cond,
+        then: Some(yes),
+        otherwise,
+    } = v
+    else {
+        return false;
+    };
+    if !matches!(cond.as_ref(), Expr::Call(f, a) if f == "extension_loaded"
+        && matches!(Expr::positional(a, 0), Some(Expr::Str(s)) if s == "pdo_mysql"))
+        || !matches!(otherwise.as_ref(), Expr::Array(items) if items.is_empty())
+    {
+        return false;
+    }
+    let Expr::Call(filter, args) = yes.as_ref() else {
+        return false;
+    };
+    let Some(Expr::Array(items)) = Expr::positional(args, 0) else {
+        return false;
+    };
+    let [item] = items.as_slice() else {
+        return false;
+    };
+    let ca = |e: &Expr| matches!(e, Expr::ClassConst(_, s) if matches!(s.as_str(), "ATTR_SSL_CA" | "MYSQL_ATTR_SSL_CA"));
+    let key = item.key.as_ref().is_some_and(|k| {
+        ca(k) || matches!(k, Expr::Ternary { then: Some(a), otherwise: b, .. } if ca(a) && ca(b))
+    });
+    filter == "array_filter"
+        && args.len() == 1
+        && key
+        && !item.spread
+        && matches!(&item.value, Expr::Call(f, a) if f == "env" && a.len() == 1
+            && matches!(Expr::positional(a, 0), Some(Expr::Str(s)) if s == "MYSQL_ATTR_SSL_CA"))
+}
+
 /// The last unit is config/database.php's.
 fn unread_journal_mode(mode: &JournalMode, units: &mut [Unit]) {
     if *mode == JournalMode::Unknown
@@ -766,4 +906,76 @@ fn php_value_in(e: &Expr, facts: Option<&Facts>) -> Option<ir::PhpLiteral> {
         }
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod mysql_tests {
+    use super::*;
+
+    fn settings(options: &str) -> crate::Result<ir::MySqlSettings> {
+        connection(&format!("'strict'=>true, {options}"))
+    }
+
+    #[test]
+    fn mysql_requires_explicit_strict_mode() {
+        for config in [
+            "",
+            "'strict'=>false",
+            "'strict'=>null",
+            "'strict'=>env('DB_STRICT', true)",
+        ] {
+            let err = connection(config).unwrap_err().to_string();
+            assert!(err.contains("connections.mysql.strict"), "{err}");
+        }
+    }
+
+    fn connection(options: &str) -> crate::Result<ir::MySqlSettings> {
+        let source = format!("<?php return ['connections'=>['mysql'=>[{options}]]];");
+        let file = crate::php::parse(source.as_bytes());
+        mysql_connection(file.returned())
+    }
+
+    #[test]
+    fn mysql_accepts_the_stock_conditional_ca_option_only() {
+        let options = "'options' => extension_loaded('pdo_mysql') ? array_filter([
+            (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA)
+                => env('MYSQL_ATTR_SSL_CA'),
+        ]) : []";
+        settings(options).unwrap();
+        settings(&options.replace(
+            "(PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA)",
+            "PDO::MYSQL_ATTR_SSL_CA",
+        ))
+        .unwrap();
+        assert!(settings(&options.replace("SSL_CA", "SSL_KEY")).is_err());
+        assert!(settings("'charset'=>env('DB_CHARSET','latin1')").is_err());
+        assert!(settings("'read'=>['host'=>'other']").is_err());
+    }
+
+    #[test]
+    fn mysql_distinguishes_the_server_default_from_an_explicit_zone() {
+        assert!(settings("'driver'=>'mysql'").unwrap().timezone.is_none());
+        let zone = settings("'timezone'=>env('DB_TIMEZONE', '+03:00')")
+            .unwrap()
+            .timezone
+            .unwrap();
+        assert_eq!(zone.env.as_deref(), Some("DB_TIMEZONE"));
+        assert_eq!(zone.default, "+03:00");
+        let zone = settings("'timezone'=>'Europe/Berlin'")
+            .unwrap()
+            .timezone
+            .unwrap();
+        assert_eq!(zone.default, "Europe/Berlin");
+        assert!(zone.env.is_none());
+        for key in [
+            "'timezone'=>computed()",
+            "'strict'=>false",
+            "'modes'=>[]",
+            "'prefix'=>'p_'",
+            "'driver'=>'mariadb'",
+            "'options'=>[123=>true]",
+        ] {
+            assert!(settings(key).is_err(), "{key}");
+        }
+    }
 }

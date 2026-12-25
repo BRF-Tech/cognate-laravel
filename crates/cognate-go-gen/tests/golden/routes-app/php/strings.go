@@ -20,6 +20,8 @@ import (
 // 14, a date as Carbon's __toString (`Y-m-d H:i:s` in its zone).
 func Str(v any) string {
 	switch v := v.(type) {
+	case notACase:
+		v.raise()
 	case nil:
 		return ""
 	case string:

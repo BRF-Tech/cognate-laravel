@@ -1,0 +1,842 @@
+[
+    {
+        "rows": "known",
+        "path": "/api/lockets/none",
+        "status": 200,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/bare",
+        "status": 200,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/gone",
+        "status": 404,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/emptied",
+        "status": 204,
+        "type": null,
+        "body": ""
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/column",
+        "status": 200,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/filled",
+        "status": 200,
+        "type": "application/json",
+        "body": "[1,2]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/name",
+        "status": 200,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/wrapped",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"locket\":null}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/listed",
+        "status": 200,
+        "type": "application/json",
+        "body": "[null]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/nothing",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/missing",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/held",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":1,\"name\":\"gold\",\"state\":\"packed\",\"was\":null,\"notes\":{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}},\"extra\":[1,2],\"opened_at\":\"2026-01-02T03:04:05.000000Z\",\"closed_at\":null,\"created_at\":\"2026-01-01T00:00:00.000000Z\",\"updated_at\":\"2026-01-01T00:00:00.000000Z\"}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/returned-column",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/returned-notes",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/returned-text",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "a/\u00fc"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/returned-false",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/answer-null",
+        "status": 404,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/answer-none",
+        "status": 204,
+        "type": null,
+        "body": ""
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/answer-missing",
+        "status": 202,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/answer-held",
+        "status": 202,
+        "type": "application/json",
+        "body": "{\"id\":1,\"name\":\"gold\",\"state\":\"packed\",\"was\":null,\"notes\":{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}},\"extra\":[1,2],\"opened_at\":\"2026-01-02T03:04:05.000000Z\",\"closed_at\":null,\"created_at\":\"2026-01-01T00:00:00.000000Z\",\"updated_at\":\"2026-01-01T00:00:00.000000Z\"}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/answer-column",
+        "status": 202,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/answer-notes",
+        "status": 202,
+        "type": "application/json",
+        "body": "{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/answer-number",
+        "status": 202,
+        "type": "text/html; charset=utf-8",
+        "body": "5"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/answer-true",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "1"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/answer-false",
+        "status": 202,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/answer-list",
+        "status": 202,
+        "type": "application/json",
+        "body": "{\"a\":null}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/pluck-notes",
+        "status": 200,
+        "type": "application/json",
+        "body": "[{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}},[],\"a\\/\\u00fc\",false]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/pluck-extra",
+        "status": 200,
+        "type": "application/json",
+        "body": "[[1,2],null,null,null]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/pluck-state",
+        "status": 200,
+        "type": "application/json",
+        "body": "[\"packed\",\"on the way\",\"received\",\"received\"]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/pluck-was",
+        "status": 200,
+        "type": "application/json",
+        "body": "[null,\"received\",null,null]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/pluck-opened",
+        "status": 200,
+        "type": "application/json",
+        "body": "[\"2026-01-02T03:04:05.000000Z\",\"2025-12-31T23:59:59.000000Z\",\"2026-01-02T03:04:05.000000Z\",\"2026-01-02T03:04:05.000000Z\"]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/pluck-closed",
+        "status": 200,
+        "type": "application/json",
+        "body": "[null,\"2026-02-03T04:05:06.000000Z\",null,null]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/pluck-created",
+        "status": 200,
+        "type": "application/json",
+        "body": "[\"2026-01-01T00:00:00.000000Z\",null,null,null]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/pluck-name",
+        "status": 200,
+        "type": "application/json",
+        "body": "[\"gold\",\"tin\",\"jet\",\"ash\"]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/all",
+        "status": 200,
+        "type": "application/json",
+        "body": "[{\"id\":1,\"name\":\"gold\",\"state\":\"packed\",\"was\":null,\"notes\":{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}},\"extra\":[1,2],\"opened_at\":\"2026-01-02T03:04:05.000000Z\",\"closed_at\":null,\"created_at\":\"2026-01-01T00:00:00.000000Z\",\"updated_at\":\"2026-01-01T00:00:00.000000Z\"},{\"id\":2,\"name\":\"tin\",\"state\":\"on the way\",\"was\":\"received\",\"notes\":[],\"extra\":null,\"opened_at\":\"2025-12-31T23:59:59.000000Z\",\"closed_at\":\"2026-02-03T04:05:06.000000Z\",\"created_at\":null,\"updated_at\":null},{\"id\":3,\"name\":\"jet\",\"state\":\"received\",\"was\":null,\"notes\":\"a\\/\\u00fc\",\"extra\":null,\"opened_at\":\"2026-01-02T03:04:05.000000Z\",\"closed_at\":null,\"created_at\":null,\"updated_at\":null},{\"id\":4,\"name\":\"ash\",\"state\":\"received\",\"was\":null,\"notes\":false,\"extra\":null,\"opened_at\":\"2026-01-02T03:04:05.000000Z\",\"closed_at\":null,\"created_at\":null,\"updated_at\":null}]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/some",
+        "status": 200,
+        "type": "application/json",
+        "body": "[{\"id\":1,\"notes\":{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}},\"was\":null},{\"id\":2,\"notes\":[],\"was\":\"received\"},{\"id\":3,\"notes\":\"a\\/\\u00fc\",\"was\":null},{\"id\":4,\"notes\":false,\"was\":null}]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/names",
+        "status": 200,
+        "type": "application/json",
+        "body": "[{\"id\":1,\"name\":\"gold\"},{\"id\":2,\"name\":\"tin\"},{\"id\":3,\"name\":\"jet\"},{\"id\":4,\"name\":\"ash\"}]"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/one",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"name\":\"gold\",\"closed\":null}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/found",
+        "status": 404,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Locket].\"\n}"
+    },
+    {
+        "rows": "known",
+        "path": "/api/lockets/found?id=9",
+        "status": 404,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Locket] 9\"\n}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/none",
+        "status": 200,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/bare",
+        "status": 200,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/gone",
+        "status": 404,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/emptied",
+        "status": 204,
+        "type": null,
+        "body": ""
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/column",
+        "status": 200,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/filled",
+        "status": 200,
+        "type": "application/json",
+        "body": "[1,2]"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/name",
+        "status": 200,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/wrapped",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"locket\":null}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/listed",
+        "status": 200,
+        "type": "application/json",
+        "body": "[null]"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/nothing",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/missing",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/held",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/returned-column",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/returned-notes",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/returned-text",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "a/\u00fc"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/returned-false",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/answer-null",
+        "status": 404,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/answer-none",
+        "status": 204,
+        "type": null,
+        "body": ""
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/answer-missing",
+        "status": 202,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/answer-held",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/answer-column",
+        "status": 202,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/answer-notes",
+        "status": 202,
+        "type": "application/json",
+        "body": "{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/answer-number",
+        "status": 202,
+        "type": "text/html; charset=utf-8",
+        "body": "5"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/answer-true",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "1"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/answer-false",
+        "status": 202,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/answer-list",
+        "status": 202,
+        "type": "application/json",
+        "body": "{\"a\":null}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/pluck-notes",
+        "status": 200,
+        "type": "application/json",
+        "body": "[{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}},[],\"a\\/\\u00fc\",false]"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/pluck-extra",
+        "status": 200,
+        "type": "application/json",
+        "body": "[[1,2],null,null,null]"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/pluck-state",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/pluck-was",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/pluck-opened",
+        "status": 200,
+        "type": "application/json",
+        "body": "[\"2026-01-02T03:04:05.000000Z\",\"2025-12-31T23:59:59.000000Z\",\"2026-01-02T03:04:05.000000Z\",\"2026-01-02T03:04:05.000000Z\"]"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/pluck-closed",
+        "status": 200,
+        "type": "application/json",
+        "body": "[null,\"2026-02-03T04:05:06.000000Z\",null,null]"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/pluck-created",
+        "status": 200,
+        "type": "application/json",
+        "body": "[\"2026-01-01T00:00:00.000000Z\",null,null,null]"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/pluck-name",
+        "status": 200,
+        "type": "application/json",
+        "body": "[\"gold\",\"tin\",\"jet\",\"ash\"]"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/all",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/some",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/names",
+        "status": 200,
+        "type": "application/json",
+        "body": "[{\"id\":1,\"name\":\"gold\"},{\"id\":2,\"name\":\"tin\"},{\"id\":3,\"name\":\"jet\"},{\"id\":4,\"name\":\"ash\"}]"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/one",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"name\":\"gold\",\"closed\":null}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/found",
+        "status": 404,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Locket].\"\n}"
+    },
+    {
+        "rows": "unknown",
+        "path": "/api/lockets/found?id=9",
+        "status": 404,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Locket] 9\"\n}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/none",
+        "status": 200,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/bare",
+        "status": 200,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/gone",
+        "status": 404,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/emptied",
+        "status": 204,
+        "type": null,
+        "body": ""
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/column",
+        "status": 200,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/filled",
+        "status": 200,
+        "type": "application/json",
+        "body": "[1,2]"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/name",
+        "status": 200,
+        "type": "application/json",
+        "body": "{}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/wrapped",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"locket\":null}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/listed",
+        "status": 200,
+        "type": "application/json",
+        "body": "[null]"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/nothing",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/missing",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/held",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"id\":1,\"name\":\"gold\",\"state\":\"packed\",\"was\":null,\"notes\":{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}},\"extra\":[1,2],\"opened_at\":\"2026-01-02T03:04:05.000000Z\",\"closed_at\":null,\"created_at\":\"2026-01-01T00:00:00.000000Z\",\"updated_at\":\"2026-01-01T00:00:00.000000Z\"}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/returned-column",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/returned-notes",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/returned-text",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "a/\u00fc"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/returned-false",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/answer-null",
+        "status": 404,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/answer-none",
+        "status": 204,
+        "type": null,
+        "body": ""
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/answer-missing",
+        "status": 202,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/answer-held",
+        "status": 202,
+        "type": "application/json",
+        "body": "{\"id\":1,\"name\":\"gold\",\"state\":\"packed\",\"was\":null,\"notes\":{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}},\"extra\":[1,2],\"opened_at\":\"2026-01-02T03:04:05.000000Z\",\"closed_at\":null,\"created_at\":\"2026-01-01T00:00:00.000000Z\",\"updated_at\":\"2026-01-01T00:00:00.000000Z\"}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/answer-column",
+        "status": 202,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/answer-notes",
+        "status": 202,
+        "type": "application/json",
+        "body": "{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/answer-number",
+        "status": 202,
+        "type": "text/html; charset=utf-8",
+        "body": "5"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/answer-true",
+        "status": 200,
+        "type": "text/html; charset=utf-8",
+        "body": "1"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/answer-false",
+        "status": 202,
+        "type": "text/html; charset=utf-8",
+        "body": ""
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/answer-list",
+        "status": 202,
+        "type": "application/json",
+        "body": "{\"a\":null}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/pluck-notes",
+        "status": 200,
+        "type": "application/json",
+        "body": "[{\"b\":1,\"a\":{\"n\":null,\"f\":1.5}},[],\"a\\/\\u00fc\",false]"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/pluck-extra",
+        "status": 200,
+        "type": "application/json",
+        "body": "[[1,2],null,null,null]"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/pluck-state",
+        "status": 200,
+        "type": "application/json",
+        "body": "[\"packed\",\"on the way\",\"received\",\"received\"]"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/pluck-was",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/pluck-opened",
+        "status": 200,
+        "type": "application/json",
+        "body": "[\"2026-01-02T03:04:05.000000Z\",\"2025-12-31T23:59:59.000000Z\",\"2026-01-02T03:04:05.000000Z\",\"2026-01-02T03:04:05.000000Z\"]"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/pluck-closed",
+        "status": 200,
+        "type": "application/json",
+        "body": "[null,\"2026-02-03T04:05:06.000000Z\",null,null]"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/pluck-created",
+        "status": 200,
+        "type": "application/json",
+        "body": "[\"2026-01-01T00:00:00.000000Z\",null,null,null]"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/pluck-name",
+        "status": 200,
+        "type": "application/json",
+        "body": "[\"gold\",\"tin\",\"jet\",\"ash\"]"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/all",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/some",
+        "status": 500,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"Server Error\"\n}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/names",
+        "status": 200,
+        "type": "application/json",
+        "body": "[{\"id\":1,\"name\":\"gold\"},{\"id\":2,\"name\":\"tin\"},{\"id\":3,\"name\":\"jet\"},{\"id\":4,\"name\":\"ash\"}]"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/one",
+        "status": 200,
+        "type": "application/json",
+        "body": "{\"name\":\"gold\",\"closed\":null}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/found",
+        "status": 404,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Locket].\"\n}"
+    },
+    {
+        "rows": "unknown_null",
+        "path": "/api/lockets/found?id=9",
+        "status": 404,
+        "type": "application/json",
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Locket] 9\"\n}"
+    }
+]

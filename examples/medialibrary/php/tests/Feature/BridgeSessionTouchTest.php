@@ -116,6 +116,45 @@ class BridgeSessionTouchTest extends TestCase
         $this->assertSame(Carbon::now()->getTimestamp(), (int) DB::table('sessions')->where('id', $result['id'])->value('last_activity'));
     }
 
+    public function test_database_session_rows_follow_the_browser_through_logout(): void
+    {
+        config(['session.driver' => 'database', 'session.table' => 'sessions', 'cognate-bridge.session.keys' => ['desk']]);
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $row = static fn (string $key) => (array) DB::table('sessions')->where('id', $key)
+            ->first(['user_id', 'ip_address', 'user_agent']);
+        $server = ['REMOTE_ADDR' => '192.0.2.12', 'HTTP_USER_AGENT' => 'Example browser', 'HTTP_X_FORWARDED_FOR' => '198.51.100.7'];
+        auth()->forgetGuards();
+        $this->app->forgetInstance('auth.driver');
+        $this->call('GET', '/whoami', [], $cookies, [], $server)->assertOk();
+        $expected = $row($id);
+        $this->assertNotNull($expected['user_id']);
+        $this->assertSame('192.0.2.12', $expected['ip_address']);
+        $client = ['ip' => $expected['ip_address'], 'user_agent' => $expected['user_agent']];
+        $input = ['cookies' => $cookies, 'client' => $client];
+        foreach (['session/touch', 'session/write'] as $endpoint) {
+            DB::table('sessions')->where('id', $id)->update(['user_id' => null, 'ip_address' => null, 'user_agent' => null]);
+            auth()->forgetGuards();
+            $this->bridge('POST', $endpoint, $input + ['ops' => [['op' => 'put', 'key' => 'desk', 'value' => 7]]])->assertOk();
+            $this->assertSame($expected, $row($id), $endpoint);
+            $before = DB::table('sessions')->where('id', $id)->first();
+            $this->bridge('POST', 'auth/user', ['cookies' => $cookies])->assertOk()->assertJsonPath('result.user.id', $expected['user_id']);
+            $this->assertTrue($before == DB::table('sessions')->where('id', $id)->first());
+        }
+
+        auth()->forgetGuards();
+        $this->app->forgetInstance('auth.driver');
+        $logout = $this->call('POST', '/logout', [], $cookies, [], $server)->assertOk();
+        $this->assertSame([], $row($id));
+        $next = $logout->getCookie('example_php_session')->getValue();
+        $guest = $row($next);
+        $this->assertNull($guest['user_id']);
+        $this->touchRaw(['cookies' => ['example_php_session' => $next], 'client' => $client])->assertOk();
+        $this->assertSame($guest, $row($next));
+        $this->bridge('POST', 'auth/user', ['cookies' => $cookies])->assertOk()->assertJsonPath('result.user', null);
+        $this->assertSame([], $row($id));
+    }
+
     public function test_the_previous_url_is_kept_when_the_rust_app_sends_it(): void
     {
         $result = $this->touch(new \stdClass, ['url' => 'http://localhost/posts?page=2', 'route' => 'posts.index']);

@@ -54,7 +54,7 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	reader := php.ReadsFlash(r)
 	peek := php.PeeksFlash(r, reader)
-	touched, err := Client.SessionTouch(r, r.Cookies(), previousURL(r), peek)
+	touched, err := Client.SessionTouchFrom(r, r.Cookies(), previousURL(r), peek, bridge.VisitorOf(r))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -211,7 +211,7 @@ func (m PreventRequestForgery) Handle(r *web.Request, next web.Next) *web.Respon
 		// A session write gave the session another ID (regenerate() also another token): the
 		// cookie carries the token the session has after the action, as PHP's
 		// $request->session()->token() reads it then.
-		after, err := Client.SessionTouch(r, []*http.Cookie{{Name: cfg.Cookie, Value: id}}, nil, false)
+		after, err := Client.SessionTouchFrom(r, []*http.Cookie{{Name: cfg.Cookie, Value: id}}, nil, false, bridge.VisitorOf(r))
 		if err != nil {
 			return web.Fail(err)
 		}

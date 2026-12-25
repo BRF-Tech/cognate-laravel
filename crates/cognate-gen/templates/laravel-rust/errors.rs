@@ -410,6 +410,17 @@ impl Exception {
                 errors: serde_json::Value::Null,
             };
         }
+        // Keep the gateway status for the application's 5xx view without
+        // disclosing the upstream error in either HTML or JSON.
+        if status == 502 {
+            return Self {
+                classes: ERROR,
+                message: "Server Error".to_owned(),
+                status: Some(status),
+                props: Vec::new(),
+                errors: serde_json::Value::Null,
+            };
+        }
         if (400..500).contains(&status) || status == 501 || status == 503 {
             return Self {
                 classes: if status == 404 {
@@ -1182,6 +1193,14 @@ mod model_not_found_tests {
 #[cfg(test)]
 mod error_json_tests {
     use super::*;
+
+    #[test]
+    fn gateway_errors_keep_their_status_and_hide_the_transport_message() {
+        let error = laravel::Error::new(502, std::io::Error::other("private transport details"));
+        let e = Exception::of(&error);
+        assert_eq!(e.status, Some(502));
+        assert_eq!(error_json_body(&e), (502, "{\n    \"message\": \"Server Error\"\n}".to_owned()));
+    }
 
     /// php/tests/fixtures/error-json.json, which PHP wrote (the example app's `ErrorJsonTest`):
     /// what Laravel's exception handler sends, with `APP_DEBUG` off, for an error a JSON request

@@ -383,12 +383,40 @@ impl Target for LaravelGo {
         let n = &self.notes;
         for (path, text) in RUNTIME {
             let mut source = (*text).to_owned();
+            if *path == "php/models.go" && app.driver == Driver::MySql {
+                source = source.replace(
+                    "db.Table(table).InsertReturning[T](ctx, ",
+                    "mysqlInsert[T](ctx, table, ",
+                );
+                source.push_str(include_str!(
+                    "../../templates/laravel-go/mysql_insert.go.inc"
+                ));
+            }
+            if *path == "php/clock.go" && app.driver == Driver::MySql {
+                source = source.replace(
+                    "func readDBTime(t time.Time) (time.Time, error) {",
+                    "func readDBTime(t time.Time) (time.Time, error) {\n\tif t.IsZero() {\n\t\treturn t, NotTranslatedHere(\"MySQL zero date\")\n\t}",
+                );
+            }
+            if *path == "php/errors.go" && app.driver == Driver::MySql {
+                source = source.replace(
+                    "func Of(r *web.Request, err error) *Exception {",
+                    "func Of(r *web.Request, err error) *Exception {\n\tif mysqlIntegerOverflow(err) {\n\t\treturn &Exception{Classes: []string{NotTranslatedClass}, Message: \"MySQL integer outside the signed 64-bit range\", Cause: err}\n\t}",
+                );
+                source.push_str(include_str!("../../templates/laravel-go/mysql_scan.go.inc"));
+            }
             if *path == "php/replay.go" && tenancy(app) && app.driver == Driver::Postgres {
                 add_tenant_reconnect(&mut source);
             }
             add(path, source);
         }
         add("php/versions.go", php_versions(app));
+        if app.driver == Driver::MySql {
+            add(
+                "php/mysql_scan_test.go",
+                include_str!("../../templates/laravel-go/mysql_scan_test.go.inc").to_owned(),
+            );
+        }
         if app.driver == Driver::Sqlite {
             add(
                 "php/sqlite.go",
@@ -497,12 +525,15 @@ impl Target for LaravelGo {
                 format!("cognate-go: view `{name}` not converted: {why}"),
             );
         }
-        let has_views = converted.iter().any(|v| !v.starts_with("errors::"));
+        let has_views = converted.iter().any(|v| !v.contains("::"));
+        let has_ns = converted
+            .iter()
+            .any(|v| v.contains("::") && !v.starts_with("errors::"));
         let has_errors = converted.iter().any(|v| v.starts_with("errors::"));
-        if has_views || has_errors {
+        if has_views || has_ns || has_errors {
             add(
                 "resources/resources.go",
-                resources_go(has_views, has_errors),
+                resources_go(has_views, has_ns, has_errors),
             );
         }
 
@@ -1159,7 +1190,7 @@ impl Target for LaravelGo {
             "bootstrap/app.go",
             bootstrap(
                 app,
-                has_views || has_errors,
+                has_views || has_ns || has_errors,
                 &converted,
                 plan.covers
                     .iter()
@@ -1188,6 +1219,10 @@ impl LaravelGo {
     fn go_mod(&self, app: &App) -> String {
         let mut s = format!("module app\n\ngo 1.27\n\nrequire {LARAVEL_GO}\n\n");
         let mut indirect = include_str!("../../templates/laravel-go/go.mod.indirect").to_owned();
+        if app.driver == Driver::MySql {
+            indirect = indirect.replacen("require (\n", "require (\n\tfilippo.io/edwards25519 v1.2.0 // indirect\n", 1)
+                .replace("\tgithub.com/google/uuid", "\tgithub.com/go-sql-driver/mysql v1.10.1 // indirect\n\tgithub.com/google/uuid");
+        }
         // php/sqlite.go opens the database with it.
         if app.driver == Driver::Sqlite {
             let line = indirect
@@ -2546,19 +2581,29 @@ fn health_go(h: &cognate_gen::ir::Health) -> String {
     s
 }
 
-fn resources_go(views: bool, errors: bool) -> String {
-    let dirs = match (views, errors) {
-        (true, true) => "views errors",
-        (true, false) => "views",
-        _ => "errors",
+fn resources_go(views: bool, namespaces: bool, errors: bool) -> String {
+    let dirs: Vec<&str> = [
+        (views, "views"),
+        (namespaces, "views-ns"),
+        (errors, "errors"),
+    ]
+    .iter()
+    .filter_map(|(has, dir)| has.then_some(*dir))
+    .collect();
+    let dirs = dirs.join(" ");
+    let own = if namespaces {
+        ", those of the app's\n// own namespaces (views-ns/)"
+    } else {
+        ""
     };
     format!(
-        "{HEADER}\n// Package resources embeds the converted Blade views (views/) and Laravel's error views\n// (errors/), as text/template.\npackage resources\n\nimport \"embed\"\n\n// Views holds the converted views.\n//\n//go:embed {dirs}\nvar Views embed.FS\n"
+        "{HEADER}\n// Package resources embeds the converted Blade views (views/){own} and Laravel's error views\n// (errors/), as text/template.\npackage resources\n\nimport \"embed\"\n\n// Views holds the converted views.\n//\n//go:embed {dirs}\nvar Views embed.FS\n"
     )
 }
 
 fn env_example(driver: Driver, bridge: &BridgeWiring) -> String {
     let connection = match driver {
+        Driver::MySql => "mysql",
         Driver::Postgres => "pgsql",
         Driver::Sqlite => "sqlite",
     };
@@ -2625,6 +2670,11 @@ fn bootstrap(
     .collect();
     let driver = match app.driver {
         Driver::Sqlite => "go.laravel.com/db/sqlite",
+        Driver::MySql => {
+            imports.insert("net".to_owned());
+            imports.insert("strings".to_owned());
+            "go.laravel.com/db/mysql"
+        }
         Driver::Postgres => "go.laravel.com/db/postgres",
     };
     imports.insert(driver.to_owned());
@@ -2723,10 +2773,10 @@ fn bootstrap(
             quote(&api_prefix)
         ),
     ]);
-    let driver_var = if app.driver == Driver::Sqlite {
-        "php.SQLite{Driver: sqlite.Driver}"
-    } else {
-        "postgres.Driver"
+    let driver_var = match app.driver {
+        Driver::Sqlite => "php.SQLite{Driver: sqlite.Driver}",
+        Driver::Postgres => "postgres.Driver",
+        Driver::MySql => "mysql.Driver",
     };
     fields.push(vec![
         "Drivers:".to_owned(),
@@ -2747,10 +2797,16 @@ fn bootstrap(
     let (default_connection, sqlite_init) = match app.driver {
         Driver::Sqlite => ("sqlite", true),
         Driver::Postgres => ("pgsql", false),
+        Driver::MySql => ("mysql", false),
+    };
+    let url = if app.driver == Driver::MySql {
+        "\tcfg.Database.URL = databaseURL(env)\n"
+    } else {
+        "\tif cfg.Database.URL == \"\" {\n\t\tcfg.Database.URL = databaseURL(env)\n\t}\n"
     };
     let _ = write!(
         s,
-        "// configure reads the settings Laravel Go has no variable for the way PHP reads them:\n// DATABASE_URL from PHP's DB_* names (Laravel Go reads only DATABASE_URL and takes\n// DB_CONNECTION as a named connection, config/database.go:97-113), timestamps written to the\n// second as Eloquent writes them (DB_TIME_PRECISION defaults to microseconds), and the app's\n// time zone (config('app.timezone'); Laravel Go has none).\nfunc configure(cfg *config.Config, env *config.Env) {{\n\tif cfg.Database.URL == \"\" {{\n\t\tcfg.Database.URL = databaseURL(env)\n\t}}\n\tcfg.Database.Default = \"\"\n\tcfg.Database.TimePrecision = time.Second\n\t// Local disk mounts would add routes outside PHP's route table.\n\t// PHP's served disks have their own routes and signature checks.\n\tfor name, disk := range cfg.Filesystems.Disks {{\n\t\tif local, ok := disk.(config.LocalDisk); ok {{\n\t\t\tlocal.Mount = \"\"\n\t\t\tcfg.Filesystems.Disks[name] = local\n\t\t}}\n\t}}\n"
+        "// configure reads the settings Laravel Go has no variable for the way PHP reads them:\n// DATABASE_URL from PHP's DB_* names (Laravel Go reads only DATABASE_URL and takes\n// DB_CONNECTION as a named connection, config/database.go:97-113), timestamps written to the\n// second as Eloquent writes them (DB_TIME_PRECISION defaults to microseconds), and the app's\n// time zone (config('app.timezone'); Laravel Go has none).\nfunc configure(cfg *config.Config, env *config.Env) {{\n{url}\tcfg.Database.Default = \"\"\n\tcfg.Database.TimePrecision = time.Second\n\t// Local disk mounts would add routes outside PHP's route table.\n\t// PHP's served disks have their own routes and signature checks.\n\tfor name, disk := range cfg.Filesystems.Disks {{\n\t\tif local, ok := disk.(config.LocalDisk); ok {{\n\t\t\tlocal.Mount = \"\"\n\t\t\tcfg.Filesystems.Disks[name] = local\n\t\t}}\n\t}}\n"
     );
     // The connector's route check (php/cognate.go): TRUSTED_PROXIES and the key that signs its
     // answers.
@@ -2793,6 +2849,23 @@ fn bootstrap(
             keys.join(", ")
         );
     }
+    if let Some(mysql) = &app.migration.mysql {
+        let setting = |item: &Option<cognate_gen::ir::LangSetting>, fallback: &str| {
+            let Some(item) = item else {
+                return quote(fallback);
+            };
+            match &item.env {
+                Some(key) => format!("env.String({}, {})", quote(key), quote(&item.default)),
+                None => quote(&item.default),
+            }
+        };
+        let zone = setting(&mysql.settings.timezone, "");
+        let collation = setting(&mysql.settings.collation, "utf8mb4_unicode_ci");
+        let _ = writeln!(
+            s,
+            "\tcfg.Database.Init = append(cfg.Database.Init, mysqlSession({zone}, {collation}))"
+        );
+    }
     if sqlite_init {
         s.push_str(
             "\t// The diff harness copies a snapshot over the file between requests, and one connection\n\t// rereads it.\n\tcfg.Database.MaxConnections = 1\n",
@@ -2830,11 +2903,16 @@ fn bootstrap(
         s,
         "\tif zone, err := time.LoadLocation({zone}); err == nil {{\n\t\tphp.Zone = zone\n\t}}\n}}\n\n"
     );
-    let _ = write!(
-        s,
-        "// databaseURL is the URL of PHP's default connection (config/database.php's defaults). Another\n// connection's name keeps the app from starting: it isn't taken for SQLite.\nfunc databaseURL(env *config.Env) string {{\n\tconnection := env.Value(\"DB_CONNECTION\", {}, func(name string) (string, error) {{\n\t\tif name == \"sqlite\" || name == \"pgsql\" {{\n\t\t\treturn name, nil\n\t\t}}\n\n\t\treturn \"\", fmt.Errorf(\"the app reaches the connections sqlite and pgsql, not %q (set DATABASE_URL for one of another name)\", name)\n\t}})\n\tif connection == \"pgsql\" {{\n\t\tu := url.URL{{\n\t\t\tScheme: \"postgres\",\n\t\t\tUser:   url.UserPassword(env.String(\"DB_USERNAME\", \"root\"), env.String(\"DB_PASSWORD\", \"\")),\n\t\t\tHost:   env.String(\"DB_HOST\", \"127.0.0.1\") + \":\" + env.String(\"DB_PORT\", \"5432\"),\n\t\t\tPath:   \"/\" + env.String(\"DB_DATABASE\", \"laravel\"),\n\t\t}}\n\t\tquery := url.Values{{}}\n\t\tquery.Set(\"sslmode\", env.String(\"DB_SSLMODE\", \"prefer\"))\n\t\tu.RawQuery = query.Encode()\n\n\t\treturn u.String()\n\t}}\n\n\treturn \"sqlite:\" + env.String(\"DB_DATABASE\", \"database/database.sqlite\")\n}}\n\n",
-        quote(default_connection)
-    );
+    if app.driver == Driver::MySql {
+        s.push_str(include_str!("../../templates/laravel-go/mysql.go.inc"));
+        s.push('\n');
+    } else {
+        let _ = write!(
+            s,
+            "// databaseURL is the URL of PHP's default connection (config/database.php's defaults). Another\n// connection's name keeps the app from starting: it isn't taken for SQLite.\nfunc databaseURL(env *config.Env) string {{\n\tconnection := env.Value(\"DB_CONNECTION\", {}, func(name string) (string, error) {{\n\t\tif name == \"sqlite\" || name == \"pgsql\" {{\n\t\t\treturn name, nil\n\t\t}}\n\n\t\treturn \"\", fmt.Errorf(\"the app reaches the connections sqlite and pgsql, not %q (set DATABASE_URL for one of another name)\", name)\n\t}})\n\tif connection == \"pgsql\" {{\n\t\tu := url.URL{{\n\t\t\tScheme: \"postgres\",\n\t\t\tUser:   url.UserPassword(env.String(\"DB_USERNAME\", \"root\"), env.String(\"DB_PASSWORD\", \"\")),\n\t\t\tHost:   env.String(\"DB_HOST\", \"127.0.0.1\") + \":\" + env.String(\"DB_PORT\", \"5432\"),\n\t\t\tPath:   \"/\" + env.String(\"DB_DATABASE\", \"laravel\"),\n\t\t}}\n\t\tquery := url.Values{{}}\n\t\tquery.Set(\"sslmode\", env.String(\"DB_SSLMODE\", \"prefer\"))\n\t\tu.RawQuery = query.Encode()\n\n\t\treturn u.String()\n\t}}\n\n\treturn \"sqlite:\" + env.String(\"DB_DATABASE\", \"database/database.sqlite\")\n}}\n\n",
+            quote(default_connection)
+        );
+    }
 
     // The middleware stacks.
     s.push_str("// stacks makes Laravel Go's default middleware PHP's (laravel.go:998-1036): no\n// SecurityHeaders or TrustHosts (PHP's skeleton has neither), PHP's TrimStrings and\n// ConvertEmptyStringsToNull where the generated code reads input (php.Input), the replay shim\n// first, and the session guard of the app's user model on the web routes.\nfunc stacks(m *laravel.Middleware, _ *config.Config) {\n\tm.Global.Remove(middleware.SecurityHeaders{}, middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})\n");

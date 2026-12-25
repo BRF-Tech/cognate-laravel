@@ -24,8 +24,9 @@ import (
 	"go.laravel.com/web"
 )
 
-// Views holds the converted Blade views (resources/views as views/, Laravel's error views as
-// errors/), set by the generated bootstrap from the embedded files.
+// Views holds the converted Blade views (resources/views as views/, the views of the app's own
+// namespaces as views-ns/, Laravel's error views as errors/), set by the generated bootstrap from
+// the embedded files.
 var Views fs.FS
 
 type pageTokenKey struct{}
@@ -42,14 +43,85 @@ type Undefined struct{}
 
 var markerPattern = regexp.MustCompile(`\{\{/\*cognate-go:(extends|include|component) ([^*]+)\*/\}\}`)
 
-// viewPath is where a view's converted template is: `errors::404` in errors/, the rest in
-// views/ with dots as directories.
+// viewPath is where a view's converted template is: `errors::404` in errors/, `shop::cart.row` in
+// views-ns/shop/, the rest in views/, with dots as directories.
 func viewPath(name string) string {
-	if rest, ok := strings.CutPrefix(name, "errors::"); ok {
-		return "errors/" + strings.ReplaceAll(rest, ".", "/") + ".tmpl"
+	dir, rest, namespaced := strings.Cut(name, "::")
+	switch {
+	case !namespaced:
+		dir, rest = "views", name
+	case dir != "errors":
+		dir = "views-ns/" + dir
 	}
 
-	return "views/" + strings.ReplaceAll(name, ".", "/") + ".tmpl"
+	return dir + "/" + strings.ReplaceAll(rest, ".", "/") + ".tmpl"
+}
+
+// ViewCalls are the model methods a view calls (`{{ $note->summary() }}`), by their number in the
+// converted template. The view runs each one where PHP does, when it reaches it.
+type ViewCalls struct{ calls map[int]*viewCall }
+
+type viewCall struct {
+	run   func() (any, error)
+	files []string
+	done  bool
+	value any
+	err   error
+}
+
+// Add is the call n of a view: what it runs, and the Blade files around it, the one that calls it
+// first, then each view that includes or extends it.
+func (c *ViewCalls) Add(n int, run func() (any, error), files ...string) {
+	if c.calls == nil {
+		c.calls = map[int]*viewCall{}
+	}
+	c.calls[n] = &viewCall{run: run, files: files}
+}
+
+// value is the call's value. The same call twice in a view runs once: the generator translates
+// only a method that writes nothing.
+func (c ViewCalls) value(n int) (any, error) {
+	call, ok := c.calls[n]
+	if !ok {
+		return nil, NotTranslatedHere("a model method in a view that wasn't given it")
+	}
+	if !call.done {
+		call.done = true
+		call.value, call.err = call.run()
+		if call.err != nil {
+			call.err = viewException(call.err, call.files)
+		}
+	}
+
+	return call.value, call.err
+}
+
+// ViewExceptionClasses are Laravel's ViewException and what it extends.
+var ViewExceptionClasses = []string{`Illuminate\View\ViewException`, "ErrorException", "Exception", "Throwable"}
+
+// viewException is what CompilerEngine::handleViewException throws for an error raised in a view:
+// an HttpException, an HttpResponseException, a RecordNotFoundException and a
+// RecordsNotFoundException as they are, any other as a ViewException that names each view the
+// error crosses. What the generator doesn't translate stays that.
+func viewException(err error, files []string) error {
+	e := Caught(err)
+	for _, class := range []string{
+		NotTranslatedClass,
+		`Symfony\Component\HttpKernel\Exception\HttpException`,
+		`Illuminate\Http\Exceptions\HttpResponseException`,
+		`Illuminate\Database\RecordNotFoundException`,
+		`Illuminate\Database\RecordsNotFoundException`,
+	} {
+		if e.InstanceOf(class) {
+			return err
+		}
+	}
+	message := e.Message
+	for _, file := range files {
+		message += " (View: " + file + ")"
+	}
+
+	return &Exception{Classes: ViewExceptionClasses, Message: message, Cause: e.Cause}
 }
 
 // RenderView renders a converted Blade view with its data, as PHP's view($name, $data)
@@ -57,6 +129,10 @@ func viewPath(name string) string {
 // data. The views are text/template (not html/template, whose escaping differs from Blade's
 // htmlspecialchars); every printed value goes through php's E.
 func RenderView(r *web.Request, name string, data Object) (string, error) {
+	return renderView(r, name, data, ViewCalls{})
+}
+
+func renderView(r *web.Request, name string, data Object, calls ViewCalls) (string, error) {
 	if Views == nil {
 		return "", fmt.Errorf("php: no views are embedded, so view [%s] can't render", name)
 	}
@@ -87,6 +163,7 @@ func RenderView(r *web.Request, name string, data Object) (string, error) {
 	}
 	w := &viewWriter{open: []*strings.Builder{{}}}
 	m := funcs(r)
+	m["viewCall"] = calls.value
 	t := template.New(chain[0]).Option("missingkey=zero")
 	m["user"] = func() (any, error) {
 		if user, ok := data.Get("cognate::user"); ok {
@@ -381,7 +458,7 @@ func funcs(r *web.Request) template.FuncMap {
 		return SafeHTML(s), err
 	}
 	m["length"] = func(v any) int64 { return int64(len(iter(v))) }
-	m["items"] = viewItems
+	m["items"] = viewForeach(viewItems)
 	m["scope"] = func(data Object, pairs ...any) Object {
 		all := append(Object{}, data...)
 		for _, p := range dict(pairs...) {
@@ -443,7 +520,7 @@ func funcs(r *web.Request) template.FuncMap {
 	}
 	m["list"] = func(items ...any) []any { return items }
 	m["dict"] = dict
-	m["iter"] = iter
+	m["iter"] = viewForeach(iter)
 	m["loops"] = viewLoops
 	m["even"] = func(n int64) bool { return n%2 == 0 }
 	ctx := context.Background()
@@ -678,13 +755,7 @@ func jinjaTruthy(v any) bool {
 }
 
 func looseEqual(a, b any) bool {
-	a, b = plain(a), plain(b)
-	if x, ok := a.(SafeHTML); ok {
-		a = string(x)
-	}
-	if x, ok := b.(SafeHTML); ok {
-		b = string(x)
-	}
+	a, b = viewScalar(a), viewScalar(b)
 	switch x := a.(type) {
 	case int64:
 		if y, ok := b.(float64); ok {
@@ -855,7 +926,8 @@ func viewFloat(v any) (float64, bool) {
 	return f, ok
 }
 
-// viewScalar is a view's value as phpCompare reads it: safe HTML as its text.
+// viewScalar is a view's value as phpCompare reads it: safe HTML as its text, a template's own
+// number as the int64 the data has.
 func viewScalar(v any) any {
 	v = plain(v)
 	if x, ok := v.(SafeHTML); ok {
@@ -1033,8 +1105,13 @@ func echoed(v any) (any, error) {
 	if n, ok := v.(float32); ok {
 		v = float64(n)
 	}
+	_, model := v.(Arrayable)
 	kind := reflect.ValueOf(v).Kind()
-	if _, model := v.(Arrayable); model || kind == reflect.Slice || kind == reflect.Array || kind == reflect.Map {
+	if !model && (kind == reflect.Slice || kind == reflect.Array || kind == reflect.Map) {
+		// PHP refuses it: a TypeError of htmlspecialchars(), or "Array to string conversion".
+		return nil, NotTranslatedHere("a view printing an array")
+	}
+	if model {
 		var check jsonCheck
 		check.walk(v, 0)
 		if check.infNaN {
@@ -1052,6 +1129,19 @@ func dict(pairs ...any) Object {
 	}
 
 	return o
+}
+
+// Laravel turns the warning from foreach on a scalar or null into a view exception.
+// Keep the check on the two loop functions, as other helpers also call iter.
+func viewForeach(walk func(any) []any) func(any) ([]any, error) {
+	return func(v any) ([]any, error) {
+		switch kind := TypeName(plain(v)); kind {
+		case "string", "null", "bool", "int", "float":
+			return nil, fmt.Errorf("foreach() argument must be of type array|object, %s given", kind)
+		}
+
+		return walk(v), nil
+	}
 }
 
 // viewItems is what `foreach ($x as $k => $v)` walks: pairs of a key and a value.

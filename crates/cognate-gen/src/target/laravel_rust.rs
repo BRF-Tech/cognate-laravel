@@ -129,6 +129,15 @@ impl Target for LaravelRust {
         }
         add("src/boot.rs", boot);
         add("src/lib.rs", lib_rs(app));
+        if app.driver == Driver::MySql {
+            add(
+                "src/mysql.rs",
+                format!(
+                    "{HEADER}\n{}",
+                    include_str!("../../templates/laravel-rust/mysql.rs")
+                ),
+            );
+        }
         add("src/replay.rs", super::replay::module(app));
         if app.driver == Driver::Sqlite {
             add(
@@ -516,6 +525,7 @@ fn queueing_rs(app: &App, q: &crate::ir::QueueConfig) -> String {
 
 fn cargo_toml(app: &App) -> String {
     let driver = match app.driver {
+        Driver::MySql => "database-mysql",
         Driver::Postgres => "database-postgres",
         Driver::Sqlite => "database-sqlite",
     };
@@ -641,6 +651,9 @@ fn lib_rs(app: &App) -> String {
     }
     if app.driver == Driver::Sqlite {
         s.push_str("mod sqlite;\n");
+    }
+    if app.driver == Driver::MySql {
+        s.push_str("mod mysql;\n");
     }
     s.push_str("pub mod http;\n");
     if app.http_client {
@@ -1158,6 +1171,13 @@ mod service_guard_tests {
 fn php_rs(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
     s.push_str(include_str!("../../templates/laravel-rust/php.rs"));
+    if app.driver == Driver::MySql {
+        s = s.replace(
+            "match source.to_string().as_str() {",
+            "if let Some(guard) = crate::mysql::column_decode(&source.to_string()) {\n        return Some(guard);\n    }\n    match source.to_string().as_str() {",
+        );
+        s.push_str("\n/// PHP binds route parameters as text. Let MySQL perform the comparison.\npub fn mysql_int_key(text: String) -> IntKey {\n    IntKey(laravel::db::Value::Text(Some(text.into())))\n}\n");
+    }
     let except: Vec<String> = crate::ir::TRIM_EXCEPT
         .iter()
         .copied()
@@ -1173,7 +1193,7 @@ fn php_rs(app: &App) -> String {
         s.push_str(include_str!("../../templates/laravel-rust/like.rs"));
     }
     s.push_str(match app.driver {
-        Driver::Postgres => "\npub use self::float_param as db_float_param;\n",
+        Driver::Postgres | Driver::MySql => "\npub use self::float_param as db_float_param;\n",
         Driver::Sqlite => "\npub use self::sqlite_float_param as db_float_param;\n",
     });
     if app.driver == Driver::Sqlite
@@ -1621,6 +1641,27 @@ fn app_rs(app: &App) -> String {
         let _ = write!(s, "\n                .health({})", lit(health));
     }
     s.push_str(";\n        })");
+    if let Some(mysql) = &app.migration.mysql {
+        let setting = |item: &Option<crate::ir::LangSetting>, fallback: &str| {
+            let Some(item) = item else {
+                return lit(fallback);
+            };
+            match &item.env {
+                Some(key) => format!(
+                    "env.get::<String>({}).as_deref().unwrap_or({})",
+                    lit(key),
+                    lit(&item.default)
+                ),
+                None => lit(&item.default),
+            }
+        };
+        let zone = setting(&mysql.settings.timezone, "");
+        let collation = setting(&mysql.settings.collation, "utf8mb4_unicode_ci");
+        let _ = write!(
+            s,
+            "\n        .with_config(|config, env| {{\n            crate::mysql::configure(&mut config.database, |key| env.get::<String>(key), {zone}, {collation});\n        }})"
+        );
+    }
     let sticky = if app.requires_db_sticky {
         r#"env.require::<bool>("DB_STICKY")"#
     } else {
@@ -1796,11 +1837,12 @@ fn app_rs(app: &App) -> String {
             "\n        // {} (src/errors.rs).\n        .with_errors(|errors, _| {{\n            errors.respond(crate::errors::respond);\n        }})",
             parts.join(", then\n        // ")
         );
-    } else if app.driver == Driver::Postgres
-        && app
-            .models
-            .iter()
-            .any(|m| m.fields.iter().any(|f| f.ty == FieldType::Decimal))
+    } else if app.driver == Driver::MySql
+        || (app.driver == Driver::Postgres
+            && app
+                .models
+                .iter()
+                .any(|m| m.fields.iter().any(|f| f.ty == FieldType::Decimal)))
     {
         s.push_str(
             "\n        .with_errors(|errors, _| {\n            errors.respond(crate::errors::respond_numeric);\n        })",
@@ -2065,7 +2107,7 @@ fn model(app: &App, m: &Model) -> String {
                     s.push_str("    #[serde(serialize_with = \"crate::php::date_cast_json\")]\n")
                 }
                 // `SqliteDate` writes the time itself.
-                Driver::Postgres | Driver::Sqlite => {}
+                Driver::Postgres | Driver::Sqlite | Driver::MySql => {}
             }
         }
         let ty = match (&f.ty, app.driver) {
@@ -5487,7 +5529,14 @@ fn bare(s: String) -> String {
 
 fn response(e: &E) -> String {
     match e {
-        E::JsonResponse { value, status } => {
+        E::JsonResponse {
+            value,
+            status,
+            content: true,
+        } => {
+            format!("crate::php::content({}, {status})?", answer_json(value))
+        }
+        E::JsonResponse { value, status, .. } => {
             let body = format!("Json({}).checked()?", answer_json(value));
             if *status == 200 {
                 format!("{body}.into_response()")
@@ -5908,6 +5957,7 @@ fn expr(e: &E) -> String {
             key,
             column,
             bits,
+            mysql_text,
             soft,
         } => {
             let k = expr(key);
@@ -5922,6 +5972,7 @@ fn expr(e: &E) -> String {
                 None => {
                     // An integer key: the database reads the route's text.
                     let id = match bits {
+                        Some(_) if *mysql_text => format!("crate::php::mysql_int_key({k})"),
                         Some(8) => format!("crate::php::text_int_key({k})?"),
                         Some(bits) => {
                             format!("crate::php::int_key({k}, {bits}_i64, \"eq\".to_owned())?")
@@ -6421,6 +6472,13 @@ fn migration(app: &App) -> String {
     for (table, why) in &app.migration.skipped {
         let _ = writeln!(s, "    // cognate: `{table}` left out: {why}");
     }
+    if let Some(mysql) = &app.migration.mysql {
+        for sql in &mysql.statements {
+            let _ = writeln!(s, "    tx.query({}).statement().await?;", lit(sql));
+        }
+        s.push_str("    Ok(())\n}\n");
+        return s;
+    }
     let mut raw_after: Vec<String> = Vec::new();
     for t in &app.migration.tables {
         s.push_str(&create_table(app.driver, t, &mut raw_after));
@@ -6580,6 +6638,7 @@ fn column(driver: Driver, c: &Column, is_pk: bool) -> Option<String> {
         return None;
     }
     let mut call = match driver {
+        Driver::MySql => unreachable!("MySQL uses the shared base migration"),
         Driver::Postgres => match head {
             "bigint" | "int8" => format!("table.big_integer({name})"),
             "integer" | "int4" => format!("table.integer({name})"),

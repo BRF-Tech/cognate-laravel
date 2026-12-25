@@ -9,7 +9,6 @@
 use laravel::prelude::*;
 
 use crate::models::*;
-use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\NoteController@board` (app/Http/Controllers/NoteController.php:35).
 ///
@@ -45,7 +44,7 @@ pub async fn seen_central(Params(id_text): Params<String>) -> laravel::Result<Re
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::Value::Array(Note::query().order_by(Note::id).get().await?.into_iter().map(|row| Ok(serde_json::json!({ "id": (crate::php::json_leaf(&row.id)?), "title": (crate::php::json_leaf(&row.title)?) }))).collect::<laravel::Result<Vec<_>>>()?)))?).checked()?.into_response())
+    Ok(crate::php::content(crate::php::json_finite(&(serde_json::Value::Array(Note::query().order_by(Note::id).get().await?.into_iter().map(|row| Ok(serde_json::json!({ "id": (crate::php::json_leaf(&row.id)?), "title": (crate::php::json_leaf(&row.title)?) }))).collect::<laravel::Result<Vec<_>>>()?)))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\NoteController@archive` (app/Http/Controllers/NoteController.php:16).

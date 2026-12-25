@@ -291,7 +291,8 @@ func ViewNotFound(name string, namespaces ...string) error {
 // "No query results for model [App\Models\Note] 7", or "... [App\Models\Note]." without a key.
 func ModelNotFound(class string, key any) *Exception {
 	message := fmt.Sprintf("No query results for model [%s].", class)
-	if key != nil {
+	// A nullable key that is null comes as a nil pointer.
+	if plain(key) != nil {
 		message = fmt.Sprintf("No query results for model [%s] %s", class, Str(key))
 	}
 
@@ -424,8 +425,12 @@ func Of(r *web.Request, err error) *Exception {
 			return &Exception{Classes: HTTPExceptionClasses, Message: e.Message, Status: e.Status, Header: e.Header}
 		}
 	}
-	if web.StatusOf(err) == http.StatusUnauthorized {
+	switch web.StatusOf(err) {
+	case http.StatusUnauthorized:
 		return Unauthenticated()
+	case http.StatusBadGateway:
+		// Preserve a failed bridge call's status without exposing its cause to the client.
+		return &Exception{Classes: ErrorClasses, Message: "Server Error", Status: http.StatusBadGateway, Cause: err}
 	}
 
 	return &Exception{Classes: ErrorClasses, Message: "Server Error", Cause: err}

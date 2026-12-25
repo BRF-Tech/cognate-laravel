@@ -908,6 +908,8 @@ pub enum E {
         /// (`crate::php::int_key`): `/notes/abc` finds no row on SQLite and is PostgreSQL's error.
         /// 8 is SQLite's one-byte integer. `None` for a text key and for `column`.
         bits: Option<i64>,
+        /// Pass PHP's original route text to MySQL even for integer columns.
+        mysql_text: bool,
         /// Without the rows PHP soft-deleted.
         soft: bool,
     },
@@ -952,6 +954,10 @@ pub enum E {
     JsonResponse {
         value: Box<E>,
         status: u16,
+        /// The value's run tells whether it is JSON: the router's and `response($value)`'s own
+        /// rule (`Router::toResponse`, `Response::setContent`), an array or a model as JSON, any
+        /// other value as its text, null as an empty page. `response()->json()` is always JSON.
+        content: bool,
     },
     /// An HTML (text) response.
     Text {
@@ -2084,6 +2090,12 @@ pub fn translate(
                         .map(|(c, _)| c.clone())
                         .unwrap_or_default(),
                     key: Box::new(E::Var(format!("{name}_key"), key_ty.clone())),
+                    // MySQL compares the original parameter text with the integer key.
+                    // Parsing it first changes matches such as "1e0" and "1x".
+                    mysql_text: ctx
+                        .app
+                        .is_some_and(|a| a.driver == Some(crate::ir::Driver::MySql))
+                        && bind_bits.contains_key(name),
                     column: bind_columns.get(name).cloned(),
                     bits: bind_bits.get(name).copied(),
                     soft: ctx.app.and_then(|a| a.model(model)).is_some_and(|m| m.soft),
@@ -4973,6 +4985,7 @@ impl T<'_, '_> {
             return Some(E::JsonResponse {
                 value: Box::new(self.json(v, &ty)),
                 status: 200,
+                content: false,
             });
         }
         match e {
@@ -4995,16 +5008,16 @@ impl T<'_, '_> {
                     };
                     let status = self.status(line, status)?;
                     let (v, ty) = self.expr(line, body)?;
-                    Some(match ty {
-                        Ty::Str => E::Text {
-                            value: Box::new(v),
-                            status,
-                        },
-                        _ => E::JsonResponse {
-                            value: Box::new(self.json(v, &ty)),
-                            status,
-                        },
-                    })
+                    if ty == Ty::Response {
+                        self.gap(
+                            line,
+                            GapClass::NotYet,
+                            "response() of a response",
+                            String::new(),
+                        );
+                        return None;
+                    }
+                    self.content(line, body, v, ty, Some(status))
                 }
             },
             Expr::MethodCall {
@@ -5040,6 +5053,7 @@ impl T<'_, '_> {
                         Some(E::JsonResponse {
                             value: Box::new(self.json(v, &ty)),
                             status,
+                            content: false,
                         })
                     }
                     "noContent" if args.is_empty() => Some(E::NoContent),
@@ -5062,40 +5076,52 @@ impl T<'_, '_> {
             }
             other => {
                 let (v, ty) = self.expr(line, other)?;
-                // Router::toResponse writes scalars as HTML. json_encode() returns
-                // string|false even though the island carries it as a mixed value.
-                let text = |op, v| E::App(Box::new(AppE::Php { op, args: vec![v] }));
-                let value = match &ty {
-                    Ty::Response => return Some(v),
-                    Ty::Str => v,
-                    Ty::Null => E::Str(String::new()),
-                    Ty::Int => E::ToText(Box::new(v)),
-                    Ty::Float => text("float_text", v),
-                    Ty::Opt(t) if **t == Ty::Float => text("opt_float_text", v),
-                    Ty::Opt(t) if **t == Ty::Int => text("opt_int_text_or_empty", v),
-                    Ty::Opt(t) if **t == Ty::Str => text("opt_text_or_empty", v),
-                    Ty::Bool => text("json_text", self.to_json(v, &ty)),
-                    Ty::Opt(t) if **t == Ty::Bool => text("json_text", self.to_json(v, &ty)),
-                    Ty::Json if matches!(other, Expr::Call(f, _) if f == "json_encode") => {
-                        text("json_text", v)
-                    }
-                    _ => {
-                        let status = match &ty {
-                            Ty::Model(_) | Ty::OptModel(_) => self.model_status(line, &v)?,
-                            _ => 200,
-                        };
-                        return Some(E::JsonResponse {
-                            value: Box::new(self.json(v, &ty)),
-                            status,
-                        });
-                    }
-                };
-                Some(E::Text {
-                    value: Box::new(value),
-                    status: 200,
-                })
+                if ty == Ty::Response {
+                    return Some(v);
+                }
+                self.content(line, other, v, ty, None)
             }
         }
+    }
+
+    /// What Laravel answers with a value that isn't a response: one a route returns
+    /// (`Router::toResponse`, `given` is `None`) or `response($e, $status)`'s. Both write an array
+    /// or a model as JSON and any other value as text/html, null as no text. The router gives a
+    /// model the request created its 201.
+    fn content(&mut self, line: u32, e: &Expr, v: E, ty: Ty, given: Option<u16>) -> Option<E> {
+        // json_encode() returns string|false even though the island carries it as a mixed value.
+        let text = |op, v| E::App(Box::new(AppE::Php { op, args: vec![v] }));
+        let value = match &ty {
+            Ty::Str => v,
+            Ty::Null => E::Str(String::new()),
+            Ty::Int => E::ToText(Box::new(v)),
+            Ty::Float => text("float_text", v),
+            Ty::Opt(t) if **t == Ty::Float => text("opt_float_text", v),
+            Ty::Opt(t) if **t == Ty::Int => text("opt_int_text_or_empty", v),
+            Ty::Opt(t) if **t == Ty::Str => text("opt_text_or_empty", v),
+            Ty::Bool => text("json_text", self.to_json(v, &ty)),
+            Ty::Opt(t) if **t == Ty::Bool => text("json_text", self.to_json(v, &ty)),
+            Ty::Json if matches!(e, Expr::Call(f, _) if f == "json_encode") => text("json_text", v),
+            _ => {
+                let status = match (given, &ty) {
+                    (Some(status), _) => status,
+                    (None, Ty::Model(_) | Ty::OptModel(_)) => self.model_status(line, &v)?,
+                    (None, _) => 200,
+                };
+                let value = self.json(v, &ty);
+                let content = matches!(ty, Ty::Json | Ty::Opt(_) | Ty::OptModel(_))
+                    && !matches!(value, E::JsonObject(_) | E::JsonArray(_));
+                return Some(E::JsonResponse {
+                    value: Box::new(value),
+                    status,
+                    content,
+                });
+            }
+        };
+        Some(E::Text {
+            value: Box::new(value),
+            status: given.unwrap_or(200),
+        })
     }
 
     /// `view('name', [...])`: the converted view, with the relations it reads loaded first
@@ -5231,6 +5257,7 @@ impl T<'_, '_> {
                                     relations: load,
                                 }
                             };
+                            let loads = loads || self.view_calls_load(k, m, &entry.calls, &loaded);
                             self.view_writes(k, m, &v, loads, &entry.written);
                             v
                         }
@@ -6087,6 +6114,10 @@ impl T<'_, '_> {
                                     relations: load,
                                 }
                             };
+                            let loads = loads
+                                || entries
+                                    .iter()
+                                    .any(|(_, c, _)| self.view_calls_load(k, m, c, &loaded));
                             self.view_writes(k, m, &v, loads, &written);
                             v
                         }
@@ -8398,6 +8429,7 @@ Route::get('/json', fn () => response()->json(1.5, 201));
                 vec![S::Return(E::JsonResponse {
                     value: Box::new(E::ToJson(Box::new(E::Float(1.5)))),
                     status: 201,
+                    content: false,
                 })],
             ]
         );

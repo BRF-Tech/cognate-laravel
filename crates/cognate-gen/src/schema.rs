@@ -1,5 +1,5 @@
 //! The live database schema, `cognate.db-schema/1`: read from SQLite (rusqlite), from
-//! PostgreSQL (through `psql`, like `cargo cognate diff`), or from a file written earlier.
+//! PostgreSQL (through `psql`), MySQL 8.4 (through `mysql`), or a saved schema.
 
 use std::collections::BTreeMap;
 use std::io::Write as _;
@@ -15,7 +15,7 @@ pub const SCHEMA: &str = "cognate.db-schema/1";
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DbSchema {
     pub schema: String,
-    /// `sqlite` or `pgsql`.
+    /// `sqlite`, `pgsql` or `mysql`.
     pub driver: String,
     /// PostgreSQL schemas read, in order (the first is the default one).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -27,6 +27,9 @@ pub struct DbSchema {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Table {
+    /// MySQL text columns inherit this table collation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mysql_collation: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schema: Option<String>,
     pub name: String,
@@ -103,8 +106,9 @@ impl DbSchema {
         match self.driver.as_str() {
             "sqlite" => Ok(crate::ir::Driver::Sqlite),
             "pgsql" => Ok(crate::ir::Driver::Postgres),
+            "mysql" => Ok(crate::ir::Driver::MySql),
             other => Err(Error::new(format!(
-                "the schema is of a {other:?} database: the generators write code for `sqlite` and `pgsql` only"
+                "the schema is of a {other:?} database: the generators write code for `sqlite`, `pgsql` and `mysql` only"
             ))),
         }
     }
@@ -322,6 +326,7 @@ pub fn from_sqlite(path: &Path) -> Result<DbSchema> {
             .collect();
 
         tables.push(Table {
+            mysql_collation: None,
             schema: None,
             name,
             columns,
@@ -548,7 +553,11 @@ mod tests {
             schema("pgsql").database().unwrap(),
             crate::ir::Driver::Postgres
         );
-        for other in ["mysql", "mariadb", "sqlsrv", ""] {
+        assert_eq!(
+            schema("mysql").database().unwrap(),
+            crate::ir::Driver::MySql
+        );
+        for other in ["mariadb", "sqlsrv", ""] {
             let error = schema(other).database().unwrap_err().to_string();
             assert!(error.contains(&format!("{other:?}")), "{error}");
         }

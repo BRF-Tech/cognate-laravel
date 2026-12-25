@@ -107,6 +107,32 @@ pub(super) fn field_type(t: &FieldType, nullable: bool) -> (String, bool) {
     }
 }
 
+/// A column's value in toArray(), from the model's field `value`: a JSON column decoded, an enum
+/// column's text checked against the enum's cases.
+pub(super) fn shown(app: &App, f: &Field, value: String) -> String {
+    match &f.ty {
+        FieldType::Json if f.nullable => format!("php.JSONColumnPtr({value})"),
+        FieldType::Json => format!("php.JSONColumn({value})"),
+        FieldType::Enum(name) => match app.enums.iter().find(|e| &e.name == name) {
+            Some(e) => {
+                let read = if f.nullable {
+                    "EnumColumnPtr"
+                } else {
+                    "EnumColumn"
+                };
+                let cases: Vec<String> = e.variants.iter().map(|(_, v)| quote(v)).collect();
+                format!(
+                    "php.{read}({value}, {}, {})",
+                    quote(&e.php_class),
+                    cases.join(", ")
+                )
+            }
+            None => value,
+        },
+        _ => value,
+    }
+}
+
 /// The session guard passes the identifier back to Find as text. Keep the
 /// bootstrap's guard selection and the model's method set in agreement.
 pub(super) fn auth_key(m: &Model) -> Result<&Field, &'static str> {
@@ -339,11 +365,7 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
         }
         let column = f.column.clone().unwrap_or_else(|| f.name.clone());
         let value = format!("m.{}", model_field(m, &f.name));
-        let value = match (&f.ty, f.nullable) {
-            (FieldType::Json, false) => format!("php.JSONColumn({value})"),
-            (FieldType::Json, true) => format!("php.JSONColumnPtr({value})"),
-            _ => value,
-        };
+        let value = shown(app, f, value);
         let value = match tiny_slot(app, m, f) {
             Some(slot) => format!("m.{slot}.JSON({value})"),
             None => value,
@@ -479,6 +501,9 @@ fn column_ddl(driver: Driver, t: &Table, c: &Column) -> String {
 /// live schema's own types (Laravel Go's schema builder writes `timestamp(6)` where PHP's
 /// writes `timestamp(0)`, `db/schema_grammar.go:690-693`).
 fn ddl(app: &App) -> Vec<String> {
+    if let Some(mysql) = &app.migration.mysql {
+        return mysql.statements.clone();
+    }
     let driver = app.driver;
     let mut out = Vec::new();
     let mut after = Vec::new();
@@ -517,6 +542,7 @@ fn ddl(app: &App) -> Vec<String> {
                 fk.on_update
             );
             match driver {
+                Driver::MySql => unreachable!("MySQL uses the shared base migration"),
                 Driver::Sqlite => parts.push(clause),
                 Driver::Postgres => after.push(format!(
                     "alter table {} add constraint {} {clause}",

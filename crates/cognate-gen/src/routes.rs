@@ -363,6 +363,11 @@ pub(crate) fn analyze_with_tables(
     // The app-level rules: the app's own methods a handler calls, its models, and the request
     // attributes its translated middleware set (every app middleware is translated first, so a
     // handler reached by several routes knows them all).
+    // A checked action shares the application's translated helpers, request
+    // inputs and feature flags. Keep unrelated workers out of the model pool.
+    let mysql = driver == Some(ir::Driver::MySql);
+    let empty = BTreeMap::new();
+    let worker_structs = if mysql { &empty } else { structs };
     let mut app = body::AppCtx::new(facts, structs, models, &route_names, services);
     app.kept_models = kept.clone();
     app.query_only = query_only;
@@ -1195,7 +1200,14 @@ pub(crate) fn analyze_with_tables(
 
     // Jobs and commands call the app's functions and services as handlers do: those are
     // translated into the same `src/app_code.rs`.
-    let classes = classes(&app, &ctx_fields, &relations);
+    let classes = if mysql {
+        let mut worker = body::AppCtx::new(facts, worker_structs, &[], &route_names, services);
+        worker.driver = driver;
+        worker.kept_models = kept.clone();
+        classes(&worker, &ctx_fields, &relations)
+    } else {
+        classes(&app, &ctx_fields, &relations)
+    };
     let mut decided = b.apply_decisions(facts, answers);
     decided.extend(app.resolve_decided.borrow().iter().cloned());
     b.review.extend(app.reviews.borrow().iter().cloned());
@@ -3472,6 +3484,7 @@ impl Builder {
         views: &crate::view_files::Views<'_>,
         app: &body::AppCtx<'_>,
     ) -> (String, String, bool) {
+        let mysql = (app.driver == Some(ir::Driver::MySql)).then_some(app);
         let action = if r.action == "Closure" {
             format!("Closure@{}", r.path.clone().unwrap_or_else(|| r.label()))
         } else {
@@ -3627,7 +3640,9 @@ impl Builder {
                         None => format!("{file}:{}", f.line),
                     });
                     // A form request it takes, as the `validate()` it is.
-                    let (mut f, form) = match form_request::open(facts, &f) {
+                    let opened = form_request::open(facts, &f);
+                    let unknown_form = mysql.is_some() && matches!(&opened, Some(Err(_)));
+                    let (mut f, form) = match opened {
                         Some(Ok(o)) => (o.handler.clone(), Some(o)),
                         _ => (f, None),
                     };
@@ -3639,6 +3654,36 @@ impl Builder {
                     form_request::read_input(&mut f, uri_params);
                     app.guard.replace(guard);
                     // Inputs for every validate() in the body.
+                    let checked = mysql.filter(|ctx| {
+                        r.bindings.iter().flatten().all(|b| {
+                            b.field.as_deref() == Some("id")
+                                || (f.body.len() == 1
+                                    && b.field_from == "route"
+                                    && ctx
+                                        .structs
+                                        .get(&b.class)
+                                        .and_then(|name| ctx.models.get(name))
+                                        .is_some_and(|m| {
+                                            m.fields.iter().any(|field| {
+                                                Some(field.name.as_str()) == b.field.as_deref()
+                                                    && field.column.is_none()
+                                                    && !field.nullable
+                                                    && !field.json_text
+                                                    && field.ty == ir::FieldType::Text
+                                            })
+                                        }))
+                        }) && (crate::mysql::verified_action(&f, ctx)
+                            || crate::mysql::controller(&class, &f, ctx))
+                    });
+                    // A successfully opened FormRequest already includes the
+                    // authorization and validation code in the checked action.
+                    let mut unverified = if unknown_form {
+                        Some("FormRequest".to_owned())
+                    } else {
+                        mysql
+                            .filter(|_| checked.is_none())
+                            .map(|ctx| crate::mysql::unmeasured(&f, ctx))
+                    };
                     let calls = inputs::validate_calls(&f.body);
                     let routes = reach.get(&r.action).cloned().unwrap_or_default();
                     let mut first_input: Option<(String, String, ir::Input)> = None;
@@ -3680,6 +3725,12 @@ impl Builder {
                             facts,
                         ) {
                             Ok(input) => {
+                                if mysql.is_some()
+                                    && let Some(reason) =
+                                        crate::mysql::validation_query(&input.rules, app)
+                                {
+                                    unverified = Some(reason.to_owned());
+                                }
                                 // Where it stands, for a `validate()` that isn't the first
                                 // statement (`body_app.rs`).
                                 app.inputs.borrow_mut().insert(
@@ -3780,14 +3831,28 @@ impl Builder {
                     app.adapters
                         .scope
                         .replace(Some((format!("handler:{php_label}"), sessionless)));
-                    let (b, c) = body::translate(
-                        &ctx,
-                        &f,
-                        uri_params,
-                        r.defaults.as_deref(),
-                        input_ref,
-                        &binds,
-                    );
+                    let (b, c) = if let Some(reason) = unverified {
+                        let construct = format!("unverified MySQL {reason}");
+                        (Body::Stub(body::Stub {
+                            category: construct.clone(),
+                            gaps: vec![Gap {
+                                class: GapClass::NotYet,
+                                construct,
+                                location: source.clone(),
+                                evidence: "This query has not been verified against Laravel on MySQL. No statements run.".to_owned(),
+                                bridge: None,
+                            }],
+                        }), Counts::default())
+                    } else {
+                        body::translate(
+                            &ctx,
+                            &f,
+                            uri_params,
+                            r.defaults.as_deref(),
+                            input_ref,
+                            &binds,
+                        )
+                    };
                     app.adapters.scope.replace(None);
                     app.guard.take();
                     // `session_write`: the keys each kept write proves, for the PHP side's allow

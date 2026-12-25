@@ -231,7 +231,7 @@ pub async fn columns() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn columns_cast() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::Value::Array(Fathomlet::query().get().await?.into_iter().map(|row| Ok(serde_json::json!({ "id": (crate::php::json_leaf(&row.id)?), "fcast": (crate::php::json_leaf(&row.fcast)?) }))).collect::<laravel::Result<Vec<_>>>()?)))?).checked()?.into_response())
+    Ok(crate::php::content(crate::php::json_finite(&(serde_json::Value::Array(Fathomlet::query().get().await?.into_iter().map(|row| Ok(serde_json::json!({ "id": (crate::php::json_leaf(&row.id)?), "fcast": (crate::php::json_leaf(&row.fcast)?) }))).collect::<laravel::Result<Vec<_>>>()?)))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@pluck` (app/Http/Controllers/FathomletController.php:50).

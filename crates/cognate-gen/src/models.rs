@@ -747,6 +747,101 @@ struct Pending {
     gaps: Vec<Gap>,
 }
 
+/// Require the ordinary Eloquent lookup, encoding and deletion paths.
+/// The isolated facts workspace boots on SQLite. A connection explicitly
+/// pinned by the model, including SQLite, cannot use the default pool.
+fn mysql_standard_model(facts: &Facts, p: &Pending) -> bool {
+    // Sanctum adds token operations, not query hooks. Continue the walk so an
+    // unknown trait alongside it still disqualifies the model.
+    let (sources, outside) = app_classes_for_query(facts, &p.php.class, true);
+    let chain: Lineage = sources
+        .into_iter()
+        .map(|(path, name, file)| (name, path, file))
+        .collect();
+    const HOOKS: &[&str] = &[
+        "all",
+        "orderBy",
+        "upsert",
+        "get",
+        "first",
+        "toArray",
+        "jsonSerialize",
+        "serializeDate",
+        "resolveRouteBinding",
+        "resolveRouteBindingQuery",
+        "delete",
+        "performDeleteOnModel",
+        "setKeysForSaveQuery",
+        "touchOwners",
+    ];
+    p.php
+        .connection
+        .as_deref()
+        .is_none_or(|c| matches!(c, "mysql" | "sqlite"))
+        && outside.is_none()
+        && standard_query_hooks(&chain)
+        && chain.iter().all(|(class, _, file)| {
+            file.class(class).is_some_and(|c| {
+                c.property("connection").is_none()
+                    && !c.hooked.iter().any(|p| p == "connection")
+                    && !HOOKS.iter().any(|name| c.method(name).is_some())
+            })
+        })
+}
+
+/// Only complete row layouts compared against PHP on this collation.
+fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
+    p.table.primary_key == ["id"]
+        && p.table.mysql_collation.as_deref() == Some("utf8mb4_unicode_ci")
+        && mysql_standard_model(facts, p)
+        && p.model.left_out.is_empty()
+        && p.gaps.is_empty()
+        && p.model.fields.len() == p.table.columns.len()
+        && p.model
+            .fields
+            .iter()
+            .zip(&p.table.columns)
+            .all(|(field, col)| {
+                (!field.hidden || matches!(col.name.as_str(), "remember_token" | "password"))
+                    && field.name == col.name
+                    && match col.name.as_str() {
+                        "id" => {
+                            col.ty == "bigint unsigned"
+                                && col.auto_increment
+                                && field.ty == FieldType::I64
+                        }
+                        "created_at" | "updated_at" | "deleted_at" | "published_at"
+                        | "email_verified_at" => {
+                            matches!(
+                                col.ty.as_str(),
+                                "timestamp" | "timestamp(6)" | "datetime(6)"
+                            ) && field.uncast_time.is_none()
+                                && col.nullable
+                                && field.ty == FieldType::Timestamp
+                        }
+                        "password" if field.hidden => {
+                            field.ty == FieldType::PasswordHash && col.ty.starts_with("varchar(")
+                        }
+                        _ if col.name.ends_with("_id") => {
+                            col.ty == "bigint unsigned" && field.ty == FieldType::I64
+                        }
+                        _ if matches!(field.ty, FieldType::Enum(_)) => {
+                            col.ty.starts_with("varchar(")
+                        }
+                        _ if col.ty == "json" => {
+                            field.json_text
+                                || (field.ty == FieldType::Json
+                                    && field.cast.as_deref() == Some("array"))
+                        }
+                        _ => {
+                            field.cast.is_none()
+                                && field.ty == FieldType::Text
+                                && (col.ty.starts_with("varchar(") || col.ty == "text")
+                        }
+                    }
+            })
+}
+
 pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
     analyze_with(facts, schema, driver, false, |_| None)
 }
@@ -778,6 +873,10 @@ pub(crate) fn analyze_rust(facts: &Facts, schema: &DbSchema, driver: Driver) -> 
 /// before any of our filters run. Check the app's parents and traits too.
 /// Framework implementations are outside this walk (see [`app_lineage`]).
 fn standard_aggregate_query(facts: &Facts, class: &str) -> bool {
+    app_lineage(facts, class).is_ok_and(|lineage| standard_query_hooks(&lineage))
+}
+
+fn standard_query_hooks(lineage: &[(String, String, std::rc::Rc<php::File>)]) -> bool {
     const HOOKS: &[&str] = &[
         "count",
         "exists",
@@ -811,9 +910,6 @@ fn standard_aggregate_query(facts: &Facts, class: &str) -> bool {
         "getConnectionName",
         "resolveConnection",
     ];
-    let Ok(lineage) = app_lineage(facts, class) else {
-        return false;
-    };
     !lineage.is_empty()
         && lineage.iter().all(|(name, _, file)| {
             let Some(c) = file.class(name) else {
@@ -842,6 +938,7 @@ fn aggregate_table(p: &Pending, driver: Driver) -> Option<ir::Model> {
         };
         let native = match driver {
             Driver::Postgres => pg_type(&column.ty),
+            Driver::MySql => crate::mysql::field_type(&column.ty),
             Driver::Sqlite => sqlite_type(&column.ty),
         };
         matches!(
@@ -1350,11 +1447,16 @@ fn analyze_with(
             .or_else(|| global_scope(facts, &sites, &p.php.class, p.model.soft))
             .or_else(|| kept_without_key(p))
             .or_else(|| {
+                (driver == Driver::MySql && !mysql_readable(facts, p))
+                    .then(|| "unverified MySQL model values".to_owned())
+            })
+            .or_else(|| {
                 // No model event fires for an aggregate either.
                 let why = crate::model_events::kept(facts, &p.php.class).or_else(|| keep(p))?;
                 // The checks above also apply to aggregates. Keep this descriptor
                 // out of the model registry, relation graph and implicit bindings.
-                if standard_aggregate_query(facts, &p.php.class)
+                if driver != Driver::MySql
+                    && standard_aggregate_query(facts, &p.php.class)
                     && let Some(table) = aggregate_table(p, driver)
                 {
                     query_only.push(table);
@@ -2996,6 +3098,7 @@ fn exact_cast(driver: Driver, column: &Column, cast: &str) -> bool {
     }
     let base = match driver {
         Driver::Postgres => pg_type(ty),
+        Driver::MySql => crate::mysql::field_type(ty),
         Driver::Sqlite => sqlite_type(ty),
     };
     base.is_some_and(|b| cast_on(driver, &b, ty, cast, false).flatten().is_some())
@@ -3145,6 +3248,7 @@ fn join_table(
             // Written as text with no zone; `timestamptz` reads it in the session's.
             Driver::Postgres if column.ty.contains("with time zone") => None,
             Driver::Postgres => pg_type(&column.ty),
+            Driver::MySql => crate::mysql::field_type(&column.ty),
             Driver::Sqlite => sqlite_type(&column.ty),
         }
     };
@@ -3300,6 +3404,14 @@ pub(crate) type SourceChain = Vec<(String, String, std::rc::Rc<php::File>)>;
 /// as (the file, relative to the app, the class, the parsed file), and the first class on the way
 /// whose source isn't the app's, which ends that branch.
 fn app_classes(facts: &Facts, class: &str) -> (SourceChain, Option<String>) {
+    app_classes_for_query(facts, class, false)
+}
+
+fn app_classes_for_query(
+    facts: &Facts,
+    class: &str,
+    allow_sanctum: bool,
+) -> (SourceChain, Option<String>) {
     let mut out = Vec::new();
     let mut outside = None;
     let mut todo = vec![class.to_owned()];
@@ -3317,7 +3429,15 @@ fn app_classes(facts: &Facts, class: &str) -> (SourceChain, Option<String>) {
         };
         if let Some(k) = file.class(&c) {
             todo.extend(k.extends.iter().cloned());
-            todo.extend(k.traits.iter().cloned());
+            todo.extend(
+                k.traits
+                    .iter()
+                    .filter(|t| {
+                        !allow_sanctum
+                            || t.trim_start_matches('\\') != "Laravel\\Sanctum\\HasApiTokens"
+                    })
+                    .cloned(),
+            );
         }
         out.push((rel, c, file));
     }
@@ -3445,6 +3565,7 @@ fn field_type(
     } else {
         match driver {
             Driver::Postgres => pg_type(ty),
+            Driver::MySql => crate::mysql::field_type(ty),
             Driver::Sqlite => sqlite_type(ty),
         }
     };
@@ -3619,6 +3740,7 @@ fn uncast_time(
     let ty = sql_type.trim().to_ascii_lowercase();
     let proven = !date_column
         && match driver {
+            Driver::MySql => false,
             Driver::Sqlite => ty == "datetime",
             Driver::Postgres => ty == "timestamp(0) without time zone",
         };
@@ -3986,6 +4108,7 @@ mod tests {
                     driver: name.to_owned(),
                     schemas: Vec::new(),
                     tables: vec![Table {
+                        mysql_collation: None,
                         schema: None,
                         name: "tides".to_owned(),
                         columns: vec![
@@ -4040,6 +4163,7 @@ mod tests {
             driver: "pgsql".to_owned(),
             schemas: vec!["public".to_owned()],
             tables: vec![Table {
+                mysql_collation: None,
                 schema: None,
                 name: "tides".to_owned(),
                 columns: vec![
@@ -4136,6 +4260,14 @@ mod tests {
             ("Stamps", "trait Stamps {}"),
             ("Tide", "class Tide extends Base { use Stamps; }"),
             (
+                "Tokens",
+                r"class Tokens extends Base { use \Laravel\Sanctum\HasApiTokens; }",
+            ),
+            (
+                "MixedTraits",
+                r"class MixedTraits extends Base { use \Pkg\Sluggable, \Laravel\Sanctum\HasApiTokens; }",
+            ),
+            (
                 "Reef",
                 "use Pkg\\Model;\n\nclass Reef extends Model { use Stamps; }",
             ),
@@ -4154,6 +4286,15 @@ mod tests {
             );
         }
         let facts = Facts::load(app, &app.join("php-facts.json"), None).expect("facts");
+        let tokens = r"App\Models\Tokens";
+        assert!(app_lineage(&facts, tokens).is_err());
+        assert!(app_classes_for_query(&facts, tokens, true).1.is_none());
+        assert_eq!(
+            app_classes_for_query(&facts, r"App\Models\MixedTraits", true)
+                .1
+                .as_deref(),
+            Some(r"Pkg\Sluggable")
+        );
         let cases: &[(&str, &[&str], Option<&str>)] = &[
             ("Tide", &["Tide", "Stamps", "Base"], None),
             ("Reef", &["Reef", "Stamps"], Some("Pkg\\Model")),

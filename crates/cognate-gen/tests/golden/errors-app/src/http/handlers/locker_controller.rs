@@ -360,7 +360,7 @@ pub async fn pluck_jnote() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn pluck_label() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Locker::query().pluck(Locker::label).await?)?)))?).checked()?.into_response())
+    Ok(crate::php::content(crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Locker::query().pluck(Locker::label).await?)?)))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckPin` (app/Http/Controllers/LockerController.php:434).
@@ -369,7 +369,7 @@ pub async fn pluck_label() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn pluck_pin() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::hash_texts(Locker::query().pluck(Locker::pin).await?))))?).checked()?.into_response())
+    Ok(crate::php::content(crate::php::json_finite(&(serde_json::json!(crate::php::hash_texts(Locker::query().pluck(Locker::pin).await?))))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckSecret` (app/Http/Controllers/LockerController.php:77).
@@ -378,7 +378,7 @@ pub async fn pluck_pin() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn pluck_secret() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::decrypt_each(Locker::query().pluck(Locker::secret).await?)?)))?).checked()?.into_response())
+    Ok(crate::php::content(crate::php::json_finite(&(serde_json::json!(crate::php::decrypt_each(Locker::query().pluck(Locker::secret).await?)?)))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\LockerController@pluckShape` (app/Http/Controllers/LockerController.php:281).

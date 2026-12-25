@@ -5,6 +5,7 @@ package php
 
 import (
 	"cmp"
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strconv"
@@ -21,7 +22,8 @@ import (
 // Content-Type application/json. Laravel Go's web.JSON writes encoding/json/v2's text
 // (web/response.go:77-85), which differs in both. INF or NAN in data answers 501
 // (floatJSONGap), also when the error json_encode ends with is a later one: it refuses the
-// value and JsonResponse throws, where JSONEncode writes 0.
+// value and JsonResponse throws, where JSONEncode writes 0. A null is `{}`: Symfony's constructor
+// puts an empty ArrayObject in its place (JsonResponse::__construct).
 func JSONResponse(data any, status int) *web.Response {
 	return jsonResponse(data, status, 0)
 }
@@ -40,11 +42,29 @@ func jsonResponse(data any, status, flags int) *web.Response {
 	if check.msg != "" {
 		return web.Fail(NotTranslatedHere("PHP's json_encode refuses the response: " + check.msg))
 	}
-	res := web.Text(JSONEncode(data, flags))
+	text := JSONEncode(data, flags)
+	if text == "null" {
+		text = "{}"
+	}
+	res := web.Text(text)
 	res.Status = status
 	res.Header.Set("Content-Type", "application/json")
 
 	return res
+}
+
+// Content is what Laravel answers with a value a route returns or response($value, $status) is
+// given (Router::toResponse, Response::setContent): an array or a model as JSON, any other value
+// as its text, null as an empty page.
+func Content(data any, status int) *web.Response {
+	switch v := plain(data).(type) {
+	case nil:
+		return HTMLResponse("", status)
+	case string, bool, int, int64, float64, json.Number:
+		return HTMLResponse(Str(v), status)
+	}
+
+	return JSONResponse(data, status)
 }
 
 // ErrorJSONFlags are Handler::prepareJsonResponse's json_encode flags (Laravel 13.45
@@ -119,7 +139,12 @@ func RouteRedirect(r *web.Request, destination string, params []string, status i
 
 // View is view($name, $data): the converted Blade view, as PHP renders it.
 func View(r *web.Request, name string, data Object) *web.Response {
-	html, err := RenderView(r, name, data)
+	return ViewWithCalls(r, name, data, ViewCalls{})
+}
+
+// ViewWithCalls is View of a view that calls model methods.
+func ViewWithCalls(r *web.Request, name string, data Object, calls ViewCalls) *web.Response {
+	html, err := renderView(r, name, data, calls)
 	if err != nil {
 		return web.Fail(err)
 	}

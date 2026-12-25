@@ -16,22 +16,30 @@ import (
 //
 // Routes: `GET|HEAD api/cards/{code}/back`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a call of an app function the target doesn't render: card_controller_face
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func CardControllerBack(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := AppCardControllerFace(r, code, "cards.back")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return cognate_go1
 }
 
 // CardControllerFront is PHP's `App\Http\Controllers\CardController@front` (app/Http/Controllers/CardController.php:13).
 //
 // Routes: `GET|HEAD api/cards/{code}/front`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a call of an app function the target doesn't render: card_controller_face
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func CardControllerFront(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	code := params[0]
+	_ = code
+	cognate_go1, err := AppCardControllerFace(r, code, "cards.front")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return cognate_go1
 }
 
 // CardControllerStamped is PHP's `App\Http\Controllers\CardController@stamped` (app/Http/Controllers/CardController.php:23).

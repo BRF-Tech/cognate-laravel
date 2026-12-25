@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+
+	"go.laravel.com/web"
 )
 
 // The session/touch call (php/src/Bridge/SessionToucher.php): everything about its
@@ -58,7 +60,19 @@ type PreviousURL struct {
 	Route *string `json:"route"`
 }
 
+// SessionVisitor carries browser metadata, never a user ID.
+type SessionVisitor struct {
+	IP        string `json:"ip"`
+	UserAgent string `json:"user_agent"`
+}
+
+// VisitorOf uses the trusted proxy policy of the request's application.
+func VisitorOf(r *web.Request) *SessionVisitor {
+	return &SessionVisitor{IP: r.IP(), UserAgent: r.Header.Get("User-Agent")}
+}
+
 type sessionTouchBody struct {
+	Client    *SessionVisitor   `json:"client,omitempty"`
 	Cookies   map[string]string `json:"cookies"`
 	Previous  *PreviousURL      `json:"previous"`
 	PeekFlash bool              `json:"peek_flash,omitempty"`
@@ -74,11 +88,16 @@ type sessionTouchBody struct {
 // without a flash a peek is a plain touch. A touch is never repeated, since a timeout may mean
 // PHP saved the session.
 func (c *Client) SessionTouch(ctx context.Context, cookies []*http.Cookie, previous *PreviousURL, peek bool) (*SessionTouched, error) {
+	return c.SessionTouchFrom(ctx, cookies, previous, peek, nil)
+}
+
+// SessionTouchFrom includes the browser information for the database session row.
+func (c *Client) SessionTouchFrom(ctx context.Context, cookies []*http.Cookie, previous *PreviousURL, peek bool, client *SessionVisitor) (*SessionTouched, error) {
 	session, err := c.SessionCookieName(ctx)
 	if err != nil {
 		return nil, err
 	}
-	body, err := marshal(sessionTouchBody{Cookies: PhpCookies(cookies, session), Previous: previous, PeekFlash: peek})
+	body, err := marshal(sessionTouchBody{Client: client, Cookies: PhpCookies(cookies, session), Previous: previous, PeekFlash: peek})
 	if err != nil {
 		return nil, &ConfigError{Reason: "couldn't encode the session touch: " + err.Error()}
 	}

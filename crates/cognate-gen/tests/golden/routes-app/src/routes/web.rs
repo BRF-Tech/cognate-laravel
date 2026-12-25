@@ -34,6 +34,10 @@ pub fn routes(route: &mut Router) {
     route.get("/flash/refuse", handlers::flash_controller::refuse);
     // GET|HEAD flash/store
     route.get("/flash/store", handlers::flash_controller::store);
+    // GET|HEAD lanterns/{colour}
+    route.get("/lanterns/{colour}", handlers::lantern_controller::dark);
+    // GET|HEAD lanterns/{colour}/lit
+    route.get("/lanterns/{colour}/lit", handlers::lantern_controller::lit);
     // POST ledger (name: ledger.store)
     route.post("/ledger", handlers::ledger_controller::store);
     // GET|HEAD ledger-anchors (name: ledger.anchors)
@@ -68,6 +72,32 @@ pub fn routes(route: &mut Router) {
     route.get("/ledger-givers", handlers::ledger_controller::givers);
     // GET|HEAD ledger/{page} (name: ledger.show)
     route.get("/ledger/{page}", handlers::ledger_controller::show);
+    // GET|HEAD sails/{barge}/bow
+    route.get("/sails/{barge}/bow", handlers::sail_controller::bow);
+    // GET|HEAD sails/{barge}/branch
+    route.get("/sails/{barge}/branch", handlers::sail_controller::branch);
+    // GET|HEAD sails/{barge}/card
+    route.get("/sails/{barge}/card", handlers::sail_controller::card);
+    // GET|HEAD sails/{barge}/crew
+    route.get("/sails/{barge}/crew", handlers::sail_controller::crew);
+    // GET|HEAD sails/{barge}/dates
+    route.get("/sails/{barge}/dates", handlers::sail_controller::dates);
+    // GET|HEAD sails/{barge}/dock
+    route.get("/sails/{barge}/dock", handlers::sail_controller::dock);
+    // GET|HEAD sails/{barge}/drawn
+    route.get("/sails/{barge}/drawn", handlers::sail_controller::drawn);
+    // GET|HEAD sails/{barge}/first
+    route.get("/sails/{barge}/first", handlers::sail_controller::first);
+    // GET|HEAD sails/{barge}/flag
+    route.get("/sails/{barge}/flag", handlers::sail_controller::flag);
+    // GET|HEAD sails/{barge}/listed
+    route.get("/sails/{barge}/listed", handlers::sail_controller::listed);
+    // GET|HEAD sails/{barge}/moment
+    route.get("/sails/{barge}/moment", handlers::sail_controller::moment);
+    // GET|HEAD sails/{barge}/sides
+    route.get("/sails/{barge}/sides", handlers::sail_controller::sides);
+    // GET|HEAD sails/{barge}/whole
+    route.get("/sails/{barge}/whole", handlers::sail_controller::whole);
     // POST stops
     route.post("/stops", handlers::stop_controller::store);
     // GET|HEAD stops/{why}

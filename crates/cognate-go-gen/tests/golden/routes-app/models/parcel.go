@@ -44,7 +44,7 @@ func (m Parcel) PHPArray() php.Object {
 	out := php.Object{}
 	out = append(out, php.Pair{Key: "id", Value: m.ID})
 	out = append(out, php.Pair{Key: "depot_id", Value: m.DepotId})
-	out = append(out, php.Pair{Key: "state", Value: m.State})
+	out = append(out, php.Pair{Key: "state", Value: php.EnumColumn(m.State, "App\\Enums\\ParcelState", "packed", "on the way", "received")})
 	out = append(out, php.Pair{Key: "grams", Value: m.Grams})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})

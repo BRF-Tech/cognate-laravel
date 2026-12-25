@@ -58,6 +58,7 @@ final class SessionWriter
     public function write(array $input): array
     {
         $cookies = BrowserCookies::fromInput($input);
+        $visitor = SessionVisitor::request($input['client'] ?? null);
         $ops = $this->ops($input['ops'] ?? null);
 
         /** @var SessionManager $manager */
@@ -88,7 +89,7 @@ final class SessionWriter
                 'migrate' => $store->migrate($op['destroy']),
             };
         }
-        $store->save();
+        SessionVisitor::save($this->app, $store, $visitor);
 
         if ($store->getId() === $id) {
             return ['cookie' => null];

@@ -1267,6 +1267,44 @@ func TestNativeCSRFPrecognition(t *testing.T) {
 	}
 }
 
+type bridgeFailure struct{}
+
+func (bridgeFailure) Error() string   { return "private transport details" }
+func (bridgeFailure) StatusCode() int { return http.StatusBadGateway }
+
+func TestBridgeFailureThroughTheKernel(t *testing.T) {
+	views, pages, callback := Views, ErrorViews, RenderCallback
+	t.Cleanup(func() { Views, ErrorViews, RenderCallback = views, pages, callback })
+	Views = fstest.MapFS{"errors/5xx.tmpl": {Data: []byte("Unavailable")}}
+	ErrorViews = map[string]ErrorView{"5xx": {Before: "<p>", After: "</p>"}}
+	RenderCallback = nil
+
+	for _, c := range []struct {
+		err    error
+		status int
+	}{
+		{fmt.Errorf("session: %w", bridgeFailure{}), http.StatusBadGateway},
+		{errors.New("private application details"), http.StatusInternalServerError},
+	} {
+		kernel := web.Kernel{
+			Handler: func(*web.Request) *web.Response { return web.Fail(c.err) },
+			Errors:  web.Errors{Render: Render},
+		}
+		for accept, body := range map[string]string{
+			"text/html":        "<p>Unavailable</p>",
+			"application/json": "{\n    \"message\": \"Server Error\"\n}",
+		} {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.Header.Set("Accept", accept)
+			out := httptest.NewRecorder()
+			kernel.ServeHTTP(out, req)
+			if out.Code != c.status || out.Body.String() != body {
+				t.Errorf("%s: got %d %q, want %d %q", accept, out.Code, out.Body.String(), c.status, body)
+			}
+		}
+	}
+}
+
 func TestNativeCSRFThroughTheKernel(t *testing.T) {
 	major, views, pages, callback := LaravelMajor, Views, ErrorViews, RenderCallback
 	t.Cleanup(func() {
@@ -1631,6 +1669,29 @@ func onPHP(t *testing.T, versions ...int) {
 	Versions = versions
 }
 
+func TestViewForeachRejectsScalarsAndNullWithAndWithoutAKey(t *testing.T) {
+	old := Views
+	t.Cleanup(func() { Views = old })
+	for _, fn := range []string{"items", "iter"} {
+		Views = fstest.MapFS{
+			"views/loop.tmpl": {Data: []byte(`{{range (` + fn + ` (get . "x"))}}item{{end}}`)},
+		}
+		for _, value := range []any{"plain", "0", "", nil, int64(7), 1.5, true, false} {
+			_, err := RenderView(nil, "loop", Object{{Key: "x", Value: value}})
+			if err == nil || !strings.Contains(err.Error(), "array|object, "+TypeName(value)+" given") {
+				t.Fatalf("%s on %T: %v", fn, value, err)
+			}
+		}
+		if _, err := RenderView(nil, "loop", Object{}); err == nil || !strings.Contains(err.Error(), "null given") {
+			t.Fatalf("%s on missing value: %v", fn, err)
+		}
+		got, err := RenderView(nil, "loop", Object{{Key: "x", Value: []any{"plain"}}})
+		if err != nil || got != "item" {
+			t.Fatalf("%s on a list: %q, %v", fn, got, err)
+		}
+	}
+}
+
 func TestViewEchoFloatsLikePHP(t *testing.T) {
 	onPHP(t, 84)
 	old := Views
@@ -1667,6 +1728,78 @@ func TestViewEchoFloatsLikePHP(t *testing.T) {
 			if got != "" || !ok || !e.InstanceOf(NotTranslatedClass) || e.StatusCode() != http.StatusNotImplemented {
 				t.Errorf("%s printed %q, %v; want the view guard", name, got, err)
 			}
+		}
+	}
+}
+
+// A model method a view calls runs when the view reaches it, once for the same call, and its error
+// crosses the view as in CompilerEngine::handleViewException.
+func TestViewCallsLikePHP(t *testing.T) {
+	old := Views
+	t.Cleanup(func() { Views = old })
+	Views = fstest.MapFS{
+		"views/twice.tmpl":        {Data: []byte(`{{out (viewCall 0)}}|{{out (viewCall 0)}}`)},
+		"views/guarded.tmpl":      {Data: []byte(`{{out (cond (get . "on") (and (jtruthy (get . "on")) (viewCall 0)) "-")}}`)},
+		"views/other.tmpl":        {Data: []byte(`{{out (viewCall 1)}}`)},
+		"views/same.tmpl":         {Data: []byte(`{{out (cond (jeq (viewCall 0) 3) "same" "not")}}`)},
+		"views-ns/shop/a/b.tmpl":  {Data: []byte(`{{out (viewCall 0)}}`)},
+		"views/list.tmpl":         {Data: []byte(`{{out (php (viewCall 0))}}`)},
+		"views/nothing.tmpl":      {Data: []byte(`{{out (cond (and (defined (viewCall 0)) (notnone (viewCall 0))) "some" "none")}}`)},
+		"views/empty/either.tmpl": {Data: []byte(`{{if (jtruthy (or (get . "on") (viewCall 0)))}}yes{{end}}`)},
+	}
+	for _, c := range []struct {
+		view  string
+		on    bool
+		value any
+		err   error
+		want  string
+		runs  int
+	}{
+		{"twice", true, "<a>", nil, "&lt;a&gt;|&lt;a&gt;", 1},
+		{"guarded", true, 1.5, nil, "1.5", 1},
+		{"guarded", false, nil, Thrown("no", "LogicException", "Exception", "Throwable"), "-", 0},
+		{"same", true, int64(3), nil, "same", 1},
+		{"shop::a.b", true, false, nil, "", 1},
+		{"nothing", true, nil, nil, "none", 1},
+		{"empty.either", true, nil, Thrown("no", "LogicException", "Exception", "Throwable"), "yes", 0},
+	} {
+		runs := 0
+		var calls ViewCalls
+		calls.Add(0, func() (any, error) {
+			runs++
+			return c.value, c.err
+		}, "a.blade.php")
+		got, err := renderView(nil, c.view, Object{{Key: "on", Value: c.on}}, calls)
+		if err != nil || got != c.want || runs != c.runs {
+			t.Errorf("%s: %q, %v, %d runs; want %q, %d runs", c.view, got, err, runs, c.want, c.runs)
+		}
+	}
+	for _, c := range []struct {
+		err     error
+		class   string
+		message string
+		status  int
+	}{
+		{Thrown("boom", "LogicException", "Exception", "Throwable"), `Illuminate\View\ViewException`, "boom (View: a.blade.php) (View: b.blade.php)", 500},
+		{Unauthenticated(), `Illuminate\View\ViewException`, "Unauthenticated. (View: a.blade.php) (View: b.blade.php)", 500},
+		{HTTP(403, "no"), `Symfony\Component\HttpKernel\Exception\HttpException`, "no", 403},
+		{&Exception{Classes: ModelNotFoundClasses, Message: "none"}, ModelNotFoundClasses[0], "none", 404},
+		{NotTranslatedHere("why"), NotTranslatedClass, "why", 501},
+	} {
+		var calls ViewCalls
+		calls.Add(0, func() (any, error) { return nil, c.err }, "a.blade.php", "b.blade.php")
+		_, err := renderView(nil, "twice", nil, calls)
+		e := Caught(err)
+		if !e.InstanceOf(c.class) || e.Message != c.message || e.StatusCode() != c.status {
+			t.Errorf("%v: %v %q %d", c.err, e.Classes, e.Message, e.StatusCode())
+		}
+	}
+	// A call the handler didn't give the view, and an array PHP doesn't print.
+	var calls ViewCalls
+	calls.Add(0, func() (any, error) { return []any{"a"}, nil })
+	for _, view := range []string{"other", "list"} {
+		if _, err := renderView(nil, view, nil, calls); !Caught(err).InstanceOf(NotTranslatedClass) {
+			t.Errorf("%s: %v", view, err)
 		}
 	}
 }
@@ -2789,6 +2922,74 @@ func TestAMissingModelIsPHPsModelNotFoundException(t *testing.T) {
 		if !e.InstanceOf(`Illuminate\Database\Eloquent\ModelNotFoundException`) {
 			t.Errorf("%s(%s %q): %v, want ModelNotFoundException", c.call, c.kind, c.key, e.Classes)
 		}
+	}
+}
+
+// A null: `{}` from response()->json(), an empty page from the router and response().
+func TestANullAsAResponsesBody(t *testing.T) {
+	var none *string
+	for _, c := range []struct {
+		name string
+		res  *web.Response
+		body string
+		kind string
+	}{
+		{"json(null)", JSONResponse(nil, 404), "{}", "application/json"},
+		{"json() of a nil pointer", JSONResponse(none, 404), "{}", "application/json"},
+		{"json([null])", JSONResponse([]any{nil}, 404), "[null]", "application/json"},
+		{"json('null')", JSONResponse("null", 404), `"null"`, "application/json"},
+		{"response(null)", Content(nil, 404), "", "text/html; charset=utf-8"},
+		{"response() of a nil pointer", Content(none, 404), "", "text/html; charset=utf-8"},
+		{"response() of text", Content("a/b", 404), "a/b", "text/html; charset=utf-8"},
+		{"response(true)", Content(true, 404), "1", "text/html; charset=utf-8"},
+		{"response() of an array", Content(Object{{Key: "a", Value: nil}}, 404), `{"a":null}`, "application/json"},
+	} {
+		if kind := c.res.Header.Get("Content-Type"); c.res.Status != 404 || string(c.res.Body) != c.body || kind != c.kind {
+			t.Errorf("%s: %d %q %q, want 404 %q %q", c.name, c.res.Status, kind, c.res.Body, c.kind, c.body)
+		}
+	}
+}
+
+// A nullable key that is null is no key in ModelNotFoundException's message.
+func TestAMissingModelsNullKey(t *testing.T) {
+	var none *string
+	if e := Caught(ModelNotFound(`App\Models\Packet`, none)); e.Message != `No query results for model [App\Models\Packet].` {
+		t.Errorf("%q", e.Message)
+	}
+}
+
+// An enum column's text that is no case's is PHP's ValueError where the attribute is read.
+func TestAnEnumColumnOfNoCase(t *testing.T) {
+	raised := func(read func()) (message string) {
+		defer func() {
+			if e, ok := recover().(*Exception); ok {
+				message = e.Message
+			}
+		}()
+		read()
+
+		return ""
+	}
+	const class = `App\Enums\State`
+	const want = `"OPEN" is not a valid backing value for enum ` + class
+	open, bad := "open", "OPEN"
+	row := Object{{Key: "state", Value: EnumColumn(open, class, "open")}, {Key: "was", Value: EnumColumnPtr(nil, class, "open")}}
+	if got := JSONEncode(row, 0); got != `{"state":"open","was":null}` {
+		t.Error(got)
+	}
+	for name, read := range map[string]func(){
+		"json":   func() { JSONResponse(Object{{Key: "state", Value: EnumColumn(bad, class, "open")}}, 200) },
+		"encode": func() { JSONEncode(EnumColumnPtr(&bad, class, "open"), 0) },
+		"text":   func() { Str(EnumColumn(bad, class, "open")) },
+		"pluck":  func() { Cases(class, "open")(bad) },
+		"null":   func() { CasesOrNull(class, "open")(&bad) },
+	} {
+		if got := raised(read); got != want {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+	if got := CasesOrNull(class, "open")(nil); got != nil {
+		t.Errorf("a null: %v", got)
 	}
 }
 

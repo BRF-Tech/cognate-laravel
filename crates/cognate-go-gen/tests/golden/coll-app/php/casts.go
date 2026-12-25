@@ -241,6 +241,46 @@ func CaseValue(value, class string, cases ...string) string {
 	return value
 }
 
+// notACase is an enum column's value in toArray() that is no case's: whatever reads it gets PHP's
+// ValueError, and a view that reads another attribute doesn't.
+type notACase struct{ value, class string }
+
+func (n notACase) raise() {
+	CaseValue(n.value, n.class)
+}
+
+// EnumColumn is a model's column cast to the backed enum class in its toArray(): the case's value.
+func EnumColumn(value, class string, cases ...string) any {
+	if !slices.Contains(cases, value) {
+		return notACase{value: value, class: class}
+	}
+
+	return value
+}
+
+// EnumColumnPtr is EnumColumn of a nullable column.
+func EnumColumnPtr(value *string, class string, cases ...string) any {
+	if value == nil {
+		return nil
+	}
+
+	return EnumColumn(*value, class, cases...)
+}
+
+// Cases reads the values pluck() finds in a column cast to the backed enum class (PluckAs).
+func Cases(class string, cases ...string) func(string) any {
+	return func(value string) any {
+		return CaseValue(value, class, cases...)
+	}
+}
+
+// CasesOrNull is Cases of a nullable column.
+func CasesOrNull(class string, cases ...string) func(*string) any {
+	return func(value *string) any {
+		return OptJSON(CaseValueOrNull(value, class, cases...))
+	}
+}
+
 // CaseValueOrNull is CaseValue of a nullable column.
 func CaseValueOrNull(value *string, class string, cases ...string) *string {
 	if value != nil {

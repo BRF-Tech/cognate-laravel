@@ -142,6 +142,84 @@ pub fn routes(route: &mut Router) {
     route.get("/keys/shelf/{text}", handlers::text_key_controller::shelf);
     // GET|HEAD api/keys/sure/{text}
     route.get("/keys/sure/{text}", handlers::text_key_controller::sure);
+    // GET|HEAD api/lockets/all
+    route.get("/lockets/all", handlers::locket_controller::all);
+    // GET|HEAD api/lockets/answer-column
+    route.get("/lockets/answer-column", handlers::locket_controller::answer_column);
+    // GET|HEAD api/lockets/answer-false
+    route.get("/lockets/answer-false", handlers::locket_controller::answer_false);
+    // GET|HEAD api/lockets/answer-held
+    route.get("/lockets/answer-held", handlers::locket_controller::answer_held);
+    // GET|HEAD api/lockets/answer-list
+    route.get("/lockets/answer-list", handlers::locket_controller::answer_list);
+    // GET|HEAD api/lockets/answer-missing
+    route.get("/lockets/answer-missing", handlers::locket_controller::answer_missing);
+    // GET|HEAD api/lockets/answer-none
+    route.get("/lockets/answer-none", handlers::locket_controller::answer_none);
+    // GET|HEAD api/lockets/answer-notes
+    route.get("/lockets/answer-notes", handlers::locket_controller::answer_notes);
+    // GET|HEAD api/lockets/answer-null
+    route.get("/lockets/answer-null", handlers::locket_controller::answer_null);
+    // GET|HEAD api/lockets/answer-number
+    route.get("/lockets/answer-number", handlers::locket_controller::answer_number);
+    // GET|HEAD api/lockets/answer-true
+    route.get("/lockets/answer-true", handlers::locket_controller::answer_true);
+    // GET|HEAD api/lockets/bare
+    route.get("/lockets/bare", handlers::locket_controller::bare);
+    // GET|HEAD api/lockets/column
+    route.get("/lockets/column", handlers::locket_controller::column);
+    // GET|HEAD api/lockets/emptied
+    route.get("/lockets/emptied", handlers::locket_controller::emptied);
+    // GET|HEAD api/lockets/filled
+    route.get("/lockets/filled", handlers::locket_controller::filled);
+    // GET|HEAD api/lockets/found
+    route.get("/lockets/found", handlers::locket_controller::found);
+    // GET|HEAD api/lockets/gone
+    route.get("/lockets/gone", handlers::locket_controller::gone);
+    // GET|HEAD api/lockets/held
+    route.get("/lockets/held", handlers::locket_controller::held);
+    // GET|HEAD api/lockets/listed
+    route.get("/lockets/listed", handlers::locket_controller::listed);
+    // GET|HEAD api/lockets/missing
+    route.get("/lockets/missing", handlers::locket_controller::missing);
+    // GET|HEAD api/lockets/name
+    route.get("/lockets/name", handlers::locket_controller::name);
+    // GET|HEAD api/lockets/names
+    route.get("/lockets/names", handlers::locket_controller::names);
+    // GET|HEAD api/lockets/none
+    route.get("/lockets/none", handlers::locket_controller::none);
+    // GET|HEAD api/lockets/nothing
+    route.get("/lockets/nothing", handlers::locket_controller::nothing);
+    // GET|HEAD api/lockets/one
+    route.get("/lockets/one", handlers::locket_controller::one);
+    // GET|HEAD api/lockets/pluck-closed
+    route.get("/lockets/pluck-closed", handlers::locket_controller::pluck_closed);
+    // GET|HEAD api/lockets/pluck-created
+    route.get("/lockets/pluck-created", handlers::locket_controller::pluck_created);
+    // GET|HEAD api/lockets/pluck-extra
+    route.get("/lockets/pluck-extra", handlers::locket_controller::pluck_extra);
+    // GET|HEAD api/lockets/pluck-name
+    route.get("/lockets/pluck-name", handlers::locket_controller::pluck_name);
+    // GET|HEAD api/lockets/pluck-notes
+    route.get("/lockets/pluck-notes", handlers::locket_controller::pluck_notes);
+    // GET|HEAD api/lockets/pluck-opened
+    route.get("/lockets/pluck-opened", handlers::locket_controller::pluck_opened);
+    // GET|HEAD api/lockets/pluck-state
+    route.get("/lockets/pluck-state", handlers::locket_controller::pluck_state);
+    // GET|HEAD api/lockets/pluck-was
+    route.get("/lockets/pluck-was", handlers::locket_controller::pluck_was);
+    // GET|HEAD api/lockets/returned-column
+    route.get("/lockets/returned-column", handlers::locket_controller::returned_column);
+    // GET|HEAD api/lockets/returned-false
+    route.get("/lockets/returned-false", handlers::locket_controller::returned_false);
+    // GET|HEAD api/lockets/returned-notes
+    route.get("/lockets/returned-notes", handlers::locket_controller::returned_notes);
+    // GET|HEAD api/lockets/returned-text
+    route.get("/lockets/returned-text", handlers::locket_controller::returned_text);
+    // GET|HEAD api/lockets/some
+    route.get("/lockets/some", handlers::locket_controller::some);
+    // GET|HEAD api/lockets/wrapped
+    route.get("/lockets/wrapped", handlers::locket_controller::wrapped);
     // GET|HEAD api/pages/books
     route.get("/pages/books", handlers::book_page_controller::books);
     // GET|HEAD api/pages/busy

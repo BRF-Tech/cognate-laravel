@@ -2073,6 +2073,22 @@ fn query(q: &AppQuery) -> String {
         // Laravel's `Builder::delete()` / `update()`: one statement, no model events (v0.11).
         QEnd::Delete => format!("i64::try_from({s}.delete().await?).unwrap_or(i64::MAX)"),
         QEnd::PluckList(f) => format!("{s}.pluck({m}::{f}).await?"),
+        QEnd::MySqlUpsert(write) => {
+            let mut rows = Vec::new();
+            for (id, text) in &write.rows {
+                let mut row = format!("laravel::db::Values::new().set(\"id\", {id}_i64)");
+                for (key, value) in text {
+                    let _ = write!(row, ".set({}, {}.to_owned())", lit(key), lit(value));
+                }
+                rows.push(row);
+            }
+            let rows = rows.join(", ");
+            format!(
+                "i64::try_from(laravel::db::table({}).upsert(vec![{rows}], [\"id\"], [{}]).await?).unwrap_or(i64::MAX)",
+                lit(&write.table),
+                lit(&write.update)
+            )
+        }
         QEnd::Update(sets) => {
             let mut values = "laravel::db::Values::new()".to_owned();
             for (f, v) in sets {
@@ -2104,7 +2120,7 @@ fn query(q: &AppQuery) -> String {
             QEnd::Pluck(_) | QEnd::PluckCast(..) | QEnd::GetFields(_) => {
                 "serde_json::json!([])".to_owned()
             }
-            QEnd::Delete | QEnd::Update(_) => "0_i64".to_owned(),
+            QEnd::Delete | QEnd::Update(_) | QEnd::MySqlUpsert(_) => "0_i64".to_owned(),
             QEnd::PluckList(_) => "Vec::new()".to_owned(),
             // PHP's `findOrFail(null)`, or `where($col, null)->firstOrFail()`: no row, its
             // `ModelNotFoundException` without a key.

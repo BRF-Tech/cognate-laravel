@@ -75,6 +75,7 @@ func TestTheModelsAreRead(t *testing.T) {
 	model.Query[models.Crew]()
 	model.Query[models.Depot]()
 	model.Query[models.Hamper]()
+	model.Query[models.Locket]()
 	model.Query[models.Pannier]()
 	model.Query[models.Parcel]()
 	model.Query[models.Port]()

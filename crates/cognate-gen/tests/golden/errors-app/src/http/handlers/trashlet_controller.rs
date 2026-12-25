@@ -185,7 +185,7 @@ pub async fn find(Params(id_text): Params<String>) -> laravel::Result<Response> 
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn first() -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(Trashlet::query().filter(Trashlet::deleted_at.is_null()).first().await?))?).checked()?.into_response())
+    Ok(crate::php::content(crate::php::json_finite(&(Trashlet::query().filter(Trashlet::deleted_at.is_null()).first().await?))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@firstOrCreate` (app/Http/Controllers/TrashletController.php:93).

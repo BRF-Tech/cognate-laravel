@@ -1,0 +1,3 @@
+{% filter php_ltrim %}{% for side in (cognate_call(21))|php_values %}<li>{{ (side)|php }}</li>
+{% endfor %}<p>{{ (cognate_call(22)["name"])|php }} {{ ((cognate_call(21))|length)|php }}</p>
+<script>const marks = {{ (cognate_call(22))|php_js|safe }}; const sides = {{ (cognate_call(21))|php_json|safe }};</script>{{ "\n" }}{% endfilter %}

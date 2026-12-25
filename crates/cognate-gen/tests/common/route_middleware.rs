@@ -526,6 +526,74 @@ pub fn route_units(g: &Generated) -> BTreeMap<&str, &Unit> {
         .collect()
 }
 
+/// A session may still identify the user after a password change. Until AuthenticateSession
+/// is implemented, both session modes must stop before serving even a public page.
+pub fn authenticate_session(
+    options: fn(&str) -> cognate_gen::Options,
+    generate: impl Fn(&cognate_gen::Options) -> Generated,
+    routes: &str,
+    refusal: &str,
+) {
+    for (fixture, mode, page, other) in [
+        ("bridge-app", "php", "notes/list", "notes/new"),
+        ("errors-app", "own", "boom", "/"),
+    ] {
+        let mut opts = options(fixture);
+        let original = std::fs::read_to_string(&opts.php_facts).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        opts.php_facts = dir.path().join("php-facts.json");
+        for group in [false, true] {
+            let mut facts: Value = serde_json::from_str(&original).unwrap();
+            let app = &mut facts["laravel"];
+            let class = "Illuminate\\Session\\Middleware\\AuthenticateSession";
+            if group {
+                push(&mut app["http_middleware"]["groups"]["web"], class);
+            }
+            for route in app["routes"].as_array_mut().unwrap() {
+                if group
+                    && route["middleware"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|m| m == "web")
+                {
+                    push(&mut route["middleware_expanded"], class);
+                } else if !group && route["uri"] == page {
+                    push(&mut route["middleware"], "auth.session");
+                    push(&mut route["middleware_expanded"], class);
+                }
+            }
+            std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+            let got = generate(&opts);
+            assert_eq!(got.report.session, Some(mode));
+            let units = route_units(&got);
+            for uri in [page, other] {
+                let id = format!("route:GET|HEAD {uri}");
+                let unit = units[id.as_str()];
+                if group || uri == page {
+                    assert_eq!(unit.status, Status::Partial, "{id}");
+                    assert!(
+                        unit.reasons.iter().any(|reason| {
+                            reason.contains("middleware stubbed")
+                                && (reason.contains(class) || reason.contains("auth.session"))
+                        }),
+                        "{id}: {:?}",
+                        unit.reasons
+                    );
+                } else {
+                    assert_eq!(unit.status, Status::Generated, "{id}");
+                }
+            }
+            let file = got.files.iter().find(|f| f.path == routes).unwrap();
+            let path = format!("(\"/{page}\",");
+            let (_, rest) = file.contents.split_once(&path).unwrap();
+            let line = rest.split_once("\n\t//").map_or(rest, |(line, _)| line);
+            let line = line.split(';').next().unwrap();
+            assert!(line.contains(refusal), "{page}: {line}");
+        }
+    }
+}
+
 /// The statement that registers `ROUTE`.
 fn registration<'a>(g: &'a Generated, target: &Target) -> &'a str {
     let file = g.files.iter().find(|f| f.path == target.routes).unwrap();

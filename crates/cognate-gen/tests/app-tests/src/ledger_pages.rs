@@ -25,7 +25,7 @@ fn app() -> laravel::Application {
     app_in("pages", |_| {})
 }
 
-fn app_in(name: &str, change: impl Fn(&std::path::Path)) -> laravel::Application {
+pub(crate) fn app_in(name: &str, change: impl Fn(&std::path::Path)) -> laravel::Application {
     // A directory of its own: the test writes to the app's `public`.
     let base = std::env::temp_dir().join(format!("ledger-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);

@@ -491,6 +491,29 @@ impl T<'_, '_> {
                 ok = false;
                 continue;
             };
+            let why = match &ty {
+                Ty::Time if !call.dated => {
+                    Some("model method call in a view that gives a date the view uses as a value")
+                }
+                Ty::Opt(t) if **t == Ty::Time && !call.dated => {
+                    Some("model method call in a view that gives a date the view uses as a value")
+                }
+                Ty::Str
+                | Ty::Int
+                | Ty::Float
+                | Ty::Bool
+                | Ty::Null
+                | Ty::Json
+                | Ty::Time
+                | Ty::Opt(_) => None,
+                // What the view reads of it, and the relations it loads, aren't checked.
+                _ => Some("model method call in a view that gives a model or another object"),
+            };
+            if let Some(why) = why {
+                self.gap(line, GapClass::NotYet, why, described);
+                ok = false;
+                continue;
+            }
             out.push(ViewCallE {
                 n: *n,
                 files: files.clone(),
@@ -500,9 +523,59 @@ impl T<'_, '_> {
         ok.then_some(out)
     }
 
+    /// Whether a model method the view calls on `var` reads a relation of the model that isn't in
+    /// `loaded`: PHP loads it then, and a JSON of the model written after that has it.
+    pub(super) fn view_calls_load(
+        &self,
+        var: &str,
+        model: &str,
+        calls: &[(usize, ViewCall, Vec<String>)],
+        loaded: &std::collections::BTreeSet<String>,
+    ) -> bool {
+        let Some(m) = self.ctx.app.and_then(|app| app.model(model)) else {
+            return false;
+        };
+        let mut reads = false;
+        for (_, call, _) in calls.iter().filter(|(_, c, _)| c.var == var) {
+            let _ = self.view_method_visit(model, &call.method, &mut |_, _, s| {
+                php::visit_stmt(s, &mut |e| {
+                    if let Expr::Prop { object, name, .. } = e
+                        && php::is_this(object)
+                        && !loaded.contains(name)
+                        && m.relations.iter().any(|r| r.php_name == *name)
+                    {
+                        reads = true;
+                    }
+                });
+                None
+            });
+        }
+        reads
+    }
+
     /// Why the model `model`'s PHP method `method` may write (its body or an app method it
-    /// calls on `$this`, `php_writes`), if it may; also when it can't be found.
+    /// calls on `$this`, `php_writes`), if it may; also when it can't be found, and when it gives
+    /// another value each time, as the view computes the same call once.
     fn view_method_writes(&self, model: &str, method: &str) -> Option<String> {
+        self.view_method_visit(model, method, &mut |c, m, s| {
+            let mut random = false;
+            php::visit_stmt(s, &mut |e| random |= gives_random(e));
+            (random || super::php_writes(s, &BTreeMap::new())).then(|| {
+                let what = if random { ": a random value" } else { "" };
+                format!("`{}::{m}()` line {}{what}", names::basename(c), s.line())
+            })
+        })
+    }
+
+    /// Goes over the statements of the model's method and of the app methods it calls on `$this`
+    /// until `visit` (class, method, statement) says why to stop; also stops at a method it can't
+    /// find.
+    fn view_method_visit(
+        &self,
+        model: &str,
+        method: &str,
+        visit: &mut dyn FnMut(&str, &str, &php::Stmt) -> Option<String>,
+    ) -> Option<String> {
         let class = self
             .ctx
             .structs
@@ -526,12 +599,8 @@ impl T<'_, '_> {
                 ));
             };
             for s in &f.body {
-                if super::php_writes(s, &BTreeMap::new()) {
-                    return Some(format!(
-                        "`{}::{m}()` line {}",
-                        names::basename(&c),
-                        s.line()
-                    ));
+                if let Some(why) = visit(&c, &m, s) {
+                    return Some(why);
                 }
                 php::visit_stmt(s, &mut |e| {
                     if let Expr::MethodCall { object, method, .. } = e
@@ -555,6 +624,36 @@ impl T<'_, '_> {
             }
         }
         moved
+    }
+}
+
+/// Whether an expression gives another value each time it runs.
+fn gives_random(e: &Expr) -> bool {
+    match e {
+        Expr::Call(name, _) => [
+            "rand",
+            "mt_rand",
+            "random_int",
+            "random_bytes",
+            "uniqid",
+            "lcg_value",
+            "array_rand",
+            "shuffle",
+            "str_shuffle",
+            "microtime",
+            "hrtime",
+            "fake",
+        ]
+        .contains(&name.as_str()),
+        Expr::StaticCall { class, method, .. } => {
+            names::basename(class) == "Str"
+                && ["random", "password", "uuid", "uuid7", "ulid", "orderedUuid"]
+                    .contains(&method.as_str())
+        }
+        Expr::MethodCall { method, .. } => {
+            ["random", "shuffle", "inRandomOrder"].contains(&method.as_str())
+        }
+        _ => false,
     }
 }
 

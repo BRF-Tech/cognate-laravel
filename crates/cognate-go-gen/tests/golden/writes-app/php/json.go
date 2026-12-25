@@ -309,6 +309,8 @@ func (c *jsonCheck) walk(v any, depth int) bool {
 		}
 	}
 	switch v := v.(type) {
+	case notACase:
+		v.raise()
 	case unsupportedSQLiteTiny:
 		c.msg = sqliteTinyGap
 
@@ -494,6 +496,8 @@ func encodeValue(b *strings.Builder, v any, flags, depth int) {
 		}
 	}
 	switch v := v.(type) {
+	case notACase:
+		v.raise()
 	case bool:
 		if v {
 			b.WriteString("true")

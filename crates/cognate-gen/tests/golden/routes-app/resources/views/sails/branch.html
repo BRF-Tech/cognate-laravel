@@ -1,0 +1,4 @@
+<p>{{ (("no flag" if (cognate_call(1))|php_truthy else cognate_call(2)))|php }}</p>
+{% if ((not (cognate_call(1))|php_truthy) and (cognate_call(2) == "red flag")) %}<p>red</p>
+{% endif %}{% if (barge.id == 7) %}<p>{{ (cognate_call(3))|php }}</p>
+{% endif %}

@@ -2268,6 +2268,48 @@ fn the_v0_12_view_rules() {
     );
 }
 
+/// A model method a view calls whose value the view's data can't show as PHP prints it is a gap
+/// that names it.
+#[test]
+fn a_model_method_in_a_view_is_translated_only_where_its_value_prints_as_in_php() {
+    let generated = cognate_gen::generate(&options("routes-app")).unwrap();
+    let gaps = |method: &str| -> Vec<String> {
+        let id = format!("handler:App\\Http\\Controllers\\SailController@{method}");
+        let unit = generated.report.units.iter().find(|u| u.id == id);
+        let unit = unit.unwrap_or_else(|| panic!("{id}"));
+        unit.gaps.iter().map(|g| g.construct.clone()).collect()
+    };
+    for method in [
+        "card", "sides", "crew", "dates", "branch", "flag", "bow", "dock", "listed",
+    ] {
+        assert!(gaps(method).is_empty(), "{method}: {:?}", gaps(method));
+    }
+    for (method, construct) in [
+        (
+            "moment",
+            "model method call in a view that gives a date the view uses as a value",
+        ),
+        (
+            "drawn",
+            "model method call in a view to a method that may write",
+        ),
+        (
+            "first",
+            "model method call in a view that gives a model or another object",
+        ),
+        (
+            "whole",
+            "a view writes a model as JSON and reads a relation the handler doesn't load",
+        ),
+    ] {
+        assert!(
+            gaps(method).iter().any(|g| g == construct),
+            "{method}: {:?}",
+            gaps(method)
+        );
+    }
+}
+
 /// stancl's `QueueTenancyBootstrapper` (the fixture's `config/tenancy.php`): a job carries the
 /// tenant it was dispatched in and runs in it, centrally when it was dispatched outside one.
 #[test]
@@ -12090,6 +12132,16 @@ fn check_middleware(
 #[test]
 fn a_middleware_the_route_does_not_name_is_applied_or_refused() {
     check_middleware(route_middleware::CASES, route_middleware::skipped_is_named);
+}
+
+#[test]
+fn authenticate_session_stops_web_routes_in_both_session_modes() {
+    route_middleware::authenticate_session(
+        options,
+        |opts| cognate_gen::generate(opts).unwrap(),
+        "src/routes/web.rs",
+        ".middleware(middleware::",
+    );
 }
 
 /// What PHP runs before the `web` group's own middleware starts the generated `web` group.

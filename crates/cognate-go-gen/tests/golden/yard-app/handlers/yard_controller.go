@@ -1555,7 +1555,7 @@ func YardControllerKFresh(r *web.Request, params []string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(cognate_go5, 200)
+	return php.Content(cognate_go5, 200)
 }
 
 // YardControllerKHidden is PHP's `App\Http\Controllers\YardController@kHidden` (app/Http/Controllers/YardController.php:729).

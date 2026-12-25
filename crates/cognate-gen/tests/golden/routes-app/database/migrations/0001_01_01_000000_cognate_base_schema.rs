@@ -102,6 +102,20 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("lockets", |table| {
+            table.id();
+            table.string("name");
+            table.string("state");
+            table.string("was").nullable();
+            table.text("notes");
+            table.text("extra").nullable();
+            table.timestamp("opened_at");
+            table.timestamp("closed_at").nullable();
+            table.timestamp("created_at").nullable();
+            table.timestamp("updated_at").nullable();
+        })
+        .await?;
+    tx.schema()
         .create("parcels", |table| {
             table.id();
             table.big_integer("depot_id").nullable();

@@ -688,6 +688,7 @@ pub enum Driver {
     #[default]
     Sqlite,
     Postgres,
+    MySql,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -942,10 +943,24 @@ pub struct MorphEnum {
 
 // ---------------------------------------------------------------------------------------------
 // The base migration
+
+#[derive(Debug, Clone)]
+pub struct MySqlMigration {
+    pub statements: Vec<String>,
+    pub settings: MySqlSettings,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct MySqlSettings {
+    pub timezone: Option<LangSetting>,
+    pub collation: Option<LangSetting>,
+}
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Default)]
 pub struct Migration {
+    /// MySQL uses the same verified statements in both targets.
+    pub mysql: Option<MySqlMigration>,
     pub tables: Vec<Table>,
     pub views: Vec<View>,
     /// Tables left out, with the reason.

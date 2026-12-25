@@ -342,6 +342,7 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             key,
             column: _,
             bits: _,
+            mysql_text: _,
             soft,
         } => {
             f(rows(model, *soft));
@@ -391,7 +392,11 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             each_call(d, f);
         }
         E::Func(_, args) => each_call_in_list(args, f),
-        E::JsonResponse { value, status: _ } => each_call(value, f),
+        E::JsonResponse {
+            value,
+            status: _,
+            content: _,
+        } => each_call(value, f),
         E::Text { value, status: _ } => each_call(value, f),
         E::Redirect {
             to,
@@ -880,7 +885,7 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
         QEnd::Find(x, _) => each_call(x, f),
         QEnd::Pluck(_) | QEnd::PluckCast(..) => {}
         QEnd::GetFields(_) => {}
-        QEnd::Delete => {}
+        QEnd::Delete | QEnd::MySqlUpsert(_) => {}
         QEnd::Update(sets) => each_call_in_pairs(sets, f),
         QEnd::PluckList(_) => {}
     }

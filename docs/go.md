@@ -176,9 +176,22 @@ the database changes per table. File names such as `web/response.go` are in the 
 | IR | Laravel Go | Where PHP differs, and what the generated code does |
 | --- | --- | --- |
 | `App` | `main.go`: `laravel.Run(bootstrap.Options())` (`command.go`); `laravel.Options` (`laravel.go`); `Routes{Web, API, APIPrefix, Bare, Health}` (`laravel.go`) | `.env` is loaded by `Run`, process variables take precedence (`config/env.go`) |
-| `Driver` | `Options.Drivers` opt-in (`laravel.go`): `db/postgres` (pgx v5.12, `db/postgres/postgres.go`), `db/sqlite` (`modernc.org/sqlite`, `db/sqlite/sqlite.go`) | Laravel Go reads `DATABASE_URL`, `DB_CONNECTION`, `DB_TIME_PRECISION`, ... and never `DB_HOST`/`DB_DATABASE` (`config/database.go`): the generated config builds the URL from PHP's `DB_*` names. Timestamps are written to the second, as PHP writes them (default: microseconds). Laravel Go enables sticky reads by default. For a split connection, the generated app [defaults to replica reads or requires an explicit `DB_STICKY`](generate.md#reads-after-writes) according to the PHP configuration. |
+| `Driver` | `Options.Drivers` opt-in (`laravel.go`): `db/postgres` (pgx v5.12, `db/postgres/postgres.go`), `db/sqlite` (`modernc.org/sqlite`, `db/sqlite/sqlite.go`), `db/mysql` for MySQL 8.4 | Laravel Go reads `DATABASE_URL`, `DB_CONNECTION`, `DB_TIME_PRECISION`, ... and never `DB_HOST`/`DB_DATABASE` (`config/database.go`): the generated config builds the URL from PHP's `DB_*` names. Timestamps are written to the second, as PHP writes them (default: microseconds). Laravel Go enables sticky reads by default. For a split connection, the generated app [defaults to replica reads or requires an explicit `DB_STICKY`](generate.md#reads-after-writes) according to the PHP configuration. |
 | `timezone` | none: Laravel Go uses the server's zone (`docs/time.md`, `internal/scope/clock.go`) | the generated clock carries `app.timezone` itself (`php.Zone`) |
 | `Migration` | `db.Migration{Name, Run, NoTransaction}` (`db/migrate.go`) in `Options.Migrations`; `migrations(id, migration, batch)`, the same table as PHP (`db/migrate.go`); no down migrations (`docs/migrations.md`) | a PHP migration name counts as run on both sides, as with Laravel Rust; `migrate:fresh` drops `current_schema()`'s tables (`db/schema.go`); PostgreSQL `timestamps()` is `timestamp(6)` (`db/schema_grammar.go`), PHP `timestamp(0)`: the base migration writes the live column types |
+
+### MySQL connections
+
+The [MySQL 8.4 base migration](generate.md#mysql-84-base-migrations) uses the same statements
+as the Rust target. Laravel Go 0.5.0 sets `time_zone` to UTC in `db/mysql/mysql.go:56`.
+The generated bootstrap restores the PHP connection's setting or the server default through
+`Database.Init` on every physical connection (`db/db.go:254`), including after a reconnect.
+
+For MySQL, the generated app counts changed rows on update. To return a newly inserted
+model it calls `InsertGetID` and reads the row by that ID. The ID comes from the insert
+result itself, so the read does not depend on session state in the connection pool.
+Laravel Go 0.5.0's `InsertReturning` requires a database that supports `RETURNING`
+(`db/write.go`).
 
 ### Models and queries
 

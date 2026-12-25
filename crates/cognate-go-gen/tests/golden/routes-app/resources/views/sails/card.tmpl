@@ -1,0 +1,6 @@
+<h1>{{out (php (cond (and (defined (viewCall 4)) (notnone (viewCall 4))) (and (jtruthy (and (defined (viewCall 4)) (notnone (viewCall 4)))) (viewCall 4)) "none"))}}</h1>
+<p>{{out (raw (viewCall 4))}}|{{out (php (viewCall 4))}}</p>
+<p>{{out (php (viewCall 5))}} {{out (php (viewCall 6))}} [{{out (php (viewCall 7))}}] {{out (php (viewCall 8))}}</p>
+{{if (jtruthy (phpTruthy (viewCall 7)))}}<p>bare</p>
+{{else if (jtruthy (jeq (viewCall 5) 21))}}<p>three for each</p>
+{{end}}<p title="{{out (php (viewCall 9))}}">{{out (php (arith "+" (viewCall 5) 1))}} {{out (php (cond (jcmp ">" (viewCall 6) 1.8) "more" "less"))}}</p>

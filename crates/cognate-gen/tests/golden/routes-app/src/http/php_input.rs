@@ -533,6 +533,7 @@ pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
     (&["GET", "HEAD"], "/api/keys/asked-shelf", None),
     (&["GET", "HEAD"], "/api/keys/listed", None),
     (&["GET", "HEAD"], "/api/keys/maybe", None),
+    (&["GET", "HEAD"], "/api/lockets/found", None),
     (&["GET", "HEAD"], "/api/pages/books", None),
     (&["GET", "HEAD"], "/api/pages/busy", None),
     (&["GET", "HEAD"], "/api/pages/found", None),

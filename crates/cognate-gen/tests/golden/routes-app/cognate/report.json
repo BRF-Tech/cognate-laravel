@@ -16,15 +16,15 @@
     },
     "database": {
       "driver": "sqlite",
-      "tables": 18,
+      "tables": 19,
       "views": 0
     }
   },
   "summary": {
-    "units": 397,
+    "units": 522,
     "by_status": {
-      "generated": 359,
-      "partial": 38
+      "generated": 476,
+      "partial": 46
     },
     "by_kind": {
       "config": {
@@ -36,9 +36,12 @@
       "exceptions": {
         "generated": 1
       },
+      "function": {
+        "generated": 16
+      },
       "handler": {
-        "generated": 147,
-        "partial": 18
+        "generated": 197,
+        "partial": 22
       },
       "input": {
         "generated": 39
@@ -50,11 +53,11 @@
         "generated": 1
       },
       "model": {
-        "generated": 16
+        "generated": 17
       },
       "route": {
-        "generated": 146,
-        "partial": 20
+        "generated": 196,
+        "partial": 24
       },
       "service": {
         "generated": 5
@@ -62,13 +65,13 @@
     }
   },
   "routes": {
-    "total": 166,
-    "registered": 166,
-    "complete": 146,
+    "total": 220,
+    "registered": 220,
+    "complete": 196,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 3,
+      "guard prefix": 7,
       "not translated yet: condition that isn't a boolean": 1,
       "not translated yet: grouped where() of another shape": 1,
       "not translated yet: read of a column a create() wasn't given": 3,
@@ -82,10 +85,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 165,
-    "methods_translated": 151,
-    "expressions_total": 2215,
-    "expressions_translated": 2023
+    "methods_total": 235,
+    "methods_translated": 217,
+    "expressions_total": 2631,
+    "expressions_translated": 2419
   },
   "lang": {
     "locales": [
@@ -96,7 +99,7 @@
     "json_lines": 0,
     "locale": "env('APP_LOCALE', 'en')",
     "fallback_locale": "env('APP_FALLBACK_LOCALE', 'en')",
-    "uses": 11
+    "uses": 13
   },
   "units": [
     {
@@ -203,6 +206,17 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Locket",
+      "status": "generated",
+      "file": "src/models/locket.rs",
+      "source": "app/Models/Locket.php",
+      "details": {
+        "fields": 10,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Pannier",
       "status": "generated",
       "file": "src/models/pannier.rs",
@@ -287,7 +301,7 @@
       "status": "generated",
       "file": "database/migrations/0001_01_01_000000_cognate_base_schema.rs",
       "details": {
-        "tables": 18,
+        "tables": 19,
         "views": 0
       }
     },
@@ -636,6 +650,474 @@
         "body": "translated",
         "diff_key": "GET api/keys/sure/{text}",
         "php": "App\\Http\\Controllers\\TextKeyController@sure"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/all",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:209",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/all",
+        "php": "App\\Http\\Controllers\\LocketController@all"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/answer-column",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:135",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/answer-column",
+        "php": "App\\Http\\Controllers\\LocketController@answerColumn"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/answer-false",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:159",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/answer-false",
+        "php": "App\\Http\\Controllers\\LocketController@answerFalse"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/answer-held",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:128",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/answer-held",
+        "php": "App\\Http\\Controllers\\LocketController@answerHeld"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/answer-list",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:164",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/answer-list",
+        "php": "App\\Http\\Controllers\\LocketController@answerList"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/answer-missing",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:121",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/answer-missing",
+        "php": "App\\Http\\Controllers\\LocketController@answerMissing"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/answer-none",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:116",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/answer-none",
+        "php": "App\\Http\\Controllers\\LocketController@answerNone"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/answer-notes",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:142",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/answer-notes",
+        "php": "App\\Http\\Controllers\\LocketController@answerNotes"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/answer-null",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:111",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/answer-null",
+        "php": "App\\Http\\Controllers\\LocketController@answerNull"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/answer-number",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:149",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/answer-number",
+        "php": "App\\Http\\Controllers\\LocketController@answerNumber"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/answer-true",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:154",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/answer-true",
+        "php": "App\\Http\\Controllers\\LocketController@answerTrue"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/bare",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:18",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/bare",
+        "php": "App\\Http\\Controllers\\LocketController@bare"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/column",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:33",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/column",
+        "php": "App\\Http\\Controllers\\LocketController@column"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/emptied",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:28",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/emptied",
+        "php": "App\\Http\\Controllers\\LocketController@emptied"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/filled",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:40",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/filled",
+        "php": "App\\Http\\Controllers\\LocketController@filled"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/found",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:231",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/found",
+        "php": "App\\Http\\Controllers\\LocketController@found"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/gone",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:23",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/gone",
+        "php": "App\\Http\\Controllers\\LocketController@gone"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/held",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:78",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/held",
+        "php": "App\\Http\\Controllers\\LocketController@held"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/listed",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:61",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/listed",
+        "php": "App\\Http\\Controllers\\LocketController@listed"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/missing",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:73",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/missing",
+        "php": "App\\Http\\Controllers\\LocketController@missing"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/name",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:47",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/name",
+        "php": "App\\Http\\Controllers\\LocketController@name"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/names",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:219",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/names",
+        "php": "App\\Http\\Controllers\\LocketController@names"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/none",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:11",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/none",
+        "php": "App\\Http\\Controllers\\LocketController@none"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/nothing",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:68",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/nothing",
+        "php": "App\\Http\\Controllers\\LocketController@nothing"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/one",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:224",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/one",
+        "php": "App\\Http\\Controllers\\LocketController@one"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/pluck-closed",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:194",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/pluck-closed",
+        "php": "App\\Http\\Controllers\\LocketController@pluckClosed"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/pluck-created",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:199",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/pluck-created",
+        "php": "App\\Http\\Controllers\\LocketController@pluckCreated"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/pluck-extra",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:174",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/pluck-extra",
+        "php": "App\\Http\\Controllers\\LocketController@pluckExtra"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/pluck-name",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:204",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/pluck-name",
+        "php": "App\\Http\\Controllers\\LocketController@pluckName"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/pluck-notes",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:169",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/pluck-notes",
+        "php": "App\\Http\\Controllers\\LocketController@pluckNotes"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/pluck-opened",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:189",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/pluck-opened",
+        "php": "App\\Http\\Controllers\\LocketController@pluckOpened"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/pluck-state",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:179",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/pluck-state",
+        "php": "App\\Http\\Controllers\\LocketController@pluckState"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/pluck-was",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:184",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/pluck-was",
+        "php": "App\\Http\\Controllers\\LocketController@pluckWas"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/returned-column",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:83",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/returned-column",
+        "php": "App\\Http\\Controllers\\LocketController@returnedColumn"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/returned-false",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:104",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/returned-false",
+        "php": "App\\Http\\Controllers\\LocketController@returnedFalse"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/returned-notes",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:90",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/returned-notes",
+        "php": "App\\Http\\Controllers\\LocketController@returnedNotes"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/returned-text",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:97",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/returned-text",
+        "php": "App\\Http\\Controllers\\LocketController@returnedText"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/some",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:214",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/some",
+        "php": "App\\Http\\Controllers\\LocketController@some"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/lockets/wrapped",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LocketController.php:54",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/lockets/wrapped",
+        "php": "App\\Http\\Controllers\\LocketController@wrapped"
       }
     },
     {
@@ -999,6 +1481,30 @@
         "body": "translated",
         "diff_key": "GET flash/store",
         "php": "App\\Http\\Controllers\\FlashController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lanterns/{colour}",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LanternController.php:10",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET lanterns/{colour}",
+        "php": "App\\Http\\Controllers\\LanternController@dark"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD lanterns/{colour}/lit",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/LanternController.php:15",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET lanterns/{colour}/lit",
+        "php": "App\\Http\\Controllers\\LanternController@lit"
       }
     },
     {
@@ -1620,6 +2126,174 @@
         "body": "translated",
         "diff_key": "GET route-methods/trails/{from?}/{to?}",
         "php": "App\\Http\\Controllers\\DefaultsController@trail"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/bow",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:40",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET sails/{barge}/bow",
+        "php": "App\\Http\\Controllers\\SailController@bow"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/branch",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:30",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET sails/{barge}/branch",
+        "php": "App\\Http\\Controllers\\SailController@branch"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/card",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:10",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET sails/{barge}/card",
+        "php": "App\\Http\\Controllers\\SailController@card"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/crew",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:20",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET sails/{barge}/crew",
+        "php": "App\\Http\\Controllers\\SailController@crew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/dates",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:25",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET sails/{barge}/dates",
+        "php": "App\\Http\\Controllers\\SailController@dates"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/dock",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:45",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET sails/{barge}/dock",
+        "php": "App\\Http\\Controllers\\SailController@dock"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/drawn",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:61",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET sails/{barge}/drawn",
+        "php": "App\\Http\\Controllers\\SailController@drawn"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/first",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:66",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET sails/{barge}/first",
+        "php": "App\\Http\\Controllers\\SailController@first"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/flag",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:35",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET sails/{barge}/flag",
+        "php": "App\\Http\\Controllers\\SailController@flag"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/listed",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:56",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET sails/{barge}/listed",
+        "php": "App\\Http\\Controllers\\SailController@listed"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/moment",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:51",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET sails/{barge}/moment",
+        "php": "App\\Http\\Controllers\\SailController@moment"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/sides",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:15",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET sails/{barge}/sides",
+        "php": "App\\Http\\Controllers\\SailController@sides"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD sails/{barge}/whole",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/web.rs",
+      "source": "app/Http/Controllers/SailController.php:71",
+      "details": {
+        "body": "stub",
+        "diff_key": "GET sails/{barge}/whole",
+        "php": "App\\Http\\Controllers\\SailController@whole"
       }
     },
     {
@@ -3636,6 +4310,32 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LanternController@dark",
+      "status": "generated",
+      "file": "src/http/handlers/lantern_controller.rs",
+      "source": "app/Http/Controllers/LanternController.php:10",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LanternController@lit",
+      "status": "generated",
+      "file": "src/http/handlers/lantern_controller.rs",
+      "source": "app/Http/Controllers/LanternController.php:15",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LedgerController@aboard",
       "status": "generated",
       "file": "src/http/handlers/ledger_controller.rs",
@@ -3862,6 +4562,513 @@
       "details": {
         "expressions": 30,
         "expressions_translated": 30,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@all",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:209",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@answerColumn",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:135",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@answerFalse",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:159",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@answerHeld",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:128",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@answerList",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:164",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@answerMissing",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:121",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@answerNone",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:116",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@answerNotes",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:142",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@answerNull",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:111",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@answerNumber",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:149",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@answerTrue",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:154",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@bare",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:18",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@column",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:33",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@emptied",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:28",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@filled",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:40",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@found",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:231",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@gone",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:23",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@held",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:78",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@listed",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:61",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@missing",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:73",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@name",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:47",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@names",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:219",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@none",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:11",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@nothing",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:68",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@one",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:224",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@pluckClosed",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:194",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@pluckCreated",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:199",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@pluckExtra",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:174",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@pluckName",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:204",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@pluckNotes",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:169",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@pluckOpened",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:189",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@pluckState",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:179",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@pluckWas",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:184",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@returnedColumn",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:83",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@returnedFalse",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:104",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@returnedNotes",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:90",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@returnedText",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:97",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 6,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@some",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:214",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LocketController@wrapped",
+      "status": "generated",
+      "file": "src/http/handlers/locket_controller.rs",
+      "source": "app/Http/Controllers/LocketController.php:54",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
         "methods": 1,
         "methods_translated": 1
       }
@@ -4208,6 +5415,227 @@
         "expressions_translated": 3,
         "methods": 1,
         "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@bow",
+      "status": "generated",
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:40",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@branch",
+      "status": "generated",
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:30",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@card",
+      "status": "generated",
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:10",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@crew",
+      "status": "generated",
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:20",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@dates",
+      "status": "generated",
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:25",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@dock",
+      "status": "generated",
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:45",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@drawn",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/SailController.php:63 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "model method call in a view to a method that may write",
+          "location": "app/Http/Controllers/SailController.php:63",
+          "evidence": "`$barge->lot()` in resources/views/sails/drawn.blade.php: `Barge::lot()` line 115: a random value"
+        }
+      ],
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:61",
+      "details": {
+        "cut": "app/Http/Controllers/SailController.php:63",
+        "cut_reason": "gap",
+        "expressions": 5,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@first",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/SailController.php:68 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "model method call in a view that gives a model or another object",
+          "location": "app/Http/Controllers/SailController.php:68",
+          "evidence": "`$barge->firstAnchor()` in resources/views/sails/first.blade.php"
+        }
+      ],
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:66",
+      "details": {
+        "cut": "app/Http/Controllers/SailController.php:68",
+        "cut_reason": "gap",
+        "expressions": 5,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@flag",
+      "status": "generated",
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:35",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@listed",
+      "status": "generated",
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:56",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@moment",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/SailController.php:53 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "model method call in a view that gives a date the view uses as a value",
+          "location": "app/Http/Controllers/SailController.php:53",
+          "evidence": "`$barge->builtAt()` in resources/views/sails/moment.blade.php"
+        }
+      ],
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:51",
+      "details": {
+        "cut": "app/Http/Controllers/SailController.php:53",
+        "cut_reason": "gap",
+        "expressions": 5,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@sides",
+      "status": "generated",
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:15",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SailController@whole",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/SailController.php:73 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "a view writes a model as JSON and reads a relation the handler doesn't load",
+          "location": "app/Http/Controllers/SailController.php:73",
+          "evidence": "`$barge`: PHP loads it where the view reads it"
+        }
+      ],
+      "file": "src/http/handlers/sail_controller.rs",
+      "source": "app/Http/Controllers/SailController.php:71",
+      "details": {
+        "cut": "app/Http/Controllers/SailController.php:73",
+        "cut_reason": "gap",
+        "expressions": 5,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
       }
     },
     {
@@ -5389,6 +6817,230 @@
       }
     },
     {
+      "kind": "function",
+      "id": "function:App\\Http\\Controllers\\LanternController::render",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Http/Controllers/LanternController.php:20",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "lantern_controller_render"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::aboard",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:73",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_aboard"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::berth",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:103",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_berth"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::berths",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:37",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_berths"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::bow",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:97",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_bow"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::builtAt",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:78",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_built_at"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::firstAnchor",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:108",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_first_anchor"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::flag",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:88",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_flag"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::greeting",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:52",
+      "details": {
+        "expressions": 7,
+        "expressions_translated": 7,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_greeting"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::isBare",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:47",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_is_bare"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::label",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:57",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 8,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_label"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::marks",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:67",
+      "details": {
+        "expressions": 11,
+        "expressions_translated": 11,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_marks"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::motto",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:32",
+      "details": {
+        "expressions": 12,
+        "expressions_translated": 12,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_motto"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::sailedAt",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:83",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_sailed_at"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::share",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:42",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_share"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Models\\Barge::sides",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Models/Barge.php:62",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "barge_sides"
+      }
+    },
+    {
       "kind": "error_pages",
       "id": "error_pages",
       "status": "generated",
@@ -5737,6 +7389,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "a view writes a model as JSON and reads a relation the handler doesn't load",
+      "count": 1,
+      "first": "app/Http/Controllers/SailController.php:73"
+    },
+    {
+      "class": "not_yet",
       "construct": "condition that isn't a boolean",
       "count": 1,
       "first": "app/Http/Controllers/BookIntakeController.php:31"
@@ -5752,6 +7410,24 @@
       "construct": "local scope that starts with an `or`",
       "count": 1,
       "first": "app/Http/Controllers/ParcelCountController.php:64"
+    },
+    {
+      "class": "not_yet",
+      "construct": "model method call in a view that gives a date the view uses as a value",
+      "count": 1,
+      "first": "app/Http/Controllers/SailController.php:53"
+    },
+    {
+      "class": "not_yet",
+      "construct": "model method call in a view that gives a model or another object",
+      "count": 1,
+      "first": "app/Http/Controllers/SailController.php:68"
+    },
+    {
+      "class": "not_yet",
+      "construct": "model method call in a view to a method that may write",
+      "count": 1,
+      "first": "app/Http/Controllers/SailController.php:63"
     },
     {
       "class": "not_yet",

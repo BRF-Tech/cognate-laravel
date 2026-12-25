@@ -812,7 +812,7 @@ pub async fn k_found() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn k_fresh() -> laravel::Result<Response> {
     let row = laravel::model::create!(Keg { name: "a".to_owned(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    Ok(Json(crate::php::json_finite(&(row.fresh().await?))?).checked()?.into_response())
+    Ok(crate::php::content(crate::php::json_finite(&(row.fresh().await?))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\YardController@kHidden` (app/Http/Controllers/YardController.php:729).

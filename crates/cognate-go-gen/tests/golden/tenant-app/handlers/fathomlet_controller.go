@@ -399,7 +399,7 @@ func FathomletControllerColumnsCast(r *web.Request, params []string) *web.Respon
 	for _, row := range cognate_go1 {
 		cognate_go2 = append(cognate_go2, php.Object{{Key: "id", Value: row.ID}, {Key: "fcast", Value: row.Fcast}})
 	}
-	return php.JSONResponse(cognate_go2, 200)
+	return php.Content(cognate_go2, 200)
 }
 
 // FathomletControllerPluck is PHP's `App\Http\Controllers\FathomletController@pluck` (app/Http/Controllers/FathomletController.php:50).

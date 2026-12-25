@@ -78,6 +78,17 @@ pub fn none<T>() -> Option<T> {
     None
 }
 
+/// What Laravel answers with a value a route returns or `response($value, $status)` is given
+/// (`Router::toResponse`, `Response::setContent`): an array, a model's too, as JSON, any other
+/// value as its text, null as an empty page.
+pub fn content(value: Value, status: u16) -> laravel::Result<laravel::http::Response> {
+    use laravel::http::IntoResponse;
+    if value.is_array() || value.is_object() {
+        return Ok(Json(value).checked()?.with_status(status));
+    }
+    Ok(laravel::view::Html::raw(json_text(value)).with_status(status))
+}
+
 /// The response Laravel's `Redirector` gives (`redirect($to)`, `->to()`, `->away()`,
 /// `->route()`): Symfony's `RedirectResponse` (symfony/http-foundation `RedirectResponse`):
 /// `Location`, `text/html; charset=utf-8` and the page `setTargetUrl()` writes, the URL escaped
@@ -1904,7 +1915,8 @@ pub fn check_json_gap() -> laravel::Result<()> {
 
 /// A JSON answer (`response()->json()`, an array or a model a route returns): laravel-rust's
 /// `Json` with the text Laravel's `JsonResponse` writes (`json_encode` with no flags): its
-/// floats, `/` and characters outside ASCII ([`PhpJsonText`]).
+/// floats, `/` and characters outside ASCII ([`PhpJsonText`]). A null is `{}`, as Symfony's
+/// constructor puts an empty `ArrayObject` in its place (`JsonResponse::__construct`).
 pub struct Json<T>(pub T);
 
 impl Json<Value> {
@@ -1947,7 +1959,7 @@ impl<T: serde::Serialize> laravel::http::IntoResponse for Json<T> {
                     laravel::http::header::CONTENT_TYPE,
                     laravel::http::HeaderValue::from_static("application/json"),
                 )],
-                body,
+                if body == b"null" { b"{}".to_vec() } else { body },
             )),
             Err(e) => laravel::http::IntoResponse::into_response(laravel::Error::new(
                 laravel::http::StatusCode::INTERNAL_SERVER_ERROR,

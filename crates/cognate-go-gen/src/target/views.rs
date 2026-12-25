@@ -14,19 +14,31 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::golang::quote;
 
 /// A view's template path in the generated app's embedded files (`views/notes/show.tmpl`,
-/// `errors/404.tmpl`), from a MiniJinja name (`notes/show.html`, `errors::404.html`).
+/// `errors/404.tmpl`, `views-ns/shop/cart.tmpl` of the app's namespace `shop`), from a MiniJinja
+/// name (`notes/show.html`, `errors::404.html`, `shop::cart.html`).
 pub(super) fn template_path(name: &str) -> Option<String> {
     let (dir, rest) = match name.split_once("::") {
-        Some(("errors", rest)) => ("errors", rest),
+        Some(("errors", rest)) => ("errors".to_owned(), rest),
+        Some((ns, rest)) if is_namespace(ns) => (format!("views-ns/{ns}"), rest),
         Some(_) => return None,
-        None => ("views", name),
+        None => ("views".to_owned(), name),
     };
     let stem = rest.strip_suffix(".html").unwrap_or(rest);
     Some(format!("{dir}/{stem}.tmpl"))
 }
 
+/// Whether a view namespace can be a directory of the embedded files.
+fn is_namespace(ns: &str) -> bool {
+    !ns.is_empty()
+        && ns != "errors"
+        && ns
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
 /// The view name PHP uses for an IR view path (`resources/views/notes/show.html` ->
-/// `notes.show`), and the embedded template path.
+/// `notes.show`, `resources/views-ns/shop/cart.html` -> `shop::cart`), and the embedded template
+/// path.
 pub(super) fn view_of(path: &str) -> Option<(String, String)> {
     if let Some(rest) = path.strip_prefix("resources/views/") {
         let stem = rest.strip_suffix(".html")?;
@@ -35,6 +47,14 @@ pub(super) fn view_of(path: &str) -> Option<(String, String)> {
     if let Some(rest) = path.strip_prefix("resources/errors/") {
         let stem = rest.strip_suffix(".html")?;
         return Some((format!("errors::{stem}"), format!("errors/{stem}.tmpl")));
+    }
+    if let Some(rest) = path.strip_prefix("resources/views-ns/") {
+        let (ns, rest) = rest.split_once('/')?;
+        let stem = rest.strip_suffix(".html")?;
+        return is_namespace(ns).then(|| {
+            let name = format!("{ns}::{}", stem.replace('/', "."));
+            (name, format!("views-ns/{ns}/{stem}.tmpl"))
+        });
     }
     None
 }
@@ -462,6 +482,10 @@ impl Conv {
                 ("csrf_token", 0) => "(csrf_token)".to_owned(),
                 ("csrf_field", 0) => "(csrf_field)".to_owned(),
                 ("php_locale", 0) => "(locale)".to_owned(),
+                // A model method the view calls (php/views.go `ViewCalls`).
+                ("cognate_call", 1) if matches!(args[0], Ex::Int(_)) => {
+                    format!("(viewCall {})", self.emit(&args[0])?)
+                }
                 ("php_user", 0) => "(user)".to_owned(),
                 ("php_fonts", 0) => "(fonts)".to_owned(),
                 ("php_slot", 1) if args[0] == Ex::Call("caller".to_owned(), Vec::new()) => {
@@ -585,17 +609,25 @@ impl Conv {
                     _ => return Err(format!("the `{name}` test")),
                 }
             }
-            Ex::Cond(c, a, b) => format!(
-                "(cond {} {} {})",
-                self.emit(c)?,
-                self.emit(a)?,
-                match b {
+            Ex::Cond(c, a, b) => {
+                let code = self.emit(c)?;
+                let then = self.emit(a)?;
+                let then = if can_fail(a) {
+                    format!("(and (jtruthy {code}) {then})")
+                } else {
+                    then
+                };
+                let otherwise = match b {
+                    Some(b) if can_fail(b) => {
+                        format!("(and (jnot {code}) {})", self.emit(b)?)
+                    }
                     Some(b) => self.emit(b)?,
                     None => "nil".to_owned(),
-                }
-            ),
-            Ex::And(a, b) => format!("(jand {} {})", self.emit(a)?, self.emit(b)?),
-            Ex::Or(a, b) => format!("(jor {} {})", self.emit(a)?, self.emit(b)?),
+                };
+                format!("(cond {code} {then} {otherwise})")
+            }
+            Ex::And(a, b) => self.both("and", a, b)?,
+            Ex::Or(a, b) => self.both("or", a, b)?,
             Ex::Not(a) => format!("(jnot {})", self.emit(a)?),
             Ex::Cmp(op, a, b) => match op.as_str() {
                 "==" => format!("(jeq {} {})", self.emit(a)?, self.emit(b)?),
@@ -605,6 +637,70 @@ impl Conv {
             Ex::Concat(a, b) => format!("(concat {} {})", self.emit(a)?, self.emit(b)?),
             Ex::Arith(op, _, _) => return Err(format!("the `{op}` operator")),
         })
+    }
+
+    /// `a and b`, `a or b` (`word`). text/template evaluates every argument of a function before it
+    /// calls it, but not those of its own `and` and `or`: where the right side can raise an error
+    /// PHP raises only when it gets there, one of them guards it.
+    fn both(&self, word: &str, a: &Ex, b: &Ex) -> Result<String, String> {
+        let (left, right) = (self.emit(a)?, self.emit(b)?);
+        Ok(if !can_fail(b) {
+            format!("(j{word} {left} {right})")
+        } else if is_bool(a) {
+            format!("({word} {left} {right})")
+        } else if word == "and" {
+            format!("(jand {left} (and (jtruthy {left}) {right}))")
+        } else {
+            format!("(jor {left} (and (jnot {left}) {right}))")
+        })
+    }
+}
+
+/// The functions of a converted view that can end the render with an error.
+const CAN_FAIL: &[&str] = &[
+    "cognate_call",
+    "cognate_given",
+    "php_arith",
+    "php_compare",
+    "php_date",
+    "php_diff_for_humans",
+    "php_enum",
+    "php_limit",
+    "php_route",
+];
+
+/// Whether evaluating `e` can end the render with an error, which PHP raises only where it
+/// evaluates `e`.
+fn can_fail(e: &Ex) -> bool {
+    match e {
+        Ex::Str(_) | Ex::Int(_) | Ex::Float(_) | Ex::Bool(_) | Ex::None | Ex::Name(_) => false,
+        Ex::Attr(x, _) | Ex::Test(x, _, _) | Ex::Not(x) => can_fail(x),
+        Ex::Index(a, b)
+        | Ex::And(a, b)
+        | Ex::Or(a, b)
+        | Ex::Cmp(_, a, b)
+        | Ex::Concat(a, b)
+        | Ex::Arith(_, a, b) => can_fail(a) || can_fail(b),
+        Ex::List(items) => items.iter().any(can_fail),
+        Ex::Dict(items) => items.iter().any(|(k, v)| can_fail(k) || can_fail(v)),
+        Ex::Call(name, args) => CAN_FAIL.contains(&name.as_str()) || args.iter().any(can_fail),
+        Ex::Filter(x, name, args) => {
+            matches!(name.as_str(), "php_json" | "php_json_plain" | "php_js")
+                || can_fail(x)
+                || args.iter().any(can_fail)
+        }
+        Ex::Cond(c, a, b) => can_fail(c) || can_fail(a) || b.as_ref().is_some_and(|b| can_fail(b)),
+    }
+}
+
+/// Whether `e` is always a bool on this target.
+fn is_bool(e: &Ex) -> bool {
+    match e {
+        Ex::Bool(_) | Ex::Not(_) | Ex::Test(..) | Ex::Cmp(..) => true,
+        Ex::Call(name, _) => name == "php_compare" || name == "php_is",
+        Ex::Filter(_, name, _) => name == "php_truthy",
+        Ex::And(a, b) | Ex::Or(a, b) => is_bool(a) && is_bool(b),
+        _ => false,
     }
 }
 
@@ -1066,4 +1162,62 @@ fn a_page_with_every_read_of_a_paginator_converts() {
             panic!("{why}: {}", view.template);
         }
     }
+}
+
+/// The app's own view namespaces are directories of the embedded files, and a view can use one of
+/// another namespace.
+#[test]
+fn a_view_of_an_apps_namespace_converts() {
+    let view = |path: &str, text: &str| (path.to_owned(), text.to_owned());
+    let (files, converted, failed) = convert_all(&[
+        view(
+            "resources/views/home.html",
+            "{% include \"shop::parts/row.html\" %}",
+        ),
+        view(
+            "resources/views-ns/shop/parts/row.html",
+            "<p>{{ (kind)|php }}</p>",
+        ),
+    ]);
+    assert!(failed.is_empty(), "{failed:?}");
+    let names: Vec<&str> = converted.iter().map(String::as_str).collect();
+    assert_eq!(names, ["home", "shop::parts.row"]);
+    let text = |path: &str| &files.iter().find(|(p, _)| p == path).unwrap().1;
+    assert_eq!(
+        text("resources/views/home.tmpl"),
+        "{{/*cognate-go:include views-ns/shop/parts/row.tmpl*/}}{{template \"views-ns/shop/parts/row.tmpl\" $}}"
+    );
+    assert_eq!(
+        text("resources/views-ns/shop/parts/row.tmpl"),
+        "<p>{{out (php (get $ \"kind\"))}}</p>"
+    );
+}
+
+/// A model method a view calls, which runs only where PHP evaluates it.
+#[test]
+fn a_model_method_runs_where_the_view_reaches_it() {
+    let text = |source: &str| match convert(source) {
+        Ok(c) => c.text,
+        Err(why) => panic!("{why}: {source}"),
+    };
+    assert_eq!(
+        text("{{ (cognate_call(3))|php }}"),
+        "{{out (php (viewCall 3))}}"
+    );
+    assert_eq!(
+        text("{{ ((cognate_call(0) if (open)|php_truthy else \"-\"))|php }}"),
+        "{{out (php (cond (phpTruthy (get $ \"open\")) (and (jtruthy (phpTruthy (get $ \"open\"))) (viewCall 0)) \"-\"))}}"
+    );
+    assert_eq!(
+        text("{{ (\"-\" if open else cognate_call(0)) }}"),
+        "{{out (cond (get $ \"open\") \"-\" (and (jnot (get $ \"open\")) (viewCall 0)))}}"
+    );
+    assert_eq!(
+        text("{% if ((open)|php_truthy and (cognate_call(1))|php_truthy) %}a{% endif %}"),
+        "{{if (jtruthy (and (phpTruthy (get $ \"open\")) (phpTruthy (viewCall 1))))}}a{{end}}"
+    );
+    assert_eq!(
+        text("{% if (open or cognate_call(1)) %}a{% endif %}"),
+        "{{if (jtruthy (jor (get $ \"open\") (and (jnot (get $ \"open\")) (viewCall 1))))}}a{{end}}"
+    );
 }

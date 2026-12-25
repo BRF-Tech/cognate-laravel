@@ -1199,6 +1199,8 @@ pub enum QEnd {
     /// `update([...])` on a query: `(field, value)` written to every row it matches, `updated_at`
     /// included, how many (v0.11).
     Update(Vec<(String, E)>),
+    /// Complete literal rows. Both drivers return the affected row count.
+    MySqlUpsert(Box<crate::mysql::Upsert>),
     /// `pluck('col')` a loop goes over: the column's values in its own type (v0.11).
     PluckList(String),
     /// The page's rows (`PageState`): `offset(..)->limit(..)->get()`. With `true`, a
@@ -2538,7 +2540,9 @@ impl T<'_, '_> {
 
     /// An expression this module translates, or `None` to leave it to the handler rules.
     pub(super) fn app_expr(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
-        self.app()?;
+        if let Some(q) = crate::mysql::upsert(e, self.app()?) {
+            return Some(Some((E::App(Box::new(AppE::Query(Box::new(q)))), Ty::Int)));
+        }
         if let Some(out) = self.record_expr(line, e) {
             return Some(out);
         }
@@ -5691,6 +5695,16 @@ impl T<'_, '_> {
             );
             return None;
         };
+        if app.driver == Some(ir::Driver::MySql)
+            && let Some(reason) = crate::mysql::nested_query(&m)
+        {
+            self.app_gap(
+                m.line,
+                "unverified MySQL application method",
+                format!("`{key}`: {reason}"),
+            );
+            return None;
+        }
         let rust = {
             let mut names_ = app.names.borrow_mut();
             let mut base = format!(
@@ -5852,7 +5866,12 @@ impl T<'_, '_> {
                     Some(r) => (true, r),
                     None => (false, r),
                 };
-                match self.hint_ty(r, nullable) {
+                // A date a method gives is a value of its own, as `Ty::Time` is.
+                let date = super::carbon::is_carbon(r).then(|| match nullable {
+                    true => Ty::Opt(Box::new(Ty::Time)),
+                    false => Ty::Time,
+                });
+                match date.or_else(|| self.hint_ty(r, nullable)) {
                     Some(t) => t,
                     None => {
                         gaps.push(gap("return type not translated", format!("`{r}`")));
@@ -7046,6 +7065,7 @@ impl T<'_, '_> {
         let driver = match u.driver {
             ir::Driver::Sqlite => "sqlite",
             ir::Driver::Postgres => "pgsql",
+            ir::Driver::MySql => "mysql",
         };
         Some(E::App(Box::new(AppE::Php {
             op: if opt {
@@ -9607,7 +9627,17 @@ impl T<'_, '_> {
                     args: vec![x, E::Int(bits), E::Str(op.to_owned())],
                 })));
             }
+            // PDO binds integers and booleans numerically. Comparing a MySQL text
+            // column to a number can match entirely different rows than its string
+            // spelling. Check the original value before any text conversion.
             let (x, from_opt) = match xt {
+                Ty::Json if want == Ty::Str && t.app()?.driver == Some(ir::Driver::MySql) => (
+                    E::App(Box::new(AppE::Php {
+                        op: "sent_opt_text",
+                        args: vec![x, E::Bool(true)],
+                    })),
+                    true,
+                ),
                 a if *a == want => (x, false),
                 Ty::Opt(inner) if **inner == want => (x, true),
                 // Text on SQLite's one-byte integer column: the integer it spells.
@@ -9678,6 +9708,12 @@ impl T<'_, '_> {
         };
         let filter_value = |t: &mut Self, f: &ir::Field, v: &Expr, op: &str| -> Option<E> {
             let (x, xt) = t.expr(line, v)?;
+            if f.ty == FieldType::Text
+                && t.app()?.driver == Some(ir::Driver::MySql)
+                && let Some(raw) = x.input_raw(true)
+            {
+                return to_column(t, f, raw, &Ty::Json, op);
+            }
             to_column(t, f, x.for_column(), &xt, op)
         };
         let guard = |q: &mut AppQuery, f: &ir::Field, v: E| -> E {

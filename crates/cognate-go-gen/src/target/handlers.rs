@@ -824,6 +824,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         match self.cx.app.driver {
             cognate_gen::ir::Driver::Sqlite => "sqlite",
             cognate_gen::ir::Driver::Postgres => "pgsql",
+            cognate_gen::ir::Driver::MySql => "mysql",
         }
     }
 
@@ -3281,6 +3282,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 key,
                 column: None,
                 bits: None,
+                mysql_text: false,
                 soft: false,
             } => {
                 self.model(model)?;
@@ -3302,6 +3304,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 key,
                 column,
                 bits,
+                mysql_text,
                 soft,
             } => {
                 self.model(model)?;
@@ -3316,7 +3319,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 self.uses("app/models");
                 self.uses("go.laravel.com/model");
-                if let Some(bits) = bits {
+                if let Some(bits) = bits
+                    && !mysql_text
+                {
                     // The database reads the route's text (8: SQLite's one-byte integer).
                     let id = self.fallible(if *bits == 8 {
                         format!("php.TextIntKey({k})")
@@ -6510,6 +6515,24 @@ impl<'a, 'c> Gen<'a, 'c> {
             central.connection = None;
             return self.central(&E::App(Box::new(AppE::Query(Box::new(central)))));
         }
+        if let QEnd::MySqlUpsert(write) = &q.end {
+            self.uses("go.laravel.com/db");
+            let mut values = Vec::new();
+            for (id, text) in &write.rows {
+                let mut row = format!("\"id\": int64({id})");
+                for (key, value) in text {
+                    let _ = write!(row, ", {}: {}", quote(key), quote(value));
+                }
+                values.push(format!("{{{row}}}"));
+            }
+            let rows = self.fallible(format!(
+                "db.Table({}).Upsert(r, []db.Values{{{}}}, []string{{\"id\"}}, []string{{{}}})",
+                quote(&write.table),
+                values.join(", "),
+                quote(&write.update)
+            ));
+            return Ok((rows, Ty::Int));
+        }
         if !q.guards.is_empty() {
             return self.guarded_query(q);
         }
@@ -6716,9 +6739,25 @@ impl<'a, 'c> Gen<'a, 'c> {
             QEnd::Exists => (self.fallible(format!("{b}.Exists(r)")), Ty::Bool),
             QEnd::Pluck(col) => {
                 let _ = self.tiny_slot(m, col);
+                let Some(f) = m.fields.iter().find(|f| &f.name == col) else {
+                    return unsupported("pluck() of a column the model doesn't have", col.clone());
+                };
+                if f.ty == FieldType::Json && !plain_json(f) {
+                    return unsupported(JSON_CAST_READ, json_cast_evidence(m, f));
+                }
+                let read = plucked(self.cx.app, f)?;
                 let col = quote(&model_column(m, col));
                 self.uses("app/php");
-                (self.fallible(format!("php.Pluck(r, {b}, {col})")), Ty::Json)
+                let call = match read {
+                    Some((read, time)) => {
+                        if time {
+                            self.uses("time");
+                        }
+                        format!("php.PluckAs(r, {b}, {col}, {read})")
+                    }
+                    None => format!("php.Pluck(r, {b}, {col})"),
+                };
+                (self.fallible(call), Ty::Json)
             }
             // A `hashed` column holds the hash's text, which is what PHP plucks.
             QEnd::PluckCast(col, op) => {
@@ -6738,13 +6777,16 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.temp();
                 let mut parts = Vec::new();
                 for (f, column) in fields {
-                    if !m.fields.iter().any(|x| &x.name == f) {
+                    let Some(x) = m.fields.iter().find(|x| &x.name == f) else {
                         return unsupported("get() of a column the model doesn't have", f.clone());
+                    };
+                    if x.ty == FieldType::Json && !plain_json(x) {
+                        return unsupported(JSON_CAST_SHOWN, json_cast_evidence(m, x));
                     }
                     let field = model_field(m, f);
                     let value = match self.tiny_slot(m, f) {
                         Some(slot) => format!("row.{slot}.JSON(row.{field})"),
-                        None => format!("row.{field}"),
+                        None => super::models::shown(self.cx.app, x, format!("row.{field}")),
                     };
                     parts.push(format!("{{Key: {}, Value: {value}}}", quote(column)));
                 }
@@ -7009,13 +7051,16 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.temp();
                 let mut parts = Vec::new();
                 for (f, column) in fields {
-                    if !m.fields.iter().any(|x| &x.name == f) {
+                    let Some(x) = m.fields.iter().find(|x| &x.name == f) else {
                         return unsupported("get() of a column the model doesn't have", f.clone());
+                    };
+                    if x.ty == FieldType::Json && !plain_json(x) {
+                        return unsupported(JSON_CAST_SHOWN, json_cast_evidence(m, x));
                     }
                     let field = model_field(m, f);
                     let value = match self.tiny_slot(m, f) {
                         Some(slot) => format!("row.{slot}.JSON(row.{field})"),
-                        None => format!("row.{field}"),
+                        None => super::models::shown(self.cx.app, x, format!("row.{field}")),
                     };
                     parts.push(format!("{{Key: {}, Value: {value}}}", quote(column)));
                 }
@@ -7083,14 +7128,55 @@ impl<'a, 'c> Gen<'a, 'c> {
         })
     }
 
+    /// The model methods a view calls, added to `list` (`php.ViewCalls`): each a closure the
+    /// render runs when it reaches the call, as PHP does.
+    fn view_calls(&mut self, list: &str, calls: &[cognate_gen::body::views::ViewCallE]) -> R<()> {
+        for call in calls {
+            let mut sub = self.sub(Mode::Function {
+                zero: Some("nil".to_owned()),
+            });
+            let value = sub.json_value(&call.value)?;
+            sub.line(&format!("return {value}, nil"));
+            if sub.tenant {
+                // The rest of the view would render in the tenant, as PHP's does.
+                return unsupported(
+                    "a call that may start a tenant inside a view",
+                    call.files.first().cloned().unwrap_or_default(),
+                );
+            }
+            self.tmp = sub.tmp;
+            self.imports.extend(std::mem::take(&mut sub.imports));
+            self.adapters.append(&mut sub.adapters);
+            if self.tiny.is_none() {
+                self.tiny = sub.tiny.take();
+            }
+            self.reads_input |= sub.reads_input;
+            self.uses("app/php");
+            self.line(&format!("{list}.Add({}, func() (any, error) {{", call.n));
+            self.out.push_str(&sub.out);
+            let files: Vec<String> = call.files.iter().map(|f| quote(f)).collect();
+            self.line(&format!("}}, {})", files.join(", ")));
+        }
+        Ok(())
+    }
+
     /// The response a body returns: PHP's response objects, and Laravel's conversion of
     /// anything else (text as HTML, arrays and models as JSON).
     fn response(&mut self, e: &E) -> R<String> {
-        self.uses("app/php");
+        // A response another method gives is passed on as it is, with nothing of php/: Go builds no
+        // file with an import it doesn't use. `response_of` imports it for the rest.
+        if !matches!(e, E::App(_) | E::Var(..)) {
+            self.uses("app/php");
+        }
         Ok(match e {
-            E::JsonResponse { value, status } => {
+            E::JsonResponse {
+                value,
+                status,
+                content,
+            } => {
                 let v = self.json_value(value)?;
-                format!("php.JSONResponse({v}, {status})")
+                let f = if *content { "Content" } else { "JSONResponse" };
+                format!("php.{f}({v}, {status})")
             }
             E::Text { value, status } => {
                 let v = self.text(value)?;
@@ -7127,9 +7213,6 @@ impl<'a, 'c> Gen<'a, 'c> {
             E::View {
                 name, data, calls, ..
             } => {
-                if !calls.is_empty() {
-                    return unsupported("a view that calls model methods", name.clone());
-                }
                 if !self.cx.views.contains(name) {
                     return unsupported("a view the target didn't convert", name.clone());
                 }
@@ -7138,8 +7221,18 @@ impl<'a, 'c> Gen<'a, 'c> {
                     let code = self.json_value(v)?;
                     parts.push(format!("{{Key: {}, Value: {code}}}", quote(k)));
                 }
+                if calls.is_empty() {
+                    return Ok(format!(
+                        "php.View(r, {}, php.Object{{{}}})",
+                        quote(name),
+                        parts.join(", ")
+                    ));
+                }
+                let list = self.temp();
+                self.line(&format!("var {list} php.ViewCalls"));
+                self.view_calls(&list, calls)?;
                 format!(
-                    "php.View(r, {}, php.Object{{{}}})",
+                    "php.ViewWithCalls(r, {}, php.Object{{{}}}, {list})",
                     quote(name),
                     parts.join(", ")
                 )
@@ -7158,9 +7251,6 @@ impl<'a, 'c> Gen<'a, 'c> {
                 calls,
                 ..
             } => {
-                if !calls.is_empty() {
-                    return unsupported("a view that calls model methods", describe_e(e));
-                }
                 let (code, ty) = self.expr(name)?;
                 if ty != Ty::Str {
                     return unsupported("a view name that isn't text", format!("{ty:?}"));
@@ -7181,8 +7271,31 @@ impl<'a, 'c> Gen<'a, 'c> {
                 }
                 let names =
                     |list: &[&String]| list.iter().map(|n| quote(n)).collect::<Vec<_>>().join(", ");
+                // Each view that calls model methods has its own list of them (a list without any
+                // is a view with `@vite`, which this target renders as any other).
+                let calls: Vec<_> = calls
+                    .iter()
+                    .filter(|(view, list)| !list.is_empty() && known.contains(&view))
+                    .collect();
+                let list = (!calls.is_empty()).then(|| self.temp());
+                if let Some(list) = &list {
+                    self.line(&format!("var {list} php.ViewCalls"));
+                }
                 self.line(&format!("switch {v} {{"));
-                self.line(&format!("case {}:", names(&known[..])));
+                let plain: Vec<&String> = known
+                    .iter()
+                    .copied()
+                    .filter(|n| !calls.iter().any(|(view, _)| view == *n))
+                    .collect();
+                if !plain.is_empty() {
+                    self.line(&format!("case {}:", names(&plain[..])));
+                }
+                for (view, of) in calls {
+                    self.line(&format!("case {}:", quote(view)));
+                    self.depth += 1;
+                    self.view_calls(list.as_deref().unwrap_or_default(), of)?;
+                    self.depth -= 1;
+                }
                 let mut not_here: Vec<&String> = unknown;
                 not_here.extend(untranslated.iter());
                 if !not_here.is_empty() {
@@ -7204,25 +7317,40 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.fail_line(&format!("php.ViewNotFound({v}{ns})"));
                 self.depth -= 1;
                 self.line("}");
-                format!("php.View(r, {v}, php.Object{{{}}})", parts.join(", "))
+                let data = parts.join(", ");
+                match list {
+                    Some(list) => {
+                        format!("php.ViewWithCalls(r, {v}, php.Object{{{data}}}, {list})")
+                    }
+                    None => format!("php.View(r, {v}, php.Object{{{data}}})"),
+                }
             }
             other => {
                 let (code, ty) = self.expr(other)?;
-                self.tiny_json(&ty);
-                match ty {
-                    Ty::Response => code,
-                    Ty::Str => format!("php.HTMLResponse({}, 200)", bare(code)),
-                    Ty::Int | Ty::Float | Ty::Bool => {
-                        format!("php.HTMLResponse(php.Str({}), 200)", bare(code))
-                    }
-                    Ty::Null => "php.HTMLResponse(\"\", 200)".to_owned(),
-                    Ty::Json | Ty::Model(_) | Ty::Models(_) => {
-                        format!("php.JSONResponse({}, 200)", bare(code))
-                    }
-                    other => {
-                        return unsupported("returning a value of this type", format!("{other:?}"));
-                    }
-                }
+                return self.response_of(code, ty);
+            }
+        })
+    }
+
+    /// Laravel's response of a value a body returns.
+    fn response_of(&mut self, code: String, ty: Ty) -> R<String> {
+        self.tiny_json(&ty);
+        if ty == Ty::Response {
+            return Ok(code);
+        }
+        self.uses("app/php");
+        Ok(match ty {
+            Ty::Str => format!("php.HTMLResponse({}, 200)", bare(code)),
+            Ty::Int | Ty::Float | Ty::Bool => {
+                format!("php.HTMLResponse(php.Str({}), 200)", bare(code))
+            }
+            Ty::Null => "php.HTMLResponse(\"\", 200)".to_owned(),
+            Ty::Json => format!("php.Content({}, 200)", bare(code)),
+            Ty::Model(_) | Ty::Models(_) => {
+                format!("php.JSONResponse({}, 200)", bare(code))
+            }
+            other => {
+                return unsupported("returning a value of this type", format!("{other:?}"));
             }
         })
     }
@@ -7399,6 +7527,36 @@ const JSON_CAST_READ: &str = "a read of a JSON column whose cast isn't `array` o
 const JSON_CAST_WRITE: &str = "a write to a JSON column whose cast isn't `array` or `json`";
 const JSON_CAST_SHOWN: &str =
     "a model whose toArray() shows a JSON column whose cast isn't `array` or `json`";
+
+/// How pluck() reads a column whose cast makes another value of what the column holds
+/// (`Builder::pluck()` puts each value through the model's attribute): php.PluckAs's last argument,
+/// and whether it names a time. `None`: the values are the column's own.
+fn plucked(app: &App, f: &cognate_gen::ir::Field) -> R<Option<(String, bool)>> {
+    let (go, time) = super::models::field_type(&f.ty, f.nullable);
+    Ok(match &f.ty {
+        FieldType::Json if f.nullable => Some(("php.JSONColumnPtr".to_owned(), false)),
+        FieldType::Json => Some(("php.JSONColumn".to_owned(), false)),
+        FieldType::Timestamp | FieldType::DateTime | FieldType::Date => {
+            Some((format!("php.AsIs[{go}]"), time))
+        }
+        FieldType::Enum(name) => {
+            let Some(listed) = app.enums.iter().find(|e| &e.name == name) else {
+                return unsupported("an enum the IR doesn't list", name.clone());
+            };
+            let cases: Vec<String> = listed.variants.iter().map(|(_, v)| quote(v)).collect();
+            let read = if f.nullable { "CasesOrNull" } else { "Cases" };
+            Some((
+                format!(
+                    "php.{read}({}, {})",
+                    quote(&listed.php_class),
+                    cases.join(", ")
+                ),
+                false,
+            ))
+        }
+        _ => None,
+    })
+}
 
 /// `Class::column: cast` for a JSON column's gap.
 fn json_cast_evidence(m: &Model, f: &cognate_gen::ir::Field) -> String {

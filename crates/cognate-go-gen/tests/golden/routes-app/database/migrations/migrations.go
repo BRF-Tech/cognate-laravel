@@ -30,6 +30,7 @@ func baseSchema(ctx context.Context) error {
 		"create table \"crews\" (\"id\" integer primary key autoincrement not null, \"barge_id\" integer not null, \"name\" varchar not null, \"deleted_at\" datetime)",
 		"create table \"depots\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"hampers\" (\"id\" integer primary key autoincrement not null, \"barge_id\" integer not null, \"tons\" integer not null, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"lockets\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"state\" varchar not null, \"was\" varchar, \"notes\" text not null, \"extra\" text, \"opened_at\" datetime not null, \"closed_at\" datetime, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"parcels\" (\"id\" integer primary key autoincrement not null, \"depot_id\" integer, \"state\" varchar not null, \"grams\" integer not null, \"created_at\" datetime, \"updated_at\" datetime, \"deleted_at\" datetime)",
 		"create table \"ports\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null)",
 		"create table \"rooms\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",

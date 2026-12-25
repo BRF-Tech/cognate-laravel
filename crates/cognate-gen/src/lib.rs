@@ -46,6 +46,7 @@ pub mod middleware_calls;
 pub mod model_events;
 pub mod model_writes;
 pub mod models;
+pub mod mysql;
 pub mod names;
 /// Not an API: public only for the two commands, which run all of `generate` on it.
 #[doc(hidden)]
@@ -113,6 +114,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum SchemaSource {
     /// A `cognate.db-schema/1` file.
     File(PathBuf),
+    /// A MySQL 8.4 database, through the mysql client.
+    MySql(String),
     /// A SQLite database file (opened read-only).
     Sqlite(PathBuf),
     /// A PostgreSQL database, through `psql` and the `DB_*` variables; schemas in order.
@@ -176,6 +179,7 @@ pub fn load(options: &Options) -> Result<(facts::Facts, schema::DbSchema)> {
     )?;
     let db = match &options.schema {
         SchemaSource::File(p) => schema::from_file(p)?,
+        SchemaSource::MySql(database) => mysql::read(database)?,
         SchemaSource::Sqlite(p) => schema::from_sqlite(p)?,
         SchemaSource::Postgres { database, schemas } => {
             schema::from_pgsql(&schema::PgConn::from_env(), database, schemas)?
@@ -297,6 +301,14 @@ fn analyze_with_models(
     rules: ModelRules,
 ) -> Result<Analysis> {
     let driver = db.database()?;
+    let mysql = if driver == ir::Driver::MySql {
+        Some(ir::MySqlMigration {
+            statements: mysql::ddl(&db)?,
+            settings: config::mysql_settings(&facts)?,
+        })
+    } else {
+        None
+    };
     let mut units: Vec<Unit> = Vec::new();
     let mut warnings = facts.warnings.clone();
     warnings.extend(route_conditions::notes(&facts));
@@ -350,7 +362,7 @@ fn analyze_with_models(
     };
     // Jobs, commands and policies are translated with the handlers' app-level rules (the app's
     // own methods, the translated services), after the handlers.
-    let structs = &m.structs;
+    // MySQL handlers use the checked model and query subset.
     let tokens = body::login::tokens(&facts, &m.models, &db);
     let analyze_routes = |php_session: bool| {
         routes::analyze_with_tables(
@@ -368,7 +380,7 @@ fn analyze_with_models(
             php_session,
             &tokens,
             &|app, fields, relations| {
-                classes::analyze(&facts, structs, fields, relations, Some(app))
+                classes::analyze(&facts, app.structs, fields, relations, Some(app))
             },
         )
     };
@@ -584,7 +596,10 @@ fn analyze_with_models(
 
     // The base migration: every table of the default schema except Laravel's own `migrations`.
     let default_schema = db.schemas.first().cloned();
-    let mut migration = ir::Migration::default();
+    let mut migration = ir::Migration {
+        mysql,
+        ..Default::default()
+    };
     for t in &db.tables {
         if t.name == "migrations" {
             migration.skipped.push((

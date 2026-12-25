@@ -523,6 +523,7 @@ impl T<'_, '_> {
                     args: vec![state, data, rows],
                 }))),
                 status,
+                content: false,
             });
         }
         let bare = !wrapped || keys.iter().any(|k| k == "data");
@@ -543,6 +544,7 @@ impl T<'_, '_> {
         Some(E::JsonResponse {
             value: Box::new(value),
             status,
+            content: false,
         })
     }
 

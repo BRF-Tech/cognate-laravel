@@ -24,7 +24,7 @@ which routes can be judged that way.
 | `<APP_DIR>` | The PHP app. Only read: route files, controllers, models, jobs, commands, policies, Blade views, `config/*.php`, `composer.json`. `.env*` files are never opened. |
 | `--php-facts <FILE>` | `cognate.php-facts/1` from `php/bin/cognate-facts` ([php-facts.md](php-facts.md)): `route:list` with each route's `where()` constraints and router order, `model:show` for every model. Required. |
 | `--audit <FILE>` | `cognate.audit/1` from `cargo cognate audit` ([audit.md](audit.md)). Optional: it tells package code (Filament, Livewire, ...) from app code by layer, and package config files from app config files by package name. |
-| `--database <URL>` | The live schema. `sqlite:<path>` opens the file read-only. `pgsql:<database>` runs one catalog query through `psql`, with `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` from the environment (the password goes through `PGPASSWORD`, never the command line). Any other URL stops the command: MySQL and MariaDB aren't supported yet, and are planned. |
+| `--database <URL>` | The live schema. `sqlite:<path>` opens the file read-only. `pgsql:<database>` runs one catalog query through `psql`, with `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` from the environment (the password goes through `PGPASSWORD`, never the command line). `mysql:<database>` reads the [MySQL 8.4 base schema](#mysql-84-base-migrations). Other drivers, including MariaDB, stop generation. |
 | `--pg-schema <NAME>` | A PostgreSQL schema to read, repeatable, in order. Default `public`. The first one is the default schema; give a tenant schema after it to type the tenant models. |
 | `--schema <FILE>` | A `cognate.db-schema/1` file instead of a database (every run writes one, see below). |
 | `--out <DIR>` | The crate's directory. Default `./cognate-generated`. A directory inside the app is refused; so is a non-empty directory that doesn't hold `cognate/report.json` from an earlier run. If a previous `cognate/bridge-adapters.json` or `cognate/php/cognate-bridge.php` would be left behind, generation stops before writing anything. Choose an empty `--out` or review and remove those files first. |
@@ -38,6 +38,45 @@ Exit codes: `0` written, `1` failed, `2` bad arguments.
 The types come from the live database, not from the PHP migrations, so the generated models
 match the tables the PHP app actually runs on. Point `--database` at a database the PHP app has
 migrated: production, staging, or a test database built by the app's own migrations.
+
+### MySQL 8.4 base migrations
+
+Use `--database mysql:app_db` with the MySQL 8.4 client in PATH. Pass the database name alone.
+The catalog reader uses `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` from the environment,
+or `DB_SOCKET` for a local socket. Give it access to all tables and constraints in the source
+database. It reads information_schema and writes no source rows. Saved MySQL schemas include
+`mysql_collation` for each table. Column defaults are the catalog values without SQL quotes.
+
+Both targets create InnoDB tables, their primary and secondary keys, then their foreign keys.
+The migration preserves integer signedness, AUTO_INCREMENT, nullability, text lengths,
+supported utf8mb4 collations, timestamp precision and referential actions. It omits Laravel's
+migration history. Use a fresh database. MySQL can commit DDL even when a later statement fails.
+Views, generated columns, mixed column collations, expression or prefix indexes, and unsupported
+types such as FLOAT and ENUM stop generation with a diagnostic.
+
+Model queries require an auto-incrementing unsigned BIGINT `id`, a complete supported row
+layout and `utf8mb4_unicode_ci`. Text key lookups, ordering and `LIKE` run on the server
+so its case, accent and trailing-space rules apply. Supported actions include form writes,
+single-key updates that return the number of changed rows, shared and exclusive locking
+reads, and literal batches for `upsert`. A batch needs complete rows, explicit positive
+IDs, one text column to update and no automatic timestamps. MySQL checks every unique
+index for conflicts, even when the second argument names only `id`. An unsupported query
+in a controller action can produce a named 501 before the write.
+
+For the generated application set `DB_CONNECTION=mysql`, `DB_DATABASE`, `DB_USERNAME`,
+`DB_PASSWORD`, `DB_HOST` and `DB_PORT`, or use a MySQL `DATABASE_URL` without query options.
+Generated applications use TCP. Socket overrides, custom driver options and split connections
+are unsupported. The PHP connection's `timezone` may be a literal or an `env()` setting.
+Without that setting every new connection uses the server default. The application clock
+retains its own time zone. Laravel Rust 0.5.0 sets UTC in `db/driver/mysql.rs:78`.
+The generated connection restores the PHP setting through `ConnectionConfig::initialize`
+on each new connection (`db/pools.rs:345–350`).
+
+The isolated [.github/scripts/test-mysql.sh](../.github/scripts/test-mysql.sh) test needs
+a MySQL 8.4 installation at `MYSQL_BASEDIR` and a short, writable `MYSQL_TEST_ROOT` path.
+It starts its own server, builds both generated applications, runs migrations twice and
+compares catalog records. It also checks simultaneous and replacement connections,
+HTTP responses, affected-row counts and stored values.
 
 ## Output
 
@@ -1465,6 +1504,15 @@ writes `0.3`. Passing the same value to `response()->json()` writes `0.300000000
 The first uses PHP's 14 significant digits. A JSON response uses `serialize_precision=-1`.
 A JSON response's text is `json_encode`'s without flags on both targets: `/` as `\/`, a character
 outside ASCII as `\uXXXX`. `response()->json()` with encoding options answers 501.
+
+### A null as a response's body
+
+`response()->json($value)` whose value is null answers `{}`: Symfony's `JsonResponse` puts an empty
+object in its place. Null inside an array stays `null`. A null a route returns, and the null
+`response(null, $status)` is given, is an empty `text/html` page. Where only the run tells what a
+returned value or `response($value)`'s is (a model `first()` may not find, a column with an `array`
+cast), both targets decide then, as Laravel does: an array or a model is JSON, any other value is
+its text.
 Laravel binds a floating-point SQL parameter using the same text as the scalar response.
 For a typed double the Rust target parses that text before binding it.
 
@@ -3241,7 +3289,7 @@ translated and refused forms, with PHP's answers on Laravel 12 and 13.
   default, a local variable assigned once, `parent::boot()` followed, `if (is_dir($path))`
   decided by the app's files). Laravel searches the app's `resources/views/vendor/<ns>` first;
   the generated crate writes the namespace's converted views to `resources/views-ns/<ns>` and
-  registers it (`views.namespace(..)`). Before v0.11 every `ns::view` was a package's view.
+  registers it (`views.namespace(..)`); the Go target embeds the same directory. Before v0.11 every `ns::view` was a package's view.
 
 ### More handler rules (v0.12)
 
@@ -3689,10 +3737,16 @@ rules, with the views it includes and extends:
   the receiver is a variable of the view's data that the handler passes as it is (`'note' =>
   $note`, a model variable), not a `@foreach` variable or one a view sets (`@php`, `@include`
   data, a loop variable of a view that includes this one); the arguments are literals; the
-  method is translated in full (no guard prefix, no run-time gap); and it writes nothing (its
-  body and every app method it calls on `$this`, `php_writes`). Otherwise a gap names the
-  condition. The same call twice in a view is computed once (it writes nothing). An error view
-  (`errors::404`, ...) or a view one uses has no handler to compute it: a gap.
+  method is translated in full (no guard prefix, no run-time gap); it writes nothing (its
+  body and every app method it calls on `$this`, `php_writes`) and draws no random value; and it
+  gives null, text, a number, a bool or an array, or a date the view only calls a date method on
+  (`->format('Y')`), not a model. A view that also writes the model as JSON may not call a method
+  that reads a relation the handler didn't load: PHP's JSON would have it. Otherwise a gap names the
+  condition. A date is a method's whose return type is `Illuminate\Support\Carbon` or
+  `Carbon\Carbon`, nullable or not. On the Go target the handler passes each call as a closure
+  (`php.ViewCalls`), which the render runs when it reaches the call. The same call twice in a view is
+  computed once (it writes nothing). An error view (`errors::404`, ...) or a view one uses has no
+  handler to compute it: a gap.
 - `<`, `<=`, `>` and `>=` → `php_compare("<", a, b)`: PHP 8's comparison of null, bools, numbers
   and text (`'10' > '9'` is a comparison of numbers, `null < 1` one of truthiness), where
   MiniJinja's own operators order values by their type first.
