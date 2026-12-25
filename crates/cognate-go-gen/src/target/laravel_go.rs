@@ -806,7 +806,11 @@ impl Target for LaravelGo {
                 "php/queueing.go",
                 include_str!("../../templates/laravel-go/php/queueing.go").to_owned(),
             );
-            add("php/queues_app.go", queues_app(app, q));
+            add("php/queues_app.go", queues_app(q));
+            add(
+                "php/queue_redis.go",
+                include_str!("../../templates/laravel-go/php/queue_redis.go").to_owned(),
+            );
         }
         // The column of a job a body may run in its request, that can stop it.
         let tiny_job = |body: &[S]| {
@@ -1544,15 +1548,10 @@ impl LaravelGo {
     }
 }
 
-pub(crate) fn queue_tenants(app: &App) -> bool {
-    tenancy(app) || app.app_fns.iter().any(|f| f.tenant)
-}
-
 /// `php/queues_app.go`: the app's queue connections, as `config/queue.php` gives them to a
 /// dispatch.
-fn queues_app(app: &App, q: &cognate_gen::ir::QueueConfig) -> String {
+fn queues_app(q: &cognate_gen::ir::QueueConfig) -> String {
     use cognate_gen::ir::{ConfigBool, ConfigText};
-    let tenants = queue_tenants(app);
     let default = match &q.default {
         ConfigText::Literal(v) => quote(v),
         ConfigText::Env(var, d) => format!(
@@ -1562,7 +1561,7 @@ fn queues_app(app: &App, q: &cognate_gen::ir::QueueConfig) -> String {
         ),
     };
     let mut s = format!(
-        "{HEADER}\npackage php\n\n// QueueTenants: the app has tenants, whose jobs a worker would have to run in their tenant.\nconst QueueTenants = {tenants}\n\n// queueTargetOf is the connection PHP sends a job to, as `{}` defines it: the one the job\n// names, else queue.default.\nfunc queueTargetOf(connection *string) (queueTarget, error) {{\n\tvar name string\n\tif connection != nil {{\n\t\tname = *connection\n\t}} else {{\n\t\tname = {default}\n\t}}\n\tswitch name {{\n\tcase \"null\":\n\t\treturn queueTarget{{name, \"null\", false}}, nil\n",
+        "{HEADER}\npackage php\n\n// queueTargetOf is the connection PHP sends a job to, as `{}` defines it: the one the job\n// names, else queue.default.\nfunc queueTargetOf(connection *string) (queueTarget, error) {{\n\tvar name string\n\tif connection != nil {{\n\t\tname = *connection\n\t}} else {{\n\t\tname = {default}\n\t}}\n\tswitch name {{\n\tcase \"null\":\n\t\treturn queueTarget{{name, \"null\", false}}, nil\n",
         q.source
     );
     let mut seen: BTreeSet<&str> = ["null"].into();
@@ -1582,6 +1581,102 @@ fn queues_app(app: &App, q: &cognate_gen::ir::QueueConfig) -> String {
         );
     }
     s.push_str("\t}\n\n\treturn queueTarget{}, queueNotConfigured(name)\n}\n");
+    // PHP reads DB_QUEUE_CONNECTION only where config/queue.php does.
+    let (database, named) = match &q.database {
+        None => ("\"\", false".to_owned(), true),
+        Some(ConfigText::Literal(v)) => (format!("{}, true", quote(v)), false),
+        Some(ConfigText::Env(var, d)) => (
+            format!(
+                "queueSetting({}, {}), true",
+                quote(var),
+                quote(d.as_deref().unwrap_or_default())
+            ),
+            var == "DB_QUEUE_CONNECTION",
+        ),
+    };
+    let body = if q.central {
+        format!(
+            "name, known := {database}\n\tif name == \"\" {{\n\t\t// Laravel before 13.30 makes the queue before a tenant's connection is the default one.\n\t\tname = queueTables.database\n\t}}\n\n\treturn name, known"
+        )
+    } else {
+        format!("return {database}")
+    };
+    let _ = write!(
+        s,
+        "\n// jobsDatabase is the database connection PHP writes the jobs of the `database` queue on (\"\": the\n// current default one), and whether it is known.\nfunc jobsDatabase() (string, bool) {{\n\t{body}\n}}\n\n// jobsDatabaseNamed: DB_QUEUE_CONNECTION names it.\nconst jobsDatabaseNamed = {named}\n"
+    );
+    s.push_str(&redis_queues(q.redis.as_ref()));
+    s
+}
+
+/// The app's `redis` queue connections and the servers they use (`php/queue_redis.go`).
+fn redis_queues(q: Option<&cognate_gen::queue_redis::RedisQueues>) -> String {
+    use cognate_gen::ir::ConfigText;
+    let setting = |t: &ConfigText| match t {
+        ConfigText::Literal(v) => format!("{{\"\", {}}}", quote(v)),
+        ConfigText::Env(var, d) => {
+            format!("{{{}, {}}}", quote(var), quote(d.as_deref().unwrap_or_default()))
+        }
+    };
+    let why = |w: &Option<String>| quote(w.as_deref().unwrap_or_default());
+    let unread = q.and_then(|q| q.connections.as_ref().err());
+    let mut s = format!(
+        "\n// redisPrefix is redis.options.prefix of config/database.php.\nvar redisPrefix = redisNamePrefix{}\n\n// redisUnread is why config/database.php's redis section can't be used.\nconst redisUnread = {}\n\nvar redisQueues = []redisQueue{{",
+        q.map_or("{}".to_owned(), |q| {
+            let vars: Vec<String> = q.prefix.vars.iter().map(|v| quote(v)).collect();
+            let mut parts = Vec::new();
+            if !vars.is_empty() {
+                parts.push(format!("vars: []string{{{}}}", vars.join(", ")));
+            }
+            if let Some([name, default, separator]) = &q.prefix.app {
+                parts.push(format!(
+                    "app: &redisSetting{{{}, {}}}, separator: {}",
+                    quote(name),
+                    quote(default),
+                    quote(separator)
+                ));
+            }
+            if !q.prefix.text.is_empty() {
+                parts.push(format!("text: {}", quote(&q.prefix.text)));
+            }
+            format!("{{{}}}", parts.join(", "))
+        }),
+        quote(unread.map_or("", |w| w))
+    );
+    if let Some(q) = q {
+        s.push('\n');
+        for r in &q.queues {
+            let _ = writeln!(
+                s,
+                "\t{{{}, {}, redisSetting{}, redisSetting{}, redisSetting{}}},",
+                quote(&r.name),
+                why(&r.unread),
+                setting(&r.connection),
+                setting(&r.queue),
+                r.block_for.as_ref().map_or("{}".to_owned(), setting)
+            );
+        }
+    }
+    s.push_str("}\n\nvar redisServers = []redisServer{");
+    let servers = q.and_then(|q| q.connections.as_ref().ok()).filter(|c| !c.is_empty());
+    for (n, c) in servers.into_iter().flatten().enumerate() {
+        if n == 0 {
+            s.push('\n');
+        }
+        let settings: Vec<String> = c
+            .settings
+            .iter()
+            .map(|t| format!("redisSetting{}", setting(t)))
+            .collect();
+        let _ = writeln!(
+            s,
+            "\t{{{}, {}, {}}},",
+            quote(&c.name),
+            why(&c.unread),
+            settings.join(", ")
+        );
+    }
+    s.push_str("}\n");
     s
 }
 
@@ -1592,7 +1687,7 @@ fn forwards(app: &App) -> bool {
 
 /// Whether the app's code starts or reads a stancl/tenancy tenant (`tenant_context`): its
 /// translated middleware or its handlers.
-fn tenancy(app: &App) -> bool {
+pub(super) fn tenancy(app: &App) -> bool {
     app.bridge.tenant
         || app
             .middleware
@@ -3003,6 +3098,9 @@ fn bootstrap(
         Driver::Postgres => "go.laravel.com/db/postgres",
     };
     imports.insert(driver.to_owned());
+    if app.queue.is_some() {
+        imports.insert("go.laravel.com/queue".to_owned());
+    }
     if user.is_some() {
         imports.insert("context".to_owned());
         imports.insert("go.laravel.com/auth".to_owned());
@@ -3117,6 +3215,16 @@ fn bootstrap(
         ]);
     }
     fields.push(vec!["Configure:".to_owned(), "configure,".to_owned()]);
+    if app.queue.is_some() {
+        fields.push(vec![
+            "LogHandler:".to_owned(),
+            "php.NoteQueueWorker,".to_owned(),
+        ]);
+        fields.push(vec![
+            "QueueConnections:".to_owned(),
+            "map[string]queue.Connection{php.JobsWithin: {Driver: php.WithinDriver{}}},".to_owned(),
+        ]);
+    }
     fields.push(vec!["Middleware:".to_owned(), "stacks,".to_owned()]);
     fields.push(vec![
         "Errors:".to_owned(),
@@ -3171,7 +3279,11 @@ fn bootstrap(
         s.push_str("\t// php/queueing.go reads env() as PHP does: the process environment, with .env's values.\n\t_ = env.Export()\n");
     }
     if !jobs.is_empty() {
-        s.push_str("\tphp.QueueConfigured(cfg)\n");
+        let _ = writeln!(
+            s,
+            "\tphp.QueueConfigured(cfg, env, {})",
+            quote(default_connection)
+        );
     }
     s.push_str("\tphp.AppDebug = env.Bool(\"APP_DEBUG\", false)\n");
     // PHP's isJson() by the app's Laravel major (php/input.go IsJSON); unknown without it.

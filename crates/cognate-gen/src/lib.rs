@@ -64,6 +64,7 @@ pub mod php_range;
 /// The generated crate's PHP rules that differ between versions, as the translator needs them.
 #[path = "../templates/laravel-rust/php_version.rs"]
 mod php_version;
+pub mod queue_redis;
 pub mod queue_sites;
 mod relation_keys;
 pub mod report;
@@ -202,7 +203,7 @@ pub fn generate_with(
     let guards = guards::found(&analysis.app, &Default::default(), &|unit| {
         not_here.iter().any(|(id, _)| id == unit)
     });
-    let queues = queue_sites::readiness(&analysis.app, false);
+    let queues = queue_sites::readiness(&analysis.app);
     let late = late::found(&analysis.app, None);
     let mut generated = render(analysis, &target::default_target());
     route_order_notes(&mut generated, &not_here);
@@ -837,6 +838,7 @@ fn analyze_with_models(
         });
     }
 
+    warnings.extend(r.queue.as_ref().and_then(body::tx::worker_warning));
     if facts.audit.is_none() {
         warnings.push("no audit.json given: package routes and config files are recognised by namespace and name only".to_owned());
     }
@@ -890,6 +892,7 @@ fn analyze_with_models(
     if driver == ir::Driver::Postgres {
         report_postgres_rollbacks(&app, &mut report);
     }
+    queue_sites::note_refusals(&app, &mut report);
     report.finish();
     if let Some(path) = &options.diff {
         let results = diff_coverage::load(path)?;

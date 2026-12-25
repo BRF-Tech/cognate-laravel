@@ -104,6 +104,22 @@ func RunIn[T any](r *web.Request, key string, fn func(r *web.Request) (T, error)
 	return fn(in.WithContext(context.WithValue(in.Context(), keptKey{}, &kept{})))
 }
 
+// RunJob runs a queued job in the tenant it was sent in (stancl's QueueTenancyBootstrapper), and
+// outside one when key is nil. A worker's context has no tenant, and none is left behind: the next
+// job gets a context of its own. A job run in place, in the tenant it was just sent in, stays on r,
+// so it is in its caller's transaction, as PHP's is.
+func RunJob(r *web.Request, key *string, job func(r *web.Request) error) error {
+	if key == nil {
+		return job(r)
+	}
+	if current := CurrentTenantKey(r); current != nil && *current == *key {
+		return job(r)
+	}
+	_, err := RunIn(r, *key, func(r *web.Request) (struct{}, error) { return struct{}{}, job(r) })
+
+	return err
+}
+
 // KeepTenant returns r with room for the tenant the rest of the request initializes: stancl
 // keeps it for the rest of PHP's request, so a middleware still runs in it after $next
 // (ResumeTenant).

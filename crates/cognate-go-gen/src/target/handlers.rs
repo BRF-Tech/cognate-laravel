@@ -8506,10 +8506,12 @@ fn runtime_gaps_rendered(gaps: &[Gap]) -> bool {
             // What sends a job asks `php.QueueReady` before its first statement (`queue_ready`).
             || g.construct == PUSHED_INSIDE
             || g.construct.starts_with("job on the queue driver `")
+            || g.construct.starts_with("job on a ")
     })
 }
 
-/// The analysis's gap of a job PHP pushes before the commit of the transaction it is sent in.
+/// The analysis's gap of a job PHP pushes before the commit of the transaction it is sent in, where the
+/// jobs' connection isn't read.
 const PUSHED_INSIDE: &str = "job pushed to a queue inside a transaction";
 
 /// How a dispatch names what sends its job (`AppS::Dispatch`).
@@ -8596,9 +8598,18 @@ pub(super) fn job_type(name: &str) -> String {
 
 /// The Go names of a job's properties, beside its methods'.
 fn job_fields(j: &Job) -> Vec<(&str, &Ty, String)> {
-    let mut taken: BTreeSet<String> = ["Run", "Fail", "Handle", "Failed", "JobName", "JobOptions"]
-        .map(str::to_owned)
-        .into();
+    let mut taken: BTreeSet<String> = [
+        "Run",
+        "Fail",
+        "Handle",
+        "Failed",
+        "JobName",
+        "JobOptions",
+        "SentIn",
+        JOB_TENANT,
+    ]
+    .map(str::to_owned)
+    .into();
     j.fields
         .iter()
         .map(|(name, ty)| {
@@ -8606,6 +8617,15 @@ fn job_fields(j: &Job) -> Vec<(&str, &Ty, String)> {
             (name.as_str(), ty, go)
         })
         .collect()
+}
+
+/// The field of the tenant a job was sent in (stancl's `QueueTenancyBootstrapper`).
+const JOB_TENANT: &str = "CognateTenant";
+
+/// Whether the app's jobs carry the tenant they were sent in: PHP's do, and this app starts tenants.
+/// Without the bootstrapper PHP's worker runs every job outside a tenant.
+fn job_tenant(app: &App, j: &Job) -> bool {
+    j.tenant.is_some() && super::laravel_go::tenancy(app)
 }
 
 /// The variable that holds a job's model property, read again.
@@ -8674,6 +8694,15 @@ pub(super) fn job(
     for (field, ty, go) in &fields {
         rows.push(vec![go.clone(), job_field_type(cx, j, field, ty)?]);
     }
+    let tenant = job_tenant(cx.app, j);
+    if tenant {
+        imports.insert("app/bridgeapp".to_owned());
+        rows.push(vec![
+            JOB_TENANT.to_owned(),
+            "*string".to_owned(),
+            "`json:\"tenant_id\"`".to_owned(),
+        ]);
+    }
     let run = job_method(cx, j, &fields, body, None)?;
     let (var, failed) = match &j.failed {
         Some((var, stmts)) => (Some(var.as_str()), stmts.as_slice()),
@@ -8732,14 +8761,24 @@ pub(super) fn job(
         code,
         "\n// Handle is a worker's attempt.\nfunc (cognate_goJob {name}) Handle(ctx context.Context) error {{\n\treturn php.WorkJob(ctx, cognate_goJob)\n}}\n\n// Failed is a worker giving the job up.\nfunc (cognate_goJob {name}) Failed(ctx context.Context, err error) error {{\n\treturn php.FailJob(ctx, cognate_goJob, err)\n}}\n"
     );
+    // stancl starts the job's tenant before PHP reads the job's data, and ends it after `failed()`.
+    let (run_name, fail_name) = if tenant {
+        let _ = write!(
+            code,
+            "\n// Run is `handle()` in the tenant the job was sent in, outside one for a job sent outside.\nfunc (cognate_goJob {name}) Run(r *web.Request, cognate_goAttempt int64) error {{\n\treturn bridgeapp.RunJob(r, cognate_goJob.{JOB_TENANT}, func(r *web.Request) error {{ return cognate_goJob.run(r, cognate_goAttempt) }})\n}}\n\n// Fail is `failed()`, there too.\nfunc (cognate_goJob {name}) Fail(r *web.Request, cognate_goError *php.Exception) error {{\n\treturn bridgeapp.RunJob(r, cognate_goJob.{JOB_TENANT}, func(r *web.Request) error {{ return cognate_goJob.fail(r, cognate_goError) }})\n}}\n\n// SentIn is the job as sent in another tenant, or outside one.\nfunc (cognate_goJob {name}) SentIn(tenant *string) php.Job {{\n\tcognate_goJob.{JOB_TENANT} = tenant\n\n\treturn cognate_goJob\n}}\n"
+        );
+        ("run", "fail")
+    } else {
+        ("Run", "Fail")
+    };
     let _ = write!(
         code,
-        "\n// Run is `handle()`.\nfunc (cognate_goJob {name}) Run(r *web.Request, cognate_goAttempt int64) error {{\n{}}}\n",
+        "\n// {run_name} is `handle()`.\nfunc (cognate_goJob {name}) {run_name}(r *web.Request, cognate_goAttempt int64) error {{\n{}}}\n",
         run.code
     );
     let _ = write!(
         code,
-        "\n// Fail is `failed()`{}.\nfunc (cognate_goJob {name}) Fail(r *web.Request, {} *php.Exception) error {{\n{}}}\n",
+        "\n// {fail_name} is `failed()`{}.\nfunc (cognate_goJob {name}) {fail_name}(r *web.Request, {} *php.Exception) error {{\n{}}}\n",
         if j.failed.is_some() {
             ""
         } else {
@@ -8956,6 +8995,10 @@ impl Gen<'_, '_> {
                 _ => bare(self.expr(value)?.0),
             };
             data.push(format!("{go}: {code}"));
+        }
+        if job_tenant(self.cx.app, job) {
+            self.uses("app/bridgeapp");
+            data.push(format!("{JOB_TENANT}: bridgeapp.CurrentTenantKey(r)"));
         }
         let mut how = Vec::new();
         if let Some(c) = send.connection {

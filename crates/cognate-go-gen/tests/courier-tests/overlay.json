@@ -1,5 +1,8 @@
 {
   "Replace": {
-    "bootstrap/courier_test.go": "../../courier-tests/courier_test.go"
+    "bootstrap/courier_test.go": "../../courier-tests/courier_test.go",
+    "bootstrap/redis_jobs_test.go": "../../courier-tests/redis_jobs_test.go",
+    "php/redis_names_test.go": "../../courier-tests/redis_names_test.go",
+    "php/worker_note_test.go": "../../courier-tests/worker_note_test.go"
   }
 }

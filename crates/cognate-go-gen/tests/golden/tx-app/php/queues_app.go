@@ -3,9 +3,6 @@
 
 package php
 
-// QueueTenants: the app has tenants, whose jobs a worker would have to run in their tenant.
-const QueueTenants = false
-
 // queueTargetOf is the connection PHP sends a job to, as `config/queue.php` defines it: the one the job
 // names, else queue.default.
 func queueTargetOf(connection *string) (queueTarget, error) {
@@ -33,4 +30,28 @@ func queueTargetOf(connection *string) (queueTarget, error) {
 	}
 
 	return queueTarget{}, queueNotConfigured(name)
+}
+
+// jobsDatabase is the database connection PHP writes the jobs of the `database` queue on ("": the
+// current default one), and whether it is known.
+func jobsDatabase() (string, bool) {
+	return queueSetting("DB_QUEUE_CONNECTION", ""), true
+}
+
+// jobsDatabaseNamed: DB_QUEUE_CONNECTION names it.
+const jobsDatabaseNamed = true
+
+// redisPrefix is redis.options.prefix of config/database.php.
+var redisPrefix = redisNamePrefix{vars: []string{"REDIS_PREFIX"}, app: &redisSetting{"APP_NAME", "laravel"}, separator: "-", text: "-database-"}
+
+// redisUnread is why config/database.php's redis section can't be used.
+const redisUnread = ""
+
+var redisQueues = []redisQueue{
+	{"redis", "", redisSetting{"REDIS_QUEUE_CONNECTION", "default"}, redisSetting{"REDIS_QUEUE", "default"}, redisSetting{"", ""}},
+}
+
+var redisServers = []redisServer{
+	{"default", "", redisSetting{"REDIS_URL", ""}, redisSetting{"", ""}, redisSetting{"REDIS_HOST", "127.0.0.1"}, redisSetting{"REDIS_PORT", "6379"}, redisSetting{"REDIS_USERNAME", ""}, redisSetting{"REDIS_PASSWORD", ""}, redisSetting{"REDIS_DB", "0"}},
+	{"cache", "", redisSetting{"REDIS_URL", ""}, redisSetting{"", ""}, redisSetting{"REDIS_HOST", "127.0.0.1"}, redisSetting{"REDIS_PORT", "6379"}, redisSetting{"REDIS_USERNAME", ""}, redisSetting{"REDIS_PASSWORD", ""}, redisSetting{"REDIS_CACHE_DB", "1"}},
 }

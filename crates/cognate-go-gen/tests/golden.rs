@@ -417,22 +417,18 @@ fn queue_readiness_follows_the_registration() {
             .iter()
             .find(|u| u.id == format!("route:{id}"))
             .unwrap();
-        if fixed {
-            assert_eq!(route.status, Status::Partial);
-            assert!(
-                route
-                    .gaps
-                    .iter()
-                    .any(|g| g.construct.contains("worker in an app with tenants"))
-            );
+        // Jobs run in their tenant, so only what is installed is left to check.
+        assert_eq!(route.status, Status::Generated);
+        let depends = if fixed {
+            "own database queue tables"
         } else {
-            assert_eq!(route.status, Status::Generated);
-            assert!(
-                route.details["run_time_guards"]
-                    .to_string()
-                    .contains("QUEUE_CONNECTION")
-            );
-        }
+            "QUEUE_CONNECTION"
+        };
+        assert!(
+            route.details["run_time_guards"]
+                .to_string()
+                .contains(depends)
+        );
     }
 }
 
@@ -1861,6 +1857,16 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
+/// Whether a job sent in a transaction is part of it isn't known then, and it answers 501.
+fn computed_jobs_connection(app: &Path) {
+    let config = app.join("config/queue.php");
+    let text = std::fs::read_to_string(&config).unwrap();
+    let from = "'connection' => env('DB_QUEUE_CONNECTION'),";
+    assert_eq!(text.matches(from).count(), 1, "{text}");
+    let edited = text.replace(from, "'connection' => strtolower('Main'),");
+    std::fs::write(&config, edited).unwrap();
+}
+
 /// `--all-gaps` goes past a failed statement inside a closure too: tx-app's
 /// OrderController@confirm runs a `DB::transaction()` callback. In a copy of the app its two
 /// statements (a variable that starts as null, which the Go target doesn't render yet, and the
@@ -1899,6 +1905,8 @@ fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
             .as_array()
             .unwrap()
             .iter()
+            // The shared analysis names the job too, and doesn't translate it.
+            .filter(|g| g["construct"] != "a queued job that isn't translated")
             .map(|g| format!("{} | {}", g["construct"], g["evidence"]))
             .collect()
     };
@@ -1911,8 +1919,8 @@ fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
 }
 
 /// A handler that sends a job asks `php.QueueReady` before anything else, naming the dispatches
-/// inside a transaction and those of the jobs it sends; one whose job isn't translated answers 501
-/// from its start. An app that sends no job has none of the queue's files.
+/// inside a transaction and those of the jobs it sends; one whose job isn't generated answers 501
+/// before it writes. An app that sends no job has none of the queue's files.
 #[test]
 fn a_job_that_cannot_be_sent_stops_the_request_first() {
     let files = outputs("courier-app");
@@ -1928,8 +1936,8 @@ fn a_job_that_cannot_be_sent_stops_the_request_first() {
             "{code}"
         );
     }
-    assert!(handler("drop").contains("Inside: true"));
-    assert!(!handler("send").contains("Inside: true"));
+    // config/queue.php names the jobs' connection, so one sent in a transaction is no 501.
+    assert!(!handler("drop").contains("Inside: true"));
     assert!(handler("relay").contains("Then: []php.QueueSite{"));
     let seal = handler("seal");
     assert!(!seal.contains("php.Dispatch("), "{seal}");
@@ -6399,7 +6407,8 @@ fn go_report_distinguishes_runtime_checks_from_whole_stubs() {
 
     let stub = "The handler returns 501 before running any checks in the body.";
     let omitted = "This function is omitted. Calls to it cannot be translated.";
-    // `tx-app` twice: as it is, and with a statement in `Checkout::place` that Go doesn't render.
+    // `tx-app` twice, both with a computed connection of its jobs: once more with a statement in
+    // `Checkout::place` that Go doesn't render.
     for (fixture, unrendered) in [
         ("coll-app", false),
         ("errors-app", false),
@@ -6409,16 +6418,19 @@ fn go_report_distinguishes_runtime_checks_from_whole_stubs() {
     ] {
         let mut options = options(fixture);
         let dir = tempfile::tempdir().unwrap();
-        if unrendered {
+        if fixture == "tx-app" {
             let app = dir.path().join("app");
             copy_dir(&options.app_dir, &app);
-            let checkout = app.join("app/Services/Checkout.php");
+            computed_jobs_connection(&app);
+            options.app_dir = app;
+        }
+        if unrendered {
+            let checkout = options.app_dir.join("app/Services/Checkout.php");
             let text = std::fs::read_to_string(&checkout).unwrap();
             let from = "        return DB::transaction(";
             assert_eq!(text.matches(from).count(), 1, "{text}");
             let edited = text.replace(from, &format!("        $none = null;\n{from}"));
             std::fs::write(&checkout, edited).unwrap();
-            options.app_dir = app;
         }
         let (facts, db) = cognate_gen::load(&options).unwrap();
         let analysis = cognate_gen::analyze(&options, facts, db).unwrap();
@@ -8241,6 +8253,19 @@ fn installed_package_versions_guard_model_queries() {
 fn a_job_on_a_deferred_queue_is_not_translated() {
     let app = options("tx-app").app_dir;
     queue_drivers::check(&app, &|app| {
+        let mut opts = options("tx-app");
+        opts.app_dir = app;
+        let (facts, db) = cognate_gen::load(&opts).expect("load");
+        let analysis = cognate_gen::analyze(&opts, facts, db).expect("analyze");
+        cognate_go_gen::render(analysis, &cognate_go_gen::LaravelGo::new(None))
+    });
+}
+
+/// A job sent in a transaction is part of it, or isn't, by the connection its table is on.
+#[test]
+fn a_job_in_a_transaction_needs_the_connection_of_its_table() {
+    let app = options("tx-app").app_dir;
+    queue_drivers::check_inside(&app, &|app| {
         let mut opts = options("tx-app");
         opts.app_dir = app;
         let (facts, db) = cognate_gen::load(&opts).expect("load");

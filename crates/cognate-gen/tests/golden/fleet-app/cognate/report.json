@@ -23,8 +23,8 @@
   "summary": {
     "units": 34,
     "by_status": {
-      "generated": 27,
-      "partial": 7
+      "generated": 28,
+      "partial": 6
     },
     "by_kind": {
       "config": {
@@ -38,8 +38,7 @@
         "generated": 1
       },
       "function": {
-        "generated": 3,
-        "partial": 1
+        "generated": 4
       },
       "handler": {
         "generated": 1
@@ -575,18 +574,7 @@
     {
       "kind": "function",
       "id": "function:App\\Jobs\\SortParcel::recount",
-      "status": "partial",
-      "reasons": [
-        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
-      ],
-      "gaps": [
-        {
-          "class": "no_equivalent",
-          "construct": "job pushed to a queue inside a transaction",
-          "location": "app/Jobs/SortParcel.php:44",
-          "evidence": "PHP can push `RecountDepot` to a non-`sync` queue before `DB::transaction()` commits when `afterCommit` is off (Laravel 13 `Queue::enqueueUsing`). Deferring the push until commit would lose it on rollback. Only this timing requires a 501 response. Where job dispatch is supported, dispatch outside a transaction, on the `sync` driver or after commit follows PHP's timing."
-        }
-      ],
+      "status": "generated",
       "file": "src/app_code.rs",
       "source": "app/Jobs/SortParcel.php:42",
       "details": {
@@ -724,12 +712,6 @@
       "first": "app/Shipping/UnknownTariff.php:7"
     },
     {
-      "class": "no_equivalent",
-      "construct": "job pushed to a queue inside a transaction",
-      "count": 1,
-      "first": "app/Jobs/SortParcel.php:44"
-    },
-    {
       "class": "not_yet",
       "construct": "Laravel helper in a service",
       "count": 1,
@@ -777,6 +759,7 @@
     }
   ],
   "warnings": [
+    "queued jobs need the generated app's own worker: run its `queue:work <connection>` beside it. What it sends to `database` (driver `database`) waits in its own storage until then, without an error; PHP's `queue:work` and Horizon never read it",
     "no audit.json given: package routes and config files are recognised by namespace and name only"
   ]
 }

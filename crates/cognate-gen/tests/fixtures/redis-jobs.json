@@ -1,0 +1,218 @@
+[
+    {
+        "server": "up",
+        "path": "/api/parcels/1/send",
+        "status": 200,
+        "body": "{\"status\":\"sent\"}",
+        "rows": "1|sent|70;2|new|- / ",
+        "sent": "default:1;slow:0",
+        "done": "1|sent|70;2|new|- / 1|sent|sent|fragile|1",
+        "failed": 0
+    },
+    {
+        "server": "up",
+        "path": "/api/parcels/1/route",
+        "status": 200,
+        "body": "{\"status\":\"routed\"}",
+        "rows": "1|routed|70;2|new|- / ",
+        "sent": "default:0;slow:1",
+        "done": "1|routed|70;2|new|- / 1|mark|routed|-|1",
+        "failed": 0
+    },
+    {
+        "server": "up",
+        "path": "/api/parcels/1/sort",
+        "status": 200,
+        "body": "{\"status\":\"shelved\"}",
+        "rows": "1|shelved|70;2|new|- / ",
+        "sent": "default:1;slow:0",
+        "done": "1|shelved|70;2|new|- / 1|sorter|shelved|-|1",
+        "failed": 0
+    },
+    {
+        "server": "up",
+        "path": "/api/parcels/1/drop",
+        "status": 410,
+        "body": "{\n    \"message\": \"The parcel is gone.\"\n}",
+        "rows": "1|new|70;2|new|- / ",
+        "sent": "default:1;slow:0",
+        "done": "1|new|70;2|new|- / 1|dropped|new|-|1",
+        "failed": 0
+    },
+    {
+        "server": "up",
+        "path": "/api/parcels/1/later",
+        "status": 200,
+        "body": "{\"status\":\"last\"}",
+        "rows": "1|last|70;2|new|- / ",
+        "sent": "default:2;slow:0",
+        "done": "1|last|70;2|new|- / 1|one|last|-|1;1|two|last|-|1",
+        "failed": 0
+    },
+    {
+        "server": "up",
+        "path": "/api/parcels/1/nested",
+        "status": 200,
+        "body": "{\"status\":\"outer\"}",
+        "rows": "1|outer|70;2|new|- / ",
+        "sent": "default:1;slow:0",
+        "done": "1|outer|70;2|new|- / 1|inner|outer|-|1",
+        "failed": 0
+    },
+    {
+        "server": "up",
+        "path": "/api/parcels/1/undo",
+        "status": 410,
+        "body": "{\n    \"message\": \"The parcel is gone.\"\n}",
+        "rows": "1|new|70;2|new|- / ",
+        "sent": "default:0;slow:0",
+        "done": "1|new|70;2|new|- / ",
+        "failed": 0
+    },
+    {
+        "server": "up",
+        "path": "/api/parcels/1/stop",
+        "status": 200,
+        "body": "{\"status\":\"stopped\"}",
+        "rows": "1|stopped|70;2|new|- / ",
+        "sent": "default:2;slow:0",
+        "done": "1|stopped|70;2|new|- / 1|stop|stopped|-|1;1|after|stopped|-|1",
+        "failed": 1
+    },
+    {
+        "server": "up",
+        "path": "/api/parcels/1/reject/plain",
+        "status": 200,
+        "body": "{\"status\":\"rejected\"}",
+        "rows": "1|rejected|70;2|new|- / ",
+        "sent": "default:1;slow:0",
+        "done": "1|rejected|70;2|new|- / 1|plain|-|-|1;1|plain|-|-|2;1|failed|-|Parcel 1 was refused.|0",
+        "failed": 1
+    },
+    {
+        "server": "undefined",
+        "path": "/api/parcels/1/send",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|packed|70;2|new|- / "
+    },
+    {
+        "server": "undefined",
+        "path": "/api/parcels/1/route",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|routed|70;2|new|- / "
+    },
+    {
+        "server": "undefined",
+        "path": "/api/parcels/1/sort",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|new|70;2|new|- / "
+    },
+    {
+        "server": "undefined",
+        "path": "/api/parcels/1/drop",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|new|70;2|new|- / "
+    },
+    {
+        "server": "undefined",
+        "path": "/api/parcels/1/later",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|last|70;2|new|- / "
+    },
+    {
+        "server": "undefined",
+        "path": "/api/parcels/1/nested",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|outer|70;2|new|- / "
+    },
+    {
+        "server": "undefined",
+        "path": "/api/parcels/1/undo",
+        "status": 410,
+        "body": "{\n    \"message\": \"The parcel is gone.\"\n}",
+        "rows": "1|new|70;2|new|- / "
+    },
+    {
+        "server": "undefined",
+        "path": "/api/parcels/1/stop",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|stopped|70;2|new|- / "
+    },
+    {
+        "server": "undefined",
+        "path": "/api/parcels/1/reject/plain",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|rejected|70;2|new|- / "
+    },
+    {
+        "server": "down",
+        "path": "/api/parcels/1/send",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|packed|70;2|new|- / "
+    },
+    {
+        "server": "down",
+        "path": "/api/parcels/1/route",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|routed|70;2|new|- / "
+    },
+    {
+        "server": "down",
+        "path": "/api/parcels/1/sort",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|new|70;2|new|- / "
+    },
+    {
+        "server": "down",
+        "path": "/api/parcels/1/drop",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|new|70;2|new|- / "
+    },
+    {
+        "server": "down",
+        "path": "/api/parcels/1/later",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|last|70;2|new|- / "
+    },
+    {
+        "server": "down",
+        "path": "/api/parcels/1/nested",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|outer|70;2|new|- / "
+    },
+    {
+        "server": "down",
+        "path": "/api/parcels/1/undo",
+        "status": 410,
+        "body": "{\n    \"message\": \"The parcel is gone.\"\n}",
+        "rows": "1|new|70;2|new|- / "
+    },
+    {
+        "server": "down",
+        "path": "/api/parcels/1/stop",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|stopped|70;2|new|- / "
+    },
+    {
+        "server": "down",
+        "path": "/api/parcels/1/reject/plain",
+        "status": 500,
+        "body": "{\n    \"message\": \"Server Error\"\n}",
+        "rows": "1|rejected|70;2|new|- / "
+    }
+]

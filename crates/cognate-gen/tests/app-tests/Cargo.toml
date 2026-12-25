@@ -1,6 +1,7 @@
 # Tests of a generated app as a whole, over HTTP: what its answers are today where the framework it
-# runs on decides part of them. They use the golden routes-app and bridge-app as libraries, so the golden files hold
-# only what the generator writes. The Go target's are crates/cognate-go-gen/tests/app-tests.
+# runs on decides part of them. They use the golden routes-app, bridge-app and tenant-app as
+# libraries, so the golden files hold only what the generator writes. The Go target's are
+# crates/cognate-go-gen/tests/app-tests.
 [package]
 name = "cognate-gen-app-tests"
 version = "0.0.0"
@@ -18,6 +19,7 @@ path = "src/lib.rs"
 app = { package = "routes-fixture-rust", path = "../golden/routes-app" }
 bridge_app = { package = "bridge-fixture-rust", path = "../golden/bridge-app" }
 cognate = { path = "../../../cognate", features = ["laravel"] }
+tenant_app = { package = "tenant-fixture-rust", path = "../golden/tenant-app" }
 laravel-rust = { version = "=0.5.0", default-features = false, features = ["database-postgres", "database-sqlite", "minijinja"] }
 regex = "1"
 serde = { version = "1", features = ["derive"] }

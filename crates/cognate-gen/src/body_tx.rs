@@ -10,9 +10,10 @@
 //!   rules (Laravel 13 `Queue::shouldDispatchAfterCommit`, `Queue::enqueueUsing`,
 //!   `SyncQueue::push`), decided at run time from the app's `config/queue.php`
 //!   (`src/queueing.rs`): held until the transaction commits when the job or its connection says
-//!   so, run in place on the `sync` driver, pushed at once otherwise. A connection whose driver is
-//!   in `unsent_driver` is a gap when the app's PHP says the job goes there, and a run-time 501
-//!   when the environment does.
+//!   so, run in place on the `sync` driver, pushed at once otherwise (on the `database` driver in
+//!   the open transaction, when the jobs are on its connection). A connection the generated
+//!   app can't use (`refusal`) is a gap when the app's PHP says the job goes there, and a run-time
+//!   501 when the environment does.
 
 use super::writes::Write;
 use super::{AppE, AppS, E, Mode, S, T, Ty};
@@ -1011,22 +1012,20 @@ impl T<'_, '_> {
                 self.runtime_gaps.push(gap);
             }
         }
-        // A job PHP pushes at once may be dispatched inside a transaction: laravel-rust can't
-        // push it there before the commit, so that path fails closed (`src/queueing.rs`). A
-        // handler's own statements run outside one; a function's may run inside its caller's.
-        if after_commit != Some(true)
+        // A job PHP writes to its table inside a transaction goes with a rollback when the table is on
+        // the transaction's connection, which a computed setting doesn't tell: that path fails
+        // closed. A handler's own statements run outside a transaction; a function's may run
+        // inside its caller's.
+        let unknown = app.queue.borrow().as_ref().is_some_and(|q| {
+            q.database.is_none()
+                && !matches!(sent_to(q, connection.as_deref()), Some((_, "redis", None)))
+        });
+        if unknown
+            && after_commit != Some(true)
             && connection.as_deref() != Some("sync")
             && (self.in_transaction() || matches!(self.ctx.mode, Mode::Function | Mode::Job))
         {
-            let g = Gap {
-                class: GapClass::NoEquivalent,
-                construct: "job pushed to a queue inside a transaction".to_owned(),
-                location: Some(site.clone()),
-                evidence: format!(
-                    "PHP can push `{base}` to a non-`sync` queue before `DB::transaction()` commits when `afterCommit` is off (Laravel 13 `Queue::enqueueUsing`). Deferring the push until commit would lose it on rollback. Only this timing requires a 501 response. Where job dispatch is supported, dispatch outside a transaction, on the `sync` driver or after commit follows PHP's timing."
-                ),
-                bridge: None,
-            };
+            let g = pushed_inside_gap(&base, &site);
             let into = if self.in_transaction() {
                 &mut self.runtime_gaps
             } else {
@@ -1076,6 +1075,55 @@ pub fn queue_tenancy(facts: &crate::facts::Facts) -> Option<String> {
         .then(|| format!("`{rel}`"))
 }
 
+/// Why it isn't known whether a job carries its tenant (`queue_tenancy`): the two answers run a
+/// tenant's job in different databases, so neither is assumed.
+fn queue_tenancy_unread(facts: &crate::facts::Facts) -> Option<String> {
+    const BOOTSTRAPPER: &str = "Stancl\\Tenancy\\Bootstrappers\\QueueTenancyBootstrapper";
+    let rel = "config/tenancy.php";
+    let at = crate::cache_store::tenancy(facts)?;
+    let Some(parsed) = facts.parse(rel) else {
+        return Some(format!(
+            "the app uses {at}, and has no {rel} whose `bootstrappers` say whether a job carries its tenant"
+        ));
+    };
+    let list = parsed.statements.iter().find_map(|s| match s {
+        Stmt::Return(_, Some(Expr::Array(root))) => root
+            .iter()
+            .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == "bootstrappers"))
+            .map(|i| i.value.clone()),
+        _ => None,
+    });
+    let Some(Expr::Array(items)) = list else {
+        return Some(format!(
+            "{rel}: `bootstrappers` isn't a list written there, so whether a job carries its tenant isn't known"
+        ));
+    };
+    items.iter().find_map(|i| match &i.value {
+        Expr::ClassName(c) if !i.spread && i.key.is_none() => {
+            let c = c.trim_start_matches('\\');
+            facts
+                .ancestors(c)
+                .iter()
+                .any(|a| a == BOOTSTRAPPER)
+                .then(|| format!("{rel}: `{c}` extends stancl's `QueueTenancyBootstrapper`, and isn't read"))
+        }
+        _ => Some(format!(
+            "{rel}: `bootstrappers` has an item that isn't a class name, so whether a job carries its tenant isn't known"
+        )),
+    })
+}
+
+/// Whether the queue is made before the tenant's connection is the default one. stancl's
+/// `QueueTenancyBootstrapper` calls `QueueManager::createPayloadUsing()` in its constructor, which
+/// runs before any bootstrapper does; before Laravel 13.30 that goes through `__call()` and makes
+/// the default queue connection, which keeps its database connection. `None`: the version isn't known.
+fn queue_made_centrally(facts: &crate::facts::Facts) -> Option<bool> {
+    let version = facts.laravel_version.as_deref()?;
+    let mut parts = version.trim_start_matches(['v', 'V']).split('.');
+    let mut next = || parts.next()?.parse::<u64>().ok();
+    Some((next()?, next()?) < (13, 30))
+}
+
 /// The queue drivers the generated app has no counterpart of, each with what PHP does with a job
 /// there (Laravel 13 `DeferredQueue::push`, `BackgroundQueue::push` through `ProcessDriver::defer`,
 /// `FailoverQueue::attemptOnAllConnections`, whose list may lead to the other two: Laravel's own
@@ -1101,41 +1149,122 @@ pub fn unsent_driver(driver: &str) -> Option<&'static str> {
 /// the three, and Laravel 12 no `background` one: PHP throws there, the generated app answers 501.
 const MERGED: [&str; 3] = ["deferred", "background", "failover"];
 
-/// The gap of a job PHP sends to a connection of an `unsent_driver`, and whether only the default
-/// `config/queue.php` gives `env()` sends it there: then another environment may not, and the
+/// Why the generated app can't send a job to a queue connection, as far as the app's files say.
+struct Refusal {
+    construct: String,
+    why: String,
+    /// The environment variables that may choose another connection.
+    unless: Vec<String>,
+}
+
+/// The connection a job goes to (`connection`: the one it names) and its driver, with the variable
+/// that may choose another. `None`: PHP throws there, since no such connection is configured.
+pub fn sent_to<'q>(
+    q: &'q QueueConfig,
+    connection: Option<&'q str>,
+) -> Option<(&'q str, &'q str, Option<&'q str>)> {
+    let (name, var) = match (connection, &q.default) {
+        (Some(c), _) => (c, None),
+        (None, ConfigText::Literal(v)) => (v.as_str(), None),
+        (None, ConfigText::Env(var, d)) => (d.as_deref().unwrap_or("null"), Some(var.as_str())),
+    };
+    let found = q.connections.iter().find(|(n, ..)| n == name);
+    match found {
+        // `QueueManager::getConfig`: that name, or none, is the driver that drops every job.
+        _ if name == "null" => Some((name, "null", var)),
+        Some((_, driver, _)) => Some((name, driver, var)),
+        None => None,
+    }
+}
+
+/// What the generated app answers 501 for at run time (`crate::queueing::ready`, `php.QueueReady`)
+/// whatever its database holds.
+fn refusal(q: &QueueConfig, connection: Option<&str>) -> Option<Refusal> {
+    let (name, driver, var) = sent_to(q, connection)?;
+    let mut unless: Vec<String> = var.map(str::to_owned).into_iter().collect();
+    let on = |driver: &str| format!("job on the queue driver `{driver}`");
+    let (construct, why) = match driver {
+        "sync" => return None,
+        "database" if name == "database" => return None,
+        "database" => (
+            "job on a queue connection of another name than `database`".to_owned(),
+            "the generated app has one connection of the driver `database`, under that name"
+                .to_owned(),
+        ),
+        "redis" => {
+            let (why, var) = q.redis.as_ref()?.refused(name)?;
+            unless.extend(var);
+            ("job on a Redis connection that isn't read".to_owned(), why)
+        }
+        _ => match (unsent_driver(driver), driver.strip_suffix(CENTRAL)) {
+            (Some(what), _) => (on(driver), what.to_owned()),
+            (None, Some(_)) => (
+                "job on a `central` queue connection".to_owned(),
+                "stancl/tenancy leaves the tenant out of a job sent there, which isn't translated"
+                    .to_owned(),
+            ),
+            (None, None) => (
+                on(driver),
+                "the generated app sends jobs on the `sync`, `database` and `redis` drivers"
+                    .to_owned(),
+            ),
+        },
+    };
+    Some(Refusal {
+        construct,
+        why,
+        unless,
+    })
+}
+
+/// The gap of a job PHP sends to a connection the generated app can't use, and whether only a
+/// default `env()` has in the app's files sends it there: then another environment may not, and the
 /// generated code decides at run time.
-fn unsent_gap(
+pub fn unsent_gap(
     q: &QueueConfig,
     connection: Option<&str>,
     job: &str,
     site: &str,
 ) -> Option<(Gap, bool)> {
-    let (name, by_default) = match (connection, &q.default) {
-        (Some(c), _) => (c, false),
-        (None, ConfigText::Literal(v)) => (v.as_str(), false),
-        (None, ConfigText::Env(_, Some(d))) => (d.as_str(), true),
-        (None, ConfigText::Env(_, None)) => return None,
-    };
-    let (_, driver, _) = q.connections.iter().find(|(n, ..)| n == name)?;
-    let what = unsent_driver(driver)?;
-    let when = match &q.default {
-        ConfigText::Env(var, _) if by_default => format!(
-            "The generated code answers 501 there unless `{var}` names a connection of another driver"
-        ),
-        _ => "The generated app can't, so nothing of this code is translated".to_owned(),
+    let (name, ..) = sent_to(q, connection)?;
+    let refusal = refusal(q, connection)?;
+    let by_default = !refusal.unless.is_empty();
+    let when = if by_default {
+        format!(
+            "The generated code answers 501 there unless `{}` names a connection of another driver",
+            refusal.unless.join("` or `")
+        )
+    } else {
+        "The generated app can't, so nothing of this code is translated".to_owned()
     };
     let gap = Gap {
         class: GapClass::NoEquivalent,
-        construct: format!("job on the queue driver `{driver}`"),
+        construct: refusal.construct,
         location: Some(site.to_owned()),
         evidence: format!(
-            "`{job}` goes to the connection `{name}` of {}: {what}. {when}",
-            q.source
+            "`{job}` goes to the connection `{name}` of {}: {}. {when}",
+            q.source, refusal.why
         ),
         bridge: None,
     };
     Some((gap, by_default))
 }
+
+/// The gap of a job PHP writes to its table before the commit, on a connection that isn't read.
+pub fn pushed_inside_gap(job: &str, site: &str) -> Gap {
+    Gap {
+        class: GapClass::NoEquivalent,
+        construct: crate::queue_sites::PUSHED_INSIDE.to_owned(),
+        location: Some(site.to_owned()),
+        evidence: format!(
+            "PHP writes `{job}` to the `database` queue's table before `DB::transaction()` commits when `afterCommit` is off (Laravel 13 `Queue::enqueueUsing`). A rollback takes the job back only when the table is on the transaction's connection, and the `connection` of the queue connection `database` in `config/queue.php` is computed (or it has none, in an app with tenants whose Laravel version php-facts doesn't have). Only this path answers 501. A literal or `env()` there is read, and dispatch outside a transaction, on another driver or after commit follows PHP's timing."
+        ),
+        bridge: None,
+    }
+}
+
+/// What `queue_config` adds to the driver of a stancl/tenancy `central` connection.
+const CENTRAL: &str = ", central";
 
 /// The properties of Laravel's `Queueable` that decide where, when and how a job runs.
 const OPTIONS: [&str; 5] = ["connection", "queue", "delay", "afterCommit", "middleware"];
@@ -1270,12 +1399,37 @@ fn chain_of_this(e: &Expr) -> bool {
     }
 }
 
+/// The drivers whose jobs wait for a worker of the generated app.
+pub const WORKER_DRIVERS: &[&str] = &["database", "redis"];
+
+/// What the report and the command tell the user of an app whose jobs may wait for a worker: they
+/// pile up without an error while only PHP's worker runs.
+pub fn worker_warning(q: &QueueConfig) -> Option<String> {
+    let names: Vec<String> = q
+        .connections
+        .iter()
+        .filter(|(_, driver, _)| WORKER_DRIVERS.contains(&driver.as_str()))
+        .map(|(name, driver, _)| format!("`{name}` (driver `{driver}`)"))
+        .collect();
+    if names.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "queued jobs need the generated app's own worker: run its `queue:work <connection>` beside it. What it sends to {} waits in its own storage until then, without an error; PHP's `queue:work` and Horizon never read it",
+        names.join(", ")
+    ))
+}
+
 /// `config/queue.php` (or Laravel's own copy in `vendor/`): the default connection and each
 /// connection's driver and `after_commit`, with the connections Laravel adds (`MERGED`).
 pub fn queue_config(facts: &crate::facts::Facts) -> Result<QueueConfig, String> {
     if let Some(at) = queue_routes(facts) {
         return Err(format!("{at} sends jobs elsewhere, which isn't read"));
     }
+    if let Some(why) = queue_tenancy_unread(facts) {
+        return Err(why);
+    }
+    let tenants = queue_tenancy(facts).is_some();
     for rel in [
         "config/queue.php",
         "vendor/laravel/framework/config/queue.php",
@@ -1314,6 +1468,8 @@ pub fn queue_config(facts: &crate::facts::Facts) -> Result<QueueConfig, String> 
             return Err(format!("{rel}: no `connections` array"));
         };
         let mut connections = Vec::new();
+        let mut redis = Vec::new();
+        let mut database = Some(ConfigText::Literal(String::new()));
         for c in &conns {
             let (Some(Expr::Str(name)), Expr::Array(settings)) = (&c.key, &c.value) else {
                 return Err(format!(
@@ -1326,7 +1482,15 @@ pub fn queue_config(facts: &crate::facts::Facts) -> Result<QueueConfig, String> 
                     .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == key))
                     .map(|i| i.value.clone())
             };
+            let central = tenants
+                && !matches!(
+                    setting("central"),
+                    None | Some(Expr::Null | Expr::Bool(false))
+                );
             let driver = match setting("driver") {
+                // stancl's `QueueTenancyBootstrapper` leaves the tenant out of a job sent there, and
+                // ends the tenancy of a request whose `sync` job runs. No driver of that name is sent.
+                Some(Expr::Str(d)) if central => format!("{d}{CENTRAL}"),
                 Some(Expr::Str(d)) => d,
                 _ => return Err(format!("{rel}: connection `{name}` has a computed driver")),
             };
@@ -1353,6 +1517,12 @@ pub fn queue_config(facts: &crate::facts::Facts) -> Result<QueueConfig, String> 
                     ));
                 }
             };
+            if driver == "database" && name == "database" {
+                database = crate::queue_redis::text(setting("connection").as_ref(), "");
+            }
+            if driver == "redis" {
+                redis.push(crate::queue_redis::queue(name, settings));
+            }
             connections.push((name.clone(), driver, after_commit));
         }
         if crate::csrf::laravel_major(facts).is_none_or(|major| major > 11) {
@@ -1363,10 +1533,22 @@ pub fn queue_config(facts: &crate::facts::Facts) -> Result<QueueConfig, String> 
                 }
             }
         }
+        let central = if tenants {
+            queue_made_centrally(facts)
+        } else {
+            Some(false)
+        };
+        let named = matches!(&database, Some(ConfigText::Literal(name)) if !name.is_empty());
+        if central.is_none() && !named {
+            database = None;
+        }
         return Ok(QueueConfig {
             source: rel.to_owned(),
             default,
             connections,
+            database,
+            central: central.unwrap_or_default(),
+            redis: (!redis.is_empty()).then(|| crate::queue_redis::read(facts, redis)),
         });
     }
     Err("neither config/queue.php nor Laravel's copy in vendor/ is there".to_owned())

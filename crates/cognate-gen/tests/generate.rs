@@ -1355,7 +1355,7 @@ fn the_fleet_fixture_is_translated_in_full() {
         assert!(all.contains(part), "missing: {part}");
     }
     // `->get()->filter(fn)->each(fn => Job::dispatch(..))`: a loop over the query's models. The
-    // function stays partial with the (a) gap of a push a caller's transaction would hold.
+    // function has no other gap than the one of a queue whose database connection isn't read.
     let recount = generated
         .report
         .units
@@ -2430,6 +2430,72 @@ fn a_model_method_in_a_view_is_translated_only_where_its_value_prints_as_in_php(
     }
 }
 
+/// Where a tenant's jobs are written without a connection of their own: on the tenant's connection,
+/// and before Laravel 13.30 on the central one (tenant-jobs.json and tenant-jobs-12.json, which
+/// differ in nothing else); without the version, a job in a transaction is a gap.
+#[test]
+fn the_laravel_version_says_where_a_tenants_jobs_are_written() {
+    let source =
+        std::fs::read_to_string(root().join("tests/fixtures/tenant-app/php-facts.json")).unwrap();
+    for (version, central) in [
+        ("13.46.0", false),
+        ("13.30.0", false),
+        ("13.29.0", true),
+        ("v12.78.0", true),
+        ("", true),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut facts: serde_json::Value = serde_json::from_str(&source).unwrap();
+        facts["generator"]["laravel"] = version.into();
+        if version.is_empty() {
+            facts["generator"]
+                .as_object_mut()
+                .unwrap()
+                .remove("laravel");
+        }
+        let mut opts = options("tenant-app");
+        opts.php_facts = dir.path().join("php-facts.json");
+        std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let queueing = file_of(&generated, "src/queueing.rs").unwrap();
+        let at = queueing.find("fn jobs_connection()").unwrap();
+        let body = &queueing[at..];
+        if version.is_empty() {
+            assert!(body.contains("None\n}"), "{body}");
+        } else {
+            assert_eq!(
+                body.contains("laravel::config().database.default.clone()"),
+                central,
+                "{version}: {body}"
+            );
+        }
+    }
+    // Before 13.30 the rows are those of a connection that names the central database.
+    let read = |name: &str| -> serde_json::Value {
+        let path = root().join("tests/fixtures").join(name);
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    };
+    let (new, mut old) = (read("tenant-jobs.json"), read("tenant-jobs-12.json"));
+    let all = old["before_commit"].as_array_mut().unwrap();
+    let named: Vec<_> = all
+        .iter()
+        .filter(|c| c["queue"] == "database" && c["on"] == "pgsql")
+        .cloned()
+        .collect();
+    let mut unnamed: Vec<_> = all.iter().filter(|c| c["on"].is_null()).cloned().collect();
+    assert_eq!((named.len(), unnamed.len()), (9, 9));
+    for case in &mut unnamed {
+        case["on"] = "pgsql".into();
+    }
+    assert_eq!(unnamed, named);
+    for (i, case) in all.iter_mut().enumerate() {
+        if case["on"].is_null() {
+            *case = new["before_commit"][i].clone();
+        }
+    }
+    assert_eq!(old, new);
+}
+
 /// stancl's `QueueTenancyBootstrapper` (the fixture's `config/tenancy.php`): a job carries the
 /// tenant it was dispatched in and runs in it, centrally when it was dispatched outside one.
 #[test]
@@ -2442,7 +2508,8 @@ fn a_job_runs_in_the_tenant_it_was_queued_in() {
         "{job}"
     );
     assert!(
-        job.contains("None => crate::queueing::here(self.cognate_handle()).await,"),
+        job.contains("match crate::queueing::tenant(self.tenant_id.clone()) {")
+            && job.contains("None => crate::queueing::here(self.cognate_handle()).await,"),
         "{job}"
     );
     // Both dispatch sites take the tenant the request runs in: the access key's on one route,
@@ -2463,6 +2530,97 @@ fn a_job_runs_in_the_tenant_it_was_queued_in() {
     // Without the bootstrapper a job keeps its shape (the fleet fixture's).
     let fleet = outputs("fleet-app");
     assert!(!fleet["src/jobs/sort_parcel.rs"].contains("tenant_id"));
+}
+
+/// A `redis` section of config/database.php is read only where PHP's own job lands where its plain
+/// settings say (redis-names.json, which redis-names.php writes): shared options go over a connection's
+/// own settings, and a connection's prefix over the shared one.
+#[test]
+fn a_redis_section_that_moves_phps_jobs_is_refused() {
+    let php: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/redis-names.json")).unwrap();
+    let sections = php["sections"].as_array().unwrap();
+    let computed = serde_json::json!({
+        "php": "'options' => ['prefix' => config('app.name')], 'default' => []", "plain": "", "key": "unknown",
+    });
+    let mut refused = 0;
+    for case in sections.iter().chain([&computed]) {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("app");
+        copy_tree(&root().join("tests/fixtures/tx-app/app"), &app);
+        let text = format!(
+            "<?php\n\nreturn ['default' => 'sqlite', 'connections' => ['sqlite' => ['driver' => 'sqlite']], 'redis' => [{}]];\n",
+            case["php"].as_str().unwrap()
+        );
+        std::fs::write(app.join("config/database.php"), text).unwrap();
+        let mut opts = options("tx-app");
+        opts.app_dir = app;
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let file = file_of(&generated, "src/queue_redis.rs").unwrap();
+        let said = file.contains("= Err(\"the `redis.options")
+            || file.contains("unread: Some(\"its setting `");
+        assert_eq!(said, case["plain"] != case["key"], "{case}: {file}");
+        refused += usize::from(said);
+    }
+    assert_eq!((sections.len(), refused), (8, 5));
+}
+
+/// Whether a job carries its tenant is what `config/tenancy.php`'s `bootstrappers` say: with
+/// stancl's queue bootstrapper it does, without it it doesn't (the tests of the generated app hold
+/// both against PHP's rows), and a list that can't be read leaves the route a 501 that says so.
+#[test]
+fn the_bootstrappers_say_whether_a_job_carries_its_tenant() {
+    const LISTED: &str = "        QueueTenancyBootstrapper::class,\n";
+    let config = "config/tenancy.php";
+    let own = "<?php\n\nnamespace App\\Tenancy;\n\nclass Jobs extends \\Stancl\\Tenancy\\Bootstrappers\\QueueTenancyBootstrapper\n{\n}\n";
+    for (list, carried) in [
+        (Some(LISTED), Some(true)),
+        (Some(""), Some(false)),
+        (Some("        ...$more,\n"), None),
+        (
+            Some("        env('QUEUES') ? QueueTenancyBootstrapper::class : null,\n"),
+            None,
+        ),
+        (Some("        \\App\\Tenancy\\Jobs::class,\n"), None),
+        // The package's own list has it.
+        (None, None),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("app");
+        copy_tree(&root().join("tests/fixtures/tenant-app/app"), &app);
+        std::fs::create_dir_all(app.join("vendor/stancl/tenancy")).unwrap();
+        std::fs::create_dir_all(app.join("app/Tenancy")).unwrap();
+        std::fs::write(app.join("app/Tenancy/Jobs.php"), own).unwrap();
+        let text = std::fs::read_to_string(app.join(config)).unwrap();
+        assert!(text.contains(LISTED));
+        match list {
+            Some(list) => std::fs::write(app.join(config), text.replace(LISTED, list)).unwrap(),
+            None => std::fs::remove_file(app.join(config)).unwrap(),
+        }
+        let mut opts = options("tenant-app");
+        opts.app_dir = app;
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id == "handler:App\\Http\\Controllers\\NoteController@seen")
+            .unwrap();
+        let unit = serde_json::to_value(unit).unwrap();
+        if let Some(carried) = carried {
+            assert_eq!(unit["status"], "generated", "{list:?}: {unit}");
+            let job = file_of(&generated, "src/jobs/mark_note_seen.rs").unwrap();
+            assert_eq!(job.contains("tenant_id"), carried, "{list:?}: {job}");
+            // A `sync` job without its tenant's key stays where it was sent.
+            assert!(
+                job.contains("crate::queueing::here(self.cognate_handle())"),
+                "{job}"
+            );
+        } else {
+            assert_ne!(unit["status"], "generated", "{list:?}: {unit}");
+            assert!(unit.to_string().contains(config), "{list:?}: {unit}");
+        }
+    }
 }
 
 /// Without stancl's `QueueTenancyBootstrapper` a job names no tenant, and a `sync` one still runs in
@@ -12453,6 +12611,17 @@ fn a_job_on_a_deferred_queue_is_not_translated() {
     });
 }
 
+/// A job sent in a transaction is part of it, or isn't, by the connection its table is on.
+#[test]
+fn a_job_in_a_transaction_needs_the_connection_of_its_table() {
+    let app = options("tx-app").app_dir;
+    queue_drivers::check_inside(&app, &|app| {
+        let mut opts = options("tx-app");
+        opts.app_dir = app;
+        cognate_gen::generate(&opts).unwrap()
+    });
+}
+
 /// The app's `database` queue has tables of its own, beside PHP's, and a handler that may send a
 /// job asks for them before its first statement.
 #[test]
@@ -12463,7 +12632,7 @@ fn a_database_queue_has_its_own_tables() {
         file.unwrap_or_else(|| panic!("no {path}")).contents.clone()
     };
     assert!(file("src/app.rs").contains(
-        "crate::queue_tables::configure(config, env.get::<String>(\"COGNATE_QUEUE_PREFIX\"));"
+        "crate::queue_tables::configure(config, env.get::<String>(\"COGNATE_QUEUE_PREFIX\"), true);"
     ));
     assert!(
         file("database/migrations/0001_01_01_000001_cognate_queue_tables.rs")
@@ -12478,11 +12647,11 @@ fn a_database_queue_has_its_own_tables() {
             && first.contains("inside: false"),
         "{first}"
     );
-    // Through a function, inside its transaction.
+    // Through a function, in its transaction, which the row is part of.
     let store = &handlers[handlers.find("pub async fn store(").unwrap()..];
     let first = store.lines().nth(1).unwrap();
     assert!(
-        first.contains("Checkout.php:18\", connection: None, after_commit: None, inside: true"),
+        first.contains("Checkout.php:18\", connection: None, after_commit: None, inside: false"),
         "{first}"
     );
 

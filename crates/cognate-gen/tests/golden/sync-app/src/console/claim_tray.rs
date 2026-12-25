@@ -28,7 +28,7 @@ pub(crate) async fn run(
     out: &mut crate::console_php::Out<'_>,
 ) -> laravel::Result<u8> {
     let gardener = cognate_arg_gardener.clone();
-    let label = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<Option<String>> {
+    let label = crate::queueing::transaction(async |_cognate_tx| -> laravel::Result<Option<String>> {
         Box::pin(async {
             let tray = Tray::query().filter(Tray::state.eq("idle".to_owned())).order_by(Tray::id).lock_for_update().skip_locked().first().await?;
             let Some(mut tray) = tray.clone() else {

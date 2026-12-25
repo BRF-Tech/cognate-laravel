@@ -1866,7 +1866,7 @@ where
     F: std::future::Future<Output = laravel::Result<Option<T>>>,
 {
     let created = if laravel::db::in_transaction()? {
-        laravel::db::transaction(async |_tx| -> laravel::Result<T> { create().await }).await
+        crate::queueing::transaction(async |_tx| -> laravel::Result<T> { create().await }).await
     } else {
         create().await
     };

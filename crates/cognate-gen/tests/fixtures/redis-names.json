@@ -1,0 +1,479 @@
+{
+    "keys": [
+        {
+            "prefix": "shop/a_",
+            "queue": "default",
+            "key": "0 shop/a_queues:default"
+        },
+        {
+            "prefix": "shop_a_",
+            "queue": "default",
+            "key": "0 shop_a_queues:default"
+        },
+        {
+            "prefix": "a_",
+            "queue": "b_mail",
+            "key": "0 a_queues:b_mail"
+        },
+        {
+            "prefix": "a_b_",
+            "queue": "mail",
+            "key": "0 a_b_queues:mail"
+        },
+        {
+            "prefix": "mağaza_",
+            "queue": "default",
+            "key": "0 mağaza_queues:default"
+        },
+        {
+            "prefix": "magaza_",
+            "queue": "default",
+            "key": "0 magaza_queues:default"
+        },
+        {
+            "prefix": "ma?aza_",
+            "queue": "default",
+            "key": "0 ma?aza_queues:default"
+        },
+        {
+            "prefix": "",
+            "queue": "default",
+            "key": "0 queues:default"
+        }
+    ],
+    "environment": [
+        {
+            "set": null,
+            "from": "process",
+            "value": "of the app"
+        },
+        {
+            "set": "",
+            "from": "process",
+            "value": ""
+        },
+        {
+            "set": "",
+            "from": ".env",
+            "value": ""
+        },
+        {
+            "set": "null",
+            "from": "process",
+            "value": null
+        },
+        {
+            "set": "null",
+            "from": ".env",
+            "value": null
+        },
+        {
+            "set": "own_",
+            "from": "process",
+            "value": "own_"
+        },
+        {
+            "set": "own_",
+            "from": ".env",
+            "value": "own_"
+        }
+    ],
+    "blank": [
+        {
+            "name": "REDIS_URL",
+            "set": "",
+            "from": "process",
+            "value": ""
+        },
+        {
+            "name": "REDIS_URL",
+            "set": "",
+            "from": ".env",
+            "value": ""
+        },
+        {
+            "name": "REDIS_URL",
+            "set": "null",
+            "from": "process",
+            "value": null
+        },
+        {
+            "name": "REDIS_URL",
+            "set": "null",
+            "from": ".env",
+            "value": null
+        },
+        {
+            "name": "REDIS_HOST",
+            "set": "",
+            "from": "process",
+            "value": ""
+        },
+        {
+            "name": "REDIS_HOST",
+            "set": "",
+            "from": ".env",
+            "value": ""
+        },
+        {
+            "name": "REDIS_HOST",
+            "set": "null",
+            "from": "process",
+            "value": null
+        },
+        {
+            "name": "REDIS_HOST",
+            "set": "null",
+            "from": ".env",
+            "value": null
+        },
+        {
+            "name": "REDIS_PORT",
+            "set": "",
+            "from": "process",
+            "value": ""
+        },
+        {
+            "name": "REDIS_PORT",
+            "set": "",
+            "from": ".env",
+            "value": ""
+        },
+        {
+            "name": "REDIS_PORT",
+            "set": "null",
+            "from": "process",
+            "value": null
+        },
+        {
+            "name": "REDIS_PORT",
+            "set": "null",
+            "from": ".env",
+            "value": null
+        },
+        {
+            "name": "REDIS_USERNAME",
+            "set": "",
+            "from": "process",
+            "value": ""
+        },
+        {
+            "name": "REDIS_USERNAME",
+            "set": "",
+            "from": ".env",
+            "value": ""
+        },
+        {
+            "name": "REDIS_USERNAME",
+            "set": "null",
+            "from": "process",
+            "value": null
+        },
+        {
+            "name": "REDIS_USERNAME",
+            "set": "null",
+            "from": ".env",
+            "value": null
+        },
+        {
+            "name": "REDIS_PASSWORD",
+            "set": "",
+            "from": "process",
+            "value": ""
+        },
+        {
+            "name": "REDIS_PASSWORD",
+            "set": "",
+            "from": ".env",
+            "value": ""
+        },
+        {
+            "name": "REDIS_PASSWORD",
+            "set": "null",
+            "from": "process",
+            "value": null
+        },
+        {
+            "name": "REDIS_PASSWORD",
+            "set": "null",
+            "from": ".env",
+            "value": null
+        },
+        {
+            "name": "REDIS_DB",
+            "set": "",
+            "from": "process",
+            "value": ""
+        },
+        {
+            "name": "REDIS_DB",
+            "set": "",
+            "from": ".env",
+            "value": ""
+        },
+        {
+            "name": "REDIS_DB",
+            "set": "null",
+            "from": "process",
+            "value": null
+        },
+        {
+            "name": "REDIS_DB",
+            "set": "null",
+            "from": ".env",
+            "value": null
+        },
+        {
+            "name": "REDIS_QUEUE_CONNECTION",
+            "set": "",
+            "from": "process",
+            "value": ""
+        },
+        {
+            "name": "REDIS_QUEUE_CONNECTION",
+            "set": "",
+            "from": ".env",
+            "value": ""
+        },
+        {
+            "name": "REDIS_QUEUE_CONNECTION",
+            "set": "null",
+            "from": "process",
+            "value": null
+        },
+        {
+            "name": "REDIS_QUEUE_CONNECTION",
+            "set": "null",
+            "from": ".env",
+            "value": null
+        },
+        {
+            "name": "REDIS_QUEUE",
+            "set": "",
+            "from": "process",
+            "value": ""
+        },
+        {
+            "name": "REDIS_QUEUE",
+            "set": "",
+            "from": ".env",
+            "value": ""
+        },
+        {
+            "name": "REDIS_QUEUE",
+            "set": "null",
+            "from": "process",
+            "value": null
+        },
+        {
+            "name": "REDIS_QUEUE",
+            "set": "null",
+            "from": ".env",
+            "value": null
+        }
+    ],
+    "settings": [
+        {
+            "name": "url",
+            "value": "",
+            "key": "0 queues:default",
+            "error_12": null,
+            "error_13": null
+        },
+        {
+            "name": "url",
+            "value": null,
+            "key": "0 queues:default",
+            "error_12": null,
+            "error_13": null
+        },
+        {
+            "name": "scheme",
+            "value": "",
+            "key": null,
+            "error_12": "RedisException",
+            "error_13": "RedisException"
+        },
+        {
+            "name": "scheme",
+            "value": null,
+            "key": "0 queues:default",
+            "error_12": null,
+            "error_13": null
+        },
+        {
+            "name": "host",
+            "value": "",
+            "key": null,
+            "error_12": "RedisException",
+            "error_13": "InvalidArgumentException"
+        },
+        {
+            "name": "host",
+            "value": null,
+            "key": null,
+            "error_12": "RedisException",
+            "error_13": "InvalidArgumentException"
+        },
+        {
+            "name": "port",
+            "value": "",
+            "key": null,
+            "error_12": "TypeError",
+            "error_13": "TypeError"
+        },
+        {
+            "name": "port",
+            "value": null,
+            "key": null,
+            "error_12": "RedisException",
+            "error_13": "RedisException"
+        },
+        {
+            "name": "username",
+            "value": "",
+            "key": "0 queues:default",
+            "error_12": null,
+            "error_13": null
+        },
+        {
+            "name": "username",
+            "value": null,
+            "key": "0 queues:default",
+            "error_12": null,
+            "error_13": null
+        },
+        {
+            "name": "password",
+            "value": "",
+            "key": "0 queues:default",
+            "error_12": null,
+            "error_13": null
+        },
+        {
+            "name": "password",
+            "value": null,
+            "key": "0 queues:default",
+            "error_12": null,
+            "error_13": null
+        },
+        {
+            "name": "database",
+            "value": "",
+            "key": "0 queues:default",
+            "error_12": null,
+            "error_13": null
+        },
+        {
+            "name": "database",
+            "value": null,
+            "key": "0 queues:default",
+            "error_12": null,
+            "error_13": null
+        }
+    ],
+    "connections": [
+        {
+            "connection": "",
+            "key": "0 queues:default"
+        },
+        {
+            "connection": null,
+            "key": "0 queues:default"
+        }
+    ],
+    "sections": [
+        {
+            "php": "'options' => ['prefix' => 'shared_'], 'default' => ['host' => env('REDIS_HOST', '127.0.0.1'), 'port' => env('REDIS_PORT', '6379'), 'database' => '0']",
+            "plain": "0 shared_queues:default",
+            "key": "0 shared_queues:default"
+        },
+        {
+            "php": "'options' => ['prefix' => 'shared_'], 'default' => ['host' => env('REDIS_HOST', '127.0.0.1'), 'port' => env('REDIS_PORT', '6379'), 'database' => '0', 'prefix' => null]",
+            "plain": "0 shared_queues:default",
+            "key": "0 shared_queues:default"
+        },
+        {
+            "php": "'default' => ['host' => env('REDIS_HOST', '127.0.0.1'), 'port' => env('REDIS_PORT', '6379'), 'database' => '2']",
+            "plain": "2 queues:default",
+            "key": "2 queues:default"
+        },
+        {
+            "php": "'options' => ['prefix' => null], 'default' => ['host' => env('REDIS_HOST', '127.0.0.1'), 'port' => env('REDIS_PORT', '6379'), 'database' => '2', 'name' => 'jobs']",
+            "plain": "2 queues:default",
+            "key": "2 queues:default"
+        },
+        {
+            "php": "'options' => ['prefix' => 'shared_'], 'default' => ['host' => env('REDIS_HOST', '127.0.0.1'), 'port' => env('REDIS_PORT', '6379'), 'database' => '0', 'prefix' => 'own_']",
+            "plain": "0 shared_queues:default",
+            "key": "0 own_queues:default"
+        },
+        {
+            "php": "'options' => ['prefix' => 'shared_'], 'default' => ['host' => env('REDIS_HOST', '127.0.0.1'), 'port' => env('REDIS_PORT', '6379'), 'database' => '0', 'options' => ['prefix' => 'own_']]",
+            "plain": "0 shared_queues:default",
+            "key": "0 own_queues:default"
+        },
+        {
+            "php": "'options' => ['prefix' => 'shared_', 'database' => '3'], 'default' => ['host' => env('REDIS_HOST', '127.0.0.1'), 'port' => env('REDIS_PORT', '6379'), 'database' => '0']",
+            "plain": "0 shared_queues:default",
+            "key": "3 shared_queues:default"
+        },
+        {
+            "php": "'options' => ['prefix' => 'shared_', 'database' => null], 'default' => ['host' => env('REDIS_HOST', '127.0.0.1'), 'port' => env('REDIS_PORT', '6379'), 'database' => '2']",
+            "plain": "2 shared_queues:default",
+            "key": "0 shared_queues:default"
+        }
+    ],
+    "queues": [
+        {
+            "driver": "redis",
+            "queue": null,
+            "on": "default"
+        },
+        {
+            "driver": "database",
+            "queue": null,
+            "on": "default"
+        },
+        {
+            "driver": "redis",
+            "queue": "",
+            "on": "default"
+        },
+        {
+            "driver": "database",
+            "queue": "",
+            "on": "default"
+        },
+        {
+            "driver": "redis",
+            "queue": "0",
+            "on": "default"
+        },
+        {
+            "driver": "database",
+            "queue": "0",
+            "on": "default"
+        },
+        {
+            "driver": "redis",
+            "queue": "00",
+            "on": "00"
+        },
+        {
+            "driver": "database",
+            "queue": "00",
+            "on": "00"
+        },
+        {
+            "driver": "redis",
+            "queue": "mail",
+            "on": "mail"
+        },
+        {
+            "driver": "database",
+            "queue": "mail",
+            "on": "mail"
+        }
+    ]
+}

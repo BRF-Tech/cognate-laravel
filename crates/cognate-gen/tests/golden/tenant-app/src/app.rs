@@ -36,8 +36,17 @@ pub fn configure() -> ApplicationBuilder {
         })
         // The `database` queue keeps its jobs in this app's own tables (src/queue_tables.rs).
         .with_config(|config, env| {
-            crate::queue_tables::configure(config, env.get::<String>("COGNATE_QUEUE_PREFIX"));
+            crate::queue_tables::configure(config, env.get::<String>("COGNATE_QUEUE_PREFIX"), true);
         })
+        // The `redis` queues of config/queue.php, in keys of this app's own (src/queue_redis.rs).
+        .with_config(|config, env| {
+            crate::queue_redis::configure(config, |name| env.get::<String>(name));
+        })
+        // A job sent inside a transaction (src/queue_within.rs).
+        .with_config(|config, _| crate::queue_within::configure(config))
+        .with_services(|app| crate::queue_within::register(app))
+        // Jobs that wait for a worker are no error, so the log names it (src/queueing.rs).
+        .booted(|_| async { crate::queueing::note_worker() })
         // PHP's CORS headers (src/cors.rs).
         .with_middleware(|middleware, _| {
             middleware.remove::<laravel::http::middleware::HandleCors>();

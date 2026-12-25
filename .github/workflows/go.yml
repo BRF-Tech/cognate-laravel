@@ -30,6 +30,14 @@ jobs:
   golden-apps:
     name: golden Go apps build and pass their tests (go.laravel.com v0.5.0)
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      COGNATE_TEST_REDIS_PORT: '6379'
     steps:
       # A golden app with the bridge requires github.com/brf-tech/cognate-laravel/go, and its
       # go.mod carries the replace `--cognate-go-path` writes (=> ../../../../../go): it builds

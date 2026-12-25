@@ -249,12 +249,8 @@ var courierServer = regexp.MustCompile(`127\.0\.0\.1:\d+`)
 // oneServer takes the partner's port out of a text: it is another one each time.
 func oneServer(text string) string { return courierServer.ReplaceAllString(text, "SERVER") }
 
-// refused reports whether the generated app answers 501 where PHP goes on: a job it doesn't
-// translate, and one PHP pushes to the table before the transaction it is sent in commits.
-func refused(c courierCase) bool {
-	return strings.HasSuffix(c.Path, "/seal") ||
-		c.Queue == "database" && (strings.HasSuffix(c.Path, "/sort") || strings.HasSuffix(c.Path, "/drop"))
-}
+// refused reports whether the generated app answers 501 where PHP goes on: a job it doesn't translate.
+func refused(c courierCase) bool { return strings.HasSuffix(c.Path, "/seal") }
 
 func TestQueuedJobsRunAsPHP(t *testing.T) {
 	var cases []courierCase
@@ -299,6 +295,9 @@ func TestQueuedJobsRunAsPHP(t *testing.T) {
 
 // A queue this app can't send to answers 501 before anything is written, and the app starts.
 func TestQueuedJobsThatCannotBeSentWriteNothing(t *testing.T) {
+	// Its Redis server has an option the generated app doesn't read.
+	t.Setenv("REDIS_URL", "redis://127.0.0.1?timeout=1")
+	t.Setenv("REDIS_QUEUE_CONNECTION", "default")
 	for _, on := range []struct{ connection, tables string }{
 		{"redis", "go"}, {"database", ""}, {"database", "php"}, {"null", "go"},
 	} {

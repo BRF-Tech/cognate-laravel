@@ -474,6 +474,7 @@
     }
   ],
   "warnings": [
+    "queued jobs need the generated app's own worker: run its `queue:work <connection>` beside it. What it sends to `database` (driver `database`) waits in its own storage until then, without an error; PHP's `queue:work` and Horizon never read it",
     "no audit.json given: package routes and config files are recognised by namespace and name only"
   ]
 }

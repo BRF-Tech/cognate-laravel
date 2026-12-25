@@ -14,10 +14,10 @@
 //! - the `deferred`, `background` and `failover` drivers: laravel-rust has none of them, so the
 //!   dispatch answers 501 before the job goes anywhere (`unsent`);
 //! - the `database` driver: laravel-rust's own queue, in this app's own tables
-//!   (`src/queue_tables.rs`), pushed at once outside a transaction with `laravel::queue::dispatch`.
-//!   Inside one PHP pushes it before the commit, which laravel-rust doesn't do (it holds every
-//!   dispatch until the commit: laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`), so that
-//!   path answers 501 (`crate::php::not_translated`), never a silent wait;
+//!   (`src/queue_tables.rs`), pushed at once with `laravel::queue::dispatch`. Inside a transaction
+//!   laravel-rust would hold it until the commit (laravel-rust-queue 0.1.5
+//!   `src/queue/dispatch.rs:173`); PHP writes the row in the transaction when the jobs are on its
+//!   connection, and beside it when they are on another (`push_inside`);
 //! - any other driver answers 501.
 //!
 //! A handler, a middleware or a command that may send a job asks `ready` first, so a 501 of these
@@ -48,7 +48,14 @@ where
     let target = target(connection)?;
     // Also before a job that waits: its 501 after the commit would come too late.
     sendable(&target).await?;
-    run(job, &target, after_commit, queue.map(str::to_owned), site).await
+    let queue = queue.filter(|queue| named(queue)).map(str::to_owned);
+    run(job, &target, after_commit, queue, site).await
+}
+
+/// PHP sends a job on the queue `''` or `'0'` to the connection's own (`$queue ?: $this->default` in
+/// `DatabaseQueue::getQueue()` and `RedisQueue::getQueue()`).
+fn named(queue: &str) -> bool {
+    !matches!(queue, "" | "0")
 }
 
 /// PHP's rules for one job and one connection.
@@ -64,10 +71,14 @@ where
 {
     crate::php::check_json_gap()?;
     if after_commit.unwrap_or(target.after_commit) {
+        // The commit runs in a task of its own, which knows no tenant.
+        let mut tenant = current_tenant();
         if target.driver == "sync" && began_inside().await? {
-            return Err(crate::php::not_translated(format!(
-                "a `sync` job sent in a tenant after the commit of a transaction the tenant is inside of ({site}): PHP runs it when the tenant has ended"
-            )));
+            tenant = BEGAN_IN.try_with(Clone::clone).map_err(|_| {
+                crate::php::not_translated(format!(
+                    "a job sent after the commit of a transaction the generated code didn't open here ({site})"
+                ))
+            })?;
         }
         let target = target.clone();
         // A replayed request's frozen clock (`crate::clock`) goes with the job: the callback runs
@@ -75,9 +86,16 @@ where
         // request's time (`Carbon::setTestNow()` holds for the whole PHP request).
         let frozen = crate::clock::frozen_at();
         return laravel::db::after_commit(move || async move {
+            let pushed = async {
+                if target.driver == "sync" {
+                    run_at_commit(job, tenant).await
+                } else {
+                    push(job, &target, queue).await
+                }
+            };
             match frozen {
-                Some(at) => crate::clock::frozen(at, push(job, &target, queue)).await,
-                None => push(job, &target, queue).await,
+                Some(at) => crate::clock::frozen(at, pushed).await,
+                None => pushed.await,
             }
             .map_err(crate::errors::Exception::after_commit)
         })
@@ -85,48 +103,149 @@ where
         .map_err(crate::errors::Exception::committed);
     }
     if target.driver == "sync" {
-        return run_here(job).await;
+        return run_here(job, None).await;
     }
-    if in_transaction().await? {
-        return Err(pushed_inside(target, site));
+    if !in_transaction().await? {
+        return push(job, target, queue).await;
     }
-    push(job, target, queue).await
+    // PHP pushes it at once.
+    let pushed = if target.driver == "database" {
+        push_inside(job, target, queue, jobs_connection()).await
+    } else {
+        outside(push(job, target, queue)).await
+    };
+    pushed.unwrap_or_else(|| Err(pushed_inside(target, site)))
 }
 
-/// Whether another connection than the configured default is current (a tenant's), and began to be inside
-/// the open transaction, which is of another one.
+/// Whether the open transaction is of another connection than the current one: a tenant was started
+/// inside it.
 async fn began_inside() -> laravel::Result<bool> {
-    let current = laravel::db::default_connection()?;
-    Ok(current.name() != laravel::config().database.default
-        && !current.in_transaction()
-        && in_transaction().await?)
+    Ok(!laravel::db::default_connection()?.in_transaction() && in_transaction().await?)
+}
+
+/// Where a `sync` job runs.
+#[derive(Clone)]
+struct Here {
+    /// The default connection.
+    connection: String,
+    /// The tenant PHP's payload names, where it isn't the one the job was sent in (`run_at_commit`).
+    tenant: Option<Option<String>>,
 }
 
 tokio::task_local! {
-    /// The default connection where a `sync` job was sent.
-    static HERE: String;
+    static HERE: Here;
 }
 
 /// Runs a `sync` job now. laravel-rust gives it a fresh context, which keeps the open transaction but
 /// not the current default connection, a tenant's: `here` puts that back.
-async fn run_here<J>(job: J) -> laravel::Result<()>
+async fn run_here<J>(job: J, tenant: Option<Option<String>>) -> laravel::Result<()>
 where
     J: laravel::queue::Job + Send + 'static,
 {
-    let job = laravel::queue::dispatch_sync(job);
-    match laravel::db::default_connection() {
-        Ok(current) => HERE.scope(current.name().to_owned(), job).await,
-        Err(_) => job.await,
+    let connection = laravel::db::default_connection()?.name().to_owned();
+    HERE.scope(Here { connection, tenant }, laravel::queue::dispatch_sync(job))
+        .await
+}
+
+tokio::task_local! {
+    /// The tenant the open transaction was begun in.
+    static BEGAN_IN: Option<String>;
+}
+
+/// The key of the tenant the running code is in.
+fn current_tenant() -> Option<String> {
+    cognate::current_context("tenant").map(|tenant| tenant.id)
+}
+
+/// A `sync` job that waited for the commit. PHP makes its payload and runs it only then
+/// (`SyncQueue::push`), in `tenant`: one started inside the transaction has ended.
+async fn run_at_commit<J>(job: J, tenant: Option<String>) -> laravel::Result<()>
+where
+    J: laravel::queue::Job + Send + 'static,
+{
+    crate::php::check_json_gap()?;
+    match tenant {
+        Some(tenant) => {
+            let job = run_here(job, Some(Some(tenant.clone())));
+            crate::bridge::run_in(&tenant, job).await
+        }
+        None => crate::bridge::central(run_here(job, Some(None))).await,
+    }
+}
+
+/// The tenant a job runs in: the one it names, except in `run_at_commit`.
+pub fn tenant(named: Option<String>) -> Option<String> {
+    match HERE.try_with(|here| here.tenant.clone()) {
+        Ok(Some(at_commit)) => at_commit,
+        _ => named,
     }
 }
 
 /// The body of a job that names no tenant: a `sync` one stays in the tenant it was sent in, as in PHP,
 /// and a worker's runs centrally.
-pub async fn here<F: std::future::Future>(body: F) -> F::Output {
-    match HERE.try_with(Clone::clone) {
+pub async fn here<F: Future>(body: F) -> F::Output {
+    match HERE.try_with(|here| here.connection.clone()) {
         Ok(name) => laravel::db::using_connection(name, body).await,
         Err(_) => body.await,
     }
+}
+
+/// A job of the `database` queue while a transaction is open. On its connection PHP's row is part of
+/// it, and goes with a rollback, a savepoint's too; on another one the row is written at once, and
+/// stays. `php`: the jobs' connection (`jobs_connection`).
+async fn push_inside<J>(
+    job: J,
+    target: &Target,
+    queue: Option<String>,
+    php: Option<String>,
+) -> Option<laravel::Result<()>>
+where
+    J: laravel::queue::Job + Send + 'static,
+{
+    let php = php?;
+    let connection = if php.is_empty() {
+        laravel::db::default_connection()
+    } else if php == laravel::config().database.default {
+        laravel::db::connection(&php)
+    } else {
+        return outside(push(job, target, queue)).await;
+    };
+    match connection {
+        Ok(connection) if connection.in_transaction() => {
+            crate::queue_within::push(job, target, queue, connection).await
+        }
+        Ok(_) => outside(push(job, target, queue)).await,
+        Err(error) => Some(Err(error)),
+    }
+}
+
+tokio::task_local! {
+    /// The context as it was before the open transaction began.
+    static OUTSIDE: laravel::context::Context;
+}
+
+/// `DB::transaction()`. PHP pushes a job at once, also inside one; laravel-rust would hold it until
+/// the commit. The context from before the transaction isn't in it, so what `outside` runs there
+/// isn't held.
+pub async fn transaction<T, F>(callback: F) -> laravel::Result<T>
+where
+    F: AsyncFnOnce(&mut laravel::db::Transaction<'_>) -> laravel::Result<T>,
+{
+    let transaction = laravel::db::transaction(callback);
+    if OUTSIDE.try_with(|_| ()).is_ok() {
+        return transaction.await;
+    }
+    let transaction = BEGAN_IN.scope(current_tenant(), transaction);
+    match laravel::context::Context::current() {
+        Some(context) => OUTSIDE.scope(context, transaction).await,
+        None => transaction.await,
+    }
+}
+
+/// Runs `push` outside the open transaction, or answers `None` where that isn't known.
+pub async fn outside<F: Future>(push: F) -> Option<F::Output> {
+    let context = OUTSIDE.try_with(Clone::clone).ok()?;
+    Some(context.scope(push).await)
 }
 
 /// The job, sent now: in place on the `sync` driver, to laravel-rust's connection of the same
@@ -137,8 +256,13 @@ where
 {
     crate::php::check_json_gap()?;
     if target.driver == "sync" {
-        return run_here(job).await;
+        return run_here(job, None).await;
     }
+    let queue = if target.driver == "redis" {
+        crate::queue_redis::queue_name(&target.connection, queue)?
+    } else {
+        queue
+    };
     let mut pending = laravel::queue::dispatch(job).on_connection(target.connection.clone());
     if let Some(queue) = queue {
         pending = pending.on_queue(queue);
@@ -221,7 +345,7 @@ pub struct Site {
     pub connection: Option<&'static str>,
     /// What the job says about it (`None`: the connection decides).
     pub after_commit: Option<bool>,
-    /// It may run inside a transaction.
+    /// It may run inside a transaction (told only where that may stop it: `jobs_connection`).
     pub inside: bool,
     pub then: &'static [Site],
 }
@@ -244,17 +368,18 @@ pub async fn ready(sites: &'static [Site]) -> laravel::Result<()> {
             continue;
         }
         sendable(&target).await?;
-        if inside && !waits {
+        if inside && !waits && target.driver == "database" && jobs_connection().is_none() {
             return Err(pushed_inside(&target, site.at));
         }
     }
     Ok(())
 }
 
-/// The 501 of a job PHP pushes before the commit.
+/// The 501 of a job PHP pushes before the commit, where the transaction or the jobs' connection
+/// isn't known.
 fn pushed_inside(target: &Target, site: &str) -> laravel::Error {
     crate::php::not_translated(format!(
-        "a job dispatched to the `{}` queue inside a transaction ({site}): PHP pushes it before the commit, laravel-rust can't (see cognate/report.json)",
+        "a job dispatched to the `{}` queue inside a transaction ({site}): PHP pushes it before the commit, and whether the row belongs to the transaction isn't known here (see cognate/report.json)",
         target.connection
     ))
 }
@@ -262,10 +387,14 @@ fn pushed_inside(target: &Target, site: &str) -> laravel::Error {
 /// Whether this app can send a job to `target`: in place, or to its own `database` queue, whose
 /// tables are there (src/queue_tables.rs).
 async fn sendable(target: &Target) -> laravel::Result<()> {
-    use laravel::config::queue::{ConnectionConfig, FailedJobs};
+    use laravel::config::queue::ConnectionConfig;
     let name = &target.connection;
     if target.driver == "sync" {
         return Ok(());
+    }
+    if target.driver == "redis" {
+        crate::queue_redis::sendable(name)?;
+        return failed_table(name).await;
     }
     if target.driver != "database" {
         return Err(crate::php::not_translated(format!(
@@ -280,6 +409,13 @@ async fn sendable(target: &Target) -> laravel::Result<()> {
         )));
     };
     own_table(name, jobs.connection.as_deref(), &jobs.table, "available_at").await?;
+    failed_table(name).await
+}
+
+/// The failed jobs' table, which every driver's worker writes.
+async fn failed_table(name: &str) -> laravel::Result<()> {
+    use laravel::config::queue::FailedJobs;
+    let config = laravel::config();
     if let FailedJobs::Database(failed) = &config.queue.failed {
         own_table(name, failed.connection.as_deref(), &failed.table, "failed_at").await?;
     }
@@ -330,6 +466,32 @@ async fn own_table(
     Ok(())
 }
 
+/// Says once, when the app starts to serve, that the jobs of `queue.default` wait for this app's
+/// own worker (`src/app.rs`). Nothing else would: a job no worker takes is no error.
+pub fn note_worker() {
+    if let Ok(target) = target(None)
+        && let Some(note) = worker_note(std::env::args().nth(1).as_deref(), &target)
+    {
+        let note = if target.driver == "redis" {
+            note + &crate::queue_redis::names(&target.connection)
+        } else {
+            note
+        };
+        tracing::warn!("{note}");
+    }
+}
+
+/// `command`: the program's first argument; without one, or with a flag, it serves.
+fn worker_note(command: Option<&str>, target: &Target) -> Option<String> {
+    let serves = command.is_none_or(|c| c == "serve" || c.starts_with('-'));
+    (serves && matches!(target.driver.as_str(), "database" | "redis")).then(|| {
+        format!(
+            "cognate: jobs on the queue connection `{0}` wait until this app's own worker runs: `queue:work {0}`. PHP's queue:work and Horizon don't read them.",
+            target.connection
+        )
+    })
+}
+
 /// The connection PHP sends a job to, as `config/queue.php` defines it: the one the job names, else
 /// `queue.default`.
 pub fn target(connection: Option<&str>) -> laravel::Result<Target> {
@@ -337,12 +499,14 @@ pub fn target(connection: Option<&str>) -> laravel::Result<Target> {
         Some(c) => c.to_owned(),
         None => match env_text("QUEUE_CONNECTION") {
             None => "sync".to_owned(),
-            Some(v) => v.unwrap_or_default(),
+            Some(v) => v.unwrap_or_else(|| "null".to_owned()),
         },
     };
     let (driver, after_commit) = match name.as_str() {
+        "null" => ("null", false),
         "sync" => ("sync", false),
         "database" => ("database", true),
+        "redis" => ("redis", false),
         "deferred" => return Err(unsent(&name, "deferred")),
         "background" => return Err(unsent(&name, "background")),
         "failover" => return Err(unsent(&name, "failover")),
@@ -352,5 +516,14 @@ pub fn target(connection: Option<&str>) -> laravel::Result<Target> {
         connection: name,
         driver: driver.to_owned(),
         after_commit,
+    })
+}
+
+/// The database connection PHP writes the jobs of the `database` queue on (`config/queue.php`): `""` is the
+/// current default one. `None`: it is computed.
+fn jobs_connection() -> Option<String> {
+    Some(match env_text("DB_QUEUE_CONNECTION") {
+        None => "".to_owned(),
+        Some(v) => v.unwrap_or_default(),
     })
 }

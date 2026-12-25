@@ -23,8 +23,8 @@
   "summary": {
     "units": 35,
     "by_status": {
-      "generated": 29,
-      "partial": 6
+      "generated": 32,
+      "partial": 3
     },
     "by_kind": {
       "config": {
@@ -37,12 +37,10 @@
         "generated": 1
       },
       "function": {
-        "generated": 3,
-        "partial": 1
+        "generated": 4
       },
       "handler": {
-        "generated": 10,
-        "partial": 1
+        "generated": 11
       },
       "job": {
         "generated": 2
@@ -54,8 +52,7 @@
         "generated": 2
       },
       "route": {
-        "generated": 10,
-        "partial": 1
+        "generated": 11
       },
       "service": {
         "partial": 1
@@ -65,7 +62,7 @@
   "routes": {
     "total": 11,
     "registered": 11,
-    "complete": 10,
+    "complete": 11,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {},
@@ -197,16 +194,17 @@
     {
       "kind": "route",
       "id": "route:POST api/orders/{number}/{total}",
-      "status": "partial",
-      "reasons": [
-        "See `handler:App\\Http\\Controllers\\OrderController@store` for the scope of the 501 response."
-      ],
+      "status": "generated",
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/OrderController.php:17",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/orders/{number}/{total}",
-        "php": "App\\Http\\Controllers\\OrderController@store"
+        "php": "App\\Http\\Controllers\\OrderController@store",
+        "run_time_guards": [
+          "app/Services/Checkout.php:18: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)",
+          "app/Services/Checkout.php:19: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
+        ]
       }
     },
     {
@@ -220,7 +218,7 @@
         "diff_key": "POST api/orders/{order}/bill",
         "php": "App\\Http\\Controllers\\OrderController@bill",
         "run_time_guards": [
-          "app/Http/Controllers/OrderController.php:43: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/OrderController.php:43: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
           "app/Observers/InvoiceObserver.php:17: an integer operation whose result may leave the integers"
@@ -238,7 +236,7 @@
         "diff_key": "POST api/orders/{order}/confirm",
         "php": "App\\Http\\Controllers\\OrderController@confirm",
         "run_time_guards": [
-          "app/Http/Controllers/OrderController.php:28: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/OrderController.php:28: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -278,7 +276,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/OrderController.php:43: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/OrderController.php:43: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
           "app/Observers/InvoiceObserver.php:17: an integer operation whose result may leave the integers"
@@ -297,7 +295,7 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Http/Controllers/OrderController.php:28: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Http/Controllers/OrderController.php:28: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -398,18 +396,7 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\OrderController@store",
-      "status": "partial",
-      "reasons": [
-        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
-      ],
-      "gaps": [
-        {
-          "class": "no_equivalent",
-          "construct": "job pushed to a queue inside a transaction",
-          "location": "app/Services/Checkout.php:18",
-          "evidence": "PHP can push `IssueInvoice` to a non-`sync` queue before `DB::transaction()` commits when `afterCommit` is off (Laravel 13 `Queue::enqueueUsing`). Deferring the push until commit would lose it on rollback. Only this timing requires a 501 response. Where job dispatch is supported, dispatch outside a transaction, on the `sync` driver or after commit follows PHP's timing."
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/order_controller.rs",
       "source": "app/Http/Controllers/OrderController.php:17",
       "details": {
@@ -418,8 +405,8 @@
         "methods": 1,
         "methods_translated": 1,
         "run_time_guards": [
-          "app/Services/Checkout.php:18: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)",
-          "app/Services/Checkout.php:19: queue readiness depends on QUEUE_CONNECTION (driver, transaction timing and worker support)"
+          "app/Services/Checkout.php:18: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)",
+          "app/Services/Checkout.php:19: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ]
       }
     },
@@ -539,18 +526,7 @@
     {
       "kind": "function",
       "id": "function:App\\Services\\Checkout::place",
-      "status": "partial",
-      "reasons": [
-        "The analysis covers the full body. The listed gaps identify paths that require a 501 response."
-      ],
-      "gaps": [
-        {
-          "class": "no_equivalent",
-          "construct": "job pushed to a queue inside a transaction",
-          "location": "app/Services/Checkout.php:18",
-          "evidence": "PHP can push `IssueInvoice` to a non-`sync` queue before `DB::transaction()` commits when `afterCommit` is off (Laravel 13 `Queue::enqueueUsing`). Deferring the push until commit would lose it on rollback. Only this timing requires a 501 response. Where job dispatch is supported, dispatch outside a transaction, on the `sync` driver or after commit follows PHP's timing."
-        }
-      ],
+      "status": "generated",
       "file": "src/app_code.rs",
       "source": "app/Services/Checkout.php:13",
       "details": {
@@ -628,12 +604,6 @@
       "first": "app/Services/Checkout.php:40"
     },
     {
-      "class": "no_equivalent",
-      "construct": "job pushed to a queue inside a transaction",
-      "count": 2,
-      "first": "app/Services/Checkout.php:18"
-    },
-    {
       "class": "not_yet",
       "construct": "Symfony's error page for a status without an `errors::` view",
       "count": 1,
@@ -654,6 +624,7 @@
     }
   ],
   "warnings": [
+    "queued jobs need the generated app's own worker: run its `queue:work <connection>` beside it. What it sends to `database` (driver `database`), `redis` (driver `redis`) waits in its own storage until then, without an error; PHP's `queue:work` and Horizon never read it",
     "no audit.json given: package routes and config files are recognised by namespace and name only"
   ]
 }
