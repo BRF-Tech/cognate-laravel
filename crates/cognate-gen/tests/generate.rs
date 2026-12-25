@@ -2458,7 +2458,9 @@ fn the_laravel_version_says_where_a_tenants_jobs_are_written() {
         copy_tree(&root().join("tests/fixtures/tenant-app/app"), &app);
         let job = app.join("app/Jobs/MarkNoteSeen.php");
         let text = std::fs::read_to_string(&job).unwrap();
-        let (class, _) = text.split_once("    public function handle(): void\n").unwrap();
+        let (class, _) = text
+            .split_once("    public function handle(): void\n")
+            .unwrap();
         let handle = "    public function handle(): void\n    {\n        if ($this->noteId === 0) {\n            return;\n        }\n    }\n}\n";
         std::fs::write(&job, format!("{class}{handle}")).unwrap();
         let mut opts = options("tenant-app");
