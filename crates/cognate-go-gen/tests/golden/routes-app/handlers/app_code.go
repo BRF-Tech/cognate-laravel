@@ -6,11 +6,13 @@
 package handlers
 
 import (
+	"context"
 	"time"
 
 	"app/models"
 	"app/php"
 	"app/phprt"
+	"app/services"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -54,7 +56,7 @@ func AppBargeBerth(r *web.Request, cognate_this models.Barge) (string, error) {
 
 // AppBargeBerths is PHP's `App\Models\Barge::berths` (app/Models/Barge.php:37), one of the app's own methods its handlers call.
 func AppBargeBerths(r *web.Request, cognate_this models.Barge) (int64, error) {
-	cognate_go1 := cognate_this.ID * int64(3)
+	cognate_go1 := php.IntMul(cognate_this.ID, int64(3))
 	return cognate_go1, nil
 }
 
@@ -277,4 +279,288 @@ func AppMarkerObserverSaving(r *web.Request, marker models.Marker) error {
 	}
 	_ = cognate_go3
 	return nil
+}
+
+// AppWeavingDeskFault is PHP's `App\Weaving\WeavingDesk::fault` (app/Weaving/WeavingDesk.php:64), one of the app's own methods its handlers call.
+func AppWeavingDeskFault(r *web.Request, e *php.Exception) (*php.Exception, error) {
+	cognate_go1, err := php.ExceptionMessage(e)
+	if err != nil {
+		return nil, err
+	}
+	reason := cognate_go1
+	_ = reason
+	cognate_go2, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+		reason := reason
+		_ = reason
+		return func() string {
+			cognate_goM := reason
+			_ = cognate_goM
+			if phprt.Identical(cognate_goM, "frayed") {
+				return "The thread is frayed."
+			}
+			if phprt.Identical(cognate_goM, "short") {
+				return "The thread is too short."
+			}
+			return "The loom stopped."
+		}()
+	})
+	if err != nil {
+		return nil, err
+	}
+	cognate_go3 := cognate_go2
+	cognate_go4, err := phprt.CatchIn(r, func(rt *phprt.Rt) int64 {
+		reason := reason
+		_ = reason
+		return func() int64 {
+			cognate_goM := reason
+			_ = cognate_goM
+			if phprt.Identical(cognate_goM, "short") {
+				return int64(409)
+			}
+			if phprt.Identical(cognate_goM, "frayed") {
+				return int64(422)
+			}
+			return int64(500)
+		}()
+	})
+	if err != nil {
+		return nil, err
+	}
+	cognate_go5 := &php.Exception{Classes: []string{"App\\Weaving\\WeavingFault", "RuntimeException", "Exception", "Throwable"}, Message: cognate_go3, Props: php.Object{{Key: "reason", Value: reason}, {Key: "httpStatus", Value: cognate_go4}}}
+	return cognate_go5, nil
+}
+
+// AppWeavingDeskFreeCode is PHP's `App\Weaving\WeavingDesk::freeCode` (app/Weaving/WeavingDesk.php:84), one of the app's own methods its handlers call.
+func AppWeavingDeskFreeCode(r *web.Request, stem string) (string, error) {
+	try := int64(0)
+	_ = try
+	for try < int64(3) {
+		cognate_go1 := stem + "-" + php.Str(try)
+		code := cognate_go1
+		_ = code
+		cognate_go2, err := model.Query[models.Skein]().Where("code", "=", code).Exists(r)
+		if err != nil {
+			return "", err
+		}
+		if !(cognate_go2) {
+			return code, nil
+		}
+		cognate_go3 := php.IntAdd(try, int64(1))
+		try = cognate_go3
+	}
+	cognate_go4 := stem + "-long"
+	return cognate_go4, nil
+}
+
+// AppWeavingDeskKnot is PHP's `App\Weaving\WeavingDesk::knot` (app/Weaving/WeavingDesk.php:32), one of the app's own methods its handlers call.
+func AppWeavingDeskKnot(r *web.Request, zone string) (string, error) {
+	cognate_go1, err := phprt.CatchIn(r, func(rt *phprt.Rt) *services.PatternBook {
+		return services.PatternBook_CognateBooted(rt)
+	})
+	if err != nil {
+		return "", err
+	}
+	cognate_go2, err := phprt.CatchIn(r, func(rt *phprt.Rt) services.Pattern {
+		cognate_i0 := cognate_go1
+		_ = cognate_i0
+		return cognate_i0.Lookup(rt, "plain")
+	})
+	if err != nil {
+		return "", err
+	}
+	pattern := cognate_go2
+	_ = pattern
+	if pattern == nil {
+		return "", &php.Exception{Classes: []string{"App\\Weaving\\UnknownPattern", "App\\Weaving\\WeavingFault", "RuntimeException", "Exception", "Throwable"}, Message: "No such pattern.", Props: php.Object{{Key: "reason", Value: "pattern_unknown"}, {Key: "httpStatus", Value: int64(404)}}}
+	}
+	cognate_go3 := pattern
+	_ = cognate_go3
+	cognate_go4, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+		pattern := cognate_go3
+		_ = pattern
+		return pattern.I_loom_class(rt)
+	})
+	if err != nil {
+		return "", err
+	}
+	cognate_go5 := cognate_go4
+	cognate_go6, err := phprt.CatchIn(r, func(rt *phprt.Rt) services.Loom {
+		switch phprt.ContainerClass(cognate_go5, "App\\Weaving\\Looms\\PlainLoom", "App\\Weaving\\Looms\\TwillLoom") {
+		case 0:
+			return services.NewPlainLoom(rt)
+		case 1:
+			return services.NewTwillLoom(rt)
+		}
+		panic("unreachable")
+	})
+	if err != nil {
+		return "", err
+	}
+	loom := cognate_go6
+	_ = loom
+	cognate_go7, err := phprt.CatchIn(r, func(rt *phprt.Rt) *services.Draft {
+		loom := loom
+		_ = loom
+		zone := zone
+		_ = zone
+		return loom.I_draft(rt, int64(1), zone)
+	})
+	if err != nil {
+		return "", err
+	}
+	draft := cognate_go7
+	_ = draft
+	cognate_go8, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+		draft := draft
+		_ = draft
+		return draft.F_knot
+	})
+	if err != nil {
+		return "", err
+	}
+	return cognate_go8, nil
+}
+
+// AppWeavingDeskTie is PHP's `App\Weaving\WeavingDesk::tie` (app/Weaving/WeavingDesk.php:45), one of the app's own methods its handlers call.
+func AppWeavingDeskTie(r *web.Request, code string) (int64, error) {
+	id := int64(0)
+	_ = id
+	if cognate_error_48 := func() (cognate_raised error) {
+		defer php.Raised(&cognate_raised)
+		cognate_go6, err := php.TransactionValue(r, func(ctx context.Context) (int64, error) {
+			r := r.WithContext(ctx)
+			_ = r
+			cognate_go1 := code
+			cognate_go2 := int64(8)
+			cognate_go3, err := php.Create[models.Skein](r, "skeins", db.Values{"code": cognate_go1, "bobbin": cognate_go2}, nil)
+			if err != nil {
+				return 0, err
+			}
+			skein := cognate_go3
+			_ = skein
+			if ((code == "frayed") || (code == "short")) || (code == "odd") {
+				cognate_go4 := code
+				cognate_go5 := &php.Exception{Classes: []string{"LogicException", "Exception", "Throwable"}, Message: cognate_go4}
+				return 0, cognate_go5
+			}
+			return skein.ID, nil
+		})
+		if err != nil {
+			return err
+		}
+		id = cognate_go6
+		return nil
+	}(); cognate_error_48 != nil {
+		cognate_go7 := php.Caught(cognate_error_48)
+		_ = cognate_go7
+		if cognate_go7.InstanceOf("LogicException") {
+			e := cognate_go7
+			_ = e
+			cognate_go8, err := AppWeavingDeskFault(r, e)
+			if err != nil {
+				return 0, err
+			}
+			return 0, cognate_go8
+		}
+		return 0, cognate_error_48
+	}
+	return id, nil
+}
+
+// AppWeavingDeskWeave is PHP's `App\Weaving\WeavingDesk::weave` (app/Weaving/WeavingDesk.php:15), one of the app's own methods its handlers call.
+func AppWeavingDeskWeave(r *web.Request, patternId string, zone string, part int64, bobbin int64) (Weft_CognateRecord, error) {
+	cognate_go1, err := phprt.CatchIn(r, func(rt *phprt.Rt) *services.PatternBook {
+		return services.PatternBook_CognateBooted(rt)
+	})
+	if err != nil {
+		return Weft_CognateRecord{}, err
+	}
+	cognate_go2, err := phprt.CatchIn(r, func(rt *phprt.Rt) services.Pattern {
+		cognate_i0 := cognate_go1
+		_ = cognate_i0
+		pattern_id := patternId
+		_ = pattern_id
+		return cognate_i0.Lookup(rt, pattern_id)
+	})
+	if err != nil {
+		return Weft_CognateRecord{}, err
+	}
+	pattern := cognate_go2
+	_ = pattern
+	if pattern == nil {
+		return Weft_CognateRecord{}, &php.Exception{Classes: []string{"App\\Weaving\\UnknownPattern", "App\\Weaving\\WeavingFault", "RuntimeException", "Exception", "Throwable"}, Message: "No such pattern.", Props: php.Object{{Key: "reason", Value: "pattern_unknown"}, {Key: "httpStatus", Value: int64(404)}}}
+	}
+	cognate_go3 := pattern
+	_ = cognate_go3
+	cognate_go4, err := php.Get(r, model.Query[models.Skein]().Where("bobbin", "=", bobbin).OrderBy("id"))
+	if err != nil {
+		return Weft_CognateRecord{}, err
+	}
+	var cognate_go5 []php.Keyed[models.Skein]
+	for cognate_go6, cognate_go7 := range cognate_go4 {
+		_ = cognate_go6
+		skein := cognate_go7
+		_ = skein
+		if skein.Held < int64(5) {
+			cognate_go5 = append(cognate_go5, php.Keyed[models.Skein]{Key: int64(cognate_go6), Item: cognate_go7})
+		}
+	}
+	ready := php.KeyedValues(cognate_go5)
+	_ = ready
+	if len(ready) == 0 {
+		return Weft_CognateRecord{}, &php.Exception{Classes: []string{"App\\Weaving\\EmptyBobbin", "App\\Weaving\\WeavingFault", "RuntimeException", "Exception", "Throwable"}, Message: "No thread is left.", Props: php.Object{{Key: "reason", Value: "bobbin_empty"}, {Key: "httpStatus", Value: int64(409)}}}
+	}
+	cognate_go8, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+		pattern := cognate_go3
+		_ = pattern
+		return pattern.I_loom_class(rt)
+	})
+	if err != nil {
+		return Weft_CognateRecord{}, err
+	}
+	cognate_go9 := cognate_go8
+	cognate_go10, err := phprt.CatchIn(r, func(rt *phprt.Rt) services.Loom {
+		switch phprt.ContainerClass(cognate_go9, "App\\Weaving\\Looms\\PlainLoom", "App\\Weaving\\Looms\\TwillLoom") {
+		case 0:
+			return services.NewPlainLoom(rt)
+		case 1:
+			return services.NewTwillLoom(rt)
+		}
+		panic("unreachable")
+	})
+	if err != nil {
+		return Weft_CognateRecord{}, err
+	}
+	loom := cognate_go10
+	_ = loom
+	cognate_go11, err := phprt.CatchIn(r, func(rt *phprt.Rt) *services.Draft {
+		loom := loom
+		_ = loom
+		part := part
+		_ = part
+		zone := zone
+		_ = zone
+		return loom.I_draft(rt, part, zone)
+	})
+	if err != nil {
+		return Weft_CognateRecord{}, err
+	}
+	draft := cognate_go11
+	_ = draft
+	cognate_go12 := draft
+	cognate_go13 := php.FirstOf(ready)
+	var cognate_go14 []php.Keyed[models.Skein]
+	for cognate_go15, cognate_go16 := range ready {
+		_ = cognate_go15
+		cognate_item := cognate_go16
+		_ = cognate_item
+		cognate_go14 = append(cognate_go14, php.Keyed[models.Skein]{Key: cognate_item.Code, Item: cognate_go16})
+	}
+	cognate_go17, err := php.KeyBy(cognate_go14)
+	if err != nil {
+		return Weft_CognateRecord{}, err
+	}
+	cognate_go18 := cognate_go17
+	cognate_go19 := Weft_CognateRecord{Draft: cognate_go12, First: cognate_go13, ByCode: cognate_go18}
+	return cognate_go19, nil
 }

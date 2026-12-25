@@ -42,6 +42,7 @@ func TestWhatIsntTranslatedIsAGuard(t *testing.T) {
 	}{
 		{"+ past PHP_INT_MAX", func() any { return IntAdd(math.MaxInt64, 1) }},
 		{"- past PHP_INT_MIN", func() any { return IntSub(math.MinInt64, 1) }},
+		{"0 - PHP_INT_MIN", func() any { return IntSub(0, math.MinInt64) }},
 		{"* past PHP_INT_MAX", func() any { return IntMul(math.MaxInt64, 2) }},
 		{"hash('md5', ..)", func() any { return Hash("md5", "x", false) }},
 		{"hash_hmac('md5', ..)", func() any { return HashHmac("md5", "x", "k", false) }},
@@ -485,5 +486,67 @@ func TestABadRangeOfTrimsListIsPHPsWarning(t *testing.T) {
 	list := "a..c."
 	if got := Trim("cab.b", &list); got != "" {
 		t.Errorf("trim() = %q", got)
+	}
+}
+
+func TestSprintfIsPHPs(t *testing.T) {
+	got := Sprintf("%.2f|%.1f|%.12f|%.0f|%.1f|%e|%.3e|%5.1f|%-6s|%'*8s|%+d|%05d|%x|%X|%b|%o|%u|%c|%s|%10.4f",
+		1.005, 0.25, 0.0001220703125, 2.5, 0.35, 12.3456, 0.000123456, 3.08159, "ab", "cd", int64(5), int64(-42),
+		int64(255), int64(255), int64(5), int64(8), int64(-1), int64(65), 0.1+0.2, -3.04159)
+	want := "1.00|0.2|0.000122070312|2|0.3|1.234560e+1|1.235e-4|  3.1|ab    |******cd|+5|-0042|ff|FF|101|10|18446744073709551615|A|0.3|   -3.0416"
+	if got != want {
+		t.Errorf("Sprintf() = %q, want %q", got, want)
+	}
+	for _, c := range []struct {
+		format, class, message string
+		args                   []Value
+	}{
+		{"%s %s", "ArgumentCountError", "3 arguments are required, 2 given", []Value{"a"}},
+		{"%", "ArgumentCountError", "2 arguments are required, 1 given", nil},
+		{"%", "ValueError", "Missing format specifier at end of string", []Value{"a"}},
+		{"%y", "ValueError", `Unknown format specifier "y"`, []Value{"a"}},
+	} {
+		_, err := Catch(func() string { return Sprintf(c.format, c.args...) })
+		if e, ok := errors.AsType[*php.Exception](err); !ok || !e.InstanceOf(c.class) || e.Message != c.message {
+			t.Errorf("Sprintf(%q) error = %v, want %s: %s", c.format, err, c.class, c.message)
+		}
+	}
+}
+
+// A test gives random_int() the bytes PHP's engine was given: the numbers are PHP's.
+func TestRandomIntReadsItsSource(t *testing.T) {
+	bytes := []byte{1, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 9, 9, 9, 9}
+	restore := SetRandomSource(func(b []byte) error {
+		if len(bytes) < len(b) {
+			return errors.New("no more bytes")
+		}
+		copy(b, bytes)
+		bytes = bytes[len(b):]
+		return nil
+	})
+	defer restore()
+	if n := RandomInt(0, 4294967295); n != 1 {
+		t.Errorf("the first number is %d, want 1", n)
+	}
+	if n := RandomInt(0, 4294967295); n != 4294967295 {
+		t.Errorf("the second number is %d, want 4294967295", n)
+	}
+	if _, err := Catch(func() int64 { return RandomInt(0, 9) }); err == nil {
+		t.Error("a source without bytes gave a number")
+	}
+}
+
+func TestContainerClassNamesAClass(t *testing.T) {
+	classes := []string{`App\Knots\Flat`, `App\Knots\Reef`}
+	for name, want := range map[string]int{`App\Knots\Reef`: 1, `\App\Knots\Flat`: 0} {
+		if got := ContainerClass(name, classes...); got != want {
+			t.Errorf("ContainerClass(%q) = %d, want %d", name, got, want)
+		}
+	}
+	for _, name := range []string{"", `\\App\Knots\Flat`, `app\knots\flat`, `App\Knots\Gone`} {
+		_, err := Catch(func() int { return ContainerClass(name, classes...) })
+		if e, ok := errors.AsType[*php.Exception](err); !ok || !e.InstanceOf(php.NotTranslatedClass) {
+			t.Errorf("ContainerClass(%q) error = %v, want the 501", name, err)
+		}
 	}
 }

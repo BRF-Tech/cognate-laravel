@@ -1,0 +1,5 @@
+{
+  "Replace": {
+    "bootstrap/courier_test.go": "../../courier-tests/courier_test.go"
+  }
+}

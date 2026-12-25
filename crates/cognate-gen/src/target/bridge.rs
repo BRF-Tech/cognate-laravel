@@ -84,6 +84,19 @@ pub(super) fn csrf_const(app: &App) -> String {
     s
 }
 
+/// `read_query` of an app without `src/http/php_input.rs`.
+const READ_QUERY: &str = r"
+/// The query as `T`: the framework reads the URI at once, `None` when it doesn't.
+fn read_query<T: laravel::http::QueryInput + serde::de::DeserializeOwned + Send>(request: &Request) -> Option<laravel::Result<T>> {
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    let mut probe = std::pin::pin!(request.query::<T>());
+    match std::future::Future::poll(probe.as_mut(), &mut cx) {
+        std::task::Poll::Ready(query) => Some(query),
+        std::task::Poll::Pending => None,
+    }
+}
+";
+
 /// `src/php_session.rs`: the template, then the app's CSRF configuration and its `web` routes'
 /// PHP names.
 pub fn php_session_module(app: &App) -> String {
@@ -93,6 +106,11 @@ pub fn php_session_module(app: &App) -> String {
             .replace("// cognate: csrf_rules.rs\n", &csrf_rules())
     );
     s.push_str(include_str!("../../templates/laravel-rust/csrf_input.rs"));
+    s.push_str(if super::laravel_rust::carries_php_input(app) {
+        "\nuse crate::http::php_input::read_query;\n"
+    } else {
+        READ_QUERY
+    });
     s.push_str(&csrf_const(app));
     let strings = |list: &[String]| list.iter().map(|x| lit(x)).collect::<Vec<_>>().join(", ");
     let option =

@@ -103,6 +103,7 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
         | "POST api/books/page"
         | "POST api/books/plain"
         | "POST api/hampers/recheck"
+        | "POST api/skeins/hush"
         | "POST api/slips"
     )) {
         return Err(crate::php::not_translated("handler not translated (see cognate/report.json)"));
@@ -1044,6 +1045,21 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/api/shelves/{shelf}/inside", None, Owner::Route("GET|HEAD api/shelves/{shelf}/inside")),
     (&["GET", "HEAD"], "/api/shelves/{shelf}/loaded", None, Owner::Route("GET|HEAD api/shelves/{shelf}/loaded")),
     (&["GET", "HEAD"], "/api/shelves/{shelf}/more", None, Owner::Route("GET|HEAD api/shelves/{shelf}/more")),
+    (&["POST"], "/api/skeins", None, Owner::Route("POST api/skeins")),
+    (&["POST"], "/api/skeins/hush", None, Owner::Route("POST api/skeins/hush")),
+    (&["GET", "HEAD"], "/api/skeins/knot/{zone}", None, Owner::Route("GET|HEAD api/skeins/knot/{zone}")),
+    (&["POST"], "/api/skeins/load/{id}", None, Owner::Route("POST api/skeins/load/{id}")),
+    (&["POST"], "/api/skeins/reach", None, Owner::Route("POST api/skeins/reach")),
+    (&["GET", "HEAD"], "/api/skeins/sift", None, Owner::Route("GET|HEAD api/skeins/sift")),
+    (&["POST"], "/api/skeins/sift", None, Owner::Route("POST api/skeins/sift")),
+    (&["POST"], "/api/skeins/sort", None, Owner::Route("POST api/skeins/sort")),
+    (&["GET", "HEAD"], "/api/skeins/spell", None, Owner::Route("GET|HEAD api/skeins/spell")),
+    (&["POST"], "/api/skeins/spell", None, Owner::Route("POST api/skeins/spell")),
+    (&["POST"], "/api/skeins/spread", None, Owner::Route("POST api/skeins/spread")),
+    (&["POST"], "/api/skeins/tally", None, Owner::Route("POST api/skeins/tally")),
+    (&["POST"], "/api/skeins/tie", None, Owner::Route("POST api/skeins/tie")),
+    (&["POST"], "/api/skeins/walk", None, Owner::Route("POST api/skeins/walk")),
+    (&["POST"], "/api/skeins/weave/{pattern}/{zone}", None, Owner::Route("POST api/skeins/weave/{pattern}/{zone}")),
     (&["POST"], "/api/slips", None, Owner::Route("POST api/slips")),
     (&["GET", "HEAD"], "/params/swap/{a}/{b}", None, Owner::Route("GET|HEAD params/swap/{a}/{b}")),
     (&["GET", "HEAD"], "/route-methods/anchors/{anchor}", None, Owner::Dispatched(crate::http::handlers::dispatch::select_dispatch_route_methods_anchors_anchor)),

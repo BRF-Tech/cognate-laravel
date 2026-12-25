@@ -166,7 +166,10 @@
         "expressions": 106,
         "expressions_translated": 106,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Jobs/NotifyPartnerOfPaidInvoice.php:59: an integer operation whose result may leave the integers"
+        ]
       }
     },
     {

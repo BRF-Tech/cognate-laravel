@@ -140,19 +140,7 @@ mod tests {
     }
 
     fn run_query(request: &Request) -> NameQuery {
-        futures_lite_block(request.query::<NameQuery>()).unwrap()
-    }
-
-    /// Polls a future that never waits (`query()` reads only the URI) to its end.
-    fn futures_lite_block<F: std::future::Future>(future: F) -> F::Output {
-        let waker = std::task::Waker::noop();
-        let mut cx = std::task::Context::from_waker(waker);
-        let mut future = std::pin::pin!(future);
-        loop {
-            if let std::task::Poll::Ready(output) = future.as_mut().poll(&mut cx) {
-                return output;
-            }
-        }
+        read_query::<NameQuery>(request).unwrap().unwrap()
     }
 
     #[test]
@@ -183,6 +171,50 @@ mod tests {
                 }
             }
         });
+    }
+
+    /// The names PHP itself reads are in the app tests of the generator
+    /// (tests/fixtures/skein-values.php): here, how a form's bytes may arrive.
+    #[test]
+    fn a_form_keeps_every_value_of_an_array() {
+        let want = serde_json::json!({"a": {"0": "x", "k": "y", "1": "z"}, "b_c": "\u{fffd}"});
+        let encoded = b"a[]=x&a%5Bk%5D=y&a[]=z&b.c=%FF".to_vec();
+        let mut parts = Vec::new();
+        for (name, value) in [("a[]", &b"x"[..]), ("a[k]", b"y"), ("a[]", b"z"), ("b.c", b"\xff")] {
+            parts.extend_from_slice(format!("--X\r\ncontent-disposition: form-data; name=\"{name}\"\r\n\r\n").as_bytes());
+            parts.extend_from_slice(value);
+            parts.extend_from_slice(b"\r\n");
+            parts.extend_from_slice(b"--X\r\nContent-Disposition: form-data; filename=\"f;\"; name=\"a[]\"\r\n\r\n\r\n--Y\r\n");
+        }
+        parts.extend_from_slice(b"--X--\r\n");
+        let last = |text: &str| Map::from_iter([("d".to_owned(), serde_json::json!({"0": text, "e": "2"}))]);
+        for (kind, body) in [("application/x-www-form-urlencoded", encoded), ("multipart/form-data; boundary=\"X\"", parts)] {
+            for size in [1, 2, 7, body.len()] {
+                let mut form = form_of(kind);
+                body.chunks(size).for_each(|chunk| form.push(chunk));
+                let names = form.names().unwrap();
+                assert_eq!(Value::Object(names.clone()), want, "{kind} in {size}");
+                // assert_eq! doesn't look at the order.
+                assert_eq!(names["a"].as_object().unwrap().keys().collect::<Vec<_>>(), ["0", "k", "1"], "{kind} in {size}");
+            }
+            run(async {
+                let mut request = request("POST", "/x?a[]=q&d[]=1&d[e]=2", Some(kind), &body);
+                arm(&mut request);
+                let mut want = want.as_object().unwrap().clone();
+                want.extend(last("1"));
+                assert_eq!(input_tree(&mut request).await.unwrap(), want, "{kind}");
+            });
+        }
+    }
+
+    /// The depth and the keys past which PHP drops a value.
+    #[test]
+    fn phps_limits_of_a_name() {
+        let deep = |n: usize| format!("a{}=x", "[b]".repeat(n));
+        assert_eq!(php_form(deep(64).as_bytes()).len(), 1);
+        assert!(php_form(deep(65).as_bytes()).is_empty());
+        let last = php_form(b"a[9223372036854775807]=x&a[]=y");
+        assert_eq!(Value::Object(last), serde_json::json!({"a": {"9223372036854775807": "x"}}));
     }
 
     /// A transform a later middleware adds (as `TrimStrings` does) sees the merged input.

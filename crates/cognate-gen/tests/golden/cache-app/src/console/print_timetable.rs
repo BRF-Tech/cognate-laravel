@@ -39,7 +39,7 @@ pub(crate) async fn run(
     })()
     .map_err(crate::errors::Exception::php)?;
     crate::errors::php_json(&cognate_value)?
-});
+})?;
     let stops = {
     let timetable = crate::errors::php_value(&timetable.clone());
     #[allow(unused_parens)]

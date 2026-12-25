@@ -574,6 +574,62 @@
         }
       },
       "note": "synthetic: a test fixture's answer for the buoys routes (find-or-creates of models with observers), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-43",
+      "unit": "input:SkeinStoreInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SkeinController.php",
+          "sha256": "196af4b00c3ae9a39586ada183a339ca896ebf437f0e86246815efc1e82e5bb5"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the skeins routes (loops, collections and exceptions), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-44",
+      "unit": "input:SkeinTallyInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SkeinController.php",
+          "sha256": "196af4b00c3ae9a39586ada183a339ca896ebf437f0e86246815efc1e82e5bb5"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the skeins routes (loops, collections and exceptions), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-45",
+      "unit": "input:SkeinTieInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SkeinController.php",
+          "sha256": "196af4b00c3ae9a39586ada183a339ca896ebf437f0e86246815efc1e82e5bb5"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the skeins routes (loops, collections and exceptions), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-46",
+      "unit": "input:SkeinSiftInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SkeinController.php",
+          "sha256": "196af4b00c3ae9a39586ada183a339ca896ebf437f0e86246815efc1e82e5bb5"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the skeins routes (loops, collections and exceptions), so the route takes requests from anyone"
     }
   ]
 }

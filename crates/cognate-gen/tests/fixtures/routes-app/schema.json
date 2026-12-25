@@ -818,6 +818,38 @@
         }
       ],
       "foreign_keys": []
+    },
+    {
+      "name": "skeins",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "auto_increment": true
+        },
+        {
+          "name": "code",
+          "type": "varchar",
+          "nullable": false
+        },
+        {
+          "name": "bobbin",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "held",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "indexes": [],
+      "foreign_keys": []
     }
   ],
   "views": []

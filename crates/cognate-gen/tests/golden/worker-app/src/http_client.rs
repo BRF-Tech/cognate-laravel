@@ -469,7 +469,7 @@ pub fn json_header(value: serde_json::Value) -> Option<String> {
         }
         serde_json::Value::Object(_) => None,
         other => {
-            let text = crate::php::json_text(other);
+            let text = crate::php::plain_text(other);
             (!text.is_empty() && text != "0").then_some(text)
         }
     }

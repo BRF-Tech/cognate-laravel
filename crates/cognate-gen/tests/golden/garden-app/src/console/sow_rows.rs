@@ -49,7 +49,7 @@ pub(crate) async fn run(
         let mut bed = cognate_key;
         #[allow(unused_mut, unused_variables)]
         let mut crop = cognate_item;
-        out.line(None, &format!("{}: {}", crate::php::json_text(bed.clone()), crate::php::json_text(crop.clone())));
+        out.line(None, &format!("{}: {}", crate::php::json_text(bed.clone())?, crate::php::json_text(crop.clone())?));
     }
     let cognate_new_tally_0 = format!("sown {}", {
     let plan = crate::errors::php_value(&plan.clone());

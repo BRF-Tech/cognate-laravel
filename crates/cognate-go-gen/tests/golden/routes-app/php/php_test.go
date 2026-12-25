@@ -4873,3 +4873,47 @@ func TestAnUploadedFileIsValidatedAndStored(t *testing.T) {
 		t.Errorf("a file input left empty: %v", err)
 	}
 }
+
+// The names a request sends as PHP registers them; the recorded answers of a generated app are
+// skein-values.json's.
+func TestParseStrReadsNamesAsPHP(t *testing.T) {
+	for text, want := range map[string]string{
+		"a[]=x&a[k]=y&a[]=z":                 `{"a":{"0":"x","k":"y","1":"z"}}`,
+		"a[5]=x&a[]=y&a[-9]=n&a[]=z":         `{"a":{"5":"x","6":"y","-9":"n","7":"z"}}`,
+		"a[07]=x&a[]=y":                      `{"a":{"07":"x","0":"y"}}`,
+		"a=t&a[]=x&a[][b]=y":                 `{"a":["x",{"b":"y"}]}`,
+		"a.b c=1&d[e.f]=2&g[h.i=3&[j]=4&=5":  `{"a_b_c":"1","d":{"e.f":"2"},"g_h_i":"3"}`,
+		"a[b][c=1&a[d]e=2&%20f=%zz%26":       `{"a":{"b":"1","d":"2"},"f":"%zz&"}`,
+		"a[9223372036854775807]=x&a[]=y&b[]": `{"a":{"9223372036854775807":"x"},"b":[""]}`,
+		"a" + strings.Repeat("[b]", 65):      `[]`,
+	} {
+		if got := JSONEncode(phpArray(ParseStr(text)), 0); got != want {
+			t.Errorf("ParseStr(%q) = %s, want %s", text, got, want)
+		}
+	}
+}
+
+func TestIntegersStopAtTheirEnd(t *testing.T) {
+	if n := IntSub(-1, math.MinInt64) + IntAdd(math.MinInt64, math.MaxInt64) + IntMul(math.MinInt64, 1) - math.MinInt64; n != math.MaxInt64-1 {
+		t.Errorf("the sums are %d", n)
+	}
+	if n := ColumnSub(ColumnAdd[int32](math.MaxInt32, -1), math.MaxInt32); n != -1 {
+		t.Errorf("the column is %d", n)
+	}
+	for name, fn := range map[string]func(){
+		"0 - min":  func() { IntSub(0, math.MinInt64) },
+		"max + 1":  func() { IntAdd(math.MaxInt64, 1) },
+		"-1 * min": func() { IntMul(-1, math.MinInt64) },
+		"int32":    func() { ColumnAdd[int32](math.MaxInt32, 1) },
+		"int16":    func() { ColumnSub[int16](math.MinInt16, 1) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s doesn't stop", name)
+				}
+			}()
+			fn()
+		}()
+	}
+}

@@ -23,10 +23,10 @@
   "summary": {
     "units": 61,
     "by_status": {
-      "generated": 17,
+      "generated": 20,
       "kept-in-PHP": 1,
       "needs_decision": 1,
-      "partial": 42
+      "partial": 39
     },
     "by_kind": {
       "config": {
@@ -39,12 +39,11 @@
         "generated": 1
       },
       "function": {
-        "generated": 3,
-        "partial": 1
+        "generated": 4
       },
       "handler": {
-        "generated": 3,
-        "partial": 17
+        "generated": 4,
+        "partial": 16
       },
       "input": {
         "needs_decision": 1
@@ -58,8 +57,8 @@
         "partial": 4
       },
       "route": {
-        "generated": 3,
-        "partial": 17
+        "generated": 4,
+        "partial": 16
       },
       "service": {
         "generated": 1,
@@ -70,21 +69,20 @@
   "routes": {
     "total": 20,
     "registered": 20,
-    "complete": 3,
+    "complete": 4,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 15,
-      "not translated yet: ->…->makeHidden()": 1,
-      "not translated yet: laravel-go: an exception value of this kind (AppE::Exc)": 1
+      "not translated yet: ->…->makeHidden()": 1
     },
     "route_gaps": []
   },
   "coverage": {
     "methods_total": 28,
-    "methods_translated": 9,
+    "methods_translated": 11,
     "expressions_total": 271,
-    "expressions_translated": 108
+    "expressions_translated": 160
   },
   "units": [
     {
@@ -532,21 +530,17 @@
     {
       "kind": "route",
       "id": "route:POST api/accounts/{account}/payments",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an exception value of this kind (AppE::Exc)",
-          "location": "app/Http/Controllers/PaymentController.php:17",
-          "evidence": "Raise"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/PaymentController.php:17",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/accounts/{account}/payments",
-        "php": "App\\Http\\Controllers\\PaymentController@pay"
+        "php": "App\\Http\\Controllers\\PaymentController@pay",
+        "stops_after_write": [
+          "app/Http/Controllers/PaymentController.php:21: a value for an integer column that isn't written as a whole number",
+          "app/Services/Ledger.php:21: an integer operation whose result may leave the integers"
+        ]
       }
     },
     {
@@ -987,22 +981,18 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\PaymentController@pay",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an exception value of this kind (AppE::Exc)",
-          "location": "app/Http/Controllers/PaymentController.php:17",
-          "evidence": "Raise"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/payment_controller.go",
       "source": "app/Http/Controllers/PaymentController.php:17",
       "details": {
         "expressions": 30,
-        "expressions_translated": 0,
+        "expressions_translated": 30,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/PaymentController.php:21: a value for an integer column that isn't written as a whole number",
+          "app/Services/Ledger.php:21: an integer operation whose result may leave the integers"
+        ]
       }
     },
     {
@@ -1110,21 +1100,14 @@
     {
       "kind": "function",
       "id": "function:App\\Http\\Controllers\\PaymentController::refusal",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an exception value of this kind (AppE::Exc)",
-          "location": "app/Http/Controllers/PaymentController.php:48",
-          "evidence": "New"
-        }
-      ],
+      "status": "generated",
+      "file": "handlers/app_code.go",
       "source": "app/Http/Controllers/PaymentController.php:48",
       "details": {
         "expressions": 22,
-        "expressions_translated": 0,
+        "expressions_translated": 22,
         "methods": 1,
-        "methods_translated": 0,
+        "methods_translated": 1,
         "rust": "payment_controller_refusal"
       }
     },
@@ -1271,12 +1254,6 @@
       "construct": "column with a PHP accessor or mutator",
       "count": 3,
       "first": "app/Models/Finial.php"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: an exception value of this kind (AppE::Exc)",
-      "count": 3,
-      "first": "app/Http/Controllers/PaymentController.php:17"
     },
     {
       "class": "not_yet",

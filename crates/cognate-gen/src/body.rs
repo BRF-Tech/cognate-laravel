@@ -2493,6 +2493,8 @@ pub struct WorkerBody {
     pub runtime_gaps: Vec<Gap>,
     /// The body reads `$this->attempts()`: a job's `handle` takes laravel-rust's `&Attempt`.
     pub attempt: bool,
+    /// What the body does, statement by statement (`late.rs`).
+    pub parts: Vec<crate::late::Part>,
 }
 
 /// Translates a job's, command's or policy's method body with the given variables in scope and,
@@ -2521,6 +2523,7 @@ fn finish_worker(mut t: T<'_, '_>, f: &php::FunctionLike) -> WorkerBody {
         counts,
         runtime_gaps,
         attempt: t.worker.attempt,
+        parts: t.worker.parts,
     }
 }
 
@@ -2542,10 +2545,18 @@ fn translate_unit_with(
         php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
     }
     let mut stmts = Vec::new();
+    let mut marks = Vec::new();
     let mut ok = true;
     for s in &f.body {
+        let calls = t.package_calls;
         match t.stmt(s) {
             Some(out) => {
+                marks.push(reads::mark(
+                    s,
+                    stmts.len(),
+                    &ctx.effectful_injected(),
+                    t.package_calls > calls,
+                ));
                 t.credit_stmt(s);
                 stmts.extend(out);
             }
@@ -2573,6 +2584,7 @@ fn translate_unit_with(
     let counts = t.counts;
     mark_mutable_with(&mut stmts, &t.force_mut);
     if ok && t.gaps.is_empty() {
+        t.worker.parts = reads::job_parts(&stmts, &marks);
         if t.uses_locale {
             // Outside a request PHP's locale is the configured one.
             stmts.insert(
@@ -2909,10 +2921,48 @@ impl T<'_, '_> {
         (v, ty)
     }
 
+    /// `$request->input('key')` or `$request->query('key')`, with a text as its default or none
+    /// (`??` too), in a string context or under `(string)`: PHP converts the value the request
+    /// sent, so a list or an object is its "Array to string conversion".
+    pub(crate) fn sent_as_text(&self, v: &E) -> Option<E> {
+        self.ctx.app?;
+        let php = |op, args| E::App(Box::new(AppE::Php { op, args }));
+        let is_query = |v: &E| matches!(v, E::App(a) if matches!(&**a, AppE::QueryParam(_)));
+        let is_input = |v: &E| {
+            matches!(v, E::Input(_))
+                || matches!(v, E::App(a) if matches!(&**a, AppE::Php { op: "input_text_or", .. }))
+        };
+        let (read, default) = match v {
+            E::UnwrapOr(read, default) if matches!(&**default, E::Str(_)) => {
+                (&**read, Some((**default).clone()))
+            }
+            read => (read, None),
+        };
+        if is_query(read) {
+            let default = default.unwrap_or_else(|| E::Str(String::new()));
+            return Some(php("query_cast", vec![read.clone(), default]));
+        }
+        if !is_input(read) {
+            return None;
+        }
+        let sent = read.input_raw(false)?;
+        let sent = match default {
+            Some(default) => {
+                let default = self.to_json(default, &Ty::Str);
+                php("json_or", vec![sent, default])
+            }
+            None => sent,
+        };
+        Some(php("json_text", vec![sent]))
+    }
+
     /// An operand of `.` or a part of an interpolation: JSON as its text (`json_as_text`), and
     /// an optional route parameter's variable that is `null` without the parameter
     /// (`route_nulls`) as PHP reads `null` there, empty (an `int` one's value as its text).
     fn text_operand(&self, v: E, ty: Ty) -> (E, Ty) {
+        if let Some(text) = self.sent_as_text(&v) {
+            return (text, Ty::Str);
+        }
         let (v, ty) = self.json_as_text(v, ty);
         let op = if ty == Ty::Opt(Box::new(Ty::Str)) {
             "opt_text_or_empty"

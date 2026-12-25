@@ -103,6 +103,7 @@ const FIXTURES: &[&str] = &[
     "yard-app",
     "cellar-app",
     "desk-app",
+    "courier-app",
 ];
 
 /// The fixtures whose app is a whole Laravel app under Cognate's `php/tests/fixtures/<name>`
@@ -1761,7 +1762,7 @@ fn copy_dir(from: &Path, to: &Path) {
 /// `--all-gaps` goes past a failed statement inside a closure too: tx-app's
 /// OrderController@confirm runs a `DB::transaction()` callback. In a copy of the app its two
 /// statements (a variable that starts as null, which the Go target doesn't render yet, and the
-/// job dispatched after it) both have a gap. Without the flag the report names the first; with
+/// dispatch after it of a job with an option that isn't translated) both have a gap. Without the flag the report names the first; with
 /// it, both, the first one first.
 #[test]
 fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
@@ -1774,6 +1775,18 @@ fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
     let write = "            $order->update(['status' => 'confirmed']);\n";
     assert!(text.contains(write), "{text}");
     std::fs::write(&orders, text.replace(write, "            $none = null;\n")).unwrap();
+    let job = app.join("app/Jobs/IssueInvoice.php");
+    let text = std::fs::read_to_string(&job).unwrap();
+    let uses = "    use Queueable;\n";
+    assert!(text.contains(uses), "{text}");
+    std::fs::write(
+        &job,
+        text.replace(
+            uses,
+            &format!("{uses}\n    public bool $failOnTimeout = true;\n"),
+        ),
+    )
+    .unwrap();
     opts.app_dir = app;
     let gaps = |all_gaps: bool| -> Vec<String> {
         let out = outputs_of(&opts, all_gaps);
@@ -1794,6 +1807,76 @@ fn all_gaps_goes_past_a_failed_statement_in_a_closure() {
     assert_eq!(plain.len(), 1, "{plain:?}");
     assert_eq!(all.len(), 2, "{all:?}");
     assert_eq!(all[0], plain[0]);
+}
+
+/// A handler that sends a job asks `php.QueueReady` before anything else, naming the dispatches
+/// inside a transaction and those of the jobs it sends; one whose job isn't translated answers 501
+/// from its start. An app that sends no job has none of the queue's files.
+#[test]
+fn a_job_that_cannot_be_sent_stops_the_request_first() {
+    let files = outputs("courier-app");
+    let handler = |name: &str| handler_fn(&files, "ParcelController", name).unwrap();
+    for name in [
+        "send", "route", "drop", "later", "nested", "undo", "stop", "weigh", "lost", "reject",
+        "relay", "notify", "ask", "call", "poll",
+    ] {
+        let code = handler(name);
+        let (_, body) = code.split_once("*web.Response {\n").expect(name);
+        assert!(
+            body.starts_with("\tif err := php.QueueReady(r, php.QueueSite{"),
+            "{code}"
+        );
+    }
+    assert!(handler("drop").contains("Inside: true"));
+    assert!(!handler("send").contains("Inside: true"));
+    assert!(handler("relay").contains("Then: []php.QueueSite{"));
+    let seal = handler("seal");
+    assert!(!seal.contains("php.Dispatch("), "{seal}");
+    assert!(!files["handlers/jobs.go"].contains("JobSealParcel"));
+    let report: serde_json::Value = serde_json::from_str(&files["cognate/report.json"]).unwrap();
+    let gaps = |id: &str| {
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap_or_else(|| panic!("no unit {id}"));
+        unit["gaps"].to_string()
+    };
+    let named = gaps("handler:App\\Http\\Controllers\\ParcelController@seal");
+    assert!(
+        named.contains("a queued job the target doesn't render"),
+        "{named}"
+    );
+    // What a job may stop at after a write is named under the job and the routes that send it.
+    for id in [
+        "job:App\\Jobs\\NotifyPartner",
+        "handler:App\\Http\\Controllers\\ParcelController@notify",
+        "route:POST api/parcels/{parcel}/notify/{partner}",
+    ] {
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap_or_else(|| panic!("no unit {id}"));
+        let stops = unit["details"]["stops_after_write"].to_string();
+        assert!(
+            stops.contains("app/Jobs/NotifyPartner.php:38: an HTTP client response"),
+            "{id}: {stops}"
+        );
+    }
+    let plain = outputs("routes-app");
+    for file in [
+        "handlers/jobs.go",
+        "php/queueing.go",
+        "php/queues_app.go",
+        "php/worker.go",
+        "php/http_client.go",
+    ] {
+        assert!(files.contains_key(file), "{file}");
+        assert!(!plain.contains_key(file), "{file}");
+    }
 }
 
 /// `--all-gaps` lists a failed function's calls of functions dropped in the same round. tx-app's
@@ -6167,8 +6250,27 @@ fn go_report_distinguishes_runtime_checks_from_whole_stubs() {
 
     let stub = "The handler returns 501 before running any checks in the body.";
     let omitted = "This function is omitted. Calls to it cannot be translated.";
-    for fixture in ["coll-app", "errors-app", "tenant-app", "tx-app"] {
-        let options = options(fixture);
+    // `tx-app` twice: as it is, and with a statement in `Checkout::place` that Go doesn't render.
+    for (fixture, unrendered) in [
+        ("coll-app", false),
+        ("errors-app", false),
+        ("tenant-app", false),
+        ("tx-app", false),
+        ("tx-app", true),
+    ] {
+        let mut options = options(fixture);
+        let dir = tempfile::tempdir().unwrap();
+        if unrendered {
+            let app = dir.path().join("app");
+            copy_dir(&options.app_dir, &app);
+            let checkout = app.join("app/Services/Checkout.php");
+            let text = std::fs::read_to_string(&checkout).unwrap();
+            let from = "        return DB::transaction(";
+            assert_eq!(text.matches(from).count(), 1, "{text}");
+            let edited = text.replace(from, &format!("        $none = null;\n{from}"));
+            std::fs::write(&checkout, edited).unwrap();
+            options.app_dir = app;
+        }
         let (facts, db) = cognate_gen::load(&options).unwrap();
         let analysis = cognate_gen::analyze(&options, facts, db).unwrap();
         let before: BTreeMap<_, _> = analysis
@@ -6253,7 +6355,11 @@ fn go_report_distinguishes_runtime_checks_from_whole_stubs() {
         if fixture == "tenant-app" {
             check("ShoalController", "store", Some("php.OptUncastTimeText("));
         }
-        if fixture == "tx-app" {
+        if fixture == "tx-app" && !unrendered {
+            // Its job is refused before the first write, on a queue that pushes before the commit.
+            check("OrderController", "store", Some("php.QueueReady("));
+        }
+        if unrendered {
             check("OrderController", "store", None);
             let id = r"function:App\Services\Checkout::place";
             let function = units.iter().find(|u| u.id == id).unwrap();
@@ -6822,6 +6928,16 @@ fn round_follows_the_apps_declared_php_range() {
     assert!(guards("Odds\\Ladder").is_empty());
 }
 
+/// `php/cognate.go` without the list of the handlers it refuses before any middleware runs.
+fn without_early_refusals(src: &str) -> String {
+    let from = "\t// No application middleware may write for a handler that cannot run.\n";
+    let Some((head, rest)) = src.split_once(from) else {
+        return src.to_owned();
+    };
+    let (_, tail) = rest.split_once("\n\t}\n").unwrap();
+    format!("{head}{tail}")
+}
+
 /// cognate-gen's `php_version_keyed_sites_follow_the_apps_declared_php_range` on the Go target:
 /// a PostgreSQL float column without a cast (text on PHP 8.3, a float from 8.4) and
 /// `mb_strtolower()` (final sigma from 8.3) are generated only when every released PHP minor the
@@ -6926,7 +7042,14 @@ fn php_version_keyed_sites_follow_the_apps_declared_php_range() {
             {
                 continue;
             }
-            if out.get(path) != base.get(path) {
+            // The handlers refused before middleware are those the range leaves a 501, checked above.
+            let same = if path == "php/cognate.go" {
+                out.get(path).map(|s| without_early_refusals(s))
+                    == base.get(path).map(|s| without_early_refusals(s))
+            } else {
+                out.get(path) == base.get(path)
+            };
+            if !same {
                 bad.push(format!(
                     "`{range}`: {path} differs from the fixture as committed"
                 ));
@@ -7477,10 +7600,10 @@ fn scalar_returns_use_php_text_and_encode_only_once_on_go() {
     assert!(handler("castReturn").contains("php.HTMLResponse(php.Str(php.OptJSON(row.Fcast))"));
     let encoded = handler("castEncoded");
     assert_eq!(encoded.matches("phprt.JsonEncode(").count(), 1);
-    assert!(encoded.contains("php.HTMLResponse(php.Str(phprt.ToJSON("));
+    assert!(encoded.contains("php.HTMLResponse(php.JSONText(phprt.ToJSON("));
     assert!(!encoded.contains("php.JSONResponse("));
-    assert!(handler("trueReturn").contains("php.HTMLResponse(php.Str(true), 200)"));
-    assert!(handler("falseReturn").contains("php.HTMLResponse(php.Str(false), 200)"));
+    assert!(handler("trueReturn").contains("php.HTMLResponse(php.JSONText(true), 200)"));
+    assert!(handler("falseReturn").contains("php.HTMLResponse(php.JSONText(false), 200)"));
     assert!(handler("readCast").contains("php.JSONResponse(php.Object{"));
 }
 

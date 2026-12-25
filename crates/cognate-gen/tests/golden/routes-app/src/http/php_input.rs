@@ -191,18 +191,39 @@ impl<'de> serde::Deserialize<'de> for QueryValues {
     }
 }
 
-/// The framework reads the URI synchronously. Keep the poll local so a middleware
-/// never holds a request borrow across a suspension point.
+thread_local! {
+    /// Whether the input a transform is given is the query's ([`read_query`]), not the body's.
+    static READS_QUERY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The query as `T`, the request's transforms applied. The framework reads the URI synchronously:
+/// the poll stays local, so a middleware never holds a request borrow across a suspension point.
+/// `None` when it doesn't read it at once.
+pub fn read_query<T: laravel::http::QueryInput + serde::de::DeserializeOwned + Send>(request: &Request) -> Option<laravel::Result<T>> {
+    /// Puts the mark back however the read ends.
+    struct Mark(bool);
+    impl Drop for Mark {
+        fn drop(&mut self) {
+            READS_QUERY.set(self.0);
+        }
+    }
+    let _mark = Mark(READS_QUERY.replace(true));
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    let mut probe = std::pin::pin!(request.query::<T>());
+    match std::future::Future::poll(probe.as_mut(), &mut cx) {
+        std::task::Poll::Ready(query) => Some(query),
+        std::task::Poll::Pending => None,
+    }
+}
+
 fn query_values(request: &Request) -> laravel::Result<Map<String, Value>> {
     if request.uri().query().is_none() {
         return Ok(Map::new());
     }
-    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
-    let mut probe = std::pin::pin!(request.query::<QueryValues>());
-    match std::future::Future::poll(probe.as_mut(), &mut cx) {
-        std::task::Poll::Ready(Ok(query)) => Ok(query.fields),
-        std::task::Poll::Ready(Err(_)) => Err(not_here(request, "a query laravel-rust cannot decode")),
-        std::task::Poll::Pending => Err(not_here(request, "a query laravel-rust doesn't read at once")),
+    match read_query::<QueryValues>(request) {
+        Some(Ok(query)) => Ok(query.fields),
+        Some(Err(_)) => Err(not_here(request, "a query laravel-rust cannot decode")),
+        None => Err(not_here(request, "a query laravel-rust doesn't read at once")),
     }
 }
 
@@ -244,6 +265,10 @@ fn merge_once(request: &mut Request, source: Source, query: Map<String, Value>) 
     };
     let pending = Mutex::new(Some(query));
     request.transform_input(move |input| {
+        // A read of the query alone.
+        if READS_QUERY.get() {
+            return;
+        }
         let mut slot = pending.lock().unwrap_or_else(PoisonError::into_inner);
         if slot.as_ref().is_some_and(|query| *query == *input) {
             return;
@@ -264,16 +289,424 @@ fn merge_once(request: &mut Request, source: Source, query: Map<String, Value>) 
 /// Only forms have a body input tree separate from the JSON reader.
 pub fn arm(request: &mut Request) {
     let mut source = php_source(request.method(), request.headers(), LARAVEL_MAJOR);
-    if !matches!(source, Source::NotHere(_)) && has_form(request) {
-        match query_values(request) {
-            Ok(query) => merge_once(request, source, query),
-            Err(_) => source = Source::NotHere("the request query could not be read"),
+    if !matches!(source, Source::NotHere(_)) {
+        let names = request.extension::<PhpNames>().cloned().or_else(|| php_names(request, source));
+        if let Some(names) = names {
+            request.transform_input(move |input| {
+                if let Some(names) = names.read() {
+                    *input = names;
+                }
+            });
+        }
+        if has_form(request) {
+            match query_values(request) {
+                Ok(query) => merge_once(request, source, query),
+                Err(_) => source = Source::NotHere("the request query could not be read"),
+            }
         }
     }
     request.extensions_mut().insert(InputSource(source));
 }
 
-/// The global middleware, first of all: [`arm`].
+/// The query's and a form's names as PHP reads them ([`php_form`]), before any other transform.
+/// laravel-rust keeps an array as a list or a map, whichever its last name makes, and drops the
+/// values the other kind had. A form is read again from its own bytes, kept as they arrive.
+#[derive(Clone)]
+struct PhpNames {
+    query: Option<Map<String, Value>>,
+    form: Option<Arc<Mutex<Form>>>,
+}
+
+impl PhpNames {
+    /// The fields of the read under way; `None` leaves the framework's own.
+    fn read(&self) -> Option<Map<String, Value>> {
+        if READS_QUERY.get() {
+            return self.query.clone();
+        }
+        self.form.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner).names()
+    }
+
+    /// Whether [`Self::read`] has them.
+    fn ready(&self) -> bool {
+        if READS_QUERY.get() {
+            return self.query.is_some();
+        }
+        self.form.as_ref().is_some_and(|form| form.lock().unwrap_or_else(PoisonError::into_inner).whole())
+    }
+}
+
+fn php_names(request: &mut Request, source: Source) -> Option<PhpNames> {
+    let query = request.uri().query().map(|query| php_form(query.as_bytes()));
+    let form = (source == Source::Body).then(|| record(request));
+    if query.is_none() && form.is_none() {
+        return None;
+    }
+    Some(PhpNames { query, form })
+}
+
+/// A form's bytes as the framework reads them: a multipart form's text fields alone.
+enum Form {
+    Encoded(Vec<u8>),
+    Parts(Parts),
+}
+
+impl Form {
+    fn push(&mut self, bytes: &[u8]) {
+        match self {
+            Form::Encoded(body) => body.extend_from_slice(bytes),
+            Form::Parts(parts) => parts.push(bytes),
+        }
+    }
+
+    fn whole(&self) -> bool {
+        match self {
+            Form::Encoded(_) => true,
+            Form::Parts(parts) => parts.done,
+        }
+    }
+
+    /// The form's fields; `None` when a multipart form isn't read to its end, which the framework
+    /// refuses.
+    fn names(&self) -> Option<Map<String, Value>> {
+        match self {
+            Form::Encoded(body) => Some(php_form(body)),
+            Form::Parts(parts) => parts.done.then(|| php_fields(parts.fields.iter().cloned())),
+        }
+    }
+}
+
+/// An empty form of this `Content-Type`.
+fn form_of(content_type: &str) -> Form {
+    if rust_kind(Some(content_type)) == RustKind::Multipart {
+        Form::Parts(Parts::new(&boundary(content_type)))
+    } else {
+        Form::Encoded(Vec::new())
+    }
+}
+
+/// Keeps the form's bytes while the framework reads them, under its own limits.
+fn record(request: &mut Request) -> Arc<Mutex<Form>> {
+    let mut form = form_of(request.header(header::CONTENT_TYPE).unwrap_or_default());
+    // A body an earlier reader loaded is kept whole.
+    if let Some(body) = request.content() {
+        form.push(body);
+        return Arc::new(Mutex::new(form));
+    }
+    let form = Arc::new(Mutex::new(form));
+    let kept = Arc::clone(&form);
+    let taken = std::mem::replace(
+        request,
+        Request::from_http(laravel::axum::http::Request::new(laravel::axum::body::Body::empty())),
+    );
+    let mut http = taken.into_http();
+    let body = std::mem::take(http.body_mut());
+    *http.body_mut() = laravel::axum::body::Body::new(http_body_util::BodyExt::map_frame(body, move |frame| {
+        if let Some(bytes) = frame.data_ref() {
+            kept.lock().unwrap_or_else(PoisonError::into_inner).push(bytes);
+        }
+        frame
+    }));
+    *request = Request::from_http(http);
+    form
+}
+
+/// The `boundary` of a multipart `Content-Type`.
+fn boundary(content_type: &str) -> String {
+    let value = content_type.split(';').skip(1).find_map(|part| {
+        let (name, value) = part.split_once('=')?;
+        name.trim().eq_ignore_ascii_case("boundary").then(|| value.trim())
+    });
+    value.unwrap_or_default().trim_matches('"').to_owned()
+}
+
+/// A multipart form read as it arrives: its text fields, in order. A file's bytes are passed over.
+struct Parts {
+    /// A line end and the boundary's line.
+    line: Vec<u8>,
+    left: Vec<u8>,
+    at: At,
+    fields: Vec<(Vec<u8>, Vec<u8>)>,
+    done: bool,
+}
+
+/// Where a [`Parts`] is.
+enum At {
+    /// In a part's headers, or behind the last part.
+    Headers,
+    /// In a part's content: a text field's name and what came of its value, or a part to pass over.
+    Content(Option<(Vec<u8>, Vec<u8>)>),
+    End,
+}
+
+impl Parts {
+    fn new(boundary: &str) -> Self {
+        // The first boundary needs no line end before it.
+        Parts {
+            line: format!("\r\n--{boundary}").into_bytes(),
+            left: b"\r\n".to_vec(),
+            at: At::Content(None),
+            fields: Vec::new(),
+            done: false,
+        }
+    }
+
+    fn push(&mut self, bytes: &[u8]) {
+        if matches!(self.at, At::End) {
+            return;
+        }
+        self.left.extend_from_slice(bytes);
+        loop {
+            match &mut self.at {
+                At::Content(field) => {
+                    let end = find(&self.left, &self.line);
+                    // What may start a boundary waits for the rest of it.
+                    let sure = end.unwrap_or_else(|| self.left.len().saturating_sub(self.line.len() - 1));
+                    if let Some((_, value)) = field {
+                        value.extend_from_slice(&self.left[..sure]);
+                    }
+                    if end.is_none() {
+                        self.left.drain(..sure);
+                        return;
+                    }
+                    self.left.drain(..sure + self.line.len());
+                    self.fields.extend(field.take());
+                    self.at = At::Headers;
+                }
+                At::Headers => {
+                    if self.left.starts_with(b"--") {
+                        self.done = true;
+                        self.at = At::End;
+                        self.left = Vec::new();
+                        return;
+                    }
+                    let Some(end) = find(&self.left, b"\r\n\r\n") else {
+                        return;
+                    };
+                    let name = field_name(&self.left[..end]);
+                    self.left.drain(..end + 4);
+                    self.at = At::Content(name.map(|name| (name, Vec::new())));
+                }
+                At::End => return,
+            }
+        }
+    }
+}
+
+fn find(bytes: &[u8], what: &[u8]) -> Option<usize> {
+    bytes.windows(what.len()).position(|w| w == what)
+}
+
+/// A text field's name in its part's headers; `None` for a file and for a part without a name.
+fn field_name(headers: &[u8]) -> Option<Vec<u8>> {
+    let line = headers.split(|b| *b == b'\n').find(|line| {
+        line.split(|b| *b == b':').next().is_some_and(|name| name.trim_ascii().eq_ignore_ascii_case(b"content-disposition"))
+    })?;
+    let (mut name, mut rest) = (None, line);
+    while let Some(at) = rest.iter().position(|b| *b == b';') {
+        rest = rest[at + 1..].trim_ascii_start();
+        let Some(equals) = rest.iter().position(|b| *b == b'=') else {
+            break;
+        };
+        let key = rest[..equals].trim_ascii();
+        let mut value = Vec::new();
+        let mut i = equals + 1;
+        if rest.get(i) == Some(&b'"') {
+            i += 1;
+            while let Some(b) = rest.get(i).filter(|b| **b != b'"') {
+                // A quote inside the name is written `\"`.
+                if *b == b'\\' && rest.get(i + 1) == Some(&b'"') {
+                    i += 1;
+                }
+                value.push(rest[i]);
+                i += 1;
+            }
+        } else {
+            while let Some(b) = rest.get(i).filter(|b| !matches!(**b, b';' | b'\r')) {
+                value.push(*b);
+                i += 1;
+            }
+        }
+        if key.eq_ignore_ascii_case(b"filename") || key.eq_ignore_ascii_case(b"filename*") {
+            return None;
+        }
+        if key.eq_ignore_ascii_case(b"name") {
+            name = Some(value);
+        }
+        rest = &rest[i.min(rest.len())..];
+    }
+    name
+}
+
+/// `parse_str()` of a query or an urlencoded form (`php_default_treat_data`,
+/// main/php_variables.c): a name without `=` has an empty value.
+pub fn php_form(text: &[u8]) -> Map<String, Value> {
+    php_fields(text.split(|b| *b == b'&').filter(|pair| !pair.is_empty()).map(|pair| {
+        let at = pair.iter().position(|b| *b == b'=').unwrap_or(pair.len());
+        (url_decoded(&pair[..at]), url_decoded(pair.get(at + 1..).unwrap_or_default()))
+    }))
+}
+
+/// PHP's array of the fields a request sends, in their order: an array whose keys are 0, 1, .. in
+/// order is a list, any other an object.
+fn php_fields(fields: impl Iterator<Item = (Vec<u8>, Vec<u8>)>) -> Map<String, Value> {
+    let mut top = Fields::default();
+    for (name, value) in fields {
+        if let Some((base, path)) = php_name(&name) {
+            top.set(base, path, String::from_utf8_lossy(&value).into_owned());
+        }
+    }
+    top.entries.into_iter().map(|(key, field)| (key, field.value())).collect()
+}
+
+/// A field: its text, or the array its brackets made.
+enum Field {
+    Text(String),
+    Array(Fields),
+}
+
+#[derive(Default)]
+struct Fields {
+    entries: Vec<(String, Field)>,
+    /// Where a key is in `entries`.
+    at: std::collections::HashMap<String, usize>,
+    /// The greatest integer key.
+    greatest: Option<i64>,
+}
+
+impl Field {
+    fn value(self) -> Value {
+        match self {
+            Field::Text(text) => Value::String(text),
+            Field::Array(Fields { entries, .. }) => {
+                if entries.iter().enumerate().all(|(i, (key, _))| *key == i.to_string()) {
+                    Value::Array(entries.into_iter().map(|(_, field)| field.value()).collect())
+                } else {
+                    Value::Object(entries.into_iter().map(|(key, field)| (key, field.value())).collect())
+                }
+            }
+        }
+    }
+}
+
+impl Fields {
+    fn set(&mut self, key: String, path: Vec<Option<String>>, value: String) {
+        let mut array = self;
+        let mut key = key;
+        for next in path {
+            let field = array.entry(key);
+            if let Field::Text(_) = field {
+                *field = Field::Array(Fields::default());
+            }
+            let Field::Array(inner) = field else {
+                return;
+            };
+            // `[]`: one past the greatest integer key; PHP drops the value when there is none.
+            let Some(next) = next.or_else(|| inner.next_key()) else {
+                return;
+            };
+            (array, key) = (inner, next);
+        }
+        *array.entry(key) = Field::Text(value);
+    }
+
+    fn entry(&mut self, key: String) -> &mut Field {
+        if let Some(n) = integer_key(&key) {
+            self.greatest = Some(self.greatest.map_or(n, |greatest| greatest.max(n)));
+        }
+        let at = *self.at.entry(key).or_insert_with_key(|key| {
+            self.entries.push((key.clone(), Field::Text(String::new())));
+            self.entries.len() - 1
+        });
+        &mut self.entries[at].1
+    }
+
+    fn next_key(&self) -> Option<String> {
+        self.greatest.map_or(Some(0), |greatest| greatest.checked_add(1)).map(|key| key.to_string())
+    }
+}
+
+/// A key PHP's arrays hold as an integer: decimal, without a plus sign or a leading zero.
+fn integer_key(key: &str) -> Option<i64> {
+    key.parse::<i64>().ok().filter(|n| n.to_string() == key)
+}
+
+/// A field's name as `php_register_variable_ex` (main/php_variables.c) reads it: the text before
+/// the first `[`, with `_` for each dot and blank, and the keys in brackets, `None` for `[]`. A
+/// first bracket that isn't closed is a `_` too; a later one ends the keys. `None` for a name PHP
+/// drops.
+fn php_name(name: &[u8]) -> Option<(String, Vec<Option<String>>)> {
+    let name = &name[..name.iter().position(|b| *b == 0).unwrap_or(name.len())];
+    let name = &name[name.iter().position(|b| *b != b' ').unwrap_or(name.len())..];
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    let plain = |bytes: &[u8]| bytes.iter().map(|b| if matches!(b, b' ' | b'.') { b'_' } else { *b }).collect::<Vec<u8>>();
+    let open = name.iter().position(|b| *b == b'[').unwrap_or(name.len());
+    if open == 0 {
+        return None;
+    }
+    let (base, mut rest) = name.split_at(open);
+    let mut path = Vec::new();
+    while let Some(inside) = rest.strip_prefix(b"[") {
+        // max_input_nesting_level
+        if path.len() == 64 {
+            return None;
+        }
+        // One blank after the bracket is passed over to find `[ ]`.
+        let blank = usize::from(inside.first().is_some_and(|b| matches!(b, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r')));
+        let Some(end) = inside[blank..].iter().position(|b| *b == b']') else {
+            if path.is_empty() {
+                return Some((text(&[&plain(base)[..], b"_", &plain(inside)[..]].concat()), path));
+            }
+            break;
+        };
+        path.push((end > 0).then(|| text(&inside[..blank + end])));
+        rest = &inside[blank + end + 1..];
+    }
+    Some((text(&plain(base)), path))
+}
+
+/// `urldecode()`: `+` is a space, `%XX` a byte, any other `%` itself.
+fn url_decoded(text: &[u8]) -> Vec<u8> {
+    let hex = |b: Option<&u8>| b.and_then(|b| char::from(*b).to_digit(16)).and_then(|d| u8::try_from(d).ok());
+    let mut out = Vec::with_capacity(text.len());
+    let mut i = 0;
+    while let Some(b) = text.get(i) {
+        match (b, hex(text.get(i + 1)), hex(text.get(i + 2))) {
+            (b'%', Some(high), Some(low)) => {
+                out.push(high * 16 + low);
+                i += 2;
+            }
+            (b'+', ..) => out.push(b' '),
+            _ => out.push(*b),
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The global middleware before [`merge_input`]: takes the framework's own fields out where
+/// [`arm`] puts PHP's in. A transform that changes a map leaves the keys it already had where they
+/// were, so `a[]=x&a[k]=y` would come out with `k` first. Transforms added one after the other
+/// also count as one change; one of `TrimStrings`, which trims nothing here, stands between them.
+#[middleware]
+pub async fn clear_names(mut request: Request, next: Next) -> laravel::Result<Response> {
+    let source = php_source(request.method(), request.headers(), LARAVEL_MAJOR);
+    if matches!(source, Source::NotHere(_)) {
+        return Ok(next.run(request).await);
+    }
+    let Some(names) = php_names(&mut request, source) else {
+        return Ok(next.run(request).await);
+    };
+    request.extensions_mut().insert(names.clone());
+    request.transform_input(move |input| {
+        if names.ready() {
+            input.clear();
+        }
+    });
+    let between = laravel::http::middleware::TrimStrings::except(["*"]);
+    laravel::http::Middleware::handle(&between, request, next).await
+}
+
+/// The global middleware, first of all but [`clear_names`]: [`arm`].
 #[middleware]
 pub async fn merge_input(mut request: Request, next: Next) -> laravel::Result<Response> {
     arm(&mut request);
@@ -562,6 +995,19 @@ pub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[
     (&["POST"], "/api/shelves", None),
     (&["PATCH"], "/api/shelves/{shelf}", None),
     (&["POST"], "/api/shelves/{shelf}/books", None),
+    (&["POST"], "/api/skeins", None),
+    (&["POST"], "/api/skeins/load/{id}", None),
+    (&["POST"], "/api/skeins/reach", None),
+    (&["GET", "HEAD"], "/api/skeins/sift", None),
+    (&["POST"], "/api/skeins/sift", None),
+    (&["POST"], "/api/skeins/sort", None),
+    (&["GET", "HEAD"], "/api/skeins/spell", None),
+    (&["POST"], "/api/skeins/spell", None),
+    (&["POST"], "/api/skeins/spread", None),
+    (&["POST"], "/api/skeins/tally", None),
+    (&["POST"], "/api/skeins/tie", None),
+    (&["POST"], "/api/skeins/walk", None),
+    (&["POST"], "/api/skeins/weave/{pattern}/{zone}", None),
     (&["GET", "HEAD"], "/route-methods/rafts/{raft}", None),
     (&["POST"], "/route-methods/skiffs", None),
     (&["PUT"], "/route-methods/skiffs", None),
@@ -589,9 +1035,7 @@ async fn csrf_input(request: &mut Request) -> laravel::Result<(serde_json::Value
     }
     // There is no input tree for a text body, empty JSON or a JSON list. As in
     // merge_input, query() only reads the URI and runs the input transforms.
-    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
-    let mut probe = std::pin::pin!(request.query::<CsrfQuery>());
-    let std::task::Poll::Ready(query) = std::future::Future::poll(probe.as_mut(), &mut cx) else {
+    let Some(query) = read_query::<CsrfQuery>(request) else {
         return Err(crate::php::not_translated("reading the CSRF token from the query"));
     };
     let field = query?._token;
@@ -1238,19 +1682,7 @@ mod tests {
     }
 
     fn run_query(request: &Request) -> NameQuery {
-        futures_lite_block(request.query::<NameQuery>()).unwrap()
-    }
-
-    /// Polls a future that never waits (`query()` reads only the URI) to its end.
-    fn futures_lite_block<F: std::future::Future>(future: F) -> F::Output {
-        let waker = std::task::Waker::noop();
-        let mut cx = std::task::Context::from_waker(waker);
-        let mut future = std::pin::pin!(future);
-        loop {
-            if let std::task::Poll::Ready(output) = future.as_mut().poll(&mut cx) {
-                return output;
-            }
-        }
+        read_query::<NameQuery>(request).unwrap().unwrap()
     }
 
     #[test]
@@ -1281,6 +1713,50 @@ mod tests {
                 }
             }
         });
+    }
+
+    /// The names PHP itself reads are in the app tests of the generator
+    /// (tests/fixtures/skein-values.php): here, how a form's bytes may arrive.
+    #[test]
+    fn a_form_keeps_every_value_of_an_array() {
+        let want = serde_json::json!({"a": {"0": "x", "k": "y", "1": "z"}, "b_c": "\u{fffd}"});
+        let encoded = b"a[]=x&a%5Bk%5D=y&a[]=z&b.c=%FF".to_vec();
+        let mut parts = Vec::new();
+        for (name, value) in [("a[]", &b"x"[..]), ("a[k]", b"y"), ("a[]", b"z"), ("b.c", b"\xff")] {
+            parts.extend_from_slice(format!("--X\r\ncontent-disposition: form-data; name=\"{name}\"\r\n\r\n").as_bytes());
+            parts.extend_from_slice(value);
+            parts.extend_from_slice(b"\r\n");
+            parts.extend_from_slice(b"--X\r\nContent-Disposition: form-data; filename=\"f;\"; name=\"a[]\"\r\n\r\n\r\n--Y\r\n");
+        }
+        parts.extend_from_slice(b"--X--\r\n");
+        let last = |text: &str| Map::from_iter([("d".to_owned(), serde_json::json!({"0": text, "e": "2"}))]);
+        for (kind, body) in [("application/x-www-form-urlencoded", encoded), ("multipart/form-data; boundary=\"X\"", parts)] {
+            for size in [1, 2, 7, body.len()] {
+                let mut form = form_of(kind);
+                body.chunks(size).for_each(|chunk| form.push(chunk));
+                let names = form.names().unwrap();
+                assert_eq!(Value::Object(names.clone()), want, "{kind} in {size}");
+                // assert_eq! doesn't look at the order.
+                assert_eq!(names["a"].as_object().unwrap().keys().collect::<Vec<_>>(), ["0", "k", "1"], "{kind} in {size}");
+            }
+            run(async {
+                let mut request = request("POST", "/x?a[]=q&d[]=1&d[e]=2", Some(kind), &body);
+                arm(&mut request);
+                let mut want = want.as_object().unwrap().clone();
+                want.extend(last("1"));
+                assert_eq!(input_tree(&mut request).await.unwrap(), want, "{kind}");
+            });
+        }
+    }
+
+    /// The depth and the keys past which PHP drops a value.
+    #[test]
+    fn phps_limits_of_a_name() {
+        let deep = |n: usize| format!("a{}=x", "[b]".repeat(n));
+        assert_eq!(php_form(deep(64).as_bytes()).len(), 1);
+        assert!(php_form(deep(65).as_bytes()).is_empty());
+        let last = php_form(b"a[9223372036854775807]=x&a[]=y");
+        assert_eq!(Value::Object(last), serde_json::json!({"a": {"9223372036854775807": "x"}}));
     }
 
     /// A transform a later middleware adds (as `TrimStrings` does) sees the merged input.

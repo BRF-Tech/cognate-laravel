@@ -57,8 +57,8 @@ the same recordings as a Rust one ([Differential testing](diff.md)).
 Both targets render the same analysis of the PHP app. They differ in what they can render, and in the
 shape of the code:
 
-- **Coverage.** Jobs, console commands, policy classes, config sections and Laravel's HTTP client aren't
-  rendered in Go, nor are morph relations. A many-to-many relation is written, loaded and shown in
+- **Coverage.** Console commands, policy classes and config sections aren't rendered in Go, nor are
+  morph relations. [Queued jobs](#queued-jobs) and the HTTP client are rendered in part. A many-to-many relation is written, loaded and shown in
   JSON.
 - **JSON bytes.** The Go app writes PHP's JSON escapes. The Rust app writes the same values with
   literal slashes and UTF-8 ([JSON response bytes](#json-response-bytes)).
@@ -603,10 +603,10 @@ translate) are listed per statement either way.
 
 The constructs the target doesn't render yet:
 
-- **Whole kinds of unit:** jobs, console commands, policy classes and config sections. A handler that
+- **Whole kinds of unit:** console commands, policy classes and config sections. A handler that
   asks a policy (`Gate::authorize()`, `$user->can()`) or a view with `@can` has the check
   [written into it](generate.md#what-the-logged-in-user-may-do), as on Laravel Rust.
-- **Calls:** Laravel's HTTP client, adapter calls (`PackageCall`), `Cache::remember()` callbacks,
+- **Calls:** what [queued jobs and the HTTP client](#queued-jobs) leave out, adapter calls (`PackageCall`), `Cache::remember()` callbacks,
   console and `File` statements.
 - **Models:** morph, ordered relations and many-to-many ones with pivot attributes; `encrypted` casts of other types than text
   (`encrypted:array`, ...); `create()` with a key the model generates (`HasUuids`, `HasUlids`);
@@ -615,21 +615,27 @@ The constructs the target doesn't render yet:
 - **Routes:** `throttle`, `verified` and `signed`; a path segment that mixes text and a parameter;
   routes whose order Laravel Go's router can't keep. A middleware that isn't translated, or whose
   body has one of these constructs, fails closed.
-- **Values:** some Carbon operations and date format letters, building an exception value other than
-  one of the app's with literal arguments, some PHP runtime operations (the rendered ones are in
-  `templates/php/values.go` and `templates/php/coll.go`).
+- **Values:** some Carbon operations and date format letters, some PHP runtime operations (the
+  rendered ones are in `templates/php/values.go` and `templates/php/coll.go`), a collection that
+  keeps its keys (`filter()`, `keyBy()`) in `map()`, `first()`, `take()` or a count without
+  `values()` first, and a `foreach` over an array whose key or value variable the body has before
+  the loop.
 - **Views and inputs:** views that call model methods; uploaded files in inputs.
-- **Services:** `app($class)` with a computed name; a runtime function the printer has no Go for (the
-  report names it).
+- **Services:** a runtime function the printer has no Go for (the report names it).
+
+Two answers depend on the value, so the request stops with a 501 that names it when it runs:
+
+- `app($class)` with a computed name builds the classes the analysis lists for its interface, a
+  leading `\` left out. Any other name stops: PHP throws there, or finds a class written in other
+  letter cases once it has loaded it.
+- A sum, a difference or a product of integers that leaves them stops: PHP goes on with a float.
 
 Where Laravel Go differs from PHP for the kinds that are still missing:
 
 | IR | Laravel Go | PHP |
 |---|---|---|
-| `Job` | every dispatch waits for the commit, `sync` too (`queue/queue.go`); its tables differ (`queue/migration.go`) | `after_commit` is false by default |
 | `Command` | `Info`, `Warn` and `Error` write to stderr with markers (`console/console.go`) | plain lines on stdout |
 | `Section` | `config.Config` is a fixed struct read from the environment (`config/config.go`) | the app's own `config/*.php` |
-| HTTP client | sends `User-Agent: Laravel-Go` (`httpclient/client.go`); concurrent requests go through `task.Run` | Guzzle's `User-Agent`; `Http::pool` |
 
 A services method the target can't print is written as a stub: it answers 501 when it runs. The
 code that calls it is written all the same and runs up to that call, so the report names the stub
@@ -637,6 +643,50 @@ where it can be reached, at any depth: the app function, handler or middleware g
 `a call that reaches a services method the target doesn't render`, and so does each of its routes,
 which is then not counted complete. On the Rust target, which prints every method the analysis
 translates, the same route is complete.
+
+## Queued jobs
+
+A job the app's translated code sends is a struct in `handlers/jobs.go`: PHP's constructor
+properties, `Run` (`handle()`) and `Fail` (`failed()`). `php/queueing.go` sends it by the rules of
+[the Rust target](generate.md#transactions-jobs-and-model-events), read from the app's
+`config/queue.php` at run time:
+
+- After commit (`ShouldQueueAfterCommit`, `->afterCommit()`, the connection's `after_commit`): held
+  until the outermost transaction commits. What a `sync` one throws leaves `DB::transaction()`.
+- The `sync` driver: run in place, in the caller's transaction, with `failed()` before its error goes
+  on to the caller.
+- The `database` driver: Laravel Go's queue and its own worker (`queue:work`), in tables of the app's
+  own: `cognate_jobs`, `cognate_failed_jobs`, `cognate_job_batches` and `cognate_job_batch_jobs`.
+  `COGNATE_QUEUE_PREFIX` replaces `cognate_`; `DB_QUEUE_TABLE`, which names PHP's table, isn't read.
+  The migration `0001_01_01_000001_cognate_queue_tables` makes them: run it on PHP's database too.
+  A job is run by the side that sent it, PHP's `jobs` by PHP's worker and `cognate_jobs` by this
+  app's: while both apps answer routes, run both workers, and keep PHP's until its table is empty.
+- `tries`, `backoff`, `$timeout`, `$maxExceptions` and `$this->attempts()` are the worker's. A model
+  property travels as its key and its loaded relations, and is read again before `handle()`. If its
+  row is gone, the job fails for good.
+
+What this app can't send answers 501 before the request writes anything (`php.QueueReady`, the first
+line of each handler and middleware that may send a job): another driver, a `database` connection
+whose table is missing or PHP's, a job for a worker in an app with tenants, and a job PHP pushes to
+the table inside a transaction, before its commit (Laravel Go pushes it after). A handler that sends a
+job the target doesn't render answers 501 as a whole.
+
+Jobs the target doesn't render: a nullable model or array property, a model whose relations have
+relations of their own, a model property without `SerializesModels`, `$tries` below 1, a job that
+starts a tenant or calls a PHP adapter, and what the shared analysis leaves out.
+
+`php/http_client.go` is Laravel's HTTP client for one request: `withHeaders()`, `withBody()`,
+`withToken()`, `acceptJson()`, `asJson()`, `timeout()`, JSON data, and the response's status, body,
+JSON and headers, over HTTP/1.1 with Guzzle's `User-Agent` and redirects. `Http::pool()`, `retry()`,
+`asForm()` and a query are gaps. What Guzzle refuses is the exception PHP throws, so a job's
+`failed()` and its next try run as in PHP: a sixth redirect, a redirect to another scheme and a URL
+without one are a `ConnectionException`, a URL `parse_url()` can't read is Guzzle's
+`MalformedUriException`, and a body in an encoding curl doesn't know is a `ConnectionException`, or
+the failed response's `RequestException`. Where Guzzle 7 and 8 differ, the client follows the one the
+app has. `gzip` and `deflate` are decoded. `br` and `zstd`, which
+curl may be built with, answer 501. So do a URL with a `{name}` in it, and reading the text of an
+error that curl words, or that Guzzle words anew from release to release. A
+replayed request gets the answers it was recorded with and sends nothing.
 
 ## Compatibility kit, Go side
 

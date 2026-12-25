@@ -722,6 +722,11 @@ func encodeFloat(b *strings.Builder, f float64, flags int) {
 	b.WriteString(text)
 }
 
+// Gcvt is gcvt for the services' runtime (sprintf()'s `%g`, `%G`, `%h` and `%H`).
+func Gcvt(f float64, precision int, expChar byte) string {
+	return gcvt(f, precision, expChar)
+}
+
 // gcvt is PHP's php_gcvt (main/snprintf.c): precision -1 is mode 0 (the shortest digits that
 // read back the same, 17 places before the exponential form), any other precision that many
 // significant digits; the exponential form below 1e-4 and past the places, as `1.0e+25`.

@@ -123,8 +123,8 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
         let cognate_created = laravel::model::create!(Book { shelf_id: shelf.id, title: format!("Volume {}", volume), price: 5_i64, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
         let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("shelf_id".to_owned(), serde_json::json!(cognate_created.shelf_id)); cognate_raw.insert("title".to_owned(), serde_json::json!(cognate_created.title.clone())); cognate_raw.insert("price".to_owned(), serde_json::json!(cognate_created.price)); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(cognate_created.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(cognate_created.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(cognate_created.id)); serde_json::Value::Object(cognate_raw) };
         let _ = crate::app_code::book_observer_created_book(cognate_created.clone(), cognate_attributes.clone()).await?;
-        made = made + 1_i64;
-        volume = volume + 1_i64;
+        made = crate::php::int_add(made, 1_i64)?;
+        volume = crate::php::int_add(volume, 1_i64)?;
     }
     Ok(Json(serde_json::json!({ "shelf_id": (crate::php::json_finite(&(shelf.id))?), "made": (crate::php::json_finite(&(made))?) })).checked()?.with_status(201))
 }

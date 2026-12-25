@@ -578,12 +578,20 @@ fn ddl(app: &App) -> Vec<String> {
 }
 
 /// `database/migrations/migrations.go`: the base migration, and `All` for the bootstrap.
-pub(super) fn migration(header: &str, app: &App) -> String {
+pub(super) fn migration(header: &str, app: &App, queue: bool) -> String {
     let mut s = format!(
         "{header}\n// Package migrations holds the base migration: every table, index and foreign key of the\n// database the PHP app runs on, read from the live schema (not from the PHP migrations). Run it\n// on a fresh database; on the database the PHP app already uses, record it as run instead.\npackage migrations\n\n"
     );
-    s.push_str("import (\n\t\"context\"\n\n\t\"go.laravel.com/db\"\n)\n\n");
-    s.push_str("// All lists the app's migrations (laravel.Options.Migrations).\nvar All = []db.Migration{\n\t{Name: \"0001_01_01_000000_cognate_go_base_schema\", Run: baseSchema},\n}\n\n");
+    s.push_str("import (\n\t\"context\"\n\n\t\"go.laravel.com/db\"\n");
+    if queue {
+        s.push_str("\t\"go.laravel.com/queue\"\n");
+    }
+    s.push_str(")\n\n");
+    s.push_str("// All lists the app's migrations (laravel.Options.Migrations).\nvar All = []db.Migration{\n\t{Name: \"0001_01_01_000000_cognate_go_base_schema\", Run: baseSchema},\n");
+    if queue {
+        s.push_str("\t// The tables of this app's own `database` queue (php.QueueConfigured). Run it on the database\n\t// the PHP app already uses too: PHP's `jobs` and `failed_jobs` stay as they are.\n\t{Name: \"0001_01_01_000001_cognate_queue_tables\", Run: queue.CreateTables},\n");
+    }
+    s.push_str("}\n\n");
     for (t, why) in &app.migration.skipped {
         let _ = writeln!(s, "// cognate-go: `{t}` left out: {why}");
     }

@@ -6,6 +6,7 @@ package phprt
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -184,6 +185,19 @@ func quoted(s string, most int) string {
 	b.WriteByte('\'')
 
 	return b.String()
+}
+
+// ContainerClass is which of classes app($name) builds: the class of that name, a leading `\` left
+// out. The other names stop with a 501 that says so: whether PHP finds a class whose name is
+// written in other letter cases depends on what it has loaded, and this code doesn't know the
+// classes it can't build.
+func ContainerClass(name string, classes ...string) int {
+	i := slices.Index(classes, strings.TrimPrefix(name, `\`))
+	if i < 0 {
+		stop("app($class) of `" + name + "`, a class this code doesn't know")
+	}
+
+	return i
 }
 
 // NeverReturned is the TypeError of a method declared never that returned.

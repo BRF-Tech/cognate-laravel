@@ -11,10 +11,15 @@
 //!   caller's transaction, laravel-rust-core 0.1.5 `src/context/mod.rs:656-661`);
 //! - the `deferred`, `background` and `failover` drivers: laravel-rust has none of them, so the
 //!   dispatch answers 501 before the job goes anywhere (`unsent`);
-//! - any other driver: pushed at once, outside a transaction with `laravel::queue::dispatch`.
+//! - the `database` driver: laravel-rust's own queue, in this app's own tables
+//!   (`src/queue_tables.rs`), pushed at once outside a transaction with `laravel::queue::dispatch`.
 //!   Inside one PHP pushes it before the commit, which laravel-rust doesn't do (it holds every
 //!   dispatch until the commit: laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`), so that
-//!   path answers 501 (`crate::php::not_translated`), never a silent wait.
+//!   path answers 501 (`crate::php::not_translated`), never a silent wait;
+//! - any other driver answers 501.
+//!
+//! A handler, a middleware or a command that may send a job asks `ready` first, so a 501 of these
+//! comes before its first write.
 
 #![allow(dead_code)]
 
@@ -39,6 +44,8 @@ where
     J: laravel::queue::Job + Send + 'static,
 {
     let target = target(connection)?;
+    // Also before a job that waits: its 501 after the commit would come too late.
+    sendable(&target).await?;
     run(job, &target, after_commit, queue.map(str::to_owned), site).await
 }
 
@@ -74,10 +81,7 @@ where
         return laravel::queue::dispatch_sync(job).await;
     }
     if in_transaction().await? {
-        return Err(crate::php::not_translated(format!(
-            "a job dispatched to the `{}` queue inside a transaction ({site}): PHP pushes it before the commit, laravel-rust can't (see cognate/report.json)",
-            target.connection
-        )));
+        return Err(pushed_inside(target, site));
     }
     push(job, target, queue).await
 }

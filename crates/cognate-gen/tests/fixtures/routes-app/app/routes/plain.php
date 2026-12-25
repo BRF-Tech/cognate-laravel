@@ -312,3 +312,22 @@ Route::middleware('api')->controller(\App\Http\Controllers\BuoyController::class
     Route::post('api/slips', 'slip');
     Route::get('api/buoys/chart', 'chart');
 });
+
+// Counted loops, keyed collections, value objects and exceptions used as values.
+Route::middleware('api')->controller(\App\Http\Controllers\SkeinController::class)->group(function (): void {
+    Route::post('api/skeins', 'store');
+    Route::post('api/skeins/walk', 'walk');
+    Route::post('api/skeins/reach', 'reach');
+    Route::post('api/skeins/tally', 'tally');
+    Route::post('api/skeins/sort', 'sort');
+    Route::post('api/skeins/tie', 'tie');
+    Route::post('api/skeins/weave/{pattern}/{zone}', 'weave');
+    Route::get('api/skeins/knot/{zone}', 'knot');
+    Route::get('api/skeins/sift', 'sift');
+    Route::post('api/skeins/sift', 'sift');
+    Route::post('api/skeins/spread', 'spread');
+    Route::post('api/skeins/load/{id}', 'load');
+    Route::get('api/skeins/spell', 'spell');
+    Route::post('api/skeins/spell', 'spell');
+    Route::post('api/skeins/hush', 'hush');
+});

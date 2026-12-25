@@ -50,7 +50,7 @@ pub(crate) async fn run(
     let mut i = 0_i64;
     while i < count {
         let librarian = crate::php::random_pick(&librarians.clone().clone())?;
-        let patron = laravel::model::create!(Patron { name: format!("Reader {}", (i + 1_i64)), librarian_id: librarian.id, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+        let patron = laravel::model::create!(Patron { name: format!("Reader {}", crate::php::int_add(i, 1_i64)?), librarian_id: librarian.id, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
         let _ = laravel::model::create!(Visit { patron_id: patron.id, librarian_id: librarian.id, pages: {
     #[allow(unused_parens)]
     let cognate_value = (|| -> crate::php_rt::Result<_> {
@@ -60,7 +60,7 @@ pub(crate) async fn run(
     .map_err(crate::errors::Exception::php)?;
     cognate_value
 }, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-        i = i + 1_i64;
+        i = crate::php::int_add(i, 1_i64)?;
     }
     out.line(Some("info"), &format!("{} readers registered; the guide has {} parts.", count, {
     let outline = crate::errors::php_value(&outline.clone());

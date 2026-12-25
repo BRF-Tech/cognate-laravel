@@ -469,13 +469,14 @@ func YardControllerMade(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go7 := cognate_go6
-	cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go9, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go8, "hits": php.Adding("hits", cognate_go7)})
+	cognate_go8 := php.ColumnAdd(row.Hits, cognate_go7)
+	cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go10, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go9, "hits": php.Adding("hits", cognate_go7)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go9
-	row.Hits += cognate_go7
+	_ = cognate_go10
+	row.Hits = cognate_go8
 	return php.JSONResponse(php.Held(row, true, []string{"hits", "updated_at", "created_at", "id"}, []string{"tags", "freight"}), 200)
 }
 
@@ -505,18 +506,19 @@ func YardControllerAgain(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go5 := cognate_go4
-	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go7, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go6, "hits": php.Adding("hits", cognate_go5)})
+	cognate_go6 := php.ColumnAdd(row.Hits, cognate_go5)
+	cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go8, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go7, "hits": php.Adding("hits", cognate_go5)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go7
-	row.Hits += cognate_go5
-	cognate_go8, err := php.FirstOrFail(db.Writer(r), model.Query[models.Basin]().Where("id", "=", row.ID), "App\\Models\\Basin")
+	_ = cognate_go8
+	row.Hits = cognate_go6
+	cognate_go9, err := php.FirstOrFail(db.Writer(r), model.Query[models.Basin]().Where("id", "=", row.ID), "App\\Models\\Basin")
 	if err != nil {
 		return web.Fail(err)
 	}
-	row = cognate_go8
+	row = cognate_go9
 	return php.JSONResponse(row, 200)
 }
 
@@ -596,13 +598,14 @@ func YardControllerDown(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go5 := cognate_go4
-	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go7, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go6, "hits": php.Adding("hits", -cognate_go5)})
+	cognate_go6 := php.ColumnSub(row.Hits, cognate_go5)
+	cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go8, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go7, "hits": php.Adding("hits", -cognate_go5)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go7
-	row.Hits -= cognate_go5
+	_ = cognate_go8
+	row.Hits = cognate_go6
 	return php.JSONResponse(row, 200)
 }
 
@@ -657,13 +660,14 @@ func YardControllerEmpty(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go5 := cognate_go4
-	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go7, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go6, "freight": php.Adding("freight", cognate_go5)})
+	cognate_go6 := php.ColumnAdd(php.Deref(row.Freight), cognate_go5)
+	cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go8, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go7, "freight": php.Adding("freight", cognate_go5)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go7
-	row.Freight = php.Ptr(php.Deref(row.Freight) + cognate_go5)
+	_ = cognate_go8
+	row.Freight = php.Ptr(cognate_go6)
 	return php.JSONResponse(row, 200)
 }
 
@@ -768,13 +772,14 @@ func YardControllerStamp(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go5 := cognate_go4
-	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go7, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go6, "hits": php.Adding("hits", cognate_go5)})
+	cognate_go6 := php.ColumnAdd(row.Hits, cognate_go5)
+	cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go8, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go7, "hits": php.Adding("hits", cognate_go5)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go7
-	row.Hits += cognate_go5
+	_ = cognate_go8
+	row.Hits = cognate_go6
 	return php.JSONResponse(php.Object{{Key: "at", Value: row.UpdatedAt}, {Key: "hits", Value: row.Hits}}, 200)
 }
 
@@ -804,25 +809,27 @@ func YardControllerTwice(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go5 := cognate_go4
-	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go7, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go6, "hits": php.Adding("hits", cognate_go5)})
+	cognate_go6 := php.ColumnAdd(row.Hits, cognate_go5)
+	cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go8, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go7, "hits": php.Adding("hits", cognate_go5)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go7
-	row.Hits += cognate_go5
-	cognate_go8, err := php.ToI32(int64(1))
+	_ = cognate_go8
+	row.Hits = cognate_go6
+	cognate_go9, err := php.ToI32(int64(1))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go9 := cognate_go8
-	cognate_go10 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go11, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go10, "hits": php.Adding("hits", cognate_go9)})
+	cognate_go10 := cognate_go9
+	cognate_go11 := php.ColumnAdd(row.Hits, cognate_go10)
+	cognate_go12 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go13, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go12, "hits": php.Adding("hits", cognate_go10)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go11
-	row.Hits += cognate_go9
+	_ = cognate_go13
+	row.Hits = cognate_go11
 	return php.JSONResponse(row, 200)
 }
 
@@ -852,13 +859,14 @@ func YardControllerUp(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go5 := cognate_go4
-	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go7, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go6, "hits": php.Adding("hits", cognate_go5)})
+	cognate_go6 := php.ColumnAdd(row.Hits, cognate_go5)
+	cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go8, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go7, "hits": php.Adding("hits", cognate_go5)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go7
-	row.Hits += cognate_go5
+	_ = cognate_go8
+	row.Hits = cognate_go6
 	return php.JSONResponse(row, 200)
 }
 
@@ -2016,7 +2024,7 @@ func YardControllerKTxEither(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func YardControllerKTxMade(r *web.Request, params []string) *web.Response {
-	cognate_go11, err := php.TransactionValue(r, func(ctx context.Context) (models.Keg, error) {
+	cognate_go12, err := php.TransactionValue(r, func(ctx context.Context) (models.Keg, error) {
 		r := r.WithContext(ctx)
 		_ = r
 		cognate_go1 := "a"
@@ -2038,19 +2046,20 @@ func YardControllerKTxMade(r *web.Request, params []string) *web.Response {
 			return models.Keg{}, err
 		}
 		cognate_go8 := cognate_go7
-		cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go10, err := model.Query[models.Keg]().Where("id", "=", made.ID).Update(r, db.Values{"updated_at": cognate_go9, "qty": php.Adding("qty", cognate_go8)})
+		cognate_go9 := php.ColumnAdd(php.Deref(made.Qty), cognate_go8)
+		cognate_go10 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go11, err := model.Query[models.Keg]().Where("id", "=", made.ID).Update(r, db.Values{"updated_at": cognate_go10, "qty": php.Adding("qty", cognate_go8)})
 		if err != nil {
 			return models.Keg{}, err
 		}
-		_ = cognate_go10
-		made.Qty = php.Ptr(php.Deref(made.Qty) + cognate_go8)
+		_ = cognate_go11
+		made.Qty = php.Ptr(cognate_go9)
 		return made, nil
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	row := cognate_go11
+	row := cognate_go12
 	_ = row
 	return php.JSONResponse(php.Held(row, true, []string{"name", "qty", "updated_at", "created_at", "id"}, []string{"kind", "ok", "due", "opts", "state"}), 201)
 }
@@ -3280,13 +3289,14 @@ func YardControllerTileUp(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go5 := cognate_go4
-	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go7, err := model.Query[models.Tile]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go6, "load": php.Adding("load", cognate_go5)})
+	cognate_go6 := php.ColumnAdd(row.LoadColumn, cognate_go5)
+	cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go8, err := model.Query[models.Tile]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go7, "load": php.Adding("load", cognate_go5)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go7
-	row.LoadColumn += cognate_go5
+	_ = cognate_go8
+	row.LoadColumn = cognate_go6
 	return php.JSONResponse(php.Object{{Key: "load", Value: row.LoadColumn}}, 200)
 }
 

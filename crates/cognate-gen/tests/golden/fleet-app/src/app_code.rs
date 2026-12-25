@@ -103,9 +103,10 @@ pub async fn shipping_desk_quote(mut tariff_id: String, mut zone: String, mut gr
             {
                 let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
                 let cognate_a0 = 1_i64;
+                let cognate_n0 = crate::php::column_sub(depot.slots.unwrap_or(0), cognate_a0)?;
                 laravel::model::update!(Depot::query().filter(Depot::id.eq(depot.id)) { updated_at: cognate_r0 }).await?;
                 Depot::query().filter(Depot::id.eq(depot.id)).update_values(laravel::db::Values::new().set(Depot::slots.name(), laravel::db::col(Depot::slots.name()) - cognate_a0)).await?;
-                depot.slots = Some(depot.slots.unwrap_or(0) - cognate_a0);
+                depot.slots = Some(cognate_n0);
             }
             let cognate_changes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("slots".to_owned(), serde_json::json!(depot.slots)); serde_json::Value::Object(cognate_raw) };
             let _ = crate::app_code::depot_observer_updated_depot(depot.clone(), cognate_changes.clone()).await?;

@@ -71,6 +71,17 @@ func Str(v any) string {
 	return fmt.Sprint(v)
 }
 
+// JSONText is (string) of a value that may be an array: PHP's "Array to string conversion", which
+// Laravel turns into an ErrorException, for one.
+func JSONText(v any) string {
+	switch v.(type) {
+	case Object, []any:
+		panic(Thrown("Array to string conversion", "ErrorException", "Exception", "Throwable"))
+	}
+
+	return Str(v)
+}
+
 // Truthy is PHP's truthiness of a value: "", "0", 0, 0.0, null, false and an empty array are
 // false.
 func Truthy(v any) bool {

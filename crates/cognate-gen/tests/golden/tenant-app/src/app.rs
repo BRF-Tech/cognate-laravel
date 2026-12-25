@@ -34,6 +34,10 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
+        // The `database` queue keeps its jobs in this app's own tables (src/queue_tables.rs).
+        .with_config(|config, env| {
+            crate::queue_tables::configure(config, env.get::<String>("COGNATE_QUEUE_PREFIX"));
+        })
         // PHP's CORS headers (src/cors.rs).
         .with_middleware(|middleware, _| {
             middleware.remove::<laravel::http::middleware::HandleCors>();
@@ -52,6 +56,7 @@ pub fn configure() -> ApplicationBuilder {
         // (src/http/php_input.rs).
         .with_middleware(|middleware, _| {
             middleware.prepend(crate::http::php_input::merge_input);
+            middleware.prepend(crate::http::php_input::clear_names);
         })
         .with_middleware(|middleware, _| {
             middleware.prepend(crate::replay::replay);

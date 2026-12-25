@@ -140,6 +140,12 @@
         "file": "app/Models/Slip.php",
         "line": 10,
         "abstract": false
+      },
+      {
+        "class": "App\\Models\\Skein",
+        "file": "app/Models/Skein.php",
+        "line": 7,
+        "abstract": false
       }
     ]
   },
@@ -5637,6 +5643,321 @@
         ],
         "explicit_bindings": [],
         "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/skeins",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@store",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:17",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 179,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/skeins/walk",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@walk",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:31",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 180,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/skeins/reach",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@reach",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:53",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 181,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/skeins/tally",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@tally",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:66",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 182,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/skeins/sort",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@sort",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:85",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 183,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/skeins/tie",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@tie",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:104",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 184,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/skeins/weave/{pattern}/{zone}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@weave",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:121",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 185,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/skeins/knot/{zone}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@knot",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:138",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 186,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/skeins/sift",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@sift",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:151",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 187,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/skeins/sift",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@sift",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:151",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 188,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/skeins/spread",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@spread",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:159",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 189,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/skeins/load/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@load",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:194",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 190,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/skeins/spell",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@spell",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:222",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 191,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/skeins/spell",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@spell",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:222",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 192,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/skeins/hush",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SkeinController@hush",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SkeinController.php:262",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 193,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [
@@ -7425,6 +7746,67 @@
               ]
             }
           ]
+        }
+      },
+      {
+        "class": "App\\Models\\Skein",
+        "raw": {
+          "class": "App\\Models\\Skein",
+          "database": "sqlite",
+          "table": "skeins",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "code",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "bobbin",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "held",
+              "type": "integer",
+              "increments": false,
+              "nullable": false,
+              "default": "0",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": []
         }
       }
     ],

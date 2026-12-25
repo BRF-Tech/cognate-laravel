@@ -72,9 +72,10 @@
     "body_only": 0,
     "stub_categories": {
       "guard prefix": 3,
-      "not translated yet: laravel-go: a collection method of this kind (keyed models, keyBy)": 2,
+      "not translated yet: laravel-go: a collection method of this kind (map(), first() or take() of keyed models)": 1,
       "not translated yet: laravel-go: a raw attribute of this kind": 1,
       "not translated yet: laravel-go: an app-level statement (body_app)": 1,
+      "not translated yet: laravel-go: the size of a collection that isn't a list of models": 1,
       "not translated yet: write of a column the model doesn't map": 1
     },
     "route_gaps": []
@@ -266,9 +267,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a collection method of this kind (keyed models, keyBy)",
+          "construct": "laravel-go: a collection method of this kind (map(), first() or take() of keyed models)",
           "location": "app/Http/Controllers/ShelfController.php:59",
-          "evidence": "KeyBy"
+          "evidence": "First"
         }
       ],
       "file": "routes/api.go",
@@ -349,9 +350,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a collection method of this kind (keyed models, keyBy)",
+          "construct": "laravel-go: the size of a collection that isn't a list of models",
           "location": "app/Http/Controllers/ShelfController.php:13",
-          "evidence": "Filter"
+          "evidence": "KeyedModels(\"Book\")"
         }
       ],
       "file": "routes/api.go",
@@ -664,9 +665,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a collection method of this kind (keyed models, keyBy)",
+          "construct": "laravel-go: the size of a collection that isn't a list of models",
           "location": "app/Http/Controllers/ShelfController.php:13",
-          "evidence": "Filter"
+          "evidence": "KeyedModels(\"Book\")"
         }
       ],
       "file": "handlers/shelf_controller.go",
@@ -742,9 +743,9 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a collection method of this kind (keyed models, keyBy)",
+          "construct": "laravel-go: a collection method of this kind (map(), first() or take() of keyed models)",
           "location": "app/Http/Controllers/ShelfController.php:59",
-          "evidence": "KeyBy"
+          "evidence": "First"
         }
       ],
       "file": "handlers/shelf_controller.go",
@@ -1105,15 +1106,15 @@
   "gaps": [
     {
       "class": "not_yet",
-      "construct": "laravel-go: a collection method of this kind (keyed models, keyBy)",
-      "count": 4,
-      "first": "app/Http/Controllers/ShelfController.php:59"
-    },
-    {
-      "class": "not_yet",
       "construct": "cast not modelled on the column's type",
       "count": 2,
       "first": "app/Models/Badge.php"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go: a collection method of this kind (map(), first() or take() of keyed models)",
+      "count": 2,
+      "first": "app/Http/Controllers/ShelfController.php:59"
     },
     {
       "class": "not_yet",
@@ -1126,6 +1127,12 @@
       "construct": "laravel-go: an app-level statement (body_app)",
       "count": 2,
       "first": "app/Http/Controllers/GenreController.php:63"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go: the size of a collection that isn't a list of models",
+      "count": 2,
+      "first": "app/Http/Controllers/ShelfController.php:13"
     },
     {
       "class": "not_yet",

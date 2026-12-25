@@ -501,7 +501,9 @@ same transaction. Left out, and listed: Laravel's own `migrations` table, tables
 PostgreSQL schemas (tenant schemas), and expression or partial indexes.
 
 Run it on a fresh database. On the database the PHP app already uses, don't run it: the tables
-exist. Record it as run instead, in Laravel Rust's migration log.
+exist. Record it as run instead, in Laravel Rust's migration log. An app with queued jobs has a second
+migration, `0001_01_01_000001_cognate_queue_tables.rs`: run that one on PHP's database too
+([below](#the-database-queue)).
 
 ## Configuration
 
@@ -1631,8 +1633,9 @@ The guards, each with its reason:
   infinity as text and the generated parameter has type `f64`. PostgreSQL can also return
   special `numeric` values as text that the Rust decimal decoder refuses. The guard matches
   those specific column errors. Other database errors follow the usual exception path.
-- **An integer overflow in `+`, `-` or `*`** of a translated service: PHP goes on with a float,
-  which the typed integer can't hold.
+- **An integer overflow in `+`, `-` or `*`** (`++`, `--`, `+=`, `-=` and a model's `increment()` and
+  `decrement()` too): PHP goes on with a float, which the typed integer can't hold. A model's column
+  stops before its row is written.
 - **`hash()` and `hash_hmac()` with another algorithm than `sha256`** in a translated service:
   only `sha256` is written.
 - **`in_array()` without `strict` between values of different types**, and **`unique()` of arrays,
@@ -1677,7 +1680,9 @@ write ([Validated inputs](#validated-inputs)) and nothing is written. These stay
 - a conversion of a value computed in the body (`trim($data['tons'])` for an integer column);
 - a stored value the generated model checks when it is read;
 - what a function or service of the app checks when it is called after a write;
-- a view rendered after a write.
+- a view rendered after a write;
+- the same in a queued job the handler sends, which the `sync` queue runs in the request. The
+  report names the job, too.
 
 The report names each such handler and its routes in `details.stops_after_write`, with the
 `file:line` and the reason, and `cargo cognate generate` prints the list. Their status doesn't
@@ -1958,10 +1963,9 @@ with `X-Cognate-Replay-Diff-Error`; the headers are removed before the app sees 
   envelope (`ForwardReplay.config`), and PHP's shim parses and checks it as for a direct request.
   Not seen either: what the generated code reads from the environment itself rather than
   from the config tree, `QUEUE_CONNECTION` (`crate::queueing::target`, PHP's `queue.default`
-  as `config/queue.php` writes it): run the candidate with the PHP copy's value. A candidate
-  left on the default (`database`) pushes a job to laravel-rust's database queue, whose
-  `available_at` is a timestamp where Laravel's `jobs` table has an integer, and the request
-  fails at the commit (v0.10, the first pilot: three requests, `sync` in the copy).
+  as `config/queue.php` writes it): run the candidate with the PHP copy's value. On the `database`
+  driver the candidate writes to [its own tables](#the-database-queue), which its database needs
+  too: run the migration `cognate_queue_tables` there, or a request that may send a job answers 501.
 - `X-Cognate-Replay-Http-Fakes` (base64 of a JSON list) gives the request's HTTP client calls the answers
   the recording holds for them, in order, and refuses any other call
   ([Laravel's HTTP client](#laravels-http-client)); a replayed request without it gets no
@@ -3425,8 +3429,9 @@ and `after_commit`, with `env()` read by PHP's rules):
 | after commit: `ShouldQueueAfterCommit` (unless `$afterCommit` is `false`), the job's `afterCommit`, else the connection's `after_commit` | held until the transaction commits, dropped when it rolls back, run now outside one (`laravel::db::after_commit`). What a `sync` one throws leaves `DB::transaction()` as it was thrown (`crate::errors::Exception::committed`), not as the `AfterCommitError` laravel-rust wraps it in |
 | the `sync` driver | run in place, in the caller's transaction (`laravel::queue::dispatch_sync`: the job's context keeps the caller's transaction, laravel-rust-core 0.1.5 `src/context/mod.rs:656-661`), so a rollback undoes what it wrote |
 | the `deferred`, `background` and `failover` drivers | 501, before the job goes anywhere: PHP runs the job after the answer and only when the answer's status is below 400 (`deferred` in its own process, `background` in one it starts), or tries a list of connections in turn, and Laravel Rust's queue does neither (below) |
-| any other driver, outside a transaction | pushed now to laravel-rust's connection of the same name (`laravel::queue::dispatch(..).on_connection(..)`) |
-| any other driver, inside a transaction | PHP pushes it before the commit. laravel-rust holds every dispatch until the commit (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, the one way out of the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`): (a). The generated code answers 501 on this path only (a [run-time guard](#run-time-guards)) |
+| the `database` driver, outside a transaction | pushed now to laravel-rust's connection of the same name (`laravel::queue::dispatch(..).on_connection(..)`), in [the app's own tables](#the-database-queue) |
+| `redis`, `sqs` and any other driver | 501, before the job goes anywhere: the generated app has only the `sync` and `database` drivers |
+| the `database` driver, inside a transaction | PHP pushes it before the commit. laravel-rust holds every dispatch until the commit (laravel-rust-queue 0.1.5 `src/queue/dispatch.rs:173`, `Box::pin(super::after_commit(push))`), and `task::background`, the one way out of the transaction, can't be awaited or report a failed push (laravel-rust-core 0.1.5 `src/task.rs:283`): (a). The generated code answers 501 on this path only (a [run-time guard](#run-time-guards)) |
 
 A dispatch that isn't after commit for every connection and doesn't name `sync`, and can run
 inside a transaction, makes its unit `partial` with that (a) gap (`job pushed to a queue inside a
@@ -3434,9 +3439,42 @@ transaction`), though its body is translated in full: inside a `DB::transaction(
 one of the app's functions, which a caller may run inside one (the gap then reaches the callers
 that do, and stays the function's own). A handler's own statements run outside a transaction.
 A route whose handler has the gap doesn't count in `routes.complete`. The job's connection
-must exist in Laravel Rust's queue configuration under PHP's name (`database`, `redis`, `sqs`,
-`sync`). `crate::queueing::in_transaction()` tells a transaction from none by registering a
+must exist in Laravel Rust's queue configuration under PHP's name (`database` or `sync`), or the
+request answers 501. `crate::queueing::in_transaction()` tells a transaction from none by registering a
 no-op `after_commit` callback (it runs at once only outside one).
+
+<a id="the-database-queue"></a>
+**The `database` queue.** The generated app keeps its jobs in tables of its own and never reads or
+writes PHP's `jobs`, `failed_jobs` and `job_batches`. The two layouts differ (Laravel Rust stores
+times as timestamps, PHP's `jobs` as integers), and so do the payloads: PHP's holds a `serialize()`d
+command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names the tables:
+
+| PHP | Generated |
+|---|---|
+| `jobs` | `cognate_jobs` |
+| `failed_jobs` | `cognate_failed_jobs` |
+| `job_batches` | `cognate_job_batches`, `cognate_job_batch_jobs` |
+
+- `COGNATE_QUEUE_PREFIX` replaces `cognate_`; an empty value keeps it. `DB_QUEUE_TABLE` and
+  `DB_QUEUE_FAILED_TABLE` aren't read: a shared `.env` has PHP's names in them.
+- The migration `0001_01_01_000001_cognate_queue_tables.rs` makes the four tables and touches no
+  other. On PHP's database, record the base migration as run and run this one.
+- The tables are on the default database connection (or `DB_QUEUE_CONNECTION`), also for a job sent
+  while a tenant's connection is current: the job carries its tenant's key.
+- **Who runs a job: the side that sent it.** A job PHP sends waits in `jobs` for
+  `php artisan queue:work`; one the generated app sends waits in `cognate_jobs` for the generated
+  app's own `queue:work`. While both apps answer routes, run both workers. With only PHP's, the
+  jobs of the routes that moved wait forever. A job sent before a route moved stays PHP's: keep
+  PHP's worker until its `jobs` table is empty. Between the two sides jobs have no order, and
+  `queue:failed` and `queue:retry` see only their own side's.
+- A handler or a command that may send a job checks first, before anything of it runs
+  (`crate::queueing::ready`), and answers 501 with the reason when a table isn't there, when it is
+  PHP's, when the connection's driver isn't `sync` or `database`, or when PHP would push the job
+  inside a transaction. The check covers every job the code may send, on any path, and those the
+  sent jobs send on `sync`. A middleware checks all of these but the transaction, which stops at the
+  dispatch.
+- What fails after that fails as in PHP: an after-commit job whose push fails leaves
+  `DB::transaction()` as an error, with the rows committed.
 
 **Queue drivers that answer 501.** A job on a connection whose driver is `deferred`, `background`
 or `failover` isn't sent, since any other way would run it at another time or although the answer
@@ -3445,9 +3483,8 @@ failed. The driver decides, not the connection's name:
 - **The app's PHP names the connection** (`->onConnection('..')`, the job's `$connection`,
   `dispatchSync()`, which uses the connection `sync`, or a `queue.default` without `env()`): the
   dispatch is a gap (`job on the queue driver ..`), and the handler is a stub.
-- **The environment names it** (`QUEUE_CONNECTION`): the generated code answers 501 at the dispatch
-  (a [run-time guard](#run-time-guards)). What the handler wrote before that stays written unless a
-  transaction holds it. The report has the gap only when the default in `config/queue.php` is such
+- **The environment names it** (`QUEUE_CONNECTION`): the generated code answers 501 before the
+  handler's first statement (a [run-time guard](#run-time-guards)). The report has the gap only when the default in `config/queue.php` is such
   a connection, so check the value you run with. `target` also knows the connections of the three
   names that Laravel 12 and 13 add to the app's own `config/queue.php`.
 - **`failover`** is refused whatever its list holds. Laravel's own goes from `database` to

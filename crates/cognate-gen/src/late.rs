@@ -20,6 +20,10 @@ pub enum Step {
     Call(String),
     /// It runs a member of the app's services.
     Service(String),
+    /// It sends a queued job, by its name: on the `sync` queue it runs in the request.
+    Job(String),
+    /// It sends a request with Laravel's HTTP client.
+    Http,
     /// It reads rows of a model, or of the relation `path` of one.
     Rows { model: String, path: String },
     /// It may answer 501. `early`: the same check runs before the body's first write too.
@@ -58,6 +62,7 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
         | "sent_opt_bool" | "input_text_or" | "bind_text" | "bind_opt_text" => {
             "a value of the request in another type than the code reads"
         }
+        "int_arithmetic" => "an integer operation whose result may leave the integers",
         "in_array_loose" => "`in_array()` of values of different types",
         "mb_strtolower" | "mb_strtoupper" => "a letter whose case PHP versions change differently",
         "int_key" | "text_int_key" | "json_get_key" | "json_index" => {
@@ -82,6 +87,8 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
 
 struct Look<'a> {
     app: &'a App,
+    /// Why the target's HTTP client may answer 501, if it may.
+    http: Option<&'a str>,
     fns: BTreeMap<&'a str, &'a AppFn>,
 }
 
@@ -89,7 +96,7 @@ struct Look<'a> {
 #[derive(Default)]
 struct Seen<'a> {
     reasons: Vec<String>,
-    /// The functions being walked, each with whether rows were written at its call.
+    /// The functions and jobs being walked, each with whether rows were written at its call.
     open: BTreeSet<(&'a str, bool)>,
 }
 
@@ -105,6 +112,16 @@ impl<'a> Look<'a> {
             for step in &part.steps {
                 match step {
                     Step::Call(name) => now |= self.call(name, &at, now, seen),
+                    // On a queue the job's own row is written.
+                    Step::Job(name) => {
+                        self.job(name, now, seen);
+                        now = true;
+                    }
+                    Step::Http if now => {
+                        if let Some(why) = self.http {
+                            seen.add(&at, why);
+                        }
+                    }
                     Step::Service(member) if now => {
                         seen.add(&at, &format!("a call of `{member}`, which may stop"));
                     }
@@ -140,13 +157,23 @@ impl<'a> Look<'a> {
         if !seen.open.insert((name, written)) {
             return false;
         }
-        let file = f
-            .source
-            .rsplit_once(':')
-            .map_or(f.source.as_str(), |(f, _)| f);
-        let wrote = self.walk(file, &f.parts, written, seen);
+        let wrote = self.walk(file_of(&f.source), &f.parts, written, seen);
         seen.open.remove(&(name, written));
         wrote
+    }
+
+    /// What the job `name` does: its `handle()`, then its `failed()`, after what that wrote.
+    fn job(&self, name: &str, written: bool, seen: &mut Seen<'a>) {
+        let Some(j) = self.app.jobs.iter().find(|j| j.name == name) else {
+            return;
+        };
+        if !seen.open.insert((j.name.as_str(), written)) {
+            return;
+        }
+        let file = file_of(&j.source);
+        let wrote = self.walk(file, &j.parts, written, seen);
+        self.walk(file, &j.failed_parts, wrote, seen);
+        seen.open.remove(&(j.name.as_str(), written));
     }
 
     /// Why a row of `model` (of its relation `path`) may stop when it is read: a column whose
@@ -251,10 +278,17 @@ pub fn early_routes(app: &App) -> BTreeSet<String> {
     ids
 }
 
-/// The reasons of each handler that has any, and of its routes, by unit.
-pub fn found(app: &App) -> BTreeMap<String, Vec<String>> {
+/// `source` without its line.
+fn file_of(source: &str) -> &str {
+    source.rsplit_once(':').map_or(source, |(file, _)| file)
+}
+
+/// The reasons of each handler and queued job that has any, and of the handler's routes, by unit.
+/// `http`: why the target's HTTP client may answer 501, if it may.
+pub fn found(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
     let look = Look {
         app,
+        http,
         fns: app.app_fns.iter().map(|f| (f.rust.as_str(), f)).collect(),
     };
     let mut writers = BTreeMap::new();
@@ -276,8 +310,8 @@ pub fn found(app: &App) -> BTreeMap<String, Vec<String>> {
             continue;
         };
         let source = h.source.as_deref().unwrap_or(&h.php);
-        let file = source.rsplit_once(':').map_or(source, |(f, _)| f);
         let mut seen = Seen::default();
+        let file = file_of(source);
         look.walk(file, &t.parts, false, &mut seen);
         if !seen.reasons.is_empty() {
             for r in &h.routes {
@@ -307,6 +341,13 @@ pub fn found(app: &App) -> BTreeMap<String, Vec<String>> {
                         .collect(),
                 );
             }
+        }
+    }
+    for j in app.jobs.iter().filter(|j| j.body.is_some()) {
+        let mut seen = Seen::default();
+        look.job(&j.name, false, &mut seen);
+        if !seen.reasons.is_empty() {
+            out.insert(format!("job:{}", j.php_class), seen.reasons);
         }
     }
     out

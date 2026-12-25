@@ -33,6 +33,7 @@ pub mod reel_controller;
 pub mod sail_controller;
 pub mod satchel_controller;
 pub mod shelf_controller;
+pub mod skein_controller;
 pub mod skiff_controller;
 pub mod spool_controller;
 pub mod stop_controller;

@@ -340,6 +340,21 @@ impl Target for LaravelRust {
         if let Some(q) = &app.queue {
             add("src/queueing.rs", queueing_rs(app, q));
         }
+        if own_queue(app) {
+            add(
+                "src/queue_tables.rs",
+                format!(
+                    "{HEADER}{}",
+                    include_str!("../../templates/laravel-rust/queue_tables.rs")
+                ),
+            );
+            add(
+                "database/migrations/0001_01_01_000001_cognate_queue_tables.rs",
+                format!(
+                    "{HEADER}\n//! The tables of this app's own `database` queue (src/queue_tables.rs). Run it on the database\n//! the PHP app already uses too: PHP's `jobs` and `failed_jobs` stay as they are.\n\nuse laravel::db::Transaction;\n\npub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{\n    crate::queue_tables::create(tx).await\n}}\n"
+                ),
+            );
+        }
         if !app.jobs.is_empty() {
             add(
                 "src/jobs/mod.rs",
@@ -363,7 +378,10 @@ impl Target for LaravelRust {
                 ),
             );
             for c in &app.commands {
-                add(&format!("src/console/{}.rs", c.module), command_module(c));
+                add(
+                    &format!("src/console/{}.rs", c.module),
+                    command_module(app, c),
+                );
             }
         }
         if uses_console_php(app) {
@@ -451,7 +469,7 @@ impl Target for LaravelRust {
             add(
                 &format!("src/http/middleware/{}.rs", m.module),
                 match &m.body {
-                    Some(stmts) => middleware_translated(m, stmts),
+                    Some(stmts) => middleware_translated(app, m, stmts),
                     None => middleware_stub(m),
                 },
             );
@@ -474,6 +492,41 @@ impl Target for LaravelRust {
     }
 }
 
+/// Whether the app needs a queue's tables: it sends jobs, or has jobs a worker may run.
+fn own_queue(app: &App) -> bool {
+    app.queue.is_some() || !app.jobs.is_empty()
+}
+
+/// The line a body that may send a job starts with (`crate::queueing::ready`): what this app can't
+/// send answers 501 there, before a row is written. `gaps`: the body's run-time gaps, which name
+/// the dispatches inside a transaction (a middleware's aren't kept: `dispatch` refuses those).
+fn queue_ready(app: &App, body: &[S], gaps: &[crate::report::Gap], ind: &str) -> String {
+    fn list(sites: &[crate::queue_sites::QueueSite]) -> String {
+        let one = |s: &crate::queue_sites::QueueSite| {
+            let connection = match &s.connection {
+                Some(c) => format!("Some({})", lit(c)),
+                None => "None".to_owned(),
+            };
+            format!(
+                "crate::queueing::Site {{ at: {}, connection: {connection}, after_commit: {:?}, inside: {}, then: {} }}",
+                lit(&s.at),
+                s.after_commit,
+                s.inside,
+                list(&s.then)
+            )
+        };
+        format!(
+            "&[{}]",
+            sites.iter().map(one).collect::<Vec<_>>().join(", ")
+        )
+    }
+    let sites = crate::queue_sites::queue_sites(app, body, Some(gaps));
+    if sites.is_empty() {
+        return String::new();
+    }
+    format!("{ind}crate::queueing::ready({}).await?;\n", list(&sites))
+}
+
 /// `src/queueing.rs`: PHP's rules for a dispatched job (the template), the connections of the
 /// app's `config/queue.php` (`target`), and, in a SQLite crate, the tests that show the rules
 /// on laravel-rust: a `sync` job rolls back with the caller's transaction, an after-commit job
@@ -482,6 +535,7 @@ fn queueing_rs(app: &App, q: &crate::ir::QueueConfig) -> String {
     use crate::ir::{ConfigBool, ConfigText};
     let mut s = HEADER.to_owned();
     s.push_str(include_str!("../../templates/laravel-rust/queueing.rs"));
+    s.push_str(include_str!("../../templates/laravel-rust/queue_ready.rs"));
     let default = match &q.default {
         ConfigText::Literal(v) => format!("{}.to_owned()", lit(v)),
         ConfigText::Env(var, Some(d)) => format!(
@@ -680,6 +734,9 @@ fn lib_rs(app: &App) -> String {
     }
     if app.queue.is_some() {
         s.push_str("pub mod queueing;\n");
+    }
+    if own_queue(app) {
+        s.push_str("pub mod queue_tables;\n");
     }
     if !app.app_fns.is_empty() {
         s.push_str("pub mod app_code;\n");
@@ -1683,6 +1740,11 @@ fn app_rs(app: &App) -> String {
             }}
         }})"#,
     );
+    if own_queue(app) {
+        s.push_str(
+            "\n        // The `database` queue keeps its jobs in this app's own tables (src/queue_tables.rs).\n        .with_config(|config, env| {\n            crate::queue_tables::configure(config, env.get::<String>(\"COGNATE_QUEUE_PREFIX\"));\n        })",
+        );
+    }
     if app.driver == Driver::Sqlite {
         let mode = match &app.journal_mode {
             JournalMode::File => "None".to_owned(),
@@ -1731,7 +1793,7 @@ fn app_rs(app: &App) -> String {
         // before every other global middleware (`SpoofMethods` among them: PHP picks the input's
         // source by the real method).
         s.push_str(
-            "\n        // PHP's `input()`: the query added to the body's input when it is read, from the\n        // request's real method and Content-Type, before any middleware reads it\n        // (src/http/php_input.rs).\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::http::php_input::merge_input);\n        })",
+            "\n        // PHP's `input()`: the query added to the body's input when it is read, from the\n        // request's real method and Content-Type, before any middleware reads it\n        // (src/http/php_input.rs).\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::http::php_input::merge_input);\n            middleware.prepend(crate::http::php_input::clear_names);\n        })",
         );
     }
     // The differential test's replay shim: inert unless the process is a replay copy.
@@ -2598,7 +2660,7 @@ fn scalar_text(value: Option<serde_json::Value>) -> Option<String> {
     match value? {
         serde_json::Value::String(s) => Some(s),
         // A float as PHP prints it: `7.0` is `7`.
-        n @ serde_json::Value::Number(_) => Some(crate::php::json_text(n)),
+        n @ serde_json::Value::Number(_) => Some(crate::php::plain_text(n)),
         serde_json::Value::Bool(true) => Some("1".to_owned()),
         _ => None,
     }
@@ -2774,12 +2836,42 @@ pub fn query_text(request: &laravel::http::Request, key: &str) -> laravel::Resul
             _ => Err(crate::php::not_translated("a non-text query value from merge()")),
         };
     }
+    match sent_query(request, key) {
+        Sent::Text(text) => Ok(text),
+        Sent::List => Err(crate::php::not_translated(format!(
+            "a list sent as `{key}`, which the app reads as text"
+        ))),
+    }
+}
+
+/// `(string) $request->query($key, $default)`: a list is PHP's "Array to string conversion".
+#[allow(dead_code)]
+pub fn query_cast(request: &laravel::http::Request, key: &str, default: &str) -> laravel::Result<String> {
+    if let Some(v) = request.extension::<MergedQuery>().and_then(|m| m.0.get(key)) {
+        return match v {
+            serde_json::Value::Null => Ok(default.to_owned()),
+            v => crate::php::json_text(v.clone()),
+        };
+    }
+    match sent_query(request, key) {
+        Sent::Text(text) => Ok(text.unwrap_or_else(|| default.to_owned())),
+        Sent::List => crate::php::json_text(serde_json::json!([])),
+    }
+}
+
+/// What a query holds under a name.
+enum Sent {
+    Text(Option<String>),
+    List,
+}
+
+fn sent_query(request: &laravel::http::Request, key: &str) -> Sent {
     let query = request.uri().query().unwrap_or("");
     let mut found = None;
     let mut list = false;
     for pair in query.split('&') {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-        let name = query_decode(k);
+        let name = php_name(&query_decode(k));
         if name == key {
             found = Some(query_decode(v));
             list = false;
@@ -2788,13 +2880,25 @@ pub fn query_text(request: &laravel::http::Request, key: &str) -> laravel::Resul
         }
     }
     if list {
-        return Err(crate::php::not_translated(format!(
-            "a list sent as `{key}`, which the app reads as text"
-        )));
+        return Sent::List;
     }
-    Ok(found
-        .map(|s| crate::php::trimmed(key, &s).to_owned())
-        .filter(|s| !s.is_empty()))
+    Sent::Text(
+        found
+            .map(|s| crate::php::trimmed(key, &s).to_owned())
+            .filter(|s| !s.is_empty()),
+    )
+}
+
+/// A query's name as PHP registers it: `_` for each dot and blank before the first `[`, and for
+/// a `[` that is never closed.
+fn php_name(name: &str) -> String {
+    let name = name.split('\0').next().unwrap_or_default().trim_start_matches(' ');
+    let (base, keys) = name.split_at(name.find('[').unwrap_or(name.len()));
+    let base = base.replace(['.', ' '], "_");
+    match keys.strip_prefix('[') {
+        Some(open) if !open.contains(']') => format!("{base}_{}", open.replace(['.', ' '], "_")),
+        _ => base + keys,
+    }
 }
 
 fn query_decode(s: &str) -> String {
@@ -2831,7 +2935,7 @@ pub fn attribute<T: Clone + 'static>(request: &laravel::http::Request, name: &st
 "#;
 
 /// A middleware whose `handle()` was translated in full.
-fn middleware_translated(m: &MiddlewareStub, stmts: &[S]) -> String {
+fn middleware_translated(app: &App, m: &MiddlewareStub, stmts: &[S]) -> String {
     let mut s = format!(
         "{HEADER}\n#![allow(unused_imports)]\n\nuse laravel::http::{{Next, Request, Response, middleware}};\nuse laravel::prelude::*;\n\nuse crate::models::*;\n\n"
     );
@@ -2845,7 +2949,7 @@ fn middleware_translated(m: &MiddlewareStub, stmts: &[S]) -> String {
             .unwrap_or_default()
     );
     if !m.params.is_empty() {
-        return middleware_with_params(s, m, stmts);
+        return middleware_with_params(app, s, m, stmts);
     }
     let _ = writeln!(
         s,
@@ -2853,6 +2957,7 @@ fn middleware_translated(m: &MiddlewareStub, stmts: &[S]) -> String {
         m.function,
         lit(&m.php_class)
     );
+    s.push_str(&queue_ready(app, stmts, &[], "    "));
     middleware_stmts(&mut s, stmts, 1);
     s.push_str("}\n");
     s
@@ -2880,7 +2985,7 @@ fn assigns(stmts: &[S], name: &str) -> bool {
 /// position. A parameter the route doesn't give takes its PHP default; without one, PHP's
 /// `ArgumentCountError` is a `500`. Text past the last parameter is ignored, as PHP ignores extra
 /// arguments.
-fn middleware_with_params(mut s: String, m: &MiddlewareStub, stmts: &[S]) -> String {
+fn middleware_with_params(app: &App, mut s: String, m: &MiddlewareStub, stmts: &[S]) -> String {
     let name = names::type_name(names::basename(&m.php_class));
     let _ = writeln!(
         s,
@@ -2905,7 +3010,7 @@ fn middleware_with_params(mut s: String, m: &MiddlewareStub, stmts: &[S]) -> Str
             names::ident(param)
         );
     }
-    let mut body = String::new();
+    let mut body = queue_ready(app, stmts, &[], "        ");
     middleware_stmts(&mut body, stmts, 2);
     s.push_str(&body);
     s.push_str("    }\n}\n");
@@ -3472,7 +3577,7 @@ fn handler_module(app: &App, m: &HandlerModule) -> String {
                     if matches!(t.stmts.as_slice(), [S::Abort(_) | S::AbortWith(..)]) {
                         s.push_str("#[allow(unused_variables, unused_mut)]\n");
                     }
-                    s.push_str(&translated(h, t));
+                    s.push_str(&translated(app, h, t));
                 }
                 Some(cut) => {
                     let _ = writeln!(
@@ -3489,7 +3594,7 @@ fn handler_module(app: &App, m: &HandlerModule) -> String {
                         let _ = writeln!(s, "/// - {}{loc}", g.construct);
                     }
                     s.push_str("#[allow(unused_variables, unused_mut, unreachable_code)]\n");
-                    s.push_str(&translated(h, t));
+                    s.push_str(&translated(app, h, t));
                 }
             },
             Body::Stub(stub) => {
@@ -3817,7 +3922,7 @@ fn native_csrf_used(app: &App) -> bool {
 /// Whether the app carries `src/http/php_input.rs` (and arms it): a route reads its input, or
 /// something in the crate reads the request's input (a validated input, a middleware or a
 /// handler that reads it).
-fn carries_php_input(app: &App) -> bool {
+pub(super) fn carries_php_input(app: &App) -> bool {
     !input_routes(app).is_empty()
         || !app.inputs.is_empty()
         || app
@@ -4672,7 +4777,7 @@ fn job_module(j: &Job) -> String {
     s
 }
 
-fn command_module(c: &Command) -> String {
+fn command_module(app: &App, c: &Command) -> String {
     let mut s = format!(
         "{HEADER}\n//! The console command `{}` (`{}`, {}).\n\n#![allow(unused_imports, unused_variables, unused_mut, unused_assignments)]\n\nuse laravel::console::{{Console, command}};\nuse laravel::prelude::*;\n\nuse crate::models::*;\n\n",
         c.name, c.php_class, c.source
@@ -4745,6 +4850,7 @@ fn command_module(c: &Command) -> String {
         let _ = writeln!(s, "    cognate_arg_{}: {},", a.name, arg_ty(a.kind));
     }
     s.push_str("    out: &mut crate::console_php::Out<'_>,\n) -> laravel::Result<u8> {\n");
+    s.push_str(&queue_ready(app, stmts, &c.runtime_gaps, "    "));
     let mut inner = String::new();
     unit_body(&mut inner, stmts, "0");
     for line in inner.lines() {
@@ -5015,7 +5121,7 @@ fn as_tenant_call(e: &E) -> Option<&crate::body::AppE> {
     }
 }
 
-fn translated(h: &Handler, t: &crate::body::Translated) -> String {
+fn translated(app: &App, h: &Handler, t: &crate::body::Translated) -> String {
     let mut args = Vec::new();
     // What a variable gets when the request leaves its optional URI parameter out.
     let mut absent_prelude = String::new();
@@ -5097,7 +5203,8 @@ fn translated(h: &Handler, t: &crate::body::Translated) -> String {
             )),
         }
     }
-    let mut body = absent_prelude;
+    let mut body = queue_ready(app, &t.stmts, &t.runtime_gaps, "    ");
+    body.push_str(&absent_prelude);
     if valid_prelude.is_empty() {
         own_stmts(&mut body, &t.stmts, 1, true);
     } else {
@@ -5461,6 +5568,20 @@ fn keyed_update(
     for (i, (_, _, v)) in arith.iter().enumerate() {
         let _ = writeln!(s, "{ind}    let cognate_a{i} = {v};");
     }
+    // PHP's model computes its value first, and stops being an integer before the row does.
+    for (i, (f, op, _)) in arith.iter().enumerate() {
+        let sign = if op.starts_with('+') { "add" } else { "sub" };
+        // PHP's `null + n` is `n`.
+        let null = if op.ends_with('?') {
+            ".unwrap_or(0)"
+        } else {
+            ""
+        };
+        let _ = writeln!(
+            s,
+            "{ind}    let cognate_n{i} = crate::php::column_{sign}({var}.{f}{null}, cognate_a{i})?;"
+        );
+    }
     let mut sets: Vec<String> = values
         .iter()
         .enumerate()
@@ -5504,16 +5625,12 @@ fn keyed_update(
         let _ = writeln!(s, "{ind}    {var}.{f} = cognate_v{i}.into();");
     }
     for (i, (f, op, _)) in arith.iter().enumerate() {
-        if op.ends_with('?') {
-            // PHP's `null + n` is `n`.
-            let sign = if op.starts_with('+') { "+" } else { "-" };
-            let _ = writeln!(
-                s,
-                "{ind}    {var}.{f} = Some({var}.{f}.unwrap_or(0) {sign} cognate_a{i});"
-            );
+        let value = if op.ends_with('?') {
+            format!("Some(cognate_n{i})")
         } else {
-            let _ = writeln!(s, "{ind}    {var}.{f} {op} cognate_a{i};");
-        }
+            format!("cognate_n{i}")
+        };
+        let _ = writeln!(s, "{ind}    {var}.{f} = {value};");
     }
     let _ = writeln!(s, "{ind}}}");
 }
@@ -5903,6 +6020,15 @@ fn expr(e: &E) -> String {
             } else {
                 format!("format!({}, {})", lit(&fmt), args.join(", "))
             }
+        }
+        // Past the integers PHP goes on with a float: the request stops there.
+        E::Binary(op @ (BinOp::Add | BinOp::Sub | BinOp::Mul), l, r, Ty::Int) => {
+            let f = match op {
+                BinOp::Add => "add",
+                BinOp::Sub => "sub",
+                _ => "mul",
+            };
+            format!("crate::php::int_{f}({}, {})?", top(l), top(r))
         }
         E::Binary(op, l, r, _) => {
             let o = match op {

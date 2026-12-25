@@ -187,7 +187,7 @@ func BuoyControllerChart(r *web.Request, params []string) *web.Response {
 			}
 			cognate_go5 := *depth
 			_ = cognate_go5
-			cognate_go6 := cognate_go5 * int64(2)
+			cognate_go6 := php.IntMul(cognate_go5, int64(2))
 			return php.Object{{Key: "name", Value: buoy.Name}, {Key: "depth", Value: cognate_go6}}, nil
 		}()
 		if err != nil {

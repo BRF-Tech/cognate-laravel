@@ -20,8 +20,9 @@ pub async fn invoice_observer_created(mut invoice: Invoice) -> laravel::Result<(
     {
         let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = 1_i64;
+        let cognate_n0 = crate::php::column_add(order.revision, cognate_a0)?;
         laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { updated_at: cognate_r0, revision += cognate_a0 }).await?;
-        order.revision += cognate_a0;
+        order.revision = cognate_n0;
     }
     return Ok(());
 }
@@ -29,7 +30,7 @@ pub async fn invoice_observer_created(mut invoice: Invoice) -> laravel::Result<(
 /// PHP: `App\Services\Checkout::bump` (app/Services/Checkout.php:40).
 pub async fn checkout_bump(mut order: &mut Order) -> laravel::Result<()> {
     let cognate_was_order_revision = order.revision.clone();
-    order.revision += 1_i64;
+    order.revision = crate::php::column_add(order.revision, 1_i64)?;
     if order.revision != cognate_was_order_revision {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
         laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { revision: order.revision.clone(), updated_at: cognate_now.clone() }).await?;

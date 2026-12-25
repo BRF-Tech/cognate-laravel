@@ -15,6 +15,45 @@ import (
 	"go.laravel.com/web"
 )
 
+// AppPaymentControllerRefusal is PHP's `App\Http\Controllers\PaymentController::refusal` (app/Http/Controllers/PaymentController.php:48), one of the app's own methods its handlers call.
+func AppPaymentControllerRefusal(r *web.Request, e *php.Exception) (*php.Exception, error) {
+	cognate_go1, err := php.ExceptionMessage(e)
+	if err != nil {
+		return nil, err
+	}
+	code := cognate_go1
+	_ = code
+	var cognate_go2 int64
+	if code == "insufficient_funds" {
+		cognate_go2 = int64(409)
+	} else {
+		cognate_go2 = int64(422)
+	}
+	status := cognate_go2
+	_ = status
+	cognate_go3, err := phprt.CatchIn(r, func(rt *phprt.Rt) string {
+		code := code
+		_ = code
+		return func() string {
+			cognate_goM := code
+			_ = cognate_goM
+			if phprt.Identical(cognate_goM, "insufficient_funds") {
+				return "Not enough money."
+			}
+			if phprt.Identical(cognate_goM, "over_limit") {
+				return "Over the limit."
+			}
+			return "Payment failed."
+		}()
+	})
+	if err != nil {
+		return nil, err
+	}
+	cognate_go4 := cognate_go3
+	cognate_go5 := &php.Exception{Classes: []string{"App\\Exceptions\\PaymentRefused", "RuntimeException", "Exception", "Throwable"}, Message: cognate_go4, Props: php.Object{{Key: "reason", Value: code}, {Key: "status", Value: status}}}
+	return cognate_go5, nil
+}
+
 // AppPaymentControllerScaled is PHP's `App\Http\Controllers\PaymentController::scaled` (app/Http/Controllers/PaymentController.php:38), one of the app's own methods its handlers call.
 func AppPaymentControllerScaled(r *web.Request, card *services.RateCard) (any, error) {
 	var out any = []any{}
@@ -81,7 +120,7 @@ func AppLedgerCharge(r *web.Request, account *models.Account, amount int64) (mod
 	}
 	cognate_go1 := (*account).Balance
 	_ = cognate_go1
-	(*account).Balance -= amount
+	(*account).Balance = php.ColumnSub((*account).Balance, amount)
 	if php.Changed((*account).Balance, cognate_go1) {
 		cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
 		cognate_go3, err := model.Query[models.Account]().Where("id", "=", (*account).ID).Update(r, db.Values{"balance": (*account).Balance, "updated_at": cognate_go2})

@@ -163,7 +163,7 @@ func FathomletControllerCastEncoded(r *web.Request, params []string) *web.Respon
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.HTMLResponse(php.Str(phprt.ToJSON(cognate_go4)), 200)
+	return php.HTMLResponse(php.JSONText(phprt.ToJSON(cognate_go4)), 200)
 }
 
 // FathomletControllerCastModelView is PHP's `App\Http\Controllers\FathomletController@castModelView` (app/Http/Controllers/FathomletController.php:166).
@@ -443,7 +443,7 @@ func FathomletControllerSince(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FathomletControllerFalseReturn(r *web.Request, params []string) *web.Response {
-	return php.HTMLResponse(php.Str(false), 200)
+	return php.HTMLResponse(php.JSONText(false), 200)
 }
 
 // FathomletControllerIntReturn is PHP's `App\Http\Controllers\FathomletController@intReturn` (app/Http/Controllers/FathomletController.php:146).
@@ -470,7 +470,7 @@ func FathomletControllerNullReturn(r *web.Request, params []string) *web.Respons
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func FathomletControllerTrueReturn(r *web.Request, params []string) *web.Response {
-	return php.HTMLResponse(php.Str(true), 200)
+	return php.HTMLResponse(php.JSONText(true), 200)
 }
 
 // FathomletControllerLower is PHP's `App\Http\Controllers\FathomletController@lower` (app/Http/Controllers/FathomletController.php:91).

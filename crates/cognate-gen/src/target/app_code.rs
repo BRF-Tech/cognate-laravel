@@ -54,6 +54,7 @@ const FALLIBLE: &[&str] = &[
     "uncast_time_text",
     "opt_uncast_time_text",
     "json_get_key",
+    "json_text",
     "json_index",
     "implode",
     "route_int",
@@ -420,7 +421,14 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
             op,
             value,
         } => {
-            let _ = writeln!(s, "{ind}{}.{field} {op} {};", names::ident(var), top(value));
+            let var = names::ident(var);
+            let value = top(value);
+            let value = match *op {
+                "+=" => format!("crate::php::column_add({var}.{field}, {value})?"),
+                "-=" => format!("crate::php::column_sub({var}.{field}, {value})?"),
+                _ => value,
+            };
+            let _ = writeln!(s, "{ind}{var}.{field} = {value};");
         }
         AppS::Save {
             var,
@@ -1136,6 +1144,23 @@ pub fn app_expr(e: &AppE) -> String {
                 lit(key)
             )
         }
+        // `(string) $request->query('key', 'default')`.
+        AppE::Php {
+            op: "query_cast",
+            args,
+        } => match args.as_slice() {
+            [E::App(read), E::Str(default)] => {
+                let AppE::QueryParam(key) = &**read else {
+                    unreachable!("query_cast takes a read of the query")
+                };
+                format!(
+                    "crate::http::middleware::query_cast(&request, {}, {})?",
+                    lit(key),
+                    lit(default)
+                )
+            }
+            _ => unreachable!("query_cast takes a read of the query and a text"),
+        },
         AppE::Php {
             op: "json_has",
             args,

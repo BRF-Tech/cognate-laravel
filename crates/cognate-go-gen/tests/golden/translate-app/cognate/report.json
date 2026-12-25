@@ -782,8 +782,8 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go: queued jobs",
-          "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
+          "construct": "laravel-go: a queued job no translated code sends",
+          "evidence": "the Laravel Go target renders the jobs its own code sends"
         }
       ],
       "source": "app/Jobs/CheckDraftCount.php:12",
@@ -801,8 +801,8 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: queued jobs",
-          "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
+          "construct": "laravel-go: a queued job no translated code sends",
+          "evidence": "the Laravel Go target renders the jobs its own code sends"
         }
       ],
       "source": "app/Jobs/CheckPostCount.php:9",
@@ -1154,6 +1154,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "laravel-go: a queued job no translated code sends",
+      "count": 2,
+      "first": null
+    },
+    {
+      "class": "not_yet",
       "construct": "laravel-go: config sections",
       "count": 2,
       "first": null
@@ -1161,12 +1167,6 @@
     {
       "class": "not_yet",
       "construct": "laravel-go: policies",
-      "count": 2,
-      "first": null
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: queued jobs",
       "count": 2,
       "first": null
     },

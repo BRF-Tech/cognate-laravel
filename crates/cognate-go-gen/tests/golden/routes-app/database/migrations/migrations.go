@@ -43,6 +43,7 @@ func baseSchema(ctx context.Context) error {
 		"create table \"rooms\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"satchels\" (\"id\" integer primary key autoincrement not null, \"label\" varchar not null, \"note\" varchar, \"clasp\" varchar not null default 'brass', \"rank\" integer not null default 5, \"depot_id\" integer)",
 		"create table \"shelves\" (\"id\" integer primary key autoincrement not null, \"room_id\" integer, \"name\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
+		"create table \"skeins\" (\"id\" integer primary key autoincrement not null, \"code\" varchar not null, \"bobbin\" integer not null, \"held\" integer not null default 0)",
 		"create table \"skills\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null)",
 		"create table \"slips\" (\"id\" integer primary key autoincrement not null, \"name\" varchar not null, \"note\" varchar)",
 		"create unique index \"slips_name_unique\" on \"slips\" (\"name\")",

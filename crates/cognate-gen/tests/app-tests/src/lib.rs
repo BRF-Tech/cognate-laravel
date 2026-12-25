@@ -21,6 +21,7 @@ mod request_merge;
 mod row_routes;
 mod rules;
 mod sail_pages;
+mod skein_values;
 mod stalled_body;
 mod symfony_page;
 mod text_keys;

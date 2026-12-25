@@ -36,7 +36,7 @@ pub async fn answer_column() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn answer_false() -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(crate::php::json_text(serde_json::json!(false))).with_status(202))
+    Ok(laravel::view::Html::raw(crate::php::json_text(serde_json::json!(false))?).with_status(202))
 }
 
 /// PHP: `App\Http\Controllers\LocketController@answerHeld` (app/Http/Controllers/LocketController.php:128).
@@ -111,7 +111,7 @@ pub async fn answer_number() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn answer_true() -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(crate::php::json_text(serde_json::json!(true))).into_response())
+    Ok(laravel::view::Html::raw(crate::php::json_text(serde_json::json!(true))?).into_response())
 }
 
 /// PHP: `App\Http\Controllers\LocketController@bare` (app/Http/Controllers/LocketController.php:18).

@@ -43,7 +43,15 @@ func (this *HmacStream) Log(rt *phprt.Rt) phprt.Value {
 
 // Next is PHP's `App\Services\Random\HmacStream->next()` (app/Services/Random/HmacStream.php:27).
 func (this *HmacStream) Next(rt *phprt.Rt) float64 {
-	panic(phprt.Untranslated("App\\Services\\Random\\HmacStream::next"))
+	var mac string = phprt.HashHmac("sha256", phprt.Concat(phprt.Concat(phprt.Concat(phprt.Concat(this.F_salt, "|"), phprt.IntToStr(this.F_round)), "|"), phprt.IntToStr(this.F_n)), this.F_secret, false)
+	_ = mac
+	var value phprt.Value = phprt.Div(phprt.ToInt(phprt.Hexdec(phprt.Substr(mac, int64(0), phprt.Some(int64(8))))), HmacStream_SCALE)
+	_ = value
+	if this.F_keep_log {
+		this.F_log = phprt.SetPath(this.F_log, []phprt.Value{phprt.AppendKey}, phprt.NewArray().Put("n", this.F_n).Put("mac", mac).Put("value", phprt.Sprintf("%.10f", value)))
+	}
+	this.F_n = phprt.IntAdd(this.F_n, int64(1))
+	return phprt.ExpectFloat(value)
 }
 
 // Taken is PHP's `App\Services\Random\HmacStream->taken()` (app/Services/Random/HmacStream.php:39).

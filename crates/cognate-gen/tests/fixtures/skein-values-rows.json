@@ -1,0 +1,10 @@
+{
+    "create": [
+        "CREATE TABLE skeins (id INTEGER PRIMARY KEY, code VARCHAR(40) NOT NULL, bobbin INTEGER NOT NULL, held INTEGER NOT NULL DEFAULT 0)"
+    ],
+    "reset": [
+        "DELETE FROM skeins",
+        "INSERT INTO skeins (id, code, bobbin, held) VALUES (1, '7', 1, 0), (2, '07', 1, 1), (3, 'red', 1, 9), (4, 'red', 1, 0), (5, 'blue', 1, 4), (6, '7', 1, 2), (7, 'red', 3, 5), (9, 'old-0', 4, 0), (10, 'full-0', 4, 0), (11, 'full-1', 4, 0), (12, 'full-2', 4, 0)"
+    ],
+    "rows": "SELECT group_concat(id || '|' || code || '|' || bobbin || '|' || held, ';') FROM (SELECT * FROM skeins ORDER BY id)"
+}

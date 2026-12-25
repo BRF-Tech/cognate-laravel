@@ -113,6 +113,34 @@ if [[ $name == tenant-app ]]; then
   fi
 fi
 
+# The queued jobs against PHP's recorded answers, laid over the app's bootstrap package.
+if [[ $name == courier-app ]]; then
+  unformatted=$(gofmt -l ../../courier-tests)
+  if [[ -n $unformatted ]]; then
+    echo "::error::$name: gofmt -l lists $unformatted"
+    exit 1
+  fi
+  required+=(
+    app/bootstrap:TestQueuedJobsRunAsPHP
+    app/bootstrap:TestQueuedJobsThatCannotBeSentWriteNothing
+    app/bootstrap:TestQueuedJobsOnAnUnknownConnectionFailAsPHP
+  )
+  if ! CGO_ENABLED=1 go test -race -count=1 -timeout=120s -json \
+    -overlay=../../courier-tests/overlay.json -run '^TestQueuedJobs' ./bootstrap >> "$log"; then
+    jq -rj 'select(.Package == "app/bootstrap" and .Output) | .Output' "$log"
+    exit 1
+  fi
+  # The same with the client of an app that has Guzzle 8.
+  sed 's/^const guzzleMajor = "7"$/const guzzleMajor = "8"/' php/http_client.go > "$RUNNER_TEMP/http_client.go"
+  grep -q '^const guzzleMajor = "8"$' "$RUNNER_TEMP/http_client.go"
+  jq --arg client "$RUNNER_TEMP/http_client.go" '.Replace["php/http_client.go"] = $client' \
+    ../../courier-tests/overlay.json > "$RUNNER_TEMP/guzzle-8.json"
+  if ! COURIER_GUZZLE=8 CGO_ENABLED=1 go test -race -count=1 -timeout=120s \
+    -overlay="$RUNNER_TEMP/guzzle-8.json" -run '^TestQueuedJobsRunAsPHP$' ./bootstrap; then
+    exit 1
+  fi
+fi
+
 # No subtest or similarly named test can stand in for the expected test.
 passed=$(jq -r 'select(.Test != null and .Action == "pass" and (.Test | contains("/") | not)) | "\(.Package):\(.Test)"' "$log")
 # A skipped test fails the run, except those of PostgreSQL where it is left out.

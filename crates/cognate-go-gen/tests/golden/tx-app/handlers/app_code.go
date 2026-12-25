@@ -6,6 +6,8 @@
 package handlers
 
 import (
+	"context"
+
 	"app/models"
 	"app/php"
 	"go.laravel.com/db"
@@ -27,13 +29,14 @@ func AppInvoiceObserverCreated(r *web.Request, invoice models.Invoice) error {
 	cognate_go2 := *order
 	_ = cognate_go2
 	cognate_go3 := int64(1)
-	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go5, err := model.Query[models.Order]().Where("id", "=", cognate_go2.ID).Update(r, db.Values{"updated_at": cognate_go4, "revision": php.Adding("revision", cognate_go3)})
+	cognate_go4 := php.ColumnAdd(cognate_go2.Revision, cognate_go3)
+	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go6, err := model.Query[models.Order]().Where("id", "=", cognate_go2.ID).Update(r, db.Values{"updated_at": cognate_go5, "revision": php.Adding("revision", cognate_go3)})
 	if err != nil {
 		return err
 	}
-	_ = cognate_go5
-	cognate_go2.Revision += cognate_go3
+	_ = cognate_go6
+	cognate_go2.Revision = cognate_go4
 	return nil
 }
 
@@ -41,7 +44,7 @@ func AppInvoiceObserverCreated(r *web.Request, invoice models.Invoice) error {
 func AppCheckoutBump(r *web.Request, order *models.Order) error {
 	cognate_go1 := (*order).Revision
 	_ = cognate_go1
-	(*order).Revision += int64(1)
+	(*order).Revision = php.ColumnAdd((*order).Revision, int64(1))
 	if php.Changed((*order).Revision, cognate_go1) {
 		cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
 		cognate_go3, err := model.Query[models.Order]().Where("id", "=", (*order).ID).Update(r, db.Values{"revision": (*order).Revision, "updated_at": cognate_go2})
@@ -52,6 +55,42 @@ func AppCheckoutBump(r *web.Request, order *models.Order) error {
 		(*order).UpdatedAt = php.FromDB(cognate_go2)
 	}
 	return nil
+}
+
+// AppCheckoutPlace is PHP's `App\Services\Checkout::place` (app/Services/Checkout.php:13), one of the app's own methods its handlers call.
+func AppCheckoutPlace(r *web.Request, number string, total int64) (models.Order, error) {
+	cognate_go8, err := php.TransactionValue(r, func(ctx context.Context) (models.Order, error) {
+		r := r.WithContext(ctx)
+		_ = r
+		cognate_go1 := number
+		cognate_go2 := total
+		cognate_go3 := "placed"
+		cognate_go4 := int64(1)
+		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
+		cognate_go7, err := php.Create[models.Order](r, "orders", db.Values{"number": cognate_go1, "total": cognate_go2, "status": cognate_go3, "revision": cognate_go4, "created_at": cognate_go5, "updated_at": cognate_go6}, nil)
+		if err != nil {
+			return models.Order{}, err
+		}
+		order := cognate_go7
+		_ = order
+		if err := php.Dispatch(r, JobIssueInvoice{OrderId: order.ID}, php.JobSend{At: "app/Services/Checkout.php:18"}); err != nil {
+			return models.Order{}, err
+		}
+		if err := php.Dispatch(r, JobNotifyWarehouse{OrderId: order.ID, Note: "new"}, php.JobSend{AfterCommit: php.Ptr(true), At: "app/Services/Checkout.php:19"}); err != nil {
+			return models.Order{}, err
+		}
+		if total > int64(1000) {
+			return models.Order{}, php.HTTP(422, "The order total is over the limit.")
+		}
+		return order, nil
+	})
+	if err != nil {
+		return models.Order{}, err
+	}
+	cognate_tx := cognate_go8
+	_ = cognate_tx
+	return cognate_tx, nil
 }
 
 // AppCheckoutReopen is PHP's `App\Services\Checkout::reopen` (app/Services/Checkout.php:30), one of the app's own methods its handlers call.

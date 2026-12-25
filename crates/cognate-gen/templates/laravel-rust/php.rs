@@ -48,6 +48,34 @@ pub fn only_stops<T>(answer: laravel::Result<T>) -> laravel::Result<()> {
     }
 }
 
+/// `+`, `-` and `*` of two integers: past them PHP goes on with a float, which the typed integer
+/// here can't hold.
+pub fn int_add(a: i64, b: i64) -> laravel::Result<i64> {
+    a.checked_add(b).ok_or_else(|| overflow("+"))
+}
+
+pub fn int_sub(a: i64, b: i64) -> laravel::Result<i64> {
+    a.checked_sub(b).ok_or_else(|| overflow("-"))
+}
+
+pub fn int_mul(a: i64, b: i64) -> laravel::Result<i64> {
+    a.checked_mul(b).ok_or_else(|| overflow("*"))
+}
+
+fn overflow(op: &str) -> laravel::Error {
+    not_translated(format!("an integer overflow in {op}: PHP goes on with a float"))
+}
+
+/// [`int_add`] on a model's integer column, in the column's own type.
+pub fn column_add<T: Into<i64> + TryFrom<i64>>(a: T, b: T) -> laravel::Result<T> {
+    T::try_from(int_add(a.into(), b.into())?).map_err(|_| overflow("+"))
+}
+
+/// [`int_sub`] on a model's integer column, in the column's own type.
+pub fn column_sub<T: Into<i64> + TryFrom<i64>>(a: T, b: T) -> laravel::Result<T> {
+    T::try_from(int_sub(a.into(), b.into())?).map_err(|_| overflow("-"))
+}
+
 /// What a rule of `crate::php_version` answers: PHP's warning is Laravel's `ErrorException`.
 fn versioned<T>(answer: crate::php_version::Answer<T>) -> laravel::Result<T> {
     answer.map_err(|stop| match stop {
@@ -86,7 +114,7 @@ pub fn content(value: Value, status: u16) -> laravel::Result<laravel::http::Resp
     if value.is_array() || value.is_object() {
         return Ok(Json(value).checked()?.with_status(status));
     }
-    Ok(laravel::view::Html::raw(json_text(value)).with_status(status))
+    Ok(laravel::view::Html::raw(json_text(value)?).with_status(status))
 }
 
 /// The response Laravel's `Redirector` gives (`redirect($to)`, `->to()`, `->away()`,
@@ -810,8 +838,7 @@ pub fn bind_opt_text(v: Value) -> laravel::Result<Option<String>> {
     match v {
         Value::Null => Ok(None),
         Value::Bool(b) => Ok(Some(if b { "1" } else { "0" }.to_owned())),
-        Value::Array(_) | Value::Object(_) => Err(error(&["ErrorException", "Exception", "Throwable"], "Array to string conversion".to_owned())),
-        other => Ok(Some(json_text(other))),
+        other => json_text(other).map(Some),
     }
 }
 
@@ -844,7 +871,7 @@ pub fn input_text_or(v: Option<Value>, default: impl Into<String>) -> laravel::R
             "`false`, a list or an object sent where the app reads a text",
         )),
         Value::Bool(true) => Ok(Some("1".to_owned())),
-        other => Ok(Some(json_text(other))),
+        other => Ok(Some(plain_text(other))),
     }
 }
 
@@ -968,9 +995,18 @@ pub fn must_some<T>(v: Option<T>, method: impl AsRef<str>) -> laravel::Result<T>
     })
 }
 
-/// PHP's `(string)` of an array value: null and false are `""`, true `"1"`, floats with
-/// `precision=14` (`%.14G`), an array `"Array"` (PHP's warning is left out).
-pub fn json_text(v: Value) -> String {
+/// PHP's `(string)` of an array value ([`plain_text`]); an array is Laravel's `ErrorException` for
+/// PHP's "Array to string conversion" warning.
+pub fn json_text(v: Value) -> laravel::Result<String> {
+    match v {
+        Value::Array(_) | Value::Object(_) => Err(error(&["ErrorException", "Exception", "Throwable"], "Array to string conversion".to_owned())),
+        other => Ok(plain_text(other)),
+    }
+}
+
+/// PHP's `(string)` of a scalar: null and false are `""`, true `"1"`, floats with `precision=14`
+/// (`%.14G`). The callers have refused an array.
+pub fn plain_text(v: Value) -> String {
     match v {
         Value::Null | Value::Bool(false) => String::new(),
         Value::Bool(true) => "1".to_owned(),
@@ -1001,13 +1037,13 @@ impl ModelIds for String {
     }
 }
 
-/// An array value: `null` has no id, any other scalar its `(string)` ([`json_text`]: `true` is
+/// An array value: `null` has no id, any other scalar its `(string)` ([`plain_text`]: `true` is
 /// `"1"`, `false` `""`). An array never gets here: `where_opt_*` answers 501 for it first.
 impl ModelIds for Value {
     fn model_ids(&self) -> Vec<String> {
         match self {
             Value::Null => Vec::new(),
-            other => vec![json_text(other.clone())],
+            other => vec![plain_text(other.clone())],
         }
     }
 }
@@ -2542,7 +2578,7 @@ fn loose_scalar_eq(a: &Value, b: &Value) -> laravel::Result<bool> {
             match numeric(s) {
                 Some(p) => Ok(n.as_f64() == Some(p)),
                 // PHP 8: a non-numeric string against a number compares the number as text.
-                None => Ok(json_text(Value::Number(n.clone())) == *s),
+                None => Ok(plain_text(Value::Number(n.clone())) == *s),
             }
         }
         _ => Err(not_translated("unique() of arrays, booleans or null isn't translated")),
@@ -2575,13 +2611,7 @@ pub fn coll_unique(v: &Value) -> laravel::Result<Value> {
 pub fn implode(separator: String, v: Value) -> laravel::Result<String> {
     let mut parts = Vec::new();
     for (_, x) in foreach_entries(&v)? {
-        if matches!(x, Value::Array(_) | Value::Object(_)) {
-            return Err(error(
-                &["ErrorException", "Exception", "Throwable"],
-                "Array to string conversion".to_owned(),
-            ));
-        }
-        parts.push(json_text(x));
+        parts.push(json_text(x)?);
     }
     Ok(parts.join(&separator))
 }
@@ -3690,11 +3720,17 @@ mod tests {
             assert_eq!(json_int(Value::String(text.into())).unwrap(), want, "{text}");
         }
         assert_eq!(json_int(serde_json::json!(3.99)).unwrap(), 3);
-        assert_eq!(json_text(serde_json::json!(1.5)), "1.5");
-        assert_eq!(json_text(serde_json::json!(0.1)), "0.1");
-        assert_eq!(json_text(serde_json::json!(1e20)), "1.0E+20");
-        assert_eq!(json_text(serde_json::json!(0.00001)), "1.0E-5");
-        assert_eq!(json_text(serde_json::json!(true)), "1");
+        assert_eq!(plain_text(serde_json::json!(1.5)), "1.5");
+        assert_eq!(plain_text(serde_json::json!(0.1)), "0.1");
+        assert_eq!(plain_text(serde_json::json!(1e20)), "1.0E+20");
+        assert_eq!(plain_text(serde_json::json!(0.00001)), "1.0E-5");
+        assert_eq!(plain_text(serde_json::json!(true)), "1");
+        assert_eq!(json_text(serde_json::json!(true)).unwrap(), "1");
+        for array in [serde_json::json!([]), serde_json::json!({"a": 1})] {
+            let error = json_text(array).unwrap_err();
+            let raised = error.downcast_ref::<Exception>().unwrap();
+            assert_eq!((raised.classes[0], raised.message.as_str()), ("ErrorException", "Array to string conversion"));
+        }
         assert_eq!(json_int(serde_json::json!(true)).unwrap(), 1);
         assert_eq!(json_int(serde_json::json!([])).unwrap(), 0);
         assert_eq!(json_int(serde_json::json!([0])).unwrap(), 1);

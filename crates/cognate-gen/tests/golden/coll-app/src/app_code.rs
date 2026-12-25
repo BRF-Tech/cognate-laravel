@@ -64,7 +64,7 @@ pub async fn trail_describe_book(mut target: Option<Book>) -> laravel::Result<Op
     if true {
         let text = crate::php::null_json();
         if !crate::php::json_empty(text.clone()) {
-            return Ok(Some(crate::php::json_text(text.clone())));
+            return Ok(Some(crate::php::json_text(text.clone())?));
         }
     }
     if true {
@@ -76,7 +76,7 @@ pub async fn trail_describe_book(mut target: Option<Book>) -> laravel::Result<Op
     if true {
         let text = crate::php::null_json();
         if !crate::php::json_empty(text.clone()) {
-            return Ok(Some(crate::php::json_text(text.clone())));
+            return Ok(Some(crate::php::json_text(text.clone())?));
         }
     }
     return Ok(Some(target.id.to_string()));
@@ -90,13 +90,13 @@ pub async fn trail_describe_shelf(mut target: Option<Shelf>) -> laravel::Result<
     if true {
         let text = crate::php::null_json();
         if !crate::php::json_empty(text.clone()) {
-            return Ok(Some(crate::php::json_text(text.clone())));
+            return Ok(Some(crate::php::json_text(text.clone())?));
         }
     }
     if true {
         let text = crate::php::null_json();
         if !crate::php::json_empty(text.clone()) {
-            return Ok(Some(crate::php::json_text(text.clone())));
+            return Ok(Some(crate::php::json_text(text.clone())?));
         }
     }
     if true {
@@ -114,7 +114,7 @@ pub async fn trail_note_book(mut verb: String, mut target: Option<Book>, mut dif
     let Some(member) = member.clone() else {
         return Ok(());
     };
-    let _ = { let cognate_j0 = crate::php::opt_php_json(diff.clone()); let mut cognate_row = laravel::model::create!(TrailEntry { action: verb.clone(), actor: format!("{}:{}", (member.clone()).class.to_owned(), crate::php::json_text((member.clone()).data.id.clone())), actor_name: crate::php::bind_opt_text((member.clone()).attribute("name"))?, subject: crate::php::bind_opt_text(match target.clone() { Some(target) => serde_json::json!("App\\Models\\Book".to_owned()), None => crate::php::null_json() })?, label: crate::app_code::trail_describe_book(target.clone()).await?, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
+    let _ = { let cognate_j0 = crate::php::opt_php_json(diff.clone()); let mut cognate_row = laravel::model::create!(TrailEntry { action: verb.clone(), actor: format!("{}:{}", (member.clone()).class.to_owned(), crate::php::json_text((member.clone()).data.id.clone())?), actor_name: crate::php::bind_opt_text((member.clone()).attribute("name"))?, subject: crate::php::bind_opt_text(match target.clone() { Some(target) => serde_json::json!("App\\Models\\Book".to_owned()), None => crate::php::null_json() })?, label: crate::app_code::trail_describe_book(target.clone()).await?, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     return Ok(());
 }
 
@@ -124,6 +124,6 @@ pub async fn trail_note_shelf(mut verb: String, mut target: Option<Shelf>, mut d
     let Some(member) = member.clone() else {
         return Ok(());
     };
-    let _ = { let cognate_j0 = crate::php::opt_php_json(diff.clone()); let mut cognate_row = laravel::model::create!(TrailEntry { action: verb.clone(), actor: format!("{}:{}", (member.clone()).class.to_owned(), crate::php::json_text((member.clone()).data.id.clone())), actor_name: crate::php::bind_opt_text((member.clone()).attribute("name"))?, subject: crate::php::bind_opt_text(match target.clone() { Some(target) => serde_json::json!("App\\Models\\Shelf".to_owned()), None => crate::php::null_json() })?, label: crate::app_code::trail_describe_shelf(target.clone()).await?, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
+    let _ = { let cognate_j0 = crate::php::opt_php_json(diff.clone()); let mut cognate_row = laravel::model::create!(TrailEntry { action: verb.clone(), actor: format!("{}:{}", (member.clone()).class.to_owned(), crate::php::json_text((member.clone()).data.id.clone())?), actor_name: crate::php::bind_opt_text((member.clone()).attribute("name"))?, subject: crate::php::bind_opt_text(match target.clone() { Some(target) => serde_json::json!("App\\Models\\Shelf".to_owned()), None => crate::php::null_json() })?, label: crate::app_code::trail_describe_shelf(target.clone()).await?, changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
     return Ok(());
 }

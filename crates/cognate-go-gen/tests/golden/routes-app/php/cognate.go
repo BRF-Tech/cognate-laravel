@@ -149,6 +149,7 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 		"POST api/books/page",
 		"POST api/books/plain",
 		"POST api/hampers/recheck",
+		"POST api/skeins/hush",
 		"POST api/slips":
 		return NotTranslated()
 	}

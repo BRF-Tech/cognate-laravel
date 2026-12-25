@@ -19,14 +19,14 @@ func Transaction(ctx context.Context, fn func(ctx context.Context) error) error 
 	return err
 }
 
-// TransactionValue is DB::transaction(): db.TransactionValue, whose BEGIN runs once more when it
+// transactionValue is DB::transaction(): db.TransactionValue, whose BEGIN runs once more when it
 // met a connection the server had closed, as ManagesTransactions::createTransaction does. Laravel
 // Go runs a lost query again outside a transaction, and not a lost BEGIN.
 //
 // Nothing else is repeated: not the callback, not a COMMIT, not a savepoint (it is inside a
 // transaction, which the connection took with it), and not after a failure of another kind or
 // once ctx has ended.
-func TransactionValue[T any](ctx context.Context, fn func(ctx context.Context) (T, error)) (T, error) {
+func transactionValue[T any](ctx context.Context, fn func(ctx context.Context) (T, error)) (T, error) {
 	if db.From(ctx).InTransaction() {
 		return db.TransactionValue(ctx, fn)
 	}

@@ -137,22 +137,23 @@ func TouchesControllerPageIncrement(r *web.Request, params []string) *web.Respon
 	row := cognate_go1
 	_ = row
 	cognate_go2 := int64(1)
-	cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go4, err := model.Query[models.Page]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go3, "hits": php.Adding("hits", cognate_go2)})
+	cognate_go3 := php.ColumnAdd(row.Hits, cognate_go2)
+	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
+	cognate_go5, err := model.Query[models.Page]().Where("id", "=", row.ID).Update(r, db.Values{"updated_at": cognate_go4, "hits": php.Adding("hits", cognate_go2)})
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go4
-	row.Hits += cognate_go2
-	cognate_go5, err := php.Count(r, model.Query[models.Page]().Where("label", "=", code))
+	_ = cognate_go5
+	row.Hits = cognate_go3
+	cognate_go6, err := php.Count(r, model.Query[models.Page]().Where("label", "=", code))
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go6, err := php.Count(r, model.Query[models.Book]().Where("label", "=", code).WhereNotNull("updated_at"))
+	cognate_go7, err := php.Count(r, model.Query[models.Book]().Where("label", "=", code).WhereNotNull("updated_at"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go5}, {Key: "touched", Value: cognate_go6}}, 200)
+	return php.JSONResponse(php.Object{{Key: "rows", Value: cognate_go6}, {Key: "touched", Value: cognate_go7}}, 200)
 }
 
 // TouchesControllerPageMass is PHP's `App\Http\Controllers\TouchesController@pageMass` (app/Http/Controllers/TouchesController.php:98).

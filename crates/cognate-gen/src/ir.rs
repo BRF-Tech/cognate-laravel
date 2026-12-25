@@ -561,6 +561,14 @@ pub struct Job {
     /// `None`: not translated (`gaps` says why); `handle` fails.
     pub body: Option<Vec<crate::body::S>>,
     pub gaps: Vec<crate::report::Gap>,
+    /// The paths of a translated `handle` that fail closed while it runs.
+    pub runtime_gaps: Vec<crate::report::Gap>,
+    /// What `handle` does, statement by statement (`late.rs`), and `failed`.
+    pub parts: Vec<crate::late::Part>,
+    pub failed_parts: Vec<crate::late::Part>,
+    /// `SerializesModels` (which `Queueable` has): a model property travels as its key and is
+    /// read again where the job runs.
+    pub serializes_models: bool,
     /// stancl/tenancy's `QueueTenancyBootstrapper` (where the app registers it): the job carries
     /// the key of the tenant it was dispatched in (`tenant_id`) and runs in it.
     pub tenant: Option<String>,
@@ -579,6 +587,8 @@ pub struct Command {
     pub args: Vec<CommandArg>,
     pub body: Option<Vec<crate::body::S>>,
     pub gaps: Vec<crate::report::Gap>,
+    /// The paths of a translated `handle` that fail closed while it runs.
+    pub runtime_gaps: Vec<crate::report::Gap>,
 }
 
 #[derive(Debug, Clone)]

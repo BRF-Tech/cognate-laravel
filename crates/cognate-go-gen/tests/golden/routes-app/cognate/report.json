@@ -16,19 +16,19 @@
     },
     "database": {
       "driver": "sqlite",
-      "tables": 23,
+      "tables": 24,
       "views": 0
     }
   },
   "summary": {
-    "units": 558,
+    "units": 614,
     "by_status": {
-      "generated": 512,
-      "partial": 46
+      "generated": 560,
+      "partial": 54
     },
     "by_kind": {
       "config": {
-        "partial": 1
+        "partial": 2
       },
       "error_pages": {
         "generated": 1
@@ -37,14 +37,14 @@
         "generated": 1
       },
       "function": {
-        "generated": 24
+        "generated": 29
       },
       "handler": {
-        "generated": 206,
-        "partial": 21
+        "generated": 218,
+        "partial": 22
       },
       "input": {
-        "generated": 46
+        "generated": 50
       },
       "lang": {
         "generated": 2
@@ -53,21 +53,22 @@
         "generated": 1
       },
       "model": {
-        "generated": 22
+        "generated": 23
       },
       "route": {
-        "generated": 204,
-        "partial": 24
+        "generated": 218,
+        "partial": 25
       },
       "service": {
-        "generated": 5
+        "generated": 17,
+        "partial": 5
       }
     }
   },
   "routes": {
-    "total": 228,
-    "registered": 228,
-    "complete": 204,
+    "total": 243,
+    "registered": 243,
+    "complete": 218,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
@@ -79,6 +80,7 @@
       "not translated yet: read of a model PHP soft-deletes that may show deleted rows": 1,
       "not translated yet: route parameter of an unsupported type": 1,
       "not translated yet: route parameters that don't equal the route's by position": 2,
+      "not translated yet: unary Silence": 1,
       "not translated yet: validate() after a write": 1,
       "not translated yet: withCount() whose JSON has another order than PHP's": 1,
       "not translated yet: write to a model with observers or model events": 1
@@ -86,10 +88,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 251,
-    "methods_translated": 232,
-    "expressions_total": 2995,
-    "expressions_translated": 2759
+    "methods_total": 312,
+    "methods_translated": 282,
+    "expressions_total": 4126,
+    "expressions_translated": 3712
   },
   "lang": {
     "locales": [
@@ -320,6 +322,17 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Skein",
+      "status": "generated",
+      "file": "models/skein.go",
+      "source": "app/Models/Skein.php",
+      "details": {
+        "fields": 4,
+        "relations": 0
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Skill",
       "status": "generated",
       "file": "models/skill.go",
@@ -357,7 +370,7 @@
       "status": "generated",
       "file": "database/migrations/migrations.go",
       "details": {
-        "tables": 23,
+        "tables": 24,
         "views": 0
       }
     },
@@ -376,6 +389,23 @@
         }
       ],
       "source": "config/cors.php"
+    },
+    {
+      "kind": "config",
+      "id": "config:weaving",
+      "status": "partial",
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "laravel-go: config sections",
+          "evidence": "config sections aren't rendered by the Laravel Go target yet"
+        }
+      ],
+      "source": "config/weaving.php",
+      "details": {
+        "constants": 5,
+        "settings": 0
+      }
     },
     {
       "kind": "route",
@@ -1416,6 +1446,50 @@
         "body": "translated",
         "diff_key": "GET api/shelves/{shelf}/more",
         "php": "App\\Http\\Controllers\\ShelfController@more"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/skeins/knot/{zone}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:138",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/skeins/knot/{zone}",
+        "php": "App\\Http\\Controllers\\SkeinController@knot",
+        "stops_after_write": [
+          "app/Weaving/WeavingDesk.php:34: a call of `App\\Weaving\\PatternBook::cognate_booted`, which may stop",
+          "app/Weaving/WeavingDesk.php:34: a call of `App\\Weaving\\PatternBook::lookup`, which may stop",
+          "app/Weaving/WeavingDesk.php:38: a call of `App\\Weaving\\Contracts\\Pattern::loomclass`, which may stop",
+          "app/Weaving/WeavingDesk.php:38: a call of `App\\Weaving\\Looms\\PlainLoom::__construct`, which may stop",
+          "app/Weaving/WeavingDesk.php:38: a call of `App\\Weaving\\Looms\\TwillLoom::__construct`, which may stop",
+          "app/Weaving/WeavingDesk.php:39: a call of `App\\Weaving\\Contracts\\Loom::draft`, which may stop"
+        ]
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/skeins/sift",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:151",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/skeins/sift",
+        "php": "App\\Http\\Controllers\\SkeinController@sift"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/skeins/spell",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:222",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/skeins/spell",
+        "php": "App\\Http\\Controllers\\SkeinController@spell"
       }
     },
     {
@@ -2945,6 +3019,158 @@
         "body": "translated",
         "diff_key": "POST api/shelves/{shelf}/books",
         "php": "App\\Http\\Controllers\\BookIntakeController@shelve"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/skeins",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:17",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/skeins",
+        "php": "App\\Http\\Controllers\\SkeinController@store"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/skeins/hush",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:262",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/skeins/hush",
+        "php": "App\\Http\\Controllers\\SkeinController@hush"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/skeins/load/{id}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:194",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/skeins/load/{id}",
+        "php": "App\\Http\\Controllers\\SkeinController@load",
+        "stops_after_write": [
+          "app/Http/Controllers/SkeinController.php:199: an integer operation whose result may leave the integers",
+          "app/Http/Controllers/SkeinController.php:204: an integer operation whose result may leave the integers",
+          "app/Http/Controllers/SkeinController.php:209: an integer operation whose result may leave the integers"
+        ]
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/skeins/reach",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:53",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/skeins/reach",
+        "php": "App\\Http\\Controllers\\SkeinController@reach"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/skeins/sift",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:151",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/skeins/sift",
+        "php": "App\\Http\\Controllers\\SkeinController@sift"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/skeins/sort",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:85",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/skeins/sort",
+        "php": "App\\Http\\Controllers\\SkeinController@sort"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/skeins/spell",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:222",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/skeins/spell",
+        "php": "App\\Http\\Controllers\\SkeinController@spell"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/skeins/spread",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:159",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/skeins/spread",
+        "php": "App\\Http\\Controllers\\SkeinController@spread"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/skeins/tally",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:66",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/skeins/tally",
+        "php": "App\\Http\\Controllers\\SkeinController@tally"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/skeins/tie",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:104",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/skeins/tie",
+        "php": "App\\Http\\Controllers\\SkeinController@tie"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/skeins/walk",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:31",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/skeins/walk",
+        "php": "App\\Http\\Controllers\\SkeinController@walk"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/skeins/weave/{pattern}/{zone}",
+      "status": "generated",
+      "file": "routes/api.go",
+      "source": "app/Http/Controllers/SkeinController.php:121",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/skeins/weave/{pattern}/{zone}",
+        "php": "App\\Http\\Controllers\\SkeinController@weave"
       }
     },
     {
@@ -6166,6 +6392,199 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@hush",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: unary Silence"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "unary Silence",
+          "location": "app/Http/Controllers/SkeinController.php:264",
+          "evidence": ""
+        }
+      ],
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:262",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@knot",
+      "status": "generated",
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:138",
+      "details": {
+        "expressions": 21,
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Weaving/WeavingDesk.php:34: a call of `App\\Weaving\\PatternBook::cognate_booted`, which may stop",
+          "app/Weaving/WeavingDesk.php:34: a call of `App\\Weaving\\PatternBook::lookup`, which may stop",
+          "app/Weaving/WeavingDesk.php:38: a call of `App\\Weaving\\Contracts\\Pattern::loomclass`, which may stop",
+          "app/Weaving/WeavingDesk.php:38: a call of `App\\Weaving\\Looms\\PlainLoom::__construct`, which may stop",
+          "app/Weaving/WeavingDesk.php:38: a call of `App\\Weaving\\Looms\\TwillLoom::__construct`, which may stop",
+          "app/Weaving/WeavingDesk.php:39: a call of `App\\Weaving\\Contracts\\Loom::draft`, which may stop"
+        ]
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@load",
+      "status": "generated",
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:194",
+      "details": {
+        "expressions": 68,
+        "expressions_translated": 68,
+        "methods": 1,
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Http/Controllers/SkeinController.php:199: an integer operation whose result may leave the integers",
+          "app/Http/Controllers/SkeinController.php:204: an integer operation whose result may leave the integers",
+          "app/Http/Controllers/SkeinController.php:209: an integer operation whose result may leave the integers"
+        ]
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@reach",
+      "status": "generated",
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:53",
+      "details": {
+        "expressions": 33,
+        "expressions_translated": 33,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@sift",
+      "status": "generated",
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:151",
+      "details": {
+        "expressions": 18,
+        "expressions_translated": 18,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@sort",
+      "status": "generated",
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:85",
+      "details": {
+        "expressions": 71,
+        "expressions_translated": 71,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@spell",
+      "status": "generated",
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:222",
+      "details": {
+        "expressions": 136,
+        "expressions_translated": 136,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@spread",
+      "status": "generated",
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:159",
+      "details": {
+        "expressions": 84,
+        "expressions_translated": 84,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@store",
+      "status": "generated",
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:17",
+      "details": {
+        "expressions": 47,
+        "expressions_translated": 47,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@tally",
+      "status": "generated",
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:66",
+      "details": {
+        "expressions": 42,
+        "expressions_translated": 42,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@tie",
+      "status": "generated",
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:104",
+      "details": {
+        "expressions": 36,
+        "expressions_translated": 36,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@walk",
+      "status": "generated",
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:31",
+      "details": {
+        "expressions": 38,
+        "expressions_translated": 38,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SkeinController@weave",
+      "status": "generated",
+      "file": "handlers/skein_controller.go",
+      "source": "app/Http/Controllers/SkeinController.php:121",
+      "details": {
+        "expressions": 44,
+        "expressions_translated": 44,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SkiffController@attach",
       "status": "generated",
       "file": "handlers/skiff_controller.go",
@@ -7037,6 +7456,58 @@
     },
     {
       "kind": "input",
+      "id": "input:SkeinSiftInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-46` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "inputs/skein_controller_inputs.go",
+      "source": "app/Http/Controllers/SkeinController.php:153",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SkeinStoreInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-43` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "inputs/skein_controller_inputs.go",
+      "source": "app/Http/Controllers/SkeinController.php:19",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SkeinTallyInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-44` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "inputs/skein_controller_inputs.go",
+      "source": "app/Http/Controllers/SkeinController.php:68",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SkeinTieInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-45` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "inputs/skein_controller_inputs.go",
+      "source": "app/Http/Controllers/SkeinController.php:106",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
       "id": "input:SkiffAttachInput",
       "status": "generated",
       "reasons": [
@@ -7145,6 +7616,420 @@
         "expressions": 0,
         "expressions_translated": 0,
         "methods": 0,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\BaseLoom",
+      "status": "generated",
+      "file": "services/weaving.go",
+      "source": "app/Weaving/BaseLoom.php:12",
+      "details": {
+        "expressions": 41,
+        "expressions_translated": 41,
+        "methods": 4,
+        "methods_translated": 4
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\Contracts\\Knot",
+      "status": "generated",
+      "file": "services/weaving_contracts.go",
+      "source": "app/Weaving/Contracts/Knot.php:7",
+      "details": {
+        "expressions": 0,
+        "expressions_translated": 0,
+        "methods": 0,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\Contracts\\Loom",
+      "status": "generated",
+      "file": "services/weaving_contracts.go",
+      "source": "app/Weaving/Contracts/Loom.php:9",
+      "details": {
+        "expressions": 0,
+        "expressions_translated": 0,
+        "methods": 0,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\Contracts\\Pattern",
+      "status": "generated",
+      "file": "services/weaving_contracts.go",
+      "source": "app/Weaving/Contracts/Pattern.php:8",
+      "details": {
+        "expressions": 0,
+        "expressions_translated": 0,
+        "methods": 0,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\Draft",
+      "status": "generated",
+      "file": "services/weaving.go",
+      "source": "app/Weaving/Draft.php:7",
+      "details": {
+        "expressions": 0,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\EmptyBobbin",
+      "status": "partial",
+      "reasons": [
+        "methods whose body isn't translated fail with Cognate\\NotTranslated"
+      ],
+      "gaps": [
+        {
+          "class": "third_party",
+          "construct": "class inheritance",
+          "location": "app/Weaving/EmptyBobbin.php:7",
+          "evidence": "extends `RuntimeException`, which isn't the app's",
+          "bridge": "adapter_call"
+        },
+        {
+          "class": "not_yet",
+          "construct": "typed property without a default",
+          "location": "app/Weaving/EmptyBobbin.php:7",
+          "evidence": "`$reason`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "typed property without a default",
+          "location": "app/Weaving/EmptyBobbin.php:7",
+          "evidence": "`$httpStatus`"
+        },
+        {
+          "class": "third_party",
+          "construct": "third-party class",
+          "location": "app/Weaving/EmptyBobbin.php:11",
+          "evidence": "`parent::__construct()`: the class isn't the app's",
+          "bridge": "adapter_call"
+        }
+      ],
+      "file": "services/weaving.go",
+      "source": "app/Weaving/EmptyBobbin.php:7",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 4,
+        "methods": 3,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\Knots\\FlatKnot",
+      "status": "generated",
+      "file": "services/weaving_knots.go",
+      "source": "app/Weaving/Knots/FlatKnot.php:9",
+      "details": {
+        "expressions": 5,
+        "expressions_translated": 5,
+        "methods": 2,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\Knots\\ReefKnot",
+      "status": "generated",
+      "file": "services/weaving_knots.go",
+      "source": "app/Weaving/Knots/ReefKnot.php:9",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 2,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\Looms\\PlainLoom",
+      "status": "generated",
+      "file": "services/weaving_looms.go",
+      "source": "app/Weaving/Looms/PlainLoom.php:9",
+      "details": {
+        "expressions": 42,
+        "expressions_translated": 42,
+        "methods": 4,
+        "methods_translated": 4
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\Looms\\TwillLoom",
+      "status": "generated",
+      "file": "services/weaving_looms.go",
+      "source": "app/Weaving/Looms/TwillLoom.php:9",
+      "details": {
+        "expressions": 42,
+        "expressions_translated": 42,
+        "methods": 4,
+        "methods_translated": 4
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\PatternBook",
+      "status": "generated",
+      "file": "services/weaving.go",
+      "source": "app/Weaving/PatternBook.php:10",
+      "details": {
+        "expressions": 13,
+        "expressions_translated": 13,
+        "methods": 3,
+        "methods_translated": 3
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\Patterns\\PlainPattern",
+      "status": "generated",
+      "file": "services/weaving_patterns.go",
+      "source": "app/Weaving/Patterns/PlainPattern.php:10",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 3,
+        "methods_translated": 3
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\Patterns\\TwillPattern",
+      "status": "generated",
+      "file": "services/weaving_patterns.go",
+      "source": "app/Weaving/Patterns/TwillPattern.php:10",
+      "details": {
+        "expressions": 2,
+        "expressions_translated": 2,
+        "methods": 3,
+        "methods_translated": 3
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\UnknownPattern",
+      "status": "partial",
+      "reasons": [
+        "methods whose body isn't translated fail with Cognate\\NotTranslated"
+      ],
+      "gaps": [
+        {
+          "class": "third_party",
+          "construct": "class inheritance",
+          "location": "app/Weaving/UnknownPattern.php:7",
+          "evidence": "extends `RuntimeException`, which isn't the app's",
+          "bridge": "adapter_call"
+        },
+        {
+          "class": "not_yet",
+          "construct": "typed property without a default",
+          "location": "app/Weaving/UnknownPattern.php:7",
+          "evidence": "`$reason`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "typed property without a default",
+          "location": "app/Weaving/UnknownPattern.php:7",
+          "evidence": "`$httpStatus`"
+        },
+        {
+          "class": "third_party",
+          "construct": "third-party class",
+          "location": "app/Weaving/UnknownPattern.php:11",
+          "evidence": "`parent::__construct()`: the class isn't the app's",
+          "bridge": "adapter_call"
+        }
+      ],
+      "file": "services/weaving.go",
+      "source": "app/Weaving/UnknownPattern.php:7",
+      "details": {
+        "expressions": 8,
+        "expressions_translated": 4,
+        "methods": 3,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\WeavingDesk",
+      "status": "partial",
+      "reasons": [
+        "methods whose body isn't translated fail with Cognate\\NotTranslated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "parameter or return type",
+          "location": "app/Weaving/WeavingDesk.php:64",
+          "evidence": "`LogicException`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "Eloquent query in a service",
+          "location": "app/Weaving/WeavingDesk.php:88",
+          "evidence": "App\\Models\\Skein::query()"
+        },
+        {
+          "class": "not_yet",
+          "construct": "throwing an app exception class",
+          "location": "app/Weaving/WeavingDesk.php:36",
+          "evidence": "App\\Weaving\\UnknownPattern"
+        },
+        {
+          "class": "not_yet",
+          "construct": "Laravel helper in a service",
+          "location": "app/Weaving/WeavingDesk.php:38",
+          "evidence": "`app()`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Weaving/WeavingDesk.php:39",
+          "evidence": "`$loom`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "property of an untyped value",
+          "location": "app/Weaving/WeavingDesk.php:41",
+          "evidence": "knot"
+        },
+        {
+          "class": "not_yet",
+          "construct": "try/catch",
+          "location": "app/Weaving/WeavingDesk.php:48",
+          "evidence": ""
+        },
+        {
+          "class": "not_yet",
+          "construct": "throwing an app exception class",
+          "location": "app/Weaving/WeavingDesk.php:19",
+          "evidence": "App\\Weaving\\UnknownPattern"
+        },
+        {
+          "class": "not_yet",
+          "construct": "Eloquent query in a service",
+          "location": "app/Weaving/WeavingDesk.php:21",
+          "evidence": "App\\Models\\Skein::query()"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Weaving/WeavingDesk.php:23",
+          "evidence": "`$ready`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "Laravel helper in a service",
+          "location": "app/Weaving/WeavingDesk.php:26",
+          "evidence": "`app()`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Weaving/WeavingDesk.php:27",
+          "evidence": "`$loom`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Weaving/WeavingDesk.php:29",
+          "evidence": "`$ready`"
+        }
+      ],
+      "file": "services/weaving.go",
+      "source": "app/Weaving/WeavingDesk.php:11",
+      "details": {
+        "expressions": 154,
+        "expressions_translated": 0,
+        "methods": 6,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\WeavingFault",
+      "status": "partial",
+      "reasons": [
+        "methods whose body isn't translated fail with Cognate\\NotTranslated"
+      ],
+      "gaps": [
+        {
+          "class": "third_party",
+          "construct": "class inheritance",
+          "location": "app/Weaving/WeavingFault.php:9",
+          "evidence": "extends `RuntimeException`, which isn't the app's",
+          "bridge": "adapter_call"
+        },
+        {
+          "class": "third_party",
+          "construct": "third-party class",
+          "location": "app/Weaving/WeavingFault.php:16",
+          "evidence": "`parent::__construct()`: the class isn't the app's",
+          "bridge": "adapter_call"
+        }
+      ],
+      "file": "services/weaving.go",
+      "source": "app/Weaving/WeavingFault.php:9",
+      "details": {
+        "expressions": 6,
+        "expressions_translated": 4,
+        "methods": 3,
+        "methods_translated": 2
+      }
+    },
+    {
+      "kind": "service",
+      "id": "service:App\\Weaving\\Weft",
+      "status": "partial",
+      "reasons": [
+        "methods whose body isn't translated fail with Cognate\\NotTranslated"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "parameter or return type",
+          "location": "app/Weaving/Weft.php:16",
+          "evidence": "`App\\Models\\Skein`: an app class that isn't translated as a service (a model or another unit)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "parameter or return type",
+          "location": "app/Weaving/Weft.php:16",
+          "evidence": "`Illuminate\\Support\\Collection`: a framework type in a service signature"
+        },
+        {
+          "class": "not_yet",
+          "construct": "parameter or return type",
+          "location": "app/Weaving/Weft.php:16",
+          "evidence": "`App\\Models\\Skein`: an app class that isn't translated as a service (a model or another unit)"
+        },
+        {
+          "class": "not_yet",
+          "construct": "parameter or return type",
+          "location": "app/Weaving/Weft.php:22",
+          "evidence": "`App\\Models\\Skein`: an app class that isn't translated as a service (a model or another unit)"
+        }
+      ],
+      "file": "services/weaving.go",
+      "source": "app/Weaving/Weft.php:11",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 0,
+        "methods": 2,
         "methods_translated": 0
       }
     },
@@ -7495,6 +8380,76 @@
       }
     },
     {
+      "kind": "function",
+      "id": "function:App\\Weaving\\WeavingDesk::fault",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Weaving/WeavingDesk.php:64",
+      "details": {
+        "expressions": 20,
+        "expressions_translated": 20,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "weaving_desk_fault"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Weaving\\WeavingDesk::freeCode",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Weaving/WeavingDesk.php:84",
+      "details": {
+        "expressions": 25,
+        "expressions_translated": 25,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "weaving_desk_free_code"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Weaving\\WeavingDesk::knot",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Weaving/WeavingDesk.php:32",
+      "details": {
+        "expressions": 24,
+        "expressions_translated": 24,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "weaving_desk_knot"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Weaving\\WeavingDesk::tie",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Weaving/WeavingDesk.php:45",
+      "details": {
+        "expressions": 36,
+        "expressions_translated": 36,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "weaving_desk_tie"
+      }
+    },
+    {
+      "kind": "function",
+      "id": "function:App\\Weaving\\WeavingDesk::weave",
+      "status": "generated",
+      "file": "handlers/app_code.go",
+      "source": "app/Weaving/WeavingDesk.php:15",
+      "details": {
+        "expressions": 49,
+        "expressions_translated": 49,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "weaving_desk_weave"
+      }
+    },
+    {
       "kind": "error_pages",
       "id": "error_pages",
       "status": "generated",
@@ -7805,6 +8760,34 @@
       "at": "2026-12-23"
     },
     {
+      "unit": "input:SkeinSiftInput",
+      "decision": "D-46",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
+      "unit": "input:SkeinStoreInput",
+      "decision": "D-43",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
+      "unit": "input:SkeinTallyInput",
+      "decision": "D-44",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
+      "unit": "input:SkeinTieInput",
+      "decision": "D-45",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
       "unit": "input:SkiffAttachInput",
       "decision": "D-3",
       "answer": "anyone",
@@ -7823,8 +8806,34 @@
     {
       "class": "not_yet",
       "construct": "undefined variable",
-      "count": 5,
+      "count": 9,
       "first": "app/Http/Controllers/BookPageController.php:77"
+    },
+    {
+      "class": "not_yet",
+      "construct": "parameter or return type",
+      "count": 5,
+      "first": "app/Weaving/WeavingDesk.php:64"
+    },
+    {
+      "class": "not_yet",
+      "construct": "typed property without a default",
+      "count": 4,
+      "first": "app/Weaving/EmptyBobbin.php:7"
+    },
+    {
+      "class": "third_party",
+      "construct": "class inheritance",
+      "count": 3,
+      "first": "app/Weaving/EmptyBobbin.php:7",
+      "bridge": "adapter_call"
+    },
+    {
+      "class": "third_party",
+      "construct": "third-party class",
+      "count": 3,
+      "first": "app/Weaving/EmptyBobbin.php:11",
+      "bridge": "adapter_call"
     },
     {
       "class": "not_yet",
@@ -7840,9 +8849,21 @@
     },
     {
       "class": "not_yet",
+      "construct": "Eloquent query in a service",
+      "count": 2,
+      "first": "app/Weaving/WeavingDesk.php:88"
+    },
+    {
+      "class": "not_yet",
       "construct": "JSON of a model that hides a relation loaded on it",
       "count": 2,
       "first": "app/Http/Controllers/SatchelController.php:65"
+    },
+    {
+      "class": "not_yet",
+      "construct": "Laravel helper in a service",
+      "count": 2,
+      "first": "app/Weaving/WeavingDesk.php:38"
     },
     {
       "class": "not_yet",
@@ -7852,9 +8873,21 @@
     },
     {
       "class": "not_yet",
+      "construct": "laravel-go: config sections",
+      "count": 2,
+      "first": null
+    },
+    {
+      "class": "not_yet",
       "construct": "route parameters that don't equal the route's by position",
       "count": 2,
       "first": "app/Http/Controllers/ParamsController.php:13"
+    },
+    {
+      "class": "not_yet",
+      "construct": "throwing an app exception class",
+      "count": 2,
+      "first": "app/Weaving/WeavingDesk.php:36"
     },
     {
       "class": "not_yet",
@@ -7873,12 +8906,6 @@
       "construct": "grouped where() of another shape",
       "count": 1,
       "first": "app/Http/Controllers/ParcelCountController.php:63"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: config sections",
-      "count": 1,
-      "first": null
     },
     {
       "class": "not_yet",
@@ -7903,6 +8930,12 @@
       "construct": "model method call in a view to a method that may write",
       "count": 1,
       "first": "app/Http/Controllers/SailController.php:63"
+    },
+    {
+      "class": "not_yet",
+      "construct": "property of an untyped value",
+      "count": 1,
+      "first": "app/Weaving/WeavingDesk.php:41"
     },
     {
       "class": "not_yet",
@@ -7936,6 +8969,18 @@
     },
     {
       "class": "not_yet",
+      "construct": "try/catch",
+      "count": 1,
+      "first": "app/Weaving/WeavingDesk.php:48"
+    },
+    {
+      "class": "not_yet",
+      "construct": "unary Silence",
+      "count": 1,
+      "first": "app/Http/Controllers/SkeinController.php:264"
+    },
+    {
+      "class": "not_yet",
       "construct": "validate() after a write",
       "count": 1,
       "first": "app/Http/Controllers/HamperController.php:85"
@@ -7954,10 +8999,19 @@
     }
   ],
   "bridge": {
-    "by_strategy": {},
-    "by_package": {},
+    "by_strategy": {
+      "adapter_call": 6
+    },
+    "by_package": {
+      "adapter_call": {
+        "class inheritance": 3,
+        "third-party class": 3
+      }
+    },
     "wired": {},
-    "unwired": {}
+    "unwired": {
+      "adapter_call": 6
+    }
   },
   "session": "own",
   "deferred": [
@@ -8007,6 +9061,10 @@
     "decision `D-31` (fixture at 2026-12-24) lets anyone submit `input:SatchelChangeInput`: an explicit human answer, never a default",
     "decision `D-10` (fixture at 2026-12-23) lets anyone submit `input:ShelfStoreInput`: an explicit human answer, never a default",
     "decision `D-11` (fixture at 2026-12-23) lets anyone submit `input:ShelfRenameInput`: an explicit human answer, never a default",
+    "decision `D-43` (fixture at 2026-12-25) lets anyone submit `input:SkeinStoreInput`: an explicit human answer, never a default",
+    "decision `D-46` (fixture at 2026-12-25) lets anyone submit `input:SkeinSiftInput`: an explicit human answer, never a default",
+    "decision `D-44` (fixture at 2026-12-25) lets anyone submit `input:SkeinTallyInput`: an explicit human answer, never a default",
+    "decision `D-45` (fixture at 2026-12-25) lets anyone submit `input:SkeinTieInput`: an explicit human answer, never a default",
     "decision `D-2` (fixture at 2026-12-10) lets anyone submit `input:SkiffStoreInput`: an explicit human answer, never a default",
     "decision `D-3` (fixture at 2026-12-10) lets anyone submit `input:SkiffAttachInput`: an explicit human answer, never a default",
     "no audit.json given: package routes and config files are recognised by namespace and name only",

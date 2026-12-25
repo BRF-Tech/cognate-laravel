@@ -27,9 +27,9 @@
   "summary": {
     "units": 551,
     "by_status": {
-      "generated": 201,
+      "generated": 206,
       "kept-in-PHP": 18,
-      "partial": 332
+      "partial": 327
     },
     "by_kind": {
       "config": {
@@ -42,14 +42,14 @@
         "generated": 1
       },
       "handler": {
-        "generated": 79,
-        "partial": 155
+        "generated": 81,
+        "partial": 153
       },
       "input": {
         "generated": 2
       },
       "job": {
-        "partial": 1
+        "generated": 1
       },
       "middleware": {
         "generated": 3,
@@ -64,8 +64,8 @@
         "partial": 14
       },
       "route": {
-        "generated": 78,
-        "partial": 156
+        "generated": 80,
+        "partial": 154
       },
       "service": {
         "generated": 3,
@@ -76,7 +76,7 @@
   "routes": {
     "total": 234,
     "registered": 234,
-    "complete": 78,
+    "complete": 80,
     "forwarded": 0,
     "body_only": 1,
     "stub_categories": {
@@ -97,7 +97,7 @@
       "not translated yet: firstOrNew() with a computed array": 1,
       "not translated yet: get() of a hidden model column": 2,
       "not translated yet: get() of the columns of a float column PHP fetches by PHP version": 1,
-      "not translated yet: laravel-go: an app-level statement (body_app)": 3,
+      "not translated yet: laravel-go: an app-level statement (body_app)": 1,
       "not translated yet: mb_strtolower() where PHP's final-sigma rule depends on the PHP version": 1,
       "not translated yet: pluck() of a float column PHP fetches by PHP version": 1,
       "not translated yet: pluck() of a hidden model column": 1,
@@ -125,9 +125,9 @@
   },
   "coverage": {
     "methods_total": 242,
-    "methods_translated": 86,
+    "methods_translated": 89,
     "expressions_total": 1579,
-    "expressions_translated": 773
+    "expressions_translated": 796
   },
   "units": [
     {
@@ -3974,19 +3974,11 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/central/notes/{id}/seen",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/NoteController.php:46",
-          "evidence": "AppS::Dispatch"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/NoteController.php:34",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/v1/central/notes/{id}/seen",
         "php": "App\\Http\\Controllers\\NoteController@seenCentral"
       }
@@ -4394,19 +4386,11 @@
     {
       "kind": "route",
       "id": "route:POST api/v1/notes/{id}/seen",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/NoteController.php:27",
-          "evidence": "AppS::Dispatch"
-        }
-      ],
+      "status": "generated",
       "file": "routes/api.go",
       "source": "app/Http/Controllers/NoteController.php:26",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "POST api/v1/notes/{id}/seen",
         "php": "App\\Http\\Controllers\\NoteController@seen"
       }
@@ -7980,43 +7964,27 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\NoteController@seen",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/NoteController.php:27",
-          "evidence": "AppS::Dispatch"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/note_controller.go",
       "source": "app/Http/Controllers/NoteController.php:27",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0,
+        "expressions_translated": 4,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\NoteController@seenCentral",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/NoteController.php:46",
-          "evidence": "AppS::Dispatch"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/note_controller.go",
       "source": "app/Http/Controllers/NoteController.php:46",
       "details": {
         "expressions": 4,
-        "expressions_translated": 0,
+        "expressions_translated": 4,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -10324,20 +10292,14 @@
     {
       "kind": "job",
       "id": "job:App\\Jobs\\MarkNoteSeen",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: queued jobs",
-          "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
-        }
-      ],
+      "status": "generated",
+      "file": "handlers/jobs.go",
       "source": "app/Jobs/MarkNoteSeen.php:13",
       "details": {
         "expressions": 15,
-        "expressions_translated": 0,
+        "expressions_translated": 15,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -10546,12 +10508,6 @@
     },
     {
       "class": "not_yet",
-      "construct": "laravel-go: an app-level statement (body_app)",
-      "count": 6,
-      "first": "app/Http/Controllers/NoteController.php:46"
-    },
-    {
-      "class": "not_yet",
       "construct": "relation whose key column the model leaves out",
       "count": 6,
       "first": "app/Models/Scabbard.php"
@@ -10705,6 +10661,12 @@
       "construct": "get() of a hidden model column",
       "count": 2,
       "first": "app/Http/Controllers/AccessKeyController.php:25"
+    },
+    {
+      "class": "not_yet",
+      "construct": "laravel-go: an app-level statement (body_app)",
+      "count": 2,
+      "first": "app/Http/Controllers/CouterController.php:67"
     },
     {
       "class": "not_yet",
@@ -10903,12 +10865,6 @@
       "construct": "json_encode()",
       "count": 1,
       "first": "app/Http/Controllers/ShroudController.php:48"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: queued jobs",
-      "count": 1,
-      "first": null
     },
     {
       "class": "not_yet",

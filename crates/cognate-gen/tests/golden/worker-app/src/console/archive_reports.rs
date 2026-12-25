@@ -48,7 +48,7 @@ pub(crate) async fn run(
     let mut loose_count = 0_i64;
     for csv_path in crate::console_php::glob(&format!("{}/report-*.csv", exports.clone())) {
         crate::console_php::copy(&csv_path.clone(), &format!("{}/loose/{}", archive.clone(), crate::console_php::basename(&csv_path.clone())))?;
-        loose_count = loose_count + 1_i64;
+        loose_count = crate::php::int_add(loose_count, 1_i64)?;
     }
     out.line(Some("comment"), &format!("{} loose CSV file(s) archived under {}", loose_count, archive.clone()));
     crate::console::summarize_orders::run(crate::php::none(), 3_i64.to_string(), false, &mut crate::console_php::Out::Silent).await?;

@@ -62,6 +62,7 @@ pub mod php_range;
 /// The generated crate's PHP rules that differ between versions, as the translator needs them.
 #[path = "../templates/laravel-rust/php_version.rs"]
 mod php_version;
+pub mod queue_sites;
 mod relation_keys;
 pub mod report;
 pub mod resolve;
@@ -199,7 +200,7 @@ pub fn generate_with(
     let guards = guards::found(&analysis.app, &Default::default(), &|unit| {
         not_here.iter().any(|(id, _)| id == unit)
     });
-    let late = late::found(&analysis.app);
+    let late = late::found(&analysis.app, None);
     let mut generated = render(analysis, &target::default_target());
     route_order_notes(&mut generated, &not_here);
     guards::note(&mut generated.report, &guards);

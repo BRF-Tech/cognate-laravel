@@ -167,7 +167,8 @@
         "diff_key": "GET api/v1/visits/{visit}",
         "php": "App\\Http\\Controllers\\AdmitController@show",
         "stops_after_write": [
-          "after middleware `App\\Http\\Middleware\\LocaleFromQuery` may write: app/Http/Controllers/AdmitController.php:33: a key of another type than the code reads"
+          "after middleware `App\\Http\\Middleware\\LocaleFromQuery` may write: app/Http/Controllers/AdmitController.php:33: a key of another type than the code reads",
+          "after middleware `App\\Http\\Middleware\\LocaleFromQuery` may write: app/Http/Controllers/AdmitController.php:41: an integer operation whose result may leave the integers"
         ]
       }
     },
@@ -180,7 +181,11 @@
       "details": {
         "body": "translated",
         "diff_key": "POST api/v1/visits",
-        "php": "App\\Http\\Controllers\\AdmitController@store"
+        "php": "App\\Http\\Controllers\\AdmitController@store",
+        "stops_after_write": [
+          "after middleware `App\\Http\\Middleware\\LocaleFromQuery` may write: app/Services/PermitDesk.php:37: an integer operation whose result may leave the integers",
+          "after middleware `App\\Http\\Middleware\\LocaleFromQuery` may write: app/Http/Controllers/AdmitController.php:41: an integer operation whose result may leave the integers"
+        ]
       }
     },
     {
@@ -238,7 +243,11 @@
         "expressions": 37,
         "expressions_translated": 37,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 1,
+        "stops_after_write": [
+          "app/Services/PermitDesk.php:37: an integer operation whose result may leave the integers",
+          "app/Http/Controllers/AdmitController.php:41: an integer operation whose result may leave the integers"
+        ]
       }
     },
     {

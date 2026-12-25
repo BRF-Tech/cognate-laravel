@@ -191,6 +191,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("skeins", |table| {
+            table.id();
+            table.string("code");
+            table.big_integer("bobbin");
+            table.big_integer("held").default(0);
+        })
+        .await?;
+    tx.schema()
         .create("skills", |table| {
             table.id();
             table.string("name");

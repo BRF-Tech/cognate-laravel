@@ -767,8 +767,8 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
             // The inputs a fixture lets anyone submit: the rafts and skiffs routes', for the
             // route-methods table's rows, the barges routes', for validate-order.json's, the
             // chests routes', for row-routes.json's, the shelves routes', for api-resources.json's,
-            // the hampers routes', for typed-reads.json's, and the satchels routes', for
-            // written-models.json's.
+            // the hampers routes', for typed-reads.json's, the satchels routes', for
+            // written-models.json's, and the skeins routes', for skein-values.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
                 [
@@ -779,6 +779,13 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "BargeSealInput",
                     "BargeWeighInput",
                     "BookIntakeChangeInput",
+                    "NoneBuoyCaughtInput",
+                    "NoneBuoyInsideInput",
+                    "NoneBuoyMarkInput",
+                    "NoneBuoyMoorInput",
+                    "NoneBuoySlipInput",
+                    "NoneBuoySoundInput",
+                    "NoneBuoyStoreInput",
                     "ChestMoveInput",
                     "ChestStoreInput",
                     "ChestUpdateInput",
@@ -804,6 +811,10 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "SatchelWearInput",
                     "ShelfRenameInput",
                     "ShelfStoreInput",
+                    "SkeinSiftInput",
+                    "SkeinStoreInput",
+                    "SkeinTallyInput",
+                    "SkeinTieInput",
                     "SkiffAttachInput",
                     "SkiffStoreInput"
                 ],
@@ -920,6 +931,13 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "BargeSealInput",
             "BargeWeighInput",
             "BookIntakeChangeInput",
+            "NoneBuoyCaughtInput",
+            "NoneBuoyInsideInput",
+            "NoneBuoyMarkInput",
+            "NoneBuoyMoorInput",
+            "NoneBuoySlipInput",
+            "NoneBuoySoundInput",
+            "NoneBuoyStoreInput",
             "ChestMoveInput",
             "ChestStoreInput",
             "ChestUpdateInput",
@@ -944,6 +962,10 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "SatchelWearInput",
             "ShelfRenameInput",
             "ShelfStoreInput",
+            "SkeinSiftInput",
+            "SkeinStoreInput",
+            "SkeinTallyInput",
+            "SkeinTieInput",
             "SkiffAttachInput",
             "SkiffStoreInput"
         ]
@@ -979,6 +1001,13 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:BargeSealInput",
             "input:BargeWeighInput",
             "input:BookIntakeChangeInput",
+            "input:BuoyCaughtInput",
+            "input:BuoyInsideInput",
+            "input:BuoyMarkInput",
+            "input:BuoyMoorInput",
+            "input:BuoySlipInput",
+            "input:BuoySoundInput",
+            "input:BuoyStoreInput",
             "input:ChestMoveInput",
             "input:ChestStoreInput",
             "input:ChestUpdateInput",
@@ -1003,6 +1032,10 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:SatchelWearInput",
             "input:ShelfRenameInput",
             "input:ShelfStoreInput",
+            "input:SkeinSiftInput",
+            "input:SkeinStoreInput",
+            "input:SkeinTallyInput",
+            "input:SkeinTieInput",
             "input:SkiffAttachInput",
             "input:SkiffStoreInput"
         ],
@@ -1015,7 +1048,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 33, "{warned:?}");
+    assert_eq!(warned.len(), 44, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
@@ -6665,7 +6698,8 @@ fn the_php_input_module_is_the_template() {
         );
         let app = &out["src/app.rs"];
         assert!(
-            app.contains("middleware.prepend(crate::http::php_input::merge_input);"),
+            app.contains("middleware.prepend(crate::http::php_input::merge_input);\n")
+                && app.contains("middleware.prepend(crate::http::php_input::clear_names);\n"),
             "{fixture}"
         );
         assert!(
@@ -10649,6 +10683,16 @@ fn round_follows_the_apps_declared_php_range() {
     assert_eq!(guards("Odds\\Ladder"), [number("Odds/Ladder", 74)]);
 }
 
+/// `src/route_check.rs` without the list of the handlers it refuses before any middleware runs.
+fn without_early_refusals(src: &str) -> String {
+    let from = "    // No application middleware may write for a handler that cannot run.\n";
+    let Some((head, rest)) = src.split_once(from) else {
+        return src.to_owned();
+    };
+    let (_, tail) = rest.split_once("\n    }\n").unwrap();
+    format!("{head}{tail}")
+}
+
 /// Behaviour PHP changed between minor versions keys on the app's declared PHP range (the root
 /// composer.json's `require.php`), never on the PHP the facts were taken with: a PostgreSQL
 /// `double precision` or `real` column without a cast, which PHP's PDO fetches as text on 8.3 and
@@ -10757,7 +10801,14 @@ fn php_version_keyed_sites_follow_the_apps_declared_php_range() {
             {
                 continue;
             }
-            if out.get(path) != base.get(path) {
+            // The handlers refused before middleware are those the range leaves a 501, checked above.
+            let same = if path == "src/route_check.rs" {
+                out.get(path).map(|s| without_early_refusals(s))
+                    == base.get(path).map(|s| without_early_refusals(s))
+            } else {
+                out.get(path) == base.get(path)
+            };
+            if !same {
                 bad.push(format!(
                     "`{range}`: {path} differs from the fixture as committed"
                 ));
@@ -12279,6 +12330,44 @@ fn a_job_on_a_deferred_queue_is_not_translated() {
         opts.app_dir = app;
         cognate_gen::generate(&opts).unwrap()
     });
+}
+
+/// The app's `database` queue has tables of its own, beside PHP's, and a handler that may send a
+/// job asks for them before its first statement.
+#[test]
+fn a_database_queue_has_its_own_tables() {
+    let got = cognate_gen::generate(&options("tx-app")).unwrap();
+    let file = |path: &str| {
+        let file = got.files.iter().find(|f| f.path == path);
+        file.unwrap_or_else(|| panic!("no {path}")).contents.clone()
+    };
+    assert!(file("src/app.rs").contains(
+        "crate::queue_tables::configure(config, env.get::<String>(\"COGNATE_QUEUE_PREFIX\"));"
+    ));
+    assert!(
+        file("database/migrations/0001_01_01_000001_cognate_queue_tables.rs")
+            .contains("crate::queue_tables::create(tx).await")
+    );
+    let handlers = file("src/http/handlers/order_controller.rs");
+    let bill = &handlers[handlers.find("pub async fn bill(").unwrap()..];
+    let first = bill.lines().nth(1).unwrap();
+    assert!(
+        first.contains("crate::queueing::ready(&[")
+            && first.contains("OrderController.php:43")
+            && first.contains("inside: false"),
+        "{first}"
+    );
+    // Through a function, inside its transaction.
+    let store = &handlers[handlers.find("pub async fn store(").unwrap()..];
+    let first = store.lines().nth(1).unwrap();
+    assert!(
+        first.contains("Checkout.php:18\", connection: None, after_commit: None, inside: true"),
+        "{first}"
+    );
+
+    // An app that has no job has none of it.
+    let got = cognate_gen::generate(&options("routes-app")).unwrap();
+    assert!(!got.files.iter().any(|f| f.path.contains("queue")));
 }
 
 /// The environment chooses the connection when `config/queue.php` reads it from there: the

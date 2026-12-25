@@ -135,8 +135,7 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 	}
 	// No application middleware may write for a handler that cannot run.
 	switch own {
-	case "GET|HEAD api/plinths",
-		"POST api/accounts/{account}/payments":
+	case "GET|HEAD api/plinths":
 		return NotTranslated()
 	}
 	r, refused := parseCheck(r)

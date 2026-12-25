@@ -85,6 +85,7 @@ func TestTheModelsAreRead(t *testing.T) {
 	model.Query[models.Room]()
 	model.Query[models.Satchel]()
 	model.Query[models.Shelf]()
+	model.Query[models.Skein]()
 	model.Query[models.Skill]()
 	model.Query[models.Slip]()
 	model.Query[models.Twin]()

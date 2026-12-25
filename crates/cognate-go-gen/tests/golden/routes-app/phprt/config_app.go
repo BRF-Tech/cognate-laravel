@@ -11,6 +11,7 @@ func init() {
 // config/*.php sets it.
 func buildAppConfig() *Array {
 	c := NewArray()
+	c = c.Put("weaving", NewArray().Put("knots", NewArray().Put("book", "App\\Weaving\\PatternBook").Put("flat", "App\\Weaving\\Knots\\FlatKnot").Put("gone", "App\\Weaving\\Knots\\GoneKnot").Put("none", "").Put("reef", "\\App\\Weaving\\Knots\\ReefKnot")))
 
 	return c
 }

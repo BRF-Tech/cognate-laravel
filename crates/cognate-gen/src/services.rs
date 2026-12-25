@@ -4604,9 +4604,10 @@ impl<'w> Tr<'w> {
             .filter(|c| !world.implementors(&iface).iter().any(|k| &k.fqn == *c))
             .map(|c| c.to_ascii_lowercase())
             .collect();
+        // PHP names the class that declares the method, not one that inherits it.
+        let class = self.class_ref("self");
         let type_error = format!(
-            "{}::{}(): Return value must be of type {}, {{}} returned",
-            self.class.fqn, method, iface_shown
+            "{class}::{method}(): Return value must be of type {iface_shown}, {{}} returned"
         );
         Some(self.nd(
             K::ContainerBuild(Box::new(pi::ContainerBuild {

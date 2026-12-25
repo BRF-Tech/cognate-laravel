@@ -92,6 +92,10 @@ const PHPRT: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/phprt/helpers.go"),
     ),
     (
+        "phprt/sprintf.go",
+        include_str!("../../templates/laravel-go/phprt/sprintf.go"),
+    ),
+    (
         "phprt/random.go",
         include_str!("../../templates/laravel-go/phprt/random.go"),
     ),
@@ -305,6 +309,10 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/coll.go"),
     ),
     (
+        "php/loops.go",
+        include_str!("../../templates/laravel-go/php/loops.go"),
+    ),
+    (
         "php/lang.go",
         include_str!("../../templates/laravel-go/php/lang.go"),
     ),
@@ -476,7 +484,6 @@ impl Target for LaravelGo {
             add(&file, r.code);
         }
         for (kind, what) in [
-            (Kind::Job, "queued jobs"),
             (Kind::Command, "console commands"),
             (Kind::Policy, "policies"),
             (Kind::Config, "config sections"),
@@ -501,17 +508,13 @@ impl Target for LaravelGo {
             );
         }
 
-        // Models and the base migration.
+        // Models.
         add("models/models.go", models::package_doc(HEADER, app));
         for m in &app.models {
             let file = format!("models/{}.go", m.module);
             n.file(format!("model:{}", m.class), file.clone());
             add(&file, models::model(HEADER, app, m));
         }
-        add(
-            "database/migrations/migrations.go",
-            models::migration(HEADER, app),
-        );
 
         // Views.
         let (view_files, converted, unconverted) = views::convert_all(&app.views);
@@ -577,12 +580,20 @@ impl Target for LaravelGo {
         // Every function's signature, before any is dropped (`--all-gaps` renders a dropped one
         // again below).
         let all_sigs = sigs.clone();
+        // The queued jobs, with the functions: a job calls functions and sends jobs, and a function
+        // sends jobs. One nothing translated sends isn't rendered.
+        let mut jobs: BTreeSet<String> = match app.queue {
+            Some(_) => app.jobs.iter().map(|j| j.name.clone()).collect(),
+            None => BTreeSet::new(),
+        };
+        let mut job_failed: BTreeMap<String, handlers::Unsupported> = BTreeMap::new();
         loop {
             let cx = Ctx {
                 app,
                 views: &converted,
                 inputs: &rendered_inputs,
                 functions: &sigs,
+                jobs: &jobs,
                 all_gaps: self.all_gaps,
             };
             let mut dropped = Vec::new();
@@ -594,12 +605,24 @@ impl Target for LaravelGo {
                     dropped.push((f.rust.clone(), e));
                 }
             }
-            if dropped.is_empty() {
+            let mut dropped_jobs = Vec::new();
+            for j in app.jobs.iter().filter(|j| jobs.contains(&j.name)) {
+                if let Err(e) = handlers::job(&cx, j, &|body| {
+                    stub_gap(app, &stubbed, &BTreeMap::new(), body)
+                }) {
+                    dropped_jobs.push((j.name.clone(), e));
+                }
+            }
+            if dropped.is_empty() && dropped_jobs.is_empty() {
                 break;
             }
             for (name, e) in dropped {
                 sigs.remove(&name);
                 fn_failed.insert(name, e);
+            }
+            for (name, e) in dropped_jobs {
+                jobs.remove(&name);
+                job_failed.insert(name, e);
             }
         }
         // `--all-gaps`: a function's gaps were recorded in the round it was dropped, when the
@@ -619,6 +642,7 @@ impl Target for LaravelGo {
                     views: &converted,
                     inputs: &rendered_inputs,
                     functions: &with_self,
+                    jobs: &jobs,
                     all_gaps: true,
                 };
                 let Err(again) = handlers::app_function(&cx, f) else {
@@ -643,6 +667,7 @@ impl Target for LaravelGo {
             views: &converted,
             inputs: &rendered_inputs,
             functions: &sigs,
+            jobs: &jobs,
             all_gaps: self.all_gaps,
         };
         let mut tiny_functions = BTreeMap::new();
@@ -701,6 +726,101 @@ impl Target for LaravelGo {
             }
             add("handlers/app_code.go", s);
         }
+        // The base migration, and the queue's.
+        add(
+            "database/migrations/migrations.go",
+            models::migration(HEADER, app, !jobs.is_empty()),
+        );
+
+        // The queued jobs (handlers/jobs.go).
+        let mut tiny_jobs: BTreeMap<String, String> = BTreeMap::new();
+        let mut job_code = Vec::new();
+        for j in &app.jobs {
+            let unit = format!("job:{}", j.php_class);
+            if !jobs.contains(&j.name) {
+                match job_failed.get(&j.name) {
+                    Some(e) => {
+                        for g in e.all() {
+                            n.gap(&unit, handlers::gap_of(&g, Some(j.source.clone())));
+                        }
+                        if e.services {
+                            n.services(&unit, &e.construct, Some(j.source.clone()));
+                        }
+                    }
+                    None => n.gap(
+                        &unit,
+                        not_yet(
+                            "a queued job no translated code sends",
+                            "the Laravel Go target renders the jobs its own code sends",
+                        ),
+                    ),
+                }
+                n.whole(unit, None);
+                continue;
+            }
+            let Ok(r) = handlers::job(&cx, j, &|_| None) else {
+                n.whole(unit, None);
+                continue;
+            };
+            let bodies = [
+                j.body.as_deref(),
+                j.failed.as_ref().map(|(_, b)| b.as_slice()),
+            ];
+            let tiny = r.tiny.clone().or_else(|| {
+                let reached = bodies
+                    .into_iter()
+                    .flatten()
+                    .flat_map(|b| reached(app, b, &|_| false).functions);
+                reached
+                    .into_iter()
+                    .find_map(|f| tiny_functions.get(&f).cloned())
+            });
+            if let Some(column) = tiny {
+                n.gap(&unit, tiny_gap(&column));
+                tiny_jobs.insert(j.name.clone(), column);
+            }
+            n.file(unit, "handlers/jobs.go");
+            job_code.push(r);
+        }
+        let job_types: Vec<String> = app
+            .jobs
+            .iter()
+            .filter(|j| jobs.contains(&j.name))
+            .map(|j| handlers::job_type(&j.name))
+            .collect();
+        if let Some(q) = app.queue.as_ref().filter(|_| !job_code.is_empty()) {
+            let mut imports = BTreeSet::new();
+            for r in &job_code {
+                imports.extend(r.imports.iter().cloned());
+            }
+            let mut s = format!(
+                "{HEADER}\n// The app's queued jobs: what PHP keeps of one in its queue, `handle()` and `failed()`.\n\npackage handlers\n\n"
+            );
+            s.push_str(&golang::imports(&imports));
+            for r in &job_code {
+                s.push('\n');
+                s.push_str(&r.code);
+            }
+            add("handlers/jobs.go", s);
+            add(
+                "php/queueing.go",
+                include_str!("../../templates/laravel-go/php/queueing.go").to_owned(),
+            );
+            add("php/queues_app.go", queues_app(app, q));
+        }
+        // The column of a job a body may run in its request, that can stop it.
+        let tiny_job = |body: &[S]| {
+            if tiny_jobs.is_empty() {
+                return None;
+            }
+            handlers::jobs_of(app, body)
+                .iter()
+                .find_map(|j| tiny_jobs.get(j))
+                .map(|column| tiny_gap(column))
+        };
+        if let Some(code) = handlers::records_file(HEADER, app) {
+            add("handlers/records.go", code);
+        }
         // (module, function) -> the Go function, and whether it fails closed with gaps.
         let mut functions: BTreeMap<(String, String), (String, Vec<Gap>)> = BTreeMap::new();
         // Of a rendered handler that can reach one of the services' stubs: it runs up to there.
@@ -742,6 +862,7 @@ impl Target for LaravelGo {
                         .as_deref()
                         .map(tiny_gap)
                         .or_else(|| stub_gap(app, &stubbed, &tiny_functions, &t.stmts))
+                        .or_else(|| tiny_job(&t.stmts))
                 {
                     n.gap(&unit, g.clone());
                     reaching.insert((m.module.clone(), h.function.clone()), g);
@@ -1075,7 +1196,8 @@ impl Target for LaravelGo {
                         .tiny
                         .as_deref()
                         .map(tiny_gap)
-                        .or_else(|| stub_gap(app, &stubbed, &tiny_functions, body));
+                        .or_else(|| stub_gap(app, &stubbed, &tiny_functions, body))
+                        .or_else(|| tiny_job(body));
                     if let Some(g) = &gap {
                         n.gap(&unit, g.clone());
                     }
@@ -1230,6 +1352,7 @@ impl Target for LaravelGo {
                     .flat_map(|c| &c.members)
                     .any(|m| m.key.0 < 2),
                 &web_first,
+                &job_types,
             ),
         );
 
@@ -1242,6 +1365,52 @@ impl Target for LaravelGo {
             .map(|m| format!("middleware:{}", m.php_class))
             .collect();
         n.guards(app, &stubbed.keys().cloned().collect(), &closed);
+
+        if !job_types.is_empty() {
+            // php/queueing.go wraps it, for the jobs that wait for the commit.
+            for f in out.iter_mut().filter(|f| f.path == "php/transaction.go") {
+                f.contents = f
+                    .contents
+                    .replace(
+                        "\n// TransactionValue is DB::transaction()",
+                        "\n// transactionValue is DB::transaction()",
+                    )
+                    .replace(
+                        "func TransactionValue[T any](",
+                        "func transactionValue[T any](",
+                    );
+            }
+        }
+        // What only some apps' code calls.
+        let called = |names: &[&str]| {
+            out.iter()
+                .filter(|f| f.path.starts_with("handlers/"))
+                .any(|f| names.iter().any(|name| f.contents.contains(name)))
+        };
+        let worker = called(&[
+            "php.HashHmac(",
+            "php.ShiftTime(",
+            "php.IntListAt(",
+            "php.IntListOr(",
+        ]);
+        let http = called(&[
+            "php.NewHTTPRequest(",
+            "php.JSONHeader(",
+            "*php.HTTPResponse",
+        ]);
+        if worker {
+            out.push(OutFile {
+                path: "php/worker.go".to_owned(),
+                contents: include_str!("../../templates/laravel-go/php/worker.go").to_owned(),
+            });
+        }
+        if http {
+            out.push(OutFile {
+                path: "php/http_client.go".to_owned(),
+                contents: include_str!("../../templates/laravel-go/php/http_client.go")
+                    .replace("GUZZLE_MAJOR", &app.guzzle_major.to_string()),
+            });
+        }
 
         out.sort_by(|a, b| a.path.cmp(&b.path));
         out
@@ -1292,6 +1461,43 @@ impl LaravelGo {
         }
         s
     }
+}
+
+/// `php/queues_app.go`: the app's queue connections, as `config/queue.php` gives them to a
+/// dispatch.
+fn queues_app(app: &App, q: &cognate_gen::ir::QueueConfig) -> String {
+    use cognate_gen::ir::{ConfigBool, ConfigText};
+    let tenants = tenancy(app) || app.app_fns.iter().any(|f| f.tenant);
+    let default = match &q.default {
+        ConfigText::Literal(v) => quote(v),
+        ConfigText::Env(var, d) => format!(
+            "queueName({}, {})",
+            quote(var),
+            quote(d.as_deref().unwrap_or("null"))
+        ),
+    };
+    let mut s = format!(
+        "{HEADER}\npackage php\n\n// QueueTenants: the app has tenants, whose jobs a worker would have to run in their tenant.\nconst QueueTenants = {tenants}\n\n// queueTargetOf is the connection PHP sends a job to, as `{}` defines it: the one the job\n// names, else queue.default.\nfunc queueTargetOf(connection *string) (queueTarget, error) {{\n\tvar name string\n\tif connection != nil {{\n\t\tname = *connection\n\t}} else {{\n\t\tname = {default}\n\t}}\n\tswitch name {{\n\tcase \"null\":\n\t\treturn queueTarget{{name, \"null\", false}}, nil\n",
+        q.source
+    );
+    let mut seen: BTreeSet<&str> = ["null"].into();
+    for (name, driver, after) in &q.connections {
+        if !seen.insert(name) {
+            continue;
+        }
+        let after = match after {
+            ConfigBool::Literal(b) => b.to_string(),
+            ConfigBool::Env(var, d) => format!("queueFlag({}, {d})", quote(var)),
+        };
+        let _ = write!(
+            s,
+            "\tcase {}:\n\t\treturn queueTarget{{name, {}, {after}}}, nil\n",
+            quote(name),
+            quote(driver)
+        );
+    }
+    s.push_str("\t}\n\n\treturn queueTarget{}, queueNotConfigured(name)\n}\n");
+    s
 }
 
 /// Whether the app forwards prefixes to PHP (`http_forward`).
@@ -2682,6 +2888,7 @@ fn bootstrap(
     converted: &BTreeSet<String>,
     groups: bool,
     web_first: &[String],
+    jobs: &[String],
 ) -> String {
     let user = session_user(app).ok().flatten();
     let mut imports: BTreeSet<String> = [
@@ -2721,7 +2928,7 @@ fn bootstrap(
     if uses_bridge(app) {
         imports.insert("app/bridgeapp".to_owned());
     }
-    if web_first.iter().any(|m| m.starts_with("handlers.")) {
+    if !jobs.is_empty() || web_first.iter().any(|m| m.starts_with("handlers.")) {
         imports.insert("app/handlers".to_owned());
     }
     let mut s = format!(
@@ -2817,6 +3024,13 @@ fn bootstrap(
     ]);
     fields.push(vec!["Migrations:".to_owned(), "migrations.All,".to_owned()]);
     fields.push(vec!["Morphs:".to_owned(), "models.Morphs,".to_owned()]);
+    if !jobs.is_empty() {
+        let list: Vec<String> = jobs.iter().map(|j| format!("handlers.{j}{{}}")).collect();
+        fields.push(vec![
+            "Jobs:".to_owned(),
+            format!("[]any{{{}}},", list.join(", ")),
+        ]);
+    }
     fields.push(vec!["Configure:".to_owned(), "configure,".to_owned()]);
     fields.push(vec!["Middleware:".to_owned(), "stacks,".to_owned()]);
     fields.push(vec![
@@ -2868,6 +3082,11 @@ fn bootstrap(
     }
     if !app.services.is_empty() {
         s.push_str("\t// The services read env() as PHP does: the process environment, with .env's values.\n\t_ = env.Export()\n");
+    } else if !jobs.is_empty() {
+        s.push_str("\t// php/queueing.go reads env() as PHP does: the process environment, with .env's values.\n\t_ = env.Export()\n");
+    }
+    if !jobs.is_empty() {
+        s.push_str("\tphp.QueueConfigured(cfg)\n");
     }
     s.push_str("\tphp.AppDebug = env.Bool(\"APP_DEBUG\", false)\n");
     // PHP's isJson() by the app's Laravel major (php/input.go IsJSON); unknown without it.

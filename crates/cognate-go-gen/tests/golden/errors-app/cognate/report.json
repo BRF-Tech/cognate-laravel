@@ -14409,8 +14409,8 @@
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: queued jobs",
-          "evidence": "queued jobs aren't rendered by the Laravel Go target yet"
+          "construct": "laravel-go: a queued job no translated code sends",
+          "evidence": "the Laravel Go target renders the jobs its own code sends"
         }
       ],
       "source": "app/Jobs/RenameTrashlet.php:13",
@@ -15357,6 +15357,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "laravel-go: a queued job no translated code sends",
+      "count": 1,
+      "first": null
+    },
+    {
+      "class": "not_yet",
       "construct": "laravel-go: config sections",
       "count": 1,
       "first": null
@@ -15364,12 +15370,6 @@
     {
       "class": "not_yet",
       "construct": "laravel-go: console commands",
-      "count": 1,
-      "first": null
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: queued jobs",
       "count": 1,
       "first": null
     },

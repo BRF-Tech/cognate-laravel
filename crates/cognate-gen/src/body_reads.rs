@@ -274,6 +274,17 @@ pub(super) fn parts(
     out
 }
 
+/// [`parts`] of a queued job's method, which checks nothing before its first write.
+pub(super) fn job_parts(stmts: &[S], marks: &[Mark]) -> Vec<Part> {
+    let mut out = parts(stmts, marks, None, None, &[]);
+    for step in out.iter_mut().flat_map(|p| &mut p.steps) {
+        if let Step::Stop { early, .. } = step {
+            *early = false;
+        }
+    }
+    out
+}
+
 fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
     Some(match v {
         Visit::Call { function, .. } => Step::Call(function.to_owned()),
@@ -302,7 +313,11 @@ fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
             why: crate::late::why(op)?.to_owned(),
             early: conversion(op, args, early, &mut 0).is_some(),
         },
-        Visit::Read(_) | Visit::Login => return None,
+        Visit::Dispatch(AppS::Dispatch { path, .. }) => {
+            Step::Job(path.rsplit("::").next().unwrap_or(path).to_owned())
+        }
+        Visit::Http => Step::Http,
+        Visit::Read(_) | Visit::Login | Visit::Dispatch(_) => return None,
     })
 }
 

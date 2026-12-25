@@ -3231,6 +3231,9 @@ impl T<'_, '_> {
             return None;
         };
         let (v, ty) = self.expr(line, x)?;
+        if let Some(text) = self.sent_as_text(&v) {
+            return Some(Some((text, Ty::Str)));
+        }
         match ty {
             Ty::Json => Some(Some((
                 E::App(Box::new(AppE::Php {

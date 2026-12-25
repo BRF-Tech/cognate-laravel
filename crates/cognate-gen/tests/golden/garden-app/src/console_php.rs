@@ -120,7 +120,7 @@ impl Out<'_> {
                 if let Some(i) = index
                     && i < out.len()
                 {
-                    out[i] = crate::php::json_text(value.clone());
+                    out[i] = crate::php::plain_text(value.clone());
                 }
             }
             cells.push(out);

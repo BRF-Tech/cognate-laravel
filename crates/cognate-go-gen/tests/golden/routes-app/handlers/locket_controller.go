@@ -49,7 +49,7 @@ func LocketControllerAnswerColumn(r *web.Request, params []string) *web.Response
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LocketControllerAnswerFalse(r *web.Request, params []string) *web.Response {
-	return php.HTMLResponse(php.Str(false), 202)
+	return php.HTMLResponse(php.JSONText(false), 202)
 }
 
 // LocketControllerAnswerHeld is PHP's `App\Http\Controllers\LocketController@answerHeld` (app/Http/Controllers/LocketController.php:128).
@@ -140,7 +140,7 @@ func LocketControllerAnswerNumber(r *web.Request, params []string) *web.Response
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LocketControllerAnswerTrue(r *web.Request, params []string) *web.Response {
-	return php.HTMLResponse(php.Str(true), 200)
+	return php.HTMLResponse(php.JSONText(true), 200)
 }
 
 // LocketControllerBare is PHP's `App\Http\Controllers\LocketController@bare` (app/Http/Controllers/LocketController.php:18).

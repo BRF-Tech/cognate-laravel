@@ -82,7 +82,7 @@ pub async fn flash() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let target = crate::php::opt_text_or_empty(crate::http::middleware::input_text(&mut request, "target").await?);
+    let target = crate::php::json_text(crate::php::sent_value(crate::http::middleware::input_value(&mut request, "target").await?))?;
     if target.clone() == "".to_owned() {
         return Err(crate::errors::Exception::http(422, "A target is needed.".to_owned()));
     }

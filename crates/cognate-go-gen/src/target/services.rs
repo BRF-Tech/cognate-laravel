@@ -777,7 +777,24 @@ impl P {
                     Ok(out)
                 })?
             }
-            ExprKind::ContainerBuild(_) => return no("app($class) with a computed class name"),
+            ExprKind::ContainerBuild(c) => {
+                let go = self.t(&e.ty)?;
+                self.iife(&go, |p| {
+                    let name = p.expr(&c.name)?;
+                    let mut makes = Vec::new();
+                    for (_, class) in &c.arms {
+                        let new = p.q(&format!("New{}", class.name));
+                        makes.push(format!("return {new}({})", with_rt(&[])));
+                    }
+                    let classes: Vec<&str> =
+                        c.arms.iter().map(|(_, class)| class.fqn.as_str()).collect();
+                    let mut out = String::new();
+                    for line in container_switch(&name, &classes, &makes) {
+                        p.line(&mut out, &line);
+                    }
+                    Ok(out)
+                })?
+            }
             ExprKind::ArrExcept { array, keys } => {
                 let a = self.expr(array)?;
                 let keys: Vec<String> = keys.iter().map(|k| quote(k)).collect();
@@ -1056,6 +1073,7 @@ impl P {
             RtFn::RandomBytes => one("RandomBytes")?,
             RtFn::Time => "phprt.Time()".to_owned(),
             RtFn::NowTimestamp => "phprt.NowTimestamp(rt)".to_owned(),
+            RtFn::Sprintf => format!("phprt.Sprintf({})", all(0)),
             other => return no(format!("the runtime function `{}`", other.name())),
         })
     }
@@ -1357,6 +1375,24 @@ fn ret(sig: &Signature) -> R<String> {
 
 fn not_translated(what: &str) -> String {
     format!("\tpanic(phprt.Untranslated({}))\n", quote(what))
+}
+
+/// The lines that build the class the computed name `name` names (`phprt.ContainerClass`): `makes`
+/// has the statement of each class.
+pub(super) fn container_switch(name: &str, classes: &[&str], makes: &[String]) -> Vec<String> {
+    let mut args = vec![name.to_owned()];
+    args.extend(classes.iter().map(|c| quote(c)));
+    let mut out = vec![format!(
+        "switch phprt.ContainerClass({}) {{",
+        args.join(", ")
+    )];
+    for (i, make) in makes.iter().enumerate() {
+        out.push(format!("case {i}:"));
+        out.push(format!("\t{make}"));
+    }
+    out.push("}".to_owned());
+    out.push("panic(\"unreachable\")".to_owned());
+    out
 }
 
 /// A call's arguments: the request (`rt`) first, then PHP's.

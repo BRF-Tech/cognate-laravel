@@ -310,6 +310,36 @@ pub fn routes(route: &mut Router) {
     route.get("/shelves/{shelf}/loaded", handlers::shelf_controller::loaded);
     // GET|HEAD api/shelves/{shelf}/more
     route.get("/shelves/{shelf}/more", handlers::shelf_controller::more);
+    // POST api/skeins
+    route.post("/skeins", handlers::skein_controller::store);
+    // POST api/skeins/hush
+    route.post("/skeins/hush", handlers::skein_controller::hush);
+    // GET|HEAD api/skeins/knot/{zone}
+    route.get("/skeins/knot/{zone}", handlers::skein_controller::knot);
+    // POST api/skeins/load/{id}
+    route.post("/skeins/load/{id}", handlers::skein_controller::load);
+    // POST api/skeins/reach
+    route.post("/skeins/reach", handlers::skein_controller::reach);
+    // GET|HEAD api/skeins/sift
+    route.get("/skeins/sift", handlers::skein_controller::sift);
+    // POST api/skeins/sift
+    route.post("/skeins/sift", handlers::skein_controller::sift);
+    // POST api/skeins/sort
+    route.post("/skeins/sort", handlers::skein_controller::sort);
+    // GET|HEAD api/skeins/spell
+    route.get("/skeins/spell", handlers::skein_controller::spell);
+    // POST api/skeins/spell
+    route.post("/skeins/spell", handlers::skein_controller::spell);
+    // POST api/skeins/spread
+    route.post("/skeins/spread", handlers::skein_controller::spread);
+    // POST api/skeins/tally
+    route.post("/skeins/tally", handlers::skein_controller::tally);
+    // POST api/skeins/tie
+    route.post("/skeins/tie", handlers::skein_controller::tie);
+    // POST api/skeins/walk
+    route.post("/skeins/walk", handlers::skein_controller::walk);
+    // POST api/skeins/weave/{pattern}/{zone}
+    route.post("/skeins/weave/{pattern}/{zone}", handlers::skein_controller::weave);
     // POST api/slips
     route.post("/slips", handlers::buoy_controller::slip);
 }

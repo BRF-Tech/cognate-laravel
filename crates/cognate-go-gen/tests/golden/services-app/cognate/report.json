@@ -23,8 +23,8 @@
   "summary": {
     "units": 18,
     "by_status": {
-      "generated": 12,
-      "partial": 6
+      "generated": 14,
+      "partial": 4
     },
     "by_kind": {
       "error_pages": {
@@ -34,8 +34,8 @@
         "generated": 1
       },
       "service": {
-        "generated": 11,
-        "partial": 5
+        "generated": 13,
+        "partial": 3
       }
     }
   },
@@ -50,9 +50,9 @@
   },
   "coverage": {
     "methods_total": 69,
-    "methods_translated": 64,
+    "methods_translated": 66,
     "expressions_total": 858,
-    "expressions_translated": 741
+    "expressions_translated": 801
   },
   "units": [
     {
@@ -97,21 +97,14 @@
     {
       "kind": "service",
       "id": "service:App\\Services\\Mosaic\\Reading",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a services method (`headline`)",
-          "evidence": "the runtime function `sprintf`: the method fails closed (Cognate\\NotTranslated)"
-        }
-      ],
+      "status": "generated",
       "file": "services/services_mosaic.go",
       "source": "app/Services/Mosaic/Reading.php:10",
       "details": {
         "expressions": 16,
-        "expressions_translated": 4,
+        "expressions_translated": 16,
         "methods": 3,
-        "methods_translated": 2
+        "methods_translated": 3
       }
     },
     {
@@ -155,21 +148,14 @@
     {
       "kind": "service",
       "id": "service:App\\Services\\Random\\HmacStream",
-      "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a services method (`next`)",
-          "evidence": "the runtime function `sprintf`: the method fails closed (Cognate\\NotTranslated)"
-        }
-      ],
+      "status": "generated",
       "file": "services/services_random.go",
       "source": "app/Services/Random/HmacStream.php:11",
       "details": {
         "expressions": 55,
-        "expressions_translated": 7,
+        "expressions_translated": 55,
         "methods": 5,
-        "methods_translated": 4
+        "methods_translated": 5
       }
     },
     {
@@ -387,18 +373,6 @@
     {
       "class": "not_yet",
       "construct": "laravel-go: a services method (`amounts`)",
-      "count": 1,
-      "first": null
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: a services method (`headline`)",
-      "count": 1,
-      "first": null
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: a services method (`next`)",
       "count": 1,
       "first": null
     },

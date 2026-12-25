@@ -234,8 +234,9 @@ pub async fn made() -> laravel::Result<Response> {
     {
         let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = crate::php::to_i32(1_i64)?;
+        let cognate_n0 = crate::php::column_add(row.hits, cognate_a0)?;
         laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { updated_at: cognate_r0, hits += cognate_a0 }).await?;
-        row.hits += cognate_a0;
+        row.hits = cognate_n0;
     }
     Ok(Json(crate::php::json_finite(&(crate::php::json_held(&(row.clone()), &["hits", "updated_at", "created_at", "id"], &["tags", "freight"])?))?).checked()?.into_response())
 }
@@ -251,8 +252,9 @@ pub async fn again(Params(id_text): Params<String>) -> laravel::Result<Response>
     {
         let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = crate::php::to_i32(1_i64)?;
+        let cognate_n0 = crate::php::column_add(row.hits, cognate_a0)?;
         laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { updated_at: cognate_r0, hits += cognate_a0 }).await?;
-        row.hits += cognate_a0;
+        row.hits = cognate_n0;
     }
     crate::models::cognate_refresh_basin(&mut row).await?;
     Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
@@ -297,8 +299,9 @@ pub async fn down(Params(id_text): Params<String>) -> laravel::Result<Response> 
     {
         let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = crate::php::to_i32(2_i64)?;
+        let cognate_n0 = crate::php::column_sub(row.hits, cognate_a0)?;
         laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { updated_at: cognate_r0, hits -= cognate_a0 }).await?;
-        row.hits -= cognate_a0;
+        row.hits = cognate_n0;
     }
     Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
 }
@@ -328,9 +331,10 @@ pub async fn empty(Params(id_text): Params<String>) -> laravel::Result<Response>
     {
         let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = crate::php::to_i32(3_i64)?;
+        let cognate_n0 = crate::php::column_add(row.freight.unwrap_or(0), cognate_a0)?;
         laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { updated_at: cognate_r0 }).await?;
         Basin::query().filter(Basin::id.eq(row.id)).update_values(laravel::db::Values::new().set(Basin::freight.name(), laravel::db::col(Basin::freight.name()) + cognate_a0)).await?;
-        row.freight = Some(row.freight.unwrap_or(0) + cognate_a0);
+        row.freight = Some(cognate_n0);
     }
     Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
 }
@@ -388,8 +392,9 @@ pub async fn stamp(Params(id_text): Params<String>) -> laravel::Result<Response>
     {
         let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = crate::php::to_i32(1_i64)?;
+        let cognate_n0 = crate::php::column_add(row.hits, cognate_a0)?;
         laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { updated_at: cognate_r0, hits += cognate_a0 }).await?;
-        row.hits += cognate_a0;
+        row.hits = cognate_n0;
     }
     Ok(Json(serde_json::json!({ "at": (crate::php::json_finite(&(crate::php::opt_time_json(crate::clock::at(row.updated_at))))?), "hits": (crate::php::json_finite(&(i64::from(row.hits)))?) })).checked()?.into_response())
 }
@@ -405,14 +410,16 @@ pub async fn twice(Params(id_text): Params<String>) -> laravel::Result<Response>
     {
         let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = crate::php::to_i32(1_i64)?;
+        let cognate_n0 = crate::php::column_add(row.hits, cognate_a0)?;
         laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { updated_at: cognate_r0, hits += cognate_a0 }).await?;
-        row.hits += cognate_a0;
+        row.hits = cognate_n0;
     }
     {
         let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = crate::php::to_i32(1_i64)?;
+        let cognate_n0 = crate::php::column_add(row.hits, cognate_a0)?;
         laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { updated_at: cognate_r0, hits += cognate_a0 }).await?;
-        row.hits += cognate_a0;
+        row.hits = cognate_n0;
     }
     Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
 }
@@ -428,8 +435,9 @@ pub async fn up(Params(id_text): Params<String>) -> laravel::Result<Response> {
     {
         let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = crate::php::to_i32(1_i64)?;
+        let cognate_n0 = crate::php::column_add(row.hits, cognate_a0)?;
         laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { updated_at: cognate_r0, hits += cognate_a0 }).await?;
-        row.hits += cognate_a0;
+        row.hits = cognate_n0;
     }
     Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
 }
@@ -1068,9 +1076,10 @@ pub async fn k_tx_made() -> laravel::Result<Response> {
         {
             let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
             let cognate_a0 = crate::php::to_i32(1_i64)?;
+            let cognate_n0 = crate::php::column_add(made.qty.unwrap_or(0), cognate_a0)?;
             laravel::model::update!(Keg::query().filter(Keg::id.eq(made.id)) { updated_at: cognate_r0 }).await?;
             Keg::query().filter(Keg::id.eq(made.id)).update_values(laravel::db::Values::new().set(Keg::qty.name(), laravel::db::col(Keg::qty.name()) + cognate_a0)).await?;
-            made.qty = Some(made.qty.unwrap_or(0) + cognate_a0);
+            made.qty = Some(cognate_n0);
         }
         return Ok(made.clone());
     })
@@ -1794,8 +1803,9 @@ pub async fn tile_up(Params(id_text): Params<String>) -> laravel::Result<Respons
     {
         let cognate_r0 = Some(crate::clock::db_time(crate::clock::now()));
         let cognate_a0 = crate::php::to_i32(1_i64)?;
+        let cognate_n0 = crate::php::column_add(row.load_column, cognate_a0)?;
         laravel::model::update!(Tile::query().filter(Tile::id.eq(row.id)) { updated_at: cognate_r0, load_column += cognate_a0 }).await?;
-        row.load_column += cognate_a0;
+        row.load_column = cognate_n0;
     }
     Ok(Json(serde_json::json!({ "load": (crate::php::json_finite(&(i64::from(row.load_column)))?) })).checked()?.into_response())
 }

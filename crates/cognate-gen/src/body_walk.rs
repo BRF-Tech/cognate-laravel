@@ -22,6 +22,7 @@ use super::upsert::{DraftNew, DraftSave, Upsert};
 use super::views::ViewCallE;
 use super::worker::{WorkerE, WorkerS};
 use super::{E, IslandBind, QueryEnd, S, ServiceArg, Ty};
+use crate::php::BinOp;
 use crate::php_ir::{BOOTED, CONSTRUCTOR, ClassRef, member_key};
 
 /// What the walk meets.
@@ -57,7 +58,17 @@ pub enum Visit<'a> {
     Read(&'a E),
     /// A runtime operation (`AppE::Php`), and text hashed for a column (`hashed_fits`).
     Op { op: &'a str, args: &'a [E] },
+    /// A queued job sent (`AppS::Dispatch`), after what its arguments read.
+    Dispatch(&'a AppS),
+    /// A request sent with Laravel's HTTP client, after what its URL, options and data read.
+    Http,
 }
+
+/// `+`, `-` or `*` of integers.
+const INT_ARITHMETIC: Visit<'static> = Visit::Op {
+    op: "int_arithmetic",
+    args: &[],
+};
 
 /// A visitor of what the walk meets.
 pub type OnCall<'f> = dyn FnMut(Visit<'_>) + 'f;
@@ -106,7 +117,9 @@ pub fn renders(stmts: &[S]) -> Renders {
         | Visit::RowsOf { .. }
         | Visit::Var(_)
         | Visit::Read(_)
-        | Visit::Op { .. } => {}
+        | Visit::Op { .. }
+        | Visit::Dispatch(_)
+        | Visit::Http => {}
     });
     r
 }
@@ -145,7 +158,9 @@ pub fn reached(app: &crate::ir::App, body: &[S], stops: &dyn Fn(&str) -> bool) -
             | Visit::RowsOf { .. }
             | Visit::Var(_)
             | Visit::Read(_)
-            | Visit::Op { .. } => {}
+            | Visit::Op { .. }
+            | Visit::Dispatch(_)
+            | Visit::Http => {}
         });
     }
     let mut next: Vec<String> = out.members.iter().cloned().collect();
@@ -177,6 +192,12 @@ pub fn each_call_in_stmt(s: &S, f: &mut OnCall<'_>) {
             value,
             mutable: _,
         } => each_call(value, f),
+        // `$n++`: a counter doesn't come to the end of the integers.
+        S::Assign {
+            name,
+            value: E::Binary(BinOp::Add | BinOp::Sub, l, r, Ty::Int),
+        } if matches!((&**l, &**r), (E::Var(v, _), E::Int(1)) if v.trim_start_matches("r#") == name.trim_start_matches("r#")) =>
+            {}
         S::Assign { name: _, value } => each_call(value, f),
         S::If {
             branches,
@@ -314,9 +335,12 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         E::JsonArray(items) => each_call_in_list(items, f),
         E::ToJson(x) => each_call(x, f),
         E::Format(parts) => each_call_in_list(parts, f),
-        E::Binary(_, l, r, _) => {
+        E::Binary(op, l, r, ty) => {
             each_call(l, f);
             each_call(r, f);
+            if matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul) && *ty == Ty::Int {
+                f(INT_ARITHMETIC);
+            }
         }
         E::Not(x) => each_call(x, f),
         E::Field(of, _, _) => each_call_in_held(of, f),
@@ -1081,6 +1105,7 @@ fn each_call_in_http(h: &HttpE, f: &mut OnCall<'_>) {
                 let (x, _) = &**q;
                 each_call(x, f);
             }
+            f(Visit::Http);
         }
         HttpE::JsonHeader(x) => each_call(x, f),
         HttpE::Response {
@@ -1270,7 +1295,12 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             var: _,
             model: _,
             sets,
-        } => each_call_in_filters(sets, f),
+        } => {
+            each_call_in_filters(sets, f);
+            if sets.iter().any(|(_, op, _)| op.starts_with(['+', '-'])) {
+                f(INT_ARITHMETIC);
+            }
+        }
         AppS::InTenant { tenant, body } => {
             each_call(tenant, f);
             each_call_in_stmts(body, f);
@@ -1290,9 +1320,14 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         AppS::SetField {
             var: _,
             field: _,
-            op: _,
+            op,
             value,
-        } => each_call(value, f),
+        } => {
+            each_call(value, f);
+            if op.starts_with(['+', '-']) {
+                f(INT_ARITHMETIC);
+            }
+        }
         AppS::Snapshot { var: _, field: _ } => {}
         AppS::Save {
             var: _,
@@ -1324,7 +1359,10 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             queue: _,
             site: _,
             tenant: _,
-        } => each_call_in_pairs(fields, f),
+        } => {
+            each_call_in_pairs(fields, f);
+            f(Visit::Dispatch(a));
+        }
         AppS::Try(t) => each_call_in_try(t, f),
         AppS::ForEachJson(l) => {
             let ForEachJson {

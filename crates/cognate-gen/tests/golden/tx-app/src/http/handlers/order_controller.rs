@@ -58,6 +58,7 @@ pub async fn reopen(Params(number): Params<String>) -> laravel::Result<Response>
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn store(Params((number, total_text)): Params<(String, String)>) -> laravel::Result<Response> {
+    crate::queueing::ready(&[crate::queueing::Site { at: "app/Services/Checkout.php:18", connection: None, after_commit: None, inside: true, then: &[] }, crate::queueing::Site { at: "app/Services/Checkout.php:19", connection: None, after_commit: Some(true), inside: false, then: &[] }]).await?;
     let total = crate::php::route_int(total_text.clone(), "App\\Http\\Controllers\\OrderController::store(): Argument #2 ($total) must be of type int, string given".to_owned())?;
     let order = crate::app_code::checkout_place(number.clone(), total).await?;
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(order.id))?), "status": (crate::php::json_finite(&(order.status.clone()))?) })).checked()?.with_status(201))
@@ -69,6 +70,7 @@ pub async fn store(Params((number, total_text)): Params<(String, String)>) -> la
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn bill(Params(order_key): Params<String>) -> laravel::Result<Response> {
+    crate::queueing::ready(&[crate::queueing::Site { at: "app/Http/Controllers/OrderController.php:43", connection: None, after_commit: None, inside: false, then: &[] }]).await?;
     let order = match Order::query().filter(Order::id.eq(crate::php::int_key(order_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key.clone()))),
@@ -93,6 +95,7 @@ pub async fn bill(Params(order_key): Params<String>) -> laravel::Result<Response
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn confirm(Params(order_key): Params<String>) -> laravel::Result<Response> {
+    crate::queueing::ready(&[crate::queueing::Site { at: "app/Http/Controllers/OrderController.php:28", connection: None, after_commit: Some(true), inside: false, then: &[] }]).await?;
     let mut order = match Order::query().filter(Order::id.eq(crate::php::int_key(order_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Order", crate::php::model_ids(&order_key.clone()))),
@@ -160,7 +163,7 @@ pub async fn revise(Params(order_key): Params<String>) -> laravel::Result<Respon
     let cognate_was_order_status = order.status.clone();
     order.status = "revised".to_owned();
     let cognate_was_order_revision = order.revision.clone();
-    order.revision += 1_i64;
+    order.revision = crate::php::column_add(order.revision, 1_i64)?;
     if order.status != cognate_was_order_status || order.revision != cognate_was_order_revision {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
         laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { status: order.status.clone(), revision: order.revision.clone(), updated_at: cognate_now.clone() }).await?;

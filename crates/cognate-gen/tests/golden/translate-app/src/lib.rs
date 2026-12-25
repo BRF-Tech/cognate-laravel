@@ -16,6 +16,7 @@ pub mod models;
 pub mod php_round;
 pub mod php_rt;
 pub mod policies;
+pub mod queue_tables;
 pub mod clock;
 pub mod route_check;
 pub mod errors;

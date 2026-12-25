@@ -11,13 +11,15 @@ use std::fmt::Write as _;
 use cognate_gen::body::app::{
     self, AppE, AppQuery, AppS, ColTy, FIND_KEY, LoadPath, QEnd, ROW_ONLY, When,
 };
+use cognate_gen::body::http::{HttpE, HttpOpt};
 use cognate_gen::body::login::{LoginE, Via};
 use cognate_gen::body::redirect::Flash;
 use cognate_gen::body::upsert::{Cmp, UPSERTED, Upsert};
 use cognate_gen::body::walk;
-use cognate_gen::body::{Absent, Body, E, HParam, InputRead, QueryEnd, S, Ty};
+use cognate_gen::body::worker::{WorkerE, WorkerS};
+use cognate_gen::body::{Absent, Body, E, HParam, InputRead, ObjTy, QueryEnd, S, ThisProp, Ty};
 use cognate_gen::ir::{
-    App, FieldType, Handler, HandlerModule, MiddlewareStub, Model, RelationKind,
+    App, FieldType, Handler, HandlerModule, Job, MiddlewareStub, Model, RelationKind,
 };
 use cognate_gen::php::BinOp;
 use cognate_gen::report::{Gap, GapClass};
@@ -71,6 +73,8 @@ pub(super) struct Ctx<'a> {
     pub inputs: &'a BTreeSet<String>,
     /// The app's own functions the target renders (`app_fns`), by their Rust name.
     pub functions: &'a BTreeMap<String, FnSig>,
+    /// The queued jobs the target renders (`ir::Job::name`).
+    pub jobs: &'a BTreeSet<String>,
     /// `--all-gaps`: a body goes on past a statement it can't render, so the report lists every
     /// statement's gap, not only the first (the code still fails closed at the first).
     pub all_gaps: bool,
@@ -197,7 +201,11 @@ pub(super) fn handler(cx: &Ctx, m: &HandlerModule, h: &Handler) -> Rendered {
                     } else {
                         body
                     };
-                    let body = format!("{guard}{body}");
+                    let ready = queue_ready(cx, &t.stmts, Some(&t.runtime_gaps));
+                    if !ready.is_empty() {
+                        imports.insert("app/php".to_owned());
+                    }
+                    let body = format!("{guard}{ready}{body}");
                     Rendered {
                         code: format!("{}{sig}{body}}}\n", golang::comment(&doc, "")),
                         tiny: b.tiny,
@@ -421,6 +429,7 @@ pub(super) fn middleware(
             m.php_class.clone(),
         );
     }
+    let guard = format!("{}{}", g.input_guard(), queue_ready(cx, stmts, None));
     let mut doc = format!(
         "{name} is the PHP middleware `{}`{}, translated.\n",
         m.php_class,
@@ -431,9 +440,8 @@ pub(super) fn middleware(
     );
     let code = if m.params.is_empty() {
         format!(
-            "{}var {name} web.Middleware = web.MiddlewareFunc({inner})\n\nfunc {inner}(r *web.Request, next web.Next) *web.Response {{\n{}{}}}\n",
+            "{}var {name} web.Middleware = web.MiddlewareFunc({inner})\n\nfunc {inner}(r *web.Request, next web.Next) *web.Response {{\n{guard}{}}}\n",
             golang::comment(&doc, ""),
-            g.input_guard(),
             g.out
         )
     } else {
@@ -452,9 +460,8 @@ pub(super) fn middleware(
             list.join(", ")
         );
         format!(
-            "{}func {name}(params ...string) web.Middleware {{\n\treturn web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {{\n\t\treturn {inner}(r, next, params)\n\t}})\n}}\n\nfunc {inner}(r *web.Request, next web.Next, params []string) *web.Response {{\n{}{}}}\n",
+            "{}func {name}(params ...string) web.Middleware {{\n\treturn web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {{\n\t\treturn {inner}(r, next, params)\n\t}})\n}}\n\nfunc {inner}(r *web.Request, next web.Next, params []string) *web.Response {{\n{guard}{}}}\n",
             golang::comment(&doc, ""),
-            g.input_guard(),
             g.out
         )
     };
@@ -532,6 +539,8 @@ pub(super) fn go_type(t: &Ty) -> R<String> {
         Ty::Model(m) => format!("models.{m}"),
         Ty::OptModel(m) => format!("*models.{m}"),
         Ty::Models(m) => format!("[]models.{m}"),
+        Ty::KeyedModels(m) => format!("[]php.Keyed[models.{m}]"),
+        Ty::Record(fqn) => record_name(fqn),
         // A nullable object of the services is the object's own pointer or interface, nil for
         // null, as the services hold it (`services::go_ty_in`).
         Ty::Opt(inner) if is_handle(inner) => go_type(inner)?,
@@ -541,6 +550,7 @@ pub(super) fn go_type(t: &Ty) -> R<String> {
         Ty::Response => "*web.Response".to_owned(),
         Ty::PhpUser => "bridgeapp.GuardUser".to_owned(),
         Ty::Exc(_) => "*php.Exception".to_owned(),
+        Ty::Obj(_, ObjTy::HttpResponse) => "*php.HTTPResponse".to_owned(),
         Ty::Obj(_, cognate_gen::body::ObjTy::Service(c)) => {
             super::services::go_ty_in(&cognate_gen::php_ir::Ty::Obj(c.clone()), "services.")
                 .map_err(|why| Unsupported {
@@ -551,6 +561,83 @@ pub(super) fn go_type(t: &Ty) -> R<String> {
                 })?
         }
         other => return unsupported("a value of this type", format!("{other:?}")),
+    })
+}
+
+/// The Go struct of a record (Cognate's `RecordDef`: a value class of the app that holds models).
+fn record_name(fqn: &str) -> String {
+    use cognate_gen::names;
+    format!("{}_CognateRecord", names::type_name(names::basename(fqn)))
+}
+
+/// The record of PHP class `fqn`, when `handlers/records.go` has its struct.
+fn record<'a>(app: &'a App, fqn: &str) -> R<&'a cognate_gen::body::app::RecordDef> {
+    let name = record_name(fqn);
+    let mut named = app.records.iter().filter(|d| record_name(&d.fqn) == name);
+    let (Some(def), None) = (named.next(), named.next()) else {
+        return unsupported("a value class whose name another one has", fqn.to_owned());
+    };
+    for f in &def.fields {
+        // A record in a record would need its own check, a struct holding itself a pointer.
+        if holds_record(&f.ty) {
+            return unsupported(
+                "a value class that holds another one",
+                format!("{fqn}::${}", f.php),
+            );
+        }
+        go_type(&f.ty)?;
+    }
+    Ok(def)
+}
+
+fn holds_record(t: &Ty) -> bool {
+    match t {
+        Ty::Record(_) => true,
+        Ty::Opt(inner) => holds_record(inner),
+        _ => false,
+    }
+}
+
+/// `handlers/records.go`: the structs of the records the target renders; none, no file.
+pub(super) fn records_file(header: &str, app: &App) -> Option<String> {
+    let cx = Ctx {
+        app,
+        views: &BTreeSet::new(),
+        inputs: &BTreeSet::new(),
+        functions: &BTreeMap::new(),
+        jobs: &BTreeSet::new(),
+        all_gaps: false,
+    };
+    let mut g = Gen::new(&cx);
+    let mut out = String::new();
+    for def in &app.records {
+        if record(app, &def.fqn).is_err() {
+            continue;
+        }
+        let mut fields = Vec::new();
+        for f in &def.fields {
+            fields.push((pascal(&f.rust), g.typ(&f.ty).ok()?));
+        }
+        let width = fields.iter().map(|(n, _)| n.len()).max().unwrap_or(0);
+        let name = record_name(&def.fqn);
+        let _ = write!(
+            out,
+            "\n{}type {name} struct {{\n",
+            golang::comment(
+                &format!("{name} is PHP's `{}`, a value object.", def.fqn),
+                ""
+            )
+        );
+        for (field, go) in fields {
+            let _ = writeln!(out, "\t{field:width$} {go}");
+        }
+        out.push_str("}\n");
+    }
+    (!out.is_empty()).then(|| {
+        format!(
+            "{header}\n// The app's value objects that hold models (Cognate's records).\n\npackage handlers\n\n{}{out}",
+            golang::imports(&g.imports)
+        )
     })
 }
 
@@ -576,7 +663,10 @@ fn is_handle(t: &Ty) -> bool {
 /// (PHP's objects are always true) held by a pointer or an interface, or a nullable object.
 fn truthy_is_not_nil(t: &Ty) -> bool {
     match t {
-        Ty::Opt(inner) => matches!(**inner, Ty::Obj(_, cognate_gen::body::ObjTy::Service(_))),
+        Ty::Opt(inner) => matches!(
+            **inner,
+            Ty::Record(_) | Ty::Obj(_, cognate_gen::body::ObjTy::Service(_))
+        ),
         other => is_handle(other),
     }
 }
@@ -682,6 +772,11 @@ struct Gen<'a, 'c> {
     /// A read that may encounter unsupported SQLite storage at runtime.
     tiny: Option<String>,
     adapters: Vec<(String, String)>,
+    /// The job whose `handle()` or `failed()` this is, for `$this->x`.
+    job: Option<&'a Job>,
+    /// The loops of the body's own statements around this one, innermost last: how many scopes
+    /// were open where each began. A closure's statements are in none (`sub`).
+    loops: Vec<usize>,
 }
 
 impl<'a, 'c> Gen<'a, 'c> {
@@ -709,6 +804,8 @@ impl<'a, 'c> Gen<'a, 'c> {
             uploads: false,
             tiny: None,
             adapters: Vec::new(),
+            job: None,
+            loops: Vec::new(),
         }
     }
 
@@ -825,6 +922,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         g.mode = mode;
         g.all_gaps = self.all_gaps;
         g.snapshots = self.snapshots.clone();
+        g.job = self.job;
         g
     }
 
@@ -1998,7 +2096,9 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             "=" => self.line(&format!("{target}.{go} = {code}")),
             "+=" | "-=" if !f.nullable && !time => {
-                self.line(&format!("{target}.{go} {op} {code}"));
+                self.uses("app/php");
+                let f = if op == "+=" { "ColumnAdd" } else { "ColumnSub" };
+                self.line(&format!("{target}.{go} = php.{f}({target}.{go}, {code})"));
             }
             other => {
                 return unsupported(
@@ -2182,8 +2282,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         let mut columns = Vec::new();
         // Keep the original model value for the assignment after the write.
         let mut values = Vec::new();
-        // (column, Go field, operator, the amount held)
-        let mut arith: Vec<(String, String, &'static str, String)> = Vec::new();
+        // (column, Go field, operator, the amount held, the model's new value)
+        let mut arith: Vec<(String, String, &'static str, String, String)> = Vec::new();
         for (f, op, v) in sets {
             let Some(field) = m.fields.iter().find(|x| &x.name == f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
@@ -2205,12 +2305,25 @@ impl<'a, 'c> Gen<'a, 'c> {
                 }
             } else {
                 self.check_tiny(m, f, &target);
-                arith.push((model_column(m, f), model_field(m, f), *op, held));
+                // PHP's model computes its value first, and stops being an integer before the row
+                // does; `null + n` is `n`.
+                self.uses("app/php");
+                let go = model_field(m, f);
+                let null = op.ends_with('?');
+                let was = if null {
+                    format!("php.Deref({target}.{go})")
+                } else {
+                    format!("{target}.{go}")
+                };
+                let sum = if op.starts_with('+') { "Add" } else { "Sub" };
+                let new = self.hold(format!("php.Column{sum}({was}, {held})"));
+                let new = if null { format!("php.Ptr({new})") } else { new };
+                arith.push((model_column(m, f), go, *op, held, new));
             }
         }
         self.uses("go.laravel.com/db");
         self.uses("app/php");
-        for (col, _, op, held) in &arith {
+        for (col, _, op, held, _) in &arith {
             let sign = if op.starts_with('-') { "-" } else { "" };
             columns.push(format!(
                 "{}: php.Adding({}, {sign}{held})",
@@ -2240,15 +2353,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.line(&format!("{target}.{field} = {held}"));
             }
         }
-        for (_, field, op, held) in &arith {
-            let sign = if op.starts_with('+') { "+" } else { "-" };
-            if op.ends_with('?') {
-                self.line(&format!(
-                    "{target}.{field} = php.Ptr(php.Deref({target}.{field}) {sign} {held})"
-                ));
-            } else {
-                self.line(&format!("{target}.{field} {sign}= {held}"));
-            }
+        for (_, field, _, _, new) in &arith {
+            self.line(&format!("{target}.{field} = {new}"));
         }
         Ok(())
     }
@@ -2292,6 +2398,17 @@ impl<'a, 'c> Gen<'a, 'c> {
 
     /// A Go type, with the import it needs.
     fn typ(&mut self, ty: &Ty) -> R<String> {
+        if let Ty::Record(fqn) = ty {
+            record(self.cx.app, fqn)?;
+        }
+        if let Ty::Opt(inner) = ty
+            && let Ty::Record(_) = **inner
+        {
+            self.typ(inner)?;
+        }
+        if let Ty::KeyedModels(_) = ty {
+            self.uses("app/models");
+        }
         let go = go_type(ty)?;
         for (prefix, path) in [
             ("models.", "app/models"),
@@ -2717,6 +2834,99 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok(())
     }
 
+    /// Whether the variable was declared before the innermost loop around this statement.
+    fn outside_loop(&self, name: &str) -> bool {
+        let key = golang::snake(name);
+        let from = self.scopes.iter().rposition(|s| s.contains_key(&key));
+        matches!((from, self.loops.last()), (Some(at), Some(start)) if at < *start)
+    }
+
+    /// A loop's body, in scopes of its own.
+    fn loop_body(&mut self, scope: BTreeMap<String, Ty>, body: &[S]) -> R<()> {
+        self.loops.push(self.scopes.len());
+        self.push_scope(scope);
+        let result = self.stmts(body);
+        self.pop_scope();
+        self.loops.pop();
+        result
+    }
+
+    /// `while (cond) { .. }`, which a `for` is too (its first part before it, its step at the end
+    /// of the body and before each `continue`). A condition with steps of its own (a sum, a
+    /// query) runs them at the head of every turn.
+    fn while_loop(&mut self, cond: &E, body: &[S]) -> R<()> {
+        let head = self.out.len();
+        self.depth += 1;
+        self.loops.push(self.scopes.len());
+        let (code, ty) = self.expr(cond)?;
+        self.loops.pop();
+        self.depth -= 1;
+        if ty != Ty::Bool {
+            return unsupported("a loop whose condition isn't a boolean", format!("{ty:?}"));
+        }
+        let code = bare(code);
+        if self.out.len() == head {
+            self.line(&format!("for {code} {{"));
+        } else {
+            let steps = self.out.split_off(head);
+            self.line("for {");
+            self.out.push_str(&steps);
+            self.depth += 1;
+            self.line(&format!("if !({code}) {{"));
+            self.line("\tbreak");
+            self.line("}");
+            self.depth -= 1;
+        }
+        self.depth += 1;
+        let result = self.loop_body(BTreeMap::new(), body);
+        self.depth -= 1;
+        result?;
+        self.line("}");
+        Ok(())
+    }
+
+    /// `foreach ($array as $key => $value)` over an array value: its entries as they are when the
+    /// loop starts, in order.
+    fn foreach_array(&mut self, key: Option<&str>, value: &str, iter: &E, body: &[S]) -> R<()> {
+        let (code, ty) = self.expr(iter)?;
+        if ty != Ty::Json {
+            return unsupported("a foreach over this kind of value", format!("{ty:?}"));
+        }
+        // PHP's variables are the function's: after the loop they hold its last entry.
+        for name in key.into_iter().chain([value]) {
+            if self.lookup(name).is_some() {
+                return unsupported(
+                    "a foreach whose variable the body has before it",
+                    name.to_owned(),
+                );
+            }
+        }
+        self.uses("app/php");
+        let entries = self.fallible(format!("php.ForeachEntries({})", bare(code)));
+        let entry = self.temp();
+        self.line(&format!("for _, {entry} := range {entries} {{"));
+        self.depth += 1;
+        self.loops.push(self.scopes.len());
+        self.push_scope(BTreeMap::new());
+        for (name, part) in key
+            .map(|k| (k, "Key"))
+            .into_iter()
+            .chain([(value, "Value")])
+        {
+            let v = local(name);
+            self.line(&format!("{v} := {entry}.{part}"));
+            self.line(&format!("_ = {v}"));
+            self.declare(name, Ty::Json);
+        }
+        let result = self.stmts(body);
+        self.pop_scope();
+        self.loops.pop();
+        self.depth -= 1;
+        result?;
+        self.line("}");
+        Ok(())
+    }
+
     fn block(&mut self, stmts: &[S]) -> R<()> {
         self.depth += 1;
         self.push_scope(BTreeMap::new());
@@ -2735,6 +2945,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let shadows = matches!(s, S::Let { .. })
                     && !matches!(ty, Ty::Null)
                     && self.lookup(name).is_some_and(|old| *old != ty);
+                if shadows && self.outside_loop(name) {
+                    // The next turn would read the variable from before the loop.
+                    return unsupported(
+                        "a loop that gives a variable from before it another type",
+                        name.clone(),
+                    );
+                }
                 if shadows {
                     // Cognate's `let` of a variable that holds a value of another type now
                     // (`$locale = $locale ?? app()->getLocale()`: ?string, then string) is a
@@ -2787,15 +3004,22 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.depth += 1;
                 self.line(&format!("_ = {v}"));
                 self.depth -= 1;
+                self.loops.push(self.scopes.len());
                 self.push_scope(BTreeMap::new());
                 self.declare(var, item);
                 self.depth += 1;
                 let result = self.stmts(body);
                 self.depth -= 1;
                 self.pop_scope();
+                self.loops.pop();
                 result?;
                 self.line("}");
             }
+            // `return;` of a job, and its end.
+            S::ReturnUnit if self.job.is_some() => match &self.mode {
+                Mode::Function { zero: None } => self.line("return nil"),
+                _ => return unsupported("a job's return inside a callback", ""),
+            },
             S::Return(e) => {
                 if self.responds() {
                     let code = self.response(e)?;
@@ -3223,6 +3447,28 @@ impl<'a, 'c> Gen<'a, 'c> {
                     self.line(&format!("_ = {v}"));
                     self.declare(name, ty.clone());
                 }
+                AppS::Dispatch {
+                    path,
+                    fields,
+                    after_commit,
+                    connection,
+                    queue,
+                    site,
+                    tenant: _,
+                } => self.dispatch(
+                    path,
+                    fields,
+                    &JobSend {
+                        after_commit: *after_commit,
+                        connection: connection.as_deref(),
+                        queue: queue.as_deref(),
+                        site,
+                    },
+                )?,
+                AppS::While { cond, body } => self.while_loop(cond, body)?,
+                AppS::ForEachJson(f) => {
+                    self.foreach_array(f.key.as_deref(), &f.value, &f.iter, &f.body)?
+                }
                 other => {
                     return unsupported(
                         "an app-level statement (body_app)",
@@ -3230,6 +3476,15 @@ impl<'a, 'c> Gen<'a, 'c> {
                     );
                 }
             },
+            // The IR's jumps are of the innermost loop, which is a Go `for` here.
+            S::Worker(w)
+                if !self.loops.is_empty() && matches!(**w, WorkerS::Break | WorkerS::Continue) =>
+            {
+                self.line(match **w {
+                    WorkerS::Break => "break",
+                    _ => "continue",
+                });
+            }
             S::Worker(_) => {
                 return unsupported("a console or File statement (body_worker)", describe_s(s));
             }
@@ -3978,8 +4233,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 // An exception as a value (Cognate's body_try.rs): `$e->getMessage()` of a caught
                 // one (php.ExceptionMessage: PHP's message, or fails closed for a Go error PHP
                 // would have raised with the driver's text) and `$e instanceof X` (its class
-                // chain). Building one (`new X(..)`), throwing one and an app class's getters
-                // stay gaps.
+                // chain); `new X(..)` with values of the request, thrown or passed on, and an app
+                // class's getters, which read the properties it was built with.
                 AppE::Exc(x) => {
                     use cognate_gen::body::try_::ExcE;
                     match &**x {
@@ -4008,11 +4263,37 @@ impl<'a, 'c> Gen<'a, 'c> {
                                 Ty::Bool,
                             )
                         }
-                        other => {
-                            return unsupported(
-                                "an exception value of this kind (AppE::Exc)",
-                                describe_dbg(other),
-                            );
+                        ExcE::New {
+                            classes,
+                            message,
+                            props,
+                            ..
+                        } => self.new_exception(classes, message, props)?,
+                        // The Go error is PHP's exception itself: `throw` returns it.
+                        ExcE::Raise(of) => {
+                            let (code, ty) = self.expr(of)?;
+                            if !matches!(ty, Ty::Exc(_)) {
+                                return unsupported(
+                                    "`throw` of a value that isn't an exception",
+                                    format!("{ty:?}"),
+                                );
+                            }
+                            (code, ty)
+                        }
+                        ExcE::Prop { of, name, int } => {
+                            let (code, ty) = self.expr(of)?;
+                            if !matches!(ty, Ty::Exc(_)) {
+                                return unsupported(
+                                    "a property of a value that isn't an exception",
+                                    format!("{ty:?}"),
+                                );
+                            }
+                            let (read, ty) = if *int {
+                                ("PropInt", Ty::Int)
+                            } else {
+                                ("PropStr", Ty::Str)
+                            };
+                            (format!("{}.{read}({})", bare(code), quote(name)), ty)
                         }
                     }
                 }
@@ -4159,6 +4440,24 @@ impl<'a, 'c> Gen<'a, 'c> {
                     (format!("{t}.{go_field}"), ty)
                 }
                 AppE::ModelColl(op) => self.coll(op)?,
+                AppE::RecordNew { ty, fields } => self.new_record(ty, fields)?,
+                AppE::RecordField { base, field } => {
+                    let (code, ty) = self.expr(base)?;
+                    let Ty::Record(fqn) = &ty else {
+                        return unsupported(
+                            "a property of a value that isn't a value object",
+                            format!("{ty:?}"),
+                        );
+                    };
+                    let def = record(self.cx.app, fqn)?;
+                    let Some(f) = def.fields.iter().find(|f| f.rust == *field) else {
+                        return unsupported("a property the IR doesn't list", field.clone());
+                    };
+                    (format!("{code}.{}", pascal(&f.rust)), f.ty.clone())
+                }
+                AppE::ClassDispatch { class, iface, arms } => {
+                    self.class_dispatch(class, iface, arms)?
+                }
                 AppE::Coll(c) => self.coll_size(c)?,
                 AppE::Related {
                     of,
@@ -4361,12 +4660,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                     );
                 }
             },
-            E::Worker(_) => {
-                return unsupported(
-                    "a paths, File or job expression (body_worker)",
-                    describe_e(e),
-                );
-            }
+            E::Worker(w) => self.worker(w)?,
+            E::SelfField(ThisProp::Field(f), ty) => self.job_property(f, ty)?,
             E::Console(c) => {
                 let cognate_gen::body::console::ConsoleE::EnumValue {
                     model,
@@ -4409,7 +4704,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     (format!("php.CaseValue({args})"), Ty::Str)
                 }
             }
-            E::Http(_) => return unsupported("Laravel's HTTP client", describe_e(e)),
+            E::Http(h) => self.http(h)?,
             E::Trans {
                 key,
                 replace,
@@ -4521,6 +4816,17 @@ impl<'a, 'c> Gen<'a, 'c> {
         if op == "with_pivots" {
             return self.expr(&args[0]);
         }
+        // A model field the enclosing `if` checked against null: its value.
+        if op == "checked" {
+            return match self.expr(&args[0])? {
+                (code, Ty::Opt(t))
+                    if matches!(*t, Ty::Int | Ty::Str | Ty::Bool | Ty::Float | Ty::Time) =>
+                {
+                    Ok((format!("(*{code})"), *t))
+                }
+                (_, ty) => unsupported("a checked field of this type", format!("{ty:?}")),
+            };
+        }
         // A conversion before the first write, for its 501 alone.
         if op == "only_stops" {
             self.uses("app/php");
@@ -4546,6 +4852,16 @@ impl<'a, 'c> Gen<'a, 'c> {
             };
             let t = self.fallible(format!("php.{call}({value})"));
             return Ok((t, Ty::Bool));
+        }
+        // `(string) $request->query('key', 'default')`.
+        if let ("query_cast", [E::App(read), E::Str(default)]) = (op, args)
+            && let AppE::QueryParam(key) = &**read
+        {
+            self.uses("app/php");
+            return Ok((
+                format!("php.QueryCast(r, {}, {})", quote(key), quote(default)),
+                Ty::Str,
+            ));
         }
         if let ("enum_from_text" | "opt_enum_from_text", [text, E::Str(name)]) = (op, args) {
             let Some(listed) = self.cx.app.enums.iter().find(|e| &e.name == name) else {
@@ -4708,9 +5024,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 (format!("php.Str(php.OptJSON({}))", code(0)), Ty::Str)
             }
-            ("float_text", [Ty::Float]) | ("json_text", [Ty::Json]) => {
+            ("float_text", [Ty::Float]) => {
                 self.uses("app/php");
                 (format!("php.Str({})", code(0)), Ty::Str)
+            }
+            ("json_text", [Ty::Json]) => {
+                self.uses("app/php");
+                (format!("php.JSONText({})", code(0)), Ty::Str)
             }
             ("json_is_null", [Ty::Json]) => (format!("({} == nil)", code(0)), Ty::Bool),
             ("identical_json", [Ty::Json, Ty::Json]) => {
@@ -5646,6 +5966,67 @@ impl<'a, 'c> Gen<'a, 'c> {
                 )?;
                 (self.fallible(format!("php.CollCollapse({out})")), Ty::Json)
             }
+            CollOp::Filter {
+                list,
+                keyed,
+                var,
+                key_var,
+                cond,
+            } => {
+                let m = self.models_of(list, *keyed)?;
+                let out = self.temp();
+                let item = Self::keyed_item(&m.1);
+                self.line(&format!("var {out} []{item}"));
+                self.each_model(&m, var, key_var.as_deref(), |g, key, model| {
+                    let keep =
+                        format!("{out} = append({out}, {item}{{Key: {key}, Item: {model}}})");
+                    let Some(cond) = cond else {
+                        g.line(&keep);
+                        return Ok(());
+                    };
+                    let (code, ty) = g.expr(cond)?;
+                    let code = bare(g.as_bool(code, &ty));
+                    g.line(&format!("if {code} {{"));
+                    g.line(&format!("\t{keep}"));
+                    g.line("}");
+                    Ok(())
+                })?;
+                (out, Ty::KeyedModels(m.1))
+            }
+            CollOp::KeyBy {
+                list,
+                keyed,
+                var,
+                key,
+            } => {
+                let m = self.models_of(list, *keyed)?;
+                let out = self.temp();
+                let item = Self::keyed_item(&m.1);
+                self.line(&format!("var {out} []{item}"));
+                self.each_model(&m, var, None, |g, _, model| {
+                    let key = g.json_value(key)?;
+                    g.line(&format!(
+                        "{out} = append({out}, {item}{{Key: {key}, Item: {model}}})"
+                    ));
+                    Ok(())
+                })?;
+                (
+                    self.fallible(format!("php.KeyBy({out})")),
+                    Ty::KeyedModels(m.1),
+                )
+            }
+            CollOp::Values { list } => {
+                let (code, m, _) = self.models_of(list, true)?;
+                (format!("php.KeyedValues({code})"), Ty::Models(m))
+            }
+            CollOp::Get { list, key } => {
+                let (code, m, _) = self.models_of(list, true)?;
+                let key = self.json_value(key)?;
+                (
+                    self.fallible(format!("php.KeyedGet({code}, {key})")),
+                    Ty::OptModel(m),
+                )
+            }
             CollOp::First { list, keyed: false } => {
                 let (code, ty) = self.expr(list)?;
                 let Ty::Models(m) = ty else {
@@ -5659,11 +6040,216 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             other => {
                 return unsupported(
-                    "a collection method of this kind (keyed models, keyBy)",
+                    "a collection method of this kind (map(), first() or take() of keyed models)",
                     describe_dbg(other),
                 );
             }
         })
+    }
+
+    /// `new X(..)` of one of the app's exceptions. A property that keeps the message's own value
+    /// (`parent::__construct($message)`) takes it as it was evaluated, once.
+    fn new_exception(
+        &mut self,
+        classes: &[String],
+        message: &E,
+        props: &[(String, E)],
+    ) -> R<(String, Ty)> {
+        let (code, ty) = self.expr(message)?;
+        if ty != Ty::Str {
+            return unsupported("an exception whose message isn't a text", format!("{ty:?}"));
+        }
+        let text = self.hold(bare(code));
+        let mut held = Vec::new();
+        for (name, v) in props {
+            let value = if v == message {
+                text.clone()
+            } else {
+                let (code, ty) = self.expr(v)?;
+                self.json_of(code, &ty)?
+            };
+            held.push(format!("{{Key: {}, Value: {value}}}", quote(name)));
+        }
+        let props = if held.is_empty() {
+            String::new()
+        } else {
+            format!(", Props: php.Object{{{}}}", held.join(", "))
+        };
+        let names: Vec<String> = classes.iter().map(|c| quote(c)).collect();
+        self.uses("app/php");
+        let e = self.hold(format!(
+            "&php.Exception{{Classes: []string{{{}}}, Message: {text}{props}}}",
+            names.join(", ")
+        ));
+        Ok((e, Ty::Exc(classes.first().cloned().unwrap_or_default())))
+    }
+
+    /// `new X(..)` of a record: its properties in the constructor's order.
+    fn new_record(&mut self, ty: &str, fields: &[(String, E)]) -> R<(String, Ty)> {
+        let app = self.cx.app;
+        let mut found = app
+            .records
+            .iter()
+            .filter(|d| cognate_gen::body::app::record_type(&d.fqn) == ty);
+        let Some(def) = found.next() else {
+            return unsupported("a value class the IR doesn't list", ty.to_owned());
+        };
+        let def = record(app, &def.fqn)?;
+        let mut values = Vec::new();
+        for f in &def.fields {
+            if fields.iter().filter(|(name, _)| *name == f.rust).count() != 1 {
+                return unsupported("a value object without a property", f.php.clone());
+            }
+        }
+        for (name, v) in fields {
+            let Some(f) = def.fields.iter().find(|f| f.rust == *name) else {
+                return unsupported("a property the IR doesn't list", name.clone());
+            };
+            let (code, from) = self.expr(v)?;
+            let fits = from == f.ty
+                || match &f.ty {
+                    Ty::OptModel(m) => from == Ty::Null || from == Ty::Model(m.clone()),
+                    Ty::Opt(inner) => from == Ty::Null || from == **inner,
+                    _ => false,
+                };
+            if !fits {
+                return unsupported(
+                    "a value object's property of another type",
+                    format!("${}: {from:?} for {:?}", f.php, f.ty),
+                );
+            }
+            let code = if from == f.ty {
+                bare(code)
+            } else {
+                self.converted(code, &from, &f.ty)
+            };
+            // Held where PHP evaluates the argument: a later one may run a query.
+            let held = if code == "nil" { code } else { self.hold(code) };
+            values.push(format!("{}: {held}", pascal(&f.rust)));
+        }
+        let ty = Ty::Record(def.fqn.clone());
+        let go = self.typ(&ty)?;
+        Ok((self.hold(format!("{go}{{{}}}", values.join(", "))), ty))
+    }
+
+    /// `app($class)` into an interface: the container builds the class the text names.
+    fn class_dispatch(
+        &mut self,
+        class: &E,
+        iface: &cognate_gen::php_ir::ClassRef,
+        arms: &[(String, cognate_gen::body::app::DispatchArm)],
+    ) -> R<(String, Ty)> {
+        use cognate_gen::body::app::DispatchArm;
+        let (code, ty) = self.expr(class)?;
+        if ty != Ty::Str {
+            return unsupported(
+                "app($class) of a value that isn't a text",
+                format!("{ty:?}"),
+            );
+        }
+        let name = self.hold(bare(code));
+        let mut classes = Vec::new();
+        let mut makes = Vec::new();
+        for (key, arm) in arms {
+            match arm {
+                DispatchArm::Build(c) => {
+                    classes.push(c.fqn.as_str());
+                    makes.push(format!("return services.New{}(rt)", c.name));
+                }
+                DispatchArm::Fail(..) => {
+                    return unsupported("app($class) of a class PHP can't build", key.clone());
+                }
+            }
+        }
+        let ty = Ty::Obj(
+            iface.fqn.clone(),
+            cognate_gen::body::ObjTy::Service(iface.clone()),
+        );
+        let go = self.typ(&ty)?;
+        self.uses("app/services");
+        self.uses("app/phprt");
+        let outer = "\t".repeat(self.depth);
+        let mut call = format!("phprt.CatchIn(r, func(rt *phprt.Rt) {go} {{\n");
+        for line in super::services::container_switch(&name, &classes, &makes) {
+            let _ = writeln!(call, "{outer}\t{line}");
+        }
+        let _ = write!(call, "{outer}}})");
+        Ok((self.fallible(call), ty))
+    }
+
+    /// A collection of models: its Go value, the model and whether it keeps PHP's keys.
+    fn models_of(&mut self, list: &E, keyed: bool) -> R<(String, String, bool)> {
+        let (code, ty) = self.expr(list)?;
+        let m = match (ty, keyed) {
+            (Ty::Models(m), false) | (Ty::KeyedModels(m), true) => m,
+            (other, _) => {
+                return unsupported(
+                    "a collection method on a value that isn't a list of models",
+                    format!("{other:?}"),
+                );
+            }
+        };
+        self.uses("app/php");
+        self.uses("app/models");
+        Ok((bare(code), m, keyed))
+    }
+
+    fn keyed_item(model: &str) -> String {
+        format!("php.Keyed[models.{model}]")
+    }
+
+    /// A callback over a collection of models: `var` is the model, `key_var` its key; `body` gets
+    /// the key's and the model's Go names.
+    fn each_model(
+        &mut self,
+        (code, m, keyed): &(String, String, bool),
+        var: &str,
+        key_var: Option<&str>,
+        body: impl FnOnce(&mut Self, &str, &str) -> R<()>,
+    ) -> R<()> {
+        if *keyed && key_var.is_some() {
+            return unsupported(
+                "a callback that reads the key of keyed models",
+                var.to_owned(),
+            );
+        }
+        let i = self.temp();
+        let item = self.temp();
+        let (head, key, model) = if *keyed {
+            (
+                format!("for _, {item} := range {code} {{"),
+                format!("{item}.Key"),
+                format!("{item}.Item"),
+            )
+        } else {
+            (
+                format!("for {i}, {item} := range {code} {{"),
+                format!("int64({i})"),
+                item.clone(),
+            )
+        };
+        self.line(&head);
+        self.depth += 1;
+        self.push_scope(BTreeMap::new());
+        if !*keyed {
+            self.line(&format!("_ = {i}"));
+        }
+        let v = local(var);
+        self.line(&format!("{v} := {model}"));
+        self.line(&format!("_ = {v}"));
+        self.declare(var, Ty::Model(m.clone()));
+        if let Some(k) = key_var {
+            let kv = local(k);
+            self.line(&format!("{kv} := {key}"));
+            self.line(&format!("_ = {kv}"));
+            self.declare(k, Ty::Int);
+        }
+        let result = body(self, &key, &model);
+        self.pop_scope();
+        self.depth -= 1;
+        result?;
+        self.line("}");
+        Ok(())
     }
 
     /// A loop over a list of models for map()/flatMap(): `var` is the model, `key_var` its
@@ -6383,7 +6969,19 @@ impl<'a, 'c> Gen<'a, 'c> {
                     _ => "*",
                 };
                 let (code, result) = match (&lt, &rt) {
-                    (Ty::Int, Ty::Int) => (format!("{lc} {o} {rc}"), Ty::Int),
+                    // Past the integers PHP goes on with a float: the request stops there (php.IntAdd).
+                    (Ty::Int, Ty::Int) => {
+                        self.uses("app/php");
+                        let f = match op {
+                            BinOp::Add => "IntAdd",
+                            BinOp::Sub => "IntSub",
+                            _ => "IntMul",
+                        };
+                        (
+                            format!("php.{f}({}, {})", bare(lc.clone()), bare(rc.clone())),
+                            Ty::Int,
+                        )
+                    }
                     (Ty::Float, Ty::Float) => (format!("{lc} {o} {rc}"), Ty::Float),
                     (Ty::Int, Ty::Float) => (format!("float64({lc}) {o} {rc}"), Ty::Float),
                     (Ty::Float, Ty::Int) => (format!("{lc} {o} float64({rc})"), Ty::Float),
@@ -7780,7 +8378,751 @@ fn runtime_gaps_rendered(gaps: &[Gap]) -> bool {
             || g.construct == "tenancy()->end() inside a tenant"
             || g.construct
                 == "text for a time column without a date cast in a form the time table doesn't prove"
+            // What sends a job asks `php.QueueReady` before its first statement (`queue_ready`).
+            || g.construct == PUSHED_INSIDE
+            || g.construct.starts_with("job on the queue driver `")
     })
+}
+
+/// The analysis's gap of a job PHP pushes before the commit of the transaction it is sent in.
+const PUSHED_INSIDE: &str = "job pushed to a queue inside a transaction";
+
+/// How a dispatch names what sends its job (`AppS::Dispatch`).
+struct JobSend<'s> {
+    after_commit: Option<bool>,
+    connection: Option<&'s str>,
+    queue: Option<&'s str>,
+    site: &'s str,
+}
+
+/// One dispatch a body reaches.
+struct Sent {
+    /// `ir::Job::name`.
+    job: String,
+    after_commit: Option<bool>,
+    connection: Option<String>,
+    site: String,
+}
+
+/// The job a dispatch's path (`crate::jobs::X`) names.
+fn job_name(path: &str) -> &str {
+    path.rsplit("::").next().unwrap_or(path)
+}
+
+/// Every dispatch `body` reaches, through the app's functions, once per place.
+fn sent(app: &App, body: &[S]) -> Vec<Sent> {
+    let mut out: Vec<Sent> = Vec::new();
+    let mut add = |body: &[S]| {
+        walk::each_call_in_stmts(body, &mut |v| {
+            if let walk::Visit::Dispatch(AppS::Dispatch {
+                path,
+                after_commit,
+                connection,
+                site,
+                ..
+            }) = v
+                && !out
+                    .iter()
+                    .any(|s| s.site == *site && s.job == job_name(path))
+            {
+                out.push(Sent {
+                    job: job_name(path).to_owned(),
+                    after_commit: *after_commit,
+                    connection: connection.clone(),
+                    site: site.clone(),
+                });
+            }
+        });
+    };
+    add(body);
+    let reached = walk::reached(app, body, &|_| false);
+    for f in app
+        .app_fns
+        .iter()
+        .filter(|f| reached.functions.contains(&f.rust))
+    {
+        if let Ok(stmts) = &f.body {
+            add(stmts);
+        }
+    }
+    out
+}
+
+/// The jobs `body` may run in its own request, on the `sync` driver: those it sends, and those
+/// they send.
+pub(super) fn jobs_of(app: &App, body: &[S]) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    let mut bodies = vec![body];
+    while let Some(body) = bodies.pop() {
+        for s in sent(app, body) {
+            if !names.insert(s.job.clone()) {
+                continue;
+            }
+            for j in app.jobs.iter().filter(|j| j.name == s.job) {
+                bodies.extend(j.body.as_deref());
+                bodies.extend(j.failed.as_ref().map(|(_, b)| b.as_slice()));
+            }
+        }
+    }
+    names
+}
+
+/// The line a handler or a middleware that may send a job starts with (`php.QueueReady`): what
+/// this app can't send answers 501 there, before a row is written. `gaps`: the body's run-time
+/// gaps, which name the dispatches inside a transaction (`None`: not known, so each may be).
+fn queue_ready(cx: &Ctx, body: &[S], gaps: Option<&[Gap]>) -> String {
+    let sites = queue_sites(cx.app, body, gaps, &mut Vec::new());
+    if sites.is_empty() {
+        return String::new();
+    }
+    let list: Vec<String> = sites.iter().map(|s| format!("php.QueueSite{s}")).collect();
+    format!(
+        "\tif err := php.QueueReady(r, {}); err != nil {{\n\t\treturn web.Fail(err)\n\t}}\n",
+        list.join(", ")
+    )
+}
+
+/// The dispatches of `body` as `php.QueueSite` values without their type, each with those of the
+/// job it sends (`within`: the jobs around it, for a job that sends itself).
+fn queue_sites(
+    app: &App,
+    body: &[S],
+    gaps: Option<&[Gap]>,
+    within: &mut Vec<String>,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    for s in sent(app, body) {
+        // The analysis gives no gap to a dispatch on `sync`, which may then be inside one too.
+        let inside = s.after_commit != Some(true)
+            && (s.connection.as_deref() == Some("sync")
+                || gaps.is_none_or(|gaps| {
+                    gaps.iter().any(|g| {
+                        g.construct == PUSHED_INSIDE && g.location.as_deref() == Some(&s.site)
+                    })
+                }));
+        let mut fields = vec![format!("At: {}", quote(&s.site))];
+        if let Some(c) = &s.connection {
+            fields.push(format!("Connection: php.Ptr({})", quote(c)));
+        }
+        if let Some(b) = s.after_commit {
+            fields.push(format!("AfterCommit: php.Ptr({b})"));
+        }
+        if inside {
+            fields.push("Inside: true".to_owned());
+        }
+        if !within.contains(&s.job) {
+            within.push(s.job.clone());
+            let mut then = Vec::new();
+            for j in app.jobs.iter().filter(|j| j.name == s.job) {
+                if let Some(body) = &j.body {
+                    then.extend(queue_sites(app, body, Some(&j.runtime_gaps), within));
+                }
+                if let Some((_, body)) = &j.failed {
+                    // Its run-time gaps would keep the job untranslated.
+                    then.extend(queue_sites(app, body, None, within));
+                }
+            }
+            within.pop();
+            if !then.is_empty() {
+                fields.push(format!("Then: []php.QueueSite{{{}}}", then.join(", ")));
+            }
+        }
+        out.push(format!("{{{}}}", fields.join(", ")));
+    }
+    out
+}
+
+/// The Go type of a rendered job.
+pub(super) fn job_type(name: &str) -> String {
+    format!("Job{}", pascal(name))
+}
+
+/// The Go names of a job's properties, beside its methods'.
+fn job_fields(j: &Job) -> Vec<(&str, &Ty, String)> {
+    let mut taken: BTreeSet<String> = ["Run", "Fail", "Handle", "Failed", "JobName", "JobOptions"]
+        .map(str::to_owned)
+        .into();
+    j.fields
+        .iter()
+        .map(|(name, ty)| {
+            let go = golang::unique(pascal(name), &mut taken);
+            (name.as_str(), ty, go)
+        })
+        .collect()
+}
+
+/// The variable that holds a job's model property, read again.
+fn job_model_var(go: &str) -> String {
+    format!("cognate_goJob{go}")
+}
+
+/// A model property's key: its Go field, its Go type and its column.
+fn job_model_key(m: &Model) -> R<(String, &'static str, String)> {
+    let Some(key) = m.fields.iter().find(|f| f.name == "id" || f.key) else {
+        return unsupported("a queued job with a model without a key", m.class.clone());
+    };
+    let go = match key.ty {
+        FieldType::I16 | FieldType::I32 | FieldType::I64 => "int64",
+        FieldType::Text | FieldType::Uuid => "string",
+        _ => {
+            return unsupported(
+                "a queued job with a model whose key isn't text or an integer",
+                m.class.clone(),
+            );
+        }
+    };
+    Ok((model_field(m, &key.name), go, model_column(m, &key.name)))
+}
+
+/// A queued job (`ir::App.jobs`) as Go: a struct of its properties, with PHP's `handle()` and
+/// `failed()` as `Run` and `Fail`, and the methods Laravel Go's queue calls. `stops`: the gap of a
+/// body that reaches a method the target doesn't render.
+pub(super) fn job(
+    cx: &Ctx,
+    j: &Job,
+    stops: &dyn Fn(&[S]) -> Option<Gap>,
+) -> Result<Rendered, Unsupported> {
+    let Some(body) = &j.body else {
+        return unsupported(
+            "a queued job Cognate doesn't translate",
+            j.gaps
+                .first()
+                .map(|g| format!("{}: {} {}", j.php_class, g.construct, g.evidence))
+                .unwrap_or_else(|| j.php_class.clone()),
+        );
+    };
+    if !runtime_gaps_rendered(&j.runtime_gaps) {
+        return unsupported(
+            "a queued job that fails closed on some paths (runtime gaps)",
+            j.php_class.clone(),
+        );
+    }
+    for body in [Some(body), j.failed.as_ref().map(|(_, b)| b)]
+        .into_iter()
+        .flatten()
+    {
+        if let Some(g) = stops(body) {
+            return unsupported(g.construct, g.evidence);
+        }
+    }
+    if j.tries.is_some_and(|n| n < 1) {
+        return unsupported("a queued job without a limit of tries", j.php_class.clone());
+    }
+    let name = job_type(&j.name);
+    let fields = job_fields(j);
+    let mut imports: BTreeSet<String> = ["context", "go.laravel.com/web", "app/php"]
+        .map(str::to_owned)
+        .into();
+    let mut rows = Vec::new();
+    for (field, ty, go) in &fields {
+        rows.push(vec![go.clone(), job_field_type(cx, j, field, ty)?]);
+    }
+    let run = job_method(cx, j, &fields, body, None)?;
+    let (var, failed) = match &j.failed {
+        Some((var, stmts)) => (Some(var.as_str()), stmts.as_slice()),
+        None => (None, &[] as &[S]),
+    };
+    let fail = job_method(cx, j, &fields, failed, Some(var))?;
+    let mut options = Vec::new();
+    if let Some(n) = j.tries {
+        options.push(format!("Tries: {n}"));
+    }
+    if !j.backoff.is_empty() {
+        let list: Vec<String> = j
+            .backoff
+            .iter()
+            .map(|s| format!("{s} * time.Second"))
+            .collect();
+        options.push(format!("Backoff: []time.Duration{{{}}}", list.join(", ")));
+    }
+    if let Some(s) = j.timeout {
+        options.push(format!("Timeout: {s} * time.Second"));
+    }
+    if let Some(n) = j.max_exceptions {
+        options.push(format!("MaxErrors: {n}"));
+    }
+    let doc = format!(
+        "{name} is PHP's queued job `{}` ({}): its data as the queue keeps it.\n",
+        j.php_class, j.source
+    );
+    let mut code = golang::comment(&doc, "");
+    if rows.is_empty() {
+        let _ = writeln!(code, "type {name} struct{{}}");
+    } else {
+        let _ = write!(
+            code,
+            "type {name} struct {{\n{}}}\n",
+            golang::align(&rows, "\t")
+        );
+    }
+    let _ = write!(
+        code,
+        "\n// JobName is the PHP class.\nfunc ({name}) JobName() string {{ return {} }}\n",
+        quote(&j.php_class)
+    );
+    if !options.is_empty() {
+        imports.insert("go.laravel.com/queue".to_owned());
+        if !j.backoff.is_empty() || j.timeout.is_some() {
+            imports.insert("time".to_owned());
+        }
+        let _ = write!(
+            code,
+            "\n// JobOptions are the class's settings for a worker.\nfunc ({name}) JobOptions() queue.Options {{\n\treturn queue.Options{{{}}}\n}}\n",
+            options.join(", ")
+        );
+    }
+    let _ = write!(
+        code,
+        "\n// Handle is a worker's attempt.\nfunc (cognate_goJob {name}) Handle(ctx context.Context) error {{\n\treturn php.WorkJob(ctx, cognate_goJob)\n}}\n\n// Failed is a worker giving the job up.\nfunc (cognate_goJob {name}) Failed(ctx context.Context, err error) error {{\n\treturn php.FailJob(ctx, cognate_goJob, err)\n}}\n"
+    );
+    let _ = write!(
+        code,
+        "\n// Run is `handle()`.\nfunc (cognate_goJob {name}) Run(r *web.Request, cognate_goAttempt int64) error {{\n{}}}\n",
+        run.code
+    );
+    let _ = write!(
+        code,
+        "\n// Fail is `failed()`{}.\nfunc (cognate_goJob {name}) Fail(r *web.Request, {} *php.Exception) error {{\n{}}}\n",
+        if j.failed.is_some() {
+            ""
+        } else {
+            ", which the class hasn't got"
+        },
+        var.map_or_else(|| "_".to_owned(), local),
+        fail.code
+    );
+    imports.extend(run.imports);
+    imports.extend(fail.imports);
+    if !run.adapters.is_empty() || !fail.adapters.is_empty() {
+        return unsupported("a queued job that calls a PHP adapter", j.php_class.clone());
+    }
+    Ok(Rendered {
+        code,
+        imports,
+        tiny: run.tiny.or(fail.tiny),
+        adapters: Vec::new(),
+        failed: Vec::new(),
+    })
+}
+
+/// The Go type a job's property is kept as.
+fn job_field_type(cx: &Ctx, j: &Job, field: &str, ty: &Ty) -> R<String> {
+    let evidence = format!("{}::${field}", j.php_class);
+    Ok(match ty {
+        Ty::Int | Ty::Str | Ty::Bool | Ty::Float => go_type(ty)?,
+        Ty::Opt(inner) if matches!(**inner, Ty::Int | Ty::Str | Ty::Bool | Ty::Float) => {
+            go_type(ty)?
+        }
+        Ty::Json => "php.JobArray".to_owned(),
+        Ty::Model(name) => {
+            let Some(m) = cx.app.models.iter().find(|m| m.name == *name) else {
+                return unsupported("a queued job with a model the IR doesn't list", evidence);
+            };
+            if !j.serializes_models {
+                return unsupported(
+                    "a queued job that keeps a whole model (no `SerializesModels`)",
+                    evidence,
+                );
+            }
+            // PHP loads again what was loaded below a relation, too; the model lists its own only.
+            let deep = m.relations.iter().any(|r| {
+                r.kind == RelationKind::MorphTo
+                    || cx
+                        .app
+                        .models
+                        .iter()
+                        .any(|t| t.name == r.target && !t.relations.is_empty())
+            });
+            if deep {
+                return unsupported(
+                    "a queued job with a model whose relations have relations of their own",
+                    evidence,
+                );
+            }
+            format!("php.JobModel[{}]", job_model_key(m)?.1)
+        }
+        _ => return unsupported("a queued job's property of this type", evidence),
+    })
+}
+
+/// `handle()` (`hook`: `failed()`, with its parameter's name when the class has it): the model
+/// properties read again, then the body.
+fn job_method(
+    cx: &Ctx,
+    j: &Job,
+    fields: &[(&str, &Ty, String)],
+    body: &[S],
+    hook: Option<Option<&str>>,
+) -> Result<Rendered, Unsupported> {
+    let mut g = Gen::new(cx);
+    g.mode = Mode::Function { zero: None };
+    g.job = Some(j);
+    if let Some(Some(var)) = hook {
+        g.declare(var, Ty::Exc("Throwable".to_owned()));
+    }
+    for (_, ty, go) in fields {
+        if let Ty::Model(name) = ty {
+            g.job_model(name, go)?;
+        }
+    }
+    // The analysis ends each body with a return, one that ends in a `throw` too.
+    let body = match body.split_last() {
+        Some((S::ReturnUnit, rest)) if terminates(rest) => rest,
+        _ => body,
+    };
+    g.all_gaps = cx.all_gaps;
+    let rendered = g.stmts(body);
+    g.all_gaps = false;
+    g.with_passed(rendered)?;
+    if g.tenant {
+        return unsupported("a queued job that starts a tenant", j.php_class.clone());
+    }
+    if g.session {
+        return unsupported("a queued job that writes the session", j.php_class.clone());
+    }
+    if g.reads_input {
+        return unsupported(
+            "a queued job that reads the request's input",
+            j.php_class.clone(),
+        );
+    }
+    if !terminates(body) {
+        g.line("return nil");
+    }
+    Ok(Rendered {
+        code: g.out,
+        imports: g.imports,
+        tiny: g.tiny,
+        adapters: g.adapters,
+        failed: Vec::new(),
+    })
+}
+
+impl Gen<'_, '_> {
+    /// A job's model property read again (`SerializesModels::restoreModel()`): by its key, on the
+    /// write connection, soft-deleted rows too, then the relations it had loaded.
+    fn job_model(&mut self, name: &str, go: &str) -> R<()> {
+        let m = self.model(name)?;
+        let (_, _, column) = job_model_key(m)?;
+        for path in [
+            "go.laravel.com/db",
+            "go.laravel.com/model",
+            "app/models",
+            "app/php",
+        ] {
+            self.uses(path);
+        }
+        let v = job_model_var(go);
+        let gone = |g: &mut Self| {
+            g.line("if cognate_goErr != nil {");
+            g.line("\treturn php.JobModelError(cognate_goErr)");
+            g.line("}");
+        };
+        self.line(&format!(
+            "{v}, cognate_goErr := php.FirstOrFail(db.Writer(r), model.Query[models.{name}]().Where({}, \"=\", cognate_goJob.{go}.Key), {})",
+            quote(&column),
+            quote(&m.class)
+        ));
+        gone(self);
+        if super::models::loaded_relations_method(m).is_some() {
+            self.line(&format!("if len(cognate_goJob.{go}.Relations) != 0 {{"));
+            self.depth += 1;
+            self.line(&format!(
+                "{v}, cognate_goErr = php.Load(r, {v}, cognate_goJob.{go}.Relations...)"
+            ));
+            gone(self);
+            self.depth -= 1;
+            self.line("}");
+        }
+        self.line(&format!("_ = {v}"));
+        Ok(())
+    }
+
+    /// `$this->x` in a job.
+    fn job_property(&mut self, field: &str, ty: &Ty) -> R<(String, Ty)> {
+        let Some(job) = self.job else {
+            return unsupported("a property read outside a job", field.to_owned());
+        };
+        let Some((_, _, go)) = job_fields(job).into_iter().find(|(f, _, _)| *f == field) else {
+            return unsupported("a job property the IR doesn't list", field.to_owned());
+        };
+        Ok((
+            match ty {
+                Ty::Model(_) => job_model_var(&go),
+                Ty::Json => format!("cognate_goJob.{go}.Value"),
+                _ => format!("cognate_goJob.{go}"),
+            },
+            ty.clone(),
+        ))
+    }
+
+    /// `X::dispatch(..)`: the job's data, sent by PHP's rules (`php.Dispatch`).
+    fn dispatch(&mut self, path: &str, given: &[(String, E)], send: &JobSend) -> R<()> {
+        let name = job_name(path);
+        let Some(job) = self.cx.app.jobs.iter().find(|j| j.name == name) else {
+            return unsupported("a queued job the IR doesn't list", name.to_owned());
+        };
+        if !self.cx.jobs.contains(name) {
+            return unsupported(
+                "a queued job the target doesn't render",
+                job.php_class.clone(),
+            );
+        }
+        self.uses("app/php");
+        let mut data = Vec::new();
+        for (field, ty, go) in job_fields(job) {
+            let Some((_, value)) = given.iter().find(|(f, _)| f == field) else {
+                return unsupported(
+                    "a queued job sent without a property",
+                    format!("{}::${field}", job.php_class),
+                );
+            };
+            let code = match ty {
+                Ty::Json => format!("php.JobArray{{Value: {}}}", self.json_value(value)?),
+                Ty::Model(model) => {
+                    let (code, got) = self.expr(value)?;
+                    if got != *ty {
+                        return unsupported(
+                            "a queued job sent with a model that may be null",
+                            format!("{}::${field}", job.php_class),
+                        );
+                    }
+                    let m = self.model(model)?;
+                    let (key, go_key, _) = job_model_key(m)?;
+                    let base = if is_plain_name(&code) || code.starts_with("(*") {
+                        code
+                    } else {
+                        self.hold(bare(code))
+                    };
+                    let relations = super::models::loaded_relations_method(m)
+                        .map(|method| format!(", Relations: {base}.{method}()"))
+                        .unwrap_or_default();
+                    format!("php.JobModel[{go_key}]{{Key: {base}.{key}{relations}}}")
+                }
+                _ => bare(self.expr(value)?.0),
+            };
+            data.push(format!("{go}: {code}"));
+        }
+        let mut how = Vec::new();
+        if let Some(c) = send.connection {
+            how.push(format!("Connection: php.Ptr({})", quote(c)));
+        }
+        if let Some(q) = send.queue {
+            how.push(format!("Queue: {}", quote(q)));
+        }
+        if let Some(b) = send.after_commit {
+            how.push(format!("AfterCommit: php.Ptr({b})"));
+        }
+        how.push(format!("At: {}", quote(send.site)));
+        let call = format!(
+            "php.Dispatch(r, {}{{{}}}, php.JobSend{{{}}})",
+            job_type(name),
+            data.join(", "),
+            how.join(", ")
+        );
+        self.line(&format!("if err := {call}; err != nil {{"));
+        self.depth += 1;
+        self.fail_line("err");
+        self.depth -= 1;
+        self.line("}");
+        Ok(())
+    }
+
+    /// A job's and a webhook's expressions (`body_worker.rs`).
+    fn worker(&mut self, w: &WorkerE) -> R<(String, Ty)> {
+        self.uses("app/php");
+        Ok(match w {
+            WorkerE::Attempts if self.job.is_some() => ("cognate_goAttempt".to_owned(), Ty::Int),
+            WorkerE::HashHmac { data, key } => {
+                let mut args = Vec::new();
+                for x in [data, key] {
+                    let (code, ty) = self.expr(x)?;
+                    args.push(match ty {
+                        Ty::Opt(t) if *t == Ty::Str => bare(code),
+                        Ty::Null => "nil".to_owned(),
+                        Ty::Str => format!("php.Ptr({})", bare(code)),
+                        other => {
+                            return unsupported(
+                                "hash_hmac() of this kind of value",
+                                format!("{other:?}"),
+                            );
+                        }
+                    });
+                }
+                (
+                    self.fallible(format!("php.HashHmac({})", args.join(", "))),
+                    Ty::Str,
+                )
+            }
+            WorkerE::TimeShift {
+                at,
+                seconds,
+                factor,
+            } => {
+                let (at, ty) = self.expr(at)?;
+                if ty != Ty::Time {
+                    return unsupported("a moved time that may be null", format!("{ty:?}"));
+                }
+                let (n, _) = self.expr(seconds)?;
+                (
+                    self.fallible(format!(
+                        "php.ShiftTime({}, {}, {factor})",
+                        bare(at),
+                        bare(n)
+                    )),
+                    Ty::Time,
+                )
+            }
+            WorkerE::IntListAt {
+                list,
+                index,
+                default,
+            } => {
+                let list: Vec<String> = list.iter().map(i64::to_string).collect();
+                let list = format!("[]int64{{{}}}", list.join(", "));
+                let index = bare(self.expr(index)?.0);
+                match default {
+                    Some(d) => {
+                        let d = bare(self.expr(d)?.0);
+                        (format!("php.IntListOr({list}, {index}, {d})"), Ty::Int)
+                    }
+                    None => (
+                        self.fallible(format!("php.IntListAt({list}, {index})")),
+                        Ty::Int,
+                    ),
+                }
+            }
+            other => {
+                return unsupported(
+                    "a paths, File or job expression (body_worker)",
+                    describe_dbg(other),
+                );
+            }
+        })
+    }
+
+    /// Laravel's HTTP client (`php.NewHTTPRequest`): one request with headers, a body or JSON
+    /// data, a token and a timeout, and its response.
+    fn http(&mut self, h: &HttpE) -> R<(String, Ty)> {
+        self.uses("app/php");
+        match h {
+            HttpE::Send {
+                method,
+                url,
+                options,
+                data,
+                query,
+            } => {
+                if query.is_some() {
+                    return unsupported("an HTTP client request with a query", *method);
+                }
+                let url = self.http_text(url)?;
+                let mut code = format!("php.NewHTTPRequest({}, {url})", quote(method));
+                let mut body = false;
+                for o in options {
+                    match o {
+                        HttpOpt::Headers { headers, filtered } => {
+                            for (name, value, _) in headers {
+                                let (v, ty) = self.expr(value)?;
+                                let v = match ty {
+                                    Ty::Opt(t) if *t == Ty::Str => bare(v),
+                                    Ty::Null => "nil".to_owned(),
+                                    Ty::Str => format!("php.Ptr({})", bare(v)),
+                                    other => {
+                                        return unsupported(
+                                            "an HTTP client header of this kind of value",
+                                            format!("{name}: {other:?}"),
+                                        );
+                                    }
+                                };
+                                let _ = write!(code, ".Header({}, {v}, {filtered})", quote(name));
+                            }
+                        }
+                        HttpOpt::Body {
+                            content,
+                            content_type,
+                        } => {
+                            body = true;
+                            let content = self.http_text(content)?;
+                            let kind = self.http_text(content_type)?;
+                            let _ = write!(code, ".Body({content}, {kind})");
+                        }
+                        HttpOpt::Token(t) => {
+                            let t = self.http_text(t)?;
+                            let _ = write!(code, ".Token({t})");
+                        }
+                        HttpOpt::AcceptJson => code.push_str(".AcceptJSON()"),
+                        HttpOpt::AsJson => code.push_str(".AsJSON()"),
+                        HttpOpt::Timeout(v, _) => {
+                            let v = bare(self.expr(v)?.0);
+                            let _ = write!(code, ".Timeout(float64({v}))");
+                        }
+                        HttpOpt::AsForm => {
+                            return unsupported("an HTTP client request sent as a form", *method);
+                        }
+                        HttpOpt::Retry(_) => {
+                            return unsupported("an HTTP client request with retry()", *method);
+                        }
+                    }
+                }
+                if let Some(d) = data {
+                    if body {
+                        return unsupported(
+                            "an HTTP client request with withBody() and data",
+                            *method,
+                        );
+                    }
+                    let d = self.json_value(d)?;
+                    let _ = write!(code, ".Data({d})");
+                }
+                Ok((
+                    self.fallible(format!("{code}.Send(r)")),
+                    Ty::Obj(
+                        cognate_gen::body::http::RESPONSE.to_owned(),
+                        ObjTy::HttpResponse,
+                    ),
+                ))
+            }
+            HttpE::JsonHeader(v) => Ok((
+                format!("php.JSONHeader({})", self.json_value(v)?),
+                Ty::Opt(Box::new(Ty::Str)),
+            )),
+            HttpE::Response {
+                response,
+                method,
+                arg,
+            } => {
+                if !matches!(self.lookup(response), Some(Ty::Obj(_, ObjTy::HttpResponse))) {
+                    return unsupported(
+                        "an HTTP client response that may be null",
+                        response.clone(),
+                    );
+                }
+                let (go, ty) = match *method {
+                    "successful" => ("Successful", Ty::Bool),
+                    "ok" => ("OK", Ty::Bool),
+                    "failed" => ("Failed", Ty::Bool),
+                    "client_error" => ("ClientError", Ty::Bool),
+                    "server_error" => ("ServerError", Ty::Bool),
+                    "status" => ("Status", Ty::Int),
+                    "body" => ("Body", Ty::Str),
+                    "json" => ("JSON", Ty::Json),
+                    "header" => ("Header", Ty::Str),
+                    other => return unsupported("an HTTP client response's method", other),
+                };
+                let arg = match arg {
+                    Some(a) => self.http_text(a)?,
+                    None => String::new(),
+                };
+                Ok((format!("{}.{go}({arg})", self.go_name(response)), ty))
+            }
+            HttpE::Pool(_) | HttpE::Pooled { .. } => unsupported("Http::pool()", ""),
+        }
+    }
+
+    fn http_text(&mut self, e: &E) -> R<String> {
+        Ok(bare(self.text(e)?))
+    }
 }
 
 /// The lines that record a query's with() relations as loaded on `target` (`kind`: "rows" a
@@ -7890,6 +9232,7 @@ fn terminates(stmts: &[S]) -> bool {
     match stmts.last() {
         Some(
             S::Return(_)
+            | S::ReturnUnit
             | S::Abort(_)
             | S::AbortWith(..)
             | S::NotTranslated(_)

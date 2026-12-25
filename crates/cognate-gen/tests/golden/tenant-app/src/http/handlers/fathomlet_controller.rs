@@ -99,7 +99,7 @@ pub async fn cast_encoded(Params(id_text): Params<String>) -> laravel::Result<Re
         })()
         .map_err(crate::errors::Exception::php)?;
         crate::errors::php_json(&cognate_value)?
-    })).into_response())
+    })?).into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@castModelView` (app/Http/Controllers/FathomletController.php:166).
@@ -271,7 +271,7 @@ pub async fn since() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn false_return() -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(crate::php::json_text(serde_json::json!(false))).into_response())
+    Ok(laravel::view::Html::raw(crate::php::json_text(serde_json::json!(false))?).into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@intReturn` (app/Http/Controllers/FathomletController.php:146).
@@ -298,7 +298,7 @@ pub async fn null_return() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn true_return() -> laravel::Result<Response> {
-    Ok(laravel::view::Html::raw(crate::php::json_text(serde_json::json!(true))).into_response())
+    Ok(laravel::view::Html::raw(crate::php::json_text(serde_json::json!(true))?).into_response())
 }
 
 /// PHP: `App\Http\Controllers\FathomletController@lower` (app/Http/Controllers/FathomletController.php:91).

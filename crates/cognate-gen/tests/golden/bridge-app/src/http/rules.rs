@@ -2435,6 +2435,7 @@ mod tests {
         laravel::Application::configure()
             .with_middleware(|middleware, _| {
                 middleware.prepend(crate::http::php_input::merge_input);
+                middleware.prepend(crate::http::php_input::clear_names);
             })
             .with_routing(|routing, _| {
                 routing.routes(|route| {

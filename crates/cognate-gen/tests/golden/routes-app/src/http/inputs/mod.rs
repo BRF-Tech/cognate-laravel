@@ -15,4 +15,5 @@ pub mod parcel_form_controller_inputs;
 pub mod raft_controller_inputs;
 pub mod satchel_controller_inputs;
 pub mod shelf_controller_inputs;
+pub mod skein_controller_inputs;
 pub mod skiff_controller_inputs;
