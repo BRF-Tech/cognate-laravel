@@ -979,7 +979,8 @@ pub enum E {
         name: String,
         data: Vec<(String, E)>,
         calls: Vec<views::ViewCallE>,
-        /// It calls `@vite`: rendered through `crate::views::render` (Laravel's Vite exceptions).
+        /// It calls `@vite` or prints a line whose key may name a group: rendered through
+        /// `crate::views::render`, for the exceptions PHP raises there.
         vite: bool,
     },
     /// `view($name, [..])` with a name computed at run time (v0.11): the converted view of that
@@ -1012,11 +1013,13 @@ pub enum E {
         locale: Option<Box<E>>,
         json: bool,
     },
-    /// `trans_choice($key, $number, [...], $locale)`; `countable`: the number is a list, counted.
+    /// `trans_choice($key, $number, [...], $locale)`; `countable`: the number is a list, counted;
+    /// `refuses`: the key may name a group of lines, PHP's `TypeError`.
     TransChoice {
         key: Box<E>,
         number: Box<E>,
         countable: bool,
+        refuses: bool,
         replace: Vec<(String, E)>,
         locale: Option<Box<E>>,
     },
@@ -2904,6 +2907,21 @@ pub fn mark_mutable_with(stmts: &mut [S], borrowed: &std::collections::BTreeSet<
     set(stmts, &lets, &somes);
 }
 
+/// `__($key)` whose key is known at run time, where the code reads text (`trans_text`): the line or
+/// the group of lines itself, as PHP's array value.
+fn any_line(v: &E) -> Option<&E> {
+    match v {
+        E::App(a) => match &**a {
+            AppE::Php {
+                op: "trans_text",
+                args,
+            } => args.first(),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 impl T<'_, '_> {
     /// An array value in a string context (`.` or `"{$x}"`): PHP's string conversion of it
     /// (`crate::php::json_text`; an array is `"Array"` with PHP's warning). Other values as they
@@ -2924,9 +2942,13 @@ impl T<'_, '_> {
     /// `$request->input('key')` or `$request->query('key')`, with a text as its default or none
     /// (`??` too), in a string context or under `(string)`: PHP converts the value the request
     /// sent, so a list or an object is its "Array to string conversion".
+    /// So does a line whose key names a group of them ([`any_line`]).
     pub(crate) fn sent_as_text(&self, v: &E) -> Option<E> {
         self.ctx.app?;
         let php = |op, args| E::App(Box::new(AppE::Php { op, args }));
+        if let Some(line) = any_line(v) {
+            return Some(php("json_text", vec![line.clone()]));
+        }
         let is_query = |v: &E| matches!(v, E::App(a) if matches!(&**a, AppE::QueryParam(_)));
         let is_input = |v: &E| {
             matches!(v, E::Input(_))
@@ -5145,6 +5167,11 @@ impl T<'_, '_> {
     /// or a model as JSON and any other value as text/html, null as no text. The router gives a
     /// model the request created its 201.
     fn content(&mut self, line: u32, e: &Expr, v: E, ty: Ty, given: Option<u16>) -> Option<E> {
+        // The router answers a group of lines as JSON, a line as text.
+        let (v, ty) = match any_line(&v) {
+            Some(line) => (line.clone(), Ty::Json),
+            None => (v, ty),
+        };
         // json_encode() returns string|false even though the island carries it as a mixed value.
         let text = |op, v| E::App(Box::new(AppE::Php { op, args: vec![v] }));
         let value = match &ty {
@@ -5386,7 +5413,7 @@ impl T<'_, '_> {
             name: name.clone(),
             data,
             calls,
-            vite: entry.uses_vite,
+            vite: entry.uses_vite || entry.raises,
         })
     }
 
@@ -6084,7 +6111,7 @@ impl T<'_, '_> {
                     asks.extend(entry.asks);
                     cases.extend(entry.cases);
                     converted.push(c.clone());
-                    entries.push((c.clone(), entry.calls, entry.uses_vite));
+                    entries.push((c.clone(), entry.calls, entry.uses_vite || entry.raises));
                 }
                 Ok(entry) => {
                     // A path of the body that answers 501 at run time, with its gaps.
@@ -6258,7 +6285,7 @@ impl T<'_, '_> {
         for (view, view_calls, vite) in entries {
             if view_calls.is_empty() {
                 if vite {
-                    // Rendered through `crate::views::render` (Laravel's Vite exceptions).
+                    // Rendered through `crate::views::render`, for the exceptions PHP raises there.
                     calls.push((view, Vec::new()));
                 }
                 continue;
@@ -6587,6 +6614,10 @@ impl T<'_, '_> {
                 op: "valid_all",
                 args: vec![v],
             }));
+        }
+        // A line, or the group of lines its key names.
+        if let Some(line) = any_line(&v) {
+            return line.clone();
         }
         // A validated value goes out as the request sent it.
         if let Some(raw) = v.input_raw(false) {
@@ -7813,11 +7844,19 @@ impl T<'_, '_> {
         }
         self.uses_locale = true;
         if let Some((number, countable)) = number {
+            let refuses = match (&key, self.ctx.lang) {
+                (E::Str(k), Some(lang)) => {
+                    crate::lang::key_kind(lang, k) != crate::lang::KeyKind::Text
+                }
+                (E::Str(_), None) => false,
+                _ => true,
+            };
             return Some((
                 E::TransChoice {
                     key: Box::new(key),
                     number: Box::new(number),
                     countable,
+                    refuses,
                     replace,
                     locale,
                 },
@@ -7841,6 +7880,22 @@ impl T<'_, '_> {
             },
             _ => false,
         };
+        // A key known at run time may name a group too.
+        if !matches!(key, E::Str(_)) && self.ctx.app.is_some() {
+            let line = E::Trans {
+                key: Box::new(key),
+                replace,
+                locale,
+                json: true,
+            };
+            return Some((
+                E::App(Box::new(AppE::Php {
+                    op: "trans_text",
+                    args: vec![line],
+                })),
+                Ty::Str,
+            ));
+        }
         Some((
             E::Trans {
                 key: Box::new(key),

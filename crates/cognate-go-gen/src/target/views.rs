@@ -570,6 +570,9 @@ impl Conv {
                 Ex::Filter(inner, php, _) if php == "php" => {
                     format!("(raw {})", self.emit(inner)?)
                 }
+                Ex::Filter(inner, line, _) if line == "php_text" => {
+                    format!("(raw (lineText {}))", self.emit(inner)?)
+                }
                 // `@json($x)` and `Js::from($x)`.
                 Ex::Filter(_, json, _) if json == "php_json" || json == "php_js" => {
                     format!("(raw {})", self.emit(x)?)
@@ -580,6 +583,8 @@ impl Conv {
                 let v = self.emit(x)?;
                 match (name.as_str(), args.len()) {
                     ("php", 0) => format!("(php {v})"),
+                    ("php_line", 0) => format!("(php (line {v}))"),
+                    ("php_text", 0) => format!("(raw (lineText {v}))"),
                     ("php_json", 0) => format!("(json {v})"),
                     ("php_json_plain", 0) => format!("(jsonPlain {v})"),
                     ("php_js", 0) => format!("(js {v})"),
@@ -634,7 +639,16 @@ impl Conv {
                 "!=" => format!("(jne {} {})", self.emit(a)?, self.emit(b)?),
                 other => return Err(format!("the `{other}` operator")),
             },
-            Ex::Concat(a, b) => format!("(concat {} {})", self.emit(a)?, self.emit(b)?),
+            // The text of each side as it is: what prints the whole escapes it once.
+            Ex::Concat(a, b) => {
+                let side = |x: &Ex| match x {
+                    Ex::Filter(x, php, _) if php == "php" => {
+                        Ok::<_, String>(format!("(raw {})", self.emit(x)?))
+                    }
+                    x => self.emit(x),
+                };
+                format!("(concat {} {})", side(a)?, side(b)?)
+            }
             Ex::Arith(op, _, _) => return Err(format!("the `{op}` operator")),
         })
     }
@@ -667,6 +681,7 @@ const CAN_FAIL: &[&str] = &[
     "php_enum",
     "php_limit",
     "php_route",
+    "php_trans_choice",
 ];
 
 /// Whether evaluating `e` can end the render with an error, which PHP raises only where it
@@ -685,8 +700,10 @@ fn can_fail(e: &Ex) -> bool {
         Ex::Dict(items) => items.iter().any(|(k, v)| can_fail(k) || can_fail(v)),
         Ex::Call(name, args) => CAN_FAIL.contains(&name.as_str()) || args.iter().any(can_fail),
         Ex::Filter(x, name, args) => {
-            matches!(name.as_str(), "php_json" | "php_json_plain" | "php_js")
-                || can_fail(x)
+            matches!(
+                name.as_str(),
+                "php_json" | "php_json_plain" | "php_js" | "php_line" | "php_text"
+            ) || can_fail(x)
                 || args.iter().any(can_fail)
         }
         Ex::Cond(c, a, b) => can_fail(c) || can_fail(a) || b.as_ref().is_some_and(|b| can_fail(b)),

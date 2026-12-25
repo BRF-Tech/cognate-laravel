@@ -6,6 +6,7 @@ package php
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"math"
@@ -220,6 +221,10 @@ func renderView(r *web.Request, name string, data Object, calls ViewCalls) (stri
 		}
 	}
 	if err := t.ExecuteTemplate(w, chain[0], data); err != nil {
+		// A view function's own exception crosses the view; a model method's already has (viewCall).
+		if e, ok := errors.AsType[*Exception](err); ok && !e.InstanceOf(ViewExceptionClasses[0]) {
+			return "", viewException(e, []string{name})
+		}
 		return "", err
 	}
 
@@ -430,6 +435,8 @@ func funcs(r *web.Request) template.FuncMap {
 
 		return SafeHTML(s), err
 	}
+	m["line"] = printedLine("htmlspecialchars(): Argument #1 ($string) must be of type string, array given", "TypeError", "Error", "Throwable")
+	m["lineText"] = printedLine("Array to string conversion", "ErrorException", "Exception", "Throwable")
 	m["phpTruthy"] = func(v any) bool { return Truthy(plain(v)) }
 	m["iso8601"] = iso8601
 	m["strReplace"] = func(v any, search, replace string) string {
@@ -552,15 +559,15 @@ func funcs(r *web.Request) template.FuncMap {
 	m["transChoice"] = func(key, number any, rest ...any) string {
 		replace, locale := langArgs(rest)
 		n := 0.0
-		switch v := plain(number).(type) {
-		case int64:
-			n = float64(v)
-		case float64:
-			n = v
-		case []any:
-			n = float64(len(v))
-		case Object:
-			n = float64(len(v))
+		switch v := reflect.ValueOf(plain(number)); {
+		case v.CanInt(): // a number written in the view is an int
+			n = float64(v.Int())
+		case v.CanFloat():
+			n = v.Float()
+		case v.Kind() == reflect.Slice:
+			n = float64(v.Len())
+		default:
+			stop("trans_choice() in a view with a count that is neither a number nor an array")
 		}
 		return TransChoice(ctx, Str(plain(key)), n, replace, locale)
 	}
@@ -1120,6 +1127,19 @@ func echoed(v any) (any, error) {
 	}
 
 	return v, nil
+}
+
+// printedLine passes on `__($key)` a view prints where the key may name a group of lines: PHP throws
+// this error for the array.
+func printedLine(message string, classes ...string) func(any) (any, error) {
+	return func(line any) (any, error) {
+		switch line.(type) {
+		case Object, []any:
+			return nil, Thrown(message, classes...)
+		}
+
+		return line, nil
+	}
 }
 
 func dict(pairs ...any) Object {

@@ -4786,6 +4786,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 key,
                 number,
                 countable,
+                refuses: _,
                 replace,
                 locale,
             } => {
@@ -5098,6 +5099,14 @@ impl<'a, 'c> Gen<'a, 'c> {
             ("json_text", [Ty::Json]) => {
                 self.uses("app/php");
                 (format!("php.JSONText({})", code(0)), Ty::Str)
+            }
+            ("trans_text", [Ty::Json]) => {
+                self.uses("app/php");
+                (format!("php.LineText({})", bare(code(0))), Ty::Str)
+            }
+            ("plain_text", [Ty::Json]) => {
+                self.uses("app/php");
+                (format!("php.Str({})", bare(code(0))), Ty::Str)
             }
             ("json_is_null", [Ty::Json]) => (format!("({} == nil)", code(0)), Ty::Bool),
             ("identical_json", [Ty::Json, Ty::Json]) => {

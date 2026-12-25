@@ -195,6 +195,7 @@ fn expr(x: &RExpr) -> String {
             )
         }
         RExprKind::Trans(k) => format!("TransText(r, {}, nil, \"\")", text(k)),
+        RExprKind::TransJson(k) => format!("Trans(r, {}, nil, \"\")", text(k)),
         RExprKind::AppDebug => "AppDebug".to_owned(),
         RExprKind::LangHas(k) => format!("LangHas(r, {})", text(k)),
         RExprKind::RequestIs(patterns) => {

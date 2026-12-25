@@ -1007,6 +1007,15 @@ pub fn json_text(v: Value) -> laravel::Result<String> {
     }
 }
 
+/// `__($key)` where the code reads text and PHP's own error for a group of lines depends on what it
+/// does with it: a group stops the generated code.
+pub fn trans_text(line: Value) -> laravel::Result<String> {
+    match line {
+        Value::Array(_) | Value::Object(_) => Err(not_translated("a translation key that names a group of lines, read as text")),
+        other => Ok(plain_text(other)),
+    }
+}
+
 /// PHP's `(string)` of a scalar: null and false are `""`, true `"1"`, floats with `precision=14`
 /// (`%.14G`). The callers have refused an array.
 pub fn plain_text(v: Value) -> String {

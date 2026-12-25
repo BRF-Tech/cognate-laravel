@@ -54,11 +54,11 @@ pub enum Line {
 }
 
 impl Line {
-    /// The line as PHP's `echo` prints it: an array prints `Array`.
-    pub fn into_text(self) -> String {
+    /// The line's text; `None` for an array, which PHP converts to no text.
+    pub fn into_text(self) -> Option<String> {
         match self {
-            Line::Text(text) | Line::Scalar(text, _) => text,
-            Line::Group(_) => "Array".to_owned(),
+            Line::Text(text) | Line::Scalar(text, _) => Some(text),
+            Line::Group(_) => None,
         }
     }
 
@@ -473,24 +473,22 @@ impl<'a> Translator<'a> {
         line != Line::Text(key.to_owned())
     }
 
-    /// `trans_choice($key, $number, $replace, $locale)`.
+    /// `trans_choice($key, $number, $replace, $locale)`; `None` where the key names a group of
+    /// lines, which `MessageSelector::choose` can't split.
     pub fn choice(
         &self,
         key: &str,
         number: Number,
         replace: &[(&str, Arg)],
         locale: Option<&'a str>,
-    ) -> String {
+    ) -> Option<String> {
         let current = self.pick(locale);
         let locale = if self.has_for_locale(key, current) {
             current
         } else {
             self.fallback
         };
-        let line = match self.get(key, &[], Some(locale), true) {
-            Line::Text(text) => text,
-            other => other.into_text(),
-        };
+        let line = self.get(key, &[], Some(locale), true).into_text()?;
         let mut replace: Vec<(&str, Arg)> = replace.to_vec();
         match replace.iter_mut().find(|(k, _)| *k == "count") {
             Some((_, value)) if *value == Arg::Null => *value = number.into(),
@@ -501,7 +499,7 @@ impl<'a> Translator<'a> {
             self.unsettled.set(Some(crate::php_version::WHY));
             String::new()
         });
-        self.replace(&line, &replace)
+        Some(self.replace(&line, &replace))
     }
 
     fn replace(&self, line: &str, replace: &[(&str, Arg)]) -> String {

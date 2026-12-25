@@ -226,6 +226,7 @@ fn expr(x: &RExpr) -> String {
             format!("{{ {l}{} }}", expr(body))
         }
         RExprKind::Trans(k) => format!("locale.trans(&{}, &[], None)", expr(k)),
+        RExprKind::TransJson(k) => format!("locale.trans_json(&{}, &[], None)", expr(k)),
         RExprKind::AppDebug => "app_debug()".to_owned(),
         RExprKind::LangHas(k) => format!("locale.has(&{})", expr(k)),
         RExprKind::RequestIs(patterns) => {

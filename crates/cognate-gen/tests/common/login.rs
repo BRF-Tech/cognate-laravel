@@ -338,6 +338,16 @@ pub fn check_uploads(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, f
     for (what, body, why) in [
         ("a stored picture", format!("{RULES}\n{store}"), None),
         (
+            "all without validation",
+            "return $request->all();".to_owned(),
+            None,
+        ),
+        (
+            "text only",
+            "return response()->json(['title' => $request->input('title')]);".to_owned(),
+            None,
+        ),
+        (
             "a file no rule asks for",
             store.to_owned(),
             Some("only a file the handler validates"),
@@ -427,6 +437,45 @@ fn run_with(
     std::fs::write(&facts_file, facts.to_string()).unwrap();
     let got = generate(&to, &facts_file);
 
+    if what == "a file no rule asks for" {
+        let check = got
+            .files
+            .iter()
+            .find(|f| f.path == "src/route_check.rs")
+            .unwrap();
+        let early = check
+            .contents
+            .split_once("// No application middleware")
+            .unwrap()
+            .1
+            .split_once("return Err")
+            .unwrap()
+            .0;
+        assert!(early.contains("\"POST door\""), "{early}");
+    }
+    if matches!(
+        what,
+        "a stored picture" | "all without validation" | "text only"
+    ) {
+        let input = got
+            .files
+            .iter()
+            .find(|f| f.path == "src/http/php_input.rs")
+            .unwrap();
+        let routes = input
+            .contents
+            .split_once("const FILE_ROUTES:")
+            .unwrap()
+            .1
+            .split_once("];")
+            .unwrap()
+            .0;
+        assert_eq!(
+            routes.contains("\"/door\""),
+            what != "text only",
+            "{what}: {routes}"
+        );
+    }
     let id = format!("handler:{CLASS}@pass");
     let unit = got
         .report

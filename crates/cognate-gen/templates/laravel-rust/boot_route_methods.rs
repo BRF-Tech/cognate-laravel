@@ -213,6 +213,36 @@ fn route_methods_app() -> laravel::Application {
         .create()
 }
 
+/// A file input left empty is missing. A repeated or ambiguous upload
+/// must not reach the handler, but a text-only route still reads its text.
+#[laravel::test(app = route_methods_app)]
+async fn upload_names_are_checked_only_on_file_routes(app: laravel::Application) {
+    let part = |key: &str, filename: &str, data: &str| {
+        format!("--X\r\nContent-Disposition: form-data; name=\"{key}\"; filename=\"{filename}\"\r\nContent-Type: text/plain\r\n\r\n{data}\r\n")
+    };
+    let first = part("doc", "first.txt", "first");
+    for (file, want) in [
+        (first.clone(), 200),
+        (part("doc", "", ""), 422),
+        (part("doc", "", "ignored"), 422),
+        (part(" doc", "first.txt", "first"), 501),
+        (part("doc[", "first.txt", "first"), 501),
+        (first + &part("doc", "second.txt", "second"), 501),
+    ] {
+        let body = format!("--X\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nready\r\n{file}--X--\r\n");
+        for (path, code) in [("/route-methods/skiffs/docs", want), ("/route-methods/skiffs", 200)] {
+            let response = app.request(laravel::axum::http::Method::POST, path)
+                .header("accept", "application/json")
+                .header("content-type", "multipart/form-data; boundary=X")
+                .body(body.clone()).await;
+            assert_eq!(response.status().as_u16(), code, "{path}: {file}");
+            if code == 200 {
+                assert_eq!(response.text(), "name=ready");
+            }
+        }
+    }
+}
+
 /// The app answers each request of the table as PHP does (status, `Allow`, `Content-Type`,
 /// `Cache-Control`, the body byte for byte; no body for `HEAD`), and a request PHP routed answers
 /// the same again as the connector sends it (`X-Cognate-Route` naming the route that answered),

@@ -21,6 +21,7 @@ pub mod kite_controller;
 pub mod lantern_controller;
 pub mod ledger_controller;
 pub mod locket_controller;
+pub mod loom_controller;
 pub mod map_controller;
 pub mod note_controller;
 pub mod params_controller;

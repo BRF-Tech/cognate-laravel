@@ -78,21 +78,26 @@ func SetLocale(ctx context.Context, locale string) error {
 }
 
 // Trans is __($key, $replace, $locale) / Translator::get: the JSON line of the locale, else the
-// group line of the locale then the fallback, else the key; a group's array as an Object.
+// group line of the locale then the fallback, else the key; a group's array as an Object, or as a
+// list where PHP's array is one.
 func Trans(ctx context.Context, key string, replace Object, locale string) any {
 	return trans(ctx, key, replace, locale, true)
 }
 
-// TransText is Trans read as text (an array prints as PHP's "Array").
+// TransText is Trans of a key that names a line; one that names a group stops the request.
 func TransText(ctx context.Context, key string, replace Object, locale string) string {
-	switch v := Trans(ctx, key, replace, locale).(type) {
-	case string:
-		return v
-	case Object:
-		return "Array"
-	default:
-		return Str(v)
+	return LineText(Trans(ctx, key, replace, locale))
+}
+
+// LineText is what Trans gives, where the code reads text and PHP's own error for a group of lines
+// depends on what it does with it: a group stops the generated code.
+func LineText(line any) string {
+	switch line.(type) {
+	case Object, []any:
+		stop("a translation key that names a group of lines, read as text")
 	}
+
+	return Str(line)
 }
 
 func trans(ctx context.Context, key string, replace Object, locale string, fallback bool) any {
@@ -132,7 +137,7 @@ func parseKey(key string) (namespace, group, item string, hasItem bool) {
 }
 
 // getLine is Translator::getLine: Arr::get of the item (the whole group without one); text
-// with its replacements, a non-empty array with them applied to every string in it.
+// with its replacements, a non-empty array with them applied to every string in it, a list as a list.
 func getLine(namespace, group, locale, item string, hasItem bool, replace Object) any {
 	lines, ok := langGroups[namespace+"|"+group+"|"+locale]
 	if !ok {
@@ -149,7 +154,7 @@ func getLine(namespace, group, locale, item string, hasItem bool, replace Object
 		if len(line) == 0 {
 			return nil
 		}
-		return replaceAll(line, replace)
+		return phpArray(replaceAll(line, replace))
 	}
 
 	return nil
@@ -251,7 +256,8 @@ func strtr(text string, pairs map[string]string) string {
 }
 
 // TransChoice is trans_choice($key, $number, $replace, $locale): the line of the locale that
-// has it (else the fallback's), the segment MessageSelector chooses, `:count` set.
+// has it (else the fallback's), the segment MessageSelector chooses, `:count` set. A key that names a
+// group of lines is choose's TypeError.
 func TransChoice(ctx context.Context, key string, number float64, replace Object, locale string) string {
 	if locale == "" {
 		locale = Locale(ctx)
@@ -259,7 +265,10 @@ func TransChoice(ctx context.Context, key string, number float64, replace Object
 	if line, ok := trans(ctx, key, nil, locale, false).(string); !ok || line == key {
 		locale = FallbackLocale
 	}
-	line := TransText(ctx, key, nil, locale)
+	line, ok := Trans(ctx, key, nil, locale).(string)
+	if !ok {
+		panic(Thrown("explode(): Argument #2 ($string) must be of type string, array given", "TypeError", "Error", "Throwable"))
+	}
 	if _, has := replace.Get("count"); !has {
 		replace = append(append(Object{}, replace...), Pair{Key: "count", Value: numberValue(number)})
 	}

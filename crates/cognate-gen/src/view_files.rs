@@ -29,6 +29,8 @@ pub struct ViewEntry {
     pub calls: Vec<(usize, ViewCall, Vec<String>)>,
     /// The view or a view it uses calls `@vite` (generators v0.12).
     pub uses_vite: bool,
+    /// It, or a view it uses, prints a line whose key may name a group (`blade::Converted::raises`).
+    pub raises: bool,
     /// Where the view or a view it uses reads PHP's flash (php-session-csrf, `flash.rs`):
     /// `resources/views/sky.blade.php:12: old('target')`.
     pub flash: Vec<String>,
@@ -374,6 +376,7 @@ impl<'f> Views<'f> {
         let mut uses_locale = false;
         let mut calls = Vec::new();
         let mut uses_vite = false;
+        let mut raises = false;
         let mut uses_user = false;
         let mut asks = BTreeMap::new();
         let mut cases = BTreeSet::new();
@@ -464,6 +467,7 @@ impl<'f> Views<'f> {
                         }
                         flash.push(format!("{rel}:{line}: {what}"));
                     }
+                    raises |= c.raises;
                     if c.uses_vite {
                         uses_vite = true;
                         if let Some(why) = &self.vite_gap {
@@ -532,6 +536,7 @@ impl<'f> Views<'f> {
             uses_locale,
             calls,
             uses_vite,
+            raises,
             flash,
             prints_token,
             uses_user,
@@ -596,6 +601,10 @@ impl blade::ViewApp for Views<'_> {
             return Some(words.contains(word));
         }
         self.registered.as_ref()?.contains(word).then_some(true)
+    }
+
+    fn names_group(&self, key: &str) -> bool {
+        crate::lang::key_kind(&self.facts.lang().lang, key) != crate::lang::KeyKind::Text
     }
 }
 

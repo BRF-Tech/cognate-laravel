@@ -419,7 +419,11 @@ fn early<'a>(
             !later.contains(&format!("name: {v:?}")) && !later.contains(&format!("var: {v:?}"))
         })
         .collect();
-    Early { valid, vars }
+    Early {
+        valid,
+        vars,
+        locale: !later.contains("SetLocale("),
+    }
 }
 
 /// The conversions the statements after a write run, each with the statement it can run before: the
@@ -460,9 +464,48 @@ fn php(op: &'static str, args: Vec<E>) -> E {
 struct Early<'a> {
     valid: &'a [(String, usize)],
     vars: BTreeSet<&'a str>,
+    /// The request's locale stays what it is.
+    locale: bool,
 }
 
 impl Early<'_> {
+    /// The text `e` as it can be read before the first write. An array in it is PHP's error at PHP's
+    /// place, not one here.
+    fn text(&self, e: &E, at: &mut usize) -> Option<E> {
+        match e {
+            E::Format(parts) => {
+                let parts: Option<_> = parts.iter().map(|p| self.text(p, at)).collect();
+                parts.map(E::Format)
+            }
+            E::App(a) => match &**a {
+                AppE::Php {
+                    op: "json_text",
+                    args,
+                } => Some(php("plain_text", vec![self.value(args.first()?, at)?.0])),
+                _ => None,
+            },
+            e => self.value(e, at).filter(|(_, o)| !o).map(|(e, _)| e),
+        }
+    }
+
+    /// The line a text needs, asked for before the first write: what its key names, whatever its
+    /// replacements are.
+    fn line(&self, line: &E, at: &mut usize) -> Option<E> {
+        let E::Trans { key, locale, .. } = line else {
+            return None;
+        };
+        let locale = match locale {
+            Some(l) => Some(Box::new(self.text(l, at)?)),
+            None => self.locale.then_some(None)?,
+        };
+        Some(E::Trans {
+            key: Box::new(self.text(key, at)?),
+            replace: Vec::new(),
+            locale,
+            json: true,
+        })
+    }
+
     /// `e` as it can be read before the first write, a value that isn't there as null, and whether
     /// its type is an optional one. `at` moves behind the validation it reads.
     fn value(&self, e: &E, at: &mut usize) -> Option<(E, bool)> {
@@ -519,6 +562,9 @@ impl Early<'_> {
 /// The operation `op` on what is known before the first write, null passing, where it is one that
 /// may answer 501 for its value.
 fn conversion(op: &str, args: &[E], early: &Early<'_>, at: &mut usize) -> Option<E> {
+    if op == "trans_text" {
+        return Some(php("trans_text", vec![early.line(args.first()?, at)?]));
+    }
     let (plain, optional) = match op {
         "int_from_text" | "opt_int_from_text" => ("int_from_text", "opt_int_from_text"),
         "enum_from_text" | "opt_enum_from_text" => ("enum_from_text", "opt_enum_from_text"),

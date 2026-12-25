@@ -332,6 +332,16 @@ Route::middleware('api')->controller(\App\Http\Controllers\SkeinController::clas
     Route::post('api/skeins/hush', 'hush');
 });
 
+// Language lines whose key the request gives, as text.
+Route::middleware('api')->controller(\App\Http\Controllers\LoomController::class)->group(function (): void {
+    Route::post('api/looms/text', 'text');
+    Route::post('api/looms/store', 'store');
+    Route::post('api/looms/late', 'late');
+    Route::post('api/looms/loud', 'loud');
+    Route::post('api/looms/line', 'line');
+    Route::post('api/looms/page', 'page');
+});
+
 // Coupons printed in loops by a service, and used once under a row lock.
 Route::middleware('api')->controller(\App\Http\Controllers\CouponController::class)->group(function (): void {
     Route::post('api/coupons/issue', 'issue');

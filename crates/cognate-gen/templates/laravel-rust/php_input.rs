@@ -424,6 +424,7 @@ struct Parts {
     left: Vec<u8>,
     at: At,
     fields: Vec<(Vec<u8>, Vec<u8>)>,
+    uploads: UploadNames,
     done: bool,
 }
 
@@ -444,6 +445,7 @@ impl Parts {
             left: b"\r\n".to_vec(),
             at: At::Content(None),
             fields: Vec::new(),
+            uploads: UploadNames::default(),
             done: false,
         }
     }
@@ -480,7 +482,7 @@ impl Parts {
                     let Some(end) = find(&self.left, b"\r\n\r\n") else {
                         return;
                     };
-                    let name = field_name(&self.left[..end]);
+                    let name = field_name(&self.left[..end], &mut self.uploads);
                     self.left.drain(..end + 4);
                     self.at = At::Content(name.map(|name| (name, Vec::new())));
                 }
@@ -494,12 +496,47 @@ fn find(bytes: &[u8], what: &[u8]) -> Option<usize> {
     bytes.windows(what.len()).position(|w| w == what)
 }
 
+/// Laravel Rust inserts the first file under a key, before PHP's name
+/// normalization. Do not let application middleware act on a different file.
+#[derive(Default)]
+struct UploadNames {
+    roots: std::collections::BTreeMap<Vec<u8>, bool>,
+    unsupported: bool,
+}
+
+impl UploadNames {
+    fn record(&mut self, name: &[u8]) {
+        let open = name.iter().position(|b| *b == b'[').unwrap_or(name.len());
+        let (base, mut rest) = name.split_at(open);
+        if base.is_empty() {
+            return;
+        }
+        let scalar = rest.is_empty();
+        self.unsupported |= base.iter().any(|b| matches!(b, b' ' | b'.' | 0));
+        if let Some(previous_scalar) = self.roots.insert(base.to_vec(), scalar) {
+            self.unsupported |= scalar || previous_scalar;
+        }
+        while !rest.is_empty() {
+            let Some(end) = rest.iter().position(|b| *b == b']') else {
+                self.unsupported = true;
+                return;
+            };
+            if !rest.starts_with(b"[") || rest[1..end].contains(&b'[') {
+                self.unsupported = true;
+                return;
+            }
+            rest = &rest[end + 1..];
+        }
+    }
+}
+
 /// A text field's name in its part's headers; `None` for a file and for a part without a name.
-fn field_name(headers: &[u8]) -> Option<Vec<u8>> {
+fn field_name(headers: &[u8], uploads: &mut UploadNames) -> Option<Vec<u8>> {
     let line = headers.split(|b| *b == b'\n').find(|line| {
         line.split(|b| *b == b':').next().is_some_and(|name| name.trim_ascii().eq_ignore_ascii_case(b"content-disposition"))
     })?;
     let (mut name, mut rest) = (None, line);
+    let mut file = false;
     while let Some(at) = rest.iter().position(|b| *b == b';') {
         rest = rest[at + 1..].trim_ascii_start();
         let Some(equals) = rest.iter().position(|b| *b == b'=') else {
@@ -525,12 +562,16 @@ fn field_name(headers: &[u8]) -> Option<Vec<u8>> {
             }
         }
         if key.eq_ignore_ascii_case(b"filename") || key.eq_ignore_ascii_case(b"filename*") {
-            return None;
+            file = true;
         }
         if key.eq_ignore_ascii_case(b"name") {
             name = Some(value);
         }
         rest = &rest[i.min(rest.len())..];
+    }
+    if file {
+        uploads.record(name.as_deref().unwrap_or_default());
+        return None;
     }
     name
 }
@@ -630,13 +671,14 @@ fn integer_key(key: &str) -> Option<i64> {
 
 /// A field's name as `php_register_variable_ex` (main/php_variables.c) reads it: the text before
 /// the first `[`, with `_` for each dot and blank, and the keys in brackets, `None` for `[]`. A
-/// first bracket that isn't closed is a `_` too; a later one ends the keys. `None` for a name PHP
+/// first bracket that isn't closed and any further opening brackets become `_` too. A broken
+/// bracket after a complete key ends the keys. `None` for a name PHP
 /// drops.
 fn php_name(name: &[u8]) -> Option<(String, Vec<Option<String>>)> {
     let name = &name[..name.iter().position(|b| *b == 0).unwrap_or(name.len())];
     let name = &name[name.iter().position(|b| *b != b' ').unwrap_or(name.len())..];
     let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
-    let plain = |bytes: &[u8]| bytes.iter().map(|b| if matches!(b, b' ' | b'.') { b'_' } else { *b }).collect::<Vec<u8>>();
+    let plain = |bytes: &[u8]| bytes.iter().map(|b| if matches!(b, b' ' | b'.' | b'[') { b'_' } else { *b }).collect::<Vec<u8>>();
     let open = name.iter().position(|b| *b == b'[').unwrap_or(name.len());
     if open == 0 {
         return None;
@@ -713,11 +755,19 @@ pub async fn merge_input(mut request: Request, next: Next) -> laravel::Result<Re
 
 /// Whether the request's route reads its input ([`INPUT_ROUTES`]).
 fn reads_input(request: &Request) -> bool {
+    listed(request, INPUT_ROUTES)
+}
+
+type InputRoute = (&'static [&'static str], &'static str, Option<&'static str>);
+
+const FILE_ROUTES: &[InputRoute] = &[];
+
+fn listed(request: &Request, routes: &[InputRoute]) -> bool {
     let Some(route) = request.current_route() else {
         return false;
     };
     let method = request.method().as_str();
-    INPUT_ROUTES
+    routes
         .iter()
         .any(|(methods, uri, domain)| *uri == route.uri() && *domain == route.domain() && methods.contains(&method))
 }
@@ -740,14 +790,31 @@ pub fn here(request: &Request) -> laravel::Result<()> {
     }
 }
 
+/// Load only on file-reading routes. The normal streaming reader still owns
+/// the bytes, temporary files and limits. The observer keeps header names only.
+async fn check_upload_names(request: &mut Request) -> laravel::Result<()> {
+    request.load_input().await?;
+    let form = request.extension::<PhpNames>().and_then(|names| names.form.as_ref());
+    if let Some(form) = form
+        && let Form::Parts(parts) = &*form.lock().unwrap_or_else(PoisonError::into_inner)
+        && parts.uploads.unsupported
+    {
+        return Err(not_here(request, "an upload name normalized or replaced differently by PHP"));
+    }
+    Ok(())
+}
+
 /// The check before anything reads the body, on a route that reads its input; any other route
 /// goes on untouched.
 #[middleware]
-pub async fn input_check(request: Request, next: Next) -> laravel::Result<Response> {
+pub async fn input_check(mut request: Request, next: Next) -> laravel::Result<Response> {
     if !reads_input(&request) {
         return Ok(next.run(request).await);
     }
     here(&request)?;
+    if multipart(&request) && listed(&request, FILE_ROUTES) {
+        check_upload_names(&mut request).await?;
+    }
     if !matches!(request.extension::<InputSource>(), Some(InputSource(Source::Json))) {
         return Ok(next.run(request).await);
     }

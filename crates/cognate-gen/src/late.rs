@@ -62,6 +62,7 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
         | "sent_opt_bool" | "input_text_or" | "bind_text" | "bind_opt_text" => {
             "a value of the request in another type than the code reads"
         }
+        "trans_text" => "a translation key that names a group of lines, read as text",
         "int_arithmetic" => "an integer operation whose result may leave the integers",
         "in_array_loose" => "`in_array()` of values of different types",
         "mb_strtolower" | "mb_strtoupper" => "a letter whose case PHP versions change differently",

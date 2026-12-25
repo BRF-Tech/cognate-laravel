@@ -50,6 +50,9 @@ pub struct Converted {
     /// It calls `@vite` (generators v0.12): the page renders through `crate::views::render`, which
     /// raises Laravel's Vite exceptions as PHP does.
     pub uses_vite: bool,
+    /// It prints a line whose key may name a group of them, for which PHP raises an error: the page
+    /// renders through `crate::views::render` too.
+    pub raises: bool,
     /// Where it reads what PHP flashed for this request: `old()` becomes laravel-rust's own
     /// `old()`, which can't see PHP's flash, so a page that shows it fails closed when PHP's flash
     /// was there (`flash.rs`). (line, what)
@@ -140,6 +143,11 @@ pub trait ViewApp {
     /// `None`: not known.
     fn registers(&self, _word: &str) -> Option<bool> {
         None
+    }
+
+    /// Whether `__($key)` may be a group of the app's language lines in some locale.
+    fn names_group(&self, _key: &str) -> bool {
+        false
     }
 }
 
@@ -787,8 +795,11 @@ impl Conv<'_> {
                     self.out.push_str(&links);
                     continue;
                 }
-                match echoed.and_then(|e| self.jinja(html_string_arg(&e).unwrap_or(&e))) {
-                    Some(j) => self.out.push_str(&format!("{{{{ ({j})|php|safe }}}}")),
+                match echoed.and_then(|e| {
+                    let e = html_string_arg(&e).unwrap_or(&e);
+                    Some((self.jinja(e)?, self.printer(e, "php_text")))
+                }) {
+                    Some((j, php)) => self.out.push_str(&format!("{{{{ ({j})|{php}|safe }}}}")),
                     None => self.out.push_str("{{ \"\" }}"),
                 }
             } else if rest.starts_with("{{") {
@@ -818,7 +829,11 @@ impl Conv<'_> {
                     None if self.mode.component && matches!(e, Expr::Var(_)) => {
                         Some(format!("{{{{ ({})|php_echo }}}}", self.jinja(&e)?))
                     }
-                    None => Some(format!("{{{{ ({})|php }}}}", self.jinja(&e)?)),
+                    None => {
+                        let j = self.jinja(&e)?;
+                        let php = self.printer(&e, "php_line");
+                        Some(format!("{{{{ ({j})|{php} }}}}"))
+                    }
                 });
                 self.out.push_str(echo.as_deref().unwrap_or("{{ \"\" }}"));
             } else if rest.starts_with("@@")
@@ -1388,9 +1403,9 @@ impl Conv<'_> {
                 };
                 if items.len() == 2 {
                     let value = items.remove(1);
-                    return match self.expr_source(&value) {
-                        Some(j) => {
-                            format!("{{% block {block} %}}{{{{ ({j})|php }}}}{{% endblock %}}")
+                    return match self.printed_source(&value, "php_line") {
+                        Some((j, php)) => {
+                            format!("{{% block {block} %}}{{{{ ({j})|{php} }}}}{{% endblock %}}")
                         }
                         None => String::new(),
                     };
@@ -1448,8 +1463,8 @@ impl Conv<'_> {
                     return String::new();
                 }
                 let function = if name == "lang" { "__" } else { "trans_choice" };
-                match self.expr_source(&format!("{function}({a})")) {
-                    Some(j) => format!("{{{{ ({j})|php|safe }}}}"),
+                match self.printed_source(&format!("{function}({a})"), "php_text") {
+                    Some((j, php)) => format!("{{{{ ({j})|{php}|safe }}}}"),
                     None => String::new(),
                 }
             }
@@ -1748,6 +1763,37 @@ impl Conv<'_> {
         self.jinja(&e)
     }
 
+    /// An expression the view prints, and the filter that prints it ([`Self::printer`]).
+    fn printed_source(&mut self, src: &str, line: &'static str) -> Option<(String, &'static str)> {
+        let e = self.parse_expr(src)?;
+        Some((self.jinja(&e)?, self.printer(&e, line)))
+    }
+
+    /// The filter that prints `e`: `line` for `__($key)` whose key may name a group of lines, PHP's
+    /// error (`php_line` where Blade escapes it, `php_text` where PHP converts it). An error page's
+    /// own lines stay with `php`: the page isn't rendered through `crate::views::render`.
+    fn printer(&mut self, e: &Expr, line: &'static str) -> &'static str {
+        let Expr::Call(name, args) = e else {
+            return "php";
+        };
+        let line = match (name.as_str(), args.first().map(|a| &a.value)) {
+            ("__" | "trans" | "trans_choice", Some(Expr::Str(key)))
+                if !self.words.is_some_and(|app| app.names_group(key)) =>
+            {
+                return "php";
+            }
+            ("__" | "trans", Some(_)) => line,
+            // `php_trans_choice` raises its own.
+            ("trans_choice", Some(_)) => "php",
+            _ => return "php",
+        };
+        if self.mode.error_view || self.mode.no_lang {
+            return "php";
+        }
+        self.result.raises = true;
+        line
+    }
+
     /// An expression the view writes as JSON.
     fn written_source(&mut self, src: &str) -> Option<String> {
         let e = self.parse_expr(src)?;
@@ -1918,14 +1964,15 @@ impl Conv<'_> {
             Expr::Interp(parts) => {
                 let mut out = Vec::new();
                 for p in parts {
-                    out.push(format!("({})|php", self.jinja(p)?));
+                    let j = self.jinja(p)?;
+                    out.push(format!("({j})|{}", self.printer(p, "php_text")));
                 }
                 format!("({})", out.join(" ~ "))
             }
             Expr::Binary(BinOp::Concat, l, r) => {
-                let l = self.jinja(l)?;
-                let r = self.jinja(r)?;
-                format!("(({l})|php ~ ({r})|php)")
+                let (left, right) = (self.jinja(l)?, self.jinja(r)?);
+                let (l, r) = (self.printer(l, "php_text"), self.printer(r, "php_text"));
+                format!("(({left})|{l} ~ ({right})|{r})")
             }
             Expr::Binary(BinOp::Coalesce, l, r) => {
                 let set = self.isset(l)?;
@@ -3102,6 +3149,48 @@ mod tests {
         }
         fn registers(&self, word: &str) -> Option<bool> {
             Some(word == "role")
+        }
+    }
+
+    /// A key that may name a group of lines prints through the filter that raises PHP's error.
+    #[test]
+    fn a_line_whose_key_may_name_a_group_raises() {
+        struct Lines;
+        impl ViewApp for Lines {
+            fn component(&self, _tag: &str) -> Result<Component, String> {
+                Err("none".to_owned())
+            }
+            fn names_group(&self, key: &str) -> bool {
+                key == "web.pair"
+            }
+        }
+        for (page, template, raises) in [
+            (
+                "{{ __('web.hi') }}",
+                "{{ (php_trans(\"web.hi\"))|php }}",
+                false,
+            ),
+            (
+                "{{ __('web.pair') }}",
+                "{{ (php_trans(\"web.pair\"))|php_line }}",
+                true,
+            ),
+            ("{{ trans($k) }}", "{{ (php_trans(k))|php_line }}", true),
+            ("{!! __($k) !!}", "{{ (php_trans(k))|php_text|safe }}", true),
+            ("@lang($k)", "{{ (php_trans(k))|php_text|safe }}", true),
+            (
+                "{{ 'a'.__($k) }}",
+                "{{ (((\"a\")|php ~ (php_trans(k))|php_text))|php }}",
+                true,
+            ),
+            (
+                "{{ trans_choice($k, 2) }}",
+                "{{ (php_trans_choice(k, 2))|php }}",
+                true,
+            ),
+        ] {
+            let c = convert_with_calls(page, &BTreeMap::new(), &mut Vec::new(), &Lines);
+            assert_eq!((&*c.template, c.raises), (template, raises), "{page}");
         }
     }
 

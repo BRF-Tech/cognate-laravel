@@ -1,0 +1,11 @@
+<p>{{out (php (get (get $ "skein") "code"))}}</p>
+{{if (jtruthy (jeq (get $ "kind") 1))}}<p>{{out (php (line (trans (concat (raw "looms.") (raw (get $ "word"))))))}}</p>
+{{else if (jtruthy (jeq (get $ "kind") 2))}}<p>{{out (raw (lineText (trans (concat (raw "looms.") (raw (get $ "word"))))))}}</p>
+{{else if (jtruthy (jeq (get $ "kind") 3))}}<p>{{out (raw (lineText (trans (concat (raw "looms.") (raw (get $ "word"))) (dict "who" (get $ "word")))))}}</p>
+{{else if (jtruthy (jeq (get $ "kind") 4))}}<p>{{out (php (concat (raw "l & ") (raw (lineText (trans (concat (raw "looms.") (raw (get $ "word"))))))))}}</p>
+{{else if (jtruthy (jeq (get $ "kind") 5))}}<p>{{out (php (transChoice (concat (raw "looms.") (raw (get $ "word"))) 2))}}</p>
+{{else if (jtruthy (jeq (get $ "kind") 6))}}<p>{{out (raw (transChoice (concat (raw "looms.") (raw (get $ "word"))) 1))}}</p>
+{{else if (jtruthy (jeq (get $ "kind") 7))}}<p>{{out (php (line (trans "looms.pair")))}}</p>
+{{else if (jtruthy (jeq (get $ "kind") 8))}}<p>{{out (raw (lineText (trans "looms.list")))}}</p>
+{{else}}<p>{{out (php (concat (raw "w: ") (raw (get $ "word"))))}}</p>
+{{end}}

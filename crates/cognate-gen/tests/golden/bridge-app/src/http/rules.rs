@@ -92,7 +92,10 @@ where
             return Err(not_translated("the rules of a list of uploaded files"));
         }
         match request.validate::<T>().await {
-            Ok(valid) => files.extend(valid.files().into_iter().map(|(key, file)| (key, Ok(file)))),
+            // An empty client filename is a browser's unselected file input.
+            Ok(valid) => files.extend(valid.files().into_iter()
+                .filter(|(_, file)| !file.client_name().is_empty())
+                .map(|(key, file)| (key, Ok(file)))),
             Err(ValidationError::Failed(error)) => return Err(error),
             Err(ValidationError::Invalid(invalid)) => {
                 if T::FILES.len() > 1 {
@@ -101,6 +104,12 @@ where
                 for (key, messages) in invalid.errors() {
                     match T::FILES.iter().find(|file| *file == key) {
                         Some(file) => files.push((file, Err(messages.clone()))),
+                        // Laravel Rust reports duplicate uploads even on a text-only
+                        // form. An unrelated conflict cannot affect its validated fields.
+                        None if T::FILES.is_empty() && !rules.fields.iter().any(|(field, _)| {
+                            let root = field.split('.').next().unwrap_or_default();
+                            root == "*" || key.split('.').next() == Some(root)
+                        }) => continue,
                         None => return Err(not_translated(format!("an uploaded file under a key whose rules ask for none: {key}"))),
                     }
                 }

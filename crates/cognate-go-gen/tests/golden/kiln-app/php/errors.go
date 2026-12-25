@@ -487,6 +487,24 @@ func Render(r *web.Request, err error) *web.Response {
 	return res
 }
 
+// renderedByApp is the app's render callbacks' answer. One that stops in an expression (stop) answers
+// that error, as a handler does.
+func renderedByApp(r *web.Request, e *Exception) (res *web.Response) {
+	defer func() {
+		raised := recover()
+		if raised == nil {
+			return
+		}
+		guard, ok := raised.(*Exception)
+		if !ok || !guard.InstanceOf(NotTranslatedClass) {
+			panic(raised)
+		}
+		res = web.Fail(guard)
+	}()
+
+	return RenderCallback(r, e)
+}
+
 func renderException(r *web.Request, err error) *web.Response {
 	e := Of(r, err)
 	if e.InstanceOf(NotTranslatedClass) {
@@ -494,7 +512,7 @@ func renderException(r *web.Request, err error) *web.Response {
 		// closed): 501, as php.NotTranslated answers, and not through the app's callbacks.
 		e = &Exception{Classes: []string{NotTranslatedClass}, Message: "Not Implemented", Status: http.StatusNotImplemented}
 	} else if RenderCallback != nil {
-		if res := RenderCallback(r, e); res != nil {
+		if res := renderedByApp(r, e); res != nil {
 			renderedAs(r, err, false)
 
 			return res

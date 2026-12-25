@@ -3859,11 +3859,16 @@ by rule:
   key, as `$line ?: $key` does), then `group.key.path` by `Arr::get` (a literal key with dots
   first), in the locale and then the fallback locale; a non-string scalar is a miss; a key nobody
   has answers itself. `__('file')` and other keys that name an array give the whole group, with
-  every leaf replaced.
+  every leaf replaced. A key computed at run time may name one: returned from a route or put in
+  JSON it is the array, as in PHP. PHP converts no array to text, so in `.`, an interpolation,
+  `(string)`, `{{ }}`, `{!! !!}` and `@lang` it is PHP's own exception (a 500; in a view inside
+  Laravel's `ViewException`), and anywhere else the code reads text a named `501`, which comes
+  before the first write where the key is known by then.
 - `choice` (`trans_choice()`): the locale is the current one if it has the key, else the fallback
   (`localeForChoice`); `{n}` and `[a,b]`/`[a,*]`/`[*,b]` conditions compare like PHP 8 compares a
   number with a string; otherwise `getPluralIndex`, with Laravel's locale list (`tr` → one form,
-  `en` → two, `ru`, `ar`, `pl`, ... their own); `:count` is added unless given.
+  `en` → two, `ru`, `ar`, `pl`, ... their own); `:count` is added unless given. A key that names a
+  group is PHP's `TypeError`.
 - `makeReplacements`: `:key`, `:Key` (`Str::ucfirst`) and `:KEY` (`Str::upper`, `mb_strtoupper`),
   applied with `strtr` (longest key first, replaced text never searched again). Values may be
   text, integers, floats (printed with `precision=14`), booleans and null.

@@ -147,6 +147,8 @@ pub enum RExprKind {
     },
     /// `__($key)` in the request's locale.
     Trans(Box<RExpr>),
+    /// The same as an array's value: the line, or the group of lines the key names.
+    TransJson(Box<RExpr>),
     /// `config('app.debug')`.
     AppDebug,
     /// `Lang::has($key)` in the request's locale.

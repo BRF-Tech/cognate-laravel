@@ -1,0 +1,11 @@
+<p>{{ (skein.code)|php }}</p>
+{% if (kind == 1) %}<p>{{ (php_trans((("looms.")|php ~ (word)|php)))|php_line }}</p>
+{% elif (kind == 2) %}<p>{{ (php_trans((("looms.")|php ~ (word)|php)))|php_text|safe }}</p>
+{% elif (kind == 3) %}<p>{{ (php_trans((("looms.")|php ~ (word)|php), {"who": word}))|php_text|safe }}</p>
+{% elif (kind == 4) %}<p>{{ ((("l & ")|php ~ (php_trans((("looms.")|php ~ (word)|php)))|php_text))|php }}</p>
+{% elif (kind == 5) %}<p>{{ (php_trans_choice((("looms.")|php ~ (word)|php), 2))|php }}</p>
+{% elif (kind == 6) %}<p>{{ (php_trans_choice((("looms.")|php ~ (word)|php), 1))|php|safe }}</p>
+{% elif (kind == 7) %}<p>{{ (php_trans("looms.pair"))|php_line }}</p>
+{% elif (kind == 8) %}<p>{{ (php_trans("looms.list"))|php_text|safe }}</p>
+{% else %}<p>{{ ((("w: ")|php ~ (word)|php))|php }}</p>
+{% endif %}

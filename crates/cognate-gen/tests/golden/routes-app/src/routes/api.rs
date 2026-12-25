@@ -240,6 +240,18 @@ pub fn routes(route: &mut Router) {
     route.get("/lockets/some", handlers::locket_controller::some);
     // GET|HEAD api/lockets/wrapped
     route.get("/lockets/wrapped", handlers::locket_controller::wrapped);
+    // POST api/looms/late
+    route.post("/looms/late", handlers::loom_controller::late);
+    // POST api/looms/line
+    route.post("/looms/line", handlers::loom_controller::line);
+    // POST api/looms/loud
+    route.post("/looms/loud", handlers::loom_controller::loud);
+    // POST api/looms/page
+    route.post("/looms/page", handlers::loom_controller::page);
+    // POST api/looms/store
+    route.post("/looms/store", handlers::loom_controller::store);
+    // POST api/looms/text
+    route.post("/looms/text", handlers::loom_controller::text);
     // POST api/markers
     route.post("/markers", handlers::buoy_controller::mark);
     // GET|HEAD api/pages/books

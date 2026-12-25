@@ -4049,9 +4049,43 @@ fn input_methods(app: &App, r: &Route, web: bool) -> Vec<String> {
     }
 }
 
+/// Bodies using file()/hasFile() without a matching validation are already
+/// refused by the route check. A translated all() can read files on its own.
+fn reads_uploads(app: &App, route: &Route) -> bool {
+    let RouteTarget::Handler { module, function } = &route.target else {
+        return false;
+    };
+    let Some(handler) = app
+        .handlers
+        .iter()
+        .filter(|m| m.module == *module)
+        .flat_map(|m| m.handlers.iter().chain(&m.helpers))
+        .find(|h| h.function == *function)
+    else {
+        return false;
+    };
+    let Body::Translated(body) = &handler.body else {
+        return false;
+    };
+    let mut files = app.inputs.iter().flat_map(|m| &m.inputs).any(|input| {
+        input.php == handler.php && input.fields.iter().any(|f| f.ty == InputType::File)
+    });
+    use crate::body::walk::{Visit, each_call_in_stmts};
+    each_call_in_stmts(&body.stmts, &mut |visit| {
+        files |= matches!(
+            visit,
+            Visit::Op {
+                op: "request_all",
+                ..
+            }
+        );
+    });
+    files
+}
+
 /// The routes that read their input: (methods, URI as laravel-rust reports it (the API prefix
 /// included, as in `src/route_check.rs`), domain).
-fn input_routes(app: &App) -> Vec<(Vec<String>, String, Option<String>)> {
+fn input_routes(app: &App, files_only: bool) -> Vec<(Vec<String>, String, Option<String>)> {
     let api_prefix = app.routes.api_prefix.as_deref().unwrap_or("/api");
     let groups: [(&[Route], Option<&str>, bool); 3] = [
         (&app.routes.web, None, true),
@@ -4061,6 +4095,9 @@ fn input_routes(app: &App) -> Vec<(Vec<String>, String, Option<String>)> {
     let mut out = Vec::new();
     for (routes, prefix, web) in groups {
         for r in routes {
+            if files_only && !reads_uploads(app, r) {
+                continue;
+            }
             let methods = input_methods(app, r, web);
             if methods.is_empty() {
                 continue;
@@ -4089,7 +4126,7 @@ fn native_csrf_used(app: &App) -> bool {
 /// something in the crate reads the request's input (a validated input, a middleware or a
 /// handler that reads it).
 pub(super) fn carries_php_input(app: &App) -> bool {
-    !input_routes(app).is_empty()
+    !input_routes(app, false).is_empty()
         || !app.inputs.is_empty()
         || app
             .middleware
@@ -4156,7 +4193,7 @@ fn php_input_rs(app: &App) -> String {
             .map_or("None".to_owned(), |m| format!("Some({m})"))
     );
     s.push_str("\n/// The routes that read their input before the handler's body runs: (methods, URI, domain).\npub static INPUT_ROUTES: &[(&[&str], &str, Option<&str>)] = &[\n");
-    for (methods, uri, domain) in input_routes(app) {
+    for (methods, uri, domain) in input_routes(app, false) {
         let _ = writeln!(
             s,
             "    (&[{}], {}, {}),",
@@ -4172,6 +4209,28 @@ fn php_input_rs(app: &App) -> String {
         );
     }
     s.push_str("];\n");
+    let mut files = String::new();
+    for (methods, uri, domain) in input_routes(app, true) {
+        let _ = writeln!(
+            files,
+            "    (&[{}], {}, {}),",
+            methods
+                .iter()
+                .map(|m| lit(m))
+                .collect::<Vec<_>>()
+                .join(", "),
+            lit(&uri),
+            domain
+                .as_deref()
+                .map_or("None".to_owned(), |d| format!("Some({})", lit(d))),
+        );
+    }
+    if !files.is_empty() {
+        s = s.replace(
+            "const FILE_ROUTES: &[InputRoute] = &[];",
+            &format!("const FILE_ROUTES: &[InputRoute] = &[\n{files}];"),
+        );
+    }
     if native_csrf_used(app) {
         s.push_str(include_str!("../../templates/laravel-rust/csrf_input.rs"));
         s.push_str(include_str!("../../templates/laravel-rust/native_csrf.rs"));
@@ -6598,11 +6657,13 @@ fn expr(e: &E) -> String {
             key,
             number,
             countable,
+            refuses,
             replace,
             locale,
         } => format!(
-            "{}.choice({}, {}, &[{}], {})",
+            "{}.{}({}, {}, &[{}], {}){}",
             crate::body::LOCALE_VAR,
+            if *refuses { "try_choice" } else { "choice" },
             trans_key(key),
             if *countable {
                 format!("{}.len()", expr(number))
@@ -6610,7 +6671,8 @@ fn expr(e: &E) -> String {
                 expr(number)
             },
             trans_replace(replace),
-            trans_locale(locale.as_deref())
+            trans_locale(locale.as_deref()),
+            if *refuses { "?" } else { "" }
         ),
     }
 }

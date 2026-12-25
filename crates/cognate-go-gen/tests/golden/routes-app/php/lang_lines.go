@@ -4,5 +4,6 @@
 package php
 
 func init() {
+	groupLines("*", "looms", "en", Object{{Key: "one", Value: "One loom for :who"}, {Key: "amp", Value: "Warp & <weft>"}, {Key: "count", Value: "{1} One loom|[2,*] :count looms"}, {Key: "pair", Value: Object{{Key: "left", Value: "Left"}, {Key: "right", Value: "Right :who"}, {Key: "deep", Value: Object{{Key: "last", Value: "Last"}}}}}, {Key: "list", Value: Object{{Key: "0", Value: "first"}, {Key: "1", Value: "second"}}}, {Key: "none", Value: Object{}}, {Key: "size", Value: int64(5)}})
 	groupLines("*", "pagination", "en", Object{{Key: "previous", Value: "&laquo; Previous"}, {Key: "next", Value: "Next &raquo;"}})
 }
