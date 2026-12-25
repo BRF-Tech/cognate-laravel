@@ -366,7 +366,8 @@ impl Target for LaravelRust {
                 ),
             );
             for j in &app.jobs {
-                add(&format!("src/jobs/{}.rs", j.module), job_module(j));
+                let here = app.bridge.tenant && app.queue.is_some();
+                add(&format!("src/jobs/{}.rs", j.module), job_module(j, here));
             }
         }
         if !app.commands.is_empty() {
@@ -4828,7 +4829,9 @@ fn gap_lines(s: &mut String, gaps: &[crate::report::Gap], indent: &str) {
     }
 }
 
-fn job_module(j: &Job) -> String {
+/// `src/jobs/<job>.rs`. `here`: the app starts tenants and sends jobs, so a job without a tenant of its own
+/// may be a `sync` one sent in one (`crate::queueing::here`).
+fn job_module(j: &Job, here: bool) -> String {
     let mut s = format!(
         "{HEADER}\n//! The queued job `{}` ({}).\n\n#![allow(unused_imports, unused_variables)]\n\nuse laravel::prelude::*;\nuse laravel::queue::{{Attempt, Queueable, job}};\n\nuse crate::models::*;\n\n",
         j.php_class, j.source
@@ -4878,18 +4881,44 @@ fn job_module(j: &Job) -> String {
         // In the tenant it was dispatched in (stancl's `QueueTenancyBootstrapper` initializes it on
         // `JobProcessing`, before the job runs, a sync job included; `failed()` runs before
         // `JobFailed` ends it, Laravel 13 `Job::fail`), centrally without one.
-        Some(stmts) if j.tenant.is_some() => {
+        Some(stmts) if j.tenant.is_some() || here => {
             let (param, arg) = if j.attempt {
                 (", attempt: &Attempt", "attempt")
             } else {
                 ("", "")
             };
+            let own = |call: &str| {
+                if here {
+                    format!("crate::queueing::here({call}).await")
+                } else {
+                    format!("{call}.await")
+                }
+            };
+            let body = |call: &str| {
+                if j.tenant.is_none() {
+                    return format!("        {}\n", own(call));
+                }
+                format!(
+                    "        match self.tenant_id.clone() {{\n            Some(cognate_tenant) => {{\n                crate::bridge::run_in(&cognate_tenant, {call}).await\n            }}\n            None => {},\n        }}\n",
+                    own(call)
+                )
+            };
+            let how = if j.tenant.is_some() {
+                "`handle()` in the tenant the job was dispatched in (stancl's\n    /// `QueueTenancyBootstrapper`), centrally for a central dispatch."
+            } else {
+                "`handle()`: centrally in a worker, a `sync` job where it was sent (stancl's\n    /// `QueueTenancyBootstrapper` isn't registered)."
+            };
             let _ = writeln!(
                 s,
-                "    /// cognate: `handle()` in the tenant the job was dispatched in (stancl's\n    /// `QueueTenancyBootstrapper`), centrally for a central dispatch.\n    async fn handle(self{param}) -> laravel::Result<()> {{\n        match self.tenant_id.clone() {{\n            Some(cognate_tenant) => {{\n                crate::bridge::run_in(&cognate_tenant, self.cognate_handle({arg})).await\n            }}\n            None => self.cognate_handle({arg}).await,\n        }}\n    }}"
+                "    /// cognate: {how}\n    async fn handle(self{param}) -> laravel::Result<()> {{\n{}    }}",
+                body(&format!("self.cognate_handle({arg})"))
             );
             if j.failed.is_some() {
-                s.push_str("\n    /// cognate: `failed()` in the same tenant (PHP calls it before `JobFailed` ends the tenancy).\n    async fn failed(self, cognate_error: &laravel::Error) -> laravel::Result<()> {\n        match self.tenant_id.clone() {\n            Some(cognate_tenant) => {\n                crate::bridge::run_in(&cognate_tenant, self.cognate_failed(cognate_error)).await\n            }\n            None => self.cognate_failed(cognate_error).await,\n        }\n    }\n");
+                let _ = write!(
+                    s,
+                    "\n    /// cognate: `failed()` in the same tenant (PHP calls it before `JobFailed` ends the tenancy).\n    async fn failed(self, cognate_error: &laravel::Error) -> laravel::Result<()> {{\n{}    }}\n",
+                    body("self.cognate_failed(cognate_error)")
+                );
             }
             let _ = writeln!(s, "}}\n\nimpl {} {{", j.name);
             let _ = writeln!(
