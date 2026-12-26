@@ -91,6 +91,9 @@ apply. What it would answer otherwise is a named 501, before the action's first 
   in the query itself, one in the code or `$request->input('name')`, is bound as PHP binds it.
   Where a query compares a variable that was read from the request, a text is compared and a
   number answers 501.
+- `where()` of a text column with a value a service gave, such as a field of decoded JSON, itself or
+  through an array given to a method. `find()` with such a value is translated: PHP makes text of it
+  where the model's key type is `string`.
 - A `where()` on a JSON column.
 - `get(['notes'])` of a JSON or enum column, or of a model with a connection of its own, without
   an order by the key: PHP selects these columns alone, and an index that holds them may decide

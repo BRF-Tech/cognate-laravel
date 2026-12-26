@@ -204,10 +204,18 @@ one_app() {
             # a write of a model with an event of its own, and a variable a loop or a list leaves a value in.
             # An `orWhere()` outside of a group and `pluck()` on the model's class aren't translated
             # for any database.
-            except='(kept/|either |priced |guests/list )'
+            # A plain `where()` with a field of decoded JSON is refused by name (checked below).
+            except='(kept/|either |priced |guests/list |moored/name |moored/listed )'
             [[ $app$target != storesgo ]] || except=cached/
             # A query on a relation whose keys are text isn't translated for Laravel Go.
             [[ $app$target != queriesgo ]] || except="($except|tagged/flag/|tagged/strike)"
+            if [[ $app == queries ]] && ! jq -e '
+                def gaps($name): [.units[] | select(.id == "handler:App\\Http\\Controllers\\MooringController@" + $name) | .gaps[]?.construct];
+                gaps("claimedName") == ["MySQL query of a text column with a value that may be a number"]
+                and gaps("listed") == ["call of `MooringController::among()`, not translated"]' "$made/cognate/report.json" > /dev/null; then
+                echo "moored/name and moored/listed are refused by another name on $target"
+                failed=1
+            fi
             if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -vE " $except"; then
                 grep '^501' "$out/$target.txt" | cut -c1-330 | sort -u -k3,3 | head -40
                 failed=1
