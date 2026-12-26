@@ -13,6 +13,6 @@ class Barge extends Model
 
     public function entries(): HasMany
     {
-        return $this->hasMany(Entry::class, 'slug', 'name');
+        return $this->hasMany(Entry::class, 'name', 'name');
     }
 }
