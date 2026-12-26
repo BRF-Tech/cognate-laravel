@@ -260,5 +260,12 @@
         "public": {},
         "status": 200,
         "body": "<p>seal&#039;ed: 15</p>\n<p>bare: 14</p>\n\n"
+    },
+    {
+        "method": "GET",
+        "path": "/ledger-givers",
+        "form": "",
+        "public": {},
+        "status": 500
     }
 ]

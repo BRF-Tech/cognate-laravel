@@ -135,6 +135,7 @@ foreach ([
     ['GET', '/ledger-barges/8/crews', ''],
     ['GET', '/ledger-badges', ''],
     ['GET', '/ledger-counted', ''],
+    ['GET', '/ledger-givers', ''],
 ] as $sent) {
     $build = $sent[1] === '/ledger-assets' && array_keys($sent[3]) === ['build/manifest.json'];
     if (match ($argv[1] ?? '') { 'same' => $build, 'assets' => ! $build, default => false }) {
