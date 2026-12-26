@@ -396,6 +396,35 @@ func TestQueuedJobsRunInTheirTenant(t *testing.T) {
 	}
 }
 
+// TestAQueryInsideACentralOneIsNotMovedThere: the value of a query on the central connection is
+// read where PHP reads it. With one note in the tenant and two in the central database, `counted`
+// is the central note 1 in PHP; a read this app would make in the central database too is a 501.
+func TestAQueryInsideACentralOneIsNotMovedThere(t *testing.T) {
+	a := newTenantApp(t, "sync", "pgsql")
+	a.reset()
+	a.run([]string{"DELETE FROM tenant_south.notes WHERE id = 2", "UPDATE public.notes SET title = 'central ' || id"})
+	for _, want := range []struct {
+		path   string
+		status int
+		title  string
+	}{
+		{"note-counts", http.StatusNotImplemented, ""},
+		{"note-counts/apart", http.StatusNotImplemented, ""},
+		{"notes/1/following", http.StatusOK, "central 2"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/"+want.path, nil)
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("X-Access-Key", "south")
+		res := httptest.NewRecorder()
+		a.app.ServeHTTP(res, req)
+		var note struct{ Title string }
+		_ = json.Unmarshal(res.Body.Bytes(), &note)
+		if res.Code != want.status || note.Title != want.title {
+			t.Errorf("%s answered %d with %q, want %d with %q", want.path, res.Code, note.Title, want.status, want.title)
+		}
+	}
+}
+
 // TestAJobThatCantBeSentStopsBeforeTheMiddlewareWrites: the route's middleware keeps the access key's
 // last use, so the 501 of a queue without its table comes before it.
 func TestAJobThatCantBeSentStopsBeforeTheMiddlewareWrites(t *testing.T) {

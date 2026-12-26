@@ -12,6 +12,8 @@ pub mod app;
 pub mod carbon;
 #[path = "body_cases.rs"]
 mod cases;
+#[path = "body_central.rs"]
+mod central;
 #[path = "body_changes.rs"]
 pub mod changes;
 #[path = "body_coll.rs"]
@@ -4131,7 +4133,8 @@ impl<'c, 'a> T<'c, 'a> {
             var: var.clone(),
             fields,
             quietly,
-            model: keyed.then(|| model.clone()),
+            // A model on the central connection is named for `leaves_central`, which refuses it.
+            model: (keyed || self.central(&model)).then(|| model.clone()),
         }]))
     }
 }
@@ -4257,7 +4260,10 @@ impl T<'_, '_> {
         let dates = std::mem::take(&mut *self.json_sqlite_dates.borrow_mut());
         let tiny = std::mem::take(&mut *self.sqlite_tiny_reads.borrow_mut());
         let mut out = out?;
-        if self.reads_deleted(s.line(), &out) || self.mysql_refused(s.line(), &mut out) {
+        if self.reads_deleted(s.line(), &out)
+            || self.leaves_central(s.line(), &out)
+            || self.mysql_refused(s.line(), &mut out)
+        {
             return None;
         }
         for column in dates {
@@ -5798,7 +5804,8 @@ impl T<'_, '_> {
     }
 
     /// A relation read on a value whose origin the view doesn't show (a component's own
-    /// variable, say): nothing tells whether it is loaded, so it is a gap (`false`).
+    /// variable, say): nothing tells whether it is loaded, so it is a gap (`false`). So is a column
+    /// kept out of the model's JSON, which the view's data doesn't have.
     fn view_untraced(
         &mut self,
         line: u32,
@@ -5809,7 +5816,14 @@ impl T<'_, '_> {
             return true;
         };
         let mut found = std::collections::BTreeSet::new();
+        let mut hidden = std::collections::BTreeSet::new();
         for m in view_models(app, tys) {
+            for f in m.fields.iter().filter(|f| f.hidden) {
+                let column = f.column.as_deref().unwrap_or(&f.name);
+                if untraced.contains(column) {
+                    hidden.insert(format!("`{}::{column}`", m.name));
+                }
+            }
             for r in m
                 .relations
                 .iter()
@@ -5826,7 +5840,15 @@ impl T<'_, '_> {
                 f.clone(),
             );
         }
-        found.is_empty()
+        for f in &hidden {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "view reads a hidden column on a value a component or the view itself sets",
+                f.clone(),
+            );
+        }
+        found.is_empty() && hidden.is_empty()
     }
 
     /// `view()`'s data with an enum's `cases()` as what a view reads of them.
@@ -6704,7 +6726,6 @@ impl T<'_, '_> {
         if let Some(page) = self.page_json(&v) {
             return page;
         }
-        self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);
         if let E::Var(name, _) = &v
             && self.load_statements.contains(name)
@@ -7228,7 +7249,10 @@ impl T<'_, '_> {
             }
         };
         Some((
-            E::OnConnection(connection.clone(), Box::new(find)),
+            E::OnConnection(
+                self.connection_read(class, &model, connection),
+                Box::new(find),
+            ),
             Ty::OptModel(model),
         ))
     }
@@ -7651,6 +7675,9 @@ impl T<'_, '_> {
             return None;
         };
         if let Some(model) = self.ctx.structs.get(class).cloned() {
+            if self.central(&model) && matches!(method.as_str(), "find" | "findOrFail" | "all") {
+                return self.expr(line, &central::query(class, method, args));
+            }
             return match (method.as_str(), args.len()) {
                 ("findOrFail", 1) => {
                     let (k, _) = self.expr(line, &args[0].value)?;
@@ -8211,7 +8238,9 @@ impl T<'_, '_> {
             match (*m, args.len()) {
                 ("query", 0) => {}
                 ("on", 1) if i == 0 => match pos(0) {
-                    Some(Expr::Str(c)) => connection = Some(c.clone()),
+                    Some(Expr::Str(c)) => {
+                        connection = Some(self.connection_read(&class, &model, c));
+                    }
                     _ => {
                         self.gap(
                             line,

@@ -8810,24 +8810,6 @@ impl T<'_, '_> {
             .collect()
     }
 
-    /// A model value made JSON (`json()`): its secure columns, noted for the statement.
-    pub(super) fn note_secure_json(&self, ty: &Ty) {
-        let name = match ty {
-            Ty::Model(m)
-            | Ty::OptModel(m)
-            | Ty::Models(m)
-            | Ty::KeyedModels(m)
-            | Ty::Groups(m)
-            | Ty::Page(m) => m,
-            Ty::Opt(inner) => return self.note_secure_json(inner),
-            _ => return,
-        };
-        let columns = self.secure_serialized(name);
-        if !columns.is_empty() {
-            self.json_gaps.borrow_mut().push(columns.join(", "));
-        }
-    }
-
     pub(super) fn sqlite_date_json_gap(&mut self, line: u32, column: String) {
         let gap = Gap {
             class: GapClass::NotYet,
@@ -8871,8 +8853,9 @@ impl T<'_, '_> {
     }
 
     /// A model value made JSON (`json()`), the relations an eager load put on it included: the
-    /// columns its models leave out that PHP's JSON shows ([`Self::left_out_serialized`]), noted
-    /// for the statement, which answers 501 naming them.
+    /// columns its models leave out that PHP's JSON shows ([`Self::left_out_serialized`]) and
+    /// those PHP shows through a security cast ([`Self::secure_serialized`]), noted for the
+    /// statement, which answers 501 naming them.
     pub(super) fn note_left_out_json(&self, v: &E, ty: &Ty) {
         // A record of the app's value class: the models its fields hold, their loads unknown.
         if let Ty::Record(fqn) = ty {
@@ -8971,6 +8954,13 @@ impl T<'_, '_> {
         let mut columns: Vec<String> = Vec::new();
         let mut extras: Vec<(&'static str, String)> = Vec::new();
         let mut times: Vec<String> = Vec::new();
+        let secure: Vec<String> = shown
+            .iter()
+            .flat_map(|m| self.secure_serialized(m))
+            .collect();
+        if !secure.is_empty() {
+            self.json_gaps.borrow_mut().push(secure.join(", "));
+        }
         for m in &shown {
             for c in self.left_out_serialized(m) {
                 if !columns.contains(&c) {
@@ -9334,7 +9324,9 @@ impl T<'_, '_> {
                     match method.as_str() {
                         "query" => {}
                         "on" => match Expr::positional(args, 0) {
-                            Some(Expr::Str(c)) => connection = Some(c.clone()),
+                            Some(Expr::Str(c)) => {
+                                connection = Some(self.connection_read(&class, &model, c));
+                            }
                             _ => {
                                 self.app_gap(
                                     line,
@@ -9623,6 +9615,11 @@ impl T<'_, '_> {
     /// The connection a model always reads (`getConnectionName()` returning a constant), if any.
     pub(super) fn pinned_connection(&self, class: &str) -> Option<String> {
         let app = self.app()?;
+        if app.structs.get(class).is_some_and(|m| self.central(m)) {
+            let key = crate::models::CENTRAL_KEY;
+            app.config_keys.borrow_mut().insert(key.to_owned());
+            return Some(format!("config:{key}"));
+        }
         let name = "getConnectionName";
         let found = hooks::find(app.facts, class, hooks::Member::Method(name), hooks::MODEL);
         let m = hooks::method_at(app.facts, found.places().first()?, name)?;

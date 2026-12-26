@@ -137,6 +137,8 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
         | "GET|HEAD api/v1/meters/{id}/reading"
         | "GET|HEAD api/v1/murals/{id}"
         | "GET|HEAD api/v1/murals/{id}/layers"
+        | "GET|HEAD api/v1/note-counts"
+        | "GET|HEAD api/v1/note-counts/apart"
         | "GET|HEAD api/v1/pennons/{id}"
         | "GET|HEAD api/v1/prisms/{id}"
         | "GET|HEAD api/v1/quills/{id}"
@@ -1113,8 +1115,11 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["POST"], "/api/v1/murals", None, Owner::Route("POST api/v1/murals")),
     (&["GET", "HEAD"], "/api/v1/murals/{id}", None, Owner::Route("GET|HEAD api/v1/murals/{id}")),
     (&["GET", "HEAD"], "/api/v1/murals/{id}/layers", None, Owner::Route("GET|HEAD api/v1/murals/{id}/layers")),
+    (&["GET", "HEAD"], "/api/v1/note-counts", None, Owner::Route("GET|HEAD api/v1/note-counts")),
+    (&["GET", "HEAD"], "/api/v1/note-counts/apart", None, Owner::Route("GET|HEAD api/v1/note-counts/apart")),
     (&["GET", "HEAD"], "/api/v1/notes", None, Owner::Route("GET|HEAD api/v1/notes")),
     (&["POST"], "/api/v1/notes/{id}/archive", None, Owner::Route("POST api/v1/notes/{id}/archive")),
+    (&["GET", "HEAD"], "/api/v1/notes/{id}/following", None, Owner::Route("GET|HEAD api/v1/notes/{id}/following")),
     (&["POST"], "/api/v1/notes/{id}/seen", None, Owner::Route("POST api/v1/notes/{id}/seen")),
     (&["GET", "HEAD"], "/api/v1/pennants/{id}", None, Owner::Route("GET|HEAD api/v1/pennants/{id}")),
     (&["GET", "HEAD"], "/api/v1/pennons/{id}", None, Owner::Route("GET|HEAD api/v1/pennons/{id}")),

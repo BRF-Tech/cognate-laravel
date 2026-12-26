@@ -330,18 +330,25 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 
 	// A middleware's tenant holds for its request alone.
 	for _, want := range []struct {
+		route  string
 		harbor string
 		status int
 		names  []string
 	}{
-		{"north", 200, []string{"n1", "n2", "n3"}},
-		{"gone", 500, nil},
-		{"south", 200, []string{"s1", "s2", "s3"}},
-		{"nobody", 404, nil},
-		{"", 401, nil},
-		{"north", 200, []string{"n1", "n2", "n3"}},
+		{"harbor", "north", 200, []string{"n1", "n2", "n3"}},
+		// A model on the central connection reads there, though the tenant has the table.
+		{"quays", "north", 200, []string{"north", "south", "gone"}},
+		{"quays", "south", 200, []string{"north", "south", "gone"}},
+		{"quays", "", 401, nil},
+		{"quayon", "north", 200, []string{"south"}},
+		{"quayonwhere", "north", 200, []string{"south"}},
+		{"harbor", "gone", 500, nil},
+		{"harbor", "south", 200, []string{"s1", "s2", "s3"}},
+		{"harbor", "nobody", 404, nil},
+		{"harbor", "", 401, nil},
+		{"harbor", "north", 200, []string{"n1", "n2", "n3"}},
 	} {
-		req := httptest.NewRequest(http.MethodPost, "/api/check/harbor", strings.NewReader(""))
+		req := httptest.NewRequest(http.MethodPost, "/api/check/"+want.route, strings.NewReader(""))
 		req.Header.Set("Accept", "application/json")
 		if want.harbor != "" {
 			req.Header.Set("X-Harbor", want.harbor)
@@ -359,7 +366,58 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 			got = append(got, row.Name)
 		}
 		if res.Code != want.status || !slices.Equal(got, want.names) {
-			t.Errorf("%q answered %d %v; want %d %v", want.harbor, res.Code, got, want.status, want.names)
+			t.Errorf("%s for %q answered %d %v; want %d %v", want.route, want.harbor, res.Code, got, want.status, want.names)
+		}
+	}
+
+	// A write of a model on the central connection is made there, and stays when the tenant's
+	// transaction is undone. One this app doesn't translate writes nowhere. Without a tenant both
+	// are one connection, so its transaction takes both back.
+	unchanged, tenant := "north,south,gone", "tenant_north:n1,n2,n3"
+	for _, want := range []struct {
+		route   string
+		status  int
+		central string
+	}{
+		// PHP reads the tenant's rows for the value of a central query: here they would be read
+		// in the central database too.
+		{"quaycount", 501, unchanged},
+		{"quaygiven", 501, unchanged},
+		{"quaynamed", 501, unchanged},
+		{"quayset", 200, "north,set,gone"},
+		{"quaydrop", 200, "north,gone"},
+		{"quayfirst", 204, "north,south,gone,first"},
+		{"quayupsert", 204, "north,renamed,gone"},
+		{"quaygone", 204, "north,gone"},
+		{"quayundone", 500, "north,kept,gone,too"},
+		{"centralundone", 500, unchanged},
+		{"quaymade", 501, unchanged},
+		{"quayfilled", 501, unchanged},
+		{"quaysaved", 501, unchanged},
+		{"quayforced", 501, unchanged},
+		{"quaydraft", 501, unchanged},
+		{"quayread", 501, unchanged},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/api/check/"+want.route, strings.NewReader(""))
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("X-Harbor", "north")
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		here, err := names(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		there, err := bridgeapp.RunIn(r, "1", names)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Code != want.status || here != os.Getenv("DB_DATABASE")+":"+want.central || there != tenant {
+			t.Errorf("%s answered %d, with %q and %q; want %d, %q and %q", want.route, res.Code, here, there, want.status, want.central, tenant)
+		}
+		for _, query := range []string{"DELETE FROM barges", "INSERT INTO barges (id, name) VALUES (1, 'north'), (2, 'south'), (3, 'gone')"} {
+			if _, err := db.Exec(r, query); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 }
