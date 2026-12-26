@@ -32,4 +32,24 @@ mod live {
             }
         });
     }
+
+    /// What the driver itself says of a time that `Timestamp` doesn't hold, through the type of a
+    /// generated column and through the framework's own.
+    #[test]
+    fn a_late_time_is_a_named_501() {
+        async fn refused<T: laravel::db::Decode>(connection: &laravel::db::Connection) -> laravel::Error {
+            let read = connection.query("SELECT CAST('9999-12-31 23:59:59' AS DATETIME)").scalar::<T>().await;
+            read.err().expect("a time past the last one was read")
+        }
+        tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+            let mut config = Database::default();
+            configure(&mut config, |key| std::env::var(key).ok(), "", "utf8mb4_unicode_ci");
+            let connection = DatabaseManager::new(&config, ".").connection("mysql").unwrap();
+            for error in [refused::<crate::clock::DbTime>(&connection).await, refused::<laravel::time::Timestamp>(&connection).await] {
+                let caught = crate::errors::Exception::caught(&error, &[]);
+                assert_eq!((caught.classes, caught.status), (crate::errors::NOT_TRANSLATED, Some(501)), "{error:#}");
+            }
+            connection.close().await;
+        });
+    }
 }
