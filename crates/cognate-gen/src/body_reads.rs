@@ -317,7 +317,11 @@ fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
             Step::Job(path.rsplit("::").next().unwrap_or(path).to_owned())
         }
         Visit::Http => Step::Http,
-        Visit::OwnConnection(_) | Visit::Read(_) | Visit::Login | Visit::Dispatch(_) | Visit::Leaves(_) => return None,
+        Visit::OwnConnection(_)
+        | Visit::Read(_)
+        | Visit::Login
+        | Visit::Dispatch(_)
+        | Visit::Leaves(_) => return None,
     })
 }
 

@@ -930,10 +930,9 @@ fn mysql_column(field: &ir::Field, col: &Column) -> bool {
                     .map(str::to_ascii_lowercase)
                     .as_deref()
                 {
-                    None | Some("int" | "integer") => matches!(
-                        field.ty,
-                        FieldType::I16 | FieldType::I32 | FieldType::I64
-                    ),
+                    None | Some("int" | "integer") => {
+                        matches!(field.ty, FieldType::I16 | FieldType::I32 | FieldType::I64)
+                    }
                     Some("bool" | "boolean") => field.ty == FieldType::Bool,
                     _ => false,
                 }
@@ -950,13 +949,10 @@ fn mysql_column(field: &ir::Field, col: &Column) -> bool {
                 field.ty == FieldType::Decimal
             }
             _ if field.ty == FieldType::F64 => true,
-            _ if matches!(field.ty, FieldType::Enum(_)) => {
-                col.ty.starts_with("varchar(")
-            }
+            _ if matches!(field.ty, FieldType::Enum(_)) => col.ty.starts_with("varchar("),
             _ if col.ty == "json" => {
                 field.json_text
-                    || (field.ty == FieldType::Json
-                        && field.cast.as_deref() == Some("array"))
+                    || (field.ty == FieldType::Json && field.cast.as_deref() == Some("array"))
             }
             _ => {
                 field
@@ -1070,8 +1066,9 @@ fn standard_query_hooks(
             c.property("builder").is_none()
                 && !c.hooked.iter().any(|p| p == "builder")
                 && !HOOKS.iter().any(|hook| {
-                    c.method(hook)
-                        .is_some_and(|m| !(central && *hook == "getConnectionName" && returns_central(m)))
+                    c.method(hook).is_some_and(|m| {
+                        !(central && *hook == "getConnectionName" && returns_central(m))
+                    })
                 })
                 && !c.methods.iter().any(|m| {
                     let name = m.name.to_ascii_lowercase();
@@ -1551,7 +1548,9 @@ fn analyze_with(
             }
             let number = match (&ty, crate::mysql::decimal(&column.ty)) {
                 _ if driver != Driver::MySql => None,
-                (FieldType::Decimal | FieldType::F64, Some((_, scale))) => i32::try_from(scale).ok(),
+                (FieldType::Decimal | FieldType::F64, Some((_, scale))) => {
+                    i32::try_from(scale).ok()
+                }
                 (FieldType::F64, None) => Some(if four { -2 } else { -1 }),
                 _ => None,
             };
@@ -3753,10 +3752,7 @@ fn app_classes_for_query(
     let mut seen = BTreeSet::new();
     while let Some(c) = todo.pop() {
         let c = c.trim_start_matches('\\').to_owned();
-        if !seen.insert(c.clone())
-            || c.starts_with("Illuminate\\")
-            || allow.contains(&c.as_str())
-        {
+        if !seen.insert(c.clone()) || c.starts_with("Illuminate\\") || allow.contains(&c.as_str()) {
             continue;
         }
         let Some((rel, file)) = facts.class(&c) else {
@@ -4686,7 +4682,11 @@ mod tests {
         assert_eq!((port.0.len(), port.1), (1, None));
         let tokens = r"App\Models\Tokens";
         assert!(app_lineage(&facts, tokens).is_err());
-        assert!(app_classes_for_query(&facts, tokens, &[SANCTUM_TOKENS]).1.is_none());
+        assert!(
+            app_classes_for_query(&facts, tokens, &[SANCTUM_TOKENS])
+                .1
+                .is_none()
+        );
         assert_eq!(
             app_classes_for_query(&facts, r"App\Models\MixedTraits", &[SANCTUM_TOKENS])
                 .1
