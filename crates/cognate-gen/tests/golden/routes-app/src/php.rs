@@ -100,7 +100,7 @@ fn versioned<T>(answer: crate::php_version::Answer<T>) -> laravel::Result<T> {
 
 /// What the drivers say of a time that `Timestamp` doesn't hold: PostgreSQL's, and the others'.
 const PG_TIME_RANGE: &str = "database temporal value is outside the supported finite range";
-const TIME_RANGE: &str = "failed to convert civil datetime to timestamp";
+const TIME_RANGE: &str = "converting datetime with time zone offset `";
 
 /// What this code's own column types say of a value they don't read (`DbTime`, `PhpJson`). The
 /// driver boxes the error a type gives, and only its text is left.
