@@ -6156,7 +6156,10 @@ fn bridge_with_a_checked_trait(dir: &Path) -> Options {
             "use Acme\\Attachments\\HasAttachments;",
             "use Stancl\\VirtualColumn\\VirtualColumn;",
         )
-        .replace("    use HasAttachments;", "    use VirtualColumn;");
+        .replace(
+            "    use HasAttachments;",
+            "    use VirtualColumn;\n\n    public static function getCustomColumns(): array\n    {\n        return ['id', 'reference', 'created_at', 'updated_at'];\n    }",
+        );
     assert!(!swapped.contains("HasAttachments"), "{swapped}");
     assert!(swapped.contains("    use VirtualColumn;"), "{swapped}");
     std::fs::write(&model, swapped).unwrap();

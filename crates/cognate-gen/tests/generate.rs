@@ -10235,7 +10235,10 @@ fn bridge_with_a_checked_trait(dir: &Path) -> Options {
             "use Acme\\Attachments\\HasAttachments;",
             "use Stancl\\VirtualColumn\\VirtualColumn;",
         )
-        .replace("    use HasAttachments;", "    use VirtualColumn;");
+        .replace(
+            "    use HasAttachments;",
+            "    use VirtualColumn;\n\n    public static function getCustomColumns(): array\n    {\n        return ['id', 'reference', 'created_at', 'updated_at'];\n    }",
+        );
     assert!(!swapped.contains("HasAttachments"), "{swapped}");
     assert!(swapped.contains("    use VirtualColumn;"), "{swapped}");
     std::fs::write(&model, swapped).unwrap();
@@ -10321,6 +10324,61 @@ fn a_handlers_package_call_goes_through_the_bridge() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// `VirtualColumn` keeps every attribute but the columns `getCustomColumns()` names in `data`: the
+/// model reads those alone, and only where the list is a literal one. PHP writes the others into
+/// `data`, which no generated write does.
+#[test]
+fn only_the_columns_a_virtual_column_model_names_are_read() {
+    let named = "        return ['id', 'reference', 'created_at', 'updated_at'];";
+    let read = "return response()->json(['labelled' => $order->reference]);";
+    let mut bad = Vec::new();
+    for (list, body, want) in [
+        (named, read, true),
+        ("        return ['id'];", read, false),
+        ("        return config('orders.columns');", read, false),
+        // Without its key in the list no row is found by it.
+        ("        return ['reference'];", read, false),
+        (
+            named,
+            "$order->reference = 'x'; $order->save(); return response()->noContent();",
+            false,
+        ),
+        (
+            named,
+            "Order::create(['reference' => 'x']); return response()->noContent();",
+            false,
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let opts = bridge_with_a_checked_trait(dir.path());
+        for (path, from, to) in [
+            ("app/Models/Order.php", named, list),
+            (
+                "app/Http/Controllers/OrderController.php",
+                "$order->attachLabel('urgent', 3);\n\n        return response()->json(['labelled' => $order->reference]);",
+                body,
+            ),
+        ] {
+            let path = opts.app_dir.join(path);
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(text.contains(from), "{from}");
+            std::fs::write(&path, text.replacen(from, to, 1)).unwrap();
+        }
+        let report = serde_json::to_value(cognate_gen::generate(&opts).unwrap().report).unwrap();
+        let id = "handler:App\\Http\\Controllers\\OrderController@label";
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap();
+        if (unit["status"] == "generated") != want {
+            bad.push(format!("{list} {body}: {}", unit["gaps"]));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
 }
 
 /// The text of the call whose `(` is at `open` in `text`, up to its `)`; a parenthesis inside a
