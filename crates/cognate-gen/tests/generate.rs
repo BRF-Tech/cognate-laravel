@@ -13458,7 +13458,10 @@ fn a_translated_call_reads_all_of_its_arguments() {
                         if call.is_empty() {
                             continue;
                         }
-                        if plain.get(&method).is_some_and(|p| now.get(&method) == Some(p)) {
+                        if plain
+                            .get(&method)
+                            .is_some_and(|p| now.get(&method) == Some(p))
+                        {
                             let kind = if change(0) == Probe::Added(0) {
                                 "added"
                             } else {

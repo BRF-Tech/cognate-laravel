@@ -2536,9 +2536,15 @@ class NoteController extends Controller {
                 other => panic!("{other:?}"),
             }
         };
-        assert_eq!(of("['a' => 1, 'b' => 2, 'a' => 3]"), of("['a' => 3, 'b' => 2]"));
+        assert_eq!(
+            of("['a' => 1, 'b' => 2, 'a' => 3]"),
+            of("['a' => 3, 'b' => 2]")
+        );
         assert_eq!(of("['x', 0 => 'y']"), of("['y']"));
-        assert_eq!(of("['x', '0' => 'y', 5 => 'z', 'w']"), of("['y', 5 => 'z', 'w']"));
+        assert_eq!(
+            of("['x', '0' => 'y', 5 => 'z', 'w']"),
+            of("['y', 5 => 'z', 'w']")
+        );
         assert!(matches!(
             of("['a' => next_one(), 'a' => 3]"),
             Expr::Unsupported(_)
