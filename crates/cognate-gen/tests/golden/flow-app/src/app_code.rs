@@ -13,7 +13,7 @@ use crate::models::*;
 
 /// PHP: `App\Http\Controllers\AdmitController::summary` (app/Http/Controllers/AdmitController.php:37).
 pub async fn admit_controller_summary(mut visit: Visit) -> laravel::Result<serde_json::Value> {
-    let permit = { let cognate_of = visit.clone(); Permit::query().filter(Permit::id.eq(cognate_of.permit_id)).first().await? };
+    let permit = { let cognate_of = visit.clone(); match cognate_of.permit_id { Some(key) => Permit::query().filter(Permit::id.eq(key)).first().await?, None => None } };
     return Ok(serde_json::json!({ "id": (crate::php::json_leaf(&(visit.id))?), "status": (crate::php::json_leaf(&(visit.status.clone()))?), "permit": { "code": (crate::php::json_leaf(&(permit.clone().map(|m| m.code)))?), "left": (crate::php::json_leaf(&(0_i64.max(crate::php::int_sub(match permit.clone().map(|m| m.max_uses).map(i64::from) { Some(value) => value, None => 0_i64 }, match permit.clone().map(|m| m.uses).map(i64::from) { Some(value) => value, None => 0_i64 })?)))?) }, "stamp_hash": (crate::php::json_leaf(&(visit.stamp_hash.clone()))?), "meta": (crate::php::json_leaf(&(match crate::php::json_of(visit.meta.clone()) { Some(value) => value, None => serde_json::json!([]) }))?) }));
 }
 
@@ -51,10 +51,10 @@ pub async fn permit_desk_admit(mut holder: String, mut code: String, mut note: O
             if cognate_v0 != permit.holder_id || cognate_v1 != permit.state || crate::php::time_changed_opt(cognate_v2, permit.held_at) {
                 let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
                 let mut cognate_update = Permit::query().filter(Permit::id.eq(permit.id)).update();
-                cognate_update = cognate_update.holder_id(cognate_v0.clone());
-                cognate_update = cognate_update.state(cognate_v1.clone());
+                if cognate_v0 != permit.holder_id { cognate_update = cognate_update.holder_id(cognate_v0.clone()); }
+                if cognate_v1 != permit.state { cognate_update = cognate_update.state(cognate_v1.clone()); }
                 if crate::php::time_changed_opt(cognate_v2, permit.held_at) { cognate_update = cognate_update.held_at(cognate_v2.clone()); }
-                cognate_update = cognate_update.updated_at(cognate_now.clone());
+                cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, permit.updated_at) { cognate_now.clone() } else { permit.updated_at.clone() });
                 cognate_update.await?;
                 permit.holder_id = cognate_v0;
                 permit.state = cognate_v1;
@@ -75,5 +75,5 @@ pub async fn permit_desk_admit(mut holder: String, mut code: String, mut note: O
         permit.uses = cognate_n0;
     }
     let stamp = crate::php::random_hex(16_i64)?;
-    return Ok({ let cognate_j0 = crate::php::opt_php_json(serde_json::json!({ "channel": ("api".to_owned()) })); let mut cognate_row = laravel::model::create!(Visit { permit_id: permit.id, holder_id: owner.id, status: "open".to_owned(), stamp: Some(crate::php::encrypt(stamp.clone())?), stamp_hash: Some(crate::http::middleware::sha256_hex(&stamp.clone())), note: Some(match note.clone().filter(|v| crate::http::middleware::php_truthy(v)) { Some(v) => v, None => "none".to_owned() }), meta: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.meta = cognate_j0; cognate_row });
+    return Ok({ let cognate_j0 = crate::php::opt_php_json(serde_json::json!({ "channel": ("api".to_owned()) })); let mut cognate_row = laravel::model::create!(Visit { permit_id: Some(permit.id), holder_id: Some(owner.id), status: "open".to_owned(), stamp: Some(crate::php::encrypt(stamp.clone())?), stamp_hash: Some(crate::http::middleware::sha256_hex(&stamp.clone())), note: Some(match note.clone().filter(|v| crate::http::middleware::php_truthy(v)) { Some(v) => v, None => "none".to_owned() }), meta: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.meta = cognate_j0; cognate_row });
 }

@@ -126,21 +126,27 @@ func ParcelFormControllerChange(r *web.Request, params []string) *web.Response {
 	cognate_go5 := db.Values{}
 	cognate_go6 := false
 	cognate_go8 := php.Ptr(php.InputColumn[int64](validated, "depot_id", false))
-	cognate_go5["depot_id"] = cognate_go8
-	cognate_go6 = cognate_go6 || !php.SameOpt(cognate_go8, parcel.DepotId)
+	if !php.SameOpt(cognate_go8, parcel.DepotId) {
+		cognate_go5["depot_id"] = cognate_go8
+		cognate_go6 = true
+	}
 	cognate_go10, err := php.EnumFromText(php.InputColumn[string](validated, "state", false), "packed", "on the way", "received")
 	if err != nil {
 		return web.Fail(err)
 	}
 	cognate_go11 := cognate_go10
-	cognate_go5["state"] = cognate_go11
-	cognate_go6 = cognate_go6 || cognate_go11 != parcel.State
+	if cognate_go11 != parcel.State {
+		cognate_go5["state"] = cognate_go11
+		cognate_go6 = true
+	}
 	cognate_go13 := php.InputColumn[int64](validated, "grams", false)
-	cognate_go5["grams"] = cognate_go13
-	cognate_go6 = cognate_go6 || cognate_go13 != parcel.Grams
+	if cognate_go13 != parcel.Grams {
+		cognate_go5["grams"] = cognate_go13
+		cognate_go6 = true
+	}
 	if cognate_go6 {
 		cognate_go14 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5["updated_at"] = cognate_go14
+		cognate_go5["updated_at"] = php.OptStamp(cognate_go14, parcel.UpdatedAt)
 		if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go5); err != nil {
 			return web.Fail(err)
 		}

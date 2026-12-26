@@ -7,7 +7,7 @@
     <h1>{{out (php (viewCall 0))}} / {{out (php (viewCall 1))}}</h1>
     <script>
         window.card = {{out (raw (js (get $ "card")))}};
-        window.title = {{out (raw (js (get (get $ "shelf") "name")))}};
+        window.title = {{out (raw (js (get (held (get $ "shelf") "name") "name")))}};
     </script>
     {{out (vite (list "resources/js/card.js"))}}</body>
 </html>

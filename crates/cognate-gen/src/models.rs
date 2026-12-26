@@ -875,10 +875,11 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
 }
 
 /// Whether the database keeps a row in `owner` for every value of the foreign key `col`, and
-/// Eloquent finds it: a constraint on whole numbers. By a collation MySQL's constraint also
-/// accepts a text that differs in case, and PHP matches the loaded rows by their exact text.
-fn always_owned(table: &Table, col: &Column, owner: &Pending, key: &str) -> bool {
-    crate::mysql::integer(&col.ty)
+/// Eloquent finds it: a constraint, to a model that doesn't hide deleted rows. By a collation
+/// MySQL's constraint also accepts a text that differs in case, and PHP matches the loaded rows
+/// by their exact text: only whole numbers are sure there.
+fn always_owned(driver: Driver, table: &Table, col: &Column, owner: &Pending, key: &str) -> bool {
+    (driver != Driver::MySql || crate::mysql::integer(&col.ty))
         && !owner.model.soft
         && table.foreign_keys.iter().any(|f| {
             f.columns == [col.name.as_str()]
@@ -1624,6 +1625,13 @@ fn analyze_with(
     let mut morph_methods: BTreeMap<(usize, String), String> = BTreeMap::new();
     let mut relations: Vec<Vec<ir::Relation>> = vec![Vec::new(); pending.len()];
     let mut gaps: Vec<Vec<Gap>> = vec![Vec::new(); pending.len()];
+    let morph_field = |morph: &str| {
+        if own_cells {
+            names::shown_ident(morph)
+        } else {
+            names::ident(morph)
+        }
+    };
     // The foreign key columns that hold a value and whose row may be missing all the same.
     let mut unowned: Vec<BTreeSet<String>> = vec![BTreeSet::new(); pending.len()];
     for (i, p) in pending.iter().enumerate() {
@@ -1717,9 +1725,30 @@ fn analyze_with(
                 continue;
             }
             let related = by_class.get(&rel.related).copied();
-            let field = names::unique(names::ident(&rel.name), &mut rel_names);
+            let key = relation_keys::php_snake(&rel.name);
+            let mut field = names::unique(
+                names::ident(if own_cells { &key } else { &rel.name }),
+                &mut rel_names,
+            );
+            // Laravel Rust names a loaded relation in the JSON after its field, and Laravel Go
+            // loads it by the snake case of its own (`match`, not Rust's `match_`).
+            if own_cells && field == names::ident(&key) {
+                field = names::shown_ident(&key);
+            } else if !own_cells && field == names::ident(&rel.name) {
+                field.truncate(field.trim_end_matches('_').len());
+            }
             let kind = rel.kind.as_str();
             let at = format!("`{}::{}()`", names::basename(&p.php.class), rel.name);
+            // It takes no other name: `crate_` where PHP shows `crate`. A morph-to field has its own
+            // check (`morph_refusal`).
+            let shown = field.trim_start_matches("r#") == key;
+            if own_cells && !shown && kind != "MorphTo" {
+                gaps[i].push(gap(
+                    "relation whose name can't be a field",
+                    format!("{at}: its JSON would show it as `{field}`"),
+                ));
+                continue;
+            }
             let keys = match relation_keys::bind(kind, &call.args) {
                 Ok(keys) => keys,
                 Err(why) => {
@@ -1821,10 +1850,9 @@ fn analyze_with(
                             }
                             optional = col.nullable;
                             if own_cells
-                                && driver == Driver::MySql
                                 && !col.nullable
                                 && !p.table.primary_key.contains(&fk)
-                                && !always_owned(&p.table, col, &pending[ri], &owner)
+                                && !always_owned(driver, &p.table, col, &pending[ri], &owner)
                             {
                                 unowned[i].insert(fk.clone());
                             }
@@ -1986,7 +2014,7 @@ fn analyze_with(
                         target: pending[ri].name.clone(),
                         optional: kind == "MorphOne",
                         args: Vec::new(),
-                        morph_field: Some((pending[ri].name.clone(), names::ident(&morph))),
+                        morph_field: Some((pending[ri].name.clone(), morph_field(&morph))),
                         php_name: rel.name.clone(),
                         keys: None,
                         order: Vec::new(),
@@ -2038,7 +2066,7 @@ fn analyze_with(
         }
         // The child's `#[morph_to]` field, which every parent's relation names. Where it can't be
         // written, no parent's relation is modelled either.
-        let field = names::ident(morph);
+        let field = morph_field(morph);
         let refused = morph_refusal(
             &pending,
             *child,

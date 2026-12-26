@@ -106,13 +106,13 @@ pub async fn dirtyone_row(mut request: laravel::http::Request) -> laravel::Resul
         let cognate_v4 = if cognate_v0 != row.name { Some("moved".to_owned()) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) || cognate_v4.clone().is_some_and(|cognate_v| cognate_v != row.state) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
+            if cognate_v0 != row.name { cognate_update = cognate_update.name(cognate_v0.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != row.kind { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != row.qty { cognate_update = cognate_update.qty(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v3 && cognate_v.clone() != row.ok { cognate_update = cognate_update.ok(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v4 { cognate_update = cognate_update.state(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v4 && cognate_v.clone() != row.state { cognate_update = cognate_update.state(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
             cognate_update.await?;
             row.name = cognate_v0;
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
@@ -144,15 +144,15 @@ pub async fn dirtytwo_row(mut request: laravel::http::Request) -> laravel::Resul
         let cognate_v6 = if cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) { Some(crate::php::none::<crate::clock::DbTime>()) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) || cognate_v4.clone().is_some_and(|cognate_v| cognate_v != row.state) || cognate_v5.clone().is_some_and(|cognate_v| cognate_v != row.crew_id) || cognate_v6.clone().is_some_and(|cognate_v| crate::php::time_changed_opt(cognate_v, row.due)) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
+            if cognate_v0 != row.name { cognate_update = cognate_update.name(cognate_v0.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != row.kind { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != row.qty { cognate_update = cognate_update.qty(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v3 && cognate_v.clone() != row.ok { cognate_update = cognate_update.ok(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v4 { cognate_update = cognate_update.state(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v5 { cognate_update = cognate_update.crew_id(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v4 && cognate_v.clone() != row.state { cognate_update = cognate_update.state(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v5 && cognate_v.clone() != row.crew_id { cognate_update = cognate_update.crew_id(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v6 && crate::php::time_changed_opt(cognate_v.clone(), row.due) { cognate_update = cognate_update.due(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
             cognate_update.await?;
             row.name = cognate_v0;
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
@@ -185,12 +185,12 @@ pub async fn fillsave_row(mut request: laravel::http::Request) -> laravel::Resul
         let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
+            if cognate_v0 != row.name { cognate_update = cognate_update.name(cognate_v0.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != row.kind { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != row.qty { cognate_update = cognate_update.qty(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v3 && cognate_v.clone() != row.ok { cognate_update = cognate_update.ok(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
             cognate_update.await?;
             row.name = cognate_v0;
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
@@ -218,12 +218,12 @@ pub async fn fillthen_row(mut request: laravel::http::Request) -> laravel::Resul
         let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
+            if cognate_v0 != row.name { cognate_update = cognate_update.name(cognate_v0.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != row.kind { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != row.qty { cognate_update = cognate_update.qty(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v3 && cognate_v.clone() != row.ok { cognate_update = cognate_update.ok(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
             cognate_update.await?;
             row.name = cognate_v0;
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
@@ -669,12 +669,12 @@ pub async fn quietupdate_row(mut request: laravel::http::Request) -> laravel::Re
         let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
+            if cognate_v0 != row.name { cognate_update = cognate_update.name(cognate_v0.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != row.kind { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != row.qty { cognate_update = cognate_update.qty(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v3 && cognate_v.clone() != row.ok { cognate_update = cognate_update.ok(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
             cognate_update.await?;
             row.name = cognate_v0;
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
@@ -843,10 +843,7 @@ pub async fn softback_row() -> laravel::Result<Response> {
     cask.deleted_at = crate::php::none::<crate::clock::DbTime>();
     if crate::php::time_changed_opt(cask.deleted_at, cognate_was_cask_deleted_at) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        let mut cognate_update = Cask::query().filter(Cask::id.eq(cask.id)).update();
-        if crate::php::time_changed_opt(cask.deleted_at, cognate_was_cask_deleted_at) { cognate_update = cognate_update.deleted_at(cask.deleted_at.clone()); }
-        cognate_update = cognate_update.updated_at(cognate_now.clone());
-        cognate_update.await?;
+        laravel::model::update!(Cask::query().filter(Cask::id.eq(cask.id)) { deleted_at: cask.deleted_at.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, cask.updated_at) { cognate_now.clone() } else { cask.updated_at.clone() } }).await?;
         cask.updated_at = cognate_now;
     }
     Ok(Json(crate::php::json_finite(&(cask.clone()))?).checked()?.into_response())
@@ -863,10 +860,7 @@ pub async fn softbackany_row() -> laravel::Result<Response> {
     cask.deleted_at = crate::php::none::<crate::clock::DbTime>();
     if crate::php::time_changed_opt(cask.deleted_at, cognate_was_cask_deleted_at) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        let mut cognate_update = Cask::query().filter(Cask::id.eq(cask.id)).update();
-        if crate::php::time_changed_opt(cask.deleted_at, cognate_was_cask_deleted_at) { cognate_update = cognate_update.deleted_at(cask.deleted_at.clone()); }
-        cognate_update = cognate_update.updated_at(cognate_now.clone());
-        cognate_update.await?;
+        laravel::model::update!(Cask::query().filter(Cask::id.eq(cask.id)) { deleted_at: cask.deleted_at.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, cask.updated_at) { cognate_now.clone() } else { cask.updated_at.clone() } }).await?;
         cask.updated_at = cognate_now;
     }
     Ok(Json(crate::php::json_finite(&(cask.clone()))?).checked()?.into_response())
@@ -883,10 +877,7 @@ pub async fn softbackmiss_row() -> laravel::Result<Response> {
     cask.deleted_at = crate::php::none::<crate::clock::DbTime>();
     if crate::php::time_changed_opt(cask.deleted_at, cognate_was_cask_deleted_at) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        let mut cognate_update = Cask::query().filter(Cask::id.eq(cask.id)).update();
-        if crate::php::time_changed_opt(cask.deleted_at, cognate_was_cask_deleted_at) { cognate_update = cognate_update.deleted_at(cask.deleted_at.clone()); }
-        cognate_update = cognate_update.updated_at(cognate_now.clone());
-        cognate_update.await?;
+        laravel::model::update!(Cask::query().filter(Cask::id.eq(cask.id)) { deleted_at: cask.deleted_at.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, cask.updated_at) { cognate_now.clone() } else { cask.updated_at.clone() } }).await?;
         cask.updated_at = cognate_now;
     }
     Ok(Json(crate::php::json_finite(&(cask.clone()))?).checked()?.into_response())
@@ -1115,7 +1106,7 @@ pub async fn softsave_row(Params(cask_key): Params<String>) -> laravel::Result<R
     cask.name = "y".to_owned();
     if cask.name != cognate_was_cask_name {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Cask::query().filter(Cask::id.eq(cask.id)) { name: cask.name.clone(), updated_at: cognate_now.clone() }).await?;
+        laravel::model::update!(Cask::query().filter(Cask::id.eq(cask.id)) { name: cask.name.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, cask.updated_at) { cognate_now.clone() } else { cask.updated_at.clone() } }).await?;
         cask.updated_at = cognate_now;
     }
     Ok(Json(crate::php::json_finite(&(cask.clone()))?).checked()?.into_response())
@@ -1326,12 +1317,12 @@ pub async fn update_row(mut request: laravel::http::Request) -> laravel::Result<
         let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
+            if cognate_v0 != row.name { cognate_update = cognate_update.name(cognate_v0.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != row.kind { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != row.qty { cognate_update = cognate_update.qty(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v3 && cognate_v.clone() != row.ok { cognate_update = cognate_update.ok(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
             cognate_update.await?;
             row.name = cognate_v0;
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
@@ -1358,11 +1349,11 @@ pub async fn updateinline_row(mut request: laravel::http::Request) -> laravel::R
         let cognate_v2 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::int("qty", cognate_input1.index("qty")?)?)?) } else { None };
         if cognate_v0.clone().is_some_and(|cognate_v| cognate_v != row.name) || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            if let Some(cognate_v) = &cognate_v0 { cognate_update = cognate_update.name(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v0 && cognate_v.clone() != row.name { cognate_update = cognate_update.name(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != row.kind { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != row.qty { cognate_update = cognate_update.qty(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
             cognate_update.await?;
             if let Some(cognate_v) = cognate_v0 { row.name = cognate_v; }
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
@@ -1390,13 +1381,13 @@ pub async fn updatemerge_row(mut request: laravel::http::Request) -> laravel::Re
         let cognate_v4 = Some("5".to_owned());
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) || cognate_v4 != row.pin {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
+            if cognate_v0 != row.name { cognate_update = cognate_update.name(cognate_v0.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != row.kind { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != row.qty { cognate_update = cognate_update.qty(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v3 && cognate_v.clone() != row.ok { cognate_update = cognate_update.ok(cognate_v.clone()); }
-            cognate_update = cognate_update.pin(cognate_v4.clone());
+            if cognate_v4 != row.pin { cognate_update = cognate_update.pin(cognate_v4.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
             cognate_update.await?;
             row.name = cognate_v0;
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
@@ -1424,11 +1415,11 @@ pub async fn updateopen_row(mut request: laravel::http::Request) -> laravel::Res
         let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         if cognate_v0.clone().is_some_and(|cognate_v| cognate_v != row.name) || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            if let Some(cognate_v) = &cognate_v0 { cognate_update = cognate_update.name(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v0 && cognate_v.clone() != row.name { cognate_update = cognate_update.name(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != row.kind { cognate_update = cognate_update.kind(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != row.ok { cognate_update = cognate_update.ok(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
             cognate_update.await?;
             if let Some(cognate_v) = cognate_v0 { row.name = cognate_v; }
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
@@ -1466,7 +1457,11 @@ pub async fn updateplain_row() -> laravel::Result<Response> {
         let cognate_v1 = crate::php::to_i32(1_i64)?;
         if cognate_v0 != row.kind || cognate_v1 != row.qty {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Keg::query().filter(Keg::id.eq(row.id)) { kind: cognate_v0.clone(), qty: cognate_v1.clone(), updated_at: cognate_now.clone() }).await?;
+            let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
+            if cognate_v0 != row.kind { cognate_update = cognate_update.kind(cognate_v0.clone()); }
+            if cognate_v1 != row.qty { cognate_update = cognate_update.qty(cognate_v1.clone()); }
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
+            cognate_update.await?;
             row.kind = cognate_v0;
             row.qty = cognate_v1;
             row.updated_at = cognate_now;
@@ -1497,12 +1492,12 @@ pub async fn updateset_row(mut request: laravel::http::Request) -> laravel::Resu
         let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
+            if cognate_v0 != row.name { cognate_update = cognate_update.name(cognate_v0.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != row.kind { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != row.qty { cognate_update = cognate_update.qty(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v3 && cognate_v.clone() != row.ok { cognate_update = cognate_update.ok(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
             cognate_update.await?;
             row.name = cognate_v0;
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
@@ -1535,12 +1530,12 @@ pub async fn updateunset_row(mut request: laravel::http::Request) -> laravel::Re
         let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
-            cognate_update = cognate_update.name(cognate_v0.clone());
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.kind(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.qty(cognate_v.clone()); }
+            if cognate_v0 != row.name { cognate_update = cognate_update.name(cognate_v0.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != row.kind { cognate_update = cognate_update.kind(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != row.qty { cognate_update = cognate_update.qty(cognate_v.clone()); }
             if let Some(cognate_v) = &cognate_v3 && cognate_v.clone() != row.ok { cognate_update = cognate_update.ok(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
             cognate_update.await?;
             row.name = cognate_v0;
             if let Some(cognate_v) = cognate_v1 { row.kind = cognate_v; }
@@ -1574,7 +1569,7 @@ pub async fn upsert_row(mut request: laravel::http::Request) -> laravel::Result<
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upsertall_row(mut request: laravel::http::Request) -> laravel::Result<Response> {
     let data = crate::http::rules::validate::<MassUpsertallRowInput>(&mut request, &[]).await?;
-    let (row, cognate_created_row) = { let cognate_f0 = crate::http::rules::text("name", data.index("name")?)?; let cognate_v0 = crate::http::rules::text("name", data.index("name")?)?; let cognate_v1 = crate::php::to_i32(crate::http::rules::int("qty", data.index("qty")?)?)?; let (mut cognate_upserted, cognate_created) = match Keg::first_or_create(Keg::name.eq(cognate_f0.clone()), laravel::model::create!(Keg { name: cognate_v0.clone(), qty: cognate_v1.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if cognate_v0 != cognate_upserted.name || cognate_v1 != cognate_upserted.qty { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Keg::query().filter(Keg::id.eq(cognate_upserted.id)) { name: cognate_v0.clone(), qty: cognate_v1.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.name = cognate_v0; cognate_upserted.qty = cognate_v1; cognate_upserted.updated_at = cognate_now; } } (cognate_upserted, cognate_created) };
+    let (row, cognate_created_row) = { let cognate_f0 = crate::http::rules::text("name", data.index("name")?)?; let cognate_v0 = crate::http::rules::text("name", data.index("name")?)?; let cognate_v1 = crate::php::to_i32(crate::http::rules::int("qty", data.index("qty")?)?)?; let (mut cognate_upserted, cognate_created) = match Keg::first_or_create(Keg::name.eq(cognate_f0.clone()), laravel::model::create!(Keg { name: cognate_v0.clone(), qty: cognate_v1.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if cognate_v0 != cognate_upserted.name || cognate_v1 != cognate_upserted.qty { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); let mut cognate_update = Keg::query().filter(Keg::id.eq(cognate_upserted.id)).update(); if cognate_v0 != cognate_upserted.name { cognate_update = cognate_update.name(cognate_v0.clone()); } if cognate_v1 != cognate_upserted.qty { cognate_update = cognate_update.qty(cognate_v1.clone()); } cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, cognate_upserted.updated_at) { cognate_now.clone() } else { cognate_upserted.updated_at.clone() }); cognate_update.await?; cognate_upserted.name = cognate_v0; cognate_upserted.qty = cognate_v1; cognate_upserted.updated_at = cognate_now; } } (cognate_upserted, cognate_created) };
     Ok(Json(crate::php::json_finite(&((if cognate_created_row { crate::php::json_held(&row.clone(), &["name", "qty", "updated_at", "created_at", "id"], &["crew_id", "kind", "ok", "due", "cask_id", "state"])? } else { crate::php::json_finite(&row.clone())? })))?).checked()?.into_response())
 }
 

@@ -459,7 +459,7 @@ pub async fn upsert_jnote() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upsert_label() -> laravel::Result<Response> {
-    let locker = { let cognate_f0 = "made".to_owned(); let cognate_v0 = "a label".to_owned(); let (mut cognate_upserted, cognate_created) = match Locker::first_or_create(Locker::label.eq(cognate_f0.clone()), laravel::model::create!(Locker { label: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if cognate_v0 != cognate_upserted.label { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Locker::query().filter(Locker::id.eq(cognate_upserted.id)) { label: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.label = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
+    let locker = { let cognate_f0 = "made".to_owned(); let cognate_v0 = "a label".to_owned(); let (mut cognate_upserted, cognate_created) = match Locker::first_or_create(Locker::label.eq(cognate_f0.clone()), laravel::model::create!(Locker { label: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if cognate_v0 != cognate_upserted.label { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Locker::query().filter(Locker::id.eq(cognate_upserted.id)) { label: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, cognate_upserted.updated_at) { cognate_now.clone() } else { cognate_upserted.updated_at.clone() } }).await?; cognate_upserted.label = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
 }
 
@@ -469,7 +469,7 @@ pub async fn upsert_label() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upsert_pin() -> laravel::Result<Response> {
-    let locker = { let cognate_f0 = "made".to_owned(); let cognate_v0 = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?); let (mut cognate_upserted, cognate_created) = match Locker::first_or_create(Locker::label.eq(cognate_f0.clone()), laravel::model::create!(Locker { pin: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if cognate_v0 != cognate_upserted.pin { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Locker::query().filter(Locker::id.eq(cognate_upserted.id)) { pin: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.pin = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
+    let locker = { let cognate_f0 = "made".to_owned(); let cognate_v0 = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?); let (mut cognate_upserted, cognate_created) = match Locker::first_or_create(Locker::label.eq(cognate_f0.clone()), laravel::model::create!(Locker { pin: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if cognate_v0 != cognate_upserted.pin { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Locker::query().filter(Locker::id.eq(cognate_upserted.id)) { pin: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, cognate_upserted.updated_at) { cognate_now.clone() } else { cognate_upserted.updated_at.clone() } }).await?; cognate_upserted.pin = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
 }
 
@@ -877,7 +877,7 @@ pub async fn save_label(Params(locker_key): Params<String>) -> laravel::Result<R
     locker.label = "a label".to_owned();
     if locker.label != cognate_was_locker_label {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Locker::query().filter(Locker::id.eq(locker.id)) { label: locker.label.clone(), updated_at: cognate_now.clone() }).await?;
+        laravel::model::update!(Locker::query().filter(Locker::id.eq(locker.id)) { label: locker.label.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, locker.updated_at) { cognate_now.clone() } else { locker.updated_at.clone() } }).await?;
         locker.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
@@ -897,7 +897,7 @@ pub async fn save_pin(Params(locker_key): Params<String>) -> laravel::Result<Res
     locker.pin = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?);
     if locker.pin != cognate_was_locker_pin {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Locker::query().filter(Locker::id.eq(locker.id)) { pin: locker.pin.clone(), updated_at: cognate_now.clone() }).await?;
+        laravel::model::update!(Locker::query().filter(Locker::id.eq(locker.id)) { pin: locker.pin.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, locker.updated_at) { cognate_now.clone() } else { locker.updated_at.clone() } }).await?;
         locker.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(locker.id))?) })).checked()?.into_response())
@@ -1029,7 +1029,7 @@ pub async fn update_label(Params(locker_key): Params<String>) -> laravel::Result
         let cognate_v0 = "a label".to_owned();
         if cognate_v0 != locker.label {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Locker::query().filter(Locker::id.eq(locker.id)) { label: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            laravel::model::update!(Locker::query().filter(Locker::id.eq(locker.id)) { label: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, locker.updated_at) { cognate_now.clone() } else { locker.updated_at.clone() } }).await?;
             locker.label = cognate_v0;
             locker.updated_at = cognate_now;
         }
@@ -1051,7 +1051,7 @@ pub async fn update_pin(Params(locker_key): Params<String>) -> laravel::Result<R
         let cognate_v0 = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?);
         if cognate_v0 != locker.pin {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Locker::query().filter(Locker::id.eq(locker.id)) { pin: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            laravel::model::update!(Locker::query().filter(Locker::id.eq(locker.id)) { pin: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, locker.updated_at) { cognate_now.clone() } else { locker.updated_at.clone() } }).await?;
             locker.pin = cognate_v0;
             locker.updated_at = cognate_now;
         }

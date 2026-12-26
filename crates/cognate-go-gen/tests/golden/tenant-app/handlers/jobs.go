@@ -76,7 +76,7 @@ func (cognate_goJob JobMarkNoteSeen) run(r *web.Request, cognate_goAttempt int64
 	cognate_go2.Title = "seen"
 	if php.Changed(cognate_go2.Title, cognate_go6) {
 		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go8, err := model.Query[models.Note]().Where("id", "=", cognate_go2.ID).Update(r, db.Values{"title": cognate_go2.Title, "updated_at": cognate_go7})
+		cognate_go8, err := model.Query[models.Note]().Where("id", "=", cognate_go2.ID).Update(r, db.Values{"title": cognate_go2.Title, "updated_at": php.OptStamp(cognate_go7, cognate_go2.UpdatedAt)})
 		if err != nil {
 			return err
 		}
@@ -108,7 +108,7 @@ func (cognate_goJob JobMarkNoteSeen) fail(r *web.Request, e *php.Exception) erro
 	cognate_go2.Title = cognate_go4
 	if php.Changed(cognate_go2.Title, cognate_go3) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go6, err := model.Query[models.Note]().Where("id", "=", cognate_go2.ID).Update(r, db.Values{"title": cognate_go2.Title, "updated_at": cognate_go5})
+		cognate_go6, err := model.Query[models.Note]().Where("id", "=", cognate_go2.ID).Update(r, db.Values{"title": cognate_go2.Title, "updated_at": php.OptStamp(cognate_go5, cognate_go2.UpdatedAt)})
 		if err != nil {
 			return err
 		}

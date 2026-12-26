@@ -1,2 +1,2 @@
-<p>{{ (row.fcast)|php }}</p>
-<p>{{ (row.fcast)|php_json|safe }}</p>{{ "\n" }}
+<p>{{ (php_held(row, "fcast").fcast)|php }}</p>
+<p>{{ (php_held(row, "fcast").fcast)|php_json|safe }}</p>{{ "\n" }}

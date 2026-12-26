@@ -476,7 +476,10 @@ One `#[model]` struct per PHP model:
   never taken for a package's method.
 - **Relations** from `model:show`, with their arguments read from the relation method's
   `return $this->belongsTo(...)`: `belongs_to`, `has_one` (always `Option`), `has_many`,
-  `belongs_to_many`, `morph_to`, `morph_many`, `morph_one`. Key arguments are written only when
+  `belongs_to_many`, `morph_to`, `morph_many`, `morph_one`. A `belongs_to` is an `Option`, and so
+  is the field of its key column, unless the column is NOT NULL and a foreign key of the
+  database guarantees the row: PHP answers `null` for a row that isn't there. A model with
+  `SoftDeletes` and, on MySQL, a key that isn't a whole number have no such guarantee. Key arguments are written only when
   they differ from Laravel Rust's conventions, and they name Rust fields. The arguments
   are bound to Eloquent's parameters by place or by name, and a key that isn't given is
   Eloquent's default, from the models' own `$primaryKey`. A relation is checked against the
@@ -484,7 +487,9 @@ One `#[model]` struct per PHP model:
   if it doesn't fit, or if PHP joins on a key that can't be read or generated: a computed or
   unpacked argument, a helper of the app's instead of Eloquent's own method, a `parentKey` or
   `relatedKey` other than the models' own keys, a morph's custom columns. What reads it answers
-  501. Filtered relations (`->where()` on the relation) and `*Through` relations aren't generated yet.
+  501. So does what reads a relation called
+  `crate()`, `self()` or `super()` in the Rust target: Laravel Rust names the JSON key after the
+  field, and Rust has no field of that name. Filtered relations (`->where()` on the relation) and `*Through` relations aren't generated yet.
 - **Morphs**: the parents of a `morph_to` are the models whose `morphMany`/`morphOne` point at
   it. They become a `#[morph]` enum, the `*_type` column becomes `MorphType<Enum>`, and every
   model's `morph` name is its alias in the app's morph map (`Relation::morphMap`/
@@ -2707,12 +2712,12 @@ are in [Transactions, jobs and model events](#transactions-jobs-and-model-events
   decoded arrays with their keys in order (`crate::php::json_identical`: a list is the array with
   the keys `0..n`, `"7"` is the key 7, an integer isn't a float). Other types, a value written in
   another type than its column's (an array bound into an integer column, date text) and an
-  `encrypted` column are gaps. `$model->update([...])` with such a value is written as before
-  (every value and `updated_at`), unless an `updated` observer depends on the check. When the
-  update runs, a boolean of a number column, an `array`/`json` column and a date column are
-  written only if they changed themselves, as PHP writes `getDirty()`: the row may hold the same
-  value in another form (2 for `true`, JSON text with other spaces, a time with a fraction),
-  which stays. The model shows the time it was given either way.
+  `encrypted` column are gaps. When the update runs, each column is written only if it changed
+  itself, as PHP writes `getDirty()`: what another request wrote to the rest since the model was
+  read stays, and so does a value the row holds in another form (2 for `true`, JSON text with
+  other spaces, a time with a fraction). The model shows the time it was given either way.
+  `updated_at` keeps the row's value in the second it was written in, but the statement names it,
+  which PHP's doesn't: a trigger on that column alone runs.
 - **Row locks.** `lockForUpdate()`, `sharedLock()`, `lock()`, `lock(true)`, `lock(false)` and
   `lock('<clause>')` with `for update` or `for share`, each optionally `skip locked` or `nowait` (in
   any letter case), on laravel-rust's builder (`lock_for_update()`, `shared_lock()`,
@@ -3218,7 +3223,8 @@ PHP's does.
 
 Every translated statement is checked: one that reads such a model without the condition answers
 501, so a deleted row is never shown by a read the generator missed. That includes today
-`Model::destroy()`, `load()`, and the eager load of a parent that is soft-deleted.
+`Model::destroy()`, `load()` and, in the Go target, the eager load through a required key of a parent
+that is soft-deleted; the Rust target reads that parent as null, as PHP does.
 `firstOrCreate()` and `updateOrCreate()` look only at the rows that aren't deleted. The model stays in PHP when it is the app's user, or when it renames
 `DELETED_AT` or has its own version of one of the trait's methods.
 
@@ -3921,6 +3927,12 @@ rules, with the views it includes and extends:
   (`php.ViewCalls`), which the render runs when it reaches the call. The same call twice in a view is
   computed once (it writes nothing). An error view (`errors::404`, ...) or a view one uses has no
   handler to compute it: a gap.
+- `$post->author->name` and `$post->author['name']` → `php_held(..)` around what the read starts
+  from. Where that is null (a related row that isn't there or is deleted, an empty column, a model
+  that wasn't found) PHP fails and the page is a 500, while a template would print nothing. The
+  same goes for `->format()` and the other date methods. `isset()`, `empty()`, `@isset`, `@empty`
+  and the left side of `??` read through a null, and a null before a `?->` ends the whole chain, as
+  in PHP. A `@foreach` variable is not checked for null.
 - `<`, `<=`, `>` and `>=` → `php_compare("<", a, b)`: PHP 8's comparison of null, bools, numbers
   and text (`'10' > '9'` is a comparison of numbers, `null < 1` one of truthiness), where
   MiniJinja's own operators order values by their type first.
@@ -3933,7 +3945,7 @@ rules, with the views it includes and extends:
   `isset`/`empty`, `url()`, `asset()`, `route('name')` of a route without parameters (its URL),
   `csrf_token()`, `old()`, `count()`, `config('app.name')`,
   `app()->version()` (the Laravel release php-facts records; a development branch is a gap),
-  Carbon's `toIso8601String()`, `str_replace()` with text (`php_str_replace`).
+  Carbon's `toIso8601String()` (in the app's time zone), `str_replace()` with text (`php_str_replace`).
 - Translations and the locale: `__()`/`trans()` → `php_trans(key, {..}, locale)`,
   `trans_choice()` → `php_trans_choice(..)`, `@lang(..)` and `@choice(..)` unescaped, as Blade
   echoes them, `app()->getLocale()` and `config('app.locale')` → `php_locale()`. The handler

@@ -1,2 +1,2 @@
-{% filter php_ltrim %}{% for badge in (badges)|php_values %}<p>{% if (badge.crew)|php_truthy %}{{ (badge.crew.name)|php }}{% else %} nobody {% endif %}</p>
+{% filter php_ltrim %}{% for badge in (badges)|php_values %}<p>{% if (badge.crew)|php_truthy %}{{ (php_held(badge.crew, "name").name)|php }}{% else %} nobody {% endif %}</p>
 {% endfor %}{% endfilter %}

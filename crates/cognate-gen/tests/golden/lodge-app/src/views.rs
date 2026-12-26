@@ -47,6 +47,8 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_function("php_nl2br", |value: Value| php(value).map(|text| nl2br(&text)));
     environment.add_function("php_limit", php_limit);
     environment.add_function("php_enum", php_enum);
+    environment.add_function("php_held", php_held);
+    environment.add_function("php_quiet", |value: Value| if value.is_undefined() { Value::from(()) } else { value });
     environment.add_function("php_public_file", |path: &str| {
         let file = laravel::config().app.public_path(path.trim_start_matches('/'));
         std::path::PathBuf::from(file).exists()
@@ -238,12 +240,31 @@ fn php_line(line: Value, refused: &str) -> Result<String, Error> {
     }
 }
 
+/// PHP's error where `read` is read of null: a method (`x()`), an offset (`[]`) or a property.
+fn on_null(read: &str) -> String {
+    if read == "[]" {
+        "Trying to access array offset on null".to_owned()
+    } else if read.ends_with("()") {
+        format!("Call to a member function {read} on null")
+    } else {
+        format!("Attempt to read property \"{read}\" on null")
+    }
+}
+
+/// What `read` is read of next: PHP fails on a null one, and a template would print nothing.
+fn php_held(value: Value, read: &str) -> Result<Value, Error> {
+    if matches!(value.kind(), ValueKind::Undefined | ValueKind::None) {
+        return Err(raise(on_null(read)));
+    }
+    Ok(value)
+}
+
 /// `$model->column->label()` (`what`) of a column cast to an enum: `cases` has the answer for each
-/// case's value. A null column is PHP's error where a method is called on it (`strict`).
+/// case's value. A null column is PHP's error unless `?->` reads it (`strict`).
 fn php_enum(value: Value, cases: Value, what: &str, strict: bool) -> Result<Value, Error> {
     if matches!(value.kind(), ValueKind::Undefined | ValueKind::None) {
         return if strict {
-            Err(raise(format!("Call to a member function {what} on null")))
+            Err(raise(on_null(what)))
         } else {
             Ok(Value::from(()))
         };
@@ -549,27 +570,9 @@ fn php_values(value: Value) -> Result<Value, Error> {
     }
 }
 
-/// Carbon's `toIso8601String()` (`Y-m-d\TH:i:sP`) of a serialized timestamp.
-fn php_iso8601(value: Value) -> Result<String, Error> {
-    let text = value.as_str().unwrap_or_default();
-    let invalid = || {
-        Error::new(
-            ErrorKind::InvalidOperation,
-            format!("not a timestamp: {text}"),
-        )
-    };
-    let (date_time, offset) = if let Some(s) = text.strip_suffix('Z') {
-        (s, "+00:00".to_owned())
-    } else if text.len() > 6 && matches!(text.as_bytes()[text.len() - 6], b'+' | b'-') {
-        (&text[..text.len() - 6], text[text.len() - 6..].to_owned())
-    } else {
-        (text, "+00:00".to_owned())
-    };
-    let seconds = date_time.split('.').next().ok_or_else(invalid)?;
-    if seconds.len() != 19 {
-        return Err(invalid());
-    }
-    Ok(format!("{}T{}{offset}", &seconds[..10], &seconds[11..]))
+/// Carbon's `toIso8601String()`: `Y-m-d\TH:i:sP` in the app's zone.
+fn php_iso8601(value: Value) -> Result<Value, Error> {
+    php_date(value, "Y-m-d\\TH:i:sP", false)
 }
 
 thread_local! {

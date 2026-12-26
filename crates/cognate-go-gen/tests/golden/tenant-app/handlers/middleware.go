@@ -163,7 +163,7 @@ func middlewareTenantFromAccessKey(r *web.Request, next web.Next) *web.Response 
 	}
 	if cognate_go12 {
 		cognate_go15 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go11["updated_at"] = cognate_go15
+		cognate_go11["updated_at"] = php.OptStamp(cognate_go15, cognate_go10.UpdatedAt)
 		if _, err := model.Query[models.AccessKey]().Where("id", "=", cognate_go10.ID).Update(r, cognate_go11); err != nil {
 			return web.Fail(err)
 		}

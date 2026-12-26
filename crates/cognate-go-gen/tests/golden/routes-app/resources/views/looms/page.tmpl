@@ -1,4 +1,4 @@
-<p>{{out (php (get (get $ "skein") "code"))}}</p>
+<p>{{out (php (get (held (get $ "skein") "code") "code"))}}</p>
 {{if (jtruthy (jeq (get $ "kind") 1))}}<p>{{out (php (line (trans (concat (raw "looms.") (raw (get $ "word"))))))}}</p>
 {{else if (jtruthy (jeq (get $ "kind") 2))}}<p>{{out (raw (lineText (trans (concat (raw "looms.") (raw (get $ "word"))))))}}</p>
 {{else if (jtruthy (jeq (get $ "kind") 3))}}<p>{{out (raw (lineText (trans (concat (raw "looms.") (raw (get $ "word"))) (dict "who" (get $ "word")))))}}</p>
