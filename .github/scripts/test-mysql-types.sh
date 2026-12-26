@@ -102,7 +102,7 @@ for app in "${apps[@]}"; do
     # The application's zone and the one its MySQL session has.
     # One round is one of these, or the application on SQLite.
     zones=(utc)
-    case $app in times) zones=(utc berlin session) ;; numbers) zones=(utc berlin) ;; changes) zones=(utc sqlite sqlite-berlin) ;; esac
+    case $app in times) zones=(utc berlin session) ;; numbers) zones=(utc berlin sao-paulo) ;; changes) zones=(utc sqlite sqlite-berlin) ;; esac
     laravel=$work/$app
     cp -a "$skeleton" "$laravel"
     rm -f "$laravel/.env"
@@ -116,9 +116,12 @@ for app in "${apps[@]}"; do
     for zone in "${zones[@]}"; do
         case $zone in
         berlin | sqlite-berlin) sed -i "s#'timezone' => 'UTC'#'timezone' => 'Europe/Berlin'#" "$laravel/config/app.php" ;;
+        # Its clocks skip midnight at the start of summer time.
+        sao-paulo) sed -i "s#'timezone' => '[^']*'#'timezone' => 'America/Sao_Paulo'#" "$laravel/config/app.php" ;;
         session) sed -i "0,/'driver' => 'mysql',/s##'driver' => 'mysql', 'timezone' => '+00:00',#" "$laravel/config/database.php" ;;
         esac
         [[ $zone != *berlin ]] || grep -q "'Europe/Berlin'" "$laravel/config/app.php"
+        [[ $zone != sao-paulo ]] || grep -q "'America/Sao_Paulo'" "$laravel/config/app.php"
         [[ $zone != session ]] || grep -q "'timezone' => '+00:00'" "$laravel/config/database.php"
         out=$work/answers/$app-$zone
         mkdir "$out"
