@@ -199,10 +199,21 @@ mod tests {
 
     #[test]
     fn a_list_from_elsewhere_in_a_file_that_writes_such_a_number() {
-        for list in ["$list", "self::LIST", "$this->list()", "['a', $x]", "[...$x]"] {
+        for list in [
+            "$list",
+            "self::LIST",
+            "$this->list()",
+            "['a', $x]",
+            "[...$x]",
+        ] {
             assert!(asked(list, true), "{list}");
         }
-        for list in ["$request->input('codes')", "$this->codes", "['1', $x]", "['a']"] {
+        for list in [
+            "$request->input('codes')",
+            "$this->codes",
+            "['1', $x]",
+            "['a']",
+        ] {
             assert!(!asked(list, true), "{list}");
         }
     }

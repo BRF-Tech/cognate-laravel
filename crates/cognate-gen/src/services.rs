@@ -1183,8 +1183,8 @@ fn writes_numbers(facts: &Facts) -> BTreeMap<String, bool> {
     files
         .into_iter()
         .filter_map(|file| {
-            let numbers = crate::written_list::writes_numbers(&facts.parse(&file)?);
-            Some((file, numbers))
+            let parsed = facts.parse(&file)?;
+            Some((file, crate::written_list::writes_numbers(&parsed)))
         })
         .collect()
 }
