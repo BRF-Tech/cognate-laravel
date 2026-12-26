@@ -1,3 +1,3 @@
 <ul>
-{% for bevor in (bevors)|php_values %}    <li>{{ (bevor.label)|php }}</li>
+{% for bevor in (bevors)|php_values %}    <li>{{ (php_held(bevor, "label").label)|php }}</li>
 {% endfor %}</ul>{{ "\n" }}
