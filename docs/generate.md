@@ -2182,8 +2182,6 @@ that request's future, so two requests never see each other's time).
   holds (`now()`, `Carbon::now()`, `->copy()`, or a chain of them); on a variable it is a gap
   ("Carbon method that changes a date another variable holds"). A count that isn't an integer
   (Carbon adds fractions by its own rules), a date given as text, named arguments: gaps.
-- A time after 9999-12-30T22:00:00Z that a column holds (the last one jiff's `Timestamp` has)
-  answers 501 on the Rust target where the row is read. The Go target reads it as PHP does.
 - A date beyond the years -9999..9999 (jiff's range; PHP goes on) answers 501 at run time (a
   [run-time guard](#run-time-guards)).
 
@@ -4072,10 +4070,7 @@ rules, with the views it includes and extends:
   that wasn't found) PHP fails and the page is a 500, while a template would print nothing. The
   same goes for `->format()` and the other date methods. `isset()`, `empty()`, `@isset`, `@empty`
   and the left side of `??` read through a null, and a null before a `?->` ends the whole chain, as
-  in PHP. The variable of a `@foreach` may be null too. A `@foreach` over one model (`$tag`,
-  `$tag->lantern`) is a gap: PHP goes over the public properties of the object. What a component,
-  an `@include`, `@php` or another loop hands on is followed to where it comes from, and a loop over
-  a value that may be an object is a gap too.
+  in PHP. A `@foreach` variable is not checked for null.
 - `<`, `<=`, `>` and `>=` → `php_compare("<", a, b)`: PHP 8's comparison of null, bools, numbers
   and text (`'10' > '9'` is a comparison of numbers, `null < 1` one of truthiness), where
   MiniJinja's own operators order values by their type first.

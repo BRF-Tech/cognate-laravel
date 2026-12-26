@@ -1,1 +1,0 @@
-<x-shelfRows :held="$tags" />
