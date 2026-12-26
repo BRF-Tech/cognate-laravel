@@ -21,6 +21,7 @@ use crate::ir::{self, FieldType, RelationKind};
 use crate::names;
 use crate::php::{self, BinOp, Expr, Stmt, UnOp};
 use crate::report::{Gap, GapClass};
+use crate::written_list;
 
 /// A validated input struct: (module, name, field types).
 type InputEntry = (String, String, BTreeMap<String, Ty>);
@@ -3778,6 +3779,17 @@ impl T<'_, '_> {
         )))
     }
 
+    /// Whether PHP's answer for `in_array()` of a value of type `ty` in `list`, without `strict`,
+    /// depends on opcache ([`written_list`]). Only texts are looked up another way.
+    fn depends_on_opcache(&self, ty: &Ty, list: &Expr) -> bool {
+        !matches!(ty, Ty::Int | Ty::Float | Ty::Bool | Ty::Null)
+            && written_list::depends_on_opcache(list, || {
+                self.app()
+                    .and_then(|a| a.facts.parse(&self.ctx.file))
+                    .is_none_or(|f| written_list::writes_numbers(&f))
+            })
+    }
+
     fn in_array_call(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
         let Expr::Call(_, args) = e else {
             return None;
@@ -3799,6 +3811,10 @@ impl T<'_, '_> {
                 "in_array() on something other than an array",
                 String::new(),
             );
+            return Some(None);
+        }
+        if !strict && self.depends_on_opcache(&nt, Expr::positional(args, 1)?) {
+            self.app_gap(line, written_list::GAP, written_list::EVIDENCE.to_owned());
             return Some(None);
         }
         let n = self.to_json(n, &nt);
@@ -4310,6 +4326,10 @@ impl T<'_, '_> {
                         "in_array() on something other than an array",
                         String::new(),
                     );
+                    return Some(None);
+                }
+                if !strict && self.depends_on_opcache(&nt, Expr::positional(args, 1)?) {
+                    self.app_gap(line, written_list::GAP, written_list::EVIDENCE.to_owned());
                     return Some(None);
                 }
                 let n = self.to_json(n, &nt);

@@ -265,6 +265,9 @@ pub(crate) struct World {
     /// Why the app's PHP versions don't settle how a float is rounded
     /// ([`crate::php_range::Range::rounding`]), as a gap's evidence.
     rounding_gap: Option<String>,
+    /// The app's files, and whether each writes a text that is a number another way than PHP
+    /// writes an integer ([`crate::written_list::writes_numbers`]).
+    writes_numbers: BTreeMap<String, bool>,
 }
 
 impl World {
@@ -1172,6 +1175,20 @@ pub(crate) fn app_class_files(facts: &Facts) -> Vec<(String, String)> {
     out
 }
 
+/// Each file of the app's own sources, and [`crate::written_list::writes_numbers`] of it.
+fn writes_numbers(facts: &Facts) -> BTreeMap<String, bool> {
+    let mut files = Vec::new();
+    walk_all(&facts.app_dir, "app", &mut files);
+    walk_all(&facts.app_dir, "Modules", &mut files);
+    files
+        .into_iter()
+        .filter_map(|file| {
+            let numbers = crate::written_list::writes_numbers(&facts.parse(&file)?);
+            Some((file, numbers))
+        })
+        .collect()
+}
+
 fn walk_all(base: &Path, rel: &str, out: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(base.join(rel)) else {
         return;
@@ -1271,6 +1288,7 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
         fully: BTreeSet::new(),
         bindings: BTreeMap::new(),
         rounding_gap: facts.php_range.rounding().err(),
+        writes_numbers: writes_numbers(facts),
     };
     for (file, c, strict) in &parsed {
         let mut info = class_info(
@@ -3528,6 +3546,15 @@ impl<'w> Tr<'w> {
             overrides: HashMap::new(),
             narrowed: BTreeSet::new(),
         }
+    }
+
+    /// Whether the body's file writes a text that is a number another way than PHP writes an
+    /// integer; true for a file outside the app's sources.
+    fn writes_numbers(&self) -> bool {
+        let file = self
+            .method
+            .map_or(self.class.file.as_str(), |m| m.file(self.class));
+        self.world.writes_numbers.get(file).copied().unwrap_or(true)
     }
 
     fn gap(&mut self, line: u32, class: GapClass, construct: &str, evidence: String) {
@@ -6267,7 +6294,15 @@ impl<'w> Tr<'w> {
             ),
             "in_array" => {
                 let strict = opt!(2, T::Bool, lit(K::Bool(false), T::Bool));
-                rt(RtFn::InArray, vec![v!(0), v!(1), strict], T::Bool)
+                let value = self.expr(arg(0)?)?;
+                if !matches!(arg(2), Some(Expr::Bool(true)))
+                    && !matches!(value.ty, T::Int | T::Float | T::Bool | T::Null)
+                    && crate::written_list::depends_on_opcache(arg(1)?, || self.writes_numbers())
+                {
+                    return self.not_yet(crate::written_list::GAP, crate::written_list::EVIDENCE);
+                }
+                let value = self.to_value(&value);
+                rt(RtFn::InArray, vec![value, v!(1), strict], T::Bool)
             }
             "array_key_exists" => rt(RtFn::ArrayKeyExists, vec![v!(0), v!(1)], T::Bool),
             "array_is_list" => rt(RtFn::ArrayIsList, vec![v!(0)], T::Bool),
