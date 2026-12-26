@@ -23,9 +23,9 @@
   "summary": {
     "units": 772,
     "by_status": {
-      "generated": 223,
+      "generated": 225,
       "kept-in-PHP": 14,
-      "partial": 535
+      "partial": 533
     },
     "by_kind": {
       "command": {
@@ -45,8 +45,8 @@
         "partial": 2
       },
       "handler": {
-        "generated": 104,
-        "partial": 262
+        "generated": 105,
+        "partial": 261
       },
       "job": {
         "partial": 1
@@ -66,15 +66,15 @@
         "partial": 5
       },
       "route": {
-        "generated": 104,
-        "partial": 262
+        "generated": 105,
+        "partial": 261
       }
     }
   },
   "routes": {
     "total": 366,
     "registered": 366,
-    "complete": 104,
+    "complete": 105,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
@@ -89,7 +89,6 @@
       "not translated yet: Bootlet::where()->update()": 1,
       "not translated yet: Bootlet::withoutGlobalScope()->get()": 1,
       "not translated yet: Chronset::updateOrCreate()": 4,
-      "not translated yet: Eloquent `Trashlet::pluck()`": 1,
       "not translated yet: JSON of a model with a column the model leaves out": 1,
       "not translated yet: Pondlet::all()": 1,
       "not translated yet: Pondlet::create()": 1,
@@ -157,9 +156,9 @@
   },
   "coverage": {
     "methods_total": 373,
-    "methods_translated": 114,
+    "methods_translated": 115,
     "expressions_total": 2610,
-    "expressions_translated": 901
+    "expressions_translated": 903
   },
   "lang": {
     "locales": [
@@ -2865,13 +2864,10 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD scoped/trashlets/pluck",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "routes/web.go",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET scoped/trashlets/pluck",
         "php": "App\\Http\\Controllers\\TrashletController@pluck"
       }
@@ -13988,25 +13984,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\TrashletController@pluck",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: Eloquent `Trashlet::pluck()`"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "Eloquent `Trashlet::pluck()`",
-          "location": "app/Http/Controllers/TrashletController.php:125",
-          "evidence": "this query builder method isn't translated yet"
-        }
-      ],
+      "status": "generated",
       "file": "handlers/trashlet_controller.go",
       "source": "app/Http/Controllers/TrashletController.php:123",
       "details": {
         "expressions": 2,
-        "expressions_translated": 0,
+        "expressions_translated": 2,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -14990,12 +14975,6 @@
       "construct": "Eloquent `Trashlet::destroy()`",
       "count": 1,
       "first": "app/Http/Controllers/TrashletController.php:70"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Eloquent `Trashlet::pluck()`",
-      "count": 1,
-      "first": "app/Http/Controllers/TrashletController.php:125"
     },
     {
       "class": "not_yet",

@@ -258,11 +258,9 @@ pub async fn only_trashed() -> laravel::Result<Response> {
 ///
 /// Routes: `GET|HEAD scoped/trashlets/pluck`.
 ///
-/// cognate: body not translated (not translated yet: Eloquent `Trashlet::pluck()`).
-/// - Eloquent `Trashlet::pluck()` at app/Http/Controllers/TrashletController.php:125: this query builder method isn't translated yet
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn pluck() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\TrashletController@pluck isn't translated (see cognate/report.json)"))
+    Ok(crate::php::content(crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Trashlet::query().filter(Trashlet::deleted_at.is_null()).pluck(Trashlet::code).await?)?)))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@queryDelete` (app/Http/Controllers/TrashletController.php:128).

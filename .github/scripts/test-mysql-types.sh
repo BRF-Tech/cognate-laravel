@@ -208,15 +208,17 @@ one_app() {
             # `kept`: a value that may be a number, held in a variable, is refused by name, and so is
             # a write of a model with an event of its own, and a variable a loop or a list leaves a value in.
             # A plain `where()` with a field of decoded JSON is refused by name (checked below).
-            except='(kept/|moored/name |moored/listed )'
+            # A method of the controller that declares no return type and returns rows is refused by name.
+            except='(kept/|moored/name |moored/listed |helpedrows )'
             [[ $app$target != storesgo ]] || except=cached/
             # A query on a relation whose keys are text isn't translated for Laravel Go.
             [[ $app$target != queriesgo ]] || except="($except|tagged/flag/|tagged/strike)"
             if [[ $app == queries ]] && ! jq -e '
-                def gaps($name): [.units[] | select(.id == "handler:App\\Http\\Controllers\\MooringController@" + $name) | .gaps[]?.construct];
-                gaps("claimedName") == ["MySQL query of a text column with a value that may be a number"]
-                and gaps("listed") == ["call of `MooringController::among()`, not translated"]' "$made/cognate/report.json" > /dev/null; then
-                echo "moored/name and moored/listed are refused by another name on $target"
+                def gaps($name): [.units[] | select(.id == "handler:App\\Http\\Controllers\\" + $name) | .gaps[]?.construct];
+                gaps("MooringController@claimedName") == ["MySQL query of a text column with a value that may be a number"]
+                and gaps("MooringController@listed") == ["call of `MooringController::among()`, not translated"]
+                and gaps("ReadController@helpedRows") == ["call of `ReadController::gradedRows()`, not translated"]' "$made/cognate/report.json" > /dev/null; then
+                echo "moored/name, moored/listed or helpedrows is refused by another name on $target"
                 failed=1
             fi
             if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -vE " $except"; then
