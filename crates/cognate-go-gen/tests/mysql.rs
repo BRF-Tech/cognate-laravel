@@ -1584,6 +1584,25 @@ fn what_reads_the_tenant_after_a_caught_error_of_another_tenants_callback_is_a_g
             }
         }
     }
+    // A handler with a later gap keeps what is before it, but not such a `catch`.
+    for (then, kept) in [(reads, false), (quiet, true)] {
+        let body = caught(&central, then).replace(
+            "return response()->noContent();",
+            "DB::table('notes')->truncate(); return response()->noContent();",
+        );
+        for (n, out) in tenant_board(PACKAGE, "v3.10.1", &body).iter().enumerate() {
+            let found = gaps(out, BOARD);
+            let runs = out.files.iter().any(|f| {
+                f.path.contains("note_controller") && f.contents.contains("Translated up to `")
+            });
+            if found.is_empty() || found.iter().any(|g| g.starts_with(GAP)) == kept || runs != kept
+            {
+                bad.push(format!(
+                    "target {n}: before a gap, {kept}: {runs}, {found:?}"
+                ));
+            }
+        }
+    }
     // The route's middleware counts the tenant's notes after the handler; the job's `failed()`
     // reads one.
     for (body, job, gap) in [
