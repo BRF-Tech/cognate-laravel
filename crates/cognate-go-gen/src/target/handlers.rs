@@ -7364,7 +7364,6 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn clause(&mut self, m: &Model, f: &str, op: &str, v: &E, or: bool) -> R<String> {
         let col = model_column(m, f);
         let qcol = quote(&col);
-        let raw = |what: &str| quote(&format!("\"{}\" {what}", col.replace('"', "\"\"")));
         let (vc, vt) = if matches!(op, "is_null" | "is_not_null") {
             ("nil".to_owned(), Ty::Null)
         } else {
@@ -7420,8 +7419,16 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             ("is_null", false) => format!(".WhereNull({qcol})"),
             ("is_not_null", false) => format!(".WhereNotNull({qcol})"),
-            ("is_null", true) => format!(".OrWhereRaw({})", raw("is null")),
-            ("is_not_null", true) => format!(".OrWhereRaw({})", raw("is not null")),
+            // Laravel Go has no OrWhereNull. A group of its own quotes the column as the driver
+            // does: MySQL reads a name in double quotes as text, which is never null.
+            ("is_null", true) => format!(
+                ".OrWhereGroup({})",
+                self.query_closure(&m.name, &format!(".WhereNull({qcol})"))
+            ),
+            ("is_not_null", true) => format!(
+                ".OrWhereGroup({})",
+                self.query_closure(&m.name, &format!(".WhereNotNull({qcol})"))
+            ),
             ("is_in", false) => format!(".WhereIn({qcol}, {})", bare(vc)),
             ("is_not_in", false) => format!(".WhereNotIn({qcol}, {})", bare(vc)),
             ("like", _) => {
