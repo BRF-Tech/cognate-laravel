@@ -342,6 +342,16 @@ impl PhpContext {
             .filter(|schema| is_identifier(schema))
     }
 
+    /// The MySQL database the context's data lives in, when PHP gave one and its name needs no
+    /// escaping (ASCII letters, digits, `_`, `-` and `$`, at most 64).
+    #[must_use]
+    pub fn database(&self) -> Option<&str> {
+        self.data
+            .get("database")
+            .and_then(Value::as_str)
+            .filter(|name| is_database(name))
+    }
+
     /// An item of `data`, decoded into `T`.
     #[must_use]
     pub fn get<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
@@ -358,6 +368,14 @@ pub(crate) fn is_identifier(name: &str) -> bool {
             .next()
             .is_some_and(|first| first.is_ascii_lowercase() || first == b'_')
         && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+}
+
+fn is_database(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'$'))
 }
 
 /// A bridge whose calls and forwarded requests run in PHP contexts, such as a tenant. Generated
@@ -922,6 +940,27 @@ pub struct SessionTouched {
     /// [`SessionAsk::intended`] is in the session.
     #[serde(default)]
     pub intended_kept: bool,
+    /// The remember-me cookie logs [`Self::user`] in once the page asks who is logged in
+    /// ([`SessionLogin::Later`]): nothing was saved, and [`PhpBridge::session_close`] must, with
+    /// `{"op": "remembered", "kept", "login"}` first; `login` says the page asked.
+    #[serde(default)]
+    pub held: bool,
+    /// The session's CSRF token after that login, for what the page prints from then on.
+    #[serde(default)]
+    pub next_token: Option<String>,
+    /// That token and the session as the touch saw it, encrypted: the close takes it back.
+    #[serde(default)]
+    pub kept: Option<String>,
+}
+
+/// When a remember-me cookie logs its user in ([`SessionAsk::login`]): in PHP that is the first time
+/// a request asks who is logged in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionLogin {
+    /// In the touch: the page certainly asks, and doesn't write the session.
+    Now,
+    /// In the close, when the page asked: the session is held ([`SessionTouched::held`]).
+    Later,
 }
 
 /// What a touch asks of the session ([`PhpBridge::session_touch_user`]).
@@ -943,6 +982,9 @@ pub struct SessionAsk<'a> {
     /// Whether a redirect may go to the session's previous page, or to the intended one.
     pub read_previous: bool,
     pub read_intended: bool,
+    /// What to do about a remember-me cookie of a session without a user. `None`: `auth/user` answers,
+    /// and nobody is logged in.
+    pub login: Option<SessionLogin>,
     /// The user's password isn't the one the session was made with: PHP looks for itself and ends
     /// the session ([`SessionUser::ended`]) as `AuthenticateSession` does.
     pub end: bool,
@@ -1233,6 +1275,20 @@ mod tests {
             };
             assert_eq!(other.schema(), None, "{schema}");
         }
+        for (database, known) in [
+            ("tenantdemo", true),
+            ("tenant9b1f-4C_$", true),
+            ("a`; DROP", false),
+            ("a.b", false),
+            ("", false),
+        ] {
+            let other = PhpContext {
+                data: Map::from_iter([("database".to_owned(), json!(database))]),
+                ..tenant.clone()
+            };
+            assert_eq!(other.database(), known.then_some(database), "{database}");
+        }
+        assert!(is_database(&"a".repeat(64)) && !is_database(&"a".repeat(65)));
         assert!(is_identifier(&"a".repeat(63)));
         assert!(!is_identifier(&"a".repeat(64)));
     }

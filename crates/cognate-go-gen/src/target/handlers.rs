@@ -1110,8 +1110,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 return unsupported("a Cache::remember() callback", "");
             }
             tenant => {
-                if self.cx.app.driver != cognate_gen::ir::Driver::Postgres {
-                    return unsupported("a tenant's run() on a database without schemas", "");
+                if self.cx.app.driver == cognate_gen::ir::Driver::Sqlite {
+                    return unsupported("a tenant's run() on SQLite", "");
                 }
                 let (code, ty) = self.expr(tenant)?;
                 let Ty::Model(m) = &ty else {
@@ -2565,8 +2565,11 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn tiny_slot(&mut self, m: &Model, field: &str) -> Option<String> {
         let f = m.fields.iter().find(|f| f.name == field)?;
         let slot = super::models::tiny_slot(self.cx.app, m, f)?;
-        self.tiny
-            .get_or_insert_with(|| format!("{}.{}", m.table, model_column(m, field)));
+        // MySQL holds a whole number in the column, whatever it is: every one reads.
+        if self.cx.app.driver == cognate_gen::ir::Driver::Sqlite {
+            self.tiny
+                .get_or_insert_with(|| format!("{}.{}", m.table, model_column(m, field)));
+        }
         Some(slot)
     }
 
@@ -2749,18 +2752,16 @@ impl<'a, 'c> Gen<'a, 'c> {
             LoginE::User {
                 via: Via::Session,
                 model,
+                asks: true,
             } => {
                 self.model(model)?;
                 self.uses("app/models");
-                self.uses("go.laravel.com/auth");
+                self.uses("app/php");
                 let t = self.temp();
-                self.line(&format!("{t} := auth.User[models.{model}](r)"));
+                self.line(&format!("{t} := php.User[models.{model}](r)"));
                 Ok((t, Ty::OptModel(model.clone())))
             }
-            LoginE::User {
-                via: Via::Token,
-                model,
-            } => {
+            LoginE::User { model, .. } => {
                 self.model(model)?;
                 self.uses("app/models");
                 self.uses("go.laravel.com/auth");
@@ -3216,10 +3217,10 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             S::NextInto { var, kept, .. } => {
                 self.in_middleware("`$response = $next($request)`")?;
-                if *kept && self.cx.app.driver != cognate_gen::ir::Driver::Postgres {
+                if *kept && self.cx.app.driver == cognate_gen::ir::Driver::Sqlite {
                     return unsupported(
-                        "a tenant kept around `$next` on a database without schemas",
-                        "stancl/tenancy's PostgreSQL schemas only",
+                        "a tenant kept around `$next` on SQLite",
+                        "stancl/tenancy's PostgreSQL schemas and MySQL databases only",
                     );
                 }
                 if *kept {
@@ -3303,10 +3304,10 @@ impl<'a, 'c> Gen<'a, 'c> {
                         "",
                     );
                 }
-                if self.cx.app.driver != cognate_gen::ir::Driver::Postgres {
+                if self.cx.app.driver == cognate_gen::ir::Driver::Sqlite {
                     return unsupported(
-                        "`tenancy()->initialize()` on a database without schemas",
-                        "stancl/tenancy's PostgreSQL schemas only",
+                        "`tenancy()->initialize()` on SQLite",
+                        "stancl/tenancy's PostgreSQL schemas and MySQL databases only",
                     );
                 }
                 let (code, ty) = self.expr(tenant)?;
@@ -5180,6 +5181,26 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.OptRouteInt({}, {})", code(0), code(1)));
                 (t, Ty::Opt(Box::new(Ty::Int)))
             }
+            ("fits_char", [Ty::Str]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.FitsChar({})", code(0)));
+                (t, Ty::Str)
+            }
+            ("opt_fits_char", [Ty::Opt(x)]) if **x == Ty::Str => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptFitsChar({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Str)))
+            }
+            ("fits_decimal", [Ty::Float, Ty::Int]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.FitsDecimal({}, {})", code(0), code(1)));
+                (t, Ty::Float)
+            }
+            ("opt_fits_decimal", [Ty::Opt(x), Ty::Int]) if **x == Ty::Float => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptFitsDecimal({}, {})", code(0), code(1)));
+                (t, Ty::Opt(Box::new(Ty::Float)))
+            }
             ("opt_float_text", [Ty::Opt(x)]) if **x == Ty::Float => {
                 self.uses("app/php");
                 (format!("php.Str(php.OptJSON({}))", code(0)), Ty::Str)
@@ -5401,6 +5422,21 @@ impl<'a, 'c> Gen<'a, 'c> {
             ("opt_uncast_time_text", [Ty::Opt(v), Ty::Str]) if **v == Ty::Str => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.OptUncastTimeText({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Time)))
+            }
+            // A MySQL DATE column keeps the day of the text Eloquent stores.
+            ("date_cast_from_text", [Ty::Str])
+                if self.cx.app.driver == cognate_gen::ir::Driver::MySql =>
+            {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.DayFromText({})", code(0)));
+                (t, Ty::Time)
+            }
+            ("opt_date_cast_from_text", [Ty::Opt(v)])
+                if **v == Ty::Str && self.cx.app.driver == cognate_gen::ir::Driver::MySql =>
+            {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptDayFromText({})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Time)))
             }
             ("int_from_text", [Ty::Str]) => {

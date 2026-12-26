@@ -19,7 +19,7 @@ import (
 // PreventRequestForgery, where PHP's own AuthenticateSession runs.
 //
 // PhpSession's touch gives the user's key and Find reads the row. Nothing is taken for a guest
-// unless the session says so: what it doesn't settle (a remember-me cookie, a row that isn't here,
+// unless the session says so: what it doesn't settle (a row that isn't here,
 // a guard that isn't Laravel's own) auth/user answers, and a user PHP names whose row isn't here is
 // a 500.
 type SessionUser struct {
@@ -68,6 +68,9 @@ func (m SessionUser) Handle(r *web.Request, next web.Next) *web.Response {
 	if php.LoggedIn(r) {
 		// A replay acts as a user of its own (php/replay.go).
 		return next(r)
+	}
+	if php.AsksUser(r) {
+		php.UserAsked(r)
 	}
 	touched, ok := touchedSession(r)
 	if _, _, replayed := php.BridgedActAs(r); replayed {

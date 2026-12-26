@@ -1977,6 +1977,30 @@ pub fn stop_request(why: &'static str) {
     }
 }
 
+tokio::task_local! {
+    // What the first `auth()->user()` of the request does (src/php_session.rs).
+    static USER_ASKED: std::sync::Arc<dyn Fn() + Send + Sync>;
+}
+
+/// The request asks who is logged in. In PHP the first time logs a remembered visitor in.
+pub fn user_asked() {
+    let _ = USER_ASKED.try_with(|asked| asked());
+}
+
+/// `auth()->user()`: the read, after [`user_asked`].
+pub async fn asks<F: std::future::Future>(user: F) -> F::Output {
+    user_asked();
+    user.await
+}
+
+/// Runs the rest of the request with what [`user_asked`] does.
+pub async fn on_user_asked<F: std::future::Future>(
+    asked: std::sync::Arc<dyn Fn() + Send + Sync>,
+    request: F,
+) -> F::Output {
+    USER_ASKED.scope(asked, request).await
+}
+
 /// Run one HTTP request, including error rendering. Once serde_json has replaced a non-finite
 /// float with null, even an unrelated response can depend on that loss. Check the result of
 /// the whole pipeline, including responses that do not use `Json`.
@@ -1995,6 +2019,7 @@ fn checked_finite<T: ?Sized + serde::Serialize>(value: &T) -> laravel::Result<bo
     match value.serialize(FiniteProbe) {
         Err(ProbeError::SqliteDate) => Err(not_translated(SQLITE_DATE_GAP)),
         Err(ProbeError::SqliteTiny) => Err(not_translated(SQLITE_TINY_GAP)),
+        Err(ProbeError::DateRange) => Err(not_translated(DATE_RANGE_GAP)),
         // A later field may have unsupported storage. Never hand a value that
         // fails serialization to json!, even after marking a non-finite float.
         Err(ProbeError::NotFinite) if serde_json::to_value(value).is_err() => {

@@ -398,6 +398,23 @@ impl Target for LaravelGo {
                     "db.Table(table).InsertReturning[T](ctx, ",
                     "mysqlInsert[T](ctx, table, ",
                 );
+                source = source
+                    .replace(
+                        "func BindOptInt(v any) (*int64, error) {\n",
+                        "func BindOptInt(v any) (*int64, error) {\n\tif !mysqlWholeNumber(v) {\n\t\treturn nil, NotTranslatedHere(\"a value MySQL converts to a whole number, written to an integer column\")\n\t}\n",
+                    )
+                    .replace(
+                        "\t\t\trelation := f.Tag.Get(\"model\") != \"\"\n",
+                        "\t\t\tif fresh && tag == \"mysql_float\" {\n\t\t\t\tmysqlSixDigits(reflect.Indirect(v.Field(i)))\n\t\t\t}\n\t\t\trelation := f.Tag.Get(\"model\") != \"\"\n",
+                    )
+                    .replace(
+                        "return db.Raw(`\"`+column+`\" + ?`, by)",
+                        "return db.Raw(\"`\"+column+\"` + ?\", by)",
+                    )
+                    .replace(
+                        "Both of the Go target's databases (PostgreSQL, SQLite)\n// quote a column with double quotes.",
+                        "MySQL quotes a\n// column with backquotes.",
+                    );
                 source.push_str(include_str!(
                     "../../templates/laravel-go/mysql_insert.go.inc"
                 ));
@@ -415,7 +432,7 @@ impl Target for LaravelGo {
                 );
                 source.push_str(include_str!("../../templates/laravel-go/mysql_scan.go.inc"));
             }
-            if *path == "php/replay.go" && tenancy(app) && app.driver == Driver::Postgres {
+            if *path == "php/replay.go" && tenancy(app) && app.driver != Driver::Sqlite {
                 add_tenant_reconnect(&mut source);
             }
             add(path, source);
@@ -1144,13 +1161,25 @@ impl Target for LaravelGo {
                 include_str!("../../templates/laravel-go/bridgeapp/session_test.go").to_owned(),
             );
         }
-        if tenancy(app) && app.driver == Driver::Postgres {
+        if tenancy(app) && app.driver != Driver::Sqlite {
             // See tenant and in_tenant in the Rust target's src/bridge.rs and
-            // cognate::context_connection for the corresponding schema selection.
+            // cognate::context_connection for the corresponding choice of the connection.
             add(
                 "bridgeapp/tenancy.go",
                 include_str!("../../templates/laravel-go/bridgeapp/tenancy.go").to_owned(),
             );
+            if app.driver == Driver::MySql {
+                add(
+                    "bridgeapp/tenant_mysql.go",
+                    include_str!("../../templates/laravel-go/bridgeapp/tenant_mysql.go").to_owned(),
+                );
+            } else {
+                add(
+                    "bridgeapp/tenant_postgres.go",
+                    include_str!("../../templates/laravel-go/bridgeapp/tenant_postgres.go")
+                        .to_owned(),
+                );
+            }
         } else if app.bridge.end_tenant && !tenancy(app) {
             // `tenancy()->end()` in an app whose translated code starts no tenant.
             add(
@@ -2171,10 +2200,16 @@ fn flash_routes(app: &App) -> String {
         .filter(|id| !id.is_empty())
         .collect();
     let guests = guests.iter().map(|id| quote(id)).collect::<Vec<_>>();
+    let users: BTreeSet<String> = cognate_gen::flash::user_pages(app)
+        .map(|r| route_php_id(app, r))
+        .filter(|id| !id.is_empty())
+        .collect();
+    let users = users.iter().map(|id| quote(id)).collect::<Vec<_>>();
     let writers = format!(
-        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n\n// GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address\n// for a guest (php.GuestPage).\nvar GuestPages = []string{{{}}}\n",
+        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n\n// GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address\n// for a guest (php.GuestPage).\nvar GuestPages = []string{{{}}}\n\n// UserPages is this app's web routes that run `auth`, `guest` or `verified`: they ask who is logged\n// in (php.AsksUser).\nvar UserPages = []string{{{}}}\n",
         writers.join(", "),
-        guests.join(", ")
+        guests.join(", "),
+        users.join(", ")
     );
     let first = format!(
         "{writers}\n// ValidatesFirst is this app's web routes that validate the request before anything else: when\n// that refuses it, nothing has been written yet, and PHP can answer it instead.\nvar ValidatesFirst = []string{{{}}}\n",
@@ -3200,6 +3235,12 @@ fn bootstrap(
         s.push_str("\tphp.FlashReaders = routes.FlashReaders\n");
         s.push_str("\tphp.SessionWriters = routes.SessionWriters\n");
         s.push_str("\tphp.GuestPages = routes.GuestPages\n");
+        if let Some(user) = &app.bridge.session_user {
+            s.push_str("\tphp.UserPages = routes.UserPages\n");
+            if user.checks_password {
+                s.push_str("\tphp.AlwaysAsks = true\n");
+            }
+        }
         for (name, set) in [
             ("GoesBack", app.redirect_session),
             ("PullsIntended", app.pulls_intended),
@@ -3348,8 +3389,8 @@ fn bootstrap(
     if uses_bridge(app) {
         s.push_str("\tbridgeapp.Setup(env)\n");
     }
-    if tenancy(app) && app.driver == Driver::Postgres {
-        s.push_str("\t// A tenant's connection is the default one on the tenant's schema.\n\tbridgeapp.Database = cfg.Database.Connection\n");
+    if tenancy(app) && app.driver != Driver::Sqlite {
+        s.push_str("\t// A tenant's connection is the default one, in the tenant's schema or database.\n\tbridgeapp.Database = cfg.Database.Connection\n");
     }
     if let Some(name) = app.own_session_cookie() {
         let _ = writeln!(
@@ -3488,7 +3529,7 @@ fn bootstrap(
     if forwards(app) {
         replay.push("Forward: bridgeapp.Replay".to_owned());
     }
-    if tenancy(app) && app.driver == Driver::Postgres {
+    if tenancy(app) && app.driver != Driver::Sqlite {
         replay.push("ReconnectTenants: bridgeapp.ReconnectTenants".to_owned());
     }
     replay.push("IdleConnections: 2".to_owned());

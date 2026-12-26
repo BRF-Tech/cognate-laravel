@@ -548,7 +548,10 @@ contexts: two tenants can use the same key.
 
 `describe` tells Rust where the tenant's data is, never how to log in to it: for stancl,
 `{driver, connection, schema}` with the PostgreSQL schema manager (one schema per tenant in one
-database) or `{driver, connection, database}` otherwise. Whatever an initializer returns, keys that
+database) or `{driver, connection, database}` otherwise. `own_connection: true` says that the tenant
+has connection settings of its own (`tenancy_db_host`, `tenancy_db_username`): the generated app
+has no such connection and refuses the tenant. On MySQL it also refuses one without the key, as an
+older version of the package answers. Whatever an initializer returns, keys that
 look like credentials (`pass`, `secret`, `token`, `credential`, `dsn`, `url`, `user`, `host`,
 `port`, `...key`) and non-scalar values are dropped before the answer leaves PHP.
 
@@ -566,12 +569,12 @@ pool's `after_connect`), and the per-checkout hook is internal (`before_acquire`
 It can choose a connection per request: `DatabaseManager::add_connection` registers a connection at
 run time ("in boot hooks, in `booted` callbacks, and during requests"), and
 `db::using_connection(name, future)` makes it the default for one future (a task-local override
-that the framework's own spawned tasks inherit). `cognate::context_connection` (feature `postgres`)
-puts them together:
+that the framework's own spawned tasks inherit). `cognate::context_connection` (features `postgres`
+and `mysql`) puts them together:
 
 ```rust
 let connection = cognate::context_connection(&tenant, "pgsql")?;   // "pgsql@tenant_acme", once
-let open = laravel::db::using_connection(connection, async {
+let open = cognate::using_context_connection(connection, async {
     Invoice::query().filter(col("paid").eq(false)).count().await
 })
 .await?;
@@ -583,6 +586,18 @@ schema must be a plain lowercase identifier (`PhpContext::schema` checks it). Ea
 own pool with `base`'s `max_connections`, opened lazily and closed when idle; lower
 `max_connections` for apps with many tenants. Inside a transaction, `SET LOCAL search_path` on the
 transaction's connection is the alternative that needs no pool per tenant.
+
+On MySQL each tenant has a database (`driver` is `mysql`). The connection is `<base>@<database>`, and
+every new one runs ``USE `<database>` `` after `base`'s own statements. When it fails, the connection
+isn't opened: a query for a tenant never runs in the central database. Its name may have ASCII
+letters, digits, `_`, `-` and `$`. MySQL has no fallback like `public`, so a table that only the
+central database has isn't found in a tenant, as in PHP.
+
+MySQL counts the connections of every tenant against one limit (`max_connections`, 151 by default),
+and PHP closes a tenant's with its request. So on MySQL only a few tenants keep
+unused connections, and those close after ten seconds: the four asked for last in Go, and the last
+four that `cognate::using_context_connection` is done with in Rust. The limit still has to fit the requests that
+run at the same time: each uses one connection to the central database and one to its tenant's.
 
 ## Calls as the PHP user: `acting_as`
 
@@ -1048,9 +1063,9 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
 `POST /_cognate-bridge/session/touch`, body `{"cookies": {name: value}, "previous": null | {"url",
 "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}, "user"?: guard,
 "end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...],
-"flashes"?: [key, ...], "read_previous"?: bool, "read_intended"?: bool}`. The answer is `{"id", "token", "started", "config": null |
+"flashes"?: [key, ...], "read_previous"?: bool, "read_intended"?: bool, "login"?: "now" | "later"}`. The answer is `{"id", "token", "started", "config": null |
 {"cookie", "lifetime", "expire_on_close", "path", "domain", "secure", "http_only", "same_site",
-"partitioned"}, "xsrf", "flash_consumed", "flash_pending", "user"?, "flash"?, "flash_seen"?, "previous_url"?, "intended_url"?, "intended_kept"?}`, and nothing else of the session.
+"partitioned"}, "xsrf", "flash_consumed", "flash_pending", "user"?, "flash"?, "flash_seen"?, "previous_url"?, "intended_url"?, "intended_kept"?, "held"?, "next_token"?, "kept"?}`, and nothing else of the session.
 
 - **Which session.** The one the browser's PHP session cookie names (decrypted with the app's own
   `EncryptCookies` when it arrives encrypted), never an ID from the body; without a valid one, a
@@ -1075,17 +1090,81 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   The answer's `user` is `{"id", "ask", "password": {"hash", "mac"} | null, "ended"?}`: the key the
   session holds for that guard, without the user's row, which the generated app reads itself. One
   call to PHP then answers for the session and its user. `"ask": true` says that the session alone
-  doesn't decide (a remember-me cookie, a guard or provider that isn't Laravel's own, a peek), and
+  doesn't decide (a remember-me cookie without `login`, a guard or provider that isn't Laravel's own, a peek), and
   the app asks `auth/user`, as it does for a row it can't find. It is a guest only when `id` is
   `null` and `ask` is `false`; a user PHP names whose row the app hasn't got is a `500`.
   `password` is there when the `web` group runs `AuthenticateSession`: what the session keeps of the
-  user's password hash (`mac`: as an HMAC under `APP_KEY`). When it isn't the row's, the app sends
+  user's password hash (`mac`: as an HMAC under `APP_KEY`). A session with a login and no hash, as an older Laravel's
+  login leaves it, gets the user's in this touch, a held one too, as `AuthenticateSession` puts it there on the next
+  page. When it isn't the row's, the app sends
   the touch again with `"end": true`: PHP compares the two itself, ends the session as
   `AuthenticateSession` does, and says `"ended": true`; the page then answers PHP's
-  `AuthenticationException`. PHP keeps `intended`, the page the visitor asked for, in the session it
+  `AuthenticationException`. It says so too when another request ended the session between the two
+  touches, as PHP goes by the copy it read. When the other request kept the login with the new password's
+  hash instead, the session is good and this request goes on as its user, as if it had come a moment later;
+  PHP would end it by its older copy. PHP keeps `intended`, the page the visitor asked for, in the session it
   ended, and `forget` names the remember-me cookie to delete. The body names a guard, never a user. An older bridge package leaves
   `user` out: an app whose `web` group runs `AuthenticateSession` then answers `502`, any other
   asks `auth/user`.
+- **A remembered visitor** (`"login"`, only with `user`). In PHP a remember-me cookie logs its user in
+  when a request first asks who is logged in, and the session then gets another ID and another token. A
+  request that never asks logs nobody in. The generated app does the same, with no more calls:
+  - `"login": "now"`, for a page that certainly asks (`auth`, `guest`, `verified`, or a `web` group with
+    `AuthenticateSession`) and doesn't write the session: PHP logs the user in with this touch, and the
+    answer is the new session.
+  - `"login": "later"`, for any other request. When the cookie would log a user in, PHP saves nothing and
+    answers `"held": true`, the user in `user`, `next_token`, the random token the session gets with the
+    login, and `kept`: that token and the session's data, encrypted with `app.key` for this session and
+    this cookie. The handler or its view marks the request when it asks, and prints `next_token` from
+    there on. The close starts with `{"op": "remembered", "kept", "login": bool}`, where `login` says the
+    page asked, and PHP checks the cookie again. No user and no readable token is taken from the body,
+    and a `kept` of another session or cookie is `400`. It is good for 300 seconds: a request that took longer
+    is refused, `409 kept_expired`, after its action has run, and nothing of it is saved in the session.
+  - When another request with the same cookies logs the visitor in between the two calls, the old session
+    is gone. Laravel still has it in memory and saves its data in the session it makes; the close takes
+    the data from `kept`. Both requests then have their own session with the visitor's data, as in PHP.
+    A third request with the old cookie may have started an empty session under the old ID by then: its
+    token isn't the held session's, so the close takes the data from `kept` there too.
+  - When another request only changes the session's data in between, the close keeps that and adds what this
+    request wrote; Laravel would write the older copy it has in memory over it.
+  - When the visitor logs out in between, nothing comes back: `Auth::logout()` changes the remember token,
+    the cookie logs nobody in, and the close starts an empty session. PHP would write its copy again.
+    `kept` never has a login in it either: the keys of other session guards, the password hashes and
+    `auth.password_confirmed_at` stay out, so after a race a login of another guard has to be made again.
+    `Auth::logoutCurrentDevice()` leaves the token as it is: a request that still has the cookie is then
+    logged in, in PHP too.
+  - `kept` takes at most half of `cognate-bridge.max_body` (1 MiB by default, so about 290 KB of session
+    data). A larger session isn't kept, and nothing is cut off: the request works as any other, and only
+    when another request has moved that session meanwhile the close is refused, `409 session_moved`. The
+    action has run by then, and the page answers an error, never one with an emptied session.
+  - A session without a login can still keep the password hash of an earlier one. Where the `web` group runs
+    `AuthenticateSession`, Laravel logs the user in from the cookie and then ends the session when that
+    hash isn't the user's. The touch logs nobody in then, and answers the hash in `password`; the app finds
+    the difference and asks with `"end": true`, as for any other session from before a password change.
+  - A remember-me cookie holds the user's password hash too. Laravel's guard compares it from 12.69.0 and 13.30.1
+    on, and the cookie then logs nobody in after a password change. On an older version only `AuthenticateSession`
+    compares it, and ends the session. The bridge does the same: the touch logs nobody in and answers an empty
+    hash in `password`, which is no user's, and the app asks with `"end": true`; a close logs nobody in.
+    Where such a version runs without `AuthenticateSession`, the cookie outlives the password, in PHP and here.
+  - A user without a password is logged in without a password hash in the session, as `AuthenticateSession`
+    leaves such a user alone.
+  - When the cookie stops being good between the two calls (a changed password, a logout elsewhere), the
+    close logs nobody in and saves the session without a login. The page is answered all the same, as it
+    was made for a user who was good when it asked; the browser keeps its old session cookie, the next
+    request is a guest's, and a form of that page is refused (`419`). PHP, which logs in at the
+    question, would still have logged the visitor in. What the handler wrote and flashed is saved in that session
+    without a login all the same, under its old ID: the browser's next page shows the flash.
+
+  A cookie that logs nobody in makes a guest (`id` null, `ask` false). Laravel's own guard decides each
+  time, with the app's provider.
+  **The listeners of `Login` run later than in PHP** with `later`: in the close, after the action and its
+  view, and not at the question. What such a listener writes, to the database or the session, isn't
+  there yet while the page is made. With `now` it is. A listener that throws makes the answer an error after the
+  action has run.
+  Without `login` nobody is logged in, and `ask` is true as before.
+  Laravel's database handler asks who is logged in by itself while it saves. A visitor no page asked
+  about is then in the row's `user_id`, and `Login` fires, though the session stays without a login. The
+  bridge's save does that too.
 - **The pages a redirect goes to.** With `"read_previous": true` the answer has `previous_url`, the last page
   the session saw before this request (`url()->previous()` without a `Referer`), and with
   `"read_intended": true` `intended_url` (`url.intended`); an empty text for none. An older bridge
@@ -1100,7 +1179,8 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   `cognate-bridge.session.flash`; any other key is `403 session_key_not_allowed`. An object, or a value the
   session keeps under such a key without a flash, isn't told: the answer then has no `flash`, and
   `flash_consumed` is true. A page that may show a flash it wasn't told answers `500` instead ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes),
-  fail closed).
+  fail closed). Its session cookie goes out with the error, as the touch may have logged a remembered visitor in
+  and given the session another ID.
 - **A held session** (`"hold": true`), for a request that may write it. Laravel saves the session once,
   after the action and its error page (`StartSession::handleStatefulRequest`), so the touch opens the
   session and answers, and saves nothing; `session/write` with `close` saves it. A new session is the
@@ -1386,7 +1466,7 @@ failure.
 | 404 | `not_exposed`, `model_not_found`, `not_found` (also: an unsigned request), `not_forwarded`, `context_unknown`, `context_not_found`, `acting_as_not_found` |
 | 4xx, 5xx | `http_error` (the method called `abort()` or threw an `HttpExceptionInterface`: its status and message) |
 | 405 | `method_not_allowed` |
-| 409 | `schema_mismatch`, `idempotency_in_progress` |
+| 409 | `schema_mismatch`, `idempotency_in_progress`, `session_moved`, `kept_expired` |
 | 413 | `body_too_large` |
 | 422 | `invalid_arguments`, `validation_failed` (the method threw a `ValidationException`; `details` holds its errors), `idempotency_key_reused`, `invalid_context`, `context_key_unknown`, `invalid_acting_as`, `idempotency_unsupported` (a Download or a batch with an `Idempotency-Key`), `not_queueable`, `not_batchable`, `invalid_job` |
 | 500 | `application_error` (the method threw), `reentry_refused` (it sent a callback to the Rust app while the Rust app waits for it), `result_not_serializable`, `schema_invalid`, `bridge_misconfigured` (also: queued calls on `sync`), `internal_error` |
@@ -1453,7 +1533,7 @@ bytes. The golden test checks it on the example's schema.
 - Laravel Rust 0.1.4 serves on TCP only, so the callback route sees a peer address; a Rust app
   behind a Unix socket server of its own allows `unix` in `COGNATE_BRIDGE_CALLBACK_ALLOW`.
 - Callback nonces are per process with Laravel Rust's default `memory` cache store.
-- `context_connection` is PostgreSQL only, one pool per schema.
+- `context_connection` has a pool for each PostgreSQL schema or MySQL database.
 - Dates cross as strings: the generated type is `String`, holding RFC 3339.
 - A `None` for an optional parameter leaves it out, so it can't pass an explicit `null` to a
   parameter that is both nullable and has a default.
@@ -1515,7 +1595,8 @@ Laravel 13 with PHP 8.4:
   (remembered, expired, the password changed elsewhere, the email not verified, the user deleted,
   and so on) is asked of all three, with the sessions in the database and in files, with and
   without `AuthenticateSession`: the same answer, cookies and session afterwards, no more calls
-  than the state needs, and `502` without PHP.
+  than the state needs, and `502` without PHP. The workflow runs it on the newest Laravel, and in part on an
+  older 12 and 13 whose guard doesn't compare the remember-me cookie's password hash.
 - **End to end** ([`examples/medialibrary/e2e.sh`](../examples/medialibrary/e2e.sh)): the PHP app
   runs under `php artisan serve` on TCP, then under FrankenPHP on a Unix socket. Against each, the
   Rust app's tests log in to PHP, read the user through `PhpUser`, attach a file through

@@ -21,6 +21,10 @@ var SessionWriters = []string{"GET|HEAD resume"}
 // for a guest (php.GuestPage).
 var GuestPages = []string{"GET|HEAD board", "GET|HEAD desk", "GET|HEAD keys", "GET|HEAD me", "GET|HEAD verify"}
 
+// UserPages is this app's web routes that run `auth`, `guest` or `verified`: they ask who is logged
+// in (php.AsksUser).
+var UserPages = []string{"GET|HEAD board", "GET|HEAD desk", "GET|HEAD keys", "GET|HEAD login", "GET|HEAD me", "GET|HEAD verify", "POST board", "POST board/full", "POST board/turn", "POST login", "POST logout"}
+
 // ValidatesFirst is this app's web routes that validate the request before anything else: when
 // that refuses it, nothing has been written yet, and PHP can answer it instead.
 var ValidatesFirst = []string{"POST board"}

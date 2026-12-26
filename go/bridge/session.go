@@ -56,6 +56,13 @@ type SessionTouched struct {
 	IntendedURL *string `json:"intended_url"`
 	// IntendedKept says SessionAsk.Intended is in the session.
 	IntendedKept bool `json:"intended_kept"`
+	// Held says the remember-me cookie logs User in once the page asks who is logged in
+	// (SessionAsk.Login LoginLater): nothing was saved, and [Client.SessionClose] must, with
+	// [Remembered] first. NextToken is the session's CSRF token after that login, for what the page
+	// prints from then on. Kept is that token and the session as the touch saw it, encrypted.
+	Held      bool   `json:"held"`
+	NextToken string `json:"next_token"`
+	Kept      string `json:"kept"`
 }
 
 // SessionAsk is what a touch asks of the session. Guard is the guard whose user it names. Hold
@@ -79,7 +86,19 @@ type SessionAsk struct {
 
 	ReadPrevious bool
 	ReadIntended bool
+
+	// Login is what to do about a remember-me cookie of a session without a user: LoginNow or
+	// LoginLater. Empty: auth/user answers, and nobody is logged in.
+	Login string
 }
+
+// When a remember-me cookie logs its user in: in PHP that is the first time a request asks who is
+// logged in. LoginNow is in the touch, for a page that certainly asks and doesn't write the session.
+// LoginLater is in the close, when the page asked.
+const (
+	LoginNow   = "now"
+	LoginLater = "later"
+)
 
 // SessionUser is the user a PHP session names, without the user's row
 // (php/src/Bridge/SessionLogin.php). RawID is the user's key, null when the session has no user.
@@ -184,6 +203,8 @@ type sessionTouchBody struct {
 
 	ReadPrevious bool `json:"read_previous,omitempty"`
 	ReadIntended bool `json:"read_intended,omitempty"`
+
+	Login string `json:"login,omitempty"`
 }
 
 // SessionTouch starts and saves the PHP session the browser's cookies name (POST
@@ -227,6 +248,8 @@ func (c *Client) SessionTouchUser(ctx context.Context, cookies []*http.Cookie, p
 
 		ReadPrevious: ask.ReadPrevious,
 		ReadIntended: ask.ReadIntended,
+
+		Login: ask.Login,
 	})
 	if err != nil {
 		return nil, &ConfigError{Reason: "couldn't encode the session touch: " + err.Error()}
