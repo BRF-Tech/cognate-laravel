@@ -2681,7 +2681,11 @@ are in [Transactions, jobs and model events](#transactions-jobs-and-model-events
   the keys `0..n`, `"7"` is the key 7, an integer isn't a float). Other types, a value written in
   another type than its column's (an array bound into an integer column, date text) and an
   `encrypted` column are gaps. `$model->update([...])` with such a value is written as before
-  (every value and `updated_at`), unless an `updated` observer depends on the check.
+  (every value and `updated_at`), unless an `updated` observer depends on the check. When the
+  update runs, a boolean of a number column, an `array`/`json` column and a date column are
+  written only if they changed themselves, as PHP writes `getDirty()`: the row may hold the same
+  value in another form (2 for `true`, JSON text with other spaces, a time with a fraction),
+  which stays. The model shows the time it was given either way.
 - **Row locks.** `lockForUpdate()`, `sharedLock()`, `lock()`, `lock(true)`, `lock(false)` and
   `lock('<clause>')` with `for update` or `for share`, each optionally `skip locked` or `nowait` (in
   any letter case), on laravel-rust's builder (`lock_for_update()`, `shared_lock()`,

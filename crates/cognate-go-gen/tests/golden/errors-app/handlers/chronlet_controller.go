@@ -30,11 +30,17 @@ func ChronletControllerUpsertCreatedAt(r *web.Request, params []string) *web.Res
 	_ = cognate_go4
 	if !cognate_go4 && (php.OptHeldTimeChanged(cognate_go2, cognate_go3.CreatedAt)) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Chronlet]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"created_at": cognate_go2, "updated_at": cognate_go5}); err != nil {
+		cognate_go6 := db.Values{"updated_at": cognate_go5}
+		if php.OptHeldTimeChanged(cognate_go2, cognate_go3.CreatedAt) {
+			cognate_go6["created_at"] = cognate_go2
+		}
+		if _, err := model.Query[models.Chronlet]().Where("id", "=", cognate_go3.ID).Update(r, cognate_go6); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go3.CreatedAt = php.FromDB(cognate_go2)
 		cognate_go3.UpdatedAt = php.FromDB(cognate_go5)
+	} else if !cognate_go4 {
+		cognate_go3.CreatedAt = php.FromDB(cognate_go2)
 	}
 	chronlet := cognate_go3
 	_ = chronlet
@@ -69,11 +75,17 @@ func ChronletControllerUpsertJstamp(r *web.Request, params []string) *web.Respon
 	_ = cognate_go4
 	if !cognate_go4 && (php.OptHeldTimeChanged(cognate_go2, cognate_go3.Jstamp)) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Chronlet]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"jstamp": cognate_go2, "updated_at": cognate_go5}); err != nil {
+		cognate_go6 := db.Values{"updated_at": cognate_go5}
+		if php.OptHeldTimeChanged(cognate_go2, cognate_go3.Jstamp) {
+			cognate_go6["jstamp"] = cognate_go2
+		}
+		if _, err := model.Query[models.Chronlet]().Where("id", "=", cognate_go3.ID).Update(r, cognate_go6); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go3.Jstamp = php.FromDB(cognate_go2)
 		cognate_go3.UpdatedAt = php.FromDB(cognate_go5)
+	} else if !cognate_go4 {
+		cognate_go3.Jstamp = php.FromDB(cognate_go2)
 	}
 	chronlet := cognate_go3
 	_ = chronlet
@@ -95,11 +107,17 @@ func ChronletControllerUpsertKstamp(r *web.Request, params []string) *web.Respon
 	_ = cognate_go4
 	if !cognate_go4 && (php.HeldTimeChanged(cognate_go2, cognate_go3.Kstamp)) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Chronlet]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"kstamp": cognate_go2, "updated_at": cognate_go5}); err != nil {
+		cognate_go6 := db.Values{"updated_at": cognate_go5}
+		if php.HeldTimeChanged(cognate_go2, cognate_go3.Kstamp) {
+			cognate_go6["kstamp"] = cognate_go2
+		}
+		if _, err := model.Query[models.Chronlet]().Where("id", "=", cognate_go3.ID).Update(r, cognate_go6); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go3.Kstamp = php.FromDB(cognate_go2)
 		cognate_go3.UpdatedAt = php.FromDB(cognate_go5)
+	} else if !cognate_go4 {
+		cognate_go3.Kstamp = php.FromDB(cognate_go2)
 	}
 	chronlet := cognate_go3
 	_ = chronlet
@@ -207,11 +225,15 @@ func ChronletControllerSaveCreatedAt(r *web.Request, params []string) *web.Respo
 	chronlet.CreatedAt = php.FromDB(php.Ptr(php.DBTime(php.Now(r))))
 	if php.OptTimeChanged(chronlet.CreatedAt, cognate_go3) {
 		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, db.Values{"created_at": php.OptDBTime(chronlet.CreatedAt), "updated_at": cognate_go4})
+		cognate_go5 := db.Values{"updated_at": cognate_go4}
+		if php.OptTimeChanged(chronlet.CreatedAt, cognate_go3) {
+			cognate_go5["created_at"] = php.OptDBTime(chronlet.CreatedAt)
+		}
+		cognate_go6, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, cognate_go5)
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go5
+		_ = cognate_go6
 		chronlet.UpdatedAt = php.FromDB(cognate_go4)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
@@ -262,11 +284,15 @@ func ChronletControllerSaveJstamp(r *web.Request, params []string) *web.Response
 	chronlet.Jstamp = php.FromDB(php.Ptr(php.DBTime(php.Now(r))))
 	if php.OptTimeChanged(chronlet.Jstamp, cognate_go3) {
 		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, db.Values{"jstamp": php.OptDBTime(chronlet.Jstamp), "updated_at": cognate_go4})
+		cognate_go5 := db.Values{"updated_at": cognate_go4}
+		if php.OptTimeChanged(chronlet.Jstamp, cognate_go3) {
+			cognate_go5["jstamp"] = php.OptDBTime(chronlet.Jstamp)
+		}
+		cognate_go6, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, cognate_go5)
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go5
+		_ = cognate_go6
 		chronlet.UpdatedAt = php.FromDB(cognate_go4)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
@@ -302,11 +328,15 @@ func ChronletControllerSaveJstampText(r *web.Request, params []string) *web.Resp
 	chronlet.Jstamp = php.FromDB(php.OptDBTime(cognate_go4))
 	if php.OptTimeChanged(chronlet.Jstamp, cognate_go3) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go6, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, db.Values{"jstamp": php.OptDBTime(chronlet.Jstamp), "updated_at": cognate_go5})
+		cognate_go6 := db.Values{"updated_at": cognate_go5}
+		if php.OptTimeChanged(chronlet.Jstamp, cognate_go3) {
+			cognate_go6["jstamp"] = php.OptDBTime(chronlet.Jstamp)
+		}
+		cognate_go7, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, cognate_go6)
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go6
+		_ = cognate_go7
 		chronlet.UpdatedAt = php.FromDB(cognate_go5)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
@@ -335,11 +365,15 @@ func ChronletControllerSaveKstamp(r *web.Request, params []string) *web.Response
 	chronlet.Kstamp = php.FromDB(php.DBTime(php.Now(r)))
 	if php.TimeChanged(chronlet.Kstamp, cognate_go3) {
 		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, db.Values{"kstamp": php.DBTime(chronlet.Kstamp), "updated_at": cognate_go4})
+		cognate_go5 := db.Values{"updated_at": cognate_go4}
+		if php.TimeChanged(chronlet.Kstamp, cognate_go3) {
+			cognate_go5["kstamp"] = php.DBTime(chronlet.Kstamp)
+		}
+		cognate_go6, err := model.Query[models.Chronlet]().Where("id", "=", chronlet.ID).Update(r, cognate_go5)
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go5
+		_ = cognate_go6
 		chronlet.UpdatedAt = php.FromDB(cognate_go4)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
@@ -498,8 +532,10 @@ func ChronletControllerUpdateCreatedAt(r *web.Request, params []string) *web.Res
 	cognate_go3 := db.Values{}
 	cognate_go4 := false
 	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go3["created_at"] = cognate_go6
-	cognate_go4 = cognate_go4 || php.OptHeldTimeChanged(cognate_go6, chronlet.CreatedAt)
+	if php.OptHeldTimeChanged(cognate_go6, chronlet.CreatedAt) {
+		cognate_go3["created_at"] = cognate_go6
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
 		cognate_go3["updated_at"] = cognate_go7
@@ -508,6 +544,8 @@ func ChronletControllerUpdateCreatedAt(r *web.Request, params []string) *web.Res
 		}
 		chronlet.CreatedAt = php.FromDB(cognate_go6)
 		chronlet.UpdatedAt = php.FromDB(cognate_go7)
+	} else {
+		chronlet.CreatedAt = php.FromDB(cognate_go6)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
 }
@@ -555,8 +593,10 @@ func ChronletControllerUpdateJstamp(r *web.Request, params []string) *web.Respon
 	cognate_go3 := db.Values{}
 	cognate_go4 := false
 	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go3["jstamp"] = cognate_go6
-	cognate_go4 = cognate_go4 || php.OptHeldTimeChanged(cognate_go6, chronlet.Jstamp)
+	if php.OptHeldTimeChanged(cognate_go6, chronlet.Jstamp) {
+		cognate_go3["jstamp"] = cognate_go6
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
 		cognate_go3["updated_at"] = cognate_go7
@@ -565,6 +605,8 @@ func ChronletControllerUpdateJstamp(r *web.Request, params []string) *web.Respon
 		}
 		chronlet.Jstamp = php.FromDB(cognate_go6)
 		chronlet.UpdatedAt = php.FromDB(cognate_go7)
+	} else {
+		chronlet.Jstamp = php.FromDB(cognate_go6)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
 }
@@ -590,8 +632,10 @@ func ChronletControllerUpdateJstampNull(r *web.Request, params []string) *web.Re
 	cognate_go3 := db.Values{}
 	cognate_go4 := false
 	var cognate_go6 *time.Time
-	cognate_go3["jstamp"] = cognate_go6
-	cognate_go4 = cognate_go4 || php.OptHeldTimeChanged(cognate_go6, chronlet.Jstamp)
+	if php.OptHeldTimeChanged(cognate_go6, chronlet.Jstamp) {
+		cognate_go3["jstamp"] = cognate_go6
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
 		cognate_go3["updated_at"] = cognate_go7
@@ -600,6 +644,8 @@ func ChronletControllerUpdateJstampNull(r *web.Request, params []string) *web.Re
 		}
 		chronlet.Jstamp = php.FromDB(cognate_go6)
 		chronlet.UpdatedAt = php.FromDB(cognate_go7)
+	} else {
+		chronlet.Jstamp = php.FromDB(cognate_go6)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
 }
@@ -632,8 +678,10 @@ func ChronletControllerUpdateJstampText(r *web.Request, params []string) *web.Re
 		return web.Fail(err)
 	}
 	cognate_go7 := php.OptDBTime(cognate_go6)
-	cognate_go3["jstamp"] = cognate_go7
-	cognate_go4 = cognate_go4 || php.OptHeldTimeChanged(cognate_go7, chronlet.Jstamp)
+	if php.OptHeldTimeChanged(cognate_go7, chronlet.Jstamp) {
+		cognate_go3["jstamp"] = cognate_go7
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
 		cognate_go3["updated_at"] = cognate_go8
@@ -642,6 +690,8 @@ func ChronletControllerUpdateJstampText(r *web.Request, params []string) *web.Re
 		}
 		chronlet.Jstamp = php.FromDB(cognate_go7)
 		chronlet.UpdatedAt = php.FromDB(cognate_go8)
+	} else {
+		chronlet.Jstamp = php.FromDB(cognate_go7)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
 }
@@ -667,8 +717,10 @@ func ChronletControllerUpdateKstamp(r *web.Request, params []string) *web.Respon
 	cognate_go3 := db.Values{}
 	cognate_go4 := false
 	cognate_go6 := php.DBTime(php.Now(r))
-	cognate_go3["kstamp"] = cognate_go6
-	cognate_go4 = cognate_go4 || php.HeldTimeChanged(cognate_go6, chronlet.Kstamp)
+	if php.HeldTimeChanged(cognate_go6, chronlet.Kstamp) {
+		cognate_go3["kstamp"] = cognate_go6
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
 		cognate_go3["updated_at"] = cognate_go7
@@ -677,6 +729,8 @@ func ChronletControllerUpdateKstamp(r *web.Request, params []string) *web.Respon
 		}
 		chronlet.Kstamp = php.FromDB(cognate_go6)
 		chronlet.UpdatedAt = php.FromDB(cognate_go7)
+	} else {
+		chronlet.Kstamp = php.FromDB(cognate_go6)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
 }
@@ -705,8 +759,10 @@ func ChronletControllerUpdateLabelJstamp(r *web.Request, params []string) *web.R
 	cognate_go3["label"] = cognate_go6
 	cognate_go4 = cognate_go4 || cognate_go6 != chronlet.Label
 	cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go3["jstamp"] = cognate_go8
-	cognate_go4 = cognate_go4 || php.OptHeldTimeChanged(cognate_go8, chronlet.Jstamp)
+	if php.OptHeldTimeChanged(cognate_go8, chronlet.Jstamp) {
+		cognate_go3["jstamp"] = cognate_go8
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
 		cognate_go3["updated_at"] = cognate_go9
@@ -716,6 +772,8 @@ func ChronletControllerUpdateLabelJstamp(r *web.Request, params []string) *web.R
 		chronlet.Label = cognate_go6
 		chronlet.Jstamp = php.FromDB(cognate_go8)
 		chronlet.UpdatedAt = php.FromDB(cognate_go9)
+	} else {
+		chronlet.Jstamp = php.FromDB(cognate_go8)
 	}
 	return php.JSONResponse(php.Object{{Key: "id", Value: chronlet.ID}}, 200)
 }

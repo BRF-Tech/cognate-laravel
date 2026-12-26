@@ -15,7 +15,7 @@ use crate::names::{self, string_literal as lit};
 /// `value != original` as Eloquent's `originalIsEquivalent` decides it.
 pub fn differs(value: &str, original: &str, cmp: Cmp) -> String {
     match cmp {
-        Cmp::Eq => format!("{value} != {original}"),
+        Cmp::Eq | Cmp::Bool => format!("{value} != {original}"),
         Cmp::Json => format!("!crate::php::json_identical(&{value}, &{original})"),
         Cmp::JsonOpt => {
             format!("!crate::php::json_identical_opt({value}.as_deref(), {original}.as_deref())")
@@ -23,6 +23,29 @@ pub fn differs(value: &str, original: &str, cmp: Cmp) -> String {
         Cmp::Time => format!("crate::php::time_changed({value}, {original})"),
         Cmp::TimeOpt => format!("crate::php::time_changed_opt({value}, {original})"),
     }
+}
+
+/// The update of the row with the model `v`'s id: `sets` are the columns with their values, each
+/// with the check of a column that is written only when it changed ([`Cmp::alone`]).
+pub fn write_row(model: &str, v: &str, sets: &[(String, String, Option<String>)]) -> Vec<String> {
+    let rows = format!("{model}::query().filter({model}::id.eq({v}.id))");
+    if sets.iter().all(|(_, _, check)| check.is_none()) {
+        let sets: Vec<String> = sets.iter().map(|(f, e, _)| format!("{f}: {e}")).collect();
+        return vec![format!(
+            "laravel::model::update!({rows} {{ {} }}).await?;",
+            sets.join(", ")
+        )];
+    }
+    let mut lines = vec![format!("let mut cognate_update = {rows}.update();")];
+    for (f, e, check) in sets {
+        let set = format!("cognate_update = cognate_update.{f}({e});");
+        lines.push(match check {
+            Some(check) => format!("if {check} {{ {set} }}"),
+            None => set,
+        });
+    }
+    lines.push("cognate_update.await?;".to_owned());
+    lines
 }
 
 /// `let cognate_d<i> = <differs>;` for each compared value (v0.12, `body_changes.rs`), written on
@@ -68,6 +91,12 @@ pub fn bind_changes(changes: &E) -> String {
         crate::body::app::RAW_CHANGES,
         super::expr(changes)
     )
+}
+
+/// `updated_at` in [`write_row`].
+pub fn stamp() -> (String, String, Option<String>) {
+    let now = "cognate_now.clone()".to_owned();
+    ("updated_at".to_owned(), now, None)
 }
 
 /// An observer call whose value is dropped.
@@ -244,24 +273,24 @@ pub fn upsert(u: &Upsert) -> String {
                 None => dirty,
             };
             let _ = write!(b, "if {} {{ ", dirty.join(" || "));
-            let mut sets: Vec<String> = u
+            let mut sets: Vec<_> = u
                 .values
                 .iter()
+                .zip(&u.compare)
                 .enumerate()
-                .map(|(i, (f, _))| format!("{f}: cognate_v{i}.clone()"))
+                .map(|(i, ((f, _), c))| {
+                    let check = c.alone().then(|| dirty[i].clone());
+                    (f.clone(), format!("cognate_v{i}.clone()"), check)
+                })
                 .collect();
             if let Some(t) = &u.touch {
                 let _ = write!(b, "let cognate_now = {}; ", top(t));
                 if u.changes.is_some() {
                     let _ = write!(b, "{} ", touched(UPSERTED));
                 }
-                sets.push("updated_at: cognate_now.clone()".to_owned());
+                sets.push(stamp());
             }
-            let _ = write!(
-                b,
-                "laravel::model::update!({m}::query().filter({m}::id.eq({UPSERTED}.id)) {{ {} }}).await?; ",
-                sets.join(", ")
-            );
+            let _ = write!(b, "{} ", write_row(m, UPSERTED, &sets).join(" "));
             for (i, (f, _)) in u.values.iter().enumerate() {
                 let _ = write!(b, "{UPSERTED}.{f} = cognate_v{i}; ");
             }
@@ -273,6 +302,15 @@ pub fn upsert(u: &Upsert) -> String {
             }
             b.push_str(&calls(&u.on_updated));
             b.push_str("} ");
+            if u.compare.iter().any(|c| c.shown()) {
+                b.push_str("else { ");
+                for (i, ((f, _), c)) in u.values.iter().zip(&u.compare).enumerate() {
+                    if c.shown() {
+                        let _ = write!(b, "{UPSERTED}.{f} = cognate_v{i}; ");
+                    }
+                }
+                b.push_str("} ");
+            }
         }
         b.push_str(&calls(&u.on_saved));
         b.push_str("} ");
@@ -339,23 +377,23 @@ pub fn draft_save(s: &mut String, d: &DraftSave, ind: &str) {
             None => dirty,
         };
         let _ = write!(b, "if {} {{ ", dirty.join(" || "));
-        let mut sets: Vec<String> = d
+        let mut sets: Vec<_> = d
             .compare
             .iter()
-            .map(|(f, _)| format!("{f}: {v}.{f}.clone()"))
+            .zip(&dirty)
+            .map(|((f, c), d)| {
+                let check = c.alone().then(|| d.clone());
+                (f.clone(), format!("{v}.{f}.clone()"), check)
+            })
             .collect();
         if let Some(t) = &d.touch {
             let _ = write!(b, "let cognate_now = {}; ", top(t));
             if d.changes.is_some() {
                 let _ = write!(b, "{} ", touched(&v));
             }
-            sets.push("updated_at: cognate_now.clone()".to_owned());
+            sets.push(stamp());
         }
-        let _ = write!(
-            b,
-            "laravel::model::update!({m}::query().filter({m}::id.eq({v}.id)) {{ {} }}).await?; ",
-            sets.join(", ")
-        );
+        let _ = write!(b, "{} ", write_row(m, &v, &sets).join(" "));
         if d.touch.is_some() {
             let _ = write!(b, "{v}.updated_at = cognate_now; ");
         }
@@ -438,23 +476,24 @@ pub fn fill(
         None => dirty,
     };
     let _ = writeln!(s, "{ind}    if {} {{", dirty.join(" || "));
-    let mut parts: Vec<String> = sets
+    let mut parts: Vec<_> = sets
         .iter()
         .enumerate()
-        .map(|(i, (f, _, _))| format!("{f}: cognate_v{i}.clone()"))
+        .map(|(i, (f, _, c))| {
+            let check = c.alone().then(|| dirty[i].clone());
+            (f.clone(), format!("cognate_v{i}.clone()"), check)
+        })
         .collect();
     if let Some(t) = touch {
         let _ = writeln!(s, "{ind}        let cognate_now = {};", top(t));
         if changes.is_some() {
             let _ = writeln!(s, "{ind}        {}", touched(&v));
         }
-        parts.push("updated_at: cognate_now.clone()".to_owned());
+        parts.push(stamp());
     }
-    let _ = writeln!(
-        s,
-        "{ind}        laravel::model::update!({model}::query().filter({model}::id.eq({v}.id)) {{ {} }}).await?;",
-        parts.join(", ")
-    );
+    for line in write_row(model, &v, &parts) {
+        let _ = writeln!(s, "{ind}        {line}");
+    }
     for (i, (f, _, _)) in sets.iter().enumerate() {
         let _ = writeln!(s, "{ind}        {v}.{f} = cognate_v{i};");
     }
@@ -466,6 +505,14 @@ pub fn fill(
     }
     for e in on_updated {
         let _ = writeln!(s, "{ind}        let _ = {};", top(e));
+    }
+    if sets.iter().any(|(_, _, c)| c.shown()) {
+        let _ = writeln!(s, "{ind}    }} else {{");
+        for (i, (f, _, c)) in sets.iter().enumerate() {
+            if c.shown() {
+                let _ = writeln!(s, "{ind}        {v}.{f} = cognate_v{i};");
+            }
+        }
     }
     let _ = writeln!(s, "{ind}    }}");
     let _ = writeln!(s, "{ind}}}");
@@ -518,17 +565,28 @@ pub fn fill_sent(
         s,
         "{ind}        let mut cognate_update = {model}::query().filter({model}::id.eq({v}.id)).update();"
     );
-    for (i, (f, _, _)) in sets.iter().enumerate() {
+    for (i, (f, _, c)) in sets.iter().enumerate() {
         if sent.iter().any(|(x, _)| x == f) {
+            let check = if c.alone() {
+                format!(
+                    " && {}",
+                    differs("cognate_v.clone()", &format!("{v}.{f}"), *c)
+                )
+            } else {
+                String::new()
+            };
             let _ = writeln!(
                 s,
-                "{ind}        if let Some(cognate_v) = &cognate_v{i} {{ cognate_update = cognate_update.{f}(cognate_v.clone()); }}"
+                "{ind}        if let Some(cognate_v) = &cognate_v{i}{check} {{ cognate_update = cognate_update.{f}(cognate_v.clone()); }}"
             );
         } else {
-            let _ = writeln!(
-                s,
-                "{ind}        cognate_update = cognate_update.{f}(cognate_v{i}.clone());"
-            );
+            let set = format!("cognate_update = cognate_update.{f}(cognate_v{i}.clone());");
+            let set = if c.alone() {
+                format!("if {} {{ {set} }}", dirty[i])
+            } else {
+                set
+            };
+            let _ = writeln!(s, "{ind}        {set}");
         }
     }
     if let Some(t) = touch {
@@ -554,6 +612,22 @@ pub fn fill_sent(
     }
     for e in on_updated {
         let _ = writeln!(s, "{ind}        let _ = {};", top(e));
+    }
+    if sets.iter().any(|(_, _, c)| c.shown()) {
+        let _ = writeln!(s, "{ind}    }} else {{");
+        for (i, (f, _, c)) in sets.iter().enumerate() {
+            if !c.shown() {
+                continue;
+            }
+            let _ = if sent.iter().any(|(x, _)| x == f) {
+                writeln!(
+                    s,
+                    "{ind}        if let Some(cognate_v) = cognate_v{i} {{ {v}.{f} = cognate_v; }}"
+                )
+            } else {
+                writeln!(s, "{ind}        {v}.{f} = cognate_v{i};")
+            };
+        }
     }
     let _ = writeln!(s, "{ind}    }}");
     let _ = writeln!(s, "{ind}}}");

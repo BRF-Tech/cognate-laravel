@@ -416,9 +416,20 @@ func fromDB(v reflect.Value, fresh bool) error {
 	}
 	switch v.Kind() {
 	case reflect.Pointer:
-		if !v.IsNil() {
-			keep(fromDB(v.Elem(), fresh))
+		if v.IsNil() {
+			return nil
 		}
+		// A time of its own: the caller may still have to write the one it points to.
+		if t, ok := v.Interface().(*time.Time); ok && v.CanSet() {
+			moved, err := readDBTime(*t)
+			if err != nil {
+				return err
+			}
+			v.Set(reflect.ValueOf(&moved))
+
+			return nil
+		}
+		keep(fromDB(v.Elem(), fresh))
 	case reflect.Slice, reflect.Array:
 		for i := range v.Len() {
 			keep(fromDB(v.Index(i), fresh))

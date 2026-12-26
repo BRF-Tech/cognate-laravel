@@ -157,8 +157,10 @@ func middlewareTenantFromAccessKey(r *web.Request, next web.Next) *web.Response 
 	cognate_go11 := db.Values{}
 	cognate_go12 := false
 	cognate_go14 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go11["last_used_at"] = cognate_go14
-	cognate_go12 = cognate_go12 || php.OptHeldTimeChanged(cognate_go14, cognate_go10.LastUsedAt)
+	if php.OptHeldTimeChanged(cognate_go14, cognate_go10.LastUsedAt) {
+		cognate_go11["last_used_at"] = cognate_go14
+		cognate_go12 = true
+	}
 	if cognate_go12 {
 		cognate_go15 := php.Ptr(php.DBTime(php.Now(r)))
 		cognate_go11["updated_at"] = cognate_go15
@@ -167,6 +169,8 @@ func middlewareTenantFromAccessKey(r *web.Request, next web.Next) *web.Response 
 		}
 		cognate_go10.LastUsedAt = php.FromDB(cognate_go14)
 		cognate_go10.UpdatedAt = php.FromDB(cognate_go15)
+	} else {
+		cognate_go10.LastUsedAt = php.FromDB(cognate_go14)
 	}
 	r = php.SetAttribute(r, "accessKey", cognate_go10)
 	return next(r)
