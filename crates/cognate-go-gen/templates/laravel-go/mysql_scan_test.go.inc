@@ -25,3 +25,16 @@ func TestMySQLColumnValues(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestMySQLWholeNumbers(t *testing.T) {
+	for _, v := range []any{nil, true, int64(-7), "7", " +7 ", "007"} {
+		if !mysqlWholeNumber(v) {
+			t.Errorf("%v is a whole number", v)
+		}
+	}
+	for _, v := range []any{2.0, 2.5, "", "2.5", "1e3", "7x", "9223372036854775808"} {
+		if _, err := BindOptInt(v); err == nil || !Of(nil, err).InstanceOf(NotTranslatedClass) {
+			t.Errorf("%v: expected a named refusal, got %v", v, err)
+		}
+	}
+}

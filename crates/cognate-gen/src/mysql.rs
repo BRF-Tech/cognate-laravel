@@ -291,6 +291,15 @@ pub(crate) fn field_type(ty: &str) -> Option<FieldType> {
     })
 }
 
+/// A column that holds whole numbers, of any width and with or without a sign. The database
+/// checks the range of what is written.
+pub(crate) fn integer(ty: &str) -> bool {
+    matches!(
+        field_type(ty),
+        Some(FieldType::I16 | FieldType::I32 | FieldType::I64)
+    )
+}
+
 pub(crate) fn supported_collation(collation: &str) -> bool {
     matches!(
         collation,
@@ -493,6 +502,32 @@ pub(crate) fn validation_query(
         })
 }
 
+/// The field of a column that holds whole numbers, with a `boolean` cast or without one.
+fn whole_field<'a>(model: &'a crate::ir::Model, name: &str) -> Option<&'a crate::ir::Field> {
+    model.fields.iter().find(|f| {
+        f.name == name
+            && f.column.is_none()
+            && matches!(
+                f.ty,
+                FieldType::I16 | FieldType::I32 | FieldType::I64 | FieldType::Bool
+            )
+    })
+}
+
+/// A whole number compared with a column of whole numbers, or `true` and `false` with one that
+/// has a `boolean` cast: PHP binds both as integers.
+fn compared(model: &crate::ir::Model, col: &crate::php::Arg, value: &crate::php::Expr) -> bool {
+    use crate::php::Expr;
+    let Some(field) = col.value.as_str().and_then(|name| whole_field(model, name)) else {
+        return false;
+    };
+    match value {
+        Expr::Int(_) => field.ty != FieldType::Bool,
+        Expr::Bool(_) => field.ty == FieldType::Bool,
+        _ => false,
+    }
+}
+
 /// Check the complete chain, including literal argument kinds. A nested
 /// expression may issue unrelated queries or mutate a row.
 fn verified_collection(
@@ -537,15 +572,27 @@ fn verified_collection(
                 && !field.json_text
         })
     };
+    let integer = |col: &crate::php::Arg| {
+        col.value
+            .as_str()
+            .is_some_and(|name| whole_field(model, name).is_some())
+    };
     match (locked, method.as_str(), end, args.as_slice()) {
-        (false, "orderBy", "get", [col]) => col.value.as_str().is_some_and(text),
+        (false, "orderBy", "get", [col]) => col.value.as_str().is_some_and(text) || integer(col),
+        (false, "where", "get" | "first", [col, value]) if compared(model, col, &value.value) => {
+            true
+        }
+        (false, "where", "get" | "first", [col, op, value]) => {
+            integer(col)
+                && matches!(op.value.as_str(), Some("<" | "<=" | ">" | ">=" | "!=" | "="))
+                && matches!(value.value, Expr::Int(_))
+                || end == "get"
+                    && col.value.as_str().is_some_and(text)
+                    && op.value.as_str() == Some("like")
+                    && matches!(value.value, Expr::Str(_))
+        }
         (false, "where", "first", [col, value]) => {
             col.value.as_str().is_some_and(text) && matches!(value.value, Expr::Str(_))
-        }
-        (false, "where", "get", [col, op, value]) => {
-            col.value.as_str().is_some_and(text)
-                && op.value.as_str() == Some("like")
-                && matches!(value.value, Expr::Str(_))
         }
         (true, "where", "get", [col, value]) => {
             col.value.as_str() == Some("id") && matches!(value.value, Expr::Int(_))
@@ -1458,6 +1505,13 @@ pub(crate) fn controller(
                     "withCount" | "with" | "count" | "onlyTrashed" | "published" => (),
                     "where"
                         if args.len() == 2
+                            && app
+                                .structs
+                                .get(class)
+                                .and_then(|name| app.models.get(name))
+                                .is_some_and(|m| compared(m, &args[0], &args[1].value)) => {}
+                    "where"
+                        if args.len() == 2
                             && matches!(args[0].value.as_str(), Some("email" | "name"))
                             && match &args[1].value {
                                 Expr::Str(_) | Expr::Index(..) | Expr::Prop { .. } => true,
@@ -1526,6 +1580,18 @@ pub(crate) fn controller(
                     if method != "fill" {
                         writes += 1;
                     }
+                    measured = true;
+                }
+                // The database adds to the column of the row the model was read from.
+                "increment" | "decrement"
+                    if matches!(object.as_ref(), Expr::Var(_))
+                        && matches!(args.first().map(|a| &a.value), Some(Expr::Str(_)))
+                        && (args.len() == 1
+                            || args.len() == 2
+                                && matches!(&args[1].value, Expr::Int(n) if *n >= 0))
+                        && args.iter().all(|a| !a.spread && a.name.is_none()) =>
+                {
+                    writes += 1;
                     measured = true;
                 }
                 "load" | "paginate" | "findOrFail" | "sync" | "create" | "comments" | "posts"

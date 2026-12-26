@@ -811,7 +811,7 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                     && field.name == col.name
                     && match col.name.as_str() {
                         "id" => {
-                            col.ty == "bigint unsigned"
+                            crate::mysql::integer(&col.ty)
                                 && col.auto_increment
                                 && field.ty == FieldType::I64
                         }
@@ -827,9 +827,17 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                         "password" if field.hidden => {
                             field.ty == FieldType::PasswordHash && col.ty.starts_with("varchar(")
                         }
-                        _ if col.name.ends_with("_id") => {
-                            col.ty == "bigint unsigned" && field.ty == FieldType::I64
+                        _ if crate::mysql::integer(&col.ty) => {
+                            match field.cast.as_deref().map(str::to_ascii_lowercase).as_deref() {
+                                None | Some("int" | "integer") => matches!(
+                                    field.ty,
+                                    FieldType::I16 | FieldType::I32 | FieldType::I64
+                                ),
+                                Some("bool" | "boolean") => field.ty == FieldType::Bool,
+                                _ => false,
+                            }
                         }
+                        _ if col.name.ends_with("_id") => false,
                         _ if matches!(field.ty, FieldType::Enum(_)) => {
                             col.ty.starts_with("varchar(")
                         }
@@ -3085,7 +3093,7 @@ pub(crate) const CAST_NOT_EXACT: &str = "cast not modelled on the column's type"
 /// The field type of a `base` column (of type `ty`) with the cast `cast`, where the generator
 /// models the cast exactly on that type. One rule, whether model:show confirmed the cast or only
 /// the model's source gives it: an integer cast on an integer column; `string` on text or `uuid`;
-/// `boolean` on `boolean` (on SQLite, an integer column); a float cast on a float column, and on
+/// `boolean` on `boolean` (on SQLite and MySQL, an integer column); a float cast on a float column, and on
 /// a numeric one only as model:show confirmed it (`confirmed`: an `f64`, as the float rule has
 /// it); `datetime` and `immutable_datetime` on a timestamp, `date` and `immutable_date` on a date
 /// (on SQLite, text); `decimal:N` on a numeric column of scale N; `array` and `json` on a
@@ -3118,7 +3126,7 @@ fn cast_on(
         "string" => matches!(base, F::Text | F::Uuid).then(|| base.clone()),
         "bool" | "boolean" => match base {
             F::Bool => Some(F::Bool),
-            F::I16 | F::I32 | F::I64 if sqlite => Some(F::Bool),
+            F::I16 | F::I32 | F::I64 if driver != Driver::Postgres => Some(F::Bool),
             _ => None,
         },
         "float" | "double" | "real" => match base {

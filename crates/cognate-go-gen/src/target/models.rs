@@ -194,9 +194,13 @@ fn auth_methods(m: &Model, imports: &mut BTreeSet<String>) -> String {
 }
 
 /// SQLite gives tinyint(1) integer affinity, but also accepts text, blobs and reals.
-/// Scan separately so database/sql cannot coerce or reject a value before PHP reads it.
+/// Scan separately so database/sql cannot coerce or reject a value before PHP reads it. On
+/// MySQL that is a `boolean` cast of an integer column: database/sql takes no 2 for a bool.
 pub(super) fn tiny_slot(app: &App, m: &Model, f: &Field) -> Option<String> {
-    if app.driver != Driver::Sqlite || f.key || !matches!(f.ty, FieldType::I64 | FieldType::Bool) {
+    let mysql = app.driver == Driver::MySql && f.ty == FieldType::Bool;
+    let sqlite =
+        app.driver == Driver::Sqlite && matches!(f.ty, FieldType::I64 | FieldType::Bool);
+    if f.key || !(mysql || sqlite) {
         return None;
     }
     let name = f.column.as_deref().unwrap_or(&f.name);
@@ -208,10 +212,7 @@ pub(super) fn tiny_slot(app: &App, m: &Model, f: &Field) -> Option<String> {
         .columns
         .iter()
         .find(|c| c.name == name)?;
-    column
-        .ty
-        .trim()
-        .eq_ignore_ascii_case("tinyint(1)")
+    (mysql || column.ty.trim().eq_ignore_ascii_case("tinyint(1)"))
         .then(|| format!("CognateTiny_{}", model_field(m, &f.name)))
 }
 

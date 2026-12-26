@@ -398,6 +398,19 @@ impl Target for LaravelGo {
                     "db.Table(table).InsertReturning[T](ctx, ",
                     "mysqlInsert[T](ctx, table, ",
                 );
+                source = source
+                    .replace(
+                        "func BindOptInt(v any) (*int64, error) {\n",
+                        "func BindOptInt(v any) (*int64, error) {\n\tif !mysqlWholeNumber(v) {\n\t\treturn nil, NotTranslatedHere(\"a value MySQL converts to a whole number, written to an integer column\")\n\t}\n",
+                    )
+                    .replace(
+                        "return db.Raw(`\"`+column+`\" + ?`, by)",
+                        "return db.Raw(\"`\"+column+\"` + ?\", by)",
+                    )
+                    .replace(
+                        "Both of the Go target's databases (PostgreSQL, SQLite)\n// quote a column with double quotes.",
+                        "MySQL quotes a\n// column with backquotes.",
+                    );
                 source.push_str(include_str!(
                     "../../templates/laravel-go/mysql_insert.go.inc"
                 ));
