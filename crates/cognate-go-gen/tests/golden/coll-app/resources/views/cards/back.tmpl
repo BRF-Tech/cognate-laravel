@@ -1,4 +1,4 @@
-{{$edge := "dotted"}}{{$scale := (arith "*" (get (get $ "card") "ratio") 2)}}<div class="back {{out (php $edge)}}" data-scale="{{out (php $scale)}}">
-    <p>{{out (php (get (get $ "card") "note"))}} ({{out (php (get (get $ "card") "ratio"))}}, {{out (php (get (get $ "card") "whole"))}})</p>
+{{$edge := "dotted"}}{{$scale := (arith "*" (get (held (get $ "card") "[]") "ratio") 2)}}<div class="back {{out (php $edge)}}" data-scale="{{out (php $scale)}}">
+    <p>{{out (php (get (held (get $ "card") "[]") "note"))}} ({{out (php (get (held (get $ "card") "[]") "ratio"))}}, {{out (php (get (held (get $ "card") "[]") "whole"))}})</p>
     <script>window.labels = {{out (raw (js (cond (jand (defined (get (get $ "card") "labels")) (notnone (get (get $ "card") "labels"))) (get (get $ "card") "labels") (list))))}};</script>
 </div>

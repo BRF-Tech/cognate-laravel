@@ -1,4 +1,4 @@
 <h1>The hall</h1>
-{{if (jtruthy (notnone (user)))}}<p>Welcome back, {{out (php (get (user) "name"))}}.</p>
+{{if (jtruthy (notnone (user)))}}<p>Welcome back, {{out (php (get (held (user) "name") "name"))}}.</p>
 {{end}}{{if (jtruthy (isnone (user)))}}<p>Welcome, guest.</p>
 {{end}}

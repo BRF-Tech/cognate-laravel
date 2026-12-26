@@ -315,7 +315,7 @@ func HeirletControllerSavePin(r *web.Request, params []string) *web.Response {
 	heirlet.Hpin = php.Ptr(cognate_go4)
 	if php.PtrChanged(heirlet.Hpin, cognate_go3) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go6, err := model.Query[models.Heirlet]().Where("id", "=", heirlet.ID).Update(r, db.Values{"hpin": heirlet.Hpin, "updated_at": cognate_go5})
+		cognate_go6, err := model.Query[models.Heirlet]().Where("id", "=", heirlet.ID).Update(r, db.Values{"hpin": heirlet.Hpin, "updated_at": php.OptStamp(cognate_go5, heirlet.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -355,7 +355,7 @@ func HeirletControllerSavePinSame(r *web.Request, params []string) *web.Response
 	heirlet.Hpin = cognate_go4
 	if php.PtrChanged(heirlet.Hpin, cognate_go3) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go6, err := model.Query[models.Heirlet]().Where("id", "=", heirlet.ID).Update(r, db.Values{"hpin": heirlet.Hpin, "updated_at": cognate_go5})
+		cognate_go6, err := model.Query[models.Heirlet]().Where("id", "=", heirlet.ID).Update(r, db.Values{"hpin": heirlet.Hpin, "updated_at": php.OptStamp(cognate_go5, heirlet.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -395,7 +395,7 @@ func HeirletControllerSavePinSamePlain(r *web.Request, params []string) *web.Res
 	heirlet.Hpin = php.Ptr(cognate_go4)
 	if php.PtrChanged(heirlet.Hpin, cognate_go3) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go6, err := model.Query[models.Heirlet]().Where("id", "=", heirlet.ID).Update(r, db.Values{"hpin": heirlet.Hpin, "updated_at": cognate_go5})
+		cognate_go6, err := model.Query[models.Heirlet]().Where("id", "=", heirlet.ID).Update(r, db.Values{"hpin": heirlet.Hpin, "updated_at": php.OptStamp(cognate_go5, heirlet.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
