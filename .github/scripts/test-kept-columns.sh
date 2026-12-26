@@ -2,7 +2,8 @@
 # What an update leaves alone, beside Laravel PHP on SQLite and PostgreSQL: the application of
 # .github/kept-columns answers the same requests over the same rows as PHP and as each target.
 # A row may hold a value Eloquent finds equal to the one sent, written in another way: 2 for true,
-# JSON text with other spaces, a time with a fraction. An answer is PHP's (status, body, rows), or
+# JSON text with other spaces, a time with a fraction. Triggers record the columns each update
+# names: a column that didn't change isn't one, whatever another request wrote to it. An answer is PHP's (status, body, rows), or
 # a 501 that changed no row. KEPT_TEST_TARGETS are the targets ("rust go").
 source "$(dirname "${BASH_SOURCE[0]}")/test-postgres.sh"
 here=$ci_root/.github/kept-columns
