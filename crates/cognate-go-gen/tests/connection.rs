@@ -142,6 +142,36 @@ fn postgresql_has_phps_search_path_and_no_weaker_tls() {
 }
 
 #[test]
+fn postgresql_asks_for_the_servers_zone_where_php_keeps_it() {
+    for (connection, asks, variable) in [
+        (None, true, false),
+        (Some("'charset'=>'utf8', 'timezone'=>null"), true, false),
+        (Some("'charset'=>'utf8', 'timezone'=>'UTC'"), false, false),
+        (
+            Some("'charset'=>'utf8', 'timezone'=>env('DB_ZONE')"),
+            true,
+            true,
+        ),
+        (
+            Some("'charset'=>'utf8', 'timezone'=>env('DB_ZONE', 'UTC')"),
+            false,
+            true,
+        ),
+    ] {
+        let made = made("pgsql", connection).unwrap();
+        for (text, asked) in [
+            (&made.rust, "crate::postgres::SERVER_ZONE"),
+            (&made.go, "php.CheckServerZone("),
+        ] {
+            assert_eq!(text.contains(asked), asks, "{connection:?}: {text}");
+            assert_eq!(text.contains("DB_ZONE"), variable, "{connection:?}");
+        }
+    }
+    let sqlite = made("sqlite", None).unwrap();
+    assert!(!sqlite.rust.contains("SERVER_ZONE") && !sqlite.go.contains("CheckServerZone"));
+}
+
+#[test]
 fn a_setting_that_changes_answers_is_refused_and_one_that_does_not_is_reported() {
     for (driver, connection, key) in [
         ("sqlite", "'prefix'=>'app_'", "prefix"),
