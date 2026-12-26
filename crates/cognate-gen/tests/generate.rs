@@ -10922,6 +10922,38 @@ fn tenant_with_php_range(range: &str) -> BTreeMap<String, String> {
     app_with_php_range("tenant-app", range)
 }
 
+/// PHP shows a stancl/tenancy tenant's attributes out of its `data` column, times included, and
+/// `data` itself as null (examples/medialibrary/php/tests/Feature/TenantAttributesTest.php): a
+/// handler that shows the columns answers 501.
+#[test]
+fn a_tenants_columns_are_not_its_attributes() {
+    let mut bad = Vec::new();
+    for body in [
+        "return response()->json(Tenant::findOrFail($tenant));",
+        "return response()->json(['at' => Tenant::findOrFail($tenant)->updated_at]);",
+        "return response()->json(['data' => Tenant::findOrFail($tenant)->data]);",
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("tenant-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        let path = app.join("app/Http/Controllers/NoteController.php");
+        let source = std::fs::read_to_string(&path).unwrap();
+        let start = source.find("        $found = Tenant::find($tenant);").unwrap();
+        let end = start + source[start..].find("\n    }").unwrap();
+        let changed = format!("{}        {body}{}", &source[..start], &source[end..]);
+        std::fs::write(&path, changed).unwrap();
+        opts.app_dir = app;
+        let report = serde_json::to_value(cognate_gen::generate(&opts).unwrap().report).unwrap();
+        let id = "handler:App\\Http\\Controllers\\NoteController@board";
+        let unit = report["units"].as_array().unwrap().iter().find(|u| u["id"] == id).unwrap();
+        if unit["status"] == "generated" {
+            bad.push(body);
+        }
+    }
+    assert!(bad.is_empty(), "translated, unlike PHP: {bad:#?}");
+}
+
 /// The runtime answers for the versions the app's PHP range admits (`src/php_version.rs`), and for all of 8.3 to
 /// 8.6 where the range is missing or admits one that isn't measured; its 501 names the range.
 #[test]
