@@ -121,6 +121,33 @@ Literal batches for `upsert` need complete rows, explicit positive IDs, one text
 and no automatic timestamps. MySQL checks every unique index for conflicts, even when the second
 argument names only `id`.
 
+#### MySQL connection settings
+
+The generated application opens the session PHP opens. The generator reads it from the `mysql`
+connection in `config/database.php`, and stops where that file leaves it to the server. The error
+names the setting and says what to write.
+
+- **No `mysql` connection in the file, or no file:** Laravel merges its own, so the generator uses
+  that one. An application that calls `dontMergeFrameworkConfiguration()` has none, and stops.
+- **A `mysql` connection of the app's own** replaces Laravel's as a whole. A setting it leaves out,
+  or sets to `null`, isn't set in PHP:
+
+| Setting | Left out or `null` in PHP | What the generator takes |
+|---|---|---|
+| `strict` | The server's own `sql_mode` | `true`. Anything else stops, `false` and an `env()` too |
+| `modes` | `strict` decides | The six modes of `strict`, in any order. PHP reads it before `strict` |
+| `charset` | The character set of the driver and the server | `utf8mb4`, or `env('DB_CHARSET', 'utf8mb4')` |
+| `collation` | The server's collation for the character set | `utf8mb4_unicode_ci`, `utf8mb4_0900_ai_ci`, `utf8mb4_general_ci` or `utf8mb4_bin`, as a text or the default of an `env()` |
+| `timezone` | The server's zone | A text or an `env()` with a text, or left out |
+| `isolation_level` | The server's | Left out |
+| `prefix` | None | Left out or empty |
+| `engine` | The server's, for the tables PHP creates | Left out or `InnoDB` |
+
+On PostgreSQL and SQLite no setting has to be there. The generator reads `sticky` and SQLite's
+journal mode ([Reads after writes](#reads-after-writes)). It doesn't read the others, such as
+`prefix`, `timezone`, `isolation_level`, `search_path`, `synchronous` and `foreign_key_constraints`,
+and doesn't report them: check that yours are Laravel's own.
+
 For the generated application set `DB_CONNECTION=mysql`, `DB_DATABASE`, `DB_USERNAME`,
 `DB_PASSWORD`, `DB_HOST` and `DB_PORT`, or use a MySQL `DATABASE_URL` without query options.
 Generated applications use TCP. Socket overrides, custom driver options and split connections
@@ -1318,8 +1345,9 @@ crate::bridge::in_tenant(cognate_tenant, cognate_connection, async move {
 - `crate::bridge::tenant` calls `resolve_context("tenant", "id", key)`
   ([bridge.md](bridge.md#tenant_context-php-decides-the-tenant)): the PHP app's `StanclTenancy`
   initializer finds the tenant and describes where its data is (its template connection and its
-  PostgreSQL schema), never how to log in. `cognate::context_connection` registers
-  `<connection>@<schema>` once, with `SET search_path TO "<schema>", public`.
+  PostgreSQL schema or MySQL database), never how to log in. `cognate::context_connection` registers
+  `<connection>@<schema>` once, with `SET search_path TO "<schema>", public`, or
+  `<connection>@<database>` with ``USE `<database>` ``.
 - `crate::bridge::in_tenant` runs the rest of the middleware and the request after it (the handler
   included) with that connection as the default (`laravel::db::using_connection`), so the
   tenant models' queries read the tenant's schema; a query that names a connection

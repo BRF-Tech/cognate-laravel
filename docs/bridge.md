@@ -279,7 +279,7 @@ It cannot check which services a running PHP process has loaded.
   app's initializer), and every handler of a tenant route resolves the tenant the way the PHP
   route's middleware did (`domain` for `InitializeTenancyByDomain`, a `ContextResolver` for an API
   key or a token), then calls through `bridge.in_context(&tenant)`. Tenant models' own queries in
-  Rust go through `cognate::context_connection` (PostgreSQL schema per tenant).
+  Rust go through `cognate::context_connection` (a PostgreSQL schema or a MySQL database per tenant).
 
 Nothing is ever open by default: the PHP side exposes only listed classes and only `#[Expose]`
 methods, forwards only listed prefixes, and knows only listed contexts. `anyone` isn't a default
