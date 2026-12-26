@@ -6463,11 +6463,7 @@ impl<'w> Tr<'w> {
             (GapClass::NotYet, "Laravel helper in a service")
         } else if matches!(
             name,
-            "call_user_func"
-                | "call_user_func_array"
-                | "func_get_args"
-                | "compact"
-                | "extract"
+            "call_user_func" | "call_user_func_array" | "func_get_args" | "compact" | "extract"
         ) {
             (GapClass::Dynamic, "dynamic PHP function")
         } else {

@@ -75,7 +75,10 @@ const FUNCTIONS: &[(&str, &[&str])] = &[
     ("is_numeric", &["value"]),
     ("is_string", &["value"]),
     ("join", &["separator", "array"]),
-    ("json_decode", &["json", "associative", "depth=512", "flags=0"]),
+    (
+        "json_decode",
+        &["json", "associative", "depth=512", "flags=0"],
+    ),
     ("json_encode", &["value", "flags", "depth=512"]),
     ("lang_path", &["path"]),
     ("ltrim", &["string", "characters"]),
