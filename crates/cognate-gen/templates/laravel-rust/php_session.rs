@@ -437,7 +437,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
                 request.uri().path()
             );
             let error = crate::errors::Exception::http(500, "Server Error");
-            if held || touched.held {
+            if held || touched.held || touched.config.is_none() {
                 return Err(error);
             }
             unread = Some(error);

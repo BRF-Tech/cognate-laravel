@@ -1079,7 +1079,9 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   the app asks `auth/user`, as it does for a row it can't find. It is a guest only when `id` is
   `null` and `ask` is `false`; a user PHP names whose row the app hasn't got is a `500`.
   `password` is there when the `web` group runs `AuthenticateSession`: what the session keeps of the
-  user's password hash (`mac`: as an HMAC under `APP_KEY`). When it isn't the row's, the app sends
+  user's password hash (`mac`: as an HMAC under `APP_KEY`). A session with a login and no hash, as an older Laravel's
+  login leaves it, gets the user's in this touch, a held one too, as `AuthenticateSession` puts it there on the next
+  page. When it isn't the row's, the app sends
   the touch again with `"end": true`: PHP compares the two itself, ends the session as
   `AuthenticateSession` does, and says `"ended": true`; the page then answers PHP's
   `AuthenticationException`. It says so too when another request ended the session between the two

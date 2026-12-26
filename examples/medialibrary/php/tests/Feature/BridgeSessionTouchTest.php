@@ -497,9 +497,33 @@ class BridgeSessionTouchTest extends TestCase
 
         $this->assertSame(['id' => $user->id, 'ask' => false, 'password' => ['hash' => $mac, 'mac' => true]], $this->touchUser($cookies)['user']);
 
-        // Without one in the session, PHP itself decides.
-        $this->putInSession($id, 'password_hash_web', null);
-        $this->assertSame(['id' => null, 'ask' => true, 'password' => null], $this->touchUser($cookies)['user']);
+        // It is there: no query, and a held touch writes nothing.
+        $before = file_get_contents(config('session.files').'/'.$id);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->touchRaw(['cookies' => $cookies, 'hold' => true] + self::REMEMBERING)->assertOk();
+        $this->assertSame([], DB::getQueryLog());
+        $this->assertSame($before, file_get_contents(config('session.files').'/'.$id));
+
+        // Without one in the session, the first touch keeps it there, as AuthenticateSession does: a held one too,
+        // which changes nothing else.
+        foreach ([false, true] as $hold) {
+            $this->putInSession($id, 'password_hash_web', null);
+            $this->flashStatus($cookies, 'Saved.');
+            $before = $this->sessionData($id);
+            $told = $this->touchRaw(['cookies' => $cookies, 'hold' => $hold] + self::REMEMBERING)->assertOk()->json('result');
+            $this->assertSame(['id' => $user->id, 'ask' => false, 'password' => ['hash' => $mac, 'mac' => true]], $told['user']);
+            $after = $this->sessionData($id);
+            $this->assertSame($mac, $after['password_hash_web']);
+            if ($hold) {
+                unset($after['password_hash_web']);
+                $this->assertEquals($before, $after);
+            }
+        }
+
+        // A password changed after that ends the session.
+        $user->forceFill(['password' => 'another one'])->save();
+        $this->assertTrue($this->touchUser($cookies, true)['user']['ended']);
     }
 
     public function test_a_session_from_before_a_password_change_is_ended_only_when_asked_and_only_when_php_finds_it_so(): void
@@ -873,7 +897,8 @@ class BridgeSessionTouchTest extends TestCase
         \Illuminate\Support\Facades\Schema::table('users', fn ($table) => $table->string('password')->nullable()->change());
         $logins = 0;
         [$cookies, $id] = $this->remembered($logins);
-        User::query()->toBase()->update(['password' => null]);
+        // Without any, the newest Laravel's guard takes no remember cookie at all.
+        User::query()->toBase()->update(['password' => '']);
         $user = User::query()->firstOrFail();
         $cookies[auth()->guard('web')->getRecallerName()] = $user->id.'|'.$user->getRememberToken().'|'.hash_hmac('sha256', '', (string) config('app.key'));
         $old = file_get_contents(config('session.files').'/'.$id);
@@ -887,6 +912,14 @@ class BridgeSessionTouchTest extends TestCase
                 : $this->bridge('POST', 'session/write', $this->closing($cookies))->assertOk()->json('result.id');
             $data = $this->sessionData($in);
             $this->assertSame([$user->id, $login === 'now' ? null : 'an older hash'], [$data[auth()->guard('web')->getName()], $data['password_hash_web'] ?? null]);
+            // The next request: the hash of an earlier login makes nobody a guest.
+            $next = ['example_php_session' => $in];
+            foreach (['', null] as $none) {
+                User::query()->toBase()->update(['password' => $none]);
+                $this->assertArrayNotHasKey('ended', $this->touchUser($next, true)['user']);
+                $this->bridge('POST', 'auth/user', ['cookies' => $next])->assertOk()->assertJsonPath('result.user.id', $user->id)->assertJsonPath('result.user.via', 'session');
+            }
+            User::query()->toBase()->update(['password' => '']);
         }
         $this->assertSame(2, $logins);
     }

@@ -26,8 +26,8 @@ use Throwable;
 
 /**
  * Who the PHP session says is logged in, for `session/touch` asked with `user` (SessionToucher):
- * read from the session the touch has open, without the user's row, so no query runs here. The
- * caller reads that row anyway and finishes the check.
+ * read from the session the touch has open, without the user's row, so no query runs here but the one of
+ * `keepHash()`. The caller reads that row anyway and finishes the check.
  *
  * The answer is `{"id", "ask", "password"}`:
  *
@@ -39,8 +39,8 @@ use Throwable;
  *   says this Laravel has it) or, the older form, the password hash itself.
  * - `ask`: the session alone doesn't decide, and the caller must ask `auth/user`: there is a
  *   remember-me cookie and no user in the session, the session keeps no password hash where
- *   AuthenticateSession wants one, or the guard, its provider, its model or the middleware is not
- *   Laravel's own. Never a guest by assumption: `id` null with `ask` false is a guest for PHP too.
+ *   AuthenticateSession wants one and `keepHash()` found none, or the guard, its provider, its model or the
+ *   middleware is not Laravel's own. Never a guest by assumption: `id` null with `ask` false is a guest for PHP too.
  *
  * A caller whose row has another password asks once more, with `end` (`ends()`): PHP compares the
  * two itself and, when they still differ, ends the session as AuthenticateSession does. The answer
@@ -79,6 +79,32 @@ final class SessionLogin
         $guard = $this->app->make(AuthFactory::class)->guard($name);
 
         return $guard instanceof SessionGuard && get_class($guard) === SessionGuard::class && self::plainProvider($guard) ? $guard : null;
+    }
+
+    /**
+     * Keeps the user's password hash in a session that has a login and none yet, as AuthenticateSession does
+     * on the first request after it (`storePasswordHashInSession()`): an older Laravel's login leaves it out.
+     * Without it a later password change would not end this session. False, and nothing is changed, when
+     * there is nothing to keep.
+     */
+    public function keepHash(Store $store, string $name, ?SessionGuard $guard): bool
+    {
+        if ($guard === null || $name !== $this->app->make(AuthFactory::class)->getDefaultDriver() || $store->get('password_hash_'.$name) !== null
+            || (! is_int($id = $store->get($guard->getName())) && ! is_string($id)) || $this->checksPassword() !== true) {
+            return false;
+        }
+        $password = (string) $guard->getProvider()->retrieveById($id)?->getAuthPassword();
+        if (! $password) {
+            return false;
+        }
+        $store->put('password_hash_'.$name, self::hashOf($guard, $password));
+
+        return true;
+    }
+
+    private static function hashOf(SessionGuard $guard, string $password): string
+    {
+        return method_exists($guard, 'hashPasswordForCookie') ? $guard->hashPasswordForCookie($password) : $password;
     }
 
     /**
@@ -187,7 +213,7 @@ final class SessionLogin
         }
         $password = (string) $user->getAuthPassword();
         if ($password && $this->checksPassword() === true) {
-            $store->put('password_hash_'.$name, method_exists($guard, 'hashPasswordForCookie') ? $guard->hashPasswordForCookie($password) : $password);
+            $store->put('password_hash_'.$name, self::hashOf($guard, $password));
         }
     }
 

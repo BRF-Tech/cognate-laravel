@@ -157,9 +157,13 @@ $both = fn (Closure $a, Closure $z) => function (Browser $b, string $email) use 
     $z($b, $email);
 };
 $none = fn () => null;
+$guard = file_get_contents($options['app'].'/vendor/laravel/framework/src/Illuminate/Auth/SessionGuard.php');
+// A newer Laravel's login keeps the password hash in the session. After an older one's, AuthenticateSession does on
+// the next page.
+$sealed = str_contains($guard, "'password_hash_'");
 // Laravel compares the password hash in the remember cookie itself from 12.69.0 and 13.30.1 on. Before those only
 // AuthenticateSession does, and without it the cookie outlives the password.
-$guarded = str_contains(file_get_contents($options['app'].'/vendor/laravel/framework/src/Illuminate/Auth/SessionGuard.php'), '$recaller->hash()');
+$guarded = str_contains($guard, '$recaller->hash()');
 echo "$mode: Laravel's guard ".($guarded ? 'compares' : "doesn't compare")." the remember cookie's password hash\n";
 
 // Name; logs in, asks to be remembered; what happens then; who PHP takes the visitor for, without and with
@@ -181,7 +185,7 @@ $states = [
     ['password changed elsewhere, remembered', true, true, $changed, 'in', 'ended', '1+0', '2+0'],
     ["the session's older hash form", true, false, $tamper('plain'), 'in', 'in', '1+0', '1+0'],
     ['the older form, password changed', true, false, $both($tamper('plain'), $changed), 'in', 'ended', '1+0', '2+0'],
-    ['no hash in the session', true, false, $tamper('none'), 'in', 'in', '1+0', '1+1'],
+    ['no hash in the session', true, false, $tamper('none'), 'in', 'in', '1+0', '1+0'],
     ['deleted user', true, false, $deleted, 'out', 'out', '1+1', '1+1'],
     ['deleted user, remembered', true, true, $deleted, 'out', 'out', '1+1', '1+1'],
     ['only the remember cookie', true, true, $noSession, 'in', 'in', '1+0', '1+0'],
@@ -201,7 +205,7 @@ $pages = [
 
 // A new visitor for every answer, all named the same, with the state made anew.
 $count = 0;
-$visitor = function (array $state) use (&$count, $db, $mode, $php): array {
+$visitor = function (array $state) use (&$count, $db, $mode, $php, $sealed): array {
     $email = sprintf('visitor-%s-%05d@example.com', $mode, ++$count);
     $db->prepare("insert into users (name, email, email_verified_at, password, created_at, updated_at) select name, ?, email_verified_at, password, created_at, updated_at from users where email = 'ada@example.com'")->execute([$email]);
     $id = $db->lastInsertId();
@@ -215,13 +219,20 @@ $visitor = function (array $state) use (&$count, $db, $mode, $php): array {
             fwrite(STDERR, "no login: {$entered['status']} {$entered['location']}\n");
             exit(2);
         }
+        if (! $sealed) {
+            $browser->ask($php, '/desk', keep: true);
+        }
     }
     $state[3]($browser, $email);
 
     return [$browser, $email, $id];
 };
 $forget = fn (string $email) => $db->prepare('delete from users where email = ?')->execute([$email]);
-$plain = function (array $answer, string $email, string $id): array {
+$plain = function (array $answer, string $email, string $id) use ($sealed): array {
+    if (! $sealed && $answer['status'] === 419) {
+        // The programs have the error page of the Laravel they were generated from.
+        $answer['body'] = '';
+    }
     $answer['body'] = preg_replace('/(name="_token" value=")[A-Za-z0-9]{40}"/', '$1TOKEN"', $answer['body']);
     $answer['body'] = str_replace([$email, "Member $id:", "\"id\":$id,"], ['EMAIL', 'Member ID:', '"id":ID,'], $answer['body']);
 
@@ -327,7 +338,8 @@ $owner = function (?array $row, string $id): ?array {
 foreach ($states as $state) {
     [$name, $login] = $state;
     $ended = $authed && $state[5] === 'ended';
-    if (($name !== 'logged in' && ! $ended) || str_starts_with($name, 'only the')) {
+    $bare = $name === 'no hash in the session';
+    if (($name !== 'logged in' && ! $bare && ! $ended) || str_starts_with($name, 'only the')) {
         continue;
     }
     foreach (['/', '/desk'] as $page) {
@@ -340,8 +352,8 @@ foreach ($states as $state) {
             $after = json_decode($store($browser, 'dump'), true);
             $forget($email);
             $has = fn (array $s, string $key) => array_filter($s['keys'], fn ($k) => str_starts_with($k, $key)) !== [];
-            $made = $has($before, 'cart') && $has($before, 'login_web_') && $has($before, 'password_hash_web');
-            $kept = $has($after, 'cart') && $has($after, 'login_web_') && $after['token'] === $before['token'];
+            $made = $has($before, 'cart') && $has($before, 'login_web_') && $has($before, 'password_hash_web') === (($sealed || $authed) && ! $bare);
+            $kept = $has($after, 'cart') && $has($after, 'login_web_') && $after['token'] === $before['token'] && $has($after, 'password_hash_web') === ($authed || ($sealed && ! $bare));
             $left = $has($after, 'cart') || $has($after, 'login_web_') || $has($after, 'password_hash_web') || $after['token'] === $before['token'];
             $check($made && ($ended ? ! $left : $kept), "$name, $page: the session after $program has ".implode(' ', $after['keys']));
             // The pages the visitor came from and wanted too, which PHP keeps in a session it ends.
@@ -654,6 +666,26 @@ foreach ([['/', false], ['/desk', false], ['/me', true], ['/back', false], ['/re
         if ($authed) {
             $check($made === '2+0', "$what: $made calls");
         }
+    }
+}
+// A visitor who sees only the programs' pages after the login: a password changed elsewhere ends the session all the
+// same, though an older Laravel's login leaves no password hash in it. Every page is one call.
+foreach ($authed ? ['php' => [$php]] + $programs : [] as $program => [$port]) {
+    foreach ([$states[0], $states[1]] as $state) {
+        $what = "$state[0], then only the pages of $program";
+        [$browser, $email] = $visitor($state);
+        $tamper('none')($browser);
+        foreach (['/desk', '/', '/me'] as $page) {
+            $from = $logged();
+            $seen = $browser->ask($port, $page, $page === '/me', keep: true)['status'];
+            $made = $calls($from);
+            $check($seen === 200 && ($program === 'php' || $made === '1+0'), "$what, $page: $seen, $made calls");
+        }
+        $changed($browser, $email);
+        $ended = $browser->ask($port, '/desk', keep: true);
+        $check($ended['status'] === 302 && str_ends_with($ended['location'], '/login'), "$what, the password changed elsewhere: {$short($ended)}");
+        $check($browser->ask($port, '/me', true)['status'] === 401, "$what, the password changed elsewhere, then /me");
+        $forget($email);
     }
 }
 // Another request ends the session while this one runs. PHP goes by the copy it read, on a public page too.

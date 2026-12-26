@@ -228,9 +228,11 @@ final class SessionToucher
         }
         $user = null;
         $entered = [];
+        $hashed = false;
         $started = $store->getId() !== $id;
         if ($asked) {
             $ended = $end && $login->ends($store, (string) $input['user'], $guard, $visitor);
+            $hashed = ! $ended && $login->keepHash($store, (string) $input['user'], $guard);
             $user = $login->read($store, (string) $input['user'], $guard, $cookies);
             if ($ended) {
                 $user = ['ended' => true, 'forget' => $guard !== null && isset($cookies[$guard->getRecallerName()]) ? $guard->getRecallerName() : null] + $user;
@@ -274,6 +276,11 @@ final class SessionToucher
                 $visitor->cookies = new InputBag;
             }
             SessionVisitor::save($this->app, $store, $visitor);
+        } elseif ($hashed) {
+            // Now and not with the close: the hash is the one of this moment. The flash stays as it was.
+            $copy = clone $store;
+            SessionFlash::keepUnseen($copy, []);
+            SessionVisitor::save($this->app, $copy, $visitor);
         }
         [$at, $token] = $answered ?? [$store->getId(), $store->token()];
 
