@@ -1201,8 +1201,7 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   - *A password changed elsewhere*, where the `web` group runs `AuthenticateSession` and another request has
     already ended the session under the same ID. This request ends too and goes to the login page. PHP empties
     the session once more by its older copy: it is left without a token and a previous page until the next
-    request, and a login form another tab got meanwhile is refused. Here the token and the previous page of the
-    other request stay, `XSRF-TOKEN` has that token, and that form works.
+    request. Here the token and the previous page of the other request stay, and `XSRF-TOKEN` has that token.
 - **A peek** (`"peek_flash": true`; anything but a boolean is `400`). Behind the connector
   ([connector.md](connector.md)), for a request it holds whole on a route that may show the
   flash, the generated app (Rust or Go) only peeks: when the session holds a flash for this
