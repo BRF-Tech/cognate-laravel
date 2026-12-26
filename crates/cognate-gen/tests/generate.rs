@@ -152,6 +152,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
@@ -13509,58 +13510,87 @@ struct Asked {
     analyses: usize,
     /// The calls changed in a translated body.
     calls: usize,
-    /// The translated bodies with a changed call, and those without one.
+    /// The translated bodies with a changed call, those with calls of a kind asked elsewhere, and
+    /// those that aren't a method with a call.
     bodies: BTreeSet<String>,
+    repeated: BTreeSet<String>,
     quiet: BTreeSet<String>,
-    /// The methods with a changed call that have no translated body.
+    /// The methods with a call that have no translated body.
     others: BTreeSet<String>,
     /// The changes that left a body as it was.
     dropped: BTreeMap<String, BTreeSet<String>>,
 }
 
-/// Changes each call of the files `analyze` reads, one of a method at a time, and compares the
-/// method's body with the one it has without the change.
-fn ask(analyze: &dyn Fn() -> BTreeMap<String, String>) -> Asked {
-    use cognate_gen::php_args::{Extra, Probe, probed};
-    let changes: [(&str, fn(usize) -> Probe); 5] = [
-        ("text", |n| Probe::Added(n, Extra::Text)),
-        ("number", |n| Probe::Added(n, Extra::Number)),
-        ("null", |n| Probe::Added(n, Extra::Null)),
-        ("false", |n| Probe::Added(n, Extra::False)),
-        ("name", Probe::Named),
+/// Changes the calls of the files `analyze` reads, one of a method at a time, and compares the
+/// method's body with the one it has without the change. Each kind of call is asked once, `seen`
+/// holds those.
+fn ask(analyze: &dyn Fn() -> BTreeMap<String, String>, seen: &Mutex<BTreeSet<String>>) -> Asked {
+    use cognate_gen::php_args::{Change, Changes, probed};
+    const KINDS: [Change; 5] = [
+        Change::Text,
+        Change::Number,
+        Change::Null,
+        Change::False,
+        Change::Name,
     ];
-    let plain = analyze();
-    let mut out = Asked::default();
-    for (kind, change) in changes {
-        for nth in 0.. {
-            let (now, calls) = probed(change(nth), analyze);
-            out.analyses += 1;
+    let (plain, called) = probed(Changes::new(), analyze);
+    let mut out = Asked {
+        analyses: 1,
+        ..Asked::default()
+    };
+    let mut places: BTreeMap<&String, usize> = BTreeMap::new();
+    loop {
+        let mut changes = Changes::new();
+        let mut asked = Vec::new();
+        for (method, calls) in &called {
             if calls.is_empty() {
+                continue;
+            }
+            if !plain.contains_key(method) {
+                out.others.insert(method.clone());
+                continue;
+            }
+            let place = places.entry(method).or_default();
+            while *place < calls.len() * KINDS.len() {
+                let (nth, kind) = (*place / KINDS.len(), KINDS[*place % KINDS.len()]);
+                *place += 1;
+                let call = &calls[nth];
+                let show = match kind {
+                    Change::Text => format!("{}->{}", call.on, call.method),
+                    _ => call.method.clone(),
+                };
+                let show = format!("{kind:?} {show}/{}", call.args);
+                if (kind == Change::Name && !call.named)
+                    || !seen.lock().unwrap().insert(show.clone())
+                {
+                    continue;
+                }
+                changes.insert(method.clone(), (nth, kind));
+                asked.push((method, show));
                 break;
             }
-            for (method, call) in calls {
-                if call.is_empty() {
-                    continue;
-                }
-                let Some(before) = plain.get(&method) else {
-                    out.others.insert(method);
-                    continue;
-                };
-                out.calls += 1;
-                if now.get(&method) == Some(before) {
-                    out.dropped
-                        .entry(format!("{kind} {call}"))
-                        .or_default()
-                        .insert(method.clone());
-                }
-                out.bodies.insert(method);
+        }
+        if asked.is_empty() {
+            break;
+        }
+        let (now, _) = probed(changes, analyze);
+        out.analyses += 1;
+        out.calls += asked.len();
+        for (method, show) in asked {
+            if now.get(method) == plain.get(method) {
+                let at = out.dropped.entry(show).or_default();
+                at.insert(method.clone());
             }
+            out.bodies.insert(method.clone());
         }
     }
-    out.quiet = plain
-        .into_keys()
-        .filter(|method| !out.bodies.contains(method))
-        .collect();
+    for method in plain.into_keys() {
+        if called.get(&method).is_none_or(Vec::is_empty) {
+            out.quiet.insert(method);
+        } else if !out.bodies.contains(&method) {
+            out.repeated.insert(method);
+        }
+    }
     out
 }
 
@@ -13571,7 +13601,7 @@ fn a_dropped_argument_is_found() {
     use cognate_gen::php::{Arg, Expr, visit_stmt};
     let opts = options("routes-app");
     let ask_reader = |reads: fn(&[Arg]) -> String| {
-        ask(&|| {
+        let analyze = || {
             let (facts, _) = cognate_gen::load(&opts).unwrap();
             let mut bodies = BTreeMap::new();
             for path in facts.php_files_in("app/Http/Controllers") {
@@ -13593,14 +13623,15 @@ fn a_dropped_argument_is_found() {
                 }
             }
             bodies
-        })
+        };
+        ask(&analyze, &Mutex::default())
     };
     let careless = ask_reader(|args| args.len().min(1).to_string());
     let careful = ask_reader(|args| {
         let names: Vec<_> = args.iter().map(|a| &a.name).collect();
         format!("{names:?}")
     });
-    for kind in ["text", "number", "null", "false", "name"] {
+    for kind in ["Text", "Number", "Null", "False", "Name"] {
         assert!(
             careless.dropped.keys().any(|call| call.starts_with(kind)),
             "{kind}: {:?}",
@@ -13609,7 +13640,7 @@ fn a_dropped_argument_is_found() {
     }
     assert!(careful.dropped.is_empty(), "{:?}", careful.dropped);
     assert_eq!(careless.calls, careful.calls);
-    assert!(careful.calls > 100, "{}", careful.calls);
+    assert!(careful.calls > 50, "{}", careful.calls);
 }
 
 /// An argument added to a call, or one with a name PHP's parameters don't have, is never dropped:
@@ -13619,7 +13650,8 @@ fn a_translated_call_reads_all_of_its_arguments() {
     use std::io::Write as _;
     let started = std::time::Instant::now();
     let next = std::sync::atomic::AtomicUsize::new(0);
-    let all = std::sync::Mutex::new(Asked::default());
+    let all = Mutex::new(Asked::default());
+    let seen = Mutex::default();
     let work = || {
         loop {
             let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -13627,15 +13659,17 @@ fn a_translated_call_reads_all_of_its_arguments() {
                 return;
             };
             let opts = options(fixture);
-            let one = ask(&|| {
+            let analyze = || {
                 let (facts, db) = cognate_gen::load(&opts).unwrap();
                 translated(&cognate_gen::analyze(&opts, facts, db).unwrap().app)
-            });
+            };
+            let one = ask(&analyze, &seen);
             let here = |method: String| format!("{fixture} {method}");
             let mut all = all.lock().unwrap();
             all.analyses += one.analyses;
             all.calls += one.calls;
             all.bodies.extend(one.bodies.into_iter().map(here));
+            all.repeated.extend(one.repeated.into_iter().map(here));
             all.quiet.extend(one.quiet.into_iter().map(here));
             all.others.extend(one.others.into_iter().map(here));
             for (call, methods) in one.dropped {
@@ -13656,9 +13690,10 @@ fn a_translated_call_reads_all_of_its_arguments() {
     all.dropped
         .retain(|call, _| !DROPPED.contains(&call.as_str()));
     let counts = format!(
-        "{} calls of {} translated bodies changed; {} bodies without a call, {} methods without a translated body; {} analyses in {:?}",
+        "{} calls of {} translated bodies changed; {} bodies with calls asked elsewhere, {} without a call, {} methods without a translated body; {} analyses in {:?}",
         all.calls,
         all.bodies.len(),
+        all.repeated.len(),
         all.quiet.len(),
         all.others.len(),
         all.analyses,

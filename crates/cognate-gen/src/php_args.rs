@@ -3,6 +3,9 @@
 //! their places when the source is read, and marks a call with an argument nobody reads, which
 //! answers 501 wherever it is translated. A function that isn't listed isn't translated.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
 use crate::php::{Arg, Expr};
 
 /// `name`: the parameters in PHP's order. `depth=512` isn't read: only that value, PHP's default,
@@ -231,94 +234,130 @@ fn is_default(value: &Expr, default: &str) -> bool {
     }
 }
 
-/// What [`probe`] does to one call of each method of the app's classes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Probe {
-    /// Adds an argument.
-    Added(usize, Extra),
-    /// Gives the last argument a name PHP's parameters don't have.
-    Named(usize),
-}
-
-/// An argument [`Probe::Added`] adds: a plain value, so only what reads it can refuse it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Extra {
+/// What [`probed`] does to a call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Change {
+    /// Adds an argument: a plain value, so only what reads it can refuse it.
     Text,
     Number,
     Null,
     False,
+    /// Gives the last argument a name PHP's parameters don't have.
+    Name,
 }
 
-impl Extra {
-    fn value(self) -> Expr {
-        match self {
-            Extra::Text => Expr::Str("an added argument".to_owned()),
-            Extra::Number => Expr::Int(7919),
-            Extra::Null => Expr::Null,
-            Extra::False => Expr::Bool(false),
-        }
-    }
+/// A method call of a body.
+#[derive(Debug, Clone)]
+pub struct Called {
+    /// What it is called on, as far as it can be named: `$post`, `where()`, `App\Models\Post`.
+    pub on: String,
+    pub method: String,
+    pub args: usize,
+    /// Whether [`Change::Name`] can change it.
+    pub named: bool,
 }
+
+/// The change to make in each method (`App\Models\Post::publish`): to its which call.
+pub type Changes = BTreeMap<String, (usize, Change)>;
 
 thread_local! {
-    static PROBE: std::cell::Cell<Option<Probe>> = const { std::cell::Cell::new(None) };
-    static PROBED: std::cell::RefCell<Vec<(String, String)>> =
-        const { std::cell::RefCell::new(Vec::new()) };
+    static CHANGES: RefCell<Option<Changes>> = const { RefCell::new(None) };
+    static CALLED: RefCell<BTreeMap<String, Vec<Called>>> = const { RefCell::new(BTreeMap::new()) };
 }
 
-/// Runs `work` with the calls of the files it reads changed, and gives the changed ones: the
-/// method (`App\Models\Post::publish`) and the call in it, empty for one that stays as it is. A
-/// body that is translated as it was dropped the argument. For the tests only.
-pub fn probed<R>(change: Probe, work: impl FnOnce() -> R) -> (R, Vec<(String, String)>) {
-    PROBE.set(Some(change));
+/// Runs `work` with `changes` made in the files it reads, and gives the calls of every method, as
+/// they were before. A body that is translated as it was dropped the argument. For the tests only.
+pub fn probed<R>(changes: Changes, work: impl FnOnce() -> R) -> (R, BTreeMap<String, Vec<Called>>) {
+    CHANGES.set(Some(changes));
     let out = work();
-    PROBE.set(None);
-    (out, PROBED.take())
+    CHANGES.set(None);
+    (out, CALLED.take())
 }
 
 pub(crate) fn probe(file: &mut crate::php::File) {
-    let Some(change) = PROBE.get() else {
-        return;
-    };
-    let (Probe::Added(nth, _) | Probe::Named(nth)) = change;
-    for class in &mut file.classes {
-        for method in &mut class.methods {
-            let mut seen = 0;
-            for s in &mut method.body {
-                crate::php::rewrite_stmt(s, &mut |e| {
-                    let (mut shown, args) = match e {
-                        Expr::MethodCall { method, args, .. } => (format!("->{method}()"), args),
-                        Expr::StaticCall {
-                            class,
-                            method,
-                            args,
-                        } => (format!("{class}::{method}()"), args),
-                        _ => return,
-                    };
-                    seen += 1;
-                    if seen != nth + 1 {
-                        return;
-                    }
-                    match change {
-                        Probe::Added(_, extra) => args.push(Arg {
-                            name: None,
-                            value: extra.value(),
-                            spread: false,
-                        }),
-                        Probe::Named(_) => match args.last_mut() {
-                            Some(last) if last.name.is_none() && !last.spread => {
-                                last.name = Some("cognateProbe".to_owned());
+    CHANGES.with_borrow(|changes| {
+        let Some(changes) = changes else {
+            return;
+        };
+        for class in &mut file.classes {
+            for method in &mut class.methods {
+                let key = format!("{}::{}", class.fqn, method.name);
+                let change = changes.get(&key).copied();
+                let mut calls = Vec::new();
+                for s in &mut method.body {
+                    crate::php::rewrite_stmt(s, &mut |e| {
+                        if let Some(called) = called(e) {
+                            if let Some((nth, change)) = change
+                                && nth == calls.len()
+                            {
+                                make(change, e);
                             }
-                            _ => shown.clear(),
-                        },
-                    }
-                    PROBED.with_borrow_mut(|all| {
-                        all.push((format!("{}::{}", class.fqn, method.name), shown));
+                            calls.push(called);
+                        }
                     });
-                });
+                }
+                CALLED.with_borrow_mut(|all| all.insert(key, calls));
             }
         }
-    }
+    });
+}
+
+fn called(e: &Expr) -> Option<Called> {
+    let (on, method, args) = match e {
+        Expr::MethodCall {
+            object,
+            method,
+            args,
+            ..
+        } => {
+            let on = match &**object {
+                Expr::Var(v) => format!("${v}"),
+                Expr::Prop { name, .. } => format!("->{name}"),
+                Expr::Call(name, _) => format!("{name}()"),
+                Expr::MethodCall { method, .. } | Expr::StaticCall { method, .. } => {
+                    format!("{method}()")
+                }
+                Expr::New { class, .. } => format!("new {class}"),
+                _ => "..".to_owned(),
+            };
+            (on, method, args)
+        }
+        Expr::StaticCall {
+            class,
+            method,
+            args,
+        } => (class.clone(), method, args),
+        _ => return None,
+    };
+    Some(Called {
+        on,
+        method: method.clone(),
+        args: args.len(),
+        named: args.last().is_some_and(|a| a.name.is_none() && !a.spread),
+    })
+}
+
+fn make(change: Change, e: &mut Expr) {
+    let (Expr::MethodCall { args, .. } | Expr::StaticCall { args, .. }) = e else {
+        return;
+    };
+    let value = match change {
+        Change::Text => Expr::Str("an added argument".to_owned()),
+        Change::Number => Expr::Int(7919),
+        Change::Null => Expr::Null,
+        Change::False => Expr::Bool(false),
+        Change::Name => {
+            if let Some(last) = args.last_mut() {
+                last.name = Some("cognateProbe".to_owned());
+            }
+            return;
+        }
+    };
+    args.push(Arg {
+        name: None,
+        value,
+        spread: false,
+    });
 }
 
 #[cfg(test)]
