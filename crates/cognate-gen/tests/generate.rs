@@ -2012,7 +2012,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
         "{unit:#?}"
     );
     // A guard prefix is never a complete route: the differential test judges only its error
-    // paths, and the success path answers 501. tenant-app's five note routes are complete, so is
+    // paths, and the success path answers 501. six of tenant-app's note routes are complete, so is
     // the access-key query by its `$hidden` digest (`AccessKeyController@byDigest`), each route
     // of the security-cast controller (`SafeController`) whose body is translated in full,
     // Sketch's three (a JSON column whose cast model:show doesn't report), the two JSONs of a
@@ -2052,7 +2052,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
     let fathom = generated_of("FathomletController");
     assert_eq!(
         generated.report.routes.complete - fathom,
-        5 + 1
+        6 + 1
             + safe
             + plumb
             + 3

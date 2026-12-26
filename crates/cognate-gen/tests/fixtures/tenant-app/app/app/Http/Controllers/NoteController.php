@@ -49,4 +49,32 @@ class NoteController
 
         return response()->noContent();
     }
+
+    /** The central note with the number of the tenant's notes: PHP counts in the tenant. */
+    public function counted()
+    {
+        return response()->json(Note::on('pgsql')->where('id', Note::query()->count())->first());
+    }
+
+    /** The same count, in a method. */
+    public function countedApart()
+    {
+        return response()->json(Note::on('pgsql')->where('id', $this->howMany())->first());
+    }
+
+    /** A method that reads no rows. */
+    public function following(int $id)
+    {
+        return response()->json(Note::on('pgsql')->where('id', $this->next($id))->first());
+    }
+
+    private function howMany(): int
+    {
+        return Note::query()->count();
+    }
+
+    private function next(int $id): int
+    {
+        return $id + 1;
+    }
 }

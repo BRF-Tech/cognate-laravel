@@ -9289,7 +9289,9 @@ impl T<'_, '_> {
                     match method.as_str() {
                         "query" => {}
                         "on" => match Expr::positional(args, 0) {
-                            Some(Expr::Str(c)) => connection = Some(c.clone()),
+                            Some(Expr::Str(c)) => {
+                                connection = Some(self.connection_read(&class, &model, c));
+                            }
                             _ => {
                                 self.app_gap(
                                     line,
@@ -9578,6 +9580,11 @@ impl T<'_, '_> {
     /// The connection a model always reads (`getConnectionName()` returning a constant), if any.
     pub(super) fn pinned_connection(&self, class: &str) -> Option<String> {
         let app = self.app()?;
+        if app.structs.get(class).is_some_and(|m| self.central(m)) {
+            let key = crate::models::CENTRAL_KEY;
+            app.config_keys.borrow_mut().insert(key.to_owned());
+            return Some(format!("config:{key}"));
+        }
         let name = "getConnectionName";
         let found = hooks::find(app.facts, class, hooks::Member::Method(name), hooks::MODEL);
         let m = hooks::method_at(app.facts, found.places().first()?, name)?;

@@ -531,6 +531,12 @@ One `#[model]` struct per PHP model:
 - **Soft deletes** and **tenancy**: noted on the struct. Laravel Rust has no query-level soft
   delete, so the generated code adds the condition to each query ([Soft deletes](#soft-deletes)).
   stancl/tenancy has no counterpart.
+- **A query inside one that names its connection** (`Quay::on('pgsql')->where('id',
+  Barge::query()->count())`, or a model on stancl/tenancy's central connection) is a gap,
+  `query inside one on a named connection`: PHP reads the inner rows on the current connection
+  first, and the generated query would read them on the named one. So is a call of one of the app's
+  functions there, unless its body shows that it uses no database. Read the value into a variable
+  before the query, and it is translated.
 - **A tenant's attributes** (stancl/tenancy's tenant model, or an app model with its
   `VirtualColumn` or `HasDataColumn`): PHP spreads the row's `data` column over the attributes, so
   the generated model keeps only `id`, where `getCustomColumns()` is the package's own or a literal

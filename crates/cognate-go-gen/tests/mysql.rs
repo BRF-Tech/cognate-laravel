@@ -1174,3 +1174,181 @@ fn mysql_reads_columns_whose_name_is_no_rust_field_name() {
         assert_eq!(named_column_kept(name, ty, ty, cast), None, "{name} {ty}");
     }
 }
+
+/// `NoteController@board` with this body, in an app whose tenant extends `parent`, on MySQL with
+/// stancl/tenancy `version` in the lock file. The app has no `vendor`: the package's source is
+/// never read.
+fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/tenant-app");
+    let dir = tempfile::tempdir().unwrap();
+    let app_dir = dir.path().join("app");
+    copy_app(&fixture.join("app"), &app_dir);
+    strict(&app_dir);
+    let change = |path: &str, from: &str, to: &str| {
+        let path = app_dir.join(path);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(from), "{from}");
+        std::fs::write(&path, text.replacen(from, to, 1)).unwrap();
+    };
+    change(
+        "app/Models/Tenant.php",
+        r"Stancl\Tenancy\Database\Models\Tenant",
+        parent,
+    );
+    change(
+        "composer.lock",
+        "\"name\": \"stancl/tenancy\",\n            \"version\": \"v3.10.1\"",
+        &format!("\"name\": \"stancl/tenancy\",\n            \"version\": \"{version}\""),
+    );
+    // The package's own configuration, which makes the tenant's key a text.
+    change(
+        "config/tenancy.php",
+        "return [",
+        r"return ['id_generator' => \Stancl\Tenancy\UUIDGenerator::class,",
+    );
+    change(
+        "app/Http/Middleware/TenantFromSignedToken.php",
+        "Tenant::on('pgsql')",
+        "Tenant::on('mysql')",
+    );
+    let controller = app_dir.join("app/Http/Controllers/NoteController.php");
+    let text = std::fs::read_to_string(&controller).unwrap();
+    let start = text
+        .find("        $found = Tenant::find($tenant);")
+        .unwrap();
+    let end = start + text[start..].find("\n    }").unwrap();
+    std::fs::write(
+        &controller,
+        format!("{}        {body}{}", &text[..start], &text[end..]),
+    )
+    .unwrap();
+    let times =
+        |name: &str| serde_json::json!({"name": name, "type": "timestamp", "nullable": true});
+    let schema = serde_json::json!({
+        "schema": "cognate.db-schema/1",
+        "driver": "mysql",
+        "schemas": ["central", "tenant"],
+        "tables": [
+            {
+                "name": "tenants",
+                "mysql_collation": "utf8mb4_unicode_ci",
+                "columns": [
+                    {"name": "id", "type": "varchar(255)", "nullable": false},
+                    times("created_at"),
+                    times("updated_at"),
+                    {"name": "data", "type": "json", "nullable": true}
+                ],
+                "primary_key": ["id"]
+            },
+            {
+                "schema": "tenant",
+                "name": "notes",
+                "mysql_collation": "utf8mb4_unicode_ci",
+                "columns": [
+                    {"name": "id", "type": "bigint unsigned", "nullable": false, "auto_increment": true},
+                    {"name": "title", "type": "varchar(255)", "nullable": false},
+                    times("created_at"),
+                    times("updated_at")
+                ],
+                "primary_key": ["id"]
+            }
+        ]
+    });
+    let path = dir.path().join("schema.json");
+    std::fs::write(&path, serde_json::to_vec(&schema).unwrap()).unwrap();
+    // The models as the facts have them with this database: on the default connection.
+    let facts = dir.path().join("php-facts.json");
+    let text = std::fs::read_to_string(fixture.join("php-facts.json")).unwrap();
+    std::fs::write(
+        &facts,
+        text.replace(r#""database": "pgsql""#, r#""database": "mysql""#),
+    )
+    .unwrap();
+    let options = Options {
+        app_dir,
+        php_facts: facts,
+        audit: None,
+        schema: SchemaSource::File(path),
+        package: Some("mysql-fixture".to_owned()),
+        cognate: Default::default(),
+        decisions: None,
+        php_session: false,
+        diff: None,
+    };
+    let rust = cognate_gen::generate(&options).unwrap();
+    let (facts, db) = cognate_gen::load(&options).unwrap();
+    let ir = cognate_gen::analyze(&options, facts, db).unwrap();
+    [rust, cognate_go_gen::render(ir, &LaravelGo::new(None))]
+}
+
+/// A tenant's row is in the central database. Where that is known of a package whose source isn't
+/// read, the query names the central connection; where it isn't, the handler answers 501. Neither
+/// reads the tenant's own database.
+#[test]
+fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
+    const PACKAGE: &str = r"Stancl\Tenancy\Database\Models\Tenant";
+    const BOARD: &str = r"handler:App\Http\Controllers\NoteController@board";
+    let find = "return response()->json(['id' => Tenant::findOrFail($tenant)->id]);";
+    let mut bad = Vec::new();
+    for (n, out) in tenant_board(PACKAGE, "v3.10.1", find).iter().enumerate() {
+        let central = ["laravel::db::using_connection(", "php.OnCentral("][n];
+        let found = gaps(out, BOARD);
+        let named = out
+            .files
+            .iter()
+            .any(|f| f.path.contains("note_controller") && f.contents.contains(central));
+        if !found.is_empty() || !named {
+            bad.push(format!("target {n}: a known package: {found:?}"));
+        }
+    }
+    // `on()` names a connection PHP doesn't use for a tenant: the package's `getConnectionName()`
+    // wins. The middleware that starts the tenant finds it so.
+    let on = "$found = Tenant::on('mysql')->find($tenant); return response()->json(['found' => $found !== null]);";
+    for (n, out) in tenant_board(PACKAGE, "v3.10.1", on).iter().enumerate() {
+        let central = [
+            r#"laravel::db::using_connection(crate::php::config_text("tenancy.database.central_connection")?,"#,
+            "php.OnCentral(",
+        ][n];
+        for (id, file) in [
+            (BOARD, "note_controller"),
+            (
+                r"middleware:App\Http\Middleware\TenantFromSignedToken",
+                ["tenant_from_signed_token", "handlers/middleware.go"][n],
+            ),
+        ] {
+            let found = gaps(out, id);
+            let named = out
+                .files
+                .iter()
+                .any(|f| f.path.contains(file) && f.contents.contains(central));
+            if !found.is_empty() || !named {
+                bad.push(format!("target {n}: {id}, on(): {found:?}, {named}"));
+            }
+        }
+    }
+    // Refused, and for the package: another reason would hide that nothing asks about it.
+    for (parent, version, body, why) in [
+        (PACKAGE, "v3.9.0", find, "v3.9.0"),
+        (
+            r"Harbour\Tenancy\BaseTenant",
+            "v3.10.1",
+            find,
+            r"`Harbour\Tenancy\BaseTenant`: its source isn't in the app, and no checked package class",
+        ),
+        (
+            PACKAGE,
+            "v3.10.1",
+            "Tenant::findOrFail($tenant)->delete(); return response()->noContent();",
+            r"its parent `Stancl\Tenancy\Database\Models\Tenant` isn't the app's",
+        ),
+    ] {
+        for (n, out) in tenant_board(parent, version, body).iter().enumerate() {
+            let found = gaps(out, BOARD);
+            if !found.iter().any(|g| g.contains(why)) {
+                bad.push(format!("target {n}: {parent} {version}: {body}: {found:?}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}

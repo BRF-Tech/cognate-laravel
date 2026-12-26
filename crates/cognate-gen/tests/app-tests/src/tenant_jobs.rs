@@ -348,6 +348,36 @@ async fn check_unsendable(app: &laravel::Application, setup: &Value) -> laravel:
     Ok(())
 }
 
+/// The value of a query on the central connection is read where PHP reads it: with one note in the
+/// tenant and two in the central database, `counted` is the central note 1 in PHP. A read this app
+/// would make in the central database too is a 501.
+async fn check_inside(app: &laravel::Application, setup: &Value) -> laravel::Result<()> {
+    app.scope(async || {
+        reset(setup).await?;
+        run("DELETE FROM tenant_south.notes WHERE id = 2").await?;
+        run("UPDATE public.notes SET title = 'central ' || id").await
+    })
+    .await?;
+    let mut answers = Vec::new();
+    for path in ["note-counts", "note-counts/apart", "notes/1/following"] {
+        let answer = app
+            .request(Method::GET, &format!("/api/v1/{path}"))
+            .header("host", "localhost")
+            .header("accept", "application/json")
+            .header("x-access-key", "south")
+            .await;
+        let body: Value = serde_json::from_str(&answer.text()).unwrap_or_default();
+        answers.push((answer.status().as_u16(), body["title"].clone()));
+    }
+    let want = [
+        (501, Value::Null),
+        (501, Value::Null),
+        (200, json!("central 2")),
+    ];
+    assert_eq!(answers, want);
+    Ok(())
+}
+
 /// The job sent in a tenant by an app without stancl's queue bootstrapper: it names no tenant.
 async fn check_without(
     app: &laravel::Application,
@@ -645,6 +675,7 @@ async fn queued_jobs_run_in_their_tenant_on_postgres() -> laravel::Result<()> {
         check_central(&app, &setup, want).await?;
     }
     if queue == "sync" {
+        check_inside(&app, &setup).await?;
         let after = cases["sync_after_commit"].as_array().unwrap();
         assert_eq!(after.len(), 8);
         for want in after {
