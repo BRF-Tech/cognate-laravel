@@ -326,9 +326,7 @@ pub fn from_db_text_in(text: &str, tz: &TimeZone) -> laravel::Result<DbTime> {
         Some((wall, offset))
     }
     let Some((wall, offset)) = parts(text.trim()) else {
-        return Err(crate::php::not_translated(
-            "a time column's text in another form than Y-m-d, Y-m-d H:i:s or ISO 8601 isn't translated",
-        ));
+        return Err(crate::php::not_translated(crate::php::TIME_TEXT_GAP));
     };
     match offset {
         None => from_db_wall_in(wall, tz),

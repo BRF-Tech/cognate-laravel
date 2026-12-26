@@ -34,6 +34,21 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
+        // The session PHP's connection opens (config/database.php).
+        .with_config(|config, env| {
+            let value = env.get::<String>("DB_CHARSET").unwrap_or_default().to_ascii_lowercase();
+            assert!(
+                ["", "utf8", "utf-8", "unicode"].contains(&value.as_str()),
+                "config/database.php reads the connection's charset from DB_CHARSET, which this application supports only as utf8"
+            );
+            let database = &mut config.database;
+            if let Some(connection) = database.connections.get_mut(&database.default) {
+                *connection = connection.clone().initialize(crate::postgres::SERVER_ZONE);
+                *connection = connection.clone().initialize("SET search_path TO \"public\"");
+            }
+        })
+        // PHP's session is in the PostgreSQL server's zone (src/postgres.rs).
+        .booted(|_| crate::postgres::server_zone())
         // The `database` queue keeps its jobs in this app's own tables (src/queue_tables.rs).
         .with_config(|config, env| {
             crate::queue_tables::configure(config, env.get::<String>("COGNATE_QUEUE_PREFIX"), true);

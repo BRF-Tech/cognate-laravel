@@ -19,8 +19,8 @@
 // signed answer is an [*InvalidResponseError], never a result. PHP's own error answers become
 // a [*PhpError] with PHP's code, message, status and details.
 //
-// In a Laravel Go app, [Client.ForwardRoutes] registers the forwarded
-// prefixes (COGNATE_BRIDGE_FORWARD) as bare routes, so the browser's request reaches PHP as the
-// browser sent it, and [UserMiddleware] makes the PHP app's logged-in user the request's user
+// In a Laravel Go app, [Client.ForwardRoutes] registers the forwarded prefixes
+// (COGNATE_BRIDGE_FORWARD, [Config.Forwarding]) as bare routes, so the browser's request reaches
+// PHP as the browser sent it, and [UserMiddleware] makes the PHP app's logged-in user the request's user
 // through auth.WithUser.
 package bridge

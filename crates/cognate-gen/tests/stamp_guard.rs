@@ -23,6 +23,8 @@ const BEGIN: &str = "// --- The column time (`DbTime`): begin.\n";
 const END: &str = "// --- The column time (`DbTime`): end.\n";
 /// The template's src/php.rs function that writes a column time in JSON.
 const TIME_JSON: &str = "pub fn time_json(";
+/// The template's src/php.rs constant that names the 501 of a time column's text.
+const TIME_TEXT: &str = "pub(crate) const TIME_TEXT_GAP: &str =";
 
 fn write(dir: &Path, rel: &str, text: &str) {
     let path = dir.join(rel);
@@ -132,7 +134,13 @@ fn a_stamp_builds_only_as_a_raw_identifier() {
     let php = include_str!("../templates/laravel-rust/php.rs");
     let start = php.find(TIME_JSON).expect("php.rs writes a time in JSON");
     let len = php[start..].find("\n}\n").expect("the function's end") + "\n}\n".len();
-    write(&dir, "time_json.rs", &php[start..start + len]);
+    let gap = php.find(TIME_TEXT).expect("php.rs names the text's 501");
+    let gap_len = php[gap..].find(";\n").expect("the constant's end") + ";\n".len();
+    write(
+        &dir,
+        "time_json.rs",
+        &format!("{}{}", &php[gap..gap + gap_len], &php[start..start + len]),
+    );
     write(&dir, "src/bin/raw.rs", &bin("r#created_at"));
     write(&dir, "src/bin/plain.rs", &bin("created_at"));
 

@@ -180,6 +180,11 @@ apps use the same session cookie name. When PHP can't be reached yet, the app bo
 warning. Calls then fail with `502` until PHP is up, and PHP still refuses calls from clients of
 another schema (`409 schema_mismatch`), because every generated call sends its digest.
 
+Without `COGNATE_BRIDGE_URL` a generated app that uses the bridge doesn't start: both targets stop with
+"COGNATE_BRIDGE_URL is not set". They differ in one case. With `COGNATE_BRIDGE_BOOT_CHECK=false` the
+Rust app starts without the address, and each request that needs PHP answers `502`. The Go app has
+no such check and never starts without the address.
+
 A failed call is a `cognate::BridgeError`. In a route, `?` turns it into a `laravel::Error` with
 no PHP message in the page. Its status is `500` when the PHP method threw
 (`BridgeError::Application`, `application_error`), as if it had thrown in the Rust app, and
@@ -268,9 +273,10 @@ It cannot check which services a running PHP process has loaded.
   says which construct gets which.
 - **`http_forward`** (written since generators v0.3, [generate.md](generate.md#the-bridge-http_forward)):
   the route prefixes the package owns (from `route:list`: the URI before its first parameter, cut
-  at a segment boundary), written to both lists: `COGNATE_BRIDGE_FORWARD` (Rust, comma-separated,
-  and in code through `PhpBridgeServiceProvider::forwarding`) and `cognate-bridge.forward.prefixes`
-  (PHP). Register the full list once, outside the `web` and `api` groups and before the
+  at a segment boundary), written to both lists: `COGNATE_BRIDGE_FORWARD` (comma-separated, and in the
+  generated code, which forwards them with or without the variable: Rust through
+  `PhpBridgeServiceProvider::forwarding`, Go through `bridge.Config.Forwarding`) and
+  `cognate-bridge.forward.prefixes` (PHP). Register the full list once, outside the `web` and `api` groups and before the
   application's own routes. A prefix matches whole segments. `/admin` covers `/admin` and
   `/admin/users`, and `/admin$` covers only `/admin`. Use `/$` for the home page alone.
   Reserve `/` for an application that delegates every unmatched path to PHP.
@@ -279,7 +285,7 @@ It cannot check which services a running PHP process has loaded.
   app's initializer), and every handler of a tenant route resolves the tenant the way the PHP
   route's middleware did (`domain` for `InitializeTenancyByDomain`, a `ContextResolver` for an API
   key or a token), then calls through `bridge.in_context(&tenant)`. Tenant models' own queries in
-  Rust go through `cognate::context_connection` (PostgreSQL schema per tenant).
+  Rust go through `cognate::context_connection` (a PostgreSQL schema or a MySQL database per tenant).
 
 Nothing is ever open by default: the PHP side exposes only listed classes and only `#[Expose]`
 methods, forwards only listed prefixes, and knows only listed contexts. `anyone` isn't a default
