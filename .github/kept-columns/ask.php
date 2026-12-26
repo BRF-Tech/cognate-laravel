@@ -70,6 +70,7 @@ foreach (['ada', '7'] as $id) {
 // A value of decoded JSON given to a `string` parameter.
 foreach (['a', '5', '', 5, 0, -7, 1.5, 10.0, 1e25, 0.1, true, false, null, ['a'], []] as $name) {
     foreach (['loose', 'loose/returned', 'loose/returnedOrNull', 'strict', 'strict/returned', 'strict/returnedOrNull'] as $x) { $cases[] = ['POST', $x, ['sent' => json_encode(['name' => $name], JSON_PRESERVE_ZERO_FRACTION)]]; }
+}
 // The last day a date column is given: what an application writes for "never".
 $cases[] = ['GET', 'leases', null];
 foreach ([1, 2, 3] as $id) {
