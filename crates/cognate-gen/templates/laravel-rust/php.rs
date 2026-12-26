@@ -1995,6 +1995,7 @@ fn checked_finite<T: ?Sized + serde::Serialize>(value: &T) -> laravel::Result<bo
     match value.serialize(FiniteProbe) {
         Err(ProbeError::SqliteDate) => Err(not_translated(SQLITE_DATE_GAP)),
         Err(ProbeError::SqliteTiny) => Err(not_translated(SQLITE_TINY_GAP)),
+        Err(ProbeError::DateRange) => Err(not_translated(DATE_RANGE_GAP)),
         // A later field may have unsupported storage. Never hand a value that
         // fails serialization to json!, even after marking a non-finite float.
         Err(ProbeError::NotFinite) if serde_json::to_value(value).is_err() => {

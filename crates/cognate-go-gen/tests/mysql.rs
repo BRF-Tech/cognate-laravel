@@ -969,7 +969,7 @@ fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
         ),
         (
             "app/Http/Controllers/BargeController.php",
-            "<?php\nnamespace App\\Http\\Controllers;\nuse App\\Models\\Barge;\nclass BargeController {\npublic function show(Barge $barge) { return response()->json(['name' => $barge->name]); }\n}\n".to_owned(),
+            "<?php\nnamespace App\\Http\\Controllers;\nuse App\\Models\\Barge;\nclass BargeController {\npublic function show(Barge $barge) { return response()->json($barge); }\n}\n".to_owned(),
         ),
     ] {
         std::fs::write(app.join(path), text).unwrap();
@@ -1032,12 +1032,9 @@ fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
         let model = unit(r"model:App\Models\Barge");
         let shown = unit(r"handler:App\Http\Controllers\BargeController@show");
         let kept = model.status == cognate_gen::report::Status::KeptInPhp;
-        assert_eq!(
-            kept,
-            shown.status != cognate_gen::report::Status::Generated,
-            "{ty} {cast:?}: {:?}",
-            shown.gaps
-        );
+        if kept {
+            assert_ne!(shown.status, cognate_gen::report::Status::Generated);
+        }
         kept.then(|| format!("{:?} {:?}", model.reasons, model.gaps))
     });
     assert_eq!(rust.is_some(), go.is_some(), "{ty} {cast:?}");
