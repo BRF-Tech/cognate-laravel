@@ -1064,21 +1064,23 @@ fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
 }
 
 // PHP answers `null` for the related row that isn't there. Laravel Rust fails to load it, unless
-// the relation is an `Option`: only a constraint on whole numbers rules it out.
+// the relation is an `Option`: only a constraint rules it out, and on MySQL one on whole numbers.
 #[test]
 fn a_required_foreign_key_without_a_constraint_may_have_no_row() {
     let action = (
         "loaded",
         "public function loaded() { return Entry::with('barge')->with('named')->orderBy('id')->get(); }\n",
     );
-    for (constraint, barge) in [
-        (false, "BelongsTo<Option<Barge>>"),
-        (true, "BelongsTo<Barge>"),
+    for (driver, constraint, barge) in [
+        ("mysql", false, "BelongsTo<Option<Barge>>"),
+        ("mysql", true, "BelongsTo<Barge>"),
+        ("sqlite", false, "BelongsTo<Option<Barge>>"),
+        ("sqlite", true, "BelongsTo<Barge>"),
     ] {
-        let [rust, go] = reports_of("mysql", &[], &[action], &[], Some(constraint));
+        let [rust, go] = reports_of(driver, &[], &[action], &[], Some(constraint));
         for out in [&rust, &go] {
             let found = gaps(out, r"handler:App\Http\Controllers\BargeController@loaded");
-            assert!(found.is_empty(), "{constraint}: {found:?}");
+            assert!(found.is_empty(), "{driver} {constraint}: {found:?}");
         }
         let code: String = rust
             .files
@@ -1090,7 +1092,7 @@ fn a_required_foreign_key_without_a_constraint_may_have_no_row() {
             format!("pub barge: {barge},"),
             "pub named: BelongsTo<Option<Barge>>,".to_owned(),
         ] {
-            assert!(code.contains(&line), "{constraint}: {line}");
+            assert!(code.contains(&line), "{driver} {constraint}: {line}");
         }
     }
 }

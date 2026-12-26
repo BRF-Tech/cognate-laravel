@@ -875,10 +875,17 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
 }
 
 /// Whether the database keeps a row in `owner` for every value of the foreign key `col`, and
-/// Eloquent finds it: a constraint on whole numbers. By a collation MySQL's constraint also
-/// accepts a text that differs in case, and PHP matches the loaded rows by their exact text.
-fn always_owned(table: &Table, col: &Column, owner: &Pending, key: &str) -> bool {
-    crate::mysql::integer(&col.ty)
+/// Eloquent finds it: a constraint, to a model that doesn't hide deleted rows. By a collation
+/// MySQL's constraint also accepts a text that differs in case, and PHP matches the loaded rows
+/// by their exact text: only whole numbers are sure there.
+fn always_owned(
+    driver: Driver,
+    table: &Table,
+    col: &Column,
+    owner: &Pending,
+    key: &str,
+) -> bool {
+    (driver != Driver::MySql || crate::mysql::integer(&col.ty))
         && !owner.model.soft
         && table.foreign_keys.iter().any(|f| {
             f.columns == [col.name.as_str()]
@@ -1811,10 +1818,9 @@ fn analyze_with(
                             }
                             optional = col.nullable;
                             if own_cells
-                                && driver == Driver::MySql
                                 && !col.nullable
                                 && !p.table.primary_key.contains(&fk)
-                                && !always_owned(&p.table, col, &pending[ri], &owner)
+                                && !always_owned(driver, &p.table, col, &pending[ri], &owner)
                             {
                                 unowned[i].insert(fk.clone());
                             }
