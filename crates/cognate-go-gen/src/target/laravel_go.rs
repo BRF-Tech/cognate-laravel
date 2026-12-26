@@ -1506,7 +1506,10 @@ impl Target for LaravelGo {
         add(
             "main_test.go",
             read_models_test_go(
-                boot_test_go(refuses_404, parse_check_route(app, &not_rendered)),
+                connection_name_test_go(
+                    boot_test_go(refuses_404, parse_check_route(app, &not_rendered)),
+                    app.driver,
+                ),
                 app,
             ),
         );
@@ -3044,6 +3047,26 @@ fn read_models_test_go(test: String, app: &App) -> String {
     test
 }
 
+/// `main_test.go` with TestPHPsConnectionNameStartsTheApp: a setting may name PHP's default database
+/// connection, and Laravel Go starts with no connection of that name.
+fn connection_name_test_go(mut test: String, driver: Driver) -> String {
+    let _ = write!(
+        test,
+        "\n// TestPHPsConnectionNameStartsTheApp: PHP takes its default database connection's name in these\n// settings. Laravel Go has no connection of that name.\nfunc TestPHPsConnectionNameStartsTheApp(t *testing.T) {{\n\tfor name, store := range map[string][2]string{{\n\t\t\"DB_QUEUE_CONNECTION\":        {{\"QUEUE_CONNECTION\", \"database\"}},\n\t\t\"DB_QUEUE_FAILED_CONNECTION\": {{\"QUEUE_CONNECTION\", \"database\"}},\n\t\t\"SESSION_CONNECTION\":         {{\"SESSION_DRIVER\", \"database\"}},\n\t\t\"DB_CACHE_CONNECTION\":        {{\"CACHE_STORE\", \"database\"}},\n\t\t\"DB_CACHE_LOCK_CONNECTION\":   {{\"CACHE_STORE\", \"database\"}},\n\t}} {{\n\t\tt.Run(name, func(t *testing.T) {{\n\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\tt.Setenv(store[0], store[1])\n\t\t\tt.Setenv(name, {})\n\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\tif err != nil {{\n\t\t\t\tt.Fatal(err)\n\t\t\t}}\n\t\t\tif err := app.Close(); err != nil {{\n\t\t\t\tt.Fatal(err)\n\t\t\t}}\n\t\t}})\n\t}}\n}}\n",
+        quote(default_connection(driver))
+    );
+    test
+}
+
+/// The name of PHP's default database connection where `DB_CONNECTION` isn't set.
+fn default_connection(driver: Driver) -> &'static str {
+    match driver {
+        Driver::Sqlite => "sqlite",
+        Driver::Postgres => "pgsql",
+        Driver::MySql => "mysql",
+    }
+}
+
 /// `main_test.go`'s TestTheAppStarts (`boot_test_go`).
 fn boot_test_start(refuses_404: bool) -> String {
     let test = format!(
@@ -3429,11 +3452,7 @@ fn bootstrap(
     s.push_str("\t}\n}\n\n");
 
     // The database: PHP's DB_* names, as Laravel PHP reads them.
-    let (default_connection, sqlite_init) = match app.driver {
-        Driver::Sqlite => ("sqlite", true),
-        Driver::Postgres => ("pgsql", false),
-        Driver::MySql => ("mysql", false),
-    };
+    let default_connection = default_connection(app.driver);
     let url = if app.driver == Driver::MySql {
         "\tcfg.Database.URL = databaseURL(env)\n"
     } else {
@@ -3473,7 +3492,14 @@ fn bootstrap(
     } else if !jobs.is_empty() {
         s.push_str("\t// php/queueing.go reads env() as PHP does: the process environment, with .env's values.\n\t_ = env.Export()\n");
     }
-    if !jobs.is_empty() {
+    let _ = writeln!(
+        s,
+        "\t// PHP's default database connection has no name in Laravel Go, which would refuse to start.\n\tunnamed := func(connection *string) {{\n\t\tif *connection == env.String(\"DB_CONNECTION\", {}) {{\n\t\t\t*connection = \"\"\n\t\t}}\n\t}}\n\tunnamed(&cfg.Cache.Connection)\n\tunnamed(&cfg.Cache.LockConnection)\n\tif cfg.Session.Driver == \"database\" {{\n\t\tunnamed(&cfg.Session.Connection)\n\t}}",
+        quote(default_connection)
+    );
+    if jobs.is_empty() {
+        s.push_str("\t// The app sends no job: its queue's connection is never used.\n\tfor name, conn := range cfg.Queue.Connections {\n\t\tif conn.Driver == \"database\" {\n\t\t\tconn.Connection = \"\"\n\t\t\tcfg.Queue.Connections[name] = conn\n\t\t}\n\t}\n\tcfg.Queue.Failed.Connection = \"\"\n");
+    } else {
         let _ = writeln!(
             s,
             "\tphp.QueueConfigured(cfg, env, {})",
@@ -3520,7 +3546,7 @@ fn bootstrap(
             "\tcfg.Database.Init = append(cfg.Database.Init, mysqlSession({zone}, {collation}))"
         );
     }
-    if sqlite_init {
+    if app.driver == Driver::Sqlite {
         s.push_str(
             "\t// The diff harness copies a snapshot over the file between requests, and one connection\n\t// rereads it.\n\tcfg.Database.MaxConnections = 1\n",
         );

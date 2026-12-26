@@ -18,13 +18,6 @@ var DefaultConnection = "pgsql"
 // tenantDriver opens a tenant's pool.
 var tenantDriver = postgres.Driver
 
-// openTenants is how many tenants keep their unused connections: every one (0), for the framework's
-// own time (0).
-const (
-	openTenants = 0
-	tenantIdle  = 0
-)
-
 // tenantPlace is the tenant's PostgreSQL schema, and the statement that takes a new connection to
 // it: SET search_path TO "<schema>", public.
 func tenantPlace(tenant *bridge.PhpContext) (string, string, error) {
