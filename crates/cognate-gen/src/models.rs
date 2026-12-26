@@ -905,13 +905,7 @@ fn mysql_column(field: &ir::Field, col: &Column) -> bool {
 /// Eloquent finds it: a constraint, to a model that doesn't hide deleted rows. By a collation
 /// MySQL's constraint also accepts a text that differs in case, and PHP matches the loaded rows
 /// by their exact text: only whole numbers are sure there.
-fn always_owned(
-    driver: Driver,
-    table: &Table,
-    col: &Column,
-    owner: &Pending,
-    key: &str,
-) -> bool {
+fn always_owned(driver: Driver, table: &Table, col: &Column, owner: &Pending, key: &str) -> bool {
     (driver != Driver::MySql || crate::mysql::integer(&col.ty))
         && !owner.model.soft
         && table.foreign_keys.iter().any(|f| {
@@ -2160,7 +2154,9 @@ fn analyze_with(
             // PHP answers `null` for a missing row. Laravel Rust fails to load it, unless the
             // relation and the field of its foreign key are both an `Option`.
             r.optional |= r.kind == RelationKind::BelongsTo
-                && r.keys.as_ref().is_some_and(|(fk, _)| unowned[i].contains(fk));
+                && r.keys
+                    .as_ref()
+                    .is_some_and(|(fk, _)| unowned[i].contains(fk));
         }
         for f in &mut p.model.fields {
             f.nullable |= unowned[i].contains(f.column.as_deref().unwrap_or(&f.name));
