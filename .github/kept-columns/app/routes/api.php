@@ -184,5 +184,6 @@ Route::get('given/attribute', [GivenController::class, 'attribute']);
 Route::get('given/attributeNamed', [GivenController::class, 'attributeNamed']);
 Route::get('given/map', [GivenController::class, 'map']);
 Route::get('given/mapNamed', [GivenController::class, 'mapNamed']);
+Route::get('given/take', [GivenController::class, 'take']);
 Route::get('given/takeNamed', [GivenController::class, 'takeNamed']);
 Route::get('given/takeOther', [GivenController::class, 'takeOther']);

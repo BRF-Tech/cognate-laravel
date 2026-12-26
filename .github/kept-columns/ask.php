@@ -120,7 +120,7 @@ foreach ([
     $cases[] = ['GET', "arguments/$call", null];
 }
 // Arguments with a name of their own, or one more than PHP reads.
-foreach (['letter', 'letterMore', 'letterNamed', 'random', 'randomNamed', 'load', 'loadUnknown', 'loadNamed', 'withNamed', 'attribute', 'attributeNamed', 'map', 'mapNamed', 'takeNamed', 'takeOther'] as $call) {
+foreach (['letter', 'letterMore', 'letterNamed', 'random', 'randomNamed', 'load', 'loadUnknown', 'loadNamed', 'withNamed', 'attribute', 'attributeNamed', 'map', 'mapNamed', 'take', 'takeNamed', 'takeOther'] as $call) {
     $cases[] = ['GET', "given/$call", null];
 }
 // The row a `unique` rule leaves out, by its key or by another column.

@@ -6,16 +6,16 @@ class Letters
 {
     public function found(string $of): bool
     {
-        return Letter::tryFrom($of) !== null;
+        return Letter::starts($of);
     }
 
     public function foundMore(string $of): bool
     {
-        return Letter::tryFrom($of, 'more') !== null;
+        return Letter::startsMore($of);
     }
 
     public function foundNamed(string $of): bool
     {
-        return Letter::tryFrom(letter: $of) !== null;
+        return Letter::startsNamed($of);
     }
 }

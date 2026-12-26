@@ -90,13 +90,18 @@ class GivenController extends Controller
         return response()->json(['value' => Tag::query()->orderBy('id')->get()->map(call: fn (Tag $tag) => $tag->id)]);
     }
 
+    public function take()
+    {
+        return response()->json(['value' => Tag::query()->orderBy('id')->get()->take(-1)->first()->id]);
+    }
+
     public function takeNamed()
     {
-        return response()->json(['value' => Tag::query()->orderBy('id')->get()->take(limit: 2)->count()]);
+        return response()->json(['value' => Tag::query()->orderBy('id')->get()->take(limit: -1)->first()->id]);
     }
 
     public function takeOther()
     {
-        return response()->json(['value' => Tag::query()->orderBy('id')->get()->take(count: 2)->count()]);
+        return response()->json(['value' => Tag::query()->orderBy('id')->get()->take(count: -1)->first()->id]);
     }
 }
