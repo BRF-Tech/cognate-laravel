@@ -1615,6 +1615,13 @@ fn analyze_with(
     let mut morph_methods: BTreeMap<(usize, String), String> = BTreeMap::new();
     let mut relations: Vec<Vec<ir::Relation>> = vec![Vec::new(); pending.len()];
     let mut gaps: Vec<Vec<Gap>> = vec![Vec::new(); pending.len()];
+    let morph_field = |morph: &str| {
+        if own_cells {
+            names::shown_ident(morph)
+        } else {
+            names::ident(morph)
+        }
+    };
     // The foreign key columns that hold a value and whose row may be missing all the same.
     let mut unowned: Vec<BTreeSet<String>> = vec![BTreeSet::new(); pending.len()];
     for (i, p) in pending.iter().enumerate() {
@@ -1708,12 +1715,19 @@ fn analyze_with(
                 continue;
             }
             let related = by_class.get(&rel.related).copied();
-            let field = names::unique(names::ident(&rel.name), &mut rel_names);
+            let key = relation_keys::php_snake(&rel.name);
+            let mut field = names::unique(
+                names::ident(if own_cells { &key } else { &rel.name }),
+                &mut rel_names,
+            );
+            // Laravel Rust names a loaded relation in the JSON after its field.
+            if own_cells && field == names::ident(&key) {
+                field = names::shown_ident(&key);
+            }
             let kind = rel.kind.as_str();
             let at = format!("`{}::{}()`", names::basename(&p.php.class), rel.name);
-            // Laravel Rust writes a loaded relation into the JSON under its field's name and
-            // takes no other: `crate_` where PHP shows `crate`.
-            if own_cells && field != relation_keys::php_snake(&rel.name) {
+            // It takes no other name: `crate_` where PHP shows `crate`.
+            if own_cells && field.trim_start_matches("r#") != key {
                 gaps[i].push(gap(
                     "relation whose name can't be a Rust field",
                     format!("{at}: Laravel Rust would show it as `{field}`"),
@@ -1982,7 +1996,7 @@ fn analyze_with(
                         target: pending[ri].name.clone(),
                         optional: kind == "MorphOne",
                         args: Vec::new(),
-                        morph_field: Some((pending[ri].name.clone(), names::ident(&morph))),
+                        morph_field: Some((pending[ri].name.clone(), morph_field(&morph))),
                         php_name: rel.name.clone(),
                         keys: None,
                         order: Vec::new(),
@@ -2034,7 +2048,7 @@ fn analyze_with(
         }
         // The child's `#[morph_to]` field, which every parent's relation names. Where it can't be
         // written, no parent's relation is modelled either.
-        let field = names::ident(morph);
+        let field = morph_field(morph);
         let refused = morph_refusal(
             &pending,
             *child,

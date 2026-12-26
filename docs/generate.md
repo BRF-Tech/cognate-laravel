@@ -486,9 +486,9 @@ One `#[model]` struct per PHP model:
   if it doesn't fit, or if PHP joins on a key that can't be read or generated: a computed or
   unpacked argument, a helper of the app's instead of Eloquent's own method, a `parentKey` or
   `relatedKey` other than the models' own keys, a morph's custom columns. What reads it answers
-  501. So does what reads a relation whose
-  name can't be a Rust field (`crate()`, `type()`, `parentID()`) in the Rust target: Laravel Rust
-  names the JSON key after the field. Filtered relations (`->where()` on the relation) and `*Through` relations aren't generated yet.
+  501. So does what reads a relation called
+  `crate()`, `self()` or `super()` in the Rust target: Laravel Rust names the JSON key after the
+  field, and Rust has no field of that name. Filtered relations (`->where()` on the relation) and `*Through` relations aren't generated yet.
 - **Morphs**: the parents of a `morph_to` are the models whose `morphMany`/`morphOne` point at
   it. They become a `#[morph]` enum, the `*_type` column becomes `MorphType<Enum>`, and every
   model's `morph` name is its alias in the app's morph map (`Relation::morphMap`/
