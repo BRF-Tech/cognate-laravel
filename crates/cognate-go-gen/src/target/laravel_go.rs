@@ -3332,11 +3332,7 @@ fn bootstrap(
     s.push_str("\t}\n}\n\n");
 
     // The database: PHP's DB_* names, as Laravel PHP reads them.
-    let (default_connection, sqlite_init) = match app.driver {
-        Driver::Sqlite => ("sqlite", true),
-        Driver::Postgres => ("pgsql", false),
-        Driver::MySql => ("mysql", false),
-    };
+    let default_connection = default_connection(app.driver);
     let url = if app.driver == Driver::MySql {
         "\tcfg.Database.URL = databaseURL(env)\n"
     } else {
@@ -3376,7 +3372,14 @@ fn bootstrap(
     } else if !jobs.is_empty() {
         s.push_str("\t// php/queueing.go reads env() as PHP does: the process environment, with .env's values.\n\t_ = env.Export()\n");
     }
-    if !jobs.is_empty() {
+    let _ = writeln!(
+        s,
+        "\t// PHP's default database connection has no name in Laravel Go, which would refuse to start.\n\tunnamed := func(connection *string) {{\n\t\tif *connection == env.String(\"DB_CONNECTION\", {}) {{\n\t\t\t*connection = \"\"\n\t\t}}\n\t}}\n\tunnamed(&cfg.Cache.Connection)\n\tunnamed(&cfg.Cache.LockConnection)\n\tif cfg.Session.Driver == \"database\" {{\n\t\tunnamed(&cfg.Session.Connection)\n\t}}",
+        quote(default_connection)
+    );
+    if jobs.is_empty() {
+        s.push_str("\t// The app sends no job: its queue's connection is never used.\n\tfor name, conn := range cfg.Queue.Connections {\n\t\tif conn.Driver == \"database\" {\n\t\t\tconn.Connection = \"\"\n\t\t\tcfg.Queue.Connections[name] = conn\n\t\t}\n\t}\n\tcfg.Queue.Failed.Connection = \"\"\n");
+    } else {
         let _ = writeln!(
             s,
             "\tphp.QueueConfigured(cfg, env, {})",
@@ -3423,7 +3426,7 @@ fn bootstrap(
             "\tcfg.Database.Init = append(cfg.Database.Init, mysqlSession({zone}, {collation}))"
         );
     }
-    if sqlite_init {
+    if app.driver == Driver::Sqlite {
         s.push_str(
             "\t// The diff harness copies a snapshot over the file between requests, and one connection\n\t// rereads it.\n\tcfg.Database.MaxConnections = 1\n",
         );
