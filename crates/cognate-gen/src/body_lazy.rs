@@ -62,7 +62,8 @@ pub fn settled(e: &E) -> bool {
             AppE::RecordField { base, .. } => settled(base),
             AppE::Php {
                 op:
-                    "json_of" | "opt_json" | "opt_text_json" | "opt_int_json" | "null_json" | "empty_vec",
+                    "json_of" | "opt_json" | "opt_text_json" | "opt_int_json" | "null_json"
+                    | "empty_vec",
                 args,
             } => args.iter().all(settled_json),
             _ => false,
@@ -125,9 +126,7 @@ fn free(e: &E, reads: bool) -> bool {
             replace,
             locale,
             ..
-        } => {
-            one(key) && replace.iter().all(|(_, x)| one(x)) && locale.as_deref().is_none_or(one)
-        }
+        } => one(key) && replace.iter().all(|(_, x)| one(x)) && locale.as_deref().is_none_or(one),
         E::App(a) => match &**a {
             AppE::QueryParam(_) | AppE::InputValue(_) => reads,
             AppE::RouteParam(_)
