@@ -9818,18 +9818,18 @@ impl T<'_, '_> {
         Some(Some(clauses))
     }
 
-    /// The connection a model always reads (`models::own_connection`), if any. A name that is null
-    /// or empty is none: PHP reads the current connection.
+    /// The connection a model always reads (`models::own_connection`), if it may be another than the
+    /// current one. A name that is null or empty is none.
     pub(super) fn pinned_connection(&self, class: &str) -> Option<String> {
         let app = self.app()?;
+        if !crate::models::pinned(app.facts, class) {
+            return None;
+        }
         match crate::models::own_connection(app.facts, class)? {
             OwnConnection::Method(Ok(name)) | OwnConnection::Property(name) => {
                 (!name.is_empty()).then_some(name)
             }
             OwnConnection::Method(Err(key)) => {
-                if config::connection_name(app.facts, &key) == ConnectionName::Current {
-                    return None;
-                }
                 let name = format!("config:{key}");
                 app.config_keys.borrow_mut().insert(key);
                 Some(name)
