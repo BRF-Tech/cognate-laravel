@@ -2218,13 +2218,16 @@ pub fn translate(
             && let Expr::Var(var) = &**target
             && matches!(&**value, Expr::MethodCall { method, object, .. } if method == "validate" && inputs::is_request(object))
         {
+            // A form request's rules, which stand here as a `validate()`, run without the macro.
+            let replaced = !form_request::is_opened(f) && t.macro_before(s.line(), "validate");
             // A `unique` rule that leaves a row out reads the body's variables first.
-            match t.ignored(s.line(), name) {
+            match (!replaced).then(|| t.ignored(s.line(), name)).flatten() {
                 Some(list) => {
                     t.needs_request |= !list.is_empty();
                     ignored = list;
                 }
-                // The body stops before it: without the row the rule can't be asked.
+                // The body stops before it: PHP runs a macro, or the rule can't be asked without
+                // the row.
                 None => {
                     first_gap = Some((s.line(), stmts.len(), 0));
                     ok = false;

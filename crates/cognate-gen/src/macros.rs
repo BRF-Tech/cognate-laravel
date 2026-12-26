@@ -1,7 +1,8 @@
 //! Macros PHP runs in place of a method the framework has. PHP comes to a class's own method before
 //! a macro of its name, so a macro changes what a call does only where the class passes the call on
 //! to another object: Eloquent's builder and a relation to the query, `DB` to the connection, `Http`
-//! to the request it makes. `Request::validate()` is itself a macro, which a later one replaces.
+//! to the request it makes. `Request::validate()` and the signature checks are themselves macros,
+//! which a later one replaces.
 
 use std::collections::{BTreeMap, BTreeSet};
 

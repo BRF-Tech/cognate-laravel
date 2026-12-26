@@ -12736,6 +12736,7 @@ fn what_a_provider_changes_isnt_translated_without_it() {
         cognate_gen::generate(&opts).unwrap()
     };
     silent_settings::check(&generate, &opts.app_dir, &opts.php_facts);
+    silent_settings::signature(&generate, &opts.app_dir, &opts.php_facts);
 }
 
 /// `hasFile()` and `store()` of a file the handler validates.
@@ -13523,7 +13524,6 @@ const DROPPED: &[(&str, &str, &str)] = &[
     ("*", "on/1", "Model::on($connection = null)"),
     ("*", "option/1", "InteractsWithIO::option($key = null)"),
     ("*", "query/0", "Model::query()"),
-    ("*", "remove/1", "Store::remove($key)"),
     (
         "*",
         "updateOrCreate/2",
@@ -13534,6 +13534,17 @@ const DROPPED: &[(&str, &str, &str)] = &[
         "boolean/1",
         "InteractsWithData::boolean($key = null, $default = false)",
     ),
+    (
+        "False",
+        "attempt/1",
+        "SessionGuard::attempt(array $credentials = [], $remember = false)",
+    ),
+    (
+        "False",
+        "login/1",
+        "SessionGuard::login(Authenticatable $user, $remember = false)",
+    ),
+    ("False", "migrate/0", "Store::migrate($destroy = false)"),
     (
         "False",
         "regenerate/0",

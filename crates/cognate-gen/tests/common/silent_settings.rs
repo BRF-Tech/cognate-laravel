@@ -68,8 +68,8 @@ const CASES: &[Case] = &[
     },
     // The class has the method: PHP never comes to the macro.
     Case {
-        boot: "Collection::macro('pluck', fn ($value) => 'macro');\nBuilder::macro('get', fn () => 'macro');",
-        action: "return ['v' => Note::query()->get()->pluck('title')];",
+        boot: "Collection::macro('count', fn () => 'macro');\nBuilder::macro('get', fn () => 'macro');",
+        action: "return ['v' => Note::query()->get()->count()];",
         why: None,
     },
     Case {
@@ -149,4 +149,53 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The `signed` middleware asks a macro of the request's, which a provider may replace.
+pub fn signature(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &Path) {
+    let facts: Value = serde_json::from_str(&std::fs::read_to_string(facts).unwrap()).unwrap();
+    for (macro_name, refused) in [
+        ("hasValidSignatureWhileIgnoring", true),
+        ("hasValidSignature", false),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let to = dir.path().join("app");
+        copy(app, &to);
+        std::fs::create_dir_all(to.join("app/Providers")).unwrap();
+        std::fs::write(
+            to.join("app/Providers/WordsProvider.php"),
+            format!(
+                "<?php\n\nnamespace App\\Providers;\n\nuse Illuminate\\Http\\Request;\nuse Illuminate\\Support\\ServiceProvider;\n\nclass WordsProvider extends ServiceProvider\n{{\n    public function boot(): void\n    {{\n        Request::macro('{macro_name}', fn () => true);\n    }}\n}}\n"
+            ),
+        )
+        .unwrap();
+        std::fs::write(
+            to.join("app/Http/Controllers/PlainController.php"),
+            "<?php\n\nnamespace App\\Http\\Controllers;\n\nclass PlainController extends Controller\n{\n    public function answer()\n    {\n        return ['ok' => true];\n    }\n}\n",
+        )
+        .unwrap();
+        let mut facts = facts.clone();
+        let signed = route(
+            "signed-page",
+            &format!("{CLASS}@answer"),
+            &["web", "signed"],
+            json!([]),
+        );
+        let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+        routes.push(signed);
+        let file = dir.path().join("php-facts.json");
+        std::fs::write(&file, facts.to_string()).unwrap();
+        let got = generate(&to, &file);
+        let gaps: Vec<&str> = got
+            .report
+            .routes
+            .route_gaps
+            .iter()
+            .filter(|g| g.route.contains("signed-page"))
+            .map(|g| g.gap.as_str())
+            .collect();
+        let named = gaps.iter().any(|g| g.contains(macro_name));
+        assert_eq!(named, refused, "{macro_name}: {gaps:?}");
+        assert!(refused || gaps.is_empty(), "{macro_name}: {gaps:?}");
+    }
 }
