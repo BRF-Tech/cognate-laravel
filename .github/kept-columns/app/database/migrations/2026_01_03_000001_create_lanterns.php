@@ -17,5 +17,10 @@ return new class extends Migration
             $table->dateTime('lit_at', 6)->nullable();
             $table->timestamps();
         });
+        Schema::create('keepers', function (Blueprint $table) {
+            $table->string('id', 20)->primary();
+            $table->string('name', 20);
+            $table->timestamps();
+        });
     }
 };

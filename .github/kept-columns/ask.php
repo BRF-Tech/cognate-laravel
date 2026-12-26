@@ -5,8 +5,22 @@
 $d = new PDO($dsn, getenv('ASK_USER') ?: null, getenv('ASK_PASSWORD') ?: null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 10]);
 $pg = str_starts_with($dsn, 'pgsql');
 $b = fn (?int $n) => $n === null ? 'NULL' : ($pg ? ($n ? 'true' : 'false') : $n);
+// The columns each update names: Eloquent writes the ones that changed, so what another request
+// wrote to the rest since the model was read stays.
+$d->exec('CREATE TABLE marks (written VARCHAR(20))');
+foreach (['name', 'active', 'spare', 'payload', 'lit_at', 'updated_at'] as $c) {
+    if ($pg) {
+        $d->exec("CREATE FUNCTION mark_$c() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN INSERT INTO marks VALUES (''$c''); RETURN NULL; END'");
+        $d->exec("CREATE TRIGGER mark_$c AFTER UPDATE OF $c ON lanterns FOR EACH ROW EXECUTE FUNCTION mark_$c()");
+    } else {
+        $d->exec("CREATE TRIGGER mark_$c AFTER UPDATE OF $c ON lanterns BEGIN INSERT INTO marks VALUES ('$c'); END");
+    }
+}
 $seed = function () use ($d, $b) {
     $d->exec('DELETE FROM lanterns');
+    $d->exec('DELETE FROM marks');
+    $d->exec('DELETE FROM keepers');
+    $d->exec("INSERT INTO keepers (id, name) VALUES ('ada', 'a'), ('7', 'b')");
     $d->exec("INSERT INTO lanterns (id, name, active, spare, payload, lit_at) VALUES (1,'a',{$b(1)},{$b(0)},'{\"a\":1,\"b\":[]}','2026-01-02 03:04:05'),(2,'b',{$b(2)},{$b(5)},'{ \"a\" : 1, \"b\" : [ ] }','2026-01-02 03:04:05.500000'),(3,'c',{$b(-1)},{$b(null)},NULL,NULL),(4,'d',{$b(0)},{$b(-3)},'[1,  2]','2026-01-02 03:04:05.000001')");
     if ($pg) {
         $d->query("SELECT setval('lanterns_id_seq', 4)")->fetchAll();
@@ -26,6 +40,26 @@ foreach ([1, 2, 3, 4] as $id) {
         }
     }
 }
+foreach ([1, 2, 3, 4] as $id) {
+    $same = ['', 'a', 'b', 'c', 'd'][$id];
+    foreach (['new', $same] as $name) {
+        $cases[] = ['PUT', "lanterns/$id/name", ['name' => $name]];
+    }
+    $cases[] = ['PUT', "lanterns/$id/spare", ['other' => 1]];
+    foreach ([true, false] as $on) {
+        $cases[] = ['PUT', "lanterns/$id/spare", ['spare' => $on]];
+        $cases[] = ['POST', "lanterns/$id/active", ['active' => $on]];
+        $cases[] = ['POST', 'lanterns/lit', ['name' => $same, 'active' => $on]];
+    }
+}
+foreach (['ada', '7'] as $id) {
+    foreach (['a', 'b', 'new'] as $name) {
+        foreach ([[], ['id' => $id], ['id' => 'eve']] as $key) {
+            $cases[] = ['PUT', "keepers/$id", $key + ['name' => $name]];
+        }
+        $cases[] = ['POST', "keepers/$id/name", ['name' => $name]];
+    }
+}
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];
 foreach ($cases as [$m, $path, $body]) {
@@ -38,6 +72,13 @@ foreach ($cases as [$m, $path, $body]) {
     // A row made by the request has the next id, whatever the requests before it made.
     $a = preg_replace('/"id":([5-9]|\d\d+)/', '"id":"next"', $a);
     $rows = array_map(fn ($x) => json_encode(array_map(fn ($v, $i) => $v === null ? null : ($i === 0 && $v > 4 ? 'next' : (is_bool($v) ? (int) $v : (string) $v)), $x, array_keys($x))), $d->query('SELECT * FROM lanterns ORDER BY id')->fetchAll(PDO::FETCH_NUM));
+    foreach ($d->query('SELECT * FROM keepers ORDER BY id')->fetchAll(PDO::FETCH_NUM) as $x) {
+        $rows[] = json_encode($x);
+    }
+    $marks = $d->query('SELECT written FROM marks ORDER BY written')->fetchAll(PDO::FETCH_COLUMN);
+    if ($marks) {
+        $rows[] = 'written: '.implode(', ', $marks);
+    }
     $r[] = ['case' => "$m $path $text", 'code' => $code, 'body' => $clean($a), 'rows' => $clean(json_encode($rows))];
 }
 file_put_contents($out, json_encode($r, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
