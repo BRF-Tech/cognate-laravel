@@ -655,7 +655,11 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
     match a {
         AppE::PhpGuard { guard: _, ask: _ } => {}
         AppE::Login(l) => match l {
-            LoginE::User { via: _, model } => f(Visit::OwnConnection(model)),
+            LoginE::User {
+                via: _,
+                model,
+                asks: _,
+            } => f(Visit::OwnConnection(model)),
             LoginE::Session(_) | LoginE::ForgetToken => {}
             LoginE::IssueToken { user, name } => {
                 // The token is written where the user is.

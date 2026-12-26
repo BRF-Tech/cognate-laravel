@@ -81,11 +81,28 @@ func TestTheSessionsPagesAreAskedFor(t *testing.T) {
 	}
 	for op, want := range map[*SessionOp]string{
 		new(KeepIntended("http://localhost/keys?a=1&b=2")): `{"op":"intended","url":"http://localhost/keys?a=1&b=2"}`,
-		new(PullIntended()): `{"op":"pull_intended"}`,
+		new(PullIntended()):         `{"op":"pull_intended"}`,
+		new(Remembered("x", false)): `{"op":"remembered","kept":"x","login":false}`,
 	} {
 		if got, err := op.MarshalJSON(); err != nil || string(got) != want {
 			t.Errorf("%s, %v, want %s", got, err, want)
 		}
+	}
+}
+
+func TestARememberedVisitorsSessionIsHeld(t *testing.T) {
+	s := newStandin(t, false)
+	client := s.client(t, func(cfg *Config) { cfg.SessionCookie = "php_session" })
+	id, next := strings.Repeat("a", 40), strings.Repeat("n", 40)
+	s.sessionTouch = func(w http.ResponseWriter, nonce string, _ []byte) {
+		s.answer(w, nonce, http.StatusOK, fmt.Sprintf(`{"ok":true,"result":{"held":true,"kept":"sealed","next_token":%q,"user":{"id":7,"ask":false,"password":null},"id":%q,"token":%q,"started":false,"config":{"cookie":"php_session","lifetime":120,"path":"/","http_only":true},"xsrf":true,"flash_consumed":false,"flash_pending":false}}`, next, id, id))
+	}
+	touched, err := client.SessionTouchUser(context.Background(), ParseCookies("php_session=enc"), nil, false, nil, SessionAsk{Guard: "web", Login: LoginLater})
+	if err != nil || !touched.Held || touched.NextToken != next || touched.Kept != "sealed" {
+		t.Errorf("%+v, %v", touched, err)
+	}
+	if got := string(s.seen()[0].Body); got != `{"cookies":{"php_session":"enc"},"previous":null,"user":"web","login":"later"}` {
+		t.Errorf("body %s", got)
 	}
 }
 

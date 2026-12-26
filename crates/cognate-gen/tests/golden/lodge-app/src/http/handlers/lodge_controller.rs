@@ -35,7 +35,7 @@ pub async fn back(request: laravel::http::Request) -> laravel::Result<Response> 
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn desk(request: laravel::http::Request) -> laravel::Result<Response> {
-    let auth_user = crate::php::must_some(request.user::<crate::models::User>().await?, "user".to_owned())?;
+    let auth_user = crate::php::must_some(crate::php::asks(request.user::<crate::models::User>()).await?, "user".to_owned())?;
     Ok(laravel::view::view("desk", serde_json::json!({ "name": (crate::php::view_float(&(auth_user.name.clone()))?), "number": (crate::php::view_float(&(auth_user.id))?) })).into_response())
 }
 
@@ -45,7 +45,7 @@ pub async fn desk(request: laravel::http::Request) -> laravel::Result<Response> 
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn keys(request: laravel::http::Request) -> laravel::Result<Response> {
-    let auth_user = crate::php::must_some(request.user::<crate::models::User>().await?, "user".to_owned())?;
+    let auth_user = crate::php::must_some(crate::php::asks(request.user::<crate::models::User>()).await?, "user".to_owned())?;
     Ok(laravel::view::view("keys", serde_json::json!({ "name": (crate::php::view_float(&(auth_user.name.clone()))?) })).into_response())
 }
 
@@ -55,7 +55,7 @@ pub async fn keys(request: laravel::http::Request) -> laravel::Result<Response> 
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn me(request: laravel::http::Request) -> laravel::Result<Response> {
-    let auth_user = crate::php::must_some(request.user::<crate::models::User>().await?, "user".to_owned())?;
+    let auth_user = crate::php::must_some(crate::php::asks(request.user::<crate::models::User>()).await?, "user".to_owned())?;
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(auth_user.id))?), "name": (crate::php::json_finite(&(auth_user.name.clone()))?), "in": (true) })).checked()?.into_response())
 }
 

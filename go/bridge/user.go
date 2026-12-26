@@ -349,6 +349,15 @@ type SessionOp struct {
 	bag     string
 	refused []string
 	url     string
+	kept    string
+	login   bool
+}
+
+// Remembered gives back what the touch kept of a remembered visitor's session (SessionTouched.Kept).
+// With login the page asked who is logged in, and the browser's remember-me cookie, which PHP checks
+// again, logs that user in. Only [Client.SessionClose] takes it, and only first.
+func Remembered(kept string, login bool) SessionOp {
+	return SessionOp{op: "remembered", kept: kept, login: login}
 }
 
 // KeepIntended keeps the page a guest asked for, for redirect()->intended() (`url.intended`).
@@ -429,6 +438,12 @@ func (o SessionOp) MarshalJSON() ([]byte, error) {
 			Op  string `json:"op"`
 			URL string `json:"url,omitempty"`
 		}{o.op, o.url})
+	case "remembered":
+		return marshal(struct {
+			Op    string `json:"op"`
+			Kept  string `json:"kept"`
+			Login bool   `json:"login"`
+		}{o.op, o.kept, o.login})
 	case "flash", "input", "errors":
 		return marshal(struct {
 			Op      string          `json:"op"`

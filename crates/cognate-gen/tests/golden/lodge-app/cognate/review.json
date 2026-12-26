@@ -16,7 +16,7 @@
         "answer": "authenticated",
         "middleware": [],
         "by": "generator proposal (to review)",
-        "at": "2026-12-25",
+        "at": "2026-12-26",
         "binds": {
           "input": {
             "file": "app/Http/Controllers/DoorController.php",
@@ -39,7 +39,7 @@
         "answer": "authenticated",
         "middleware": [],
         "by": "generator proposal (to review)",
-        "at": "2026-12-25",
+        "at": "2026-12-26",
         "binds": {
           "input": {
             "file": "app/Http/Controllers/DoorController.php",

@@ -289,9 +289,31 @@ pub fn php_session_module(app: &App) -> String {
     if any {
         s.push('\n');
     }
+    s.push_str("];\n");
+    s.push_str("\n/// The `web` routes that run `auth`, `guest` or `verified`: they ask who is logged in.\nconst USER_PAGES: &[(&[&str], &str, Option<&str>)] = &[");
+    let mut any = false;
+    for r in crate::flash::user_pages(app) {
+        any = true;
+        let _ = write!(
+            s,
+            "\n    (&[{}], {}, {}),",
+            strings(&r.methods),
+            lit(&r.uri),
+            option(r.domain.as_deref())
+        );
+    }
+    if any {
+        s.push('\n');
+    }
+    let always = app.bridge.session_user.as_ref();
     let _ = writeln!(
         s,
-        "];\n\n/// A handler's redirect may go back, or to the page a guest was sent to the login from.\nconst GOES_BACK: bool = {};\nconst PULLS_INTENDED: bool = {};",
+        "];\n\n/// Every page asks who is logged in: the `web` group runs `AuthenticateSession`.\nconst ALWAYS_ASKS: bool = {};",
+        always.is_some_and(|user| user.checks_password)
+    );
+    let _ = writeln!(
+        s,
+        "\n/// A handler's redirect may go back, or to the page a guest was sent to the login from.\nconst GOES_BACK: bool = {};\nconst PULLS_INTENDED: bool = {};",
         app.redirect_session, app.pulls_intended
     );
     let history = crate::flash::needs_form_history(app);
