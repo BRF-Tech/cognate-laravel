@@ -128,6 +128,14 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	} else if AskedGuard != "" {
 		ask.Intended = php.GuestPage(r)
 	}
+	if _, _, replayed := php.BridgedActAs(r); AskedGuard != "" && !replayed {
+		// A page that only reads and certainly asks who is logged in logs a remembered visitor in with
+		// the touch, any other with the close, once it asked.
+		ask.Login = bridge.LoginLater
+		if !left.held && php.AsksUser(r) {
+			ask.Login = bridge.LoginNow
+		}
+	}
 	touched, err := Client.SessionTouchUser(r, r.Cookies(), previous, peek, bridge.VisitorOf(r), ask)
 	if err != nil {
 		return web.Fail(err)
@@ -144,10 +152,12 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 
 		return web.Fail(php.HTTP(http.StatusInternalServerError, "Server Error"))
 	}
+	// PHP holds the session of a remembered visitor too.
+	left.held = left.held || touched.Held
 	ctx := context.WithValue(context.WithValue(r.Context(), touchedKey{}, touched), closingKey{}, left)
 	r = php.WithFirstValidation(r.WithContext(ctx))
 	if touched.Config != nil {
-		left.session = &php.PHPSession{Held: left.held, Kept: touched.IntendedKept}
+		left.session = &php.PHPSession{Held: left.held, Kept: touched.IntendedKept, NextToken: touched.NextToken}
 		if touched.PreviousURL != nil {
 			left.session.Previous = *touched.PreviousURL
 		}
@@ -198,6 +208,9 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 // request that held the session, with what the handler wrote and flashed. The session's ID after it.
 func (c *closing) close(r *web.Request, res *web.Response, touched *bridge.SessionTouched, previous *bridge.PreviousURL) (string, *web.Response) {
 	ops := c.ops
+	if touched.Held {
+		ops = append([]bridge.SessionOp{bridge.Remembered(touched.Kept, c.session.Asked)}, ops...)
+	}
 	if r.HasSession() && !c.held {
 		php.HideFlash(r.Session(), touched.Flash)
 	}
@@ -223,13 +236,13 @@ func (c *closing) close(r *web.Request, res *web.Response, touched *bridge.Sessi
 	if c.session.Pulled {
 		ops = append(ops, bridge.PullIntended())
 	}
-	seen := touched.FlashSeen
+	seen, cookies := touched.FlashSeen, r.Cookies()
 	if c.session.Remember != "" {
 		ops = append(ops, bridge.KeepIntended(c.session.Remember))
 		if !c.held {
 			// The touch saved the session, and the answer sends a guest away: the page asked for is
 			// kept in a save of its own, which leaves the flash for the page it was meant for.
-			previous, seen = nil, []string{}
+			previous, seen, cookies = nil, []string{}, nil
 		}
 	}
 	if c.ended {
@@ -242,7 +255,7 @@ func (c *closing) close(r *web.Request, res *web.Response, touched *bridge.Sessi
 	if !c.held && c.session.Remember == "" {
 		return touched.ID, res
 	}
-	saved, err := Client.SessionClose(r, withSessionID(r.Cookies(), touched.Config.Cookie, touched.ID), previous, bridge.VisitorOf(r), seen, ops...)
+	saved, err := Client.SessionClose(r, withSessionID(cookies, touched.Config.Cookie, touched.ID), previous, bridge.VisitorOf(r), seen, ops...)
 	if err != nil {
 		return touched.ID, web.Fail(err)
 	}

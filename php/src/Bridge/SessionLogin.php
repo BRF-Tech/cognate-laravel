@@ -6,14 +6,21 @@ namespace Cognate\Bridge;
 
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Auth\Events\CurrentDeviceLogout;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\SessionGuard;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Session\Middleware\AuthenticatesSessions;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
+use Illuminate\Session\NullSessionHandler;
 use Illuminate\Session\Store;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -39,11 +46,16 @@ use Throwable;
  * has `ended: true`, and the caller raises PHP's AuthenticationException on any page, a public one
  * too.
  *
+ * With `login` the remember-me cookie is settled too, by Laravel's own guard: `id` is the user it logs in
+ * (`remembered()`, `enter()`), or null with `ask` false when it logs nobody in.
+ *
  * AuthenticateSession is looked for in the `web` group only: a route that adds it by itself isn't
  * seen here.
  */
 final class SessionLogin
 {
+    private const KEPT = 'cognate-bridge session/write remembered';
+
     private const ASK = ['id' => null, 'ask' => true, 'password' => null];
 
     public function __construct(
@@ -95,23 +107,179 @@ final class SessionLogin
     }
 
     /**
+     * The user the browser's remember-me cookie logs in to a session without one; null when the cookie logs
+     * nobody in, and false when only `auth/user` can say. Laravel's own guard decides, on a session that is
+     * thrown away: nothing is written and no event fires. Asked once for a request: what is answered and
+     * what is saved are the same user.
+     */
+    public function remembered(Store $store, string $name, ?SessionGuard $guard, Request $visitor): Authenticatable|null|false
+    {
+        if ($guard === null || $store->get($guard->getName()) !== null || ! $visitor->cookies->has($guard->getRecallerName())
+            || $name !== $this->app->make(AuthFactory::class)->getDefaultDriver() || $this->checksPassword() === null) {
+            return false;
+        }
+        $user = SessionVisitor::guard($this->app, $guard, $name, new Store('none', new NullSessionHandler), $visitor)->user();
+        $id = $user?->getAuthIdentifier();
+
+        return $id === null || is_int($id) || is_string($id) ? $user : false;
+    }
+
+    /**
+     * The password hash the session still keeps from another login, when it isn't this user's: Laravel logs
+     * the user in from the cookie, and AuthenticateSession then ends the session. The caller finds the same
+     * and asks for that with `end`.
+     *
+     * @return array{hash: string, mac: bool}|null
+     */
+    public function outdated(Store $store, string $name, SessionGuard $guard, Authenticatable $user): ?array
+    {
+        $kept = $store->get('password_hash_'.$name);
+        if ($this->checksPassword() !== true || $kept === null || (is_string($kept) && self::isHashOf($guard, (string) $user->getAuthPassword(), $kept))) {
+            return null;
+        }
+
+        return ['hash' => is_string($kept) ? $kept : '', 'mac' => method_exists($guard, 'hashPasswordForCookie')];
+    }
+
+    private static function isHashOf(SessionGuard $guard, string $password, string $kept): bool
+    {
+        return hash_equals($password, $kept)
+            || (method_exists($guard, 'hashPasswordForCookie') && hash_equals($guard->hashPasswordForCookie($password), $kept));
+    }
+
+    /**
+     * Logs `remembered()`'s user in, as the first `auth()->user()` of a request does
+     * (`SessionGuard::updateSession()`, `fireLoginEvent()`): the session gets the user, another ID and
+     * another token, the old one is gone, and Login fires. AuthenticateSession, where the `web` group has
+     * it, then keeps the password hash. `$token` is the one `keep()` told.
+     */
+    public function enter(Store $store, string $name, SessionGuard $guard, Authenticatable $user, ?string $token = null): void
+    {
+        $store->put($guard->getName(), $user->getAuthIdentifier());
+        $store->regenerate(true);
+        $guard->getDispatcher()?->dispatch(new Login($name, $user, true));
+        if ($token !== null) {
+            $store->put('_token', $token);
+        }
+        if ($this->checksPassword() === true) {
+            $password = (string) $user->getAuthPassword();
+            $store->put('password_hash_'.$name, method_exists($guard, 'hashPasswordForCookie') ? $guard->hashPasswordForCookie($password) : $password);
+        }
+    }
+
+    /**
+     * What a held session of a remembered visitor leaves with the caller until the close: the token the
+     * session gets with the login, which the page may print before that, and `kept`, the same token and the
+     * session as it is now. Laravel keeps the session in memory meanwhile, so another request that logs the
+     * visitor in and moves the session takes nothing from this one. Only PHP reads `kept` (`app.key`).
+     *
+     * No login is in it: not another guard's, no password hash and no confirmed password, which a logout in
+     * between would otherwise not end. A session that would fill more than half of a bridge request
+     * (`cognate-bridge.max_body`) stays out, and `restore()` says so when it is needed.
+     *
+     * @return array{next_token: string, kept: string}
+     */
+    public function keep(Store $store, string $name, SessionGuard $guard, Request $visitor): array
+    {
+        $token = Str::random(40);
+        $data = array_filter($store->all(), static fn ($key) => preg_match('/^(login_.+_[0-9a-f]{40}|password_hash_.+)$/', (string) $key) !== 1, ARRAY_FILTER_USE_KEY);
+        Arr::forget($data, 'auth.password_confirmed_at');
+        $seal = fn (?array $data): string => $this->app->make('encrypter')->encrypt([
+            'for' => self::KEPT,
+            'guard' => $name,
+            'id' => $store->getId(),
+            'cookie' => self::digest($guard, $visitor),
+            'token' => $token,
+            'held' => $store->token(),
+            'data' => $data,
+        ]);
+        $kept = $seal($data);
+
+        return ['next_token' => $token, 'kept' => strlen($kept) * 2 > (int) $this->config->get('cognate-bridge.max_body', 1048576) ? $seal(null) : $kept];
+    }
+
+    /**
+     * Puts what `keep()` left in place of a session the store no longer has, or has under this ID with
+     * another token: another request logged the visitor in and moved the session, and a third one, with the
+     * old cookie, may have started an empty one there since. Only where the cookie still logs its user in: after a logout, which makes it
+     * worthless, nothing comes back.
+     *
+     * @param  array{guard: string, token: string, held: string, data: array<string, mixed>|null}  $kept
+     */
+    public function restore(Store $store, array $kept): void
+    {
+        if ($kept['data'] === null) {
+            throw new BridgeException(409, 'session_moved', 'Another request moved the session, and it was too large for the touch to keep (cognate-bridge.max_body).');
+        }
+        $store->flush();
+        $store->replace($kept['data']);
+    }
+
+    /**
+     * What `keep()` left, for the session and the cookie it was made for and no other.
+     *
+     * @return array{guard: string, token: string, held: string, data: array<string, mixed>|null}
+     */
+    public function kept(string $kept, ?string $id, Request $visitor): array
+    {
+        try {
+            $left = $this->app->make('encrypter')->decrypt($kept);
+        } catch (DecryptException) {
+            $left = null;
+        }
+        if (! is_array($left) || ($left['for'] ?? null) !== self::KEPT || $id === null || $left['id'] !== $id
+            || ($guard = $this->guard($left['guard'])) === null || ! hash_equals($left['cookie'], self::digest($guard, $visitor))) {
+            throw BridgeException::badRequest('`kept` is not what the touch answered for this session and its remember-me cookie.');
+        }
+
+        return $left;
+    }
+
+    private static function digest(SessionGuard $guard, Request $visitor): string
+    {
+        return hash('sha256', (string) $visitor->cookies->get($guard->getRecallerName()));
+    }
+
+    /**
      * `AuthenticateSession::logout()`, when the session's password hash isn't its user's any more:
      * the session loses everything and CurrentDeviceLogout fires. False, and nothing is changed,
      * when PHP would keep the login. The caller deletes the browser's remember-me cookie
-     * (SessionToucher's `user.forget`).
+     * (SessionToucher's `user.forget`). A session without a login that keeps another login's hash ends the
+     * same way when the cookie logs its user in, under another ID.
+     *
+     * The caller asks after it saw a login with another password. A session without one by now was ended by
+     * another request in between: PHP still has the copy it read, and ends that one too. What the other
+     * request left stays.
      */
-    public function ends(Store $store, string $name, ?SessionGuard $guard): bool
+    public function ends(Store $store, string $name, ?SessionGuard $guard, Request $visitor): bool
     {
-        $id = $guard?->getName() === null ? null : $store->get($guard->getName());
+        $user = $this->remembered($store, $name, $guard, $visitor);
+        if ($guard !== null && $user instanceof Authenticatable) {
+            if ($this->outdated($store, $name, $guard, $user) === null) {
+                return false;
+            }
+            $store->migrate(true);
+            $guard->getDispatcher()?->dispatch(new Login($name, $user, true));
+            $guard->getDispatcher()?->dispatch(new CurrentDeviceLogout($name, $user));
+            $store->flush();
+
+            return true;
+        }
         $default = $this->app->make(AuthFactory::class)->getDefaultDriver();
+        if ($guard === null || $default !== $name || $this->checksPassword() !== true) {
+            return false;
+        }
+        $id = $store->get($guard->getName());
+        if ($id === null) {
+            return true;
+        }
         $kept = $store->get('password_hash_'.$default);
-        if ($guard === null || $id === null || $default !== $name || ! is_string($kept) || $this->checksPassword() !== true) {
+        if (! is_string($kept)) {
             return false;
         }
         $user = $guard->getProvider()->retrieveById($id);
         $password = $user?->getAuthPassword();
-        if (! is_string($password) || $password === '' || hash_equals($password, $kept)
-            || (method_exists($guard, 'hashPasswordForCookie') && hash_equals($guard->hashPasswordForCookie($password), $kept))) {
+        if (! is_string($password) || $password === '' || self::isHashOf($guard, $password, $kept)) {
             return false;
         }
         $store->flush();

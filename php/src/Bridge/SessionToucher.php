@@ -9,6 +9,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Session\CookieSessionHandler;
 use Illuminate\Session\SessionManager;
 use Illuminate\Session\Store;
+use Symfony\Component\HttpFoundation\InputBag;
 use Throwable;
 
 /**
@@ -17,7 +18,7 @@ use Throwable;
  *
  * Input: `{"cookies": {name: value}, "previous": null | {"url", "route"}, "peek_flash"?: bool,
  * "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...], "flashes"?: [key, ...], "intended"?: url,
- * "read_previous"?: bool, "read_intended"?: bool}`.
+ * "read_previous"?: bool, "read_intended"?: bool, "login"?: "now" | "later"}`.
  * The answer: `{"id", "token", "started", "config", "xsrf", "flash_consumed", "flash_pending"}`,
  * with `user`, `flash`, `previous_url` and `intended_url` when they are asked for, and nothing else of the session.
  *
@@ -73,6 +74,13 @@ use Throwable;
  *   flash: one that isn't listed is refused here, `403`, before the action has done anything. The answer
  *   has `flash_seen`, the names of what this request was flashed, which the close gives back.
  *
+ * - **A remembered visitor** (`login`, only with `user`): a remember-me cookie logs its user in when the page
+ *   first asks who is logged in, and not on a page that never does. `now` is for a page that certainly
+ *   asks and only reads: PHP logs the user in here (SessionLogin::enter), and the answer has the new session.
+ *   `later` is for any other: a session whose cookie would log a user in is held, asked or not. The answer
+ *   has `held: true`, that user in `user`, and `next_token`, which a form printed after the question
+ *   carries, and `kept`, which the close takes back in the op `remembered` and logs in with. A cookie that logs nobody in is a guest.
+ *
  * The cookie session driver keeps the data in the cookie itself, which this endpoint doesn't
  * write: `500 session_driver_unsupported`, as `session/write` answers.
  */
@@ -101,7 +109,7 @@ final class SessionToucher
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{flash_seen?: list<string>, previous_url?: string, intended_url?: string, intended_kept?: bool, user?: array{id: int|string|null, ask: bool, password: array{hash: string, mac: bool}|null, ended?: bool, forget?: string|null}, flash?: object, id: string|null, token: string|null, started: bool, config: array<string, mixed>|null, xsrf: bool, flash_consumed: bool, flash_pending: bool}
+     * @return array{flash_seen?: list<string>, held?: bool, next_token?: string, kept?: string, previous_url?: string, intended_url?: string, intended_kept?: bool, user?: array{id: int|string|null, ask: bool, password: array{hash: string, mac: bool}|null, ended?: bool, forget?: string|null}, flash?: object, id: string|null, token: string|null, started: bool, config: array<string, mixed>|null, xsrf: bool, flash_consumed: bool, flash_pending: bool}
      */
     public function touch(array $input): array
     {
@@ -145,6 +153,10 @@ final class SessionToucher
             throw BridgeException::badRequest('`user` needs `client`: the visitor whose session it is.');
         }
         $guard = $asked ? $login->guard($input['user']) : null;
+        $enter = $input['login'] ?? null;
+        if (! in_array($enter, [null, 'now', 'later'], true) || ($enter !== null && ! $asked) || ($enter === 'now' && $hold)) {
+            throw BridgeException::badRequest('`login` must be "now" or "later", comes only with `user`, and "now" not with `hold`.');
+        }
 
         $session = (array) $this->config->get('session', []);
         if (($session['driver'] ?? null) === null) {
@@ -157,6 +169,8 @@ final class SessionToucher
         if ($store->getHandler() instanceof CookieSessionHandler) {
             throw new BridgeException(500, 'session_driver_unsupported', 'The cookie session driver keeps the session in the cookie, which the bridge does not write.');
         }
+
+        $visitor = SessionVisitor::remembering($this->app, $visitor, $cookies);
 
         $name = $store->getName();
         $decrypted = isset($cookies[$name]) ? BrowserCookies::decrypt($this->app, [$name => $cookies[$name]]) : [];
@@ -213,11 +227,31 @@ final class SessionToucher
             }
         }
         $user = null;
+        $entered = [];
+        $started = $store->getId() !== $id;
         if ($asked) {
-            $ended = $end && $login->ends($store, (string) $input['user'], $guard);
+            $ended = $end && $login->ends($store, (string) $input['user'], $guard, $visitor);
             $user = $login->read($store, (string) $input['user'], $guard, $cookies);
             if ($ended) {
                 $user = ['ended' => true, 'forget' => $guard !== null && isset($cookies[$guard->getRecallerName()]) ? $guard->getRecallerName() : null] + $user;
+            }
+            if ($ended) {
+                // The guard that logged the visitor out finds nobody in the save either.
+                $visitor = clone $visitor;
+                $visitor->cookies = new InputBag;
+            } elseif ($enter !== null && $user['ask'] && $guard !== null && ($who = $login->remembered($store, (string) $input['user'], $guard, $visitor)) !== false) {
+                $user = ['id' => $who?->getAuthIdentifier(), 'ask' => false, 'password' => null];
+                if ($who !== null && ($hash = $login->outdated($store, (string) $input['user'], $guard, $who)) !== null) {
+                    // The caller asks again with `end`; until then nobody is logged in.
+                    $user['password'] = $hash;
+                    $visitor = clone $visitor;
+                    $visitor->cookies = new InputBag;
+                } elseif ($who !== null && $enter === 'now') {
+                    $login->enter($store, (string) $input['user'], $guard, $who);
+                } elseif ($who !== null) {
+                    $hold = true;
+                    $entered = ['held' => true] + $login->keep($store, (string) $input['user'], $guard, $visitor);
+                }
             }
             if ($intended !== null) {
                 $guest = ! $end && ! $hold && $user['id'] === null && ! $user['ask'];
@@ -231,15 +265,24 @@ final class SessionToucher
             if ($previous !== null) {
                 self::keepPrevious($store, $previous);
             }
+            // The answer names the session as the browser's cookie will. The database handler may still log a
+            // remembered visitor in during the save, which PHP's own cookie doesn't follow either; a session
+            // that is held after this save leaves that to the close.
+            $answered = [$store->getId(), $store->token()];
+            if ($hold) {
+                $visitor = clone $visitor;
+                $visitor->cookies = new InputBag;
+            }
             SessionVisitor::save($this->app, $store, $visitor);
         }
+        [$at, $token] = $answered ?? [$store->getId(), $store->token()];
 
         $seen = $hold ? ['flash_seen' => array_values(array_filter((array) $flash, 'is_string'))] : [];
 
-        return $seen + $urls + ($user === null ? [] : ['user' => $user]) + ($told === null ? [] : ['flash' => (object) $told]) + [
-            'id' => $store->getId(),
-            'token' => is_string($store->token()) ? $store->token() : null,
-            'started' => $store->getId() !== $id,
+        return $seen + $entered + $urls + ($user === null ? [] : ['user' => $user]) + ($told === null ? [] : ['flash' => (object) $told]) + [
+            'id' => $at,
+            'token' => is_string($token) ? $token : null,
+            'started' => $started,
             'config' => [
                 'cookie' => $name,
                 'lifetime' => (int) ($session['lifetime'] ?? 0),

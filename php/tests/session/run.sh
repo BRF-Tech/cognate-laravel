@@ -45,6 +45,27 @@ cargo build --locked --manifest-path "$rust_golden/Cargo.toml"
 (cd "$go_golden" && go build -o "$work/lodge-go" .)
 cp "${CARGO_TARGET_DIR:-$rust_golden/target}/debug/lodge-fixture-rust" "$work/lodge-rust"
 
+echo "== the same, as they are generated for a web group without AuthenticateSession"
+# That group is all that differs, and these constants are what the generator makes of it.
+plain="$work/plain"
+mkdir -p "$plain/rust" "$plain/go"
+tar -C "$rust_golden" --exclude ./target -cf - . | tar -C "$plain/rust" -xf -
+tar -C "$go_golden" -cf - . | tar -C "$plain/go" -xf -
+sed -i "s#path = \"../../../../cognate\"#path = \"$repo/crates/cognate\"#" "$plain/rust/Cargo.toml"
+sed -i "s#=> ../../../../../go\$#=> $repo/go#" "$plain/go/go.mod"
+# other <file> <text> <what it is instead>
+other() {
+  [ "$(grep -cF -- "$2" "$1")" = 1 ] || { echo "$1 doesn't have \"$2\" once" >&2; return 1; }
+  sed -i "s#$2#$3#" "$1"
+}
+other "$plain/rust/src/php_session.rs" 'const CHECKS_PASSWORD: bool = true;' 'const CHECKS_PASSWORD: bool = false;'
+other "$plain/rust/src/php_session.rs" 'const ALWAYS_ASKS: bool = true;' 'const ALWAYS_ASKS: bool = false;'
+other "$plain/go/bootstrap/app.go" ', ChecksPassword: true' ''
+other "$plain/go/bootstrap/app.go" 'php.AlwaysAsks = true' ''
+cargo build --locked --manifest-path "$plain/rust/Cargo.toml"
+(cd "$plain/go" && go build -o "$work/lodge-go-plain" .)
+cp "${CARGO_TARGET_DIR:-$plain/rust/target}/debug/lodge-fixture-rust" "$work/lodge-rust-plain"
+
 echo "== the PHP app, with the bridge's package"
 cp -R "$repo/php/tests/fixtures/lodge-app" "$work/app"
 # A list of packages an earlier install left there doesn't name the bridge's.
@@ -56,6 +77,22 @@ cp "$rust_golden/cognate/php/cognate-bridge.php" "$work/app/config/cognate-bridg
 # No garbage collection by chance: where it deletes an expired row between the read and the save, Laravel's
 # database handler updates no row and the new session is lost. The mode database-collected is about that.
 echo "<?php return ['lottery' => [0, 100]];" > "$work/app/config/session.php"
+cat >> "$work/app/routes/web.php" <<'PHP'
+
+// What cases.php leaves in this file runs once, between the first touch of a request and the one that ends
+// its session.
+Illuminate\Support\Facades\Event::listen(Illuminate\Routing\Events\RouteMatched::class, function ($matched): void {
+    $file = storage_path('app/between');
+    if (is_file($file) && $matched->request->is('_cognate-bridge/session/touch') && (json_decode($matched->request->getContent())->end ?? false) === true) {
+        $command = json_decode(file_get_contents($file));
+        unlink($file);
+        $process = proc_open($command, [1 => ['file', '/dev/null', 'w']], $pipes);
+        if (proc_close($process) !== 0) {
+            throw new RuntimeException('what runs between the touches failed');
+        }
+    }
+});
+PHP
 export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1
 (
   cd "$work/app"
@@ -82,7 +119,7 @@ answers() {
   return 1
 }
 
-# program <rust|go> <port> <bridge url>
+# program <rust|go> <port> <bridge url>: the mode's own, `kind` says which
 program() {
   local golden=$rust_golden dir="$work/run-$1-$2"
   [ "$1" = rust ] || golden=$go_golden
@@ -90,7 +127,7 @@ program() {
   mkdir "$dir"
   tar -C "$golden" --exclude ./target -cf - . | tar -C "$dir" -xf -
   (cd "$dir" && exec env LOG_CHANNEL=stderr SERVER_HOST=127.0.0.1 SERVER_PORT="$2" CACHE_STORE=memory SESSION_DRIVER=file \
-    SESSION_COOKIE=lodge-own COGNATE_BRIDGE_URL="$3" DATABASE_URL="sqlite://$DB_DATABASE" "$work/lodge-$1") > "$work/$1-$2.log" 2>&1 &
+    SESSION_COOKIE=lodge-own COGNATE_BRIDGE_URL="$3" DATABASE_URL="sqlite://$DB_DATABASE" "$work/lodge-$1$kind") > "$work/$1-$2.log" 2>&1 &
   pids+=("$!")
   answers "$2"
 }
@@ -109,7 +146,9 @@ for mode in $modes; do
   fi
   if [ "$mode" = "$driver-auth" ]; then
     auth=yes
+    kind=
   else
+    kind=-plain
     sed -i '/authenticateSessions()/d' "$app/bootstrap/app.php"
   fi
   export DB_DATABASE="$work/$mode.sqlite"

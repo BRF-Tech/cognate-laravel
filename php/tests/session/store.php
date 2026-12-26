@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// php store.php <app> <session cookie> plain|none|age|mark|dump: changes or prints the session the
+// php store.php <app> <session cookie> plain|none|age|mark|out|stale|empty|id|dump: changes or prints the session the
 // browser's (encrypted) cookie names, with the app's own session store. The app's settings come from the
 // environment.
 //
@@ -10,8 +10,15 @@ declare(strict_types=1);
 // none   no password hash
 // age    last used three hours ago
 // mark   something of the visitor's own in it
+// out    no login, the rest kept
+// stale  no login, and the password hash of another one
+// empty  nothing at all
+// id     changes nothing; prints the ID's digest
 // dump   changes nothing; prints the keys, the old input, the token's digest, the pages it remembers, the flash's keys and
 //        the row's columns
+//
+// php store.php <app> <remember cookie> recaller:<cookie's name>:plain|<user's ID>: prints that cookie as it
+// is under the encryption, or encrypted again for another user.
 //
 // Every other form prints the session's password hash, which no log may show.
 
@@ -27,6 +34,17 @@ $store = $laravel->make('session')->driver();
 $row = fn () => $laravel->make('db')->table('sessions')->where('id', $id);
 $database = $config->get('session.driver') === 'database';
 
+if (str_starts_with($how, 'recaller:')) {
+    [, $name, $as] = explode(':', $how);
+    $encrypter = $laravel->make('encrypter');
+    $other = preg_replace('/^[^|]+/', $as, $id);
+    echo rawurlencode($as === 'plain' ? $id : $encrypter->encrypt(Illuminate\Cookie\CookieValuePrefix::create($name, $encrypter->getKey()).$other, false));
+    exit(0);
+}
+if ($how === 'id') {
+    echo sha1($id);
+    exit(0);
+}
 if ($how === 'dump') {
     $raw = $store->getHandler()->read($id);
     $data = json_decode($raw, true) ?? @unserialize($raw);
@@ -76,7 +94,13 @@ match ($how) {
     'plain' => $store->put('password_hash_web', $laravel->make('db')->table('users')->where('id', $user)->value('password')),
     'none' => $store->forget('password_hash_web'),
     'mark' => $store->put('cart', 'kept'),
+    'out' => $store->forget(array_filter(array_keys($store->all()), fn ($key) => str_starts_with($key, 'login_web_') || $key === 'password_hash_web')),
+    'empty' => $store->flush(),
+    'stale' => $store->put('password_hash_web', 'the hash of another password'),
 };
+if ($how === 'stale') {
+    $store->forget(array_filter(array_keys($store->all()), fn ($key) => str_starts_with($key, 'login_web_')));
+}
 $store->save();
 if ($how === 'mark' && $database) {
     $row()->update(['user_id' => $user, 'ip_address' => '192.0.2.1', 'user_agent' => 'before']);

@@ -528,7 +528,12 @@ class BridgeSessionTouchTest extends TestCase
         $store->start();
         $this->assertNull($store->get('cart'));
         $this->assertNull($store->get(auth()->guard('web')->getName()));
-        $this->assertSame(['id' => null, 'ask' => false, 'password' => null], $this->touchUser($cookies, true)['user']);
+
+        // Another request ended it before this one asked: this one ends too, and takes nothing from it.
+        $store->put('cart', 'of the other request');
+        $store->save();
+        $this->assertSame(['ended' => true, 'forget' => null, 'id' => null, 'ask' => false, 'password' => null], $this->touchUser($cookies, true)['user']);
+        $this->assertSame('of the other request', $this->sessionData($id)['cart']);
     }
 
     public function test_a_guard_that_is_not_listed_and_a_body_without_the_visitor_are_refused(): void
@@ -539,7 +544,7 @@ class BridgeSessionTouchTest extends TestCase
         $this->touchRaw($body + ['user' => 'web', 'client' => ['ip' => 'nowhere', 'user_agent' => '']])->assertStatus(400);
     }
 
-    public function test_the_database_sessions_row_keeps_the_visitor_and_not_the_bridge(): void
+    private function sessionsTable(): void
     {
         \Illuminate\Support\Facades\Schema::dropIfExists('sessions');
         \Illuminate\Support\Facades\Schema::create('sessions', function ($table): void {
@@ -551,12 +556,412 @@ class BridgeSessionTouchTest extends TestCase
             $table->integer('last_activity');
         });
         config(['session.driver' => 'database']);
+    }
+
+    public function test_the_database_sessions_row_keeps_the_visitor_and_not_the_bridge(): void
+    {
+        $this->sessionsTable();
         $cookies = $this->login();
 
         $result = $this->touchUser($cookies);
 
         $row = DB::table('sessions')->where('id', $result['id'])->first();
         $this->assertSame([$result['user']['id'], '203.0.113.7', 'Example Browser'], [(int) $row->user_id, $row->ip_address, $row->user_agent]);
+    }
+
+    /**
+     * A browser whose session has lost its login and that still has its remember-me cookie, and the
+     * session's ID. Every login counts in `$logins`.
+     *
+     * @return array{array<string, string>, string}
+     */
+    private function remembered(int &$logins): array
+    {
+        $cookies = $this->login(true);
+        $this->assertArrayHasKey(auth()->guard('web')->getRecallerName(), $cookies);
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        // The login keeps the password hash beside it, and a session that expired has neither.
+        $this->putInSession($id, auth()->guard('web')->getName(), null);
+        $this->putInSession($id, 'password_hash_web', null);
+        $this->putInSession($id, 'cart', 'kept');
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function () use (&$logins): void {
+            $logins++;
+        });
+
+        return [$cookies, $id];
+    }
+
+    /**
+     * The close of a request that asked who is logged in, after its touch.
+     *
+     * @return array<string, mixed>
+     */
+    private function closing(array $cookies): array
+    {
+        $held = $this->touchRaw(['cookies' => $cookies, 'login' => 'later'] + self::REMEMBERING)->assertOk()->json('result');
+        $this->assertTrue($held['held']);
+
+        return ['cookies' => $cookies, 'close' => true, 'flash_seen' => $held['flash_seen'], 'ops' => [['op' => 'remembered', 'kept' => $held['kept'], 'login' => true]]];
+    }
+
+    /** Two requests with one old session: the first to log in moves it while the other still runs. */
+    public function test_a_request_another_one_overtakes_keeps_the_sessions_data_as_phps_own_does(): void
+    {
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        $overtake = fn (): array => app(\Cognate\Bridge\SessionToucher::class)->touch(['cookies' => $cookies, 'login' => 'now'] + self::REMEMBERING);
+        $old = file_get_contents(config('session.files').'/'.$id);
+        $key = auth()->guard('web')->getName();
+        $of = function (string $id) use ($key): array {
+            $data = $this->sessionData($id);
+            unset($data['_token'], $data['_previous']);
+            ksort($data);
+
+            return [$data['cart'] ?? null, $data[$key] ?? null, $data];
+        };
+
+        // PHP's own two.
+        $first = null;
+        Route::middleware('web')->get('/overtaken', function () use ($overtake, &$first) {
+            $first = $overtake();
+
+            return response()->json(['id' => auth()->id()]);
+        });
+        auth()->forgetGuards();
+        // Every request of a test has the same store, and starting it keeps what an earlier one left there.
+        app('session')->driver()->flush();
+        $response = $this->call('GET', '/overtaken', [], $cookies)->assertOk()->assertJson(['id' => User::query()->value('id')]);
+        $php = null;
+        foreach ($response->headers->getCookies() as $cookie) {
+            $php = $cookie->getName() === 'example_php_session' ? $this->decryptCookie($cookie->getValue()) : $php;
+        }
+        $this->assertFileDoesNotExist(config('session.files').'/'.$id);
+        $this->assertNotContains($php, [$id, $first['id']]);
+        $want = $of($php);
+        $this->assertSame(['kept', User::query()->value('id')], [$want[0], $want[1]]);
+
+        // The same through the bridge.
+        file_put_contents(config('session.files').'/'.$id, $old);
+        $close = $this->closing($cookies);
+        $first = $overtake();
+        $this->assertFileDoesNotExist(config('session.files').'/'.$id);
+        $done = $this->bridge('POST', 'session/write', $close)->assertOk()->json('result');
+        $this->assertNotContains($done['id'], [$id, $first['id']]);
+        $this->assertSame([$want, $want], [$of($done['id']), $of($first['id'])]);
+
+        // One that never asked saves what it had, without a login.
+        file_put_contents(config('session.files').'/'.$id, $old);
+        $close = $this->closing($cookies);
+        $close['ops'][0]['login'] = false;
+        $overtake();
+        $done = $this->bridge('POST', 'session/write', $close)->assertOk()->json('result');
+        $this->assertSame([$id, 'kept', null], [$done['id'], ...array_slice($of($id), 0, 2)]);
+    }
+
+    /**
+     * A holds the session, B logs in and moves it, C comes with the old cookie and gets an empty session
+     * under the old ID, and then A closes.
+     */
+    public function test_an_empty_session_a_third_request_started_under_the_old_id_is_not_the_held_one(): void
+    {
+        config(['cognate-bridge.session.keys' => ['desk']]);
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        $file = config('session.files').'/'.$id;
+        $key = auth()->guard('web')->getName();
+        $old = file_get_contents($file);
+        $between = function () use ($cookies, $id): void {
+            $first = $this->touchRaw(['cookies' => $cookies, 'login' => 'now'] + self::REMEMBERING)->assertOk()->json('result');
+            $this->assertNotSame($id, $first['id']);
+            $third = $this->touchRaw(['cookies' => ['example_php_session' => $cookies['example_php_session']]])->assertOk()->json('result');
+            $this->assertSame($id, $third['id']);
+            $this->assertArrayNotHasKey('cart', $this->sessionData($id));
+            $this->putInSession($id, 'third', 'its own');
+        };
+        foreach ([true, false] as $asked) {
+            file_put_contents($file, $old);
+            $close = $this->closing($cookies);
+            $close['ops'][0]['login'] = $asked;
+            $close['ops'][] = ['op' => 'put', 'key' => 'desk', 'value' => 7];
+            $between();
+            $done = $this->bridge('POST', 'session/write', $close)->assertOk()->json('result');
+            $data = $this->sessionData($done['id']);
+            $this->assertSame(['kept', 7, $asked, false], [$data['cart'] ?? null, $data['desk'], isset($data[$key]), isset($data['third'])]);
+            $this->assertSame($asked, $done['id'] !== $id);
+            $this->assertSame($done['token'], $data['_token']);
+        }
+
+        // Too large to keep: refused, and the third request's session stays as it is.
+        file_put_contents($file, $old);
+        $this->putInSession($id, 'cart', str_repeat('large ', 100_000));
+        $close = $this->closing($cookies);
+        $between();
+        $third = file_get_contents($file);
+        $this->bridge('POST', 'session/write', $close)->assertStatus(409)->assertJsonPath('error.code', 'session_moved');
+        $this->assertSame($third, file_get_contents($file));
+    }
+
+    public function test_the_next_token_is_new_every_time_and_only_for_the_session_and_cookie_it_was_made_for(): void
+    {
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        $ask = fn (array $cookies): array => $this->touchRaw(['cookies' => $cookies, 'login' => 'later'] + self::REMEMBERING)->assertOk()->json('result');
+        $one = $ask($cookies);
+        $two = $ask($cookies);
+        $this->assertCount(3, array_unique([$one['token'], $one['next_token'], $two['next_token']]));
+
+        // Nobody reads the token or the session out of `kept`, and a changed one is refused.
+        $open = base64_decode($one['kept']);
+        $this->assertStringNotContainsString($one['next_token'], $one['kept'].$open);
+        $this->assertStringNotContainsString('cart', $open);
+        $recaller = auth()->guard('web')->getRecallerName();
+        $close = fn (array $cookies, string $kept) => $this->bridge('POST', 'session/write', ['cookies' => $cookies, 'close' => true, 'ops' => [['op' => 'remembered', 'kept' => $kept, 'login' => true]]]);
+        $close($cookies, substr($one['kept'], 0, -8).'AAAAAAAA')->assertStatus(400);
+        $close($cookies, app('encrypter')->encrypt(['id' => $id]))->assertStatus(400);
+
+        // The old session's ID without the cookie, the cookie with a session an attacker planted, another
+        // visitor's cookie.
+        $close(array_diff_key($cookies, [$recaller => 1]), $one['kept'])->assertStatus(400);
+        $close(['example_php_session' => str_repeat('p', 40)] + $cookies, $one['kept'])->assertStatus(400);
+        $close([$recaller => User::query()->value('id').'|another|hash'] + $cookies, $one['kept'])->assertStatus(400);
+        $this->assertSame(0, $logins);
+
+        // The ID the browser came with is worth nothing after the login.
+        $done = $close($cookies, $one['kept'])->assertOk()->json('result');
+        $this->assertSame([$one['next_token'], 1], [$done['token'], $logins]);
+        $this->assertNotSame($id, $done['id']);
+        $this->assertNull($this->touchUser(['example_php_session' => $id])['user']['id']);
+    }
+
+    public function test_a_logout_between_the_touch_and_the_close_is_not_undone(): void
+    {
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        $guard = auth()->guard('web');
+        $other = 'login_admin_'.sha1(\Illuminate\Auth\SessionGuard::class);
+        $store = clone app('session')->driver();
+        $store->flush();
+        $store->setId($id);
+        $store->start();
+        $store->put([$other => 9, 'password_hash_admin' => 'h', 'auth.password_confirmed_at' => 1, 'auth.kept' => 'yes']);
+        $store->save();
+        $old = file_get_contents(config('session.files').'/'.$id);
+        $logins_in = fn (array $data): array => array_values(array_filter(array_keys(\Illuminate\Support\Arr::dot($data)), fn ($key) => preg_match('/^login_|^password_hash_|password_confirmed_at$/', (string) $key) === 1));
+        $this->assertCount(3, $logins_in($this->sessionData($id)));
+
+        foreach ([true, false] as $asked) {
+            // Moved by a login: the data comes back, no other login does.
+            file_put_contents(config('session.files').'/'.$id, $old);
+            $close = $this->closing($cookies);
+            $close['ops'][0]['login'] = $asked;
+            unlink(config('session.files').'/'.$id);
+            $done = $this->bridge('POST', 'session/write', $close)->assertOk()->json('result');
+            $data = $this->sessionData($done['id']);
+            $this->assertSame(['kept', 'yes', $asked ? [$guard->getName()] : []], [$data['cart'], $data['auth']['kept'], $logins_in($data)]);
+        }
+        $this->assertSame(1, $logins);
+
+        foreach ([true, false] as $asked) {
+            // Ended by a logout: nothing does.
+            file_put_contents(config('session.files').'/'.$id, $old);
+            $fresh = User::query()->firstOrFail();
+            $close = $this->closing($cookies);
+            $close['ops'][0]['login'] = $asked;
+            $token = $fresh->getRememberToken();
+            $guard->setUser($fresh);
+            $guard->logout();
+            $this->assertNotSame($token, $fresh->fresh()->getRememberToken());
+            unlink(config('session.files').'/'.$id);
+            $done = $this->bridge('POST', 'session/write', $close)->assertOk()->json('result');
+            $data = $this->sessionData($done['id']);
+            $this->assertSame([$id, [], false], [$done['id'], $logins_in($data), isset($data['cart'])]);
+            // For the next round the browser has a good cookie again.
+            User::query()->update(['remember_token' => $token]);
+        }
+        $this->assertSame(1, $logins);
+    }
+
+    public function test_a_session_too_large_to_keep_is_never_emptied_in_silence(): void
+    {
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        $this->putInSession($id, 'cart', str_repeat('large ', 100_000));
+        $old = file_get_contents(config('session.files').'/'.$id);
+
+        $close = $this->closing($cookies);
+        $this->assertLessThan(2000, strlen($close['ops'][0]['kept']));
+        $done = $this->bridge('POST', 'session/write', $close)->assertOk()->json('result');
+        $this->assertSame(600_000, strlen($this->sessionData($done['id'])['cart']));
+
+        file_put_contents(config('session.files').'/'.$id, $old);
+        $close = $this->closing($cookies);
+        unlink(config('session.files').'/'.$id);
+        $this->bridge('POST', 'session/write', $close)->assertStatus(409)->assertJsonPath('error.code', 'session_moved');
+        $this->assertSame(1, $logins);
+        $this->assertFileDoesNotExist(config('session.files').'/'.$id);
+    }
+
+    public function test_a_remembered_visitor_whose_session_keeps_another_password_hash_is_ended_not_logged_in(): void
+    {
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        $user = User::query()->firstOrFail();
+        $recaller = auth()->guard('web')->getRecallerName();
+        $this->putInSession($id, 'password_hash_web', 'an older hash');
+
+        app('router')->pushMiddlewareToGroup('web', \Illuminate\Session\Middleware\AuthenticateSession::class);
+        foreach (['now', 'later'] as $login) {
+            $told = $this->touchRaw(['cookies' => $cookies, 'login' => $login] + self::REMEMBERING)->assertOk()->json('result');
+            $this->assertSame([$id, ['id' => $user->id, 'ask' => false, 'password' => ['hash' => 'an older hash', 'mac' => true]]], [$told['id'], $told['user']]);
+            $this->assertArrayNotHasKey('held', $told);
+            $this->assertArrayNotHasKey(auth()->guard('web')->getName(), $this->sessionData($id));
+        }
+        $this->assertSame(0, $logins);
+
+        $ended = $this->touchRaw(['cookies' => $cookies, 'end' => true, 'intended' => 'http://localhost/desk'] + self::REMEMBERING)->assertOk()->json('result');
+        $this->assertSame([true, $recaller, 1], [$ended['user']['ended'], $ended['user']['forget'], $logins]);
+        $this->assertNotSame($id, $ended['id']);
+        $this->assertFileDoesNotExist(config('session.files').'/'.$id);
+        $data = $this->sessionData($ended['id']);
+        $this->assertSame(['http://localhost/desk', false, false], [$data['url']['intended'], isset($data['cart']), isset($data[auth()->guard('web')->getName()])]);
+
+        // The user's own hash stays, and the login is made.
+        $this->putInSession($id, 'password_hash_web', $user->getAuthPassword());
+        $in = $this->touchRaw(['cookies' => $cookies, 'login' => 'now'] + self::REMEMBERING)->assertOk()->json('result');
+        $this->assertSame($user->id, $this->sessionData($in['id'])[auth()->guard('web')->getName()]);
+    }
+
+    public function test_the_user_the_touch_names_is_the_one_it_logs_in(): void
+    {
+        $logins = 0;
+        [$cookies] = $this->remembered($logins);
+        DB::enableQueryLog();
+        $result = $this->touchRaw(['cookies' => $cookies, 'login' => 'now'] + self::REMEMBERING)->assertOk()->json('result');
+        $this->assertCount(1, array_filter(DB::getQueryLog(), fn ($query) => str_contains($query['query'], 'users')));
+        $this->assertSame($result['user']['id'], $this->sessionData($result['id'])[auth()->guard('web')->getName()]);
+    }
+
+    public function test_the_close_keeps_what_another_request_wrote_in_between(): void
+    {
+        config(['cognate-bridge.session.keys' => ['desk']]);
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        $close = $this->closing($cookies);
+        $this->putInSession($id, 'cart', 'another request\'s');
+        $close['ops'][] = ['op' => 'put', 'key' => 'desk', 'value' => 7];
+        $done = $this->bridge('POST', 'session/write', $close)->assertOk()->json('result');
+        $data = $this->sessionData($done['id']);
+        $this->assertSame(['another request\'s', 7], [$data['cart'], $data['desk']]);
+    }
+
+    public function test_a_planted_session_is_left_behind_by_the_login(): void
+    {
+        $logins = 0;
+        [$cookies] = $this->remembered($logins);
+        $planted = str_repeat('p', 40);
+        foreach (['now', 'later'] as $login) {
+            $this->putInSession($planted, 'cart', 'the attacker\'s');
+            $mine = ['example_php_session' => $planted] + $cookies;
+            $id = $login === 'now'
+                ? $this->touchRaw(['cookies' => $mine, 'login' => 'now'] + self::REMEMBERING)->assertOk()->json('result.id')
+                : $this->bridge('POST', 'session/write', $this->closing($mine))->assertOk()->json('result.id');
+            $this->assertNotSame($planted, $id);
+            $this->assertFileDoesNotExist(config('session.files').'/'.$planted);
+            $this->assertSame(['id' => null, 'ask' => false, 'password' => null], $this->touchUser(['example_php_session' => $planted])['user']);
+        }
+        $this->assertSame(2, $logins);
+    }
+
+    private const REMEMBERING = ['user' => 'web', 'client' => ['ip' => '203.0.113.7', 'user_agent' => 'Example Browser']];
+
+    public function test_a_remembered_visitor_is_logged_in_by_the_touch_of_a_page_that_certainly_asks(): void
+    {
+        app('router')->pushMiddlewareToGroup('web', \Illuminate\Session\Middleware\AuthenticateSession::class);
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        $user = User::query()->firstOrFail();
+
+        $result = $this->touchRaw(['cookies' => $cookies, 'login' => 'now'] + self::REMEMBERING)->assertOk()->json('result');
+
+        $this->assertSame(['id' => $user->id, 'ask' => false, 'password' => null], $result['user']);
+        $this->assertArrayNotHasKey('held', $result);
+        $this->assertNotSame($id, $result['id']);
+        $this->assertFileDoesNotExist(config('session.files').'/'.$id);
+        $data = $this->sessionData($result['id']);
+        $this->assertSame([$user->id, 'kept', $result['token']], [$data[auth()->guard('web')->getName()], $data['cart'], $data['_token']]);
+        $this->assertSame(hash_hmac('sha256', $user->getAuthPassword(), config('app.key')), $data['password_hash_web']);
+        $this->assertSame(1, $logins);
+    }
+
+    public function test_a_page_that_may_ask_holds_a_remembered_visitors_session_and_the_close_logs_in(): void
+    {
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        $before = $this->sessionData($id);
+
+        $held = $this->touchRaw(['cookies' => $cookies, 'login' => 'later'] + self::REMEMBERING)->assertOk()->json('result');
+        $this->assertSame([true, $id, User::query()->value('id'), false], [$held['held'], $held['id'], $held['user']['id'], $held['user']['ask']]);
+        $this->assertSame([$before, 0], [$this->sessionData($id), $logins]);
+        $this->assertNotSame($held['token'], $held['next_token']);
+
+        // The page never asked: nobody is logged in.
+        $close = ['cookies' => $cookies, 'close' => true, 'flash_seen' => []];
+        $plain = $this->bridge('POST', 'session/write', $close + ['ops' => [['op' => 'remembered', 'kept' => $held['kept'], 'login' => false]]])->assertOk()->json('result');
+        $this->assertSame([$id, $held['token'], 0], [$plain['id'], $plain['token'], $logins]);
+        $this->assertArrayNotHasKey(auth()->guard('web')->getName(), $this->sessionData($id));
+
+        $done = $this->bridge('POST', 'session/write', $close + ['ops' => [['op' => 'remembered', 'kept' => $held['kept'], 'login' => true]]])->assertOk()->json('result');
+        $this->assertSame([$held['next_token'], 1], [$done['token'], $logins]);
+        $this->assertNotSame($id, $done['id']);
+        $this->assertFileDoesNotExist(config('session.files').'/'.$id);
+        $data = $this->sessionData($done['id']);
+        $this->assertSame([$held['user']['id'], 'kept', $held['next_token']], [$data[auth()->guard('web')->getName()], $data['cart'], $data['_token']]);
+        $this->assertArrayNotHasKey('password_hash_web', $data);
+    }
+
+    public function test_the_close_logs_nobody_in_whom_the_cookie_no_longer_names(): void
+    {
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        config(['cognate-bridge.session.keys' => ['desk'], 'cognate-bridge.session.flash' => ['status']]);
+        $login = $this->closing($cookies);
+        User::query()->update(['password' => bcrypt('another one')]);
+
+        // What the handler wrote and flashed stays, in the session without a login.
+        $wrote = [...$login['ops'], ['op' => 'put', 'key' => 'desk', 'value' => 7], ['op' => 'flash', 'values' => ['status' => 'Saved.']]];
+        $done = $this->bridge('POST', 'session/write', ['ops' => $wrote] + $login)->assertOk()->json('result');
+        $this->assertSame([$id, 0], [$done['id'], $logins]);
+        $data = $this->sessionData($id);
+        $this->assertSame([7, 'Saved.', 'kept', ['status']], [$data['desk'], $data['status'], $data['cart'], $data['_flash']['old']]);
+        $this->assertArrayNotHasKey(auth()->guard('web')->getName(), $data);
+        $guest = $this->touchRaw(['cookies' => $cookies, 'login' => 'later'] + self::REMEMBERING)->assertOk()->json('result');
+        $this->assertSame(['id' => null, 'ask' => false, 'password' => null], $guest['user']);
+        $this->assertArrayNotHasKey('held', $guest);
+
+        $this->bridge('POST', 'session/write', ['close' => false] + $login)->assertStatus(400);
+        $this->bridge('POST', 'session/write', ['ops' => [['op' => 'remembered', 'login' => true]]] + $login)->assertStatus(400);
+        $this->bridge('POST', 'session/write', ['ops' => [['op' => 'pull_intended'], $login['ops'][0]]] + $login)->assertStatus(400);
+        foreach ([['login' => 'soon'], ['login' => 'now', 'hold' => true]] as $wrong) {
+            $this->touchRaw(['cookies' => $cookies] + $wrong + self::REMEMBERING)->assertStatus(400);
+        }
+        $this->touchRaw(['cookies' => $cookies, 'login' => 'now'])->assertStatus(400);
+    }
+
+    public function test_the_database_handler_logs_a_remembered_visitor_in_once_and_the_answer_does_not_follow(): void
+    {
+        $this->sessionsTable();
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        $user = User::query()->value('id');
+
+        $result = $this->touchRaw(['cookies' => $cookies])->assertOk()->json('result');
+        $row = DB::table('sessions')->where('id', $id)->first();
+        $this->assertSame([$id, $user, 1], [$result['id'], (int) $row?->user_id, $logins]);
+        $this->assertArrayNotHasKey(auth()->guard('web')->getName(), unserialize(base64_decode($row->payload)));
+
+        // Asked for in the page, the login is the close's, once.
+        $done = $this->bridge('POST', 'session/write', $this->closing($cookies))->assertOk()->json('result');
+        $this->assertSame([null, $user, 2], [DB::table('sessions')->where('id', $id)->first(), (int) DB::table('sessions')->where('id', $done['id'])->value('user_id'), $logins]);
     }
 
     private function touchUser(array|\stdClass $cookies, bool $end = false): array
@@ -779,10 +1184,10 @@ class BridgeSessionTouchTest extends TestCase
      *
      * @return array<string, string>
      */
-    private function login(): array
+    private function login(bool $remember = false): array
     {
         User::query()->create(['name' => 'Ada Example', 'email' => 'ada@example.com', 'password' => self::PASSWORD]);
-        $response = $this->call('POST', '/login', ['email' => 'ada@example.com', 'password' => self::PASSWORD, 'remember' => '0'], [], [], ['HTTP_ACCEPT' => 'application/json']);
+        $response = $this->call('POST', '/login', ['email' => 'ada@example.com', 'password' => self::PASSWORD, 'remember' => $remember ? '1' : '0'], [], [], ['HTTP_ACCEPT' => 'application/json']);
         $response->assertOk();
 
         $cookies = [];

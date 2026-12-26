@@ -53,6 +53,10 @@
 //! is sent to the login from is kept there by the touch itself where the generator could tell the
 //! page needs a login ([`GUEST_PAGES`]), and by one more save after any other ([`remember_intended`]).
 //!
+//! A remember-me cookie logs its user in when a request first asks who is logged in, as in PHP: in the
+//! touch where the page certainly asks and only reads ([`asks_user`]), and otherwise in the close,
+//! once the handler or its view asked ([`Closing::enter`]). A page that never asks logs nobody in.
+//!
 //! A form refused in a request that doesn't hold the session goes to PHP behind the connector
 //! ([`reroute`]), as long as nothing has been written yet ([`VALIDATES_FIRST`]) and the connector holds
 //! the body. Everything else answers `501` ([`invalid_form`]).
@@ -102,6 +106,8 @@ struct Left {
     intended: Option<String>,
     /// The touch kept this page for a guest.
     kept: bool,
+    /// The remember-me cookie logged its user in: the close does it, first of all.
+    entered: bool,
 }
 
 impl Closing {
@@ -118,6 +124,19 @@ impl Closing {
         }
         left.ops.extend(ops);
         None
+    }
+
+    /// The first `auth()->user()` of a remembered visitor's request ([`crate::php::user_asked`]): the
+    /// close logs the user in, and the page prints that session's token from here on.
+    fn enter(&self, session: Option<&laravel::session::Session>, token: Option<&str>) {
+        let mut left = self.left();
+        if std::mem::replace(&mut left.entered, true) {
+            return;
+        }
+        drop(left);
+        if let (Some(session), Some(token)) = (session, token) {
+            session.put("_token", token);
+        }
     }
 
     fn end(&self, forget: Option<String>, id: Option<String>, token: Option<String>) {
@@ -268,6 +287,35 @@ fn writes_session(request: &Request) -> bool {
         })
 }
 
+/// The request certainly asks who is logged in: its route runs `auth`, `guest` or `verified`
+/// ([`USER_PAGES`]), or every page compares the password (`AuthenticateSession`).
+fn asks_user(request: &Request) -> bool {
+    ALWAYS_ASKS
+        || request.current_route().is_some_and(|route| {
+            is_flash_reader(
+                USER_PAGES,
+                request.method().as_str(),
+                route.uri(),
+                route.domain(),
+            )
+        })
+}
+
+/// When PHP logs in a visitor it remembers: in the touch for a page that only reads and certainly asks,
+/// in the close for any other. A replay acts as a user of its own.
+fn remembered_login(request: &Request, held: bool) -> Option<cognate::SessionLogin> {
+    if request.extension::<cognate::ReplayActAs>().is_some() {
+        return None;
+    }
+    ASKED_GUARD.map(|_| {
+        if !held && asks_user(request) {
+            cognate::SessionLogin::Now
+        } else {
+            cognate::SessionLogin::Later
+        }
+    })
+}
+
 /// The flash keys the request's page reads ([`FLASH_KEYS`]); none where the generator couldn't
 /// tell them.
 fn flash_keys(request: &Request) -> &'static [&'static str] {
@@ -366,6 +414,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         read_previous: referer(&request).is_none()
             && (GOES_BACK || *request.method() != Method::GET || crate::errors::expects_json(&request)),
         read_intended: held && PULLS_INTENDED,
+        login: remembered_login(&request, held),
         ..Default::default()
     };
     let touched = bridge
@@ -393,8 +442,11 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     request
         .extensions_mut()
         .insert(TouchedUser(touched.user.clone()));
+    // PHP holds the session of a remembered visitor too.
+    let held = held || touched.held;
     {
         let mut left = closing.left();
+        left.held = held;
         left.started = touched.config.is_some();
         left.previous = touched.previous_url.clone();
         left.intended = touched.intended_url.clone();
@@ -430,7 +482,15 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     // Remember form origins when validation may redirect here. Reading PHP's
     // flash alone needs no local history.
     let page = KEEP_FORM_HISTORY.then(|| Served::of(&request)).flatten();
-    let mut response = next.run(request).await;
+    let asked: std::sync::Arc<dyn Fn() + Send + Sync> = if touched.held {
+        let closing = closing.clone();
+        let session = local.as_ref().map(|(_, session)| session.clone());
+        let token = touched.next_token.clone();
+        std::sync::Arc::new(move || closing.enter(session.as_ref(), token.as_deref()))
+    } else {
+        std::sync::Arc::new(|| {})
+    };
+    let mut response = crate::php::on_user_asked(asked, next.run(request)).await;
     if let Some(page) = page.filter(|_| response.status().is_success()) {
         page.remember();
     }
@@ -459,7 +519,13 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
             }
         }
     }
-    let mut ops = std::mem::take(&mut closing.left().ops);
+    let (mut ops, entered) = {
+        let mut left = closing.left();
+        (std::mem::take(&mut left.ops), left.entered)
+    };
+    if let Some(kept) = &touched.kept {
+        ops.insert(0, serde_json::json!({ "op": "remembered", "kept": kept, "login": entered }));
+    }
     if let Some((_, session)) = &local {
         if held {
             if let Some(RefusedForm(messages)) = messages {
@@ -495,7 +561,8 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let mirrored = ended_as.is_some().then(|| token.clone());
     let (id, token) = ended_as.unwrap_or((id, token));
     let (id, token) = if held && !ended {
-        let named = format!("{}={id}", settings.cookie);
+        // The remember-me cookie goes with it: PHP checks it again.
+        let named = format!("{}={id}; {cookies}", settings.cookie);
         let saved = bridge
             .session_close(&named, ops, previous, visitor.clone(), touched.flash_seen.clone())
             .await?;
@@ -1938,6 +2005,12 @@ const VALIDATES_FIRST: &[(&[&str], &str, Option<&str>)] = &[];
 /// The `web` pages whose first middleware is `auth`: the touch keeps their address for a guest
 /// (`url.intended`).
 const GUEST_PAGES: &[(&[&str], &str, Option<&str>)] = &[];
+
+/// The `web` routes that run `auth`, `guest` or `verified`: they ask who is logged in.
+const USER_PAGES: &[(&[&str], &str, Option<&str>)] = &[];
+
+/// Every page asks who is logged in: the `web` group runs `AuthenticateSession`.
+const ALWAYS_ASKS: bool = false;
 
 /// A handler's redirect may go back, or to the page a guest was sent to the login from.
 const GOES_BACK: bool = false;

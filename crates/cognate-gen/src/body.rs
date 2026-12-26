@@ -5846,7 +5846,12 @@ impl T<'_, '_> {
             nullsafe: false,
         };
         let user = call(Expr::Call("auth".to_owned(), Vec::new()));
-        let (v, ty) = self.expr(line, &user)?;
+        let (mut v, ty) = self.expr(line, &user)?;
+        if let E::App(app) = &mut v
+            && let AppE::Login(login::LoginE::User { asks, .. }) = &mut **app
+        {
+            *asks = false;
+        }
         let model = match &ty {
             Ty::Model(m) | Ty::OptModel(m) => Some(m),
             Ty::Opt(t) => match &**t {
