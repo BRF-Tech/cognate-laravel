@@ -1203,14 +1203,17 @@ fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
     );
     let controller = app_dir.join("app/Http/Controllers/NoteController.php");
     let text = std::fs::read_to_string(&controller).unwrap();
-    let start = text.find("        $found = Tenant::find($tenant);").unwrap();
+    let start = text
+        .find("        $found = Tenant::find($tenant);")
+        .unwrap();
     let end = start + text[start..].find("\n    }").unwrap();
     std::fs::write(
         &controller,
         format!("{}        {body}{}", &text[..start], &text[end..]),
     )
     .unwrap();
-    let times = |name: &str| serde_json::json!({"name": name, "type": "timestamp", "nullable": true});
+    let times =
+        |name: &str| serde_json::json!({"name": name, "type": "timestamp", "nullable": true});
     let schema = serde_json::json!({
         "schema": "cognate.db-schema/1",
         "driver": "mysql",
