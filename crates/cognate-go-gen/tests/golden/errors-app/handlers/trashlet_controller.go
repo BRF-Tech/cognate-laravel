@@ -418,11 +418,13 @@ func TrashletControllerOnlyTrashed(r *web.Request, params []string) *web.Respons
 //
 // Routes: `GET|HEAD scoped/trashlets/pluck`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: Eloquent `Trashlet::pluck()`).
-// - Eloquent `Trashlet::pluck()` at app/Http/Controllers/TrashletController.php:125
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func TrashletControllerPluck(r *web.Request, params []string) *web.Response {
-	return php.NotTranslated()
+	cognate_go1, err := php.Pluck(r, model.Query[models.Trashlet]().WhereNull("deleted_at"), "code")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.Content(cognate_go1, 200)
 }
 
 // TrashletControllerQueryDelete is PHP's `App\Http\Controllers\TrashletController@queryDelete` (app/Http/Controllers/TrashletController.php:128).

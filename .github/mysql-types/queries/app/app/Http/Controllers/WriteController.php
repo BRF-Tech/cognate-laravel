@@ -51,6 +51,22 @@ class WriteController extends Controller
         return response()->json(['id' => $hand->id]);
     }
 
+    public function firstWhole(Request $request, Boat $boat)
+    {
+        $data = $request->validate(['name' => 'required|string|max:40', 'grade' => 'required|integer']);
+        $hand = Hand::firstOrCreate(['boat_id' => $boat->id, 'name' => $data['name']], ['grade' => $data['grade']]);
+
+        return response()->json($hand);
+    }
+
+    public function setWhole(Request $request, Boat $boat)
+    {
+        $data = $request->validate(['name' => 'required|string|max:40', 'grade' => 'required|integer']);
+        $hand = Hand::updateOrCreate(['boat_id' => $boat->id, 'name' => $data['name']], ['grade' => $data['grade']]);
+
+        return response()->json($hand);
+    }
+
     public function grade(Request $request, Boat $boat)
     {
         $data = $request->validate(['grade' => 'required|integer']);

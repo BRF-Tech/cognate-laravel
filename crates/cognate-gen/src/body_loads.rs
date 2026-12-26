@@ -271,7 +271,7 @@ impl T<'_, '_> {
                 Some(BTreeSet::new())
             }
             E::App(a) => match &**a {
-                AppE::Create { .. } | AppE::Fresh { .. } => Some(BTreeSet::new()),
+                AppE::Create { .. } | AppE::Upsert(_) | AppE::Fresh { .. } => Some(BTreeSet::new()),
                 AppE::ViewLoad { value, paths, .. } => {
                     let mut out = self.carried_by(value)?;
                     for path in paths {

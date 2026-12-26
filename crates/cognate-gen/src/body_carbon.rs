@@ -26,6 +26,17 @@ const SHIFTS: &[(&str, &str)] = &[
     ("subDays", "sub_days"),
 ];
 
+/// The methods that shift by one unless told otherwise, as the ones that take how many.
+fn plural(method: &str) -> &str {
+    match method {
+        "addMonth" => "addMonths",
+        "subMonth" => "subMonths",
+        "addDay" => "addDays",
+        "subDay" => "subDays",
+        other => other,
+    }
+}
+
 /// Comparisons: (PHP method, clock function).
 const COMPARES: &[(&str, &str)] = &[("lt", "lt"), ("gt", "gt"), ("lte", "lte"), ("gte", "gte")];
 
@@ -49,7 +60,7 @@ fn fresh(e: &Expr) -> bool {
             nullsafe: false,
         } => {
             (method == "copy" && args.is_empty())
-                || (SHIFTS.iter().any(|(m, _)| *m == method.as_str()) && fresh(object))
+                || (SHIFTS.iter().any(|(m, _)| *m == plural(method)) && fresh(object))
         }
         _ => false,
     }
@@ -72,7 +83,7 @@ impl T<'_, '_> {
                 args,
                 nullsafe: false,
             } => {
-                let m = method.as_str();
+                let m = plural(method);
                 let known = m == "copy"
                     || m == "toDateString"
                     || m == "toDateTimeString"
@@ -97,6 +108,14 @@ impl T<'_, '_> {
                     .iter()
                     .map(|a| (a.name.is_none() && !a.spread).then_some(&a.value))
                     .collect();
+                let one = Expr::Int(1);
+                let positional = positional.map(|given| {
+                    if given.is_empty() && m != method {
+                        vec![&one]
+                    } else {
+                        given
+                    }
+                });
                 let Some(positional) = positional else {
                     self.gap(
                         line,

@@ -56,6 +56,16 @@ class ReadController extends Controller
         return Boat::where('name', 'alpha')->orWhere('berth', 7)->orderBy('id')->get();
     }
 
+    // PHP asks for the three conditions as one group beside the soft delete's.
+    public function eitherOf()
+    {
+        return response()->json([
+            'names' => Boat::where('name', 'gone')->orWhere('berth', '>', 5)->orWhereNull('quay_id')->orderBy('id')->pluck('name'),
+            'count' => Boat::where('berth', 3)->orWhereNotNull('quay_id')->count(),
+            'all' => Boat::withTrashed()->where('berth', 3)->orWhere('berth', 1)->orderByDesc('id')->limit(2)->get(['id']),
+        ]);
+    }
+
     public function among()
     {
         return Boat::whereIn('berth', [1, 3])->orderBy('id')->get();
@@ -168,6 +178,26 @@ class ReadController extends Controller
     private function graded(string $name, int $grade): int
     {
         return Hand::where('name', $name)->where('grade', $grade)->count();
+    }
+
+    private function gradedRows(string $name, int $grade)
+    {
+        return Hand::where('name', $name)->where('grade', $grade)->orderBy('id')->get();
+    }
+
+    public function helpedRows(Request $request)
+    {
+        $data = $request->validate(['name' => 'required|string', 'grade' => 'required|integer']);
+
+        return $this->gradedRows($data['name'], $data['grade']);
+    }
+
+    public function nextMonth()
+    {
+        return response()->json([
+            'month' => Fare::where('day', '>', now()->addMonth())->orderBy('id')->pluck('id'),
+            'before' => Fare::where('day', '>', now()->subDay())->orderBy('id')->pluck('id'),
+        ]);
     }
 
     public function helped(Request $request)
