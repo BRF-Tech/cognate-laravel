@@ -2597,7 +2597,8 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   array values, `??` with any default (`?? collect()` on a list of models), `+` on arrays,
   `is_string`, `===`/`!==` between an optional value and a value, PHP's truthiness of models,
   optional text and arrays in `if`, `&&`, `||`, `!`, `?:`; `bin2hex(random_bytes(n))`; a value
-  passed to a `string` parameter under `strict_types` (`TypeError` otherwise); PHP's warning and
+  passed to a `string` parameter under `strict_types` (`TypeError` otherwise), and the text PHP makes
+  of a number or a bool passed to one, or returned as one, without it; PHP's warning and
   error on `null` (`$x->field`, `$x->method()` on a value that may be null).
 - **Control flow.** `if ($x === null) { throw/return }` and `if (! $x || ..)` narrow `$x` for the
   rest of the block; a variable every branch of an `if`/`else` assigns is declared before it with
