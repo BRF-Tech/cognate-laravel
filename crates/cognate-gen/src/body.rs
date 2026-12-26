@@ -7167,6 +7167,23 @@ impl T<'_, '_> {
             })
         });
         let text = key_ty == Ty::Str || matches!(&key_ty, Ty::Opt(t) if **t == Ty::Str);
+        let app = self
+            .ctx
+            .app
+            .filter(|a| a.driver == Some(crate::ir::Driver::MySql));
+        let mut key = key;
+        let mut key_ty = key_ty;
+        if int.is_none()
+            && let Some(m) = app.and_then(|a| a.model(&model)).cloned()
+            && let Some(f) = m.fields.iter().find(|f| f.name == "id" || f.key)
+        {
+            if let Some(raw) = key.input_raw(true) {
+                (key, key_ty) = (raw, Ty::Json);
+            }
+            if let Some(text) = self.key_as_text(line, &m, f, &key, &key_ty).ok()? {
+                (key, key_ty) = (text, Ty::Json);
+            }
+        }
         let find = if key_ty == Ty::Json || (int.is_some() && text) {
             E::FindJson {
                 model: model.clone(),

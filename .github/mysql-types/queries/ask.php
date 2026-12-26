@@ -12,6 +12,7 @@ $tables = [
     'entries' => "(1,'Café','cafe'),(2,'Beta','beta')",
     'barges' => "(1,'Café'),(2,'Beta')",
     'flags' => "(1,'x','5th'),(2,'y','red'),(3,'Z','Beta')",
+    'moorings' => "('0','zero'),('1','5 oars'),('1.5','0'),('5','5'),('abc','beta'),('','none'),('10','1.5'),('1.0E+25','1')",
     'guests' => "(1,'x','sail',9,NULL),(2,'x','sail',3,NULL),(3,'x','row',1,NULL),(4,'y','sail',0,NULL),(5,'x','sail',2,'2024-01-01 00:00:00'),(6,'z','sail',3,NULL),(7,'x','row',0,NULL)",
 ];
 $seed = function () use ($d, $tables) {
@@ -62,6 +63,17 @@ foreach ([['a', 'b'], ['x', ['alpha']], [[['ALPHA']]], [['name' => 'cafe']], [[]
 foreach ([1.5, true, [5.0], [true, 1], [1.5, '1.5'], [false]] as $v) { $send('POST', 'newberth', ['berth' => 50, 'label' => $v]); if (is_array($v)) { $send('POST', 'allnamed', ['names' => $v]); } }
 foreach (['2024-01-02', 'y', '2024-01-03', '20240102', '0'] as $v) { $send('POST', 'since', ['from' => $v]); }
 foreach ([2.5, '3', 'x'] as $rate) { $send('POST', 'kept/fare', ['rate' => $rate]); }
+
+// A key of text: `moorings` holds one for the text of each value, and names each number matches.
+foreach (['0', 0, true, false, null, 1.5, 10.0, 1e25, 5, '5', '05', 'abc', 'ABC', 'abc ', '', 'none', ['0'], ['a' => 1], [], '-'] as $v) {
+    $given = $v === '-' ? [] : ['key' => $v];
+    foreach (['find', 'count', 'drop'] as $x) { $send('POST', "moored/$x", $given); }
+    $token = json_encode($v === '-' ? ['u' => 1] : ['t' => $v], JSON_PRESERVE_ZERO_FRACTION);
+    foreach (['claimed', 'here', 'orfail', 'name'] as $x) { $send('POST', "moored/$x", ['token' => $token]); }
+}
+foreach (['not json', '5', 'null'] as $token) { $send('POST', 'moored/claimed', ['token' => $token]); }
+foreach (['0', '1', '01', 'x'] as $id) { $send('GET', "moored/number/$id"); $send('GET', "moored/asked?key=$id"); }
+$send('GET', 'moored/asked');
 
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];

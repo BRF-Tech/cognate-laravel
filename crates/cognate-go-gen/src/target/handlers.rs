@@ -5289,6 +5289,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                 ));
                 (t, Ty::Json)
             }
+            // The text PHP casts a `string` key to.
+            ("key_text", [Ty::Json]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.KeyText({})", code(0)));
+                (t, Ty::Json)
+            }
             // A case of a column's enum: the value PHP binds.
             ("enum_case", [Ty::Str, Ty::Str, Ty::Str]) => (code(2), Ty::Str),
             ("text_int_key", [Ty::Str]) => {

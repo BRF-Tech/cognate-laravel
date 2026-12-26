@@ -58,6 +58,10 @@ return new class extends Migration
             $table->string('name');
             $table->string('slug')->unique();
         });
+        Schema::create('moorings', function (Blueprint $table) {
+            $table->string('id', 36)->primary();
+            $table->string('name', 20);
+        });
         Schema::create('boat_quay', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('boat_id');

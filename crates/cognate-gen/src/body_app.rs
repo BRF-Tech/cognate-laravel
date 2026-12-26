@@ -9634,6 +9634,45 @@ impl T<'_, '_> {
         )))
     }
 
+    /// On MySQL, the JSON text (or null) `find()` and `whereKey()` compare the key `f` of `m` with
+    /// when they are given `x`. `Ok(None)`: `x` as it is; `Err`: a gap.
+    pub(super) fn key_as_text(
+        &mut self,
+        line: u32,
+        m: &ir::Model,
+        f: &ir::Field,
+        x: &E,
+        xt: &Ty,
+    ) -> Result<Option<E>, ()> {
+        let scalar = |t: &Ty| matches!(t, Ty::Int | Ty::Float | Ty::Bool | Ty::Str | Ty::Json);
+        let given = scalar(xt) || matches!(xt, Ty::Opt(t) if scalar(t));
+        if !given || crate::mysql_queries::is_text(x, xt, &self.numbers) {
+            return Ok(None);
+        }
+        match m.writes.text_key() {
+            Some(true) => {
+                let x = if *xt == Ty::Json {
+                    x.clone()
+                } else {
+                    E::ToJson(Box::new(x.clone()))
+                };
+                Ok(Some(E::App(Box::new(AppE::Php {
+                    op: "key_text",
+                    args: vec![x],
+                }))))
+            }
+            None if f.ty == FieldType::Text => {
+                self.app_gap(
+                    line,
+                    "MySQL find() by a text key whose model's key type isn't known",
+                    format!("`{}`: PHP compares with the value or with its text", m.name),
+                );
+                Err(())
+            }
+            _ => Ok(None),
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn query_link(
         &mut self,
@@ -9827,6 +9866,34 @@ impl T<'_, '_> {
             }
             to_column(t, f, x.for_column(), &xt, op)
         };
+        // The value of `find()` or `whereKey()`: on MySQL the text of it where the model's key type
+        // is `string`, as `Builder::whereKey()` casts it before it binds it.
+        let key_value = |t: &mut Self, f: &ir::Field, x: E, xt: &Ty| -> Option<E> {
+            if t.app()?.driver == Some(ir::Driver::MySql) {
+                match t.key_as_text(line, m, f, &x, xt) {
+                    Ok(Some(text)) => {
+                        return Some(E::App(Box::new(AppE::Php {
+                            op: "int_key",
+                            args: vec![text, E::Int(64), E::Str("eq".to_owned())],
+                        })));
+                    }
+                    Ok(None) => {}
+                    Err(()) => return None,
+                }
+            }
+            to_column(t, f, x.for_column(), xt, "eq")
+        };
+        // The request's own value as it was sent, where the key's text is asked for.
+        let key_given = |t: &mut Self, v: &Expr| -> Option<(E, Ty)> {
+            let (x, xt) = t.expr(line, v)?;
+            if t.app()?.driver == Some(ir::Driver::MySql)
+                && m.writes.text_key() == Some(true)
+                && let Some(raw) = x.input_raw(true)
+            {
+                return Some((raw, Ty::Json));
+            }
+            Some((x, xt))
+        };
         let guard = |q: &mut AppQuery, f: &ir::Field, v: E| -> E {
             match v {
                 E::App(a) => match *a {
@@ -9925,7 +9992,13 @@ impl T<'_, '_> {
             }
             ("whereKey", 1) => {
                 let f = m.fields.iter().find(|f| f.name == "id" || f.key)?.clone();
-                let v = filter_value(self, &f, pos(0)?, "eq")?;
+                let (x, xt) = key_given(self, pos(0)?)?;
+                let v = match x.input_raw(true) {
+                    Some(raw) if self.app()?.driver == Some(ir::Driver::MySql) => {
+                        key_value(self, &f, raw, &Ty::Json)?
+                    }
+                    _ => key_value(self, &f, x, &xt)?,
+                };
                 let v = guard(q, &f, v);
                 q.filters.push((f.name.clone(), "eq", v));
             }
@@ -10197,14 +10270,19 @@ impl T<'_, '_> {
                 let v = if meth == "findOrFail" {
                     // `ModelNotFoundException` prints the key as the app gave it: bound once
                     // (`FIND_KEY`), the query takes it in its column's form.
-                    let (x, xt) = self.expr(line, pos(0)?)?;
-                    let v =
-                        to_column(self, &f, E::Var(FIND_KEY.to_owned(), xt.clone()), &xt, "eq")?;
+                    let (x, xt) = key_given(self, pos(0)?)?;
+                    let v = key_value(self, &f, E::Var(FIND_KEY.to_owned(), xt.clone()), &xt)?;
                     // Text of a number finds its row, and the message prints the same.
                     q.find_key = Some((x.for_column(), xt));
                     v
                 } else {
-                    filter_value(self, &f, pos(0)?, "eq")?
+                    let (x, xt) = key_given(self, pos(0)?)?;
+                    match x.input_raw(true) {
+                        Some(raw) if self.app()?.driver == Some(ir::Driver::MySql) => {
+                            key_value(self, &f, raw, &Ty::Json)?
+                        }
+                        _ => key_value(self, &f, x, &xt)?,
+                    }
                 };
                 let v = guard(q, &f, v);
                 q.end = QEnd::Find(v, meth == "findOrFail");
