@@ -732,10 +732,17 @@ foreach ($programs as $program => [$port]) {
     }
     $before = $named($browser);
     $failed = $browser->ask($port, '/board', keep: true);
+    $check($failed['status'] === 500 && $failed['cookies'] === ['XSRF-TOKEN', SESSION_COOKIE] && $failed['xsrf'] === "the session's", "$what: {$short($failed)}");
+    if ($named($browser) === $before) {
+        // The login gave the session another ID and deleted this one: there may be nothing left to read.
+        $check(false, "$what: the browser still has the cookie of the session from before the login");
+        $forget($email);
+
+        continue;
+    }
     $left = json_decode($store($browser, 'dump'), true);
     $in = array_filter($left['keys'], fn ($k) => str_starts_with($k, 'login_web_')) !== [];
-    $check($failed['status'] === 500 && $failed['cookies'] === ['XSRF-TOKEN', SESSION_COOKIE] && $failed['xsrf'] === "the session's", "$what: {$short($failed)}");
-    $check($named($browser) !== $before && $in && in_array('cart', $left['keys'], true), "$what: the session has ".implode(' ', $left['keys']));
+    $check($in && in_array('cart', $left['keys'], true), "$what: the session has ".implode(' ', $left['keys']));
     $check($browser->ask($port, '/me', true)['status'] === 200, "$what, then /me");
     $forget($email);
 }
