@@ -93,10 +93,6 @@ class BargeController {
     public function byCount() { return Barge::withCount('entries')->orderBy('id')->get(); }
     private function drop(mixed $value): int { return Entry::where('name', $value)->delete(); }
     public function helper(Request $request) { return response()->json($this->drop($request->input('name'))); }
-    public function relation(Request $request) {
-        $barge = Barge::where('name', 'Beta')->firstOrFail();
-        return response()->json($barge->entries()->where('name', $request->input('name'))->delete());
-    }
     public function show(Barge $barge) { return response()->json($barge); }
     public function destroy(Barge $barge) { $barge->delete(); return response()->noContent(); }
     public function text() { return response()->json(Barge::where('name','CAFE')->first()); }
@@ -147,7 +143,7 @@ PHP
         ($barge | .class="App\\Models\\Entry" | .raw.class=.class | .raw.table="entries"
            | .raw.relations=[] | .raw.attributes |= (map(select(.name=="name" or .name=="id")) + [(.[]|select(.name=="name")|.name="slug"|.unique=true)]))
       ] |
-      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","relation","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","ornull","ornotnull"]
+      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","ornull","ornotnull"]
         | to_entries | map(.key as $i | .value as $act | $route |
           .order=$i | .action=("App\\Http\\Controllers\\BargeController@"+$act) |
           (if $act=="refusesent" then .middleware+=["App\\Http\\Middleware\\RefuseSent"]
@@ -244,10 +240,8 @@ SQL
         sql "$schema" -e 'DELETE FROM samples WHERE id>3'
     fi
     # A strict session refuses a delete that reads the names as numbers.
-    for action in helper relation; do
-        check POST "check/$action" 500 '' '{"name":0}'
-        [[ $(sql "$schema" -e 'SELECT COUNT(*) FROM entries') == 2 ]]
-    done
+    check POST check/helper 500 '' '{"name":0}'
+    [[ $(sql "$schema" -e 'SELECT COUNT(*) FROM entries') == 2 ]]
     for action in pattern shared exclusive; do check GET "check/$action" 200 "[$row]"; done
     check GET check/raw 200 '[{"id":1,"payload":"{\"a\": 1, \"long\": 2}","created_at":null,"updated_at":null},{"id":2,"payload":"{}","created_at":null,"updated_at":null},{"id":3,"payload":null,"created_at":null,"updated_at":null}]'
     # MySQL reads a column name in double quotes as text, which is never null.

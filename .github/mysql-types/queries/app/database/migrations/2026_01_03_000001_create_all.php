@@ -43,6 +43,11 @@ return new class extends Migration
             $table->index(['tag', 'score']);
             $table->index(['kind', 'score']);
         });
+        Schema::create('flags', function (Blueprint $table) {
+            $table->id();
+            $table->string('tag', 20)->unique();
+            $table->string('note', 20);
+        });
         Schema::create('boat_quay', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('boat_id');

@@ -40,7 +40,7 @@ class WriteController extends Controller
         $data = $request->validate(['name' => 'required|string|max:40', 'grade' => 'required|integer']);
         $hand = Hand::firstOrCreate(['boat_id' => $boat->id, 'name' => $data['name']], ['grade' => $data['grade']]);
 
-        return response()->json($hand);
+        return response()->json(['id' => $hand->id]);
     }
 
     public function setHand(Request $request, Boat $boat)
@@ -48,7 +48,7 @@ class WriteController extends Controller
         $data = $request->validate(['name' => 'required|string|max:40', 'grade' => 'required|integer']);
         $hand = Hand::updateOrCreate(['boat_id' => $boat->id, 'name' => $data['name']], ['grade' => $data['grade']]);
 
-        return response()->json($hand);
+        return response()->json(['id' => $hand->id]);
     }
 
     public function grade(Request $request, Boat $boat)

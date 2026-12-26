@@ -9,6 +9,7 @@ $tables = [
     'boats' => "(1,'alpha',3,1,'2024-01-02 03:04:05',1,NULL,NULL,NULL),(2,'Café',7,1,NULL,2,'2024-01-01 00:00:00','2024-01-01 00:00:00',NULL),(3,'5 oars',1,0,'2024-01-02 03:04:06',NULL,NULL,NULL,NULL),(4,'ALPHA ',7,1,NULL,NULL,NULL,NULL,NULL),(5,'gone',3,1,NULL,1,NULL,NULL,'2024-02-02 00:00:00')",
     'quays' => "(1,'north'),(2,'south')",
     'fares' => "(1,9.99,0.1,'2024-02-29'),(2,10,0.30000000000000004,NULL),(3,0,1e20,'2024-03-01'),(4,1,1,CURDATE()),(5,1,1,CURDATE() + INTERVAL 40 DAY)",
+    'flags' => "(1,'x','5th'),(2,'y','red')",
     'guests' => "(1,'x','sail',9,NULL),(2,'x','sail',3,NULL),(3,'x','row',1,NULL),(4,'y','sail',0,NULL),(5,'x','sail',2,'2024-01-01 00:00:00'),(6,'z','sail',3,NULL),(7,'x','row',0,NULL)",
 ];
 $seed = function () use ($d, $tables) {
@@ -52,6 +53,7 @@ foreach (['seat', 'move'] as $x) { foreach (['x', 'X', 'y', 'new'] as $tag) { fo
 foreach (['x', 'X ', 'none', '0', 0, 5, 1.5, true, false, null] as $tag) { foreach (['tagged/select', 'tagged/delete', 'tagged/update', 'guests/leave', 'kept/leave', 'kept/given', 'kept/sent'] as $path) { $send('POST', $path, ['tag' => $tag]); } }
 
 foreach ([1, 2, 3, 4] as $id) { foreach (['ana', 0, 5, false, null] as $n) { $send('POST', "tagged/crew/$id", ['name' => $n]); } }
+foreach ([1, 4, 6] as $id) { foreach (['red', 0, 5, 7, false, null] as $n) { $send('POST', "tagged/flag/$id", ['note' => $n]); $send('POST', "tagged/unflag/$id", ['note' => $n]); } }
 foreach ([['a', 'b'], ['x', ['alpha']], [[['ALPHA']]], [['name' => 'cafe']], [[], ['a', 'b']]] as $v) { $send('POST', 'listed', ['names' => $v]); }
 foreach ([1.5, true, [5.0], [true, 1], [1.5, '1.5'], [false]] as $v) { $send('POST', 'newberth', ['berth' => 50, 'label' => $v]); if (is_array($v)) { $send('POST', 'allnamed', ['names' => $v]); } }
 foreach (['2024-01-02', 'y', '2024-01-03', '20240102', '0'] as $v) { $send('POST', 'since', ['from' => $v]); }
