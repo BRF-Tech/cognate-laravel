@@ -548,7 +548,9 @@ contexts: two tenants can use the same key.
 
 `describe` tells Rust where the tenant's data is, never how to log in to it: for stancl,
 `{driver, connection, schema}` with the PostgreSQL schema manager (one schema per tenant in one
-database) or `{driver, connection, database}` otherwise. Whatever an initializer returns, keys that
+database) or `{driver, connection, database}` otherwise. `own_connection: true` says that the tenant
+has connection settings of its own (`tenancy_db_host`, `tenancy_db_username`): the generated app
+has no such connection and refuses the tenant. Whatever an initializer returns, keys that
 look like credentials (`pass`, `secret`, `token`, `credential`, `dsn`, `url`, `user`, `host`,
 `port`, `...key`) and non-scalar values are dropped before the answer leaves PHP.
 
@@ -566,8 +568,8 @@ pool's `after_connect`), and the per-checkout hook is internal (`before_acquire`
 It can choose a connection per request: `DatabaseManager::add_connection` registers a connection at
 run time ("in boot hooks, in `booted` callbacks, and during requests"), and
 `db::using_connection(name, future)` makes it the default for one future (a task-local override
-that the framework's own spawned tasks inherit). `cognate::context_connection` (feature `postgres`)
-puts them together:
+that the framework's own spawned tasks inherit). `cognate::context_connection` (features `postgres`
+and `mysql`) puts them together:
 
 ```rust
 let connection = cognate::context_connection(&tenant, "pgsql")?;   // "pgsql@tenant_acme", once
@@ -583,6 +585,12 @@ schema must be a plain lowercase identifier (`PhpContext::schema` checks it). Ea
 own pool with `base`'s `max_connections`, opened lazily and closed when idle; lower
 `max_connections` for apps with many tenants. Inside a transaction, `SET LOCAL search_path` on the
 transaction's connection is the alternative that needs no pool per tenant.
+
+On MySQL each tenant has a database (`driver` is `mysql`). The connection is `<base>@<database>`, and
+every new one runs ``USE `<database>` `` after `base`'s own statements. When it fails, the connection
+isn't opened: a query for a tenant never runs in the central database. Its name may have ASCII
+letters, digits, `_`, `-` and `$`. MySQL has no fallback like `public`, so a table that only the
+central database has isn't found in a tenant, as in PHP.
 
 ## Calls as the PHP user: `acting_as`
 

@@ -29,7 +29,7 @@ mod bridge;
 #[cfg(feature = "laravel")]
 mod callback;
 mod config;
-#[cfg(feature = "postgres")]
+#[cfg(any(feature = "mysql", feature = "postgres"))]
 mod database;
 mod download;
 mod error;
@@ -56,7 +56,7 @@ pub use bridge::{
 #[cfg(feature = "laravel")]
 pub use callback::{Callback, Callbacks, JOB_CALLBACK, callback_routes};
 pub use config::BridgeConfig;
-#[cfg(feature = "postgres")]
+#[cfg(any(feature = "mysql", feature = "postgres"))]
 pub use database::context_connection;
 pub use download::Download;
 pub use error::{BridgeError, PhpError};

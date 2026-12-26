@@ -387,11 +387,12 @@ pub fn dependency(app: &App) -> String {
         CognateDep::Git(url) => format!("git = {}", lit(url)),
         CognateDep::Path(path) => format!("path = {}", lit(path)),
     };
-    // `context_connection` (a tenant's PostgreSQL schema) is behind the `postgres` feature.
-    let features = if app.bridge.tenant {
-        "\"laravel\", \"postgres\""
-    } else {
-        "\"laravel\""
+    // `context_connection` (a tenant's PostgreSQL schema or MySQL database) is behind the feature
+    // of its driver.
+    let features = match (app.bridge.tenant, app.driver) {
+        (false, _) => "\"laravel\"",
+        (true, crate::ir::Driver::MySql) => "\"laravel\", \"mysql\"",
+        (true, _) => "\"laravel\", \"postgres\"",
     };
     format!(
         "# The bridge to the PHP app (docs/bridge.md): forwarded routes, calls, contexts.\ncognate = {{ {source}, features = [{features}] }}\n"
@@ -416,7 +417,9 @@ pub fn env_example(app: &App) -> String {
         s.push_str("# The routes a package owns (http_forward). src/bridge.rs already forwards these; the PHP\n");
         s.push_str("# app's cognate-bridge.forward.prefixes must list them too (cognate/php/cognate-bridge.php).\n");
         let _ = writeln!(s, "COGNATE_BRIDGE_FORWARD={}", prefixes.join(","));
-        if app.bridge.tenant {
+        if app.bridge.tenant && app.driver == crate::ir::Driver::MySql {
+            s.push_str("# tenant_context: a tenant's queries run on the connection the PHP app's tenancy uses as its\n# template (`mysql`), in the tenant's own database. DB_USERNAME needs access to each of them.\n");
+        } else if app.bridge.tenant {
             s.push_str("# tenant_context: a tenant's queries run on the connection the PHP app's tenancy uses as its\n# template (`pgsql` for stancl/tenancy's PostgreSQL schemas), with the tenant's schema. Name\n# the Rust app's default connection the same way.\nDB_CONNECTION=pgsql\n");
         }
     }
@@ -734,8 +737,8 @@ pub fn adapter_manifest(app: &App) -> Option<String> {
 const TENANT: &str = r#"
 /// `tenancy()->initialize($tenant)` (stancl/tenancy): the PHP app resolves the tenant by its key
 /// (`cognate-bridge.contexts.tenant`, the `StanclTenancy` initializer) and says where its data is;
-/// the Rust app's own queries for it run on `<template connection>@<schema>`, which
-/// `cognate::context_connection` registers once (`SET search_path TO "<schema>", public`).
+/// the Rust app's own queries for it run on a connection to that schema or database, which
+/// `cognate::context_connection` registers once.
 ///
 /// Returns the context (later bridge calls run in it with `bridge.in_context(..)`) and the
 /// connection's name.

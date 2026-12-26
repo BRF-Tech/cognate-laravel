@@ -17,7 +17,8 @@ use Cognate\Bridge\BridgeException;
  *
  * describe() tells Rust where the tenant's data lives: `schema` with the PostgreSQL schema
  * manager (one schema per tenant in one database), else `database`; plus `driver` and the
- * template `connection` name. Never the username or password stancl may keep for the tenant.
+ * template `connection` name, and `own_connection` when the tenant has connection settings of its
+ * own. Never the settings themselves: stancl may keep a username, a password or a host.
  *
  * The package isn't a dependency of brf-tech/cognate-laravel: this class is only loaded when an app lists
  * it in `cognate-bridge.contexts`.
@@ -71,6 +72,10 @@ final class StanclTenancy implements ContextInitializer
                 $data['schema'] = $name;
             } else {
                 $data['database'] = $name;
+            }
+            // `tenancy_db_*` on the tenant, beside the name and the template: another server or login.
+            if (method_exists($database, 'tenantConfig') && $database->tenantConfig() !== []) {
+                $data['own_connection'] = true;
             }
         }
 

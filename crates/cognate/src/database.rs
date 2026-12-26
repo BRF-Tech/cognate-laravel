@@ -1,4 +1,5 @@
-//! `tenant_context` on the Rust side: the app's own queries in a PHP tenant's PostgreSQL schema.
+//! `tenant_context` on the Rust side: the app's own queries in a PHP tenant's PostgreSQL schema or
+//! MySQL database.
 //!
 //! laravel-rust 0.1.4 has no hook that runs on each checkout of a pooled connection, so a
 //! request can't change `search_path` on a shared pool. It can choose a connection per request:
@@ -6,7 +7,8 @@
 //! callbacks, and during requests"), `ConnectionConfig::initialize` adds SQL that runs on every
 //! new physical connection, and `db::using_connection(name, future)` makes a connection the
 //! default for one future (a task-local override). [`context_connection`] puts the three
-//! together: one small pool per tenant schema, whose connections start with `SET search_path`.
+//! together: one small pool per tenant, whose connections start with `SET search_path`, or with
+//! `USE` on MySQL. When that statement fails, the connection isn't opened.
 
 use laravel::db::AssertSqlSafe;
 
@@ -15,7 +17,9 @@ use crate::bridge::PhpContext;
 /// The name of a database connection whose queries run in `context`'s PostgreSQL schema, then
 /// the schemas of `base`'s own `search_path` default (`public`). The connection is `base`'s
 /// configuration plus `SET search_path TO "<schema>", public` on every new physical
-/// connection, registered as `<base>@<schema>` the first time it is asked for.
+/// connection, registered as `<base>@<schema>` the first time it is asked for. For a tenant with a
+/// MySQL database of its own it is `<base>@<database>`, whose connections run `USE` instead; the
+/// database's name must need no escaping ([`PhpContext::database`]).
 ///
 /// ```no_run
 /// # async fn example(bridge: &dyn cognate::PhpBridge) -> laravel::Result<()> {
@@ -36,26 +40,45 @@ use crate::bridge::PhpContext;
 ///
 /// # Errors
 ///
-/// Fails when PHP gave no schema for the context (`data.schema`: the stancl/tenancy adapter
-/// gives one with the PostgreSQL schema manager), when it isn't a plain lowercase identifier,
-/// or when `base` isn't a configured connection.
+/// Fails when PHP gave neither a schema for the context (`data.schema`: the stancl/tenancy adapter
+/// gives one with the PostgreSQL schema manager) nor a MySQL database (`data.driver` and
+/// `data.database`), when the name isn't a plain one, when the tenant has a server or a login of
+/// its own (`data.own_connection`), or when `base` isn't a configured connection.
 pub fn context_connection(context: &PhpContext, base: &str) -> laravel::Result<String> {
-    let schema = context.schema().ok_or_else(|| {
+    let (place, start) = place(context).map_err(|why| {
         laravel::Error::from(crate::BridgeError::Config(format!(
-            "the `{}` context `{}` has no PostgreSQL schema (data.schema)",
+            "the `{}` context `{}` {why}",
             context.name, context.id
         )))
     })?;
-    let name = format!("{base}@{schema}");
+    let name = format!("{base}@{place}");
     let manager = laravel::db::manager();
     if !manager.connection_names().contains(&name) {
         let config = manager
             .configuration(base)?
-            .initialize(AssertSqlSafe(search_path(schema)));
+            .initialize(AssertSqlSafe(start));
         manager.add_connection(name.clone(), config);
     }
 
     Ok(name)
+}
+
+/// Where the context's data is, and the SQL that takes a new connection there.
+fn place(context: &PhpContext) -> Result<(&str, String), &'static str> {
+    if context.get::<bool>("own_connection") == Some(true) {
+        return Err("has a server or a login of its own (data.own_connection)");
+    }
+    if context.get::<String>("driver").as_deref() == Some("mysql") {
+        let database = context
+            .database()
+            .ok_or("has no MySQL database (data.database)")?;
+        return Ok((database, format!("USE `{database}`")));
+    }
+    let schema = context
+        .schema()
+        .ok_or("has no PostgreSQL schema (data.schema)")?;
+
+    Ok((schema, search_path(schema)))
 }
 
 /// `SET search_path` for a schema that [`PhpContext::schema`] already checked.
@@ -73,5 +96,35 @@ mod tests {
             search_path("tenant_acme"),
             "SET search_path TO \"tenant_acme\", public"
         );
+    }
+
+    #[test]
+    fn a_tenant_has_a_schema_or_a_mysql_database() {
+        let at = |data: serde_json::Value| {
+            let context = PhpContext {
+                name: "tenant".to_owned(),
+                id: "acme".to_owned(),
+                data: data.as_object().unwrap().clone(),
+            };
+            place(&context).map(|(place, start)| (place.to_owned(), start))
+        };
+        let mysql = serde_json::json!({"driver": "mysql", "database": "tenant-acme"});
+        assert_eq!(
+            at(mysql.clone()).unwrap(),
+            ("tenant-acme".to_owned(), "USE `tenant-acme`".to_owned())
+        );
+        let schema = serde_json::json!({"driver": "pgsql", "schema": "acme"});
+        assert_eq!(at(schema).unwrap().0, "acme");
+        // Neither takes the other's place, and nothing falls back to the central database.
+        for data in [
+            serde_json::json!({"driver": "mysql", "schema": "acme"}),
+            serde_json::json!({"driver": "pgsql", "database": "acme"}),
+            serde_json::json!({"driver": "mysql", "database": "a`b"}),
+            serde_json::json!({"driver": "sqlite", "database": "acme"}),
+            serde_json::json!({"driver": "mysql", "database": "acme", "own_connection": true}),
+            serde_json::json!({}),
+        ] {
+            assert!(at(data.clone()).is_err(), "{data}");
+        }
     }
 }

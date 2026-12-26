@@ -12,7 +12,6 @@ import (
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
-	"go.laravel.com/db/postgres"
 	"go.laravel.com/web"
 
 	"app/php"
@@ -21,12 +20,9 @@ import (
 // Database is the app's default connection, the template of a tenant's (configure sets it).
 var Database config.Connection
 
-// DefaultConnection is the name of the PHP app's default connection (DB_CONNECTION).
-var DefaultConnection = "pgsql"
-
 var (
-	schemasMu sync.Mutex
-	schemas   = map[string]*db.DB{}
+	tenantsMu sync.Mutex
+	tenants   = map[string]*db.DB{}
 )
 
 type tenantKey struct{}
@@ -41,8 +37,8 @@ type kept struct {
 
 // InTenant is tenancy()->initialize($tenant) (stancl/tenancy): the PHP app resolves the
 // tenant by its key (cognate-bridge.contexts.tenant, POST context/resolve) and says where its
-// data is; the rest of the request runs on the default connection with search_path
-// "<schema>", public. Bridge calls use the tenant's context. Handlers continue with the
+// data is; the rest of the request runs on a connection to that schema or database
+// (tenantConnection). Bridge calls use the tenant's context. Handlers continue with the
 // returned request, and app functions pass it back to their caller so the tenant stays
 // active as it does in PHP.
 func InTenant(r *web.Request, key string) (*web.Request, error) {
@@ -57,7 +53,7 @@ func InTenant(r *web.Request, key string) (*web.Request, error) {
 	return inTenant(r, tenant, conn), nil
 }
 
-// resolveTenant asks the PHP app for the tenant key and opens its schema's pool.
+// resolveTenant asks the PHP app for the tenant key and opens its pool.
 func resolveTenant(r *web.Request, key string) (*bridge.PhpContext, *db.DB, error) {
 	if Client == nil {
 		return nil, nil, php.HTTP(500, "the bridge isn't set up: COGNATE_BRIDGE_URL")
@@ -69,7 +65,7 @@ func resolveTenant(r *web.Request, key string) (*bridge.PhpContext, *db.DB, erro
 	if tenant == nil {
 		return nil, nil, php.HTTP(500, "the PHP app doesn't know the tenant `"+key+"`")
 	}
-	conn, err := schemaConnection(tenant)
+	conn, err := tenantConnection(tenant)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -89,7 +85,7 @@ func inTenant(r *web.Request, tenant *bridge.PhpContext, conn *db.DB) *web.Reque
 }
 
 // RunIn is $tenant->run(fn) (stancl/tenancy's TenantRun::run): fn runs in the tenant key, its
-// queries on the tenant's schema and its bridge calls in the tenant's context; afterwards the
+// queries on the tenant's connection and its bridge calls in the tenant's context; afterwards the
 // request is as it was (the tenant before it, or none). run() gives the tenant back when it
 // ends, so a middleware around $next doesn't see it (KeepTenant), nor a tenant fn initializes
 // itself: fn keeps its tenant in a place of its own (as Cognate's run_in, in its own keep scope).
@@ -168,11 +164,11 @@ func EndTenant(ctx context.Context, location string) error {
 }
 
 // ReconnectTenants discards idle connections left over from an earlier replay.
-// A schema being opened holds the same lock until its pool is in the map.
+// A pool being opened holds the same lock until it is in the map.
 func ReconnectTenants() {
-	schemasMu.Lock()
-	defer schemasMu.Unlock()
-	for _, conn := range schemas {
+	tenantsMu.Lock()
+	defer tenantsMu.Unlock()
+	for _, conn := range tenants {
 		pool := conn.Pool()
 		// Laravel Go's db.Config.Apply sets the idle and open limits alike.
 		limit := pool.Stats().MaxOpenConnections
@@ -181,23 +177,28 @@ func ReconnectTenants() {
 	}
 }
 
-// schemaConnection is the pool of the tenant's PostgreSQL schema: the default connection's
-// settings, and SET search_path TO "<schema>", public on every new connection, opened the
-// first time a tenant of that schema is asked for.
-func schemaConnection(tenant *bridge.PhpContext) (*db.DB, error) {
-	var connection, schema string
+// tenantConnection is the pool of the tenant's schema or database (tenantPlace): the default
+// connection's settings, and the statement that takes every new connection there, opened the
+// first time the tenant is asked for. When that statement fails, the connection isn't opened.
+func tenantConnection(tenant *bridge.PhpContext) (*db.DB, error) {
+	var connection string
 	if raw, ok := tenant.Data["connection"]; !ok || json.Unmarshal(raw, &connection) != nil {
 		return nil, php.HTTP(500, "the PHP app's tenant context names no connection")
 	}
 	if connection != DefaultConnection {
 		return nil, php.HTTP(500, "the PHP app's tenant context names the connection `"+connection+"`, not the app's default")
 	}
-	if raw, ok := tenant.Data["schema"]; !ok || json.Unmarshal(raw, &schema) != nil || !isIdentifier(schema) {
-		return nil, php.HTTP(500, "the `"+tenant.Name+"` context `"+tenant.ID+"` has no PostgreSQL schema (data.schema)")
+	var own bool
+	if raw, ok := tenant.Data["own_connection"]; ok && (json.Unmarshal(raw, &own) != nil || own) {
+		return nil, php.HTTP(500, "the `"+tenant.Name+"` context `"+tenant.ID+"` has a server or a login of its own (data.own_connection)")
 	}
-	schemasMu.Lock()
-	defer schemasMu.Unlock()
-	if conn, ok := schemas[schema]; ok {
+	place, start, err := tenantPlace(tenant)
+	if err != nil {
+		return nil, err
+	}
+	tenantsMu.Lock()
+	defer tenantsMu.Unlock()
+	if conn, ok := tenants[place]; ok {
 		return conn, nil
 	}
 	conn, err := db.Open(db.Config{
@@ -205,28 +206,13 @@ func schemaConnection(tenant *bridge.PhpContext) (*db.DB, error) {
 		MaxConnections: Database.MaxConnections,
 		MaxLifetime:    Database.MaxLifetime,
 		TimePrecision:  Database.TimePrecision,
-		Init:           append(slices.Clone(Database.Init), `SET search_path TO "`+schema+`", public`),
-		Name:           connection + "@" + schema,
-	}, postgres.Driver)
+		Init:           append(slices.Clone(Database.Init), start),
+		Name:           connection + "@" + place,
+	}, tenantDriver)
 	if err != nil {
 		return nil, err
 	}
-	schemas[schema] = conn
+	tenants[place] = conn
 
 	return conn, nil
-}
-
-// isIdentifier is Cognate's check of a schema name: a lowercase PostgreSQL identifier.
-func isIdentifier(name string) bool {
-	if name == "" || len(name) > 63 {
-		return false
-	}
-	for i, c := range name {
-		lower := c >= 'a' && c <= 'z' || c == '_'
-		if !lower && (i == 0 || c < '0' || c > '9') {
-			return false
-		}
-	}
-
-	return true
 }

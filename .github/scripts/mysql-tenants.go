@@ -1,0 +1,207 @@
+package bootstrap
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/brf-tech/cognate-laravel/go/bridge"
+	laravel "go.laravel.com"
+	"go.laravel.com/db"
+	"go.laravel.com/web"
+
+	"app/bridgeapp"
+	"app/php"
+)
+
+// harborBridge stands in for PHP, which says where a tenant's data is.
+func harborBridge(t *testing.T) string {
+	key, err := bridge.DeriveKey(os.Getenv("APP_KEY"))
+	if err != nil {
+		t.Fatal("deriving the bridge's key")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var asked map[string]string
+		body, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(body, &asked)
+		id := asked["value"]
+		data := `"database":"tenant_north","own_connection":true`
+		if name := map[string]string{"1": "tenant_north", "2": "tenant-South1", "3": "tenant_gone"}[id]; name != "" {
+			data = `"database":"` + name + `"`
+		}
+		answer := `{"ok":true,"result":{"context":{"name":"tenant","id":"` + id + `","data":{"driver":"mysql","connection":"mysql",` + data + `}}}}`
+		w.Header().Set(bridge.HeaderSignature, key.Sign(bridge.ResponsePayload(r.Header.Get(bridge.HeaderNonce), http.StatusOK, []byte(answer))))
+		_, _ = io.WriteString(w, answer)
+	}))
+	t.Cleanup(server.Close)
+
+	return server.URL
+}
+
+// TestATenantsQueriesStayInItsDatabase has two tenants with a database each beside the central one,
+// on a real server. Every database has barges with its own names, so a query in the wrong one shows.
+func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
+	t.Setenv("COGNATE_BRIDGE_URL", harborBridge(t))
+	t.Setenv("APP_BASE_PATH", t.TempDir())
+	app, err := laravel.New(Options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+	names := func(r *web.Request) (string, error) {
+		return db.SelectOne[string](r, "SELECT CONCAT(DATABASE(), ':', GROUP_CONCAT(name ORDER BY id)) FROM barges")
+	}
+	backend := func(r *web.Request) (string, error) { return db.SelectOne[string](r, "SELECT CAST(CONNECTION_ID() AS CHAR)") }
+	reads := func(r *web.Request, want string) {
+		t.Helper()
+		if got, err := names(r); err != nil || got != want {
+			t.Errorf("read %q, %v; want %q", got, err, want)
+		}
+	}
+	write := func(name string) func(*web.Request) (struct{}, error) {
+		return func(r *web.Request) (struct{}, error) {
+			_, err := db.Exec(r, "INSERT INTO barges (name) VALUES (?)", name)
+
+			return struct{}{}, err
+		}
+	}
+	r := web.NewRequest(httptest.NewRequest(http.MethodPost, "/", nil)).WithContext(app.Context(t.Context()))
+	before := os.Getenv("DB_DATABASE") + ":north,south,gone"
+	reads(r, before)
+	stop := errors.New("stop")
+	_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
+		reads(r, "tenant_north:n1")
+		_, err := bridgeapp.RunIn(r, "2", func(r *web.Request) (struct{}, error) {
+			reads(r, "tenant-South1:s1")
+			_, err := write("s2")(r)
+			if central, e := php.OnCentral(r, names); e != nil || central != before {
+				t.Errorf("central() read %q, %v", central, e)
+			}
+			reads(r, "tenant-South1:s1,s2")
+
+			return struct{}{}, err
+		})
+		if err != nil {
+			return struct{}{}, err
+		}
+		if _, err := write("n2")(r); err != nil {
+			return struct{}{}, err
+		}
+		reads(r, "tenant_north:n1,n2")
+		// The inner tenant fails and the outer one goes on.
+		_, err = bridgeapp.RunIn(r, "2", func(r *web.Request) (struct{}, error) {
+			if _, err := write("s3")(r); err != nil {
+				return struct{}{}, err
+			}
+
+			return struct{}{}, stop
+		})
+		if err != stop {
+			t.Errorf("the inner tenant's error is %v", err)
+		}
+		if _, err := write("n3")(r); err != nil {
+			return struct{}{}, err
+		}
+		reads(r, "tenant_north:n1,n2,n3")
+		// So does a statement that fails.
+		if _, err := bridgeapp.RunIn(r, "2", func(r *web.Request) (string, error) {
+			return db.SelectOne[string](r, "SELECT nothing FROM barges")
+		}); err == nil {
+			t.Error("a statement on a missing column ran")
+		}
+		reads(r, "tenant_north:n1,n2,n3")
+
+		return struct{}{}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reads(r, before)
+
+	// A database that isn't there: the write fails, and isn't made in the central one.
+	for _, key := range []string{"3", "4"} {
+		if _, err := bridgeapp.RunIn(r, key, write("lost")); err == nil {
+			t.Errorf("tenant %s was written", key)
+		}
+	}
+	reads(r, before)
+
+	// New physical connections go to the same places.
+	where := map[string]string{"1": "tenant_north:n1,n2,n3", "2": "tenant-South1:s1,s2,s3"}
+	old := map[string]string{}
+	for key := range where {
+		if old[key], err = bridgeapp.RunIn(r, key, backend); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bridgeapp.ReconnectTenants()
+	for key, want := range where {
+		if id, err := bridgeapp.RunIn(r, key, backend); err != nil || id == old[key] {
+			t.Errorf("tenant %s has the connection %q again, %v", key, id, err)
+		}
+		if got, err := bridgeapp.RunIn(r, key, names); err != nil || got != want {
+			t.Errorf("tenant %s read %q, %v", key, got, err)
+		}
+	}
+
+	// Both tenants and the central database at once.
+	var all sync.WaitGroup
+	for _, key := range []string{"1", "2", "", "2", "1"} {
+		all.Go(func() {
+			for range 40 {
+				got, err := names(r)
+				want := before
+				if key != "" {
+					got, err = bridgeapp.RunIn(r, key, names)
+					want = where[key]
+				}
+				if err != nil || got != want {
+					t.Errorf("tenant %q read %q, %v", key, got, err)
+				}
+			}
+		})
+	}
+	all.Wait()
+
+	// A middleware's tenant holds for its request alone.
+	for _, want := range []struct {
+		harbor string
+		status int
+		names  []string
+	}{
+		{"north", 200, []string{"n1", "n2", "n3"}},
+		{"gone", 500, nil},
+		{"south", 200, []string{"s1", "s2", "s3"}},
+		{"nobody", 404, nil},
+		{"", 401, nil},
+		{"north", 200, []string{"n1", "n2", "n3"}},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/api/check/harbor", strings.NewReader(""))
+		req.Header.Set("Accept", "application/json")
+		if want.harbor != "" {
+			req.Header.Set("X-Harbor", want.harbor)
+		}
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		var rows []struct{ Name string }
+		if res.Code == http.StatusOK {
+			if err := json.Unmarshal(res.Body.Bytes(), &rows); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var got []string
+		for _, row := range rows {
+			got = append(got, row.Name)
+		}
+		if res.Code != want.status || !slices.Equal(got, want.names) {
+			t.Errorf("%q answered %d %v; want %d %v", want.harbor, res.Code, got, want.status, want.names)
+		}
+	}
+}
