@@ -288,12 +288,15 @@ fn day_changed_in(
         return text.is_some() != original.is_some();
     };
     let written = |wall: DateTime| {
-        let at = crate::clock::from_db_wall_in(wall, tz).ok()?;
-        Some(crate::clock::db_text_in(at, tz))
+        match crate::clock::from_db_wall_in(wall, tz) {
+            Ok(at) => crate::clock::db_text_in(at, tz),
+            // The last days of the year 9999.
+            Err(_) => wall.strftime("%Y-%m-%d %H:%M:%S").to_string(),
+        }
     };
     let start = DateTime::new(day.year(), day.month(), day.day(), 0, 0, 0, 0).ok();
-    match date_wall(text, tz).and_then(written) {
-        Some(sent) => Some(sent) != start.and_then(written),
+    match date_wall(text, tz).map(written) {
+        Some(sent) => Some(sent) != start.map(written),
         None => true,
     }
 }
