@@ -761,17 +761,18 @@ pub(crate) fn tenant_model(facts: &Facts, class: &str) -> bool {
 /// null, named or not.
 fn named_columns(facts: &Facts, class: &str) -> Option<Vec<String>> {
     use crate::hooks::{self, Found, Member};
-    let returned = |method: &str| match hooks::find(facts, class, Member::Method(method), hooks::MODEL) {
-        Found::Absent => Some(None),
-        found => {
-            let [place] = found.places() else {
-                return None;
-            };
-            let m = hooks::method_at(facts, place, method)?;
-            match m.body.as_slice() {
-                [php::Stmt::Return(_, Some(e))] => Some(Some(e.clone())),
-                _ => None,
-            }
+    let returned = |method: &str| {
+        let found = hooks::find(facts, class, Member::Method(method), hooks::MODEL);
+        if found == Found::Absent {
+            return Some(None);
+        }
+        let [place] = found.places() else {
+            return None;
+        };
+        let m = hooks::method_at(facts, place, method)?;
+        match m.body.as_slice() {
+            [php::Stmt::Return(_, Some(e))] => Some(Some(e.clone())),
+            _ => None,
         }
     };
     let data = match returned("getDataColumn")? {
