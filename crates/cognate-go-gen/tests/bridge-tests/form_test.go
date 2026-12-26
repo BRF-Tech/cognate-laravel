@@ -29,6 +29,8 @@ const (
 	phpsPage = "http://localhost/panel/notes"
 	// The page PHP's session saw last.
 	before = "http://localhost/panel/before"
+	// The browser whose touch PHP answers with a pending flash nobody asked it to look for.
+	pending = "pending"
 )
 
 var token = strings.Repeat("t", 40)
@@ -64,12 +66,18 @@ func php(t *testing.T, asked *[]string) string {
 			var touch struct {
 				Hold     bool `json:"hold"`
 				Previous bool `json:"read_previous"`
+				Client   struct {
+					UserAgent string `json:"user_agent"`
+				} `json:"client"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&touch); err != nil {
 				t.Error(err)
 			}
 			*asked = append(*asked, map[bool]string{true: "held", false: "touched"}[touch.Hold])
 			body = `{"ok":true,"result":{"id":"` + strings.Repeat("i", 40) + `","token":"` + token + `","started":false,"config":{"cookie":"php_session","lifetime":120,"expire_on_close":false,"path":"/","domain":null,"secure":null,"http_only":true,"same_site":"lax","partitioned":false},"xsrf":true,"flash_seen":["status"]` + map[bool]string{true: `,"previous_url":"` + before + `"`}[touch.Previous] + `}}`
+			if touch.Client.UserAgent == pending {
+				body = `{"ok":true,"result":{"id":null,"token":null,"started":false,"config":null,"xsrf":false,"flash_consumed":false,"flash_pending":true}}`
+			}
 		default:
 			http.NotFound(w, r)
 
@@ -253,6 +261,14 @@ func TestARefusedFormLeavesItsMessagesInPHPsSession(t *testing.T) {
 	body, _ := io.ReadAll(res.Body)
 	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(body), "The title field is required.") {
 		t.Errorf("a JSON request: %d %s", res.StatusCode, body)
+	}
+
+	// The page doesn't run without its flash.
+	req = httptest.NewRequest(http.MethodGet, listPage, nil)
+	req.Header.Set("User-Agent", pending)
+	printed = ""
+	if res := send(req, nil); res.StatusCode != http.StatusInternalServerError || printed != "" {
+		t.Errorf("a pending flash: %d, and the page printed %q", res.StatusCode, printed)
 	}
 }
 
