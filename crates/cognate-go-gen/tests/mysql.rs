@@ -1217,6 +1217,7 @@ fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
     let schema = serde_json::json!({
         "schema": "cognate.db-schema/1",
         "driver": "mysql",
+        "schemas": ["central", "tenant"],
         "tables": [
             {
                 "name": "tenants",
