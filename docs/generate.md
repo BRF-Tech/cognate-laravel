@@ -502,6 +502,14 @@ One `#[model]` struct per PHP model:
 - **Soft deletes** and **tenancy**: noted on the struct. Laravel Rust has no query-level soft
   delete, so the generated code adds the condition to each query ([Soft deletes](#soft-deletes)).
   stancl/tenancy has no counterpart.
+- **A tenant's attributes** (stancl/tenancy's tenant model, or an app model with its
+  `VirtualColumn` or `HasDataColumn`): PHP spreads the row's `data` column over the attributes, so
+  the generated model keeps only `id`, where `getCustomColumns()` is the package's own or a literal
+  list that names it. A handler that reads another attribute, or writes such a model, isn't
+  generated. One difference stays: in a row whose `data` holds an `id` key, PHP takes the model's
+  `id` from `data` and the generated code from the `id` column. The package doesn't write that key
+  while `id` is in the list, so it happens only to a row written by hand, or before the list named
+  `id`.
 - **The user model** (config/auth.php's `users` provider, `App\Models\User` by default) with a
   non-null hashed `password` and a text `remember_token` it keeps derives `Authenticatable`,
   its `remember_token` becomes `RememberToken`, and `src/app.rs` registers the session guard

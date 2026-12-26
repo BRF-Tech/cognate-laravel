@@ -125,7 +125,7 @@
       "file": "src/models/workspace.rs",
       "source": "app/Models/Workspace.php",
       "details": {
-        "fields": 4,
+        "fields": 1,
         "relations": 0
       }
     },

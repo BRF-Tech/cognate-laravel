@@ -2,7 +2,6 @@
 // Regenerating overwrites this file.
 
 use laravel::model::{model};
-use crate::clock::DbTime;
 
 #[allow(unused_imports)]
 use super::*;
@@ -13,7 +12,4 @@ use super::*;
 #[model(table = "tenants", morph = "App\\Models\\Apiary")]
 pub struct Apiary {
     pub id: String,
-    pub r#created_at: Option<DbTime>,
-    pub r#updated_at: Option<DbTime>,
-    pub data: Option<crate::php::PhpJson>,
 }

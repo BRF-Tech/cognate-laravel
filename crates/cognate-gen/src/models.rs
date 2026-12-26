@@ -741,6 +741,43 @@ struct CastLeftOut {
     why: String,
 }
 
+/// Whether the model is stancl/tenancy's tenant, or uses the traits it keeps its attributes with.
+/// `VirtualColumn` spreads the `data` column over the attributes the model reads: any but `id`
+/// (`key_in_its_column`) may differ from the column of its name. The package's source isn't read:
+/// each class that brings the trait is named here.
+pub(crate) fn tenant_model(facts: &Facts, class: &str) -> bool {
+    let names = crate::hooks::lineage(facts, class);
+    [
+        "Stancl\\Tenancy\\Database\\Models\\Tenant",
+        "Stancl\\Tenancy\\Database\\Concerns\\HasDataColumn",
+        "Stancl\\VirtualColumn\\VirtualColumn",
+    ]
+    .iter()
+    .any(|n| names.contains(*n))
+}
+
+/// Whether `VirtualColumn` keeps `id` out of `data`: the package's own `getCustomColumns()` names
+/// it, and the app's does in a literal list. Another column the app names isn't sure: PHP reads a
+/// key of its name left in `data` first, as a row written before the column was named has.
+fn key_in_its_column(facts: &Facts, class: &str) -> bool {
+    use crate::hooks::{self, Found, Member};
+    const NAME: &str = "getCustomColumns";
+    let found = hooks::find(facts, class, Member::Method(NAME), hooks::MODEL);
+    if found == Found::Absent {
+        return true;
+    }
+    let [place] = found.places() else {
+        return false;
+    };
+    let method = hooks::method_at(facts, place, NAME);
+    match method.as_ref().map(|m| m.body.as_slice()) {
+        Some([php::Stmt::Return(_, Some(e))]) => {
+            crate::csrf::string_list(e).is_some_and(|names| names.iter().any(|n| n == "id"))
+        }
+        _ => false,
+    }
+}
+
 struct Pending {
     php: PhpModel,
     name: String,
@@ -1568,6 +1605,20 @@ fn analyze_with(
                     && f.uncast_time.is_none()
                     && matches!(f.ty, FieldType::Timestamp | FieldType::DateTime)
             });
+        if tenant_model(facts, &p.php.class) {
+            let key = key_in_its_column(facts, &p.php.class);
+            for f in std::mem::take(&mut p.model.fields) {
+                if key && f.name == "id" {
+                    p.model.fields.push(f);
+                } else {
+                    p.model.left_out.push((
+                        f.name,
+                        "stancl/tenancy reads a tenant's attributes from its `data` column"
+                            .to_owned(),
+                    ));
+                }
+            }
+        }
     }
     pending.retain(|p| {
         match kept_by_attributes(facts, &p.php.class, &p.table.name)
