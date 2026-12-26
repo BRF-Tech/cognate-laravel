@@ -13,8 +13,6 @@ use crate::model_events::ModelEvents;
 use crate::php;
 use crate::{Error, Result};
 
-const ELOQUENT_BUILDER: &str = "Illuminate\\Database\\Eloquent\\Builder";
-
 /// A route as `route:list --json` prints it.
 #[derive(Debug, Clone)]
 pub struct PhpRoute {
@@ -173,12 +171,15 @@ pub struct MassAssignment {
     pub unguarded: bool,
     /// `Model::preventsSilentlyDiscardingAttributes()`: a key `fill()` doesn't keep throws.
     pub prevents_silent_discards: bool,
+    /// `Model::$snakeAttributes`; true with older php-facts.
+    pub snake_attributes: bool,
 }
 
 fn mass_assignment(v: &Value) -> Option<MassAssignment> {
     Some(MassAssignment {
         unguarded: v.get("unguarded")?.as_bool()?,
         prevents_silent_discards: v.get("prevents_silent_discards")?.as_bool()?,
+        snake_attributes: v.get("snake_attributes") != Some(&Value::Bool(false)),
     })
 }
 
@@ -272,9 +273,13 @@ pub struct Facts {
     /// The registrations of model event listeners the app's source may make after the app has
     /// booted, read once on first use.
     model_event_sites: std::cell::OnceCell<Vec<crate::model_events::Site>>,
-    /// The names the app gives macros of Eloquent's builder, read once on first use; `None`
-    /// among them: one it computes.
-    query_macros: std::cell::OnceCell<BTreeSet<Option<String>>>,
+    /// The macros the booted app holds, its packages' among them, by class (`laravel.macros`,
+    /// php-facts' macros.php). `None` with older php-facts.
+    booted_macros: Option<BTreeMap<String, BTreeSet<String>>>,
+    /// Those and the ones in the app's source ([`Self::macros`]).
+    macros: std::cell::OnceCell<crate::macros::Macros>,
+    /// [`Self::own_json_names`].
+    own_json_names: std::cell::OnceCell<Option<String>>,
     /// The parameters of the app's own methods, by the method's name in lower case, read once on
     /// first use.
     own_params: std::cell::OnceCell<BTreeMap<String, BTreeSet<String>>>,
@@ -539,7 +544,18 @@ impl Facts {
                 })
                 .collect(),
             model_event_sites: std::cell::OnceCell::new(),
-            query_macros: std::cell::OnceCell::new(),
+            booted_macros: facts["laravel"]["macros"].as_object().map(|macros| {
+                let names = |names: &Value| {
+                    let names = names.as_array().into_iter().flatten();
+                    names.filter_map(string).collect()
+                };
+                let macros = macros.iter();
+                macros
+                    .map(|(class, of)| (class.clone(), names(of)))
+                    .collect()
+            }),
+            macros: std::cell::OnceCell::new(),
+            own_json_names: std::cell::OnceCell::new(),
             own_params: std::cell::OnceCell::new(),
             mass_assignment: mass_assignment(&facts["laravel"]["mass_assignment"]),
             http_middleware: HttpMiddleware::of(&facts).map(|http| http.read_sources(app_dir)),
@@ -570,43 +586,43 @@ impl Facts {
             .get_or_init(|| crate::model_events::sites(self))
     }
 
-    /// Whether the app may give Eloquent's builder a macro of this name, which PHP runs before a
-    /// model's scope.
-    pub fn query_macro(&self, name: &str) -> bool {
-        let macros = self.query_macros.get_or_init(|| {
-            let mut out = BTreeSet::new();
-            let mut read = |e: &php::Expr| {
-                let (class, method, args) = match e {
-                    php::Expr::StaticCall {
-                        class,
-                        method,
-                        args,
-                    } => (class.trim_start_matches('\\'), method, args),
-                    php::Expr::MethodCall { method, args, .. } => (ELOQUENT_BUILDER, method, args),
-                    _ => return,
+    /// The macros of the app and its packages on the classes PHP passes calls on from, read once on
+    /// first use.
+    pub(crate) fn macros(&self) -> &crate::macros::Macros {
+        self.macros
+            .get_or_init(|| crate::macros::Macros::of(self, self.booted_macros.as_ref()))
+    }
+
+    /// Where the app may keep the names of relations and accessors in every model's JSON as the
+    /// methods have them (`Model::$snakeAttributes = false`).
+    pub(crate) fn own_json_names(&self) -> Option<&str> {
+        let found = self.own_json_names.get_or_init(|| {
+            let booted = self.mass_assignment.as_ref();
+            if booted.is_some_and(|b| !b.snake_attributes) {
+                return Some("the booted app has it false for every model".to_owned());
+            }
+            let mut found = None;
+            for rel in self.app_php_files() {
+                let Some(file) = self.parse(&rel) else {
+                    continue;
                 };
-                if class != ELOQUENT_BUILDER {
-                    return;
-                }
-                if method.eq_ignore_ascii_case("macro") {
-                    out.insert(match php::Expr::positional(args, 0) {
-                        Some(php::Expr::Str(name)) => Some(name.clone()),
-                        _ => None,
-                    });
-                } else if method.eq_ignore_ascii_case("mixin") {
-                    out.insert(None);
-                }
-            };
-            for file in self.app_php_files().iter().filter_map(|f| self.parse(f)) {
+                let mut read = |e: &php::Expr| {
+                    if let php::Expr::Assign { target, value, .. } = e
+                        && matches!(&**target, php::Expr::StaticProp { name, .. } if name == "snakeAttributes")
+                        && **value != php::Expr::Bool(true)
+                    {
+                        found.get_or_insert_with(|| format!("{rel} sets it"));
+                    }
+                };
                 let methods = file.classes.iter().flat_map(|c| &c.methods);
                 let bodies = methods.chain(&file.functions).map(|f| &f.body);
                 for s in bodies.chain([&file.statements]).flatten() {
                     php::visit_stmt(s, &mut read);
                 }
             }
-            out
+            found
         });
-        macros.contains(&None) || macros.contains(&Some(name.to_owned()))
+        found.as_deref()
     }
 
     /// Whether a method of the app may be the one a call names an argument of: a method (or a

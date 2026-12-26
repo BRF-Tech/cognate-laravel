@@ -1,5 +1,6 @@
 //! Calls no fixture app has in a translated body, each in an action of its own, for the test that
-//! asks every translated call whether it reads all of its arguments.
+//! asks every translated call whether it reads all of its arguments. A call that needs a guest, an
+//! upload, a token, a queued job or a console command is in an application of its own.
 
 use std::path::{Path, PathBuf};
 
@@ -9,6 +10,118 @@ use crate::framework_routes::route;
 use crate::route_middleware::copy;
 
 const CLASS: &str = "App\\Http\\Controllers\\AskedController";
+
+/// The applications [`write`] makes, each with the fixture it is a copy of.
+pub const APPS: &[(&str, &str)] = &[
+    ("asked-calls", "diff-app"),
+    ("asked-doors", "diff-app"),
+    ("asked-tokens", "diff-app"),
+    ("asked-queue", "tx-app"),
+    ("asked-command", "worker-app"),
+    ("asked-cache", "cache-app"),
+];
+
+/// Methods only those applications call.
+pub const NAMES: &[&str] = &[
+    "attempt",
+    "beforeCommit",
+    "callSilent",
+    "createToken",
+    "dispatchSync",
+    "extension",
+    "file",
+    "files",
+    "getBasename",
+    "getFilename",
+    "getRelativePath",
+    "hasFile",
+    "isFile",
+    "login",
+    "logout",
+    "migrate",
+    "missing",
+    "onConnection",
+    "pull",
+    "question",
+    "sear",
+    "start",
+    "store",
+];
+
+const ENTER: &str =
+    "$given = $request->validate(['email' => ['required', 'email'], 'password' => ['required']]);";
+const STORE: &str = "$request->validate(['cover' => 'nullable|image|max:64']);\nif ($request->hasFile('cover')) {\n$path = $request->file('cover')->store('covers', 'local');\nreturn redirect('/covers');\n}\nreturn redirect('/');";
+
+/// Who is let in, and the action.
+fn doors() -> Vec<(&'static [&'static str], String)> {
+    let attempt = |given: &str| {
+        format!(
+            "{ENTER}\nif (Auth::attempt({given})) {{\n$request->session()->regenerate();\nreturn redirect('/home');\n}}\nreturn redirect('/');"
+        )
+    };
+    let guest: &[&str] = &["web", "guest"];
+    vec![
+        (guest, attempt("$given")),
+        (guest, attempt("$given, $request->boolean('remember')")),
+        (
+            guest,
+            "$user = User::findOrFail(1);\nAuth::login($user);\n$request->session()->regenerate();\nreturn redirect('/');".to_owned(),
+        ),
+        (
+            &["web", "auth"],
+            "Auth::logout();\n$request->session()->invalidate();\n$request->session()->regenerateToken();\nreturn redirect('/');".to_owned(),
+        ),
+        (&["web"], STORE.to_owned()),
+    ]
+}
+
+const JOBS: &[&str] = &[
+    "IssueInvoice::dispatch(1)->beforeCommit();\nreturn response()->noContent();",
+    "IssueInvoice::dispatch(1)->onConnection('database');\nreturn response()->noContent();",
+    "IssueInvoice::dispatchSync(1);\nreturn response()->noContent();",
+];
+
+const COMMAND: &str = r"<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
+
+class AskFiles extends Command
+{
+    protected $signature = 'asked:files';
+
+    protected $description = 'Print the files of a directory.';
+
+    public function handle(): int
+    {
+        $from = storage_path('asked');
+        if (File::missing($from)) {
+            $this->question('No files.');
+
+            return self::FAILURE;
+        }
+        foreach (File::files($from) as $part) {
+            if (! File::isFile($part->getPathname())) {
+                continue;
+            }
+            if (File::extension($part->getPathname()) === 'tmp') {
+                continue;
+            }
+            $this->line($part->getFilename());
+            $this->line($part->getBasename());
+            $this->line($part->getRelativePath());
+        }
+        $bar = $this->output->createProgressBar(3);
+        $bar->start(2);
+        $bar->finish();
+        $this->callSilent('orders:summarize', ['--limit' => 3]);
+
+        return self::SUCCESS;
+    }
+}
+";
 
 /// Actions behind `web` and `auth`.
 const ACTIONS: &[&str] = &[
@@ -62,6 +175,7 @@ const ACTIONS: &[&str] = &[
     "return ['v' => $request->bearerToken()];",
     "return ['v' => $request->cookie('a')];",
     "return ['v' => $request->hasSession()];",
+    "return ['v' => $request->attributes->has('a')];",
     "return ['v' => $request->expectsJson()];",
     "return ['v' => $request->wantsJson()];",
     "return ['v' => $request->userAgent()];",
@@ -74,6 +188,9 @@ const ACTIONS: &[&str] = &[
     "return ['v' => $request->session()->get('a', 'b')];",
     "return ['v' => $request->session()->has('a')];",
     "return ['v' => $request->session()->pull('a')];",
+    "$request->session()->pull('a');\nreturn redirect('/');",
+    "$request->session()->migrate();\nreturn redirect('/');",
+    "$request->session()->migrate(true);\nreturn redirect('/');",
     "return ['v' => $request->session()->pull('a', 'b')];",
     "$request->session()->put('a', 'b');\nreturn redirect('/');",
     "$request->session()->put(['a' => 'b']);\nreturn redirect('/');",
@@ -301,26 +418,63 @@ const FILES: &[(&str, &str)] = &[
     ("resources/views/asked.blade.php", "a page\n"),
 ];
 
-/// Writes the app with the actions to `dir`: the app and its facts.
-pub fn write(app: &Path, facts: &Path, dir: &Path) -> (PathBuf, PathBuf) {
+/// Writes application `name` of [`APPS`], a copy of `app`, to `dir`: the app, its facts and its
+/// schema.
+pub fn write(
+    name: &str,
+    app: &Path,
+    facts: &Path,
+    schema: &Path,
+    dir: &Path,
+) -> (PathBuf, PathBuf, PathBuf) {
+    if name == "asked-tokens" {
+        return crate::api_tokens::write(app, facts, schema, dir);
+    }
     let to = dir.join("app");
     copy(app, &to);
-    for (path, text) in FILES {
+    let write = |path: &str, text: &str| {
         let path = to.join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
-    }
+    };
+    let behind: &[&str] = &["web", "auth"];
+    let actions: Vec<(&[&str], String)> = match name {
+        "asked-calls" => {
+            for (path, text) in FILES {
+                write(path, text);
+            }
+            let all = ACTIONS.iter().map(|body| (behind, (*body).to_owned()));
+            all.collect()
+        }
+        "asked-doors" => doors(),
+        "asked-queue" => {
+            let all = JOBS.iter().map(|body| (&["api"][..], (*body).to_owned()));
+            all.collect()
+        }
+        "asked-command" => {
+            write("app/Console/Commands/AskFiles.php", COMMAND);
+            Vec::new()
+        }
+        "asked-cache" => {
+            let model = std::fs::read_to_string(to.join("app/Models/Ferry.php")).unwrap();
+            assert!(model.contains("Cache::rememberForever("));
+            let model = model.replace("Cache::rememberForever(", "Cache::sear(");
+            write("app/Models/Ferry.php", &model);
+            Vec::new()
+        }
+        other => panic!("{other}"),
+    };
     let mut facts: Value = serde_json::from_str(&std::fs::read_to_string(facts).unwrap()).unwrap();
     let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
-    let mut code = "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Jobs\\AskedJob;\nuse App\\Models\\Note;\nuse App\\Models\\User;\nuse Illuminate\\Http\\Request;\nuse Illuminate\\Support\\Arr;\nuse Illuminate\\Support\\Facades\\App;\nuse Illuminate\\Support\\Facades\\Auth;\nuse Illuminate\\Support\\Facades\\Bus;\nuse Illuminate\\Support\\Facades\\Cache;\nuse Illuminate\\Support\\Facades\\DB;\nuse Illuminate\\Support\\Facades\\Gate;\nuse Illuminate\\Support\\Facades\\Hash;\nuse Illuminate\\Support\\Facades\\Http;\nuse Illuminate\\Support\\Facades\\Log;\nuse Illuminate\\Support\\Facades\\Session;\nuse Illuminate\\Support\\Str;\n\nclass AskedController extends Controller\n{\n".to_owned();
-    for (n, body) in ACTIONS.iter().enumerate() {
+    let mut code = "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Jobs\\AskedJob;\nuse App\\Jobs\\IssueInvoice;\nuse App\\Models\\Note;\nuse App\\Models\\User;\nuse Illuminate\\Http\\Request;\nuse Illuminate\\Support\\Arr;\nuse Illuminate\\Support\\Facades\\App;\nuse Illuminate\\Support\\Facades\\Auth;\nuse Illuminate\\Support\\Facades\\Bus;\nuse Illuminate\\Support\\Facades\\Cache;\nuse Illuminate\\Support\\Facades\\DB;\nuse Illuminate\\Support\\Facades\\Gate;\nuse Illuminate\\Support\\Facades\\Hash;\nuse Illuminate\\Support\\Facades\\Http;\nuse Illuminate\\Support\\Facades\\Log;\nuse Illuminate\\Support\\Facades\\Session;\nuse Illuminate\\Support\\Str;\n\nclass AskedController extends Controller\n{\n".to_owned();
+    for (n, (middleware, body)) in actions.iter().enumerate() {
         code.push_str(&format!(
             "    public function a{n}(Request $request)\n    {{\n{body}\n    }}\n\n"
         ));
         let mut one = route(
             &format!("asked/{n}"),
             &format!("{CLASS}@a{n}"),
-            &["web", "auth"],
+            middleware,
             json!([]),
         );
         one["method"] = json!("POST");
@@ -328,8 +482,13 @@ pub fn write(app: &Path, facts: &Path, dir: &Path) -> (PathBuf, PathBuf) {
         routes.push(one);
     }
     code.push_str("}\n");
-    std::fs::write(to.join("app/Http/Controllers/AskedController.php"), code).unwrap();
+    if name == "asked-queue" {
+        code = code.replace(" extends Controller", "");
+    }
+    if !actions.is_empty() {
+        write("app/Http/Controllers/AskedController.php", &code);
+    }
     let file = dir.join("php-facts.json");
     std::fs::write(&file, facts.to_string()).unwrap();
-    (to, file)
+    (to, file, schema.to_owned())
 }

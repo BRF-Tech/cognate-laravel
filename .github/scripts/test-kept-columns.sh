@@ -110,8 +110,8 @@ for round in sqlite pgsql sqlite-berlin pgsql-berlin; do
             serve go 18503 "$made" "$work/kept-go"
         fi
         php "$here/compare.php" "$out/php.json" "$out/$target.json" "$round-$target" > "$out/$target.txt" || failed=1
-        grep -A4 '^WRONG' "$out/$target.txt" | cut -c1-700 | head -60 || :
-        grep '^501' "$out/$target.txt" | cut -c1-160 | head -10 || :
+        grep -A4 '^WRONG' "$out/$target.txt" | cut -c1-700 | head -200 || :
+        grep '^501' "$out/$target.txt" | cut -c1-200 | head -60 || :
         grep '^BY' "$out/$target.txt"
         grep '^SCORE' "$out/$target.txt" || failed=1
     done

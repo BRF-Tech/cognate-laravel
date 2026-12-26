@@ -112,7 +112,7 @@ const MODEL_METHODS: &str = "\
 
 /// The public methods of Eloquent's `Builder` and the ones `SoftDeletes` adds to it (12.78 and
 /// 13.46), which PHP finds before a scope.
-const BUILDER_METHODS: &str = "\
+pub(crate) const BUILDER_METHODS: &str = "\
     afterQuery applyAfterQueryCallbacks applyScopes chunk chunkById chunkByIdDesc chunkMap \
     clone create createOrFirst createQuietly cursor cursorPaginate decrement decrementEach \
     delete doesntHave doesntHaveMorph each eachById eagerLoadRelations except fillAndInsert \
@@ -137,7 +137,7 @@ const BUILDER_METHODS: &str = "\
     withoutEagerLoads withoutGlobalScope withoutGlobalScopes withoutGlobalScopesExcept \
     onlyTrashed restoreOrCreate createOrRestore withTrashed withoutTrashed";
 
-fn listed(names: &str, name: &str) -> bool {
+pub(crate) fn listed(names: &str, name: &str) -> bool {
     names
         .split_whitespace()
         .any(|n| n.eq_ignore_ascii_case(name))
@@ -263,7 +263,7 @@ impl T<'_, '_> {
         if listed(BUILDER_METHODS, name) {
             return Err("Eloquent's builder has a method of this name");
         }
-        if app.facts.query_macro(name) {
+        if app.facts.macros().on_query(name) {
             return Err("Eloquent's builder may have a macro of this name");
         }
         Ok(f.clone())

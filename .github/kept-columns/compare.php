@@ -8,11 +8,6 @@ $b = json_decode(file_get_contents($target), true);
 if (! $a || count($a) !== count($b)) {
     exit("no answers to compare\n");
 }
-// What the tables hold before a request: the rows most reads leave.
-$reads = array_filter($a, fn ($x) => str_starts_with($x['case'], 'GET'));
-$held = array_count_values(array_column($reads, 'rows'));
-arsort($held);
-$seed = array_key_first($held);
 $n = ['same' => 0, '501' => 0, 'wrong' => 0];
 $by = [];
 foreach ($a as $i => $x) {
@@ -21,7 +16,7 @@ foreach ($a as $i => $x) {
     $k = "$m[1] ".preg_replace('#^(\w+)/\d+\w*#', '$1/N', $m[2]);
     $by[$k] ??= ['same' => 0, '501' => 0, 'wrong' => 0];
     if ($y['code'] === 501) {
-        $kind = $y['rows'] === $seed || str_contains($x['case'], '(huge)') ? '501' : 'wrong';
+        $kind = $y['rows'] === $y['held'] || str_contains($x['case'], '(huge)') ? '501' : 'wrong';
         echo "501 $x[case] php=$x[code] ".preg_replace('/\s+/', ' ', substr($y['body'], 0, 170))."\n";
     } elseif ($x === $y || $x['code'] === 500 && $y['code'] === 500 && $x['rows'] === $y['rows']) {
         $kind = 'same';

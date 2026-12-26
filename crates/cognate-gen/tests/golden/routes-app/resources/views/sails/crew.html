@@ -1,3 +1,3 @@
 <p>{{ (cognate_call(10))|php }} of {{ (cognate_call(10))|php }}</p>
-{% for crew in (php_held(barge, "crews").crews)|php_values %}<li>{{ (crew.name)|php }}</li>
+{% for crew in (php_held(barge, "crews").crews)|php_values %}<li>{{ (php_held(crew, "name").name)|php }}</li>
 {% endfor %}{% include "sails/count.html" %}

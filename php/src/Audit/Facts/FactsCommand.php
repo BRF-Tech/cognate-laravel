@@ -58,11 +58,14 @@ final class FactsCommand
     /** @var array{events: object, wildcards: list<string>}|null the listeners of the app's own events */
     private ?array $events = null;
 
-    /** @var array{unguarded: bool, prevents_silent_discards: bool}|null the booted app's mass assignment switches */
+    /** @var array{unguarded: bool, prevents_silent_discards: bool, snake_attributes: bool}|null what the booted app sets for every model */
     private ?array $massAssignment = null;
 
     /** @var list<string>|null */
     private ?array $bladeDirectives = null;
+
+    /** the macros of the app and its packages, by class */
+    private ?stdClass $macros = null;
 
     /** @var array{global: list<string>, groups: object, aliases: object}|null */
     private ?array $httpMiddleware = null;
@@ -609,7 +612,7 @@ final class FactsCommand
         if (is_array($routes)) {
             $this->routes = $routes;
 
-            $info = ['status' => 'ok', 'routes' => count($routes), 'router' => $this->routerFacts(), 'providers' => $this->providerFacts(), 'events' => $this->eventFacts(), 'mass_assignment' => $this->massAssignmentFacts(), 'blade_directives' => $this->bladeDirectiveFacts(), 'http_middleware' => $this->httpMiddlewareFacts()];
+            $info = ['status' => 'ok', 'routes' => count($routes), 'router' => $this->routerFacts(), 'providers' => $this->providerFacts(), 'events' => $this->eventFacts(), 'mass_assignment' => $this->massAssignmentFacts(), 'blade_directives' => $this->bladeDirectiveFacts(), 'macros' => $this->macroFacts(), 'http_middleware' => $this->httpMiddlewareFacts()];
             if ($info['http_middleware'] === 'failed') {
                 $info['status'] = 'partial';
             }
@@ -748,12 +751,12 @@ final class FactsCommand
     {
         $result = $this->shell->run($this->copy->script(__DIR__.'/mass-assignment.php'), $this->appDir, $this->childEnv(), 600);
         $facts = self::decodeJson($result['stdout'], '{');
-        if (! $facts instanceof stdClass || ! is_bool($facts->unguarded ?? null) || ! is_bool($facts->prevents_silent_discards ?? null)) {
+        if (! $facts instanceof stdClass || ! is_bool($facts->unguarded ?? null) || ! is_bool($facts->prevents_silent_discards ?? null) || ! is_bool($facts->snake_attributes ?? null)) {
             $this->error('route:list', "reading the app's mass assignment switches failed (exit ".$result['exit'].'): '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 6), 'warning');
 
             return 'failed';
         }
-        $this->massAssignment = ['unguarded' => $facts->unguarded, 'prevents_silent_discards' => $facts->prevents_silent_discards];
+        $this->massAssignment = ['unguarded' => $facts->unguarded, 'prevents_silent_discards' => $facts->prevents_silent_discards, 'snake_attributes' => $facts->snake_attributes];
 
         return 'read';
     }
@@ -774,6 +777,25 @@ final class FactsCommand
         $this->bladeDirectives = array_values(array_filter($names, 'is_string'));
 
         return count($this->bladeDirectives);
+    }
+
+    /**
+     * The macros the booted app and its packages registered where Laravel runs one in place of a
+     * method (macros.php). A failure is a warning: the generator then reads the app's own code for
+     * them.
+     */
+    private function macroFacts(): int|string
+    {
+        $result = $this->shell->run($this->copy->script(__DIR__.'/macros.php'), $this->appDir, $this->childEnv(), 600);
+        $macros = self::decodeJson($result['stdout'], '{');
+        if (! $macros instanceof stdClass) {
+            $this->error('route:list', "reading the app's macros failed (exit ".$result['exit'].'): '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 6), 'warning');
+
+            return 'failed';
+        }
+        $this->macros = $macros;
+
+        return array_sum(array_map(static fn (mixed $names): int => count((array) $names), (array) $macros));
     }
 
     /**
@@ -1100,6 +1122,7 @@ final class FactsCommand
                 'events' => $this->events,
                 'mass_assignment' => $this->massAssignment,
                 'blade_directives' => $this->bladeDirectives,
+                'macros' => $this->macros,
                 'http_middleware' => $this->httpMiddleware,
             ], static fn (mixed $v): bool => $v !== null),
             'lazy_loading' => $this->lazyLoading,

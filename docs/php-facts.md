@@ -36,6 +36,7 @@ PHP can produce come from `vendor/bin/cognate-facts`, a command in the Composer 
   in the order it calls them (`php/src/Audit/Facts/events.php`), and whether the booted app lifts
   mass assignment's guards or makes a dropped key throw (`php/src/Audit/Facts/mass-assignment.php`),
   the Blade directives the app and its packages registered (`php/src/Audit/Facts/blade-directives.php`),
+  the macros they registered where one takes a method's place (`php/src/Audit/Facts/macros.php`),
   and the middleware a route runs without `route:list` naming it: the HTTP kernel's global list,
   every group's members and what each alias stands for (`http_middleware`,
   `php/src/Audit/Facts/http-middleware.php`), whoever set them: `bootstrap/app.php`,
@@ -82,7 +83,7 @@ the PHP binary that runs it for every child process; `--php` picks another.
 | `setup` | copy the app, write a throwaway `.env`, `composer install --no-scripts`, `composer require --dev` brf-tech/cognate-laravel and Larastan into the copy, `php artisan package:discover` | nothing else can run if the copy or the install fails; if only Larastan can't be added (status `partial`) the artisan stages still run |
 | `phpstan` | PHPStan with Larastan and the Cognate collectors over the app's own autoloaded code | `types` stays empty |
 | `migrate` | `php artisan migrate --force` on the copy's empty SQLite database, so `model:show` sees columns; then the tenant migrations, one file at a time, on a second one (see [Tenant migrations](#tenant-migrations)) | warning; `model:show` sees the tables that did get created. A failed tenant migration is a warning naming the file, and the files after it still run |
-| `route:list` | `php artisan route:list --json`, then `route-wheres.php`, `providers.php`, `events.php`, `mass-assignment.php`, `blade-directives.php` and `http-middleware.php` in the booted app | `laravel.routes` stays empty; a failure of one of the scripts is a warning (`laravel.providers`, `laravel.events`, `laravel.mass_assignment` or `laravel.blade_directives` is left out), but one of `http-middleware.php` an error: `laravel.http_middleware` is left out, the stage is `partial`, and the generators answer 501 on every route |
+| `route:list` | `php artisan route:list --json`, then `route-wheres.php`, `providers.php`, `events.php`, `mass-assignment.php`, `blade-directives.php`, `macros.php` and `http-middleware.php` in the booted app | `laravel.routes` stays empty; a failure of one of the scripts is a warning (`laravel.providers`, `laravel.events`, `laravel.mass_assignment`, `laravel.blade_directives` or `laravel.macros` is left out), but one of `http-middleware.php` an error: `laravel.http_middleware` is left out, the stage is `partial`, and the generators answer 501 on every route |
 | `model:show` | `php artisan model:show <class> --json` for every non-abstract model, in parallel (`--jobs`); a second time against the tenant database when tenant migrations ran | a database error is retried once on the copy's SQLite connection (see below); otherwise the model is left out of `laravel.models` and the failure names it in `errors[].subject` |
 | `lazy_loading` | only with `--run-tests` or `--lazy-loading-log` | `lazy_loading.recorded` stays `false` |
 
@@ -342,12 +343,16 @@ laravel
                 class implements ShouldQueue), {closure: "file:line"} or {unknown}. Event
                 discovery and Event::listen() both end up here, so a listener registered both
                 ways is listed twice, as PHP runs it twice. Absent when events.php didn't run
-  mass_assignment {unguarded, prevents_silent_discards}: Eloquent's switches for every model once
-                the app has booted (`Model::unguard()`,
-                `Model::preventSilentlyDiscardingAttributes()`); absent when mass-assignment.php
-                didn't run
+  mass_assignment {unguarded, prevents_silent_discards, snake_attributes}: Eloquent's switches for
+                every model once the app has booted (`Model::unguard()`,
+                `Model::preventSilentlyDiscardingAttributes()`, `Model::$snakeAttributes`); absent
+                when mass-assignment.php didn't run
   blade_directives [name]: what `Blade::directive()` and `Blade::if()` registered, by the app or a
                 package, sorted; absent when blade-directives.php didn't run
+  macros        {<class>: [name]}: the macros the app and its packages registered on Eloquent's
+                builder and relations, the database manager, the HTTP client and the request, where
+                Laravel runs a macro in place of a method; the framework's own aren't listed.
+                Absent when macros.php didn't run
   http_middleware {global: [class], groups: {name: [class, alias or group]}, aliases: {name:
                 class}}: what the HTTP kernel and the router of the booted app hold, `global` in
                 the order PHP runs it, parameters kept (`throttle:api`), a closure as `Closure`.

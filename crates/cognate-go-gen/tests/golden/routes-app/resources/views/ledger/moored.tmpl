@@ -1,6 +1,6 @@
 <h1>{{out (php (get (held (get $ "barge") "name") "name"))}}</h1>
-{{range $anchor := (iter (get (held (get $ "barge") "anchors") "anchors"))}}<p>{{out (php (get $anchor "name"))}}: {{out (php (get (held (get $anchor "barge") "name") "name"))}}</p>
-{{end}}{{range $port := (iter (get (held (get $ "barge") "ports") "ports"))}}<p>calls at {{out (php (get $port "name"))}}</p>
+{{range $anchor := (iter (get (held (get $ "barge") "anchors") "anchors"))}}<p>{{out (php (get (held $anchor "name") "name"))}}: {{out (php (get (held (get (held $anchor "barge") "barge") "name") "name"))}}</p>
+{{end}}{{range $port := (iter (get (held (get $ "barge") "ports") "ports"))}}<p>calls at {{out (php (get (held $port "name") "name"))}}</p>
 {{end}}{{if (jtruthy (jor (phpTruthy (publicFile "build/manifest.json")) (phpTruthy (publicFile "hot"))))}}<p>built</p>
 {{else}}<p>plain</p>
 {{end}}

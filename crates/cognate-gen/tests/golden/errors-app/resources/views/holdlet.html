@@ -1,2 +1,2 @@
-{% filter php_ltrim %}{% for trashlet in (php_held(holdlet, "trashlets").trashlets)|php_values %}<p>{{ (trashlet.id)|php }}</p>
+{% filter php_ltrim %}{% for trashlet in (php_held(holdlet, "trashlets").trashlets)|php_values %}<p>{{ (php_held(trashlet, "id").id)|php }}</p>
 {% endfor %}{% endfilter %}

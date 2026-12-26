@@ -904,6 +904,17 @@ pub(crate) fn analyze_with_tables(
                 continue;
             }
             let mapped = map_middleware(m);
+            if matches!(mapped, Some(MiddlewareRef::ValidateSignature))
+                && facts.macros().before(SIGNATURE)
+            {
+                let why = format!(
+                    "it asks the request's {SIGNATURE}(), where the app may have a macro of this name"
+                );
+                let module_fn = b.refused_stub(m, "signed_by_a_macro", &why);
+                stubbed.push((m.clone(), why, GapClass::NotYet));
+                middleware.push(MiddlewareRef::Stub(module_fn));
+                continue;
+            }
             // Sanctum's guard asks the session's first, so only a route without one is only the
             // token's.
             if mapped.is_none() && is_sanctum(m) {
@@ -2929,6 +2940,9 @@ fn is_sanctum(m: &str) -> bool {
         "auth:sanctum" | "Illuminate\\Auth\\Middleware\\Authenticate:sanctum"
     )
 }
+
+/// The macro of a request `ValidateSignature` asks.
+const SIGNATURE: &str = "hasValidSignatureWhileIgnoring";
 
 /// Laravel middleware with a Laravel Rust counterpart.
 fn map_middleware(m: &str) -> Option<MiddlewareRef> {

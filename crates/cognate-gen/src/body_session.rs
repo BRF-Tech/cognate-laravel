@@ -53,7 +53,7 @@ pub enum SessionOp {
     /// `put($key, $value)`: the value as PHP's `json_decode(.., true)` gives it back (scalars,
     /// lists and maps only).
     Put { key: String, value: E },
-    /// `forget($keys)` (and `remove()`/`pull()` whose value is dropped).
+    /// `forget($keys)` (and `remove($key)`/`pull($key)` whose value is dropped).
     Forget(Vec<String>),
     /// `regenerate($destroy)`: a new session ID, the data kept, and a new CSRF token.
     Regenerate { destroy: bool },
@@ -369,11 +369,12 @@ impl T<'_, '_> {
         let mut keys = Vec::new();
         match (method, args.len()) {
             ("forget" | "remove" | "pull", 1..=2) => {
-                if method == "forget" && args.len() != 1 {
+                // PHP runs what the second argument says, though nothing reads it.
+                if args.len() != 1 {
                     self.gap(
                         line,
                         GapClass::NotYet,
-                        "session forget() with more than one argument",
+                        &format!("session {method}() with more than one argument"),
                         format!("`{write}`"),
                     );
                     return None;
