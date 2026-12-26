@@ -535,6 +535,9 @@ impl Conv {
                     format!("({name} {})", parts?.join(" "))
                 }
                 ("php_is", 2) => format!("(is {} {})", self.emit(&args[0])?, self.emit(&args[1])?),
+                ("php_held", 2) => {
+                    format!("(held {} {})", self.emit(&args[0])?, self.emit(&args[1])?)
+                }
                 ("php_enum", 4) => {
                     let parts: Result<Vec<String>, String> =
                         args.iter().map(|a| self.emit(a)).collect();
@@ -679,6 +682,7 @@ const CAN_FAIL: &[&str] = &[
     "php_date",
     "php_diff_for_humans",
     "php_enum",
+    "php_held",
     "php_limit",
     "php_route",
     "php_trans_choice",
