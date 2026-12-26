@@ -13,6 +13,7 @@ Route::get('above', [ReadController::class, 'above']);
 Route::get('active', [ReadController::class, 'active']);
 Route::get('text', [ReadController::class, 'text']);
 Route::get('group', [ReadController::class, 'group']);
+Route::get('eitherof', [ReadController::class, 'eitherOf']);
 Route::get('either', [ReadController::class, 'either']);
 Route::get('among', [ReadController::class, 'among']);
 Route::get('amongnames', [ReadController::class, 'amongNames']);

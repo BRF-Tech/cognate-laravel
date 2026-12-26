@@ -9,7 +9,7 @@
 use super::T;
 use crate::ir;
 use crate::models::ELOQUENT_ATTRIBUTES;
-use crate::php::{self, Arg, Expr, FunctionLike, Stmt, Visibility};
+use crate::php::{self, Arg, Expr, FunctionLike, Param, Stmt, Visibility};
 use crate::report::GapClass;
 
 /// The methods Eloquent's `Model` and its traits declare (12.78 and 13.46): called on a model's
@@ -153,16 +153,19 @@ const NO_CONDITION: &[&str] = &[
     "take",
     "with",
     "withCount",
+    "lockForUpdate",
+    "sharedLock",
+    "lock",
 ];
 
 /// The parameter of the group's closure, which no PHP variable is named: an argument in it may
 /// read any of the caller's.
 const GROUP: &str = "cognate scope query";
 
-/// The calls of the scope `f` with its conditions as Laravel leaves them
+/// The calls of a scope with its conditions as Laravel leaves them
 /// (`Builder::addNewWheresWithinGroup()`): in one `where(fn ($q) => ..)` where one is an `or`, so
 /// that it doesn't reach the conditions before or after the scope.
-fn grouped(f: &FunctionLike, links: Vec<(String, Vec<Arg>)>) -> Vec<(String, Vec<Arg>)> {
+fn grouped(line: u32, links: Vec<(String, Vec<Arg>)>) -> Vec<(String, Vec<Arg>)> {
     if !links
         .iter()
         .any(|(method, _)| method.starts_with("orWhere"))
@@ -183,18 +186,52 @@ fn grouped(f: &FunctionLike, links: Vec<(String, Vec<Arg>)>) -> Vec<(String, Vec
                     nullsafe: false,
                 }
             });
-    let mut group = f.clone();
-    group.params.truncate(1);
-    group.params[0].name = GROUP.to_owned();
-    group.body = vec![Stmt::Return(f.line, Some(chain))];
-    group.uses.clear();
-    group.arrow = true;
+    let group = FunctionLike {
+        name: String::new(),
+        line,
+        end_line: line,
+        params: vec![Param {
+            name: GROUP.to_owned(),
+            hint: None,
+            union: false,
+            nullable: false,
+            default: None,
+            variadic: false,
+            by_ref: false,
+            promoted: None,
+            readonly: false,
+            doc: None,
+            attributes: Vec::new(),
+        }],
+        returns: None,
+        body: vec![Stmt::Return(line, Some(chain))],
+        is_static: false,
+        visibility: Visibility::Public,
+        uses: Vec::new(),
+        arrow: true,
+        doc: None,
+        is_abstract: false,
+        attributes: Vec::new(),
+    };
     let closure = Arg {
         name: None,
         value: Expr::Closure(Box::new(group)),
         spread: false,
     };
     out.insert(0, ("where".to_owned(), vec![closure]));
+    out
+}
+
+/// A query's own calls with an `or` among them: its conditions in one group, before the call that
+/// runs it. The group's rules refuse a shape that isn't one `or` of conditions.
+pub(super) fn or_group(line: u32, links: &[(&str, &[Arg])]) -> Vec<(String, Vec<Arg>)> {
+    let mut links: Vec<(String, Vec<Arg>)> = links
+        .iter()
+        .map(|(method, args)| ((*method).to_owned(), args.to_vec()))
+        .collect();
+    let end = links.pop();
+    let mut out = grouped(line, links);
+    out.extend(end);
     out
 }
 
@@ -326,7 +363,7 @@ impl T<'_, '_> {
             );
             return None;
         }
-        Some(grouped(&f, out))
+        Some(grouped(f.line, out))
     }
 }
 
@@ -358,10 +395,10 @@ mod tests {
     #[test]
     fn a_scope_with_an_or_keeps_its_conditions_in_a_group() {
         let (f, links) = scope("$query->where('a', 1)->whereNull('b')->latest()");
-        assert_eq!(grouped(&f, links.clone()), links);
+        assert_eq!(grouped(f.line, links.clone()), links);
 
         let (f, links) = scope("$query->where('a', $q)->latest()->orWhereNull('b')");
-        let out = grouped(&f, links);
+        let out = grouped(f.line, links);
         let names: Vec<&str> = out.iter().map(|(m, _)| m.as_str()).collect();
         assert_eq!(names, ["where", "latest"]);
         let Expr::Closure(group) = &out[0].1[0].value else {

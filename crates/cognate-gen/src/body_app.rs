@@ -5089,6 +5089,7 @@ impl T<'_, '_> {
                                     | "first"
                                     | "firstOrFail"
                                     | "get"
+                                    | "pluck"
                             ));
                 }
                 _ => return false,
@@ -5320,6 +5321,9 @@ const APP_QUERY: &[&str] = &[
     "whereNotNull",
     "whereIn",
     "whereNotIn",
+    "orWhere",
+    "orWhereNull",
+    "orWhereNotNull",
     "orderBy",
     "orderByDesc",
     "latest",
@@ -9318,6 +9322,18 @@ impl T<'_, '_> {
             }
             links.retain(|l| !trashed(l));
         }
+        // An `or` in the chain: PHP's global scopes go around the conditions as a group. A
+        // relation's own condition would be part of it, so that one stays a gap.
+        let regrouped;
+        let links = if of.is_none() && links.iter().any(|(m, _)| m.starts_with("orWhere")) {
+            regrouped = super::scope::or_group(line, &links);
+            regrouped
+                .iter()
+                .map(|(m, args)| (m.as_str(), args.as_slice()))
+                .collect()
+        } else {
+            links
+        };
         for (col, desc) in relation_order {
             let Some(f) = m.fields.iter().find(|f| column_of(f) == col) else {
                 self.app_gap(

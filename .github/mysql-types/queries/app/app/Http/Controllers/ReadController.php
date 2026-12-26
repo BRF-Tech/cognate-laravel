@@ -56,6 +56,16 @@ class ReadController extends Controller
         return Boat::where('name', 'alpha')->orWhere('berth', 7)->orderBy('id')->get();
     }
 
+    // PHP asks for the three conditions as one group beside the soft delete's.
+    public function eitherOf()
+    {
+        return response()->json([
+            'names' => Boat::where('name', 'gone')->orWhere('berth', '>', 5)->orWhereNull('quay_id')->orderBy('id')->pluck('name'),
+            'count' => Boat::where('berth', 3)->orWhereNotNull('quay_id')->count(),
+            'all' => Boat::withTrashed()->where('berth', 3)->orWhere('berth', 1)->orderByDesc('id')->limit(2)->get(['id']),
+        ]);
+    }
+
     public function among()
     {
         return Boat::whereIn('berth', [1, 3])->orderBy('id')->get();

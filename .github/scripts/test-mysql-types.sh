@@ -202,11 +202,9 @@ one_app() {
             grep '^SCORE' "$out/$target.txt" || failed=1
             # `kept`: a value that may be a number, held in a variable, is refused by name, and so is
             # a write of a model with an event of its own.
-            # An `orWhere()` outside of a group and `pluck()` on the model's class aren't translated
-            # for any database.
-            except='(kept/|either |priced |guests/list )'
+            except=kept/
             [[ $app$target != storesgo ]] || except=cached/
-            if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -vE " $except"; then
+            if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -v " $except"; then
                 grep '^501' "$out/$target.txt" | cut -c1-330 | sort -u -k3,3 | head -40
                 failed=1
             fi

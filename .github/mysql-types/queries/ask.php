@@ -20,7 +20,7 @@ $send = function (string $m, string $p, ?array $b = null) use (&$cases) {
     $cases[] = [$m, $p, 'application/json', $b === null ? '' : json_encode($b, JSON_PRESERVE_ZERO_FRACTION)];
     if ($b && count(array_filter($b, 'is_string')) === count($b)) { $cases[] = [$m, $p, 'application/x-www-form-urlencoded', http_build_query($b)]; }
 };
-foreach (['bykey', 'byname', 'last', 'number', 'above', 'active', 'text', 'group', 'either', 'among', 'amongnames', 'outside', 'empty', 'held', 'pattern', 'sailed', 'names', 'totals', 'paged', 'paged?page=2', 'paged?page=9', 'crewed', 'counted', 'part', 'fares', 'numbered', 'loosepart', 'days', 'guests/list'] as $x) { $send('GET', $x); }
+foreach (['bykey', 'byname', 'last', 'number', 'above', 'active', 'text', 'group', 'either', 'eitherof', 'among', 'amongnames', 'outside', 'empty', 'held', 'pattern', 'sailed', 'names', 'totals', 'paged', 'paged?page=2', 'paged?page=9', 'crewed', 'counted', 'part', 'fares', 'numbered', 'loosepart', 'days', 'guests/list'] as $x) { $send('GET', $x); }
 foreach (['1', '01', '1x', '1.0', '5', '9', 'x', '-1', '%201'] as $k) { $send('GET', "find/$k"); $send('GET', "boats/$k"); $send('GET', "hands/$k"); $send('DELETE', "boats/$k"); $send('PUT', "boats/$k", ['name' => 'new', 'berth' => 4]); }
 foreach (['alpha', 'ALPHA', 'alpha%20', 'cafe', 'CAF%C3%89', '5', '5%20oars', 'gone', 'none'] as $k) { $send('GET', "called/$k"); }
 $values = ['alpha', 'ALPHA', 'cafe', 'gone', '5', '5 oars', '0', '', 'none', "a'b", 5, 0, 1.5, true, false, null, ['x']];
