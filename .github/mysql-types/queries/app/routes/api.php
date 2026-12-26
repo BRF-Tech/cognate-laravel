@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\GuestController;
+use App\Http\Controllers\MooringController;
 use App\Http\Controllers\ReadController;
 use App\Http\Controllers\WriteController;
 use Illuminate\Support\Facades\Route;
@@ -39,6 +40,7 @@ Route::post('tagged/select', [GuestController::class, 'tagged']);
 Route::post('tagged/delete', [GuestController::class, 'untag']);
 Route::post('tagged/crew/{boat}', [WriteController::class, 'dismissFrom']);
 Route::post('tagged/flag/{guest}', [GuestController::class, 'unflag']);
+Route::post('tagged/strike', [GuestController::class, 'strike']);
 Route::post('tagged/unflag/{id}', [GuestController::class, 'unflagOne']);
 Route::post('tagged/update', [GuestController::class, 'retag']);
 Route::post('kept/leave', [GuestController::class, 'leaveKept']);
@@ -79,3 +81,16 @@ Route::post('listed', [ReadController::class, 'listed']);
 Route::post('since', [ReadController::class, 'since']);
 Route::post('priced', [ReadController::class, 'priced']);
 Route::get('fares', [ReadController::class, 'fares']);
+
+Route::post('kept/unpacked', [ReadController::class, 'unpacked']);
+Route::post('kept/last', [ReadController::class, 'lastOf']);
+Route::post('kept/again', [ReadController::class, 'again']);
+Route::post('moored/find', [MooringController::class, 'find']);
+Route::post('moored/claimed', [MooringController::class, 'claimed']);
+Route::post('moored/here', [MooringController::class, 'claimedHere']);
+Route::post('moored/orfail', [MooringController::class, 'claimedOrFail']);
+Route::post('moored/name', [MooringController::class, 'claimedName']);
+Route::get('moored/number/{id}', [MooringController::class, 'numbered']);
+Route::get('moored/asked', [MooringController::class, 'asked']);
+Route::post('moored/count', [MooringController::class, 'counted']);
+Route::post('moored/drop', [MooringController::class, 'drop']);

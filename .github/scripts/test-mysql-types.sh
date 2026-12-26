@@ -201,13 +201,13 @@ one_app() {
             grep '^BY' "$out/$target.txt"
             grep '^SCORE' "$out/$target.txt" || failed=1
             # `kept`: a value that may be a number, held in a variable, is refused by name, and so is
-            # a write of a model with an event of its own.
+            # a write of a model with an event of its own, and a variable a loop or a list leaves a value in.
             # An `orWhere()` outside of a group and `pluck()` on the model's class aren't translated
             # for any database.
             except='(kept/|either |priced |guests/list )'
             [[ $app$target != storesgo ]] || except=cached/
             # A query on a relation whose keys are text isn't translated for Laravel Go.
-            [[ $app$target != queriesgo ]] || except="($except|tagged/flag/)"
+            [[ $app$target != queriesgo ]] || except="($except|tagged/flag/|tagged/strike)"
             if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -vE " $except"; then
                 grep '^501' "$out/$target.txt" | cut -c1-330 | sort -u -k3,3 | head -40
                 failed=1

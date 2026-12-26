@@ -225,4 +225,35 @@ class ReadController extends Controller
     {
         return Boat::where('name', 5)->orderBy('id')->get();
     }
+
+    // A list and a loop give the variable another value, which the answer reads.
+    public function unpacked(Request $request)
+    {
+        $q = $request->input('name');
+        [$q] = [5];
+
+        return response()->json(['q' => $q]);
+    }
+
+    public function lastOf(Request $request)
+    {
+        $q = $request->input('name');
+        foreach (['a', 'b'] as $q) {
+            $seen = $q;
+        }
+
+        return response()->json(['q' => $q]);
+    }
+
+    // One that nothing reads after the loop.
+    public function again(Request $request)
+    {
+        $q = $request->input('name');
+        $first = $q;
+        foreach (['a', 'b'] as $q) {
+            $seen = $q;
+        }
+
+        return response()->json(['first' => $first]);
+    }
 }

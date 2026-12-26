@@ -51,6 +51,7 @@ const FALLIBLE: &[&str] = &[
     "decrypt",
     "decrypt_opt",
     "int_key",
+    "key_text",
     "text_int_key",
     "where_opt_text",
     "where_opt_int",

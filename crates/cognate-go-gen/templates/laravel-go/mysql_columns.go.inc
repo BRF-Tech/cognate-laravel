@@ -44,3 +44,30 @@ func mysqlPluck[T any](ctx context.Context, q *model.Builder[T], column string) 
 
 	return values, nil
 }
+
+// KeyText is the value of find() or whereKey() on a model whose key type is string: the text PHP
+// casts it to (Builder::whereKey(): a false is the empty text), nil as it is. A list finds several
+// models, which answers 501.
+func KeyText(v any) (any, error) {
+	if text, ok := v.(*string); ok {
+		if text == nil {
+			return nil, nil
+		}
+
+		return *text, nil
+	}
+	switch x := v.(type) {
+	case nil:
+		return nil, nil
+	case bool:
+		if !x {
+			return "", nil
+		}
+
+		return "1", nil
+	case string, int, int64, float64:
+		return Str(x), nil
+	}
+
+	return nil, NotTranslatedHere("find() of a list of keys isn't translated")
+}
