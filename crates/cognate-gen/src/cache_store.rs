@@ -571,10 +571,11 @@ pub fn render(c: &Config) -> String {
                 table,
                 prefix,
             } => {
+                // An empty connection is the default one (`DatabaseManager::connection()`).
                 // `$config['prefix'] ?? config('cache.prefix')` (CacheManager::getPrefix).
                 let p = prefix.as_ref().unwrap_or(&c.prefix);
                 format!(
-                    "Ok(Store::Database {{\n            connection: {}?,\n            table: {}?.ok_or_else(|| fail({}))?,\n            prefix: {},\n        }})",
+                    "Ok(Store::Database {{\n            connection: {}?.filter(|name| !name.is_empty()),\n            table: {}?.ok_or_else(|| fail({}))?,\n            prefix: {},\n        }})",
                     connection.render(),
                     table.render(),
                     names::string_literal(&format!("the `{name}` store's table is null")),

@@ -9502,7 +9502,7 @@ impl T<'_, '_> {
                         "query" => {}
                         "on" => match Expr::positional(args, 0) {
                             Some(Expr::Str(c)) => {
-                                connection = Some(self.connection_read(&class, &model, c));
+                                connection = Some(self.connection_read(line, &class, &model, c)?);
                             }
                             _ => {
                                 self.app_gap(
