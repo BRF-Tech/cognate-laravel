@@ -68,8 +68,15 @@ written to an integer column: MySQL would round or convert it. So does a row who
 UNSIGNED is above the signed range. A timestamp or datetime column of any name reads and
 writes through its `datetime` cast, with 0 or 6 fractional digits. Without the cast PHP shows
 the stored text, so each use of that column answers a named 501 and the rest of the model
-works. TINYTEXT, TEXT, MEDIUMTEXT and LONGTEXT read alike. A model with a DECIMAL, FLOAT,
-DOUBLE or DATE column stays in PHP.
+works. TINYTEXT, TEXT, MEDIUMTEXT and LONGTEXT read alike. A model with a DATE column stays in
+PHP.
+
+A DECIMAL column without a cast, or with `decimal:n` where n is the column's scale, reads as
+its text, trailing zeros included, and never passes through a float. Writing one answers a
+named 501, as on the other databases. With a `float` cast it is the number that text spells. A
+number with more digits than the column keeps answers a named 501 before the write: PHP's model
+shows it as given while MySQL rounds the row. A FLOAT reads as the double its six digits spell,
+as PHP's MySQL driver reads it.
 
 `orderBy()` on an integer column and a `where()` that compares one with a whole number in the
 code run on the server, as `increment()` and `decrement()` do. Text key lookups, ordering and `LIKE` run on the server

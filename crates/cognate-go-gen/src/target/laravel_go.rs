@@ -404,6 +404,10 @@ impl Target for LaravelGo {
                         "func BindOptInt(v any) (*int64, error) {\n\tif !mysqlWholeNumber(v) {\n\t\treturn nil, NotTranslatedHere(\"a value MySQL converts to a whole number, written to an integer column\")\n\t}\n",
                     )
                     .replace(
+                        "\t\t\trelation := f.Tag.Get(\"model\") != \"\"\n",
+                        "\t\t\tif fresh && tag == \"mysql_float\" {\n\t\t\t\tmysqlSixDigits(reflect.Indirect(v.Field(i)))\n\t\t\t}\n\t\t\trelation := f.Tag.Get(\"model\") != \"\"\n",
+                    )
+                    .replace(
                         "return db.Raw(`\"`+column+`\" + ?`, by)",
                         "return db.Raw(\"`\"+column+\"` + ?\", by)",
                     )

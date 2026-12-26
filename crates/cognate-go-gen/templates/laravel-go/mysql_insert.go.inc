@@ -35,3 +35,37 @@ func mysqlWholeNumber(v any) bool {
 
 	return true
 }
+
+// mysqlSixDigits rounds a FLOAT column's number as PHP reads it, to the double its six digits
+// spell. A NULL's field is no value.
+func mysqlSixDigits(v reflect.Value) {
+	if v.Kind() != reflect.Float64 {
+		return
+	}
+	x, err := strconv.ParseFloat(strconv.FormatFloat(float64(float32(v.Float())), 'e', 5, 64), 64)
+	if err == nil {
+		v.SetFloat(x)
+	}
+}
+
+// FitsDecimal is a number a DECIMAL column of this scale keeps as it is. PHP's model goes on
+// showing another one as it was given, while the row holds it rounded.
+func FitsDecimal(f float64, scale int64) (float64, error) {
+	kept, err := strconv.ParseFloat(strconv.FormatFloat(f, 'f', int(scale), 64), 64)
+	bound, why := strconv.ParseFloat(FloatParam(f), 64)
+	if err != nil || why != nil || kept != f || bound != f || math.IsInf(f, 0) || f == 0 && math.Signbit(f) {
+		return 0, NotTranslatedHere("a number of more digits than its DECIMAL column: PHP shows it as given and MySQL rounds it")
+	}
+
+	return f, nil
+}
+
+// OptFitsDecimal is FitsDecimal of a number that may be null (null stays null).
+func OptFitsDecimal(f *float64, scale int64) (*float64, error) {
+	if f == nil {
+		return nil, nil
+	}
+	v, err := FitsDecimal(*f, scale)
+
+	return &v, err
+}

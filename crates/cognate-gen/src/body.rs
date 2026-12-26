@@ -2479,14 +2479,20 @@ pub(crate) fn translate_policy(
     let mut t = T::new(ctx, vars.into_iter().collect());
     if let Some(app) = app {
         for model in app.models.values() {
-            for field in model.fields.iter().filter(|f| f.sqlite_tiny) {
+            for field in model.fields.iter().filter(|f| f.sqlite_tiny || f.mysql_float) {
                 t.policy_tiny
                     .insert((model.name.clone(), field.name.clone()));
             }
         }
     }
+    // Reading one of these returns a `Result`, though it doesn't fail.
+    let floats = app.is_some_and(|app| {
+        app.models
+            .values()
+            .any(|m| m.fields.iter().any(|f| f.mysql_float))
+    });
     let mut translated = finish_worker(t, f);
-    if !translated.runtime_gaps.is_empty()
+    if (!translated.runtime_gaps.is_empty() || floats)
         && let Ok(body) = &mut translated.body
     {
         fallible_decisions(body);
@@ -4206,7 +4212,11 @@ impl T<'_, '_> {
         for column in dates {
             self.sqlite_date_json_gap(s.line(), column);
         }
-        for column in tiny {
+        // On MySQL every stored number reads.
+        let mysql = self
+            .app()
+            .is_some_and(|app| app.driver == Some(crate::ir::Driver::MySql));
+        for column in tiny.into_iter().filter(|_| !mysql) {
             let gap = Gap {
                 class: GapClass::NotYet,
                 construct: SQLITE_TINY_GAP.to_owned(),

@@ -835,6 +835,11 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                             }
                         }
                         _ if col.name.ends_with("_id") => false,
+                        // PHP reads a DECIMAL as text, and a FLOAT or DOUBLE as a float.
+                        _ if crate::mysql::decimal(&col.ty).is_some() && field.scale.is_none() => {
+                            field.ty == FieldType::Decimal
+                        }
+                        _ if field.ty == FieldType::F64 => true,
                         _ if matches!(field.ty, FieldType::Enum(_)) => {
                             col.ty.starts_with("varchar(")
                         }
@@ -864,7 +869,10 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
 /// uses its key. Rust cannot decode a PostgreSQL NUMERIC or a SQLite INTEGER
 /// stored by numeric affinity as f64. Go reads the column through its text.
 pub(crate) fn analyze_rust(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
-    analyze_with(facts, schema, driver, driver == Driver::Sqlite, |p| {
+    analyze_with(facts, schema, driver, true, |p| {
+        if driver == Driver::MySql {
+            return None;
+        }
         let field = p.model.fields.iter().find(|f| {
             f.ty == FieldType::F64
                 && p.table.columns.iter().any(|c| {
@@ -1029,7 +1037,7 @@ fn analyze_with(
     facts: &Facts,
     schema: &DbSchema,
     driver: Driver,
-    check_tiny_storage: bool,
+    own_cells: bool,
     keep: impl Fn(&Pending) -> Option<String>,
 ) -> Output {
     let morph_map = morph_map(facts);
@@ -1388,7 +1396,18 @@ fn analyze_with(
                     column.ty.trim().to_ascii_lowercase().as_str(),
                     "json" | "jsonb"
                 );
-            let sqlite_tiny = check_tiny_storage
+            let scale = (driver == Driver::MySql && ty == FieldType::F64)
+                .then(|| crate::mysql::decimal(&column.ty))
+                .flatten()
+                .map(|(_, scale)| scale);
+            // PHP reads a FLOAT as a double as well, of six digits.
+            let four = driver == Driver::MySql && column.ty.starts_with("float");
+            if four && ty == FieldType::F32 {
+                ty = FieldType::F64;
+            }
+            let mysql_float = own_cells && (four || scale.is_some());
+            let sqlite_tiny = own_cells
+                && driver == Driver::Sqlite
                 && column.ty.trim().eq_ignore_ascii_case("tinyint(1)")
                 && key_column.as_deref() != Some(column.name.as_str())
                 && column.name != "id"
@@ -1406,6 +1425,8 @@ fn analyze_with(
                 version_read,
                 real4,
                 sqlite_tiny,
+                mysql_float,
+                scale,
                 json_text,
                 name,
             });

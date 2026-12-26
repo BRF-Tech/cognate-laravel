@@ -76,6 +76,7 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
             "a number whose text PHP versions write differently"
         }
         "tiny_read" | "opt_tiny_read" => "a stored value that isn't an integer",
+        "fits_decimal" | "opt_fits_decimal" => "a number of more digits than its DECIMAL column",
         "encrypt" | "decrypt" | "decrypt_opt" => {
             "a value the generated code can't encrypt or decrypt"
         }

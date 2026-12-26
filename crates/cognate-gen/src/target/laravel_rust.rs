@@ -1446,7 +1446,8 @@ fn php_rs(app: &App) -> String {
         s.push_str(include_str!("../../templates/laravel-rust/like.rs"));
     }
     s.push_str(match app.driver {
-        Driver::Postgres | Driver::MySql => "\npub use self::float_param as db_float_param;\n",
+        Driver::Postgres => "\npub use self::float_param as db_float_param;\n",
+        Driver::MySql => include_str!("../../templates/laravel-rust/mysql_float.rs"),
         Driver::Sqlite => "\npub use self::sqlite_float_param as db_float_param;\n",
     });
     if app.driver == Driver::Sqlite
@@ -2497,6 +2498,7 @@ fn model(app: &App, m: &Model) -> String {
             (_, Driver::Sqlite) if f.sqlite_tiny => {
                 format!("crate::php::SqliteTiny<{}>", field_type(&f.ty))
             }
+            _ if f.mysql_float => "crate::php::MysqlFloat".to_owned(),
             (FieldType::Decimal, Driver::Sqlite) => "crate::php::SqliteNumeric".to_owned(),
             (FieldType::Date, Driver::Sqlite) if f.uncast_time.is_some() => {
                 "crate::php::SqliteDate<false>".to_owned()

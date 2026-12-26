@@ -866,6 +866,12 @@ pub struct Field {
     pub real4: bool,
     /// Rust defers a SQLite tinyint(1) storage-class check until the value is read.
     pub sqlite_tiny: bool,
+    /// A MySQL FLOAT column, or a DECIMAL one with a float cast: Rust reads its text as PHP
+    /// does and holds the number in a type of its own (`crate::php::MysqlFloat`).
+    pub mysql_float: bool,
+    /// The scale of a MySQL DECIMAL column with a float cast. PHP's model keeps the number it
+    /// was given, the row the rounded one.
+    pub scale: Option<u32>,
     /// A `json` or `jsonb` column without a cast: PHP's attribute is the column's text. An array
     /// given to it is `json_encode()`d by an update and refused by an insert, which isn't
     /// generated.

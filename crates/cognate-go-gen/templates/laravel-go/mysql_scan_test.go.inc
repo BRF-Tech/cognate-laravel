@@ -5,6 +5,8 @@ package php
 import (
 	"errors"
 	"fmt"
+	"math"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -35,6 +37,26 @@ func TestMySQLWholeNumbers(t *testing.T) {
 	for _, v := range []any{2.0, 2.5, "", "2.5", "1e3", "7x", "9223372036854775808"} {
 		if _, err := BindOptInt(v); err == nil || !Of(nil, err).InstanceOf(NotTranslatedClass) {
 			t.Errorf("%v: expected a named refusal, got %v", v, err)
+		}
+	}
+}
+
+func TestMySQLFloats(t *testing.T) {
+	for x, want := range map[float32]float64{0.1: 0.1, 16777216: 16777200, 1.2345679: 1.23457, -3.4028235e38: -3.40282e38, 0: 0} {
+		held := struct{ F float64 }{float64(x)}
+		mysqlSixDigits(reflect.ValueOf(&held).Elem().Field(0))
+		if held.F != want {
+			t.Errorf("%v reads as %v, PHP %v", x, held.F, want)
+		}
+	}
+	for _, f := range []float64{0, 1.5, -12.34, 999999.99, 0.1} {
+		if got, err := FitsDecimal(f, 2); err != nil || got != f {
+			t.Errorf("%v: %v, %v", f, got, err)
+		}
+	}
+	for _, f := range []float64{math.Copysign(0, -1), 1.005, 12.345, 0.001, math.NaN(), math.Inf(1), 1234567890123.45} {
+		if _, err := FitsDecimal(f, 2); err == nil || !Of(nil, err).InstanceOf(NotTranslatedClass) {
+			t.Errorf("%v: expected a named refusal, got %v", f, err)
 		}
 	}
 }
