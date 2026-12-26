@@ -115,8 +115,7 @@ if [[ $name == tenant-app ]]; then
     tenant_tests=(php:TestTenantReplayReconnect php:TestOnlyRecentTenantsKeepConnections
       bootstrap:TestQueuedJobsRunInTheirTenant
       bootstrap:TestJobsSentBeforeTheCommit bootstrap:TestASyncJobWaitsForTheCommit bootstrap:TestAJobThatCantBeSentStopsBeforeTheMiddlewareWrites
-      bootstrap:TestAQueryInsideACentralOneIsNotMovedThere
-      bootstrap:TestAnotherZoneOfTheServerStopsTheApp)
+      bootstrap:TestAQueryInsideACentralOneIsNotMovedThere)
     for test in "${tenant_tests[@]}"; do
       required+=("app/$test")
       if ! CGO_ENABLED=1 go test -race -count=1 -timeout=120s -json \

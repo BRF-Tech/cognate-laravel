@@ -6,7 +6,6 @@
 
 pub mod cors;
 pub mod bridge;
-mod postgres;
 pub mod http;
 pub mod models;
 pub mod clock;

@@ -3019,11 +3019,9 @@
         },
         "mass_assignment": {
             "unguarded": false,
-            "prevents_silent_discards": false,
-            "snake_attributes": true
+            "prevents_silent_discards": false
         },
         "blade_directives": [],
-        "macros": {},
         "http_middleware": {
             "global": [
                 "Illuminate\\Http\\Middleware\\ValidatePathEncoding",
@@ -3234,7 +3232,6 @@
             "events": 1,
             "mass_assignment": "read",
             "blade_directives": 0,
-            "macros": 0,
             "http_middleware": "read"
         },
         "model:show": {

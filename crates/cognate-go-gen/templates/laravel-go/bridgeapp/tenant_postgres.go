@@ -16,7 +16,7 @@ import (
 var DefaultConnection = "pgsql"
 
 // tenantDriver opens a tenant's pool.
-var tenantDriver = php.Postgres{Driver: postgres.Driver}
+var tenantDriver = postgres.Driver
 
 // tenantPlace is the tenant's PostgreSQL schema, and the statement that takes a new connection to
 // it: SET search_path TO "<schema>", public.

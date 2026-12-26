@@ -8,7 +8,6 @@ package bootstrap
 import (
 	"fmt"
 	"net/url"
-	"strings"
 	"time"
 
 	"app/bridgeapp"
@@ -41,7 +40,7 @@ func Options() laravel.Options {
 
 	return laravel.Options{
 		Routes:     laravel.Routes{Web: routes.Web, API: routes.API, APIPrefix: "/api", Bare: routes.Bare},
-		Drivers:    []db.Driver{php.Postgres{Driver: postgres.Driver}},
+		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,
 		Morphs:     models.Morphs,
 		Configure:  configure,
@@ -71,14 +70,6 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 	php.SetConnector(env.String("TRUSTED_PROXIES", ""), env.String("APP_KEY", ""))
 	bridgeapp.Setup(env)
-	// The session PHP's connection opens (config/database.php).
-	switch strings.ToLower(env.String("DB_CHARSET")) {
-	case "", "utf8", "utf-8", "unicode":
-	default:
-		panic("config/database.php reads the connection's charset from DB_CHARSET, which this application supports only as utf8")
-	}
-	php.CheckServerZone(cfg.Database.Connection)
-	cfg.Database.Init = append(cfg.Database.Init, "SET search_path TO \"public\"")
 	// A tenant's connection is the default one, in the tenant's schema or database.
 	bridgeapp.Database = cfg.Database.Connection
 	// PHP keeps reads on replicas unless the connection enables sticky.

@@ -2,10 +2,7 @@ module app
 
 go 1.27
 
-require (
-	github.com/jackc/pgx/v5 v5.12.0
-	go.laravel.com v0.5.0
-)
+require go.laravel.com v0.5.0
 
 require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
@@ -19,6 +16,7 @@ require (
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
+	github.com/jackc/pgx/v5 v5.12.0 // indirect
 	github.com/jackc/puddle/v2 v2.2.3 // indirect
 	github.com/joho/godotenv v1.5.1 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
