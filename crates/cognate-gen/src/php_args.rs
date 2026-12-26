@@ -234,10 +234,30 @@ fn is_default(value: &Expr, default: &str) -> bool {
 /// What [`probe`] does to one call of each method of the app's classes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Probe {
-    /// Adds a text argument, which every translation has: only one that reads it can refuse it.
-    Added(usize),
+    /// Adds an argument.
+    Added(usize, Extra),
     /// Gives the last argument a name PHP's parameters don't have.
     Named(usize),
+}
+
+/// An argument [`Probe::Added`] adds: a plain value, so only what reads it can refuse it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Extra {
+    Text,
+    Number,
+    Null,
+    False,
+}
+
+impl Extra {
+    fn value(self) -> Expr {
+        match self {
+            Extra::Text => Expr::Str("an added argument".to_owned()),
+            Extra::Number => Expr::Int(7919),
+            Extra::Null => Expr::Null,
+            Extra::False => Expr::Bool(false),
+        }
+    }
 }
 
 thread_local! {
@@ -260,7 +280,7 @@ pub(crate) fn probe(file: &mut crate::php::File) {
     let Some(change) = PROBE.get() else {
         return;
     };
-    let (Probe::Added(nth) | Probe::Named(nth)) = change;
+    let (Probe::Added(nth, _) | Probe::Named(nth)) = change;
     for class in &mut file.classes {
         for method in &mut class.methods {
             let mut seen = 0;
@@ -280,9 +300,9 @@ pub(crate) fn probe(file: &mut crate::php::File) {
                         return;
                     }
                     match change {
-                        Probe::Added(_) => args.push(Arg {
+                        Probe::Added(_, extra) => args.push(Arg {
                             name: None,
-                            value: Expr::Str("an added argument".to_owned()),
+                            value: extra.value(),
                             spread: false,
                         }),
                         Probe::Named(_) => match args.last_mut() {

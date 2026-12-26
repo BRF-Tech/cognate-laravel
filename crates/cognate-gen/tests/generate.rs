@@ -13503,15 +13503,123 @@ fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, String> {
     out
 }
 
+/// What changing the calls of an app showed.
+#[derive(Default)]
+struct Asked {
+    analyses: usize,
+    /// The calls changed in a translated body.
+    calls: usize,
+    /// The translated bodies with a changed call, and those without one.
+    bodies: BTreeSet<String>,
+    quiet: BTreeSet<String>,
+    /// The methods with a changed call that have no translated body.
+    others: BTreeSet<String>,
+    /// The changes that left a body as it was.
+    dropped: BTreeMap<String, BTreeSet<String>>,
+}
+
+/// Changes each call of the files `analyze` reads, one of a method at a time, and compares the
+/// method's body with the one it has without the change.
+fn ask(analyze: &dyn Fn() -> BTreeMap<String, String>) -> Asked {
+    use cognate_gen::php_args::{Extra, Probe, probed};
+    let changes: [(&str, fn(usize) -> Probe); 5] = [
+        ("text", |n| Probe::Added(n, Extra::Text)),
+        ("number", |n| Probe::Added(n, Extra::Number)),
+        ("null", |n| Probe::Added(n, Extra::Null)),
+        ("false", |n| Probe::Added(n, Extra::False)),
+        ("name", Probe::Named),
+    ];
+    let plain = analyze();
+    let mut out = Asked::default();
+    for (kind, change) in changes {
+        for nth in 0.. {
+            let (now, calls) = probed(change(nth), analyze);
+            out.analyses += 1;
+            if calls.is_empty() {
+                break;
+            }
+            for (method, call) in calls {
+                if call.is_empty() {
+                    continue;
+                }
+                let Some(before) = plain.get(&method) else {
+                    out.others.insert(method);
+                    continue;
+                };
+                out.calls += 1;
+                if now.get(&method) == Some(before) {
+                    out.dropped
+                        .entry(format!("{kind} {call}"))
+                        .or_default()
+                        .insert(method.clone());
+                }
+                out.bodies.insert(method);
+            }
+        }
+    }
+    out.quiet = plain
+        .into_keys()
+        .filter(|method| !out.bodies.contains(method))
+        .collect();
+    out
+}
+
+/// A translation that doesn't look at the arguments after the first, nor at their names, is found
+/// for each change; one that does isn't.
+#[test]
+fn a_dropped_argument_is_found() {
+    use cognate_gen::php::{Arg, Expr, visit_stmt};
+    let opts = options("routes-app");
+    let ask_reader = |reads: fn(&[Arg]) -> String| {
+        ask(&|| {
+            let (facts, _) = cognate_gen::load(&opts).unwrap();
+            let mut bodies = BTreeMap::new();
+            for path in facts.php_files_in("app/Http/Controllers") {
+                let file = facts.parse(&path).unwrap();
+                for class in &file.classes {
+                    for method in &class.methods {
+                        let mut body = String::new();
+                        for s in &method.body {
+                            visit_stmt(s, &mut |e| {
+                                if let Expr::MethodCall { method, args, .. }
+                                | Expr::StaticCall { method, args, .. } = e
+                                {
+                                    body.push_str(&format!("{method}({}) ", reads(args)));
+                                }
+                            });
+                        }
+                        bodies.insert(format!("{}::{}", class.fqn, method.name), body);
+                    }
+                }
+            }
+            bodies
+        })
+    };
+    let careless = ask_reader(|args| args.len().min(1).to_string());
+    let careful = ask_reader(|args| {
+        let names: Vec<_> = args.iter().map(|a| &a.name).collect();
+        format!("{names:?}")
+    });
+    for kind in ["text", "number", "null", "false", "name"] {
+        assert!(
+            careless.dropped.keys().any(|call| call.starts_with(kind)),
+            "{kind}: {:?}",
+            careless.dropped
+        );
+    }
+    assert!(careful.dropped.is_empty(), "{:?}", careful.dropped);
+    assert_eq!(careless.calls, careful.calls);
+    assert!(careful.calls > 100, "{}", careful.calls);
+}
+
 /// An argument added to a call, or one with a name PHP's parameters don't have, is never dropped:
 /// the body around the call isn't translated as it was.
 #[test]
 fn a_translated_call_reads_all_of_its_arguments() {
-    use cognate_gen::php_args::{Probe, probed};
+    use std::io::Write as _;
+    let started = std::time::Instant::now();
     let next = std::sync::atomic::AtomicUsize::new(0);
-    let dropped = std::sync::Mutex::new(BTreeMap::<String, BTreeSet<String>>::new());
-    let runs = std::sync::atomic::AtomicUsize::new(0);
-    let asked = std::sync::atomic::AtomicUsize::new(0);
+    let all = std::sync::Mutex::new(Asked::default());
     let work = || {
         loop {
             let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -13519,43 +13627,23 @@ fn a_translated_call_reads_all_of_its_arguments() {
                 return;
             };
             let opts = options(fixture);
-            let analyze = || {
+            let one = ask(&|| {
                 let (facts, db) = cognate_gen::load(&opts).unwrap();
                 translated(&cognate_gen::analyze(&opts, facts, db).unwrap().app)
-            };
-            let plain = analyze();
-            for change in [Probe::Added as fn(usize) -> Probe, Probe::Named] {
-                for nth in 0.. {
-                    let (now, calls) = probed(change(nth), analyze);
-                    runs.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if calls.is_empty() {
-                        break;
-                    }
-                    for (method, call) in calls {
-                        if call.is_empty() {
-                            continue;
-                        }
-                        let Some(before) = plain.get(&method) else {
-                            continue;
-                        };
-                        asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        if now.get(&method) == Some(before) {
-                            let kind = if change(0) == Probe::Added(0) {
-                                "added"
-                            } else {
-                                "named"
-                            };
-                            let mut all = dropped.lock().unwrap();
-                            all.entry(format!("{kind} {call}"))
-                                .or_default()
-                                .insert(format!("{fixture} {method}"));
-                        }
-                    }
-                }
+            });
+            let here = |method: String| format!("{fixture} {method}");
+            let mut all = all.lock().unwrap();
+            all.analyses += one.analyses;
+            all.calls += one.calls;
+            all.bodies.extend(one.bodies.into_iter().map(here));
+            all.quiet.extend(one.quiet.into_iter().map(here));
+            all.others.extend(one.others.into_iter().map(here));
+            for (call, methods) in one.dropped {
+                let known = all.dropped.entry(call).or_default();
+                known.extend(methods.into_iter().map(here));
             }
         }
     };
-    let started = std::time::Instant::now();
     std::thread::scope(|scope| {
         for _ in 0..4 {
             std::thread::Builder::new()
@@ -13564,20 +13652,31 @@ fn a_translated_call_reads_all_of_its_arguments() {
                 .unwrap();
         }
     });
-    let mut dropped = dropped.into_inner().unwrap();
-    dropped.retain(|call, _| !DROPPED.contains(&call.as_str()));
-    let asked = asked.into_inner();
-    let list: Vec<String> = dropped
+    let mut all = all.into_inner().unwrap();
+    all.dropped
+        .retain(|call, _| !DROPPED.contains(&call.as_str()));
+    let counts = format!(
+        "{} calls of {} translated bodies changed; {} bodies without a call, {} methods without a translated body; {} analyses in {:?}",
+        all.calls,
+        all.bodies.len(),
+        all.quiet.len(),
+        all.others.len(),
+        all.analyses,
+        started.elapsed(),
+    );
+    // Shown for a test that passes too.
+    let _ = writeln!(std::io::stderr(), "{counts}");
+    let list: Vec<String> = all
+        .dropped
         .iter()
         .map(|(call, at)| format!("{call} x{}: {}", at.len(), at.first().unwrap()))
         .collect();
     assert!(
         list.is_empty(),
-        "{} calls drop an argument ({asked} asked, {} analyses, {:?}):\n{}",
+        "{} calls drop an argument ({counts}):\n{}\nbodies without a call: {:?}",
         list.len(),
-        runs.into_inner(),
-        started.elapsed(),
-        list.join("\n")
+        list.join("\n"),
+        all.quiet,
     );
-    assert!(asked > 500, "only {asked} calls of translated bodies asked");
+    assert!(all.calls > 500 && all.bodies.len() > 100, "{counts}");
 }
