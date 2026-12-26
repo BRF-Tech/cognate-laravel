@@ -155,12 +155,27 @@ mod tenants {
             assert_eq!(run_in(key, names()).await?, want);
         }
 
-        // More tenants, one after another, than the server takes connections.
+        // More tenants, one after another, than the server takes connections. The one they run in
+        // keeps its own: a tenant in use is never closed.
         run_in("1", async {
+            let own = backend().await?;
             for key in 101..=160 {
                 let key = key.to_string();
                 assert_eq!(run_in(&key, names()).await?, format!("tenant_many_{key}:m{key}"));
             }
+            assert_eq!(backend().await?, own);
+            // In a transaction too, and after it.
+            laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                assert_eq!(backend().await?, own);
+                for key in 101..=110 {
+                    let key = key.to_string();
+                    assert_eq!(run_in(&key, names()).await?, format!("tenant_many_{key}:m{key}"));
+                }
+                assert_eq!(backend().await?, own);
+                Ok(())
+            })
+            .await?;
+            assert_eq!(backend().await?, own);
             assert_eq!(names().await?, "tenant_north:n1,n2,n3");
             Ok(())
         })
