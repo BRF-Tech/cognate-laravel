@@ -1037,21 +1037,19 @@ fn php_config_fn(app: &App) -> String {
         "\n/// The configuration the translated services read with `config()`, as the PHP app's\n/// `config/*.php` sets it (`php_rt::set_config` before a service call from a request).\npub fn php_config() -> php_rt::Value {\n    #[allow(unused_mut)]\n    let mut tree: Vec<(String, ConfigNode)> = Vec::new();\n",
     );
     for (key, value) in &app.php_config {
-        let Some((file, rest)) = key.split_once('.') else {
-            continue;
-        };
         let v = match value {
             crate::ir::PhpConfigValue::Env { name, default } => {
                 format!("php_env({}, {})", lit(name), php_literal(default))
             }
             crate::ir::PhpConfigValue::Literal(v) => php_literal(v),
-            crate::ir::PhpConfigValue::Missing => "php_rt::Value::Null".to_owned(),
+            crate::ir::PhpConfigValue::Missing => php_literal(&crate::ir::PhpLiteral::Str(
+                crate::ir::UNREAD_SETTING.to_owned(),
+            )),
         };
         let _ = writeln!(
             s,
-            "    push(&mut tree, &[{}, {}], {v});",
-            lit(file),
-            rest.split('.').map(lit).collect::<Vec<_>>().join(", ")
+            "    push(&mut tree, &[{}], {v});",
+            key.split('.').map(lit).collect::<Vec<_>>().join(", ")
         );
     }
     s.push_str("    config_array(tree)\n}\n\n/// A config file's keys, nested as `config()` reads them (`database.central_connection`).\n#[allow(dead_code)]\nenum ConfigNode {\n    Leaf(php_rt::Value),\n    Map(Vec<(String, ConfigNode)>),\n}\n\n#[allow(dead_code)]\nfn push(tree: &mut Vec<(String, ConfigNode)>, path: &[&str], value: php_rt::Value) {\n    let Some((first, rest)) = path.split_first() else {\n        return;\n    };\n    if rest.is_empty() {\n        tree.push(((*first).to_owned(), ConfigNode::Leaf(value)));\n        return;\n    }\n    if !tree.iter().any(|(k, n)| k == first && matches!(n, ConfigNode::Map(_))) {\n        tree.push(((*first).to_owned(), ConfigNode::Map(Vec::new())));\n    }\n    if let Some((_, ConfigNode::Map(inner))) = tree.iter_mut().find(|(k, n)| k == first && matches!(n, ConfigNode::Map(_))) {\n        push(inner, rest, value);\n    }\n}\n\n#[allow(dead_code)]\nfn config_array(tree: Vec<(String, ConfigNode)>) -> php_rt::Value {\n    let items = tree\n        .into_iter()\n        .map(|(k, n)| {\n            let v = match n {\n                ConfigNode::Leaf(v) => v,\n                ConfigNode::Map(inner) => config_array(inner),\n            };\n            (Some(php_rt::Value::Str(php_rt::Str::from(k.as_str()))), v)\n        })\n        .collect();\n    php_rt::array_lit(items).unwrap_or_default()\n}\n\n/// PHP's `env($name, $default)`: the words `true`, `false`, `empty` and `null` (bare or in\n/// parentheses) become values, quotes around the value are dropped.\n#[allow(dead_code)]\nfn php_env(name: &str, default: php_rt::Value) -> php_rt::Value {\n    let Ok(raw) = std::env::var(name) else {\n        return default;\n    };\n    match raw.to_ascii_lowercase().as_str() {\n        \"true\" | \"(true)\" => php_rt::Value::Bool(true),\n        \"false\" | \"(false)\" => php_rt::Value::Bool(false),\n        \"empty\" | \"(empty)\" => php_rt::Value::Str(php_rt::Str::from(\"\")),\n        \"null\" | \"(null)\" => php_rt::Value::Null,\n        _ => {\n            let unquoted = raw\n                .strip_prefix('\"')\n                .and_then(|r| r.strip_suffix('\"'))\n                .unwrap_or(&raw);\n            php_rt::Value::Str(php_rt::Str::from(unquoted))\n        }\n    }\n}\n");

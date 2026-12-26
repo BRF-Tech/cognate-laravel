@@ -30,7 +30,7 @@ pub use services_ticket::*;
 pub fn php_config() -> php_rt::Value {
     #[allow(unused_mut)]
     let mut tree: Vec<(String, ConfigNode)> = Vec::new();
-    push(&mut tree, &["app", "key"], php_rt::Value::Null);
+    push(&mut tree, &["app", "key"], crate::php_rt::Value::Str(crate::php_rt::Str::from("\0unread")));
     config_array(tree)
 }
 

@@ -2,7 +2,7 @@
 //! Framework config files map to Laravel Rust's own sections; package config files stay with
 //! their package.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::facts::Facts;
 use crate::ir::{self, JournalMode, Literal, SettingType};
@@ -665,168 +665,205 @@ fn literal_float(d: Option<Literal>) -> Result<Literal, String> {
     }
 }
 
+/// The app's own config files (not Laravel's, not a package's), as keys: with them, `config($key)`
+/// with a key computed at run time reads what PHP reads, a whole file or a branch of one included.
+pub fn app_files(facts: &Facts) -> BTreeSet<String> {
+    facts
+        .php_files_in("config")
+        .iter()
+        .map(|rel| {
+            rel.trim_start_matches("config/")
+                .trim_end_matches(".php")
+                .to_owned()
+        })
+        .filter(|key| !FRAMEWORK.contains(&key.as_str()) && !is_package_file(facts, key))
+        .collect()
+}
+
 /// The config values `keys` (`app.key`, read by translated services with `config()`), from the
 /// app's `config/<file>.php`, or Laravel's own copy in `vendor/laravel/framework/config` when the
 /// app's file doesn't set it (Laravel merges the two).
-/// Every setting of the app's own config files (not Laravel's, not a package's) as a dotted key
-/// (`shop.levels`): with them, `config($key)` with a key computed at run time reads what PHP
-/// reads, a whole file or a branch of one included.
-pub fn app_leaf_keys(facts: &Facts) -> BTreeSet<String> {
-    let packages: Vec<String> = facts
-        .packages()
-        .iter()
-        .map(|p| p.to_ascii_lowercase())
-        .collect();
-    let mut out = BTreeSet::new();
-    for rel in facts.php_files_in("config") {
-        let key = rel
-            .trim_start_matches("config/")
-            .trim_end_matches(".php")
-            .to_owned();
-        if FRAMEWORK.contains(&key.as_str())
-            || packages.iter().any(|p| {
-                let short = p
-                    .rsplit('/')
-                    .next()
-                    .unwrap_or(p)
-                    .trim_start_matches("laravel-");
-                short == key || short.trim_end_matches("-laravel") == key
-            })
-        {
-            continue;
-        }
-        let Some(parsed) = facts.parse(&rel) else {
-            continue;
-        };
-        let Some(Expr::Array(items)) = parsed.statements.iter().find_map(|s| match s {
-            crate::php::Stmt::Return(_, Some(e)) => Some(e.clone()),
-            _ => None,
-        }) else {
-            continue;
-        };
-        walk(&key, &items, &mut |path, _| {
-            out.insert(path.to_owned());
-        });
-    }
-    out
-}
-
 pub fn php_config(facts: &Facts, keys: &BTreeSet<String>) -> Vec<(String, ir::PhpConfigValue)> {
-    // `prefix.*`: the keys of the array at `prefix` (a computed key under a literal prefix).
-    let mut expanded = BTreeSet::new();
+    let mut found: BTreeMap<String, (Vec<usize>, ir::PhpConfigValue)> = BTreeMap::new();
     for key in keys {
-        match key.strip_suffix(".*") {
-            Some(prefix) => {
-                for child in config_children(facts, prefix) {
-                    expanded.insert(format!("{prefix}.{child}"));
-                }
-            }
-            None => {
-                expanded.insert(key.clone());
-            }
+        // `prefix.*`: the array at `prefix` (a computed key under a literal prefix).
+        let key = key.strip_suffix(".*").unwrap_or(key);
+        for (path, at, value) in settings(facts, key) {
+            found.insert(path, (at, value));
         }
     }
-    let keys = &expanded;
-    let mut out = Vec::new();
-    for key in keys {
-        let mut parts = key.split('.');
-        let Some(file) = parts.next() else { continue };
-        let path: Vec<&str> = parts.collect();
-        let mut value = ir::PhpConfigValue::Missing;
-        for rel in [
-            format!("config/{file}.php"),
-            format!("vendor/laravel/framework/config/{file}.php"),
-        ] {
-            let Some(parsed) = facts.parse(&rel) else {
-                continue;
-            };
-            let Some(root) = parsed.statements.iter().find_map(|s| match s {
-                crate::php::Stmt::Return(_, Some(e)) => Some(e.clone()),
-                _ => None,
-            }) else {
-                continue;
-            };
-            let mut cur = root;
-            let mut found = true;
-            for p in &path {
-                let Expr::Array(items) = &cur else {
-                    found = false;
-                    break;
-                };
-                match items
-                    .iter()
-                    .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == p))
-                {
-                    Some(i) => cur = i.value.clone(),
-                    None => {
-                        found = false;
-                        break;
-                    }
-                }
-            }
-            if found {
-                value = config_leaf(&cur, facts);
-                break;
-            }
-        }
-        out.push((key.clone(), value));
-    }
-    out
+    // A list, or a value that isn't read, holds what is under it.
+    let held = |key: &str| {
+        key.match_indices('.')
+            .any(|(at, _)| found.contains_key(&key[..at]))
+    };
+    let mut out: Vec<_> = found
+        .iter()
+        .filter(|(key, _)| !held(key))
+        .map(|(key, (at, value))| (key, at, value))
+        .collect();
+    // PHP's order: an array `config()` gives has the file's.
+    let file = |key: &str| key.split('.').next().unwrap_or_default().to_owned();
+    out.sort_by_key(|(key, at, _)| (file(key), (*at).clone()));
+    out.into_iter()
+        .map(|(key, _, value)| (key.clone(), value.clone()))
+        .collect()
 }
 
-/// The string keys of the array a config path holds (`cache.stores` -> its store names), from the
-/// app's config file, or Laravel's own.
-fn config_children(facts: &Facts, path: &str) -> Vec<String> {
-    let mut parts = path.split('.');
-    let Some(file) = parts.next() else {
-        return Vec::new();
-    };
+/// A setting: its dotted key, its place in the file, and its value.
+type Placed = (String, Vec<usize>, ir::PhpConfigValue);
+
+/// What `config($key)` reads in the app's file, or in Laravel's own: each value under the key, or
+/// the list the key goes into. Nothing for a key PHP doesn't find (`config()` gives its default),
+/// `Missing` where the files don't say.
+fn settings(facts: &Facts, key: &str) -> Vec<Placed> {
+    let mut parts = key.split('.');
+    let file = parts.next().unwrap_or_default();
     let path: Vec<&str> = parts.collect();
-    for rel in [
+    let unread = || vec![(key.to_owned(), Vec::new(), ir::PhpConfigValue::Missing)];
+    for (source, rel) in [
         format!("config/{file}.php"),
         format!("vendor/laravel/framework/config/{file}.php"),
-    ] {
-        let Some(parsed) = facts.parse(&rel) else {
+    ]
+    .iter()
+    .enumerate()
+    {
+        let Some(parsed) = facts.parse(rel) else {
             continue;
         };
-        let Some(mut cur) = parsed.statements.iter().find_map(|s| match s {
-            crate::php::Stmt::Return(_, Some(e)) => Some(e.clone()),
+        let Some(root) = parsed.statements.iter().find_map(|s| match s {
+            crate::php::Stmt::Return(_, Some(e)) => Some(e),
             _ => None,
         }) else {
-            continue;
+            return unread();
         };
-        let mut found = true;
-        for p in &path {
-            let Expr::Array(items) = &cur else {
-                found = false;
-                break;
-            };
-            match items
-                .iter()
-                .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == p))
+        match setting_at(root, file, &path, vec![source]) {
+            Place::Absent => {}
+            Place::Unread => return unread(),
+            Place::At(at, path, value) => {
+                let mut out = Vec::new();
+                leaves(value, &at, &path, facts, &mut out);
+                return out;
+            }
+        }
+    }
+    // Laravel has these files, and a package may give its own file's keys.
+    let theirs = FRAMEWORK.contains(&file) || matches!(file, "services" | "concurrency");
+    let framework = format!("vendor/laravel/framework/config/{file}.php");
+    if (theirs && facts.parse(&framework).is_none()) || is_package_file(facts, file) {
+        return unread();
+    }
+    Vec::new()
+}
+
+/// Whether a config file is a package's (`config/tenancy.php` of `stancl/tenancy`).
+fn is_package_file(facts: &Facts, key: &str) -> bool {
+    facts.packages().iter().any(|p| {
+        let p = p.to_ascii_lowercase();
+        let short = p
+            .rsplit('/')
+            .next()
+            .unwrap_or(&p)
+            .trim_start_matches("laravel-");
+        short == key || short.trim_end_matches("-laravel") == key
+    })
+}
+
+/// Where a path of keys leads in a config array.
+enum Place<'a> {
+    /// The key, its place in the file and its value.
+    At(String, Vec<usize>, &'a Expr),
+    /// PHP finds nothing there.
+    Absent,
+    /// The array has keys or values computed in PHP.
+    Unread,
+}
+
+fn setting_at<'a>(root: &'a Expr, file: &str, path: &[&str], source: Vec<usize>) -> Place<'a> {
+    let mut at = file.to_owned();
+    let mut place = source;
+    let mut cur = root;
+    for part in path {
+        match cur {
+            Expr::Array(items) if items.iter().all(|i| i.key.is_none() && !i.spread) => {
+                // `config()` goes into the list itself.
+                return Place::At(at, place, cur);
+            }
+            Expr::Array(items) => {
+                // An item after it whose key isn't written out may be the same key.
+                let known = |i: &crate::php::ArrayItem| literal_key(i).is_some();
+                let found = items
+                    .iter()
+                    .rposition(|i| literal_key(i).as_deref() == Some(*part));
+                let after = found.map_or(0, |i| i + 1);
+                let Some(i) = found.filter(|_| items[after..].iter().all(known)) else {
+                    return if items.iter().all(known) {
+                        Place::Absent
+                    } else {
+                        Place::Unread
+                    };
+                };
+                at = format!("{at}.{part}");
+                place.push(i);
+                cur = &items[i].value;
+            }
+            // `env()` gives no array.
+            Expr::Str(_)
+            | Expr::Int(_)
+            | Expr::Float(_)
+            | Expr::Bool(_)
+            | Expr::Null
+            | Expr::ClassName(_)
+            | Expr::Unary(UnOp::CastInt | UnOp::CastFloat | UnOp::CastBool, _) => {
+                return Place::Absent;
+            }
+            Expr::Call(name, _) if name == "env" => return Place::Absent,
+            _ => return Place::Unread,
+        }
+    }
+    Place::At(at, place, cur)
+}
+
+/// An array item's key where the file writes it out.
+fn literal_key(item: &crate::php::ArrayItem) -> Option<String> {
+    match &item.key {
+        Some(Expr::Str(k)) if !item.spread && !k.contains('.') => Some(k.clone()),
+        Some(Expr::Int(k)) if !item.spread => Some(k.to_string()),
+        _ => None,
+    }
+}
+
+/// The values under `value`, an array's under their keys.
+fn leaves(value: &Expr, key: &str, at: &[usize], facts: &Facts, out: &mut Vec<Placed>) {
+    let place = |i: usize| [at, &[i][..]].concat();
+    if let Expr::Array(items) = value
+        && items.iter().any(|i| i.key.is_some() || i.spread)
+    {
+        let keys: Vec<Option<String>> = items.iter().map(literal_key).collect();
+        for (i, k) in keys.iter().enumerate() {
+            // A key written twice has its last value, in the first one's place.
+            if let Some(k) = k
+                && !keys[i + 1..].iter().any(|later| later.as_ref() == Some(k))
             {
-                Some(i) => cur = i.value.clone(),
-                None => {
-                    found = false;
-                    break;
+                let key = format!("{key}.{k}");
+                let first = keys.iter().position(|other| other.as_ref() == Some(k));
+                let at = place(first.unwrap_or(i));
+                if keys[i + 1..].iter().all(Option::is_some) {
+                    leaves(&items[i].value, &key, &at, facts, out);
+                } else {
+                    // The items after it may have its key.
+                    out.push((key, at, ir::PhpConfigValue::Missing));
                 }
             }
         }
-        if !found {
-            continue;
+        // `config()` stops at the array as a whole, and at a key it doesn't have.
+        if keys.iter().any(Option::is_none) {
+            let key = format!("{key}.{}", ir::UNREAD_SETTING);
+            out.push((key, place(items.len()), ir::PhpConfigValue::Missing));
         }
-        let Expr::Array(items) = &cur else {
-            return Vec::new();
-        };
-        return items
-            .iter()
-            .filter_map(|i| match &i.key {
-                Some(Expr::Str(k)) => Some(k.clone()),
-                _ => None,
-            })
-            .collect();
+        return;
     }
-    Vec::new()
+    out.push((key.to_owned(), at.to_vec(), config_leaf(value, facts)));
 }
 
 /// A config leaf: `env('X', default)`, a literal, or either under PHP's `(int)`, `(float)` or

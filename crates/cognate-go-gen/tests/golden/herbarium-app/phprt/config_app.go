@@ -12,7 +12,7 @@ func init() {
 func buildAppConfig() *Array {
 	c := NewArray()
 	c = c.Put("cognate-bridge", NewArray().Put("contexts", NewArray().Put("tenant", "Cognate\\Bridge\\Context\\StanclTenancy")))
-	c = c.Put("tenancy", NewArray().Put("bootstrappers", List("Stancl\\Tenancy\\Bootstrappers\\DatabaseTenancyBootstrapper")).Put("database", NewArray().Put("central_connection", Env("DB_CONNECTION", "pgsql")).Put("managers", NewArray().Put("mysql", "Stancl\\Tenancy\\TenantDatabaseManagers\\MySQLDatabaseManager").Put("pgsql", "Stancl\\Tenancy\\TenantDatabaseManagers\\PostgreSQLSchemaManager").Put("sqlite", "Stancl\\Tenancy\\TenantDatabaseManagers\\SQLiteDatabaseManager")).Put("prefix", "tenant_").Put("suffix", "").Put("template_tenant_connection", nil)).Put("id_generator", "Stancl\\Tenancy\\UUIDGenerator").Put("tenant_model", "App\\Models\\Herbarium"))
+	c = c.Put("tenancy", NewArray().Put("tenant_model", "App\\Models\\Herbarium").Put("id_generator", "Stancl\\Tenancy\\UUIDGenerator").Put("bootstrappers", List("Stancl\\Tenancy\\Bootstrappers\\DatabaseTenancyBootstrapper")).Put("database", NewArray().Put("central_connection", Env("DB_CONNECTION", "pgsql")).Put("template_tenant_connection", nil).Put("prefix", "tenant_").Put("suffix", "").Put("managers", NewArray().Put("sqlite", "Stancl\\Tenancy\\TenantDatabaseManagers\\SQLiteDatabaseManager").Put("mysql", "Stancl\\Tenancy\\TenantDatabaseManagers\\MySQLDatabaseManager").Put("pgsql", "Stancl\\Tenancy\\TenantDatabaseManagers\\PostgreSQLSchemaManager"))))
 
 	return c
 }

@@ -104,6 +104,17 @@ foreach (['first', 'firstSafe', 'firstAsked'] as $page) {
     $cases[] = ['GET', "page/$page/a", null];
     $cases[] = ['GET', "page/$page/gone", null];
 }
+// Calls with an argument that changes the answer; a header of theirs is part of it.
+foreach ([
+    'present', 'absent', 'absentAlone', 'absentFile', 'under', 'nothing', 'item', 'pastItems', 'items', 'branch',
+    'computed', 'named', 'fromEnv', 'count', 'countDeep', 'sizeDeep', 'encode', 'encodeDepth', 'decode',
+    'decodeDepth', 'decodeFlags', 'keys', 'flags', 'plainResponse', 'headersResponse', 'listedResponse',
+    'reorderedResponse', 'jsonResponse', 'jsonHeadersResponse', 'jsonOptionsResponse', 'jsonReorderedResponse',
+    'emptyResponse', 'emptyStatusResponse', 'emptyHeadersResponse', 'awayResponse', 'awayHeadersResponse',
+    'awaySecureResponse', 'toHeadersResponse', 'pageResponse', 'pageMergedResponse',
+] as $call) {
+    $cases[] = ['GET', "arguments/$call", null];
+}
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];
 foreach ($cases as [$m, $path, $body]) {
@@ -111,7 +122,16 @@ foreach ($cases as [$m, $path, $body]) {
     $text = $body === null ? '' : json_encode($body);
     $c = curl_init("http://127.0.0.1:$port/api/$path");
     curl_setopt_array($c, [CURLOPT_CUSTOMREQUEST => $m, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_PROXY => '', CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json', 'Expect:']] + ($m === 'GET' ? [] : [CURLOPT_POSTFIELDS => $text]));
+    $sent = '';
+    curl_setopt($c, CURLOPT_HEADERFUNCTION, function ($c, $line) use (&$sent) {
+        if (preg_match('/^(X-Probe|Location): *(.*?)\r?\n/i', $line, $m)) {
+            $sent .= "\n".strtolower($m[1]).": $m[2]";
+        }
+
+        return strlen($line);
+    });
     $a = (string) curl_exec($c);
+    $a = str_replace("http://127.0.0.1:$port", 'http://here', $a.$sent);
     $code = curl_getinfo($c, CURLINFO_RESPONSE_CODE);
     // A row made by the request has the next id, whatever the requests before it made.
     $a = preg_replace('/"id":([5-9]|\d\d+)/', '"id":"next"', $a);
