@@ -228,7 +228,11 @@ impl T<'_, '_> {
         if op == Some("none") && field.nullable && field.number.is_some() {
             return Ok(Some(Cmp::Eq));
         }
-        if let Some((_, day)) = sent_value(v) {
+        let sqlite = self
+            .app()
+            .is_some_and(|app| app.driver == Some(ir::Driver::Sqlite));
+        // Text for a day is never written to SQLite, which would keep it as it is.
+        if let Some((_, day)) = sent_value(v).filter(|(_, day)| !(*day && sqlite)) {
             let cast = self.field_cast(m, super::app::column_of(field))?;
             if day || cast.is_none() {
                 // A column whose storage is checked first isn't read here.
