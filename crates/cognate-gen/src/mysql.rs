@@ -415,7 +415,11 @@ fn column_sql(table: &Table, column: &Column) -> Result<String> {
 /// What `exists` and `unique` bind in this version of Laravel (12.73 and 13.43 changed it).
 pub(crate) fn rule_values(laravel: Option<&str>) -> RuleValues {
     let inside = |range| laravel.and_then(|v| in_range(range, v));
-    match (inside(">=12.73 <13"), inside(">=13.43 <14"), inside("supported")) {
+    match (
+        inside(">=12.73 <13"),
+        inside(">=13.43 <14"),
+        inside("supported"),
+    ) {
         (Some(true), ..) | (_, Some(true), _) => RuleValues::AsText,
         (_, _, Some(true)) => RuleValues::AsSent,
         _ => RuleValues::Unknown,

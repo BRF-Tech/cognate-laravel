@@ -4335,8 +4335,16 @@ mod tests {
                 Some(true),
             ),
             ("Look", "class Look extends Tide { use Seen; }", Some(false)),
-            ("Part", "class Part extends Tide { use Narrow; }", Some(false)),
-            ("Full", "class Full extends Tide { use Filled; }", Some(false)),
+            (
+                "Part",
+                "class Part extends Tide { use Narrow; }",
+                Some(false),
+            ),
+            (
+                "Full",
+                "class Full extends Tide { use Filled; }",
+                Some(false),
+            ),
             (
                 "Own",
                 "class Own extends Tide { protected static function boot(): void { static::saving(fn ($m) => $m); } }",

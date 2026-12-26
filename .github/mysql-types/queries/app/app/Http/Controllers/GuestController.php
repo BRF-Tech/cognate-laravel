@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Flag;
 use App\Models\Guest;
 use Illuminate\Http\Request;
 
@@ -53,6 +54,18 @@ class GuestController extends Controller
     public function untag(Request $request)
     {
         return response()->json(Guest::where('tag', $request->input('tag'))->delete());
+    }
+
+    // MySQL reads the one row a unique key names before it checks the rest, and then a number
+    // compared with text is no error.
+    public function unflag(Request $request, Guest $guest)
+    {
+        return response()->json($guest->flags()->where('note', $request->input('note'))->delete());
+    }
+
+    public function unflagOne(Request $request, int $id)
+    {
+        return response()->json(Flag::where('id', $id)->where('note', $request->input('note'))->delete());
     }
 
     public function retag(Request $request)

@@ -185,7 +185,7 @@ one_app() {
             jq '.decisions | .decisions |= map(if .unit | startswith("input:") then .answer = "anyone" | del(.middleware, .binds.middleware) else . end)' \
                 "$made-review/cognate/review.json" > "$out/decisions.json"
             "${command[@]}" --out "$made" --decisions "$out/decisions.json"
-            jq -r --arg at "$app-$zone-$target" '.units[] | select(.kind == "handler") | .id as $id | .gaps[]? | "GAP \($at) \($id): \(.construct)"' \
+            jq -r --arg at "$app-$zone-$target" '.units[] | select(.kind == "handler") | .id as $id | .gaps[]? | "GAP \($at) \($id): \(.construct) \(.evidence // "")"' \
                 "$made/cognate/report.json" | sort | uniq -c
             if [[ $target == rust ]]; then
                 (cd "$made" && cargo build --bin types-rust)
@@ -204,7 +204,9 @@ one_app() {
             # a write of a model with an event of its own.
             except=kept/
             [[ $app$target != storesgo ]] || except=cached/
-            if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -v " $except"; then
+            # A query on a relation whose keys are text isn't translated for Laravel Go.
+            [[ $app$target != queriesgo ]] || except='(kept/|tagged/flag/)'
+            if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -vE " $except"; then
                 grep '^501' "$out/$target.txt" | cut -c1-330 | sort -u -k3,3 | head -40
                 failed=1
             fi

@@ -10301,7 +10301,18 @@ impl T<'_, '_> {
             }
             ("update", 1) if last => {
                 self.mass_write_ok(line, q, "update")?;
-                let sets = self.mass_update_values(line, m, pos(0)?)?;
+                let mut sets = self.mass_update_values(line, m, pos(0)?)?;
+                if self.app()?.driver == Some(ir::Driver::MySql) {
+                    // The server refuses a number its column can't hold, once a row matches.
+                    for (_, v) in &mut sets {
+                        if let E::App(a) = v
+                            && let AppE::Column { col, .. } = &mut **a
+                            && matches!(col.ty, FieldType::I16 | FieldType::I32)
+                        {
+                            col.ty = FieldType::I64;
+                        }
+                    }
+                }
                 q.end = QEnd::Update(sets);
                 *ty = Ty::Int;
                 *ended = true;
