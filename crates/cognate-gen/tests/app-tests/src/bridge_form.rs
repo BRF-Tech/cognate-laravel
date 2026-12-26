@@ -20,6 +20,7 @@ const NONCE: &str = "00112233445566778899aabbccddeeff";
 const OWN: &str = "http://localhost/notes/new";
 const LIST: &str = "http://localhost/notes/list";
 const OTHER: &str = "http://localhost/panel/notes";
+const OUTSIDE: &str = "https://outside.example.test/form?via=other";
 /// The page PHP's session saw last.
 const BEFORE: &str = "http://localhost/panel/before";
 
@@ -170,6 +171,8 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         ("/notes", "title=too+long", Some(LIST), Sent::Bare, 302),
         ("/notes", "title=too+long", Some(OTHER), Sent::Bare, 302),
         ("/notes", "title=too+long", Some(OTHER), Sent::Held, 302),
+        // Another site, too.
+        ("/notes", "title=too+long", Some(OUTSIDE), Sent::Bare, 302),
         // PHP's session names the page before it.
         ("/notes", "title=too+long", None, Sent::Bare, 302),
         ("/notes", "title=too+long", None, Sent::Streamed, 302),

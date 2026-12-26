@@ -1106,7 +1106,9 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   session and answers, and saves nothing; `session/write` with `close` saves it. A new session is the
   exception: it is saved at once, since its token exists nowhere else. When the request fails between
   the two calls, the session stays as it was. When another request ended the session meanwhile, the
-  close starts an empty one, where PHP would bring the old one back. `writes` and `flashes` are the keys
+  close starts an empty one under the same ID: a guest's, with what this request wrote. PHP writes the copy
+  it read. With the file driver that brings the old session back, its login too; the database driver
+  updates a row that is gone, and nothing is kept. `writes` and `flashes` are the keys
   the request may put or forget, and flash; one the PHP app doesn't list is `403
   session_key_not_allowed` here, before the action. `flash_seen` in the answer is the names of what was
   flashed for this request; the close sends it back.
