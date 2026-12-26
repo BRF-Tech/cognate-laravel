@@ -123,7 +123,7 @@ func AppLedgerCharge(r *web.Request, account *models.Account, amount int64) (mod
 	(*account).Balance = php.ColumnSub((*account).Balance, amount)
 	if php.Changed((*account).Balance, cognate_go1) {
 		cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go3, err := model.Query[models.Account]().Where("id", "=", (*account).ID).Update(r, db.Values{"balance": (*account).Balance, "updated_at": cognate_go2})
+		cognate_go3, err := model.Query[models.Account]().Where("id", "=", (*account).ID).Update(r, db.Values{"balance": (*account).Balance, "updated_at": php.OptStamp(cognate_go2, (*account).UpdatedAt)})
 		if err != nil {
 			return models.Payment{}, err
 		}

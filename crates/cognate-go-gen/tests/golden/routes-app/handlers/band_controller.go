@@ -362,11 +362,13 @@ func BandControllerTogether(r *web.Request, params []string) *web.Response {
 		cognate_go4 := db.Values{}
 		cognate_go5 := false
 		cognate_go7 := "moved"
-		cognate_go4["name"] = cognate_go7
-		cognate_go5 = cognate_go5 || cognate_go7 != band.Name
+		if cognate_go7 != band.Name {
+			cognate_go4["name"] = cognate_go7
+			cognate_go5 = true
+		}
 		if cognate_go5 {
 			cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
-			cognate_go4["updated_at"] = cognate_go8
+			cognate_go4["updated_at"] = php.OptStamp(cognate_go8, band.UpdatedAt)
 			if _, err := model.Query[models.Band]().Where("id", "=", band.ID).Update(r, cognate_go4); err != nil {
 				return err
 			}

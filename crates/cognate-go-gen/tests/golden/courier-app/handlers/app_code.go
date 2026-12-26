@@ -23,8 +23,10 @@ func AppSorterSort(r *web.Request, parcel *models.Parcel) (models.Parcel, error)
 		cognate_go1 := db.Values{}
 		cognate_go2 := false
 		cognate_go4 := "sorted"
-		cognate_go1["status"] = cognate_go4
-		cognate_go2 = cognate_go2 || cognate_go4 != (*parcel).Status
+		if cognate_go4 != (*parcel).Status {
+			cognate_go1["status"] = cognate_go4
+			cognate_go2 = true
+		}
 		if cognate_go2 {
 			if _, err := model.Query[models.Parcel]().Where("id", "=", (*parcel).ID).Update(r, cognate_go1); err != nil {
 				return models.Parcel{}, err
@@ -37,8 +39,10 @@ func AppSorterSort(r *web.Request, parcel *models.Parcel) (models.Parcel, error)
 		cognate_go5 := db.Values{}
 		cognate_go6 := false
 		cognate_go8 := "shelved"
-		cognate_go5["status"] = cognate_go8
-		cognate_go6 = cognate_go6 || cognate_go8 != (*parcel).Status
+		if cognate_go8 != (*parcel).Status {
+			cognate_go5["status"] = cognate_go8
+			cognate_go6 = true
+		}
 		if cognate_go6 {
 			if _, err := model.Query[models.Parcel]().Where("id", "=", (*parcel).ID).Update(r, cognate_go5); err != nil {
 				return models.Parcel{}, err

@@ -13,8 +13,8 @@ use super::*;
 #[model(table = "visits", morph = "App\\Models\\Visit")]
 pub struct Visit {
     pub id: i64,
-    pub permit_id: i64,
-    pub holder_id: i64,
+    pub permit_id: Option<i64>,
+    pub holder_id: Option<i64>,
     pub status: String,
     #[serde(skip)]
     pub stamp: Option<String>,
@@ -26,8 +26,8 @@ pub struct Visit {
 
     /// PHP `permit()`.
     #[belongs_to]
-    pub permit: BelongsTo<Permit>,
+    pub permit: BelongsTo<Option<Permit>>,
     /// PHP `holder()`.
     #[belongs_to]
-    pub holder: BelongsTo<Holder>,
+    pub holder: BelongsTo<Option<Holder>>,
 }

@@ -272,6 +272,26 @@ func OptHeldTimeChanged(held, was *time.Time) bool {
 	return HeldTimeChanged(*held, *was)
 }
 
+// Stamp is the `updated_at` an update writes: now (DBTime's form), or the row's own time with its
+// fraction in the second it was written in, when Eloquent leaves the column out.
+func Stamp(now, was time.Time) time.Time {
+	if HeldTimeChanged(now, was) {
+		return now
+	}
+
+	return DBTime(was).Add(time.Duration(was.Nanosecond()))
+}
+
+// OptStamp is Stamp of a nullable column.
+func OptStamp(now, was *time.Time) *time.Time {
+	if OptHeldTimeChanged(now, was) || now == nil {
+		return now
+	}
+	kept := Stamp(*now, *was)
+
+	return &kept
+}
+
 // Create is Model::create([...]): Eloquent inserts the columns it was given and the
 // timestamps (stamps, one time for both), and the stored row is read back.
 func Create[T any](ctx context.Context, table string, values db.Values, stamps []string) (T, error) {

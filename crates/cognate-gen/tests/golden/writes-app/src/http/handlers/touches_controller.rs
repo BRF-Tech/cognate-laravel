@@ -33,7 +33,7 @@ pub async fn leaf_update(Params(code): Params<String>) -> laravel::Result<Respon
         let cognate_v0 = code.clone();
         if cognate_v0 != row.label {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Leaf::query().filter(Leaf::id.eq(row.id)) { label: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            laravel::model::update!(Leaf::query().filter(Leaf::id.eq(row.id)) { label: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() } }).await?;
             row.label = cognate_v0;
             row.updated_at = cognate_now;
         }

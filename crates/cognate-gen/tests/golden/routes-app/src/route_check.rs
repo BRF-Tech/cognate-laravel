@@ -93,7 +93,6 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
         "GET|HEAD //{account}.params.test/params/host/{id}"
         | "GET|HEAD api/counts/odd"
         | "GET|HEAD api/pages/counted"
-        | "GET|HEAD ledger-givers"
         | "GET|HEAD params/swap/{a}/{b}"
         | "GET|HEAD route-methods/anchors/{anchor}"
         | "GET|HEAD route-methods/anchors/{word}"

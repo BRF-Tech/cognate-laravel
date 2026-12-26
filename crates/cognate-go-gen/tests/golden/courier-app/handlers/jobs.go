@@ -640,8 +640,10 @@ func (cognate_goJob JobWeighParcel) Run(r *web.Request, cognate_goAttempt int64)
 	cognate_go13 := db.Values{}
 	cognate_go14 := false
 	cognate_go16 := php.Ptr(cognate_goJob.Grams)
-	cognate_go13["grams"] = cognate_go16
-	cognate_go14 = cognate_go14 || !php.SameOpt(cognate_go16, parcel.Grams)
+	if !php.SameOpt(cognate_go16, parcel.Grams) {
+		cognate_go13["grams"] = cognate_go16
+		cognate_go14 = true
+	}
 	if cognate_go14 {
 		if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go13); err != nil {
 			return err

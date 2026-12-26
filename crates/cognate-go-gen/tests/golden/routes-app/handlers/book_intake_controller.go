@@ -129,29 +129,35 @@ func BookIntakeControllerChange(r *web.Request, params []string) *web.Response {
 	cognate_go7 := book.Title
 	if cognate_go6 {
 		cognate_go8 := php.InputExact[string](cognateInput1, "title", false)
-		cognate_go4["title"] = cognate_go8
-		cognate_go5 = cognate_go5 || cognate_go8 != book.Title
+		if cognate_go8 != book.Title {
+			cognate_go4["title"] = cognate_go8
+			cognate_go5 = true
+		}
 		cognate_go7 = cognate_go8
 	}
 	cognate_go9 := php.JSONHas(cognate_sent_cognate_input1, "pages")
 	cognate_go10 := book.Pages
 	if cognate_go9 {
 		cognate_go11 := php.InputExact[int64](cognateInput1, "pages", false)
-		cognate_go4["pages"] = cognate_go11
-		cognate_go5 = cognate_go5 || cognate_go11 != book.Pages
+		if cognate_go11 != book.Pages {
+			cognate_go4["pages"] = cognate_go11
+			cognate_go5 = true
+		}
 		cognate_go10 = cognate_go11
 	}
 	cognate_go12 := php.JSONHas(cognate_sent_cognate_input1, "shelf_id")
 	cognate_go13 := book.ShelfId
 	if cognate_go12 {
 		cognate_go14 := php.InputExactPtr[int64](cognateInput1, "shelf_id", false)
-		cognate_go4["shelf_id"] = cognate_go14
-		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go14, book.ShelfId)
+		if !php.SameOpt(cognate_go14, book.ShelfId) {
+			cognate_go4["shelf_id"] = cognate_go14
+			cognate_go5 = true
+		}
 		cognate_go13 = cognate_go14
 	}
 	if cognate_go5 {
 		cognate_go15 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4["updated_at"] = cognate_go15
+		cognate_go4["updated_at"] = php.OptStamp(cognate_go15, book.UpdatedAt)
 		if _, err := model.Query[models.Book]().Where("id", "=", book.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)
 		}
@@ -198,14 +204,18 @@ func BookIntakeControllerRefile(r *web.Request, params []string) *web.Response {
 	cognate_go4 := db.Values{}
 	cognate_go5 := false
 	cognate_go7 := php.InputExact[int64](validated, "pages", false)
-	cognate_go4["pages"] = cognate_go7
-	cognate_go5 = cognate_go5 || cognate_go7 != book.Pages
+	if cognate_go7 != book.Pages {
+		cognate_go4["pages"] = cognate_go7
+		cognate_go5 = true
+	}
 	cognate_go9 := php.InputExact[string](validated, "title", false)
-	cognate_go4["title"] = cognate_go9
-	cognate_go5 = cognate_go5 || cognate_go9 != book.Title
+	if cognate_go9 != book.Title {
+		cognate_go4["title"] = cognate_go9
+		cognate_go5 = true
+	}
 	if cognate_go5 {
 		cognate_go10 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4["updated_at"] = cognate_go10
+		cognate_go4["updated_at"] = php.OptStamp(cognate_go10, book.UpdatedAt)
 		if _, err := model.Query[models.Book]().Where("id", "=", book.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)
 		}

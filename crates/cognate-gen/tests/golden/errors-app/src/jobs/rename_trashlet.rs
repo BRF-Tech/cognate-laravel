@@ -28,7 +28,7 @@ impl RenameTrashlet {
         trashlet.code = "renamed".to_owned();
         if trashlet.code != cognate_was_trashlet_code {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Trashlet::query().filter(Trashlet::id.eq(trashlet.id)) { code: trashlet.code.clone(), updated_at: cognate_now.clone() }).await?;
+            laravel::model::update!(Trashlet::query().filter(Trashlet::id.eq(trashlet.id)) { code: trashlet.code.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, trashlet.updated_at) { cognate_now.clone() } else { trashlet.updated_at.clone() } }).await?;
             trashlet.updated_at = cognate_now;
         }
         Ok(())
