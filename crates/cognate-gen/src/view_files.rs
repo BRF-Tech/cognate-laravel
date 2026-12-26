@@ -433,7 +433,8 @@ impl<'f> Views<'f> {
                     }));
                     for (v, path) in &c.paths {
                         if set.contains(v) {
-                            untraced.extend(path.split('.').map(str::to_owned));
+                            let read = path.split('.').filter(|p| *p != crate::blade::ALL);
+                            untraced.extend(read.map(str::to_owned));
                         } else {
                             paths.insert((v.clone(), path.clone()));
                         }

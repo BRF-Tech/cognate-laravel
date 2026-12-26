@@ -1356,15 +1356,8 @@ fn render_services(
                             }
                             // `config("cache.stores.{$name}")`: every key under the literal
                             // prefix (generators v0.10), `cache.stores.*`.
-                            Some(Expr::Interp(parts)) => {
-                                if let Some(Expr::Str(prefix)) = parts.first()
-                                    && let Some(base) = prefix.strip_suffix('.')
-                                    && !base.is_empty()
-                                {
-                                    out.config_keys.insert(format!("{base}.*"));
-                                }
-                            }
-                            _ => {}
+                            Some(key) => out.config_keys.extend(crate::config::computed_key(key)),
+                            None => {}
                         }
                     }
                 });

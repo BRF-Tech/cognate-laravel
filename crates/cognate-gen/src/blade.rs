@@ -88,6 +88,9 @@ pub struct Converted {
     bare: BTreeSet<String>,
 }
 
+/// The end of a path in [`Converted::paths`] that a loop runs over.
+pub const ALL: &str = "*";
+
 /// An expression a view leaves to its handler.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AskedExpr(pub Expr);
@@ -1684,6 +1687,11 @@ impl Conv<'_> {
         };
         let parsed = self.parse_expr(subject.trim());
         let over = parsed.as_ref().and_then(|e| self.path_of(e));
+        if let Some((var, path)) = &over {
+            let dot = if path.is_empty() { "" } else { "." };
+            let all = format!("{path}{dot}{ALL}");
+            self.result.paths.insert((var.clone(), all));
+        }
         let subject = match &parsed {
             Some(Expr::Var(v)) if self.is_page(v) => Some(self.page_read(v, "items")),
             Some(e) => self.jinja(e),
@@ -1897,14 +1905,14 @@ impl Conv<'_> {
 
     /// `o`, what `object` converted to, before `read` is read of it: a property, a method (`x()`)
     /// or an offset (`[]`). PHP fails there when it is null, where a template goes on with nothing.
-    /// What a loop runs over is never null. Where PHP reads through a null, a template still
-    /// fails on what wasn't there at all (`php_quiet`).
+    /// An item of a loop may be null too. Where PHP reads through a null, a template still fails on
+    /// what wasn't there at all (`php_quiet`).
     fn held(&self, object: &Expr, o: &str, read: &str) -> String {
         let may_be_null = match object {
             Expr::Var(v) => {
                 let given = self.mode.component
                     && matches!(v.as_str(), "slot" | "attributes" | "component");
-                !given && !self.loop_vars.contains(v)
+                !given
             }
             Expr::Prop { .. } => true,
             Expr::Index(..) if self.quiet => true,
@@ -3462,7 +3470,7 @@ mod tests {
             ),
             (
                 "@foreach ($all as $a){{ $a->b }}@endforeach",
-                "{% for a in (all)|php_values %}{{ (a.b)|php }}{% endfor %}",
+                "{% for a in (all)|php_values %}{{ (php_held(a, \"b\").b)|php }}{% endfor %}",
             ),
         ] {
             let c = convert(page);

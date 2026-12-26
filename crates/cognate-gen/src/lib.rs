@@ -44,6 +44,7 @@ pub mod inputs;
 pub mod ir;
 pub mod lang;
 pub mod late;
+pub mod macros;
 pub mod middleware_calls;
 pub mod model_events;
 pub mod model_writes;
@@ -764,6 +765,7 @@ fn analyze_with_models(
         .clone()
         .unwrap_or_else(|| package_name(&facts.app_name()));
     let has_services = !svc.modules.is_empty();
+    let config_used = config::used(&facts);
     let mut app = ir::App {
         package,
         php_app: facts.app_name(),
@@ -813,9 +815,12 @@ fn analyze_with_models(
                 .chain(if !has_services {
                     std::collections::BTreeSet::new()
                 } else {
-                    config::app_files(&facts)
+                    let mut files = config::app_files(&facts);
+                    files.extend(config_used.read.iter().cloned());
+                    files
                 })
                 .collect(),
+            &config_used.set,
         ),
         timezone: lang::app_setting(&facts, "timezone", "APP_TIMEZONE", "UTC", &mut Vec::new()),
         app_fns: r

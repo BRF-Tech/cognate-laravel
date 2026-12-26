@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::facts::Facts;
 use crate::ir::{self, JournalMode, Literal, SettingType};
 use crate::names;
-use crate::php::{Expr, UnOp};
+use crate::php::{BinOp, Expr, UnOp};
 use crate::report::{Gap, GapClass, Kind, Status, Unit};
 
 /// Laravel's own config files: Laravel Rust reads the same settings from its environment
@@ -27,6 +27,25 @@ const FRAMEWORK: &[&str] = &[
     "session",
     "view",
 ];
+
+/// The arrays in Laravel's own files whose keys are merged with the app's one by one, as the keys
+/// of the file are (`LoadConfiguration::mergeableOptions()`).
+fn merged_options(file: &str) -> &'static [&'static str] {
+    match file {
+        "auth" => &["guards", "providers", "passwords"],
+        "broadcasting" | "database" | "queue" => &["connections"],
+        "cache" => &["stores"],
+        "filesystems" => &["disks"],
+        "logging" => &["channels"],
+        "mail" => &["mailers"],
+        _ => &[],
+    }
+}
+
+/// Whether Laravel has a config file of this name, which it merges with the app's.
+fn is_laravels(file: &str) -> bool {
+    FRAMEWORK.contains(&file) || matches!(file, "services" | "concurrency")
+}
 
 pub struct Output {
     pub requires_db_sticky: bool,
@@ -680,17 +699,275 @@ pub fn app_files(facts: &Facts) -> BTreeSet<String> {
         .collect()
 }
 
+/// The key of a `config($key)` that only running it tells: any setting.
+pub const ANY_KEY: &str = "*";
+
+/// The settings a `config($key)` whose text isn't written out may read: `prefix.*` where the text
+/// starts with names, [`ANY_KEY`] where it doesn't. `None`: the key is written out.
+pub fn computed_key(key: &Expr) -> Option<String> {
+    let mut first = key;
+    loop {
+        first = match first {
+            Expr::Str(_) if std::ptr::eq(first, key) => return None,
+            Expr::Str(text) => {
+                let names = text.rsplit_once('.').map(|(names, _)| names);
+                return Some(match names.filter(|n| !n.is_empty()) {
+                    Some(names) => format!("{names}.*"),
+                    None => ANY_KEY.to_owned(),
+                });
+            }
+            Expr::Interp(parts) if !parts.is_empty() => &parts[0],
+            Expr::Binary(BinOp::Concat, left, _) => left,
+            _ => return Some(ANY_KEY.to_owned()),
+        };
+    }
+}
+
+/// What the app's code does with settings whose key isn't written out, and the settings it changes
+/// while it runs.
+#[derive(Default)]
+pub struct Used {
+    /// The computed keys it reads ([`computed_key`]).
+    pub read: BTreeSet<String>,
+    /// The keys it sets (`config(['app.name' => $name])`, `Config::set('app.name', $name)`).
+    pub set: BTreeSet<String>,
+}
+
+pub fn used(facts: &Facts) -> Used {
+    let mut out = Used::default();
+    let mut look = |e: &Expr| {
+        let (setter, args) = match e {
+            Expr::Call(name, args) if name == "config" => (false, args),
+            Expr::StaticCall {
+                class,
+                method,
+                args,
+            } if matches!(
+                class.trim_start_matches('\\'),
+                "Config" | "Illuminate\\Support\\Facades\\Config"
+            ) && matches!(method.as_str(), "set" | "prepend" | "push") =>
+            {
+                (true, args)
+            }
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                ..
+            } if matches!(&**object, Expr::Call(name, none) if name == "config" && none.is_empty())
+                && matches!(method.as_str(), "set" | "prepend" | "push") =>
+            {
+                (true, args)
+            }
+            _ => return,
+        };
+        match Expr::positional(args, 0) {
+            Some(Expr::Array(items)) => {
+                let keys = items.iter().filter_map(|i| i.key.as_ref());
+                out.set.extend(keys.filter_map(|k| match k {
+                    Expr::Str(k) => Some(k.clone()),
+                    _ => None,
+                }));
+            }
+            Some(Expr::Str(key)) if setter => {
+                out.set.insert(key.clone());
+            }
+            Some(key) if !setter => out.read.extend(computed_key(key)),
+            _ => {}
+        }
+    };
+    for rel in facts.app_php_files() {
+        let Some(file) = facts.parse(&rel) else {
+            continue;
+        };
+        let methods = file.classes.iter().flat_map(|c| &c.methods);
+        let bodies = methods.chain(&file.functions).map(|f| &f.body);
+        for s in bodies.chain([&file.statements]).flatten() {
+            crate::php::visit_stmt(s, &mut look);
+        }
+    }
+    out
+}
+
+/// The keys of the array at `key`, a file or an array in one, where Laravel or a package merges
+/// its own defaults into it: the ones either has, and the mark of an array with keys that aren't
+/// known. Only the key itself for another array.
+fn merged(facts: &Facts, key: &str) -> Vec<String> {
+    let mut out = vec![key.to_owned()];
+    let (file, option) = key.split_once('.').unwrap_or((key, ""));
+    let unknown = |at: &str| format!("{at}.{}", ir::UNREAD_SETTING);
+    if !is_laravels(file) {
+        if option.is_empty() && is_package_file(facts, file) {
+            out.push(unknown(file));
+        }
+        return out;
+    }
+    if !option.is_empty() && !merged_options(file).contains(&option) {
+        return out;
+    }
+    if facts
+        .parse(&format!("vendor/laravel/framework/config/{file}.php"))
+        .is_none()
+    {
+        out.push(unknown(key));
+    }
+    for i in own_items(facts, file, option) {
+        out.push(match i {
+            Some(k) => format!("{key}.{k}"),
+            None => unknown(key),
+        });
+    }
+    if option.is_empty() {
+        for option in merged_options(file) {
+            out.extend(merged(facts, &format!("{file}.{option}")));
+        }
+    }
+    out
+}
+
+/// The keys of one of Laravel's files, or of an array in it, in the order PHP's merged array has:
+/// Laravel's own, then the app's. `None`: one the file doesn't write out.
+fn own_items(facts: &Facts, file: &str, option: &str) -> Vec<Option<String>> {
+    let mut out = Vec::new();
+    for rel in [
+        format!("vendor/laravel/framework/config/{file}.php"),
+        format!("config/{file}.php"),
+    ] {
+        let Some(parsed) = facts.parse(&rel) else {
+            continue;
+        };
+        let mut array = parsed.returned();
+        if !option.is_empty() {
+            array = array.and_then(|a| match a {
+                Expr::Array(items) => items
+                    .iter()
+                    .rfind(|i| literal_key(i).as_deref() == Some(option))
+                    .map(|i| &i.value),
+                _ => None,
+            });
+        }
+        match array {
+            Some(Expr::Array(items)) => {
+                for key in items.iter().map(literal_key) {
+                    if !out.contains(&key) {
+                        out.push(key);
+                    }
+                }
+            }
+            Some(_) => out.push(None),
+            None => {}
+        }
+    }
+    out
+}
+
+/// The place of `key`, found at `at` in one of the two files, in the array PHP merges them to.
+fn merged_place(facts: &Facts, key: &str, at: &[usize]) -> Vec<usize> {
+    let mut parts = key.splitn(4, '.');
+    let file = parts.next().unwrap_or_default();
+    let mut at = at.to_vec();
+    if let Some(source) = at.first_mut() {
+        *source = 0;
+    }
+    let mut option = "";
+    for (depth, part) in parts.take(2).enumerate() {
+        if depth == 1 && !merged_options(file).contains(&option) {
+            break;
+        }
+        let items = own_items(facts, file, option);
+        let place = items.iter().position(|k| k.as_deref() == Some(part));
+        if let (Some(place), Some(i)) = (place, at.get_mut(depth + 1)) {
+            *i = place;
+        }
+        option = part;
+    }
+    at
+}
+
 /// The config values `keys` (`app.key`, read by translated services with `config()`), from the
 /// app's `config/<file>.php`, or Laravel's own copy in `vendor/laravel/framework/config` when the
-/// app's file doesn't set it (Laravel merges the two).
-pub fn php_config(facts: &Facts, keys: &BTreeSet<String>) -> Vec<(String, ir::PhpConfigValue)> {
-    let mut found: BTreeMap<String, (Vec<usize>, ir::PhpConfigValue)> = BTreeMap::new();
-    for key in keys {
+/// app's file doesn't set it (Laravel merges the two). One the app sets while it runs (`set`)
+/// isn't read.
+pub fn php_config(
+    facts: &Facts,
+    keys: &BTreeSet<String>,
+    set: &BTreeSet<String>,
+) -> Vec<(String, ir::PhpConfigValue)> {
+    let any = keys.contains(ANY_KEY);
+    let mut all: BTreeSet<String> = BTreeSet::new();
+    let mut joined: BTreeSet<String> = BTreeSet::new();
+    let mut under = |prefix: &str| {
+        let file = prefix.split('.').next().unwrap_or_default();
+        if is_laravels(file) {
+            joined.insert(file.to_owned());
+        }
+        all.extend(merged(facts, prefix));
+    };
+    for prefix in keys.iter().filter_map(|k| k.strip_suffix(".*")) {
         // `prefix.*`: the array at `prefix` (a computed key under a literal prefix).
-        let key = key.strip_suffix(".*").unwrap_or(key);
-        for (path, at, value) in settings(facts, key) {
+        under(prefix);
+    }
+    if any {
+        let own = facts.php_files_in("config");
+        let own = own.iter().filter_map(|rel| {
+            let name = rel.strip_prefix("config/")?;
+            name.strip_suffix(".php")
+        });
+        for file in own.chain(FRAMEWORK.iter().copied()) {
+            under(file);
+        }
+        under("services");
+        under("concurrency");
+    }
+    let whole = |k: &&String| *k != ANY_KEY && !k.ends_with(".*");
+    all.extend(keys.iter().filter(whole).cloned());
+    let mut found: BTreeMap<String, (Vec<usize>, ir::PhpConfigValue)> = BTreeMap::new();
+    for key in &all {
+        if key.ends_with(ir::UNREAD_SETTING) {
+            let last = (vec![usize::MAX], ir::PhpConfigValue::Missing);
+            found.insert(key.clone(), last);
+            continue;
+        }
+        let read = settings(facts, key);
+        // A file that isn't there, beside those of packages that aren't known.
+        if any
+            && read.is_empty()
+            && let Some((file, _)) = key.split_once('.')
+            && !["config", "vendor/laravel/framework/config"]
+                .iter()
+                .any(|dir| facts.parse(&format!("{dir}/{file}.php")).is_some())
+        {
+            let none = ir::PhpConfigValue::Literal(ir::PhpLiteral::List(Vec::new()));
+            found.insert(file.to_owned(), (Vec::new(), none));
+        }
+        for (path, at, value) in read {
+            let file = path.split('.').next().unwrap_or_default();
+            let at = if joined.contains(file) {
+                merged_place(facts, &path, &at)
+            } else {
+                at
+            };
             found.insert(path, (at, value));
         }
+    }
+    if any {
+        // Another file is a package's, which gives its settings itself.
+        let missing = (Vec::new(), ir::PhpConfigValue::Missing);
+        found.insert(ir::UNREAD_SETTING.to_owned(), missing);
+    }
+    for key in set {
+        let within = |of: &str, k: &str| k.strip_prefix(of).is_some_and(|r| r.starts_with('.'));
+        let asked = all
+            .iter()
+            .any(|k| k == key || within(k, key) || within(key, k));
+        if !asked {
+            continue;
+        }
+        // A value above it stands for all it has.
+        let above = found.keys().find(|k| within(k, key)).cloned();
+        let key = above.unwrap_or_else(|| key.clone());
+        found.retain(|k, _| !within(&key, k));
+        found.insert(key, (vec![usize::MAX], ir::PhpConfigValue::Missing));
     }
     // A list, or a value that isn't read, holds what is under it.
     let held = |key: &str| {
@@ -748,9 +1025,12 @@ fn settings(facts: &Facts, key: &str) -> Vec<Placed> {
         }
     }
     // Laravel has these files, and a package may give its own file's keys.
-    let theirs = FRAMEWORK.contains(&file) || matches!(file, "services" | "concurrency");
     let framework = format!("vendor/laravel/framework/config/{file}.php");
-    if (theirs && facts.parse(&framework).is_none()) || is_package_file(facts, file) {
+    if (is_laravels(file) && facts.parse(&framework).is_none())
+        || is_package_file(facts, file)
+        // A directory's files have its name before theirs.
+        || facts.app_dir.join("config").join(file).is_dir()
+    {
         return unread();
     }
     Vec::new()

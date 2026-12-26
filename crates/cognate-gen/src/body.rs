@@ -66,6 +66,7 @@ pub mod resource;
 mod scope;
 #[path = "body_scope_args.rs"]
 mod scope_args;
+pub(crate) use scope::{BUILDER_METHODS, listed};
 #[path = "body_seed.rs"]
 pub mod seed;
 #[path = "body_session.rs"]
@@ -4279,8 +4280,8 @@ impl T<'_, '_> {
         }
     }
 
-    /// Refuses a statement that names or spreads an argument of a method that isn't the app's
-    /// own: the rules read a framework method's arguments by their places. A block's statements
+    /// Refuses a statement with a call a macro may take, or that names or spreads an argument of a
+    /// method that isn't the app's own: the rules read a framework method's arguments by their places. A block's statements
     /// are asked where they are translated.
     fn argument_names(&mut self, s: &Stmt) -> Option<()> {
         let Some(app) = self.ctx.app else {
@@ -4288,11 +4289,15 @@ impl T<'_, '_> {
         };
         let facts = app.facts;
         let mut found: Option<String> = None;
+        let mut replaced: Option<String> = None;
         let mut read = |e: &Expr| {
             let (Expr::MethodCall { method, args, .. } | Expr::StaticCall { method, args, .. }) = e
             else {
                 return;
             };
+            if replaced.is_none() && facts.macros().before(method) {
+                replaced = Some(method.clone());
+            }
             let known = |a: &php::Arg| {
                 let name = a.name.as_deref();
                 a.plain()
@@ -4314,6 +4319,9 @@ impl T<'_, '_> {
             Stmt::Try { .. } => {}
             _ => php::visit_stmt(s, &mut read),
         }
+        if replaced.is_some_and(|method| self.macro_before(s.line(), &method)) {
+            return None;
+        }
         let Some(method) = found else {
             return Some(());
         };
@@ -4324,6 +4332,23 @@ impl T<'_, '_> {
             String::new(),
         );
         None
+    }
+
+    /// Refuses a call of a method PHP may run a macro in place of ([`crate::macros`]).
+    fn macro_before(&mut self, line: u32, method: &str) -> bool {
+        let Some(app) = self.ctx.app else {
+            return false;
+        };
+        if !app.facts.macros().before(method) {
+            return false;
+        }
+        self.gap(
+            line,
+            GapClass::NotYet,
+            &format!("{method}() where the app may have a macro of this name"),
+            "PHP runs the macro in place of the framework's method".to_owned(),
+        );
+        true
     }
 
     /// A statement. One with a call of a method that may start a tenant has it as its
@@ -5695,11 +5720,23 @@ impl T<'_, '_> {
         for (_, path) in paths.iter().filter(|(v, _)| v == key) {
             let mut cur = root.clone();
             let mut done: Vec<&str> = Vec::new();
+            let mut single = one;
             for seg in path.split('.') {
+                if seg == crate::blade::ALL {
+                    if single {
+                        wrong.push((
+                            "@foreach over a model",
+                            format!("`${key}`: `{path}` in {source}: PHP goes over the public properties of the object"),
+                        ));
+                    }
+                    break;
+                }
                 let Some(m) = app.model(&cur) else {
                     break;
                 };
                 if let Some(r) = m.relations.iter().find(|r| r.php_name == seg) {
+                    use crate::ir::RelationKind::{BelongsTo, HasOne, MorphOne, MorphTo};
+                    single = matches!(r.kind, BelongsTo | HasOne | MorphOne | MorphTo);
                     done.push(seg);
                     cur = r.target.clone();
                     continue;
