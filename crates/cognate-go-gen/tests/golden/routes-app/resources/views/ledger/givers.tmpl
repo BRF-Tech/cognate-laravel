@@ -1,2 +1,2 @@
-{{startSlot}}{{range $badge := (iter (get $ "badges"))}}<p>{{out (php (get (held (get $badge "giver") "name") "name"))}}</p>
+{{startSlot}}{{range $badge := (iter (get $ "badges"))}}<p>{{out (php (get (held (get (held $badge "giver") "giver") "name") "name"))}}</p>
 {{end}}{{endView}}
