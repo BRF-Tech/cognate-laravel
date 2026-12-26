@@ -4111,7 +4111,8 @@ impl<'c, 'a> T<'c, 'a> {
             var: var.clone(),
             fields,
             quietly,
-            model: keyed.then(|| model.clone()),
+            // A model on the central connection is named for `leaves_central`, which refuses it.
+            model: (keyed || self.central(&model)).then(|| model.clone()),
         }]))
     }
 }

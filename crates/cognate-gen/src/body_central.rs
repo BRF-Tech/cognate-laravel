@@ -27,10 +27,12 @@ pub(super) fn query(class: &str, method: &str, args: &[Arg]) -> Expr {
 }
 
 impl T<'_, '_> {
+    /// `model`: its name, or its class.
     pub(super) fn central(&self, model: &str) -> bool {
+        let name = self.ctx.structs.get(model).map_or(model, String::as_str);
         self.ctx
             .app
-            .and_then(|a| a.model(model))
+            .and_then(|a| a.model(name))
             .is_some_and(|m| m.central)
     }
 

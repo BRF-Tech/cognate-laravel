@@ -51,6 +51,8 @@ pub enum Visit<'a> {
     /// The relations of a model an expression loads (`a.b`), with the condition.
     RowsOf { model: &'a str, path: &'a str },
     /// A read or a write of a model's rows that names no connection: it uses the current one.
+    /// Everything here that holds a model says it, or names the field for why it doesn't
+    /// (`every_model_has_a_connection`). A guard's user is told by its class.
     OwnConnection(&'a str),
     /// A variable read as a whole, not for one column of it.
     Var(&'a Ty),
@@ -639,27 +641,34 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
     match a {
         AppE::PhpGuard { guard: _, ask: _ } => {}
         AppE::Login(l) => match l {
-            LoginE::User { via: _, model: _ } | LoginE::Session(_) | LoginE::ForgetToken => {}
+            LoginE::User { via: _, model } => f(Visit::OwnConnection(model)),
+            LoginE::Session(_) | LoginE::ForgetToken => {}
             LoginE::IssueToken { user, name } => {
+                // The token is written where the user is.
+                if let E::Var(_, Ty::Model(model)) = &**user {
+                    f(Visit::OwnConnection(model));
+                }
                 each_call(user, f);
                 each_call(name, f);
             }
             LoginE::Attempt {
-                model: _,
+                model,
                 login,
                 password,
                 remember,
             } => {
+                f(Visit::OwnConnection(model));
                 f(Visit::Login);
                 each_call(login, f);
                 each_call(password, f);
                 each_call(remember, f);
             }
             LoginE::Login {
-                model: _,
+                model,
                 user,
                 remember,
             } => {
+                f(Visit::OwnConnection(model));
                 f(Visit::Login);
                 each_call(user, f);
                 each_call(remember, f);
@@ -672,14 +681,17 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
                 each_call(user, f);
                 each_call(allowed, f);
             }
-            LoginE::Logout { model: _ } => f(Visit::Login),
+            LoginE::Logout { model } => {
+                f(Visit::OwnConnection(model));
+                f(Visit::Login);
+            }
         },
         AppE::ModelColl(op) => each_call_in_coll(op, f),
         AppE::GuardUser {
             guard: _,
-            class: _,
+            class,
             in_request: _,
-        } => {}
+        } => f(Visit::OwnConnection(class)),
         AppE::RawAttributes {
             var: _,
             attrs: _,
@@ -859,7 +871,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
                 each_call_in_query(q, f);
             }
         }
-        AppE::RefMut { var: _, model: _ } => {}
+        AppE::RefMut { var: _, model: _passed } => {}
         AppE::Upsert(u) => each_call_in_upsert(u, f),
         AppE::Column { value, col } => {
             each_call(value, f);
@@ -1124,7 +1136,7 @@ fn each_call_in_console(c: &ConsoleE, f: &mut OnCall<'_>) {
             service: _,
             method: _,
             args,
-            model: _,
+            model: _php_writes,
             key_field: _,
             int_key: _,
         } => each_call(args, f),
@@ -1337,9 +1349,10 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         } => {}
         AppS::Write {
             var: _,
-            model: _,
+            model,
             sets,
         } => {
+            f(Visit::OwnConnection(model));
             each_call_in_filters(sets, f);
             if sets.iter().any(|(_, op, _)| op.starts_with(['+', '-'])) {
                 f(INT_ARITHMETIC);
@@ -1441,7 +1454,7 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         AppS::DraftNew(d) => {
             let DraftNew {
                 var: _,
-                model: _,
+                model: _in_the_query,
                 query,
                 given,
                 defaults: _,
@@ -1453,8 +1466,8 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         AppS::DraftSave(d) => {
             let DraftSave {
                 var: _,
-                model: _,
-                connection: _,
+                model,
+                connection,
                 given: _,
                 flagged: _,
                 json: _,
@@ -1467,6 +1480,9 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
                 created_raw,
                 changes,
             } = &**d;
+            if connection.is_none() {
+                f(Visit::OwnConnection(model));
+            }
             each_call_in_pairs(stamps, f);
             each_call_in_opt(touch, f);
             each_call_in_list(on_created, f);
@@ -1477,13 +1493,14 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         }
         AppS::Fill {
             var: _,
-            model: _,
+            model,
             sets,
             touch,
             on_updated,
             changes,
             sent,
         } => {
+            f(Visit::OwnConnection(model));
             each_call_in_pairs(sent, f);
             for (_, x, _) in sets {
                 each_call(x, f);
@@ -1491,6 +1508,23 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             each_call_in_opt(touch, f);
             each_call_in_list(on_updated, f);
             each_call_in_opt(changes, f);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// A write that keeps silent about its model would go to a tenant's rows for a model that is
+    /// on the central connection.
+    #[test]
+    fn every_model_has_a_connection() {
+        let ignored = concat!("model: ", "_");
+        let source = include_str!("body_walk.rs");
+        for (n, line) in source.lines().enumerate() {
+            let silent = line
+                .split_once(ignored)
+                .is_some_and(|(_, rest)| !rest.starts_with(|c: char| c.is_ascii_lowercase()));
+            assert!(!silent, "line {}: {line}", n + 1);
         }
     }
 }
