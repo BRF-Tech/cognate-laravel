@@ -2012,7 +2012,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
         "{unit:#?}"
     );
     // A guard prefix is never a complete route: the differential test judges only its error
-    // paths, and the success path answers 501. tenant-app's five note routes are complete, so is
+    // paths, and the success path answers 501. six of tenant-app's note routes are complete, so is
     // the access-key query by its `$hidden` digest (`AccessKeyController@byDigest`), each route
     // of the security-cast controller (`SafeController`) whose body is translated in full,
     // Sketch's three (a JSON column whose cast model:show doesn't report), the two JSONs of a
@@ -2052,7 +2052,7 @@ fn a_guard_prefix_stops_before_the_first_write() {
     let fathom = generated_of("FathomletController");
     assert_eq!(
         generated.report.routes.complete - fathom,
-        5 + 1
+        6 + 1
             + safe
             + plumb
             + 3
@@ -7747,6 +7747,82 @@ fn outputs_with_facts(fixture: &str, facts: &serde_json::Value) -> BTreeMap<Stri
         serde_json::to_string_pretty(&generated.report).unwrap() + "\n",
     );
     out
+}
+
+/// A model whose column PHP decrypts is not written as JSON without it where a relation brings it,
+/// nor shown empty by a view: the handler answers 501 and names the column. A `$hidden` column is
+/// in neither PHP's JSON nor ours.
+#[test]
+fn an_encrypted_column_of_a_related_model_is_a_named_501() {
+    let unit = |out: &BTreeMap<String, String>, id: &str| -> serde_json::Value {
+        let report: serde_json::Value = serde_json::from_str(&out["cognate/report.json"]).unwrap();
+        let units = report["units"].as_array().unwrap();
+        let mut units = units.iter();
+        let unit = units.find(|u| u["id"].as_str().unwrap().ends_with(id));
+        unit.cloned().unwrap()
+    };
+    let mut bad = Vec::new();
+    let confirmed = |fixture: &str, class: &str, hidden: bool| {
+        let mut facts = facts_confirming(fixture, class, &[("name", "encrypted")]);
+        for model in facts["laravel"]["models"].as_array_mut().unwrap() {
+            if model["class"] == format!("App\\Models\\{class}").as_str() {
+                for column in model["raw"]["attributes"].as_array_mut().unwrap() {
+                    if column["name"] == "name" {
+                        column["hidden"] = hidden.into();
+                    }
+                }
+            }
+        }
+        facts
+    };
+    let yard = ["eager", "valued", "inlined"].map(|m| format!("YardController@{m}"));
+    for hidden in [false, true] {
+        let out = outputs_with_facts("yard-app", &confirmed("yard-app", "Berth", hidden));
+        for id in &yard {
+            let unit = unit(&out, id);
+            let gaps = unit["gaps"].to_string();
+            let named = gaps.contains("`Berth::name` (cast `encrypted`)");
+            if named == hidden || (unit["status"] == "generated") != hidden {
+                bad.push(format!("PostgreSQL, hidden {hidden}: {unit}"));
+            }
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("routes-app");
+    opts.php_facts = dir.path().join("php-facts.json");
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    opts.app_dir = app.clone();
+    let controller = app.join("app/Http/Controllers/LedgerController.php");
+    let text = std::fs::read_to_string(&controller).unwrap();
+    let anchors = "\\App\\Models\\Anchor::with('barge')->orderBy('id')->get()";
+    let was = format!("return view('ledger.anchors', ['anchors' => {anchors}]);");
+    assert_eq!(text.matches(&was).count(), 1);
+    for (what, class, hidden, named, now) in [
+        (
+            "JSON",
+            "Barge",
+            false,
+            "`Barge::name` (cast `encrypted`)",
+            format!("return response()->json({anchors});"),
+        ),
+        // A page may read what `$hidden` keeps out of JSON.
+        ("a view", "Anchor", true, "`Anchor::name`", was.clone()),
+    ] {
+        let facts = confirmed("routes-app", class, hidden);
+        std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        std::fs::write(&controller, text.replace(&was, &now)).unwrap();
+        std::fs::write(
+            app.join("resources/views/ledger/anchors.blade.php"),
+            "@php($first = $anchors[0])\n<p>{{ $first->name }}</p>\n",
+        )
+        .unwrap();
+        let unit = unit(&outputs_of(&opts), "LedgerController@anchors");
+        if unit["status"] == "generated" || !unit["gaps"].to_string().contains(named) {
+            bad.push(format!("SQLite, {what}: {unit}"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 /// `storeLoggedAt` -> `store_logged_at`.

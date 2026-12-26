@@ -1,6 +1,6 @@
 //! `$request->validate()`: `tests/fixtures/rules.json` is Laravel's own answers to every rule with
-//! values of every JSON type (rules.php writes it). The generated validator gives each of them, or
-//! answers 501 for a reason listed here.
+//! values of every JSON type (rules.php writes it), and `nested.json` its answers to keys with dots
+//! and `*`. The generated validator gives each of them, or answers 501 for a reason listed here.
 
 use std::collections::BTreeMap;
 
@@ -54,6 +54,7 @@ fn leak(text: &str) -> &'static str {
 #[laravel::test(app = app)]
 async fn every_rule_answers_as_php_or_says_why_not(app: laravel::Application) {
     let _ = &app;
+    let mut failed = 0;
     // The rows rules.php has.
     for sql in [
         "CREATE TABLE barges (id INTEGER PRIMARY KEY, name VARCHAR NOT NULL)",
@@ -66,7 +67,22 @@ async fn every_rule_answers_as_php_or_says_why_not(app: laravel::Application) {
             .await
             .unwrap();
     }
-    let table: Value = serde_json::from_str(include_str!("../../fixtures/rules.json")).unwrap();
+    for (name, text) in [
+        ("rules.json", include_str!("../../fixtures/rules.json")),
+        ("nested.json", include_str!("../../fixtures/nested.json")),
+    ] {
+        let wrong = answers_as_php(text).await;
+        for line in wrong.iter().take(1000) {
+            println!("WRONG {name} {line}");
+        }
+        failed += wrong.len();
+    }
+    assert!(failed == 0, "{failed} answers that aren't PHP's");
+}
+
+/// What `check` answers otherwise than the table of PHP's answers, a 501 aside.
+async fn answers_as_php(text: &str) -> Vec<String> {
+    let table: Value = serde_json::from_str(text).unwrap();
     let bodies: Vec<Map<String, Value>> = table["bodies"]
         .as_array()
         .unwrap()
@@ -143,10 +159,7 @@ async fn every_rule_answers_as_php_or_says_why_not(app: laravel::Application) {
     for (why, count) in &left {
         println!("LEFT {count} {why}");
     }
-    for line in wrong.iter().take(2000) {
-        println!("WRONG {line}");
-    }
-    assert!(wrong.is_empty(), "{} answers that aren't PHP's", wrong.len());
+    wrong
 }
 
 /// `tests/fixtures/input-trim.json` is what `Str::trim()` takes off of all of Unicode, and what

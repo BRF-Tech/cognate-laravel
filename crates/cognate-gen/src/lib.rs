@@ -55,6 +55,7 @@ pub mod names;
 #[doc(hidden)]
 pub mod own_stack;
 pub mod php;
+mod php_args;
 /// The generated crate's list of the characters PHP's versions change the case of differently,
 /// compiled here too, as its translator is ([`lang`]).
 #[path = "../templates/laravel-rust/php_case.rs"]
@@ -81,6 +82,7 @@ pub mod unparsed;
 pub mod uri;
 pub mod view_files;
 pub mod view_ns;
+mod written_list;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -810,7 +812,7 @@ fn analyze_with_models(
                 .chain(if !has_services {
                     std::collections::BTreeSet::new()
                 } else {
-                    config::app_leaf_keys(&facts)
+                    config::app_files(&facts)
                 })
                 .collect(),
         ),

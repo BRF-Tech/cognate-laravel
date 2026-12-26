@@ -6,6 +6,7 @@ package phprt
 import (
 	"context"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 
@@ -61,8 +62,12 @@ var (
 	configTree *Array
 )
 
+// unreadSetting stands for a value the generator didn't read from the config files, and is a key of an
+// array that has such keys.
+const unreadSetting = "\x00unread"
+
 // Config is config($key, $default) for the request rt: dotted keys into the configuration, a
-// replayed request's keys first.
+// replayed request's keys first. It stops at a setting the generator didn't read.
 func Config(rt *Rt, key string, def Value) Value {
 	if v, ok := php.ConfigOverride(rt.Context(), key); ok {
 		return FromJSON(v)
@@ -72,16 +77,37 @@ func Config(rt *Rt, key string, def Value) Value {
 	for _, part := range strings.Split(key, ".") {
 		a, ok := cur.(*Array)
 		if !ok {
+			if cur == unreadSetting {
+				stop("config(" + key + ") of a setting PHP computes")
+			}
+
 			return def
 		}
 		v, found := a.Lookup(keyOfString(part))
 		if !found {
+			if _, unread := a.Lookup(unreadSetting); unread {
+				stop("config(" + key + ") of a setting PHP computes")
+			}
+
 			return def
 		}
 		cur = v
 	}
+	if holdsUnread(cur) {
+		stop("config(" + key + ") of a setting PHP computes")
+	}
 
 	return cur
+}
+
+// holdsUnread reports whether a setting, or one in the array it is, wasn't read.
+func holdsUnread(v Value) bool {
+	a, ok := v.(*Array)
+	if !ok {
+		return v == unreadSetting
+	}
+
+	return slices.ContainsFunc(a.Values(), holdsUnread)
 }
 
 // Env is PHP's env($name, $default): the words true, false, empty and null (bare or in

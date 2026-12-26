@@ -215,8 +215,9 @@ fn may_be_number(e: &E, numbers: &BTreeSet<String>) -> bool {
                 *json || held(of, numbers)
             }
             AppE::Php { op, args } => match *op {
-                "key_text" | "strict_text" | "strict_opt_text" | "opt_text_or_empty"
-                | "random_hex" | "format" | "implode" | "none" => false,
+                "key_text" | "strict_text" | "strict_opt_text" | "loose_opt_text"
+                | "opt_text_or_empty" | "random_hex" | "format" | "implode" | "none"
+                | "loose_text" => false,
                 "sent_text" | "sent_opt_text" => args.last() != Some(&E::Bool(true)),
                 "must_some" | "must" | "or_else" => args.iter().any(again),
                 _ => true,
@@ -426,6 +427,9 @@ impl Look<'_> {
             | Visit::Loads { .. }
             | Visit::Rows(_)
             | Visit::RowsOf { .. }
+            | Visit::OwnConnection(_)
+            | Visit::Moved(_)
+            | Visit::MovedCall(_)
             | Visit::Var(_)
             | Visit::Login
             | Visit::Read(_)

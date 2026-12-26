@@ -425,8 +425,9 @@ One `#[model]` struct per PHP model:
   model exactly on the column's type (`object`, `collection`, Eloquent's `AsArrayObject` and
   `AsCollection`, a date cast with a format, `json:unicode`, an integer-backed enum, a custom cast class, `string` on an integer column, ...) leaves the
   column out, the gap naming the cast and the column type; the column never keeps its bare type
-  under a cast PHP applies. `encrypted` casts are kept as stored text and left out of JSON
-  (decrypting them isn't generated yet). A `json`/`jsonb` column without a cast is the text the
+  under a cast PHP applies. `encrypted` casts are kept as stored text and left out of JSON:
+  a statement that writes the model as JSON, or one with a relation to it, answers 501 unless
+  `$hidden` keeps the column out of PHP's JSON too. A `json`/`jsonb` column without a cast is the text the
   database returns, as in PHP; writing anything but text or null to it answers 501.
 - **Casts model:show didn't confirm.** `model:show` lists no attributes for a table it can't
   read (a tenant's), and may miss a column. A column it didn't list takes the cast the model's
@@ -530,6 +531,12 @@ One `#[model]` struct per PHP model:
 - **Soft deletes** and **tenancy**: noted on the struct. Laravel Rust has no query-level soft
   delete, so the generated code adds the condition to each query ([Soft deletes](#soft-deletes)).
   stancl/tenancy has no counterpart.
+- **A query inside one that names its connection** (`Quay::on('pgsql')->where('id',
+  Barge::query()->count())`, or a model on stancl/tenancy's central connection) is a gap,
+  `query inside one on a named connection`: PHP reads the inner rows on the current connection
+  first, and the generated query would read them on the named one. So is a call of one of the app's
+  functions there, unless its body shows that it uses no database. Read the value into a variable
+  before the query, and it is translated.
 - **A tenant's attributes** (stancl/tenancy's tenant model, or an app model with its
   `VirtualColumn` or `HasDataColumn`): PHP spreads the row's `data` column over the attributes, so
   the generated model keeps only `id`, where `getCustomColumns()` is the package's own or a literal
@@ -932,7 +939,8 @@ registered with `route.any` on the source URI with the route's middleware, in it
   `Route::redirect('/start', 'notes/create')` answers `Location: notes/create` and an absolute
   destination (`https://example.com/docs?x=1`) is sent as written; a destination starting with
   `//` keeps one `/`;
-- the status is the route's (`302` by default); Symfony accepts `201`, `301`, `302`, `303`, `307`
+- the status is the route's, a number written in the route file (`302` by default; PHP
+  answers the route, `forwarded`, for a computed one); Symfony accepts `201`, `301`, `302`, `303`, `307`
   and `308`, anything else and an empty `Location` are `InvalidArgumentException` (a `500`);
 - the headers and body are what Symfony sends: `Content-Type: text/html; charset=utf-8`,
   `Cache-Control: no-cache, private` (none for a `301`, whose constructor removes it), and the
@@ -1740,8 +1748,17 @@ The guards, each with its reason:
   stops before its row is written.
 - **`hash()` and `hash_hmac()` with another algorithm than `sha256`** in a translated service:
   only `sha256` is written.
-- **`in_array()` without `strict` between values of different types**, and **`unique()` of arrays,
-  booleans or `null`**: PHP's loose comparison of those isn't translated.
+- **`in_array()` without `strict` of an array in an array**, when both have the same size, and
+  **`unique()` of arrays, booleans or `null`**: PHP's loose comparison of those isn't translated.
+- **`in_array()` without `strict` in a list of numbers written as text**, such as `['1e1']`, `['1.5']`
+  or `['01', 'a']`: PHP compares them byte by byte with opcache and as numbers without it. This is
+  about a list the file writes, in the call or elsewhere, whose values are all text and none of them
+  an integer in its usual form: `['1', 'a']`, `['a', 'b']`, `[1.5]` and a list the request sends are
+  translated, as is the same call with `strict`.
+- **`orderBy()` with a direction that isn't `asc` or `desc` written in the code** (in any case):
+  one sent with the request, held in a variable, or text PHP refuses with an exception.
+- **`in_array()` with a third argument that isn't `true` or `false` written in the code**, in a
+  controller or a middleware.
 - **An array given to `where()` or `find()`** on a text or integer column: PHP binds its first
   value, or turns the query into `whereIn()`.
 - **Text written to a date or time column** that the forms above [Models](#models) and
@@ -2597,7 +2614,8 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   array values, `??` with any default (`?? collect()` on a list of models), `+` on arrays,
   `is_string`, `===`/`!==` between an optional value and a value, PHP's truthiness of models,
   optional text and arrays in `if`, `&&`, `||`, `!`, `?:`; `bin2hex(random_bytes(n))`; a value
-  passed to a `string` parameter under `strict_types` (`TypeError` otherwise); PHP's warning and
+  passed to a `string` parameter under `strict_types` (`TypeError` otherwise), and the text PHP makes
+  of a number or a bool passed to one, or returned as one, without it; PHP's warning and
   error on `null` (`$x->field`, `$x->method()` on a value that may be null).
 - **Control flow.** `if ($x === null) { throw/return }` and `if (! $x || ..)` narrow `$x` for the
   rest of the block; a variable every branch of an `if`/`else` assigns is declared before it with
@@ -2635,7 +2653,20 @@ rules instead (`src/body_island.rs`, an **island**):
   method on every class that implements it.
 - **`config()` with a computed key** (`config($key.'.ttl', 1800)`) reads what PHP reads: when the
   app has services, `crate::services::php_config()` carries every setting of the app's own config
-  files (lists included), so a whole file or a branch of one comes back as PHP's array.
+  files (lists included), so a whole file or a branch of one comes back as PHP's array, in the
+  file's order.
+- **`config()`'s default** is the answer for a key the config files don't have, one under a text or
+  past a list's end included; a key whose value is `null` answers `null`. A setting PHP computes
+  (`strtoupper('made')`), and an array that holds one, answers 501. A computed key that leads into
+  one of Laravel's or a package's config files gives the default when nothing in the app names it.
+- **A PHP or Laravel function's arguments.** Named arguments take their places
+  (`env(default: 'x', key: 'Y')`). An argument nobody reads (`count($a, 1)`, a depth or flags for
+  `json_decode()`, a depth for `json_encode()`, headers for `response()`), a named one after a gap
+  and a spread one answer 501 (`count() with an argument that isn't read`); PHP's own default written
+  out (`json_decode($s, true, 512, 0)`) is accepted. The parameters each translated function reads
+  are listed in `crates/cognate-gen/src/php_args.rs`: a function without an entry isn't translated.
+- **The validation rule `distinct`** compares the items its `*` stands for, as PHP's `==` or, with
+  `distinct:strict`, `===`. `distinct:ignore_case` answers 501.
 - **The app's value objects in handlers.** An object of one of the app's classes whose methods
   never change it (`readonly` value objects, the services translator's structs) is a value a
   handler or an app function keeps (`Ty::Obj`): returned by a function (`: PriceTag`),
@@ -4976,8 +5007,8 @@ differential test covers behaviour, on the same requests.
   the model takes from a trait or a parent class included; for a column model:show didn't list,
   the one the provable cast set gives it). The model's own `casts()` or `$casts` only guards it:
   a source that declares another cast, or one where model:show reported none, is a gap naming
-  both. A model passed to a view carries the stored (encrypted) value: a view that prints an
-  encrypted column isn't checked yet.
+  both. A view that reads an encrypted or a `$hidden` column of a model is a gap: its data has
+  neither.
 - Tenant schemas (stancl/tenancy) aren't created by the base migration; tenant models are typed
   from the schema given after the default one.
 - Served disks: PHP asks libmagic for a file's type; the generated handler knows the signatures of

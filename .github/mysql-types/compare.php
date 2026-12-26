@@ -32,6 +32,9 @@ foreach ($a as $i => $x) {
     $by[$k][$kind]++;
     if ($kind === 'wrong') {
         echo "WRONG $name $x[case]\n";
+        if ($x['code'] !== $y['code']) {
+            echo "   PHP answers $x[code], the target $y[code]\n";
+        }
         foreach (array_diff(array_keys($x + $y), ['case', 'code', 'seed']) as $part) {
             $x[$part] ??= '-';
             $y[$part] ??= '-';

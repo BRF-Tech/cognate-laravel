@@ -275,26 +275,77 @@ mod tenants {
                 .create();
             app.scope(async || scenario().await).await.unwrap();
             // A middleware's tenant holds for its request alone.
-            for (header, status, names) in [
-                (Some("north"), 200, vec!["n1", "n2", "n3"]),
-                (Some("gone"), 500, vec![]),
-                (Some("south"), 200, vec!["s1", "s2", "s3"]),
-                (Some("nobody"), 404, vec![]),
-                (None, 401, vec![]),
-                (Some("north"), 200, vec!["n1", "n2", "n3"]),
+            let central = vec!["north", "south", "gone"];
+            for (route, header, status, names) in [
+                ("harbor", Some("north"), 200, vec!["n1", "n2", "n3"]),
+                // A model on the central connection reads there, though the tenant has the table.
+                ("quays", Some("north"), 200, central.clone()),
+                ("quays", Some("south"), 200, central),
+                ("quays", None, 401, vec![]),
+                ("quayon", Some("north"), 200, vec!["south"]),
+                ("quayonwhere", Some("north"), 200, vec!["south"]),
+                ("harbor", Some("gone"), 500, vec![]),
+                ("harbor", Some("south"), 200, vec!["s1", "s2", "s3"]),
+                ("harbor", Some("nobody"), 404, vec![]),
+                ("harbor", None, 401, vec![]),
+                ("harbor", Some("north"), 200, vec!["n1", "n2", "n3"]),
             ] {
-                let mut request = app.request(Method::POST, "/api/check/harbor").header("host", "localhost").header("accept", "application/json");
+                let mut request = app.request(Method::POST, &format!("/api/check/{route}")).header("host", "localhost").header("accept", "application/json");
                 if let Some(name) = header {
                     request = request.header("x-harbor", name);
                 }
                 let response = request.await;
-                assert_eq!(response.status().as_u16(), status, "{header:?}");
+                assert_eq!(response.status().as_u16(), status, "{route} {header:?}");
                 if status == 200 {
                     let rows: Vec<Value> = serde_json::from_str(&response.text()).unwrap();
                     let got: Vec<_> = rows.iter().map(|r| r["name"].as_str().unwrap()).collect();
-                    assert_eq!(got, names, "{header:?}");
+                    assert_eq!(got, names, "{route} {header:?}");
                 }
             }
+            // A write of a model on the central connection is made there, and stays when the
+            // tenant's transaction is undone. One this app doesn't translate writes nowhere.
+            // Without a tenant both are one connection, so its transaction takes both back.
+            let (all, tenant) = ("north,south,gone", "tenant_north:n1,n2,n3");
+            let mut wrong = Vec::new();
+            for (route, status, central) in [
+                // PHP reads the tenant's rows for the value of a central query: here they would
+                // be read in the central database too.
+                ("quaycount", 501, all),
+                ("quaygiven", 501, all),
+                ("quaynamed", 501, all),
+                ("quayset", 200, "north,set,gone"),
+                ("quaydrop", 200, "north,gone"),
+                ("quayfirst", 204, "north,south,gone,first"),
+                ("quayupsert", 204, "north,renamed,gone"),
+                ("quaygone", 204, "north,gone"),
+                ("quayundone", 500, "north,kept,gone,too"),
+                ("centralundone", 500, all),
+                ("quaymade", 501, all),
+                ("quayfilled", 501, all),
+                ("quaysaved", 501, all),
+                ("quayforced", 501, all),
+                ("quaydraft", 204, "north,south,gone,draft"),
+                ("quayread", 501, all),
+            ] {
+                let request = app.request(Method::POST, &format!("/api/check/{route}")).header("host", "localhost").header("accept", "application/json").header("x-harbor", "north");
+                let answered = request.await.status().as_u16();
+                let (here, there) = app
+                    .scope(async || -> laravel::Result<_> {
+                        let rows = (names().await?, run_in("1", names()).await?);
+                        let db = laravel::db::default_connection()?;
+                        db.query("DELETE FROM barges").delete().await?;
+                        db.query("INSERT INTO barges (id, name) VALUES (1, 'north'), (2, 'south'), (3, 'gone')").insert().await?;
+                        Ok(rows)
+                    })
+                    .await
+                    .unwrap();
+                let home = std::env::var("DB_DATABASE").unwrap();
+                let (got, want) = ((answered, here, there.as_str()), (status, format!("{home}:{central}"), tenant));
+                if got != want {
+                    wrong.push(format!("{route} read {got:?}; want {want:?}"));
+                }
+            }
+            assert!(wrong.is_empty(), "{}", wrong.join("\n"));
             // One worker: a tenant's job that fails, a central one, then another tenant's.
             for (path, harbor) in [("movefirst", Some("north")), ("movethird", None), ("movesecond", Some("south"))] {
                 let mut request = app.request(Method::POST, format!("/api/check/{path}")).header("host", "localhost").header("accept", "application/json");

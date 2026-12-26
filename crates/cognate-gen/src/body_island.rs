@@ -62,6 +62,9 @@ struct Operands {
     overrides: Vec<(usize, String, P)>,
     vars: Vec<(String, P)>,
     seen: BTreeSet<String>,
+    /// PHP may not come to the node read now, or may come to it again: the right side of `??`, a
+    /// branch, a loop's or a callback's body. An operand runs once, before the island.
+    maybe: bool,
 }
 
 impl T<'_, '_> {
@@ -262,9 +265,11 @@ impl T<'_, '_> {
                     self.island_var(u, world, out)?;
                 }
             }
+            let before = std::mem::replace(&mut out.maybe, true);
             for s in &f.body {
                 self.island_stmt_operands(line, s, &mut inner, world, out)?;
             }
+            out.maybe = before;
             return Some(());
         }
         if let Expr::Var(v) = e
@@ -295,12 +300,26 @@ impl T<'_, '_> {
             }
             self.gaps.truncate(mark);
         }
+        // The first child is always evaluated, the others of these only when PHP comes to them.
+        let picks = matches!(
+            e,
+            Expr::Binary(php::BinOp::Coalesce | php::BinOp::And | php::BinOp::Or, ..)
+                | Expr::Ternary { .. }
+                | Expr::Match { .. }
+                | Expr::Assign {
+                    op: php::AssignOp::Coalesce,
+                    ..
+                }
+        );
+        let before = out.maybe;
         let mut ok = Some(());
         php::for_each_child(e, &mut |c| {
             if ok.is_some() {
                 ok = self.island_operands(line, c, scope, world, out);
+                out.maybe |= picks;
             }
         });
+        out.maybe = before;
         ok
     }
 
@@ -312,6 +331,9 @@ impl T<'_, '_> {
         world: &services::World,
         out: &mut Operands,
     ) -> Option<()> {
+        if out.maybe && !super::lazy::unnoticed(&value) {
+            return None;
+        }
         let (pty, conv) = self.island_ty(world, ty)?;
         let name = format!("cognate_i{}", self.island_n);
         self.island_n += 1;
@@ -376,9 +398,18 @@ impl T<'_, '_> {
         });
         let mut exprs = Vec::new();
         php::for_each_expr_in_stmt(s, &mut |e| exprs.push(e));
-        for e in exprs {
+        // The first condition, or the list a loop goes over, is evaluated once whatever happens.
+        let once = !matches!(s, Stmt::While { .. });
+        let block = matches!(
+            s,
+            Stmt::If { .. } | Stmt::Foreach { .. } | Stmt::While { .. } | Stmt::Try { .. }
+        );
+        let before = out.maybe;
+        for (i, e) in exprs.into_iter().enumerate() {
+            out.maybe = before || block && (i > 0 || !once);
             self.island_operands(line, e, scope, world, out)?;
         }
+        out.maybe = before;
         Some(())
     }
 

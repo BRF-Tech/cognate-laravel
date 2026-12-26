@@ -56,6 +56,15 @@ pub enum Visit<'a> {
     Rows(&'a str),
     /// The relations of a model an expression loads (`a.b`), with the condition.
     RowsOf { model: &'a str, path: &'a str },
+    /// A read or a write of a model's rows that names no connection: it uses the current one.
+    /// Everything here that holds a model says it, or names the field for why it doesn't
+    /// (`every_model_has_a_connection`).
+    OwnConnection(&'a str),
+    /// Inside a query that names its connection (`on_named`), what reads or writes rows of its
+    /// own: a model, or a service member, which may.
+    Moved(&'a str),
+    /// The same of a call of one of the app's functions: its body tells.
+    MovedCall(&'a str),
     /// A variable read as a whole, not for one column of it.
     Var(&'a Ty),
     /// The body logs in or out of the app's own guard (`body_login.rs`).
@@ -127,6 +136,9 @@ pub fn renders(stmts: &[S]) -> Renders {
         | Visit::Loads { .. }
         | Visit::Rows(_)
         | Visit::RowsOf { .. }
+        | Visit::OwnConnection(_)
+        | Visit::Moved(_)
+        | Visit::MovedCall(_)
         | Visit::Var(_)
         | Visit::Read(_)
         | Visit::Op { .. }
@@ -172,6 +184,9 @@ pub fn reached(app: &crate::ir::App, body: &[S], stops: &dyn Fn(&str) -> bool) -
             | Visit::Loads { .. }
             | Visit::Rows(_)
             | Visit::RowsOf { .. }
+            | Visit::OwnConnection(_)
+            | Visit::Moved(_)
+            | Visit::MovedCall(_)
             | Visit::Var(_)
             | Visit::Read(_)
             | Visit::Op { .. }
@@ -287,8 +302,13 @@ pub fn each_call_in_stmt(s: &S, f: &mut OnCall<'_>) {
             var: _,
             fields,
             quietly: _,
-            model: _,
-        } => each_call_in_pairs(fields, f),
+            model,
+        } => {
+            if let Some(model) = model {
+                f(Visit::OwnConnection(model));
+            }
+            each_call_in_pairs(fields, f);
+        }
         S::NotTranslated(_) => {}
         S::SessionWrite(w) => {
             let SessionWrite {
@@ -374,10 +394,12 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             key,
         } => {
             f(Visit::Reads(model));
+            f(Visit::OwnConnection(model));
             each_call(key, f);
         }
         E::Find { model, key } => {
             f(Visit::Reads(model));
+            f(Visit::OwnConnection(model));
             each_call(key, f);
         }
         E::Bind {
@@ -390,9 +412,13 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             soft,
         } => {
             f(rows(model, *soft));
+            f(Visit::OwnConnection(model));
             each_call(key, f);
         }
-        E::All { model } => f(Visit::Reads(model)),
+        E::All { model } => {
+            f(Visit::Reads(model));
+            f(Visit::OwnConnection(model));
+        }
         E::Query {
             model,
             class: _,
@@ -402,6 +428,7 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             terminal,
         } => {
             f(Visit::Reads(model));
+            f(Visit::OwnConnection(model));
             each_call_in_filters(filters, f);
             match terminal {
                 QueryEnd::Get => {}
@@ -533,7 +560,17 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         } => each_call(object, f),
         E::Sha256(x) => each_call(x, f),
         E::Now => {}
-        E::OnConnection(_, x) => each_call(x, f),
+        E::OnConnection(_, x) => {
+            // The query's own visit comes before those of its key and its conditions.
+            let mut own = matches!(**x, E::Find { .. } | E::FindJson { .. } | E::Query { .. });
+            on_named(true, f, |f| {
+                each_call(x, &mut |v| {
+                    if !(matches!(v, Visit::OwnConnection(_)) && std::mem::take(&mut own)) {
+                        f(v);
+                    }
+                });
+            });
+        }
         E::Input(_) => {}
         E::JsonTruthy(x) => each_call(x, f),
         E::JsonGet {
@@ -543,6 +580,7 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         } => each_call(value, f),
         E::FindJson { model, key, int: _ } => {
             f(Visit::Reads(model));
+            f(Visit::OwnConnection(model));
             each_call(key, f);
         }
         E::Service {
@@ -638,31 +676,36 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
         AppE::Login(l) => match l {
             LoginE::User {
                 via: _,
-                model: _,
+                model,
                 asks: _,
-            }
-            | LoginE::Session(_)
-            | LoginE::ForgetToken => {}
+            } => f(Visit::OwnConnection(model)),
+            LoginE::Session(_) | LoginE::ForgetToken => {}
             LoginE::IssueToken { user, name } => {
+                // The token is written where the user is.
+                if let E::Var(_, Ty::Model(model)) = &**user {
+                    f(Visit::OwnConnection(model));
+                }
                 each_call(user, f);
                 each_call(name, f);
             }
             LoginE::Attempt {
-                model: _,
+                model,
                 login,
                 password,
                 remember,
             } => {
+                f(Visit::OwnConnection(model));
                 f(Visit::Login);
                 each_call(login, f);
                 each_call(password, f);
                 each_call(remember, f);
             }
             LoginE::Login {
-                model: _,
+                model,
                 user,
                 remember,
             } => {
+                f(Visit::OwnConnection(model));
                 f(Visit::Login);
                 each_call(user, f);
                 each_call(remember, f);
@@ -675,12 +718,15 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
                 each_call(user, f);
                 each_call(allowed, f);
             }
-            LoginE::Logout { model: _ } => f(Visit::Login),
+            LoginE::Logout { model } => {
+                f(Visit::OwnConnection(model));
+                f(Visit::Login);
+            }
         },
         AppE::ModelColl(op) => each_call_in_coll(op, f),
         AppE::GuardUser {
             guard: _,
-            class: _,
+            class: _asked_in_php,
             in_request: _,
         } => {}
         AppE::RawAttributes {
@@ -788,6 +834,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             soft,
         } => {
             f(rows(target, *soft));
+            f(Visit::OwnConnection(target));
             each_call(of, f);
         }
         AppE::OptField {
@@ -817,11 +864,12 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             wrap: _,
         } => each_call(of, f),
         AppE::Create {
-            model: _,
+            model,
             fields,
             held: _,
             sent,
         } => {
+            f(Visit::OwnConnection(model));
             each_call_in_pairs(fields, f);
             each_call_in_pairs(sent, f);
         }
@@ -860,7 +908,10 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
                 each_call_in_query(q, f);
             }
         }
-        AppE::RefMut { var: _, model: _ } => {}
+        AppE::RefMut {
+            var: _,
+            model: _passed,
+        } => {}
         AppE::Upsert(u) => each_call_in_upsert(u, f),
         AppE::Column { value, col } => {
             each_call(value, f);
@@ -882,6 +933,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
         AppE::Fresh { model, of } => {
             each_call(of, f);
             f(Visit::Rows(model));
+            f(Visit::OwnConnection(model));
         }
         AppE::PreferredLanguage(x) => each_call(x, f),
         AppE::OptChain { of, body } => {
@@ -902,12 +954,33 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
     }
 }
 
+/// Walks what a query holds. Both targets run it where the query is: with a connection of its own
+/// (`named`), each other read or write in it is there too.
+fn on_named(named: bool, f: &mut OnCall<'_>, held: impl FnOnce(&mut OnCall<'_>)) {
+    if !named {
+        return held(f);
+    }
+    held(&mut |v| {
+        if let Visit::OwnConnection(what)
+        | Visit::Loads { model: what, .. }
+        | Visit::RowsOf { model: what, .. }
+        | Visit::Service(what) = v
+        {
+            f(Visit::Moved(what));
+        }
+        if let Visit::Call { function, .. } = v {
+            f(Visit::MovedCall(function));
+        }
+        f(v);
+    });
+}
+
 fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
     f(Visit::Query(q));
     let AppQuery {
         model,
         class: _,
-        connection: _,
+        connection,
         filters,
         groups,
         whens,
@@ -924,40 +997,45 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
         find_key,
     } = q;
     f(rows(model, *soft));
+    if connection.is_none() {
+        f(Visit::OwnConnection(model));
+    }
     for path in with {
         f(rows_of(model, path, soft_with.is_some()));
     }
-    each_call_in_filters(filters, f);
-    for group in groups {
-        each_call_in_filters(group, f);
-    }
-    for when in whens {
-        each_call(&when.test, f);
-        for (_, x, _) in &when.guards {
+    on_named(connection.is_some(), f, |f| {
+        each_call_in_filters(filters, f);
+        for group in groups {
+            each_call_in_filters(group, f);
+        }
+        for when in whens {
+            each_call(&when.test, f);
+            for (_, x, _) in &when.guards {
+                each_call(x, f);
+            }
+            each_call_in_filters(&when.any, f);
+        }
+        match end {
+            QEnd::Get => {}
+            QEnd::Page(x, _) => each_call(x, f),
+            QEnd::First => {}
+            QEnd::FirstOrFail => {}
+            QEnd::Count => {}
+            QEnd::Exists => {}
+            QEnd::Find(x, _) => each_call(x, f),
+            QEnd::Pluck(_) | QEnd::PluckCast(..) => {}
+            QEnd::GetFields(..) => {}
+            QEnd::Delete | QEnd::MySqlUpsert(_) => {}
+            QEnd::Update(sets) => each_call_in_pairs(sets, f),
+            QEnd::PluckList(_) => {}
+        }
+        for (_, x, _) in guards {
             each_call(x, f);
         }
-        each_call_in_filters(&when.any, f);
-    }
-    match end {
-        QEnd::Get => {}
-        QEnd::Page(x, _) => each_call(x, f),
-        QEnd::First => {}
-        QEnd::FirstOrFail => {}
-        QEnd::Count => {}
-        QEnd::Exists => {}
-        QEnd::Find(x, _) => each_call(x, f),
-        QEnd::Pluck(_) | QEnd::PluckCast(..) => {}
-        QEnd::GetFields(..) => {}
-        QEnd::Delete | QEnd::MySqlUpsert(_) => {}
-        QEnd::Update(sets) => each_call_in_pairs(sets, f),
-        QEnd::PluckList(_) => {}
-    }
-    for (_, x, _) in guards {
-        each_call(x, f);
-    }
-    if let Some((x, _)) = find_key {
-        each_call(x, f);
-    }
+        if let Some((x, _)) = find_key {
+            each_call(x, f);
+        }
+    });
 }
 
 fn each_call_in_upsert(u: &Upsert, f: &mut OnCall<'_>) {
@@ -965,7 +1043,7 @@ fn each_call_in_upsert(u: &Upsert, f: &mut OnCall<'_>) {
         update: _,
         live_only,
         model,
-        connection: _,
+        connection,
         find,
         values,
         compare: _,
@@ -983,15 +1061,20 @@ fn each_call_in_upsert(u: &Upsert, f: &mut OnCall<'_>) {
         draft_defaults: _,
     } = u;
     f(rows(model, *live_only));
-    each_call_in_pairs(find, f);
-    each_call_in_pairs(values, f);
-    each_call_in_pairs(stamps, f);
-    each_call_in_opt(touch, f);
-    each_call_in_list(on_created, f);
-    each_call_in_list(on_updated, f);
-    each_call_in_list(on_saved, f);
-    each_call_in_opt(changes, f);
-    each_call_in_list(before, f);
+    if connection.is_none() {
+        f(Visit::OwnConnection(model));
+    }
+    on_named(connection.is_some(), f, |f| {
+        each_call_in_pairs(find, f);
+        each_call_in_pairs(values, f);
+        each_call_in_pairs(stamps, f);
+        each_call_in_opt(touch, f);
+        each_call_in_list(on_created, f);
+        each_call_in_list(on_updated, f);
+        each_call_in_list(on_saved, f);
+        each_call_in_opt(changes, f);
+        each_call_in_list(before, f);
+    });
 }
 
 fn each_call_in_coll(op: &CollOp, f: &mut OnCall<'_>) {
@@ -1119,7 +1202,7 @@ fn each_call_in_console(c: &ConsoleE, f: &mut OnCall<'_>) {
             service: _,
             method: _,
             args,
-            model: _,
+            model: _php_writes,
             key_field: _,
             int_key: _,
         } => each_call(args, f),
@@ -1332,9 +1415,10 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         } => {}
         AppS::Write {
             var: _,
-            model: _,
+            model,
             sets,
         } => {
+            f(Visit::OwnConnection(model));
             each_call_in_filters(sets, f);
             if sets.iter().any(|(_, op, _)| op.starts_with(['+', '-'])) {
                 f(INT_ARITHMETIC);
@@ -1370,21 +1454,22 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         AppS::Snapshot { var: _, field: _ } => {}
         AppS::Save {
             var: _,
-            model: _,
+            model,
             fields: _,
             touch,
             on_updated,
             changes,
         } => {
+            f(Visit::OwnConnection(model));
             each_call_in_opt(touch, f);
             each_call_in_list(on_updated, f);
             each_call_in_opt(changes, f);
         }
         AppS::Refresh {
             var: _,
-            model: _,
+            model,
             class: _,
-        } => {}
+        } => f(Visit::OwnConnection(model)),
         AppS::LetCreated {
             name: _,
             value,
@@ -1435,7 +1520,7 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         AppS::DraftNew(d) => {
             let DraftNew {
                 var: _,
-                model: _,
+                model: _in_the_query,
                 query,
                 given,
                 defaults: _,
@@ -1447,8 +1532,8 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         AppS::DraftSave(d) => {
             let DraftSave {
                 var: _,
-                model: _,
-                connection: _,
+                model,
+                connection,
                 given: _,
                 flagged: _,
                 json: _,
@@ -1461,23 +1546,29 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
                 created_raw,
                 changes,
             } = &**d;
-            each_call_in_pairs(stamps, f);
-            each_call_in_opt(touch, f);
-            each_call_in_list(on_created, f);
-            each_call_in_list(on_updated, f);
-            each_call_in_list(on_saved, f);
-            each_call_in_opt(created_raw, f);
-            each_call_in_opt(changes, f);
+            if connection.is_none() {
+                f(Visit::OwnConnection(model));
+            }
+            on_named(connection.is_some(), f, |f| {
+                each_call_in_pairs(stamps, f);
+                each_call_in_opt(touch, f);
+                each_call_in_list(on_created, f);
+                each_call_in_list(on_updated, f);
+                each_call_in_list(on_saved, f);
+                each_call_in_opt(created_raw, f);
+                each_call_in_opt(changes, f);
+            });
         }
         AppS::Fill {
             var: _,
-            model: _,
+            model,
             sets,
             touch,
             on_updated,
             changes,
             sent,
         } => {
+            f(Visit::OwnConnection(model));
             each_call_in_pairs(sent, f);
             for (_, x, _) in sets {
                 each_call(x, f);
@@ -1485,6 +1576,23 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             each_call_in_opt(touch, f);
             each_call_in_list(on_updated, f);
             each_call_in_opt(changes, f);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// A write that keeps silent about its model would go to a tenant's rows for a model that is
+    /// on the central connection.
+    #[test]
+    fn every_model_has_a_connection() {
+        let ignored = concat!("model: ", "_");
+        let source = include_str!("body_walk.rs");
+        for (n, line) in source.lines().enumerate() {
+            let silent = line
+                .split_once(ignored)
+                .is_some_and(|(_, rest)| !rest.starts_with(|c: char| c.is_ascii_lowercase()));
+            assert!(!silent, "line {}: {line}", n + 1);
         }
     }
 }

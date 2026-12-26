@@ -1924,15 +1924,12 @@ pub(super) fn config_app(
     let mut tree: Vec<(String, Node)> = Vec::new();
     for (key, value) in values {
         let path: Vec<&str> = key.split('.').collect();
-        if path.len() < 2 {
-            continue;
-        }
         let v = match value {
             PhpConfigValue::Env { name, default } => {
                 format!("Env({}, {})", quote(name), php_literal(default))
             }
             PhpConfigValue::Literal(v) => php_literal(v),
-            PhpConfigValue::Missing => "nil".to_owned(),
+            PhpConfigValue::Missing => quote(cognate_gen::ir::UNREAD_SETTING),
         };
         push(&mut tree, &path, v);
     }

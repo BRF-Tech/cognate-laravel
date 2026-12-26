@@ -19,16 +19,16 @@ pub fn php_config() -> php_rt::Value {
     #[allow(unused_mut)]
     let mut tree: Vec<(String, ConfigNode)> = Vec::new();
     push(&mut tree, &["cognate-bridge", "contexts", "tenant"], crate::php_rt::Value::Str(crate::php_rt::Str::from("Cognate\\Bridge\\Context\\StanclTenancy")));
+    push(&mut tree, &["tenancy", "tenant_model"], crate::php_rt::Value::Str(crate::php_rt::Str::from("App\\Models\\Herbarium")));
+    push(&mut tree, &["tenancy", "id_generator"], crate::php_rt::Value::Str(crate::php_rt::Str::from("Stancl\\Tenancy\\UUIDGenerator")));
     push(&mut tree, &["tenancy", "bootstrappers"], crate::php_rt::list(vec![crate::php_rt::Value::Str(crate::php_rt::Str::from("Stancl\\Tenancy\\Bootstrappers\\DatabaseTenancyBootstrapper"))]));
     push(&mut tree, &["tenancy", "database", "central_connection"], php_env("DB_CONNECTION", crate::php_rt::Value::Str(crate::php_rt::Str::from("pgsql"))));
-    push(&mut tree, &["tenancy", "database", "managers", "mysql"], crate::php_rt::Value::Str(crate::php_rt::Str::from("Stancl\\Tenancy\\TenantDatabaseManagers\\MySQLDatabaseManager")));
-    push(&mut tree, &["tenancy", "database", "managers", "pgsql"], crate::php_rt::Value::Str(crate::php_rt::Str::from("Stancl\\Tenancy\\TenantDatabaseManagers\\PostgreSQLSchemaManager")));
-    push(&mut tree, &["tenancy", "database", "managers", "sqlite"], crate::php_rt::Value::Str(crate::php_rt::Str::from("Stancl\\Tenancy\\TenantDatabaseManagers\\SQLiteDatabaseManager")));
+    push(&mut tree, &["tenancy", "database", "template_tenant_connection"], crate::php_rt::Value::Null);
     push(&mut tree, &["tenancy", "database", "prefix"], crate::php_rt::Value::Str(crate::php_rt::Str::from("tenant_")));
     push(&mut tree, &["tenancy", "database", "suffix"], crate::php_rt::Value::Str(crate::php_rt::Str::from("")));
-    push(&mut tree, &["tenancy", "database", "template_tenant_connection"], crate::php_rt::Value::Null);
-    push(&mut tree, &["tenancy", "id_generator"], crate::php_rt::Value::Str(crate::php_rt::Str::from("Stancl\\Tenancy\\UUIDGenerator")));
-    push(&mut tree, &["tenancy", "tenant_model"], crate::php_rt::Value::Str(crate::php_rt::Str::from("App\\Models\\Herbarium")));
+    push(&mut tree, &["tenancy", "database", "managers", "sqlite"], crate::php_rt::Value::Str(crate::php_rt::Str::from("Stancl\\Tenancy\\TenantDatabaseManagers\\SQLiteDatabaseManager")));
+    push(&mut tree, &["tenancy", "database", "managers", "mysql"], crate::php_rt::Value::Str(crate::php_rt::Str::from("Stancl\\Tenancy\\TenantDatabaseManagers\\MySQLDatabaseManager")));
+    push(&mut tree, &["tenancy", "database", "managers", "pgsql"], crate::php_rt::Value::Str(crate::php_rt::Str::from("Stancl\\Tenancy\\TenantDatabaseManagers\\PostgreSQLSchemaManager")));
     config_array(tree)
 }
 

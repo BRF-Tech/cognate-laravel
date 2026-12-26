@@ -240,3 +240,6 @@ Route::get('v1/fathomreturns/true', [\App\Http\Controllers\FathomletController::
 Route::get('v1/fathomreturns/false', [\App\Http\Controllers\FathomletController::class, 'falseReturn']);
 Route::get('v1/fathomreturns/null', [\App\Http\Controllers\FathomletController::class, 'nullReturn']);
 Route::get('v1/fathomlets/{id}/cast-model-view', [\App\Http\Controllers\FathomletController::class, 'castModelView']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/note-counts', [NoteController::class, 'counted']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/note-counts/apart', [NoteController::class, 'countedApart']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/notes/{id}/following', [NoteController::class, 'following']);
