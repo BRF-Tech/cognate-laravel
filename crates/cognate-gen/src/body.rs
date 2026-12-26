@@ -7232,7 +7232,10 @@ impl T<'_, '_> {
             }
         };
         Some((
-            E::OnConnection(connection.clone(), Box::new(find)),
+            E::OnConnection(
+                self.connection_read(class, &model, connection),
+                Box::new(find),
+            ),
             Ty::OptModel(model),
         ))
     }
@@ -8218,7 +8221,9 @@ impl T<'_, '_> {
             match (*m, args.len()) {
                 ("query", 0) => {}
                 ("on", 1) if i == 0 => match pos(0) {
-                    Some(Expr::Str(c)) => connection = Some(c.clone()),
+                    Some(Expr::Str(c)) => {
+                        connection = Some(self.connection_read(&class, &model, c));
+                    }
                     _ => {
                         self.gap(
                             line,

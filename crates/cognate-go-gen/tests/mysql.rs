@@ -1314,7 +1314,7 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
             (BOARD, "note_controller"),
             (
                 r"middleware:App\Http\Middleware\TenantFromSignedToken",
-                "tenant_from_signed_token",
+                ["tenant_from_signed_token", "handlers/middleware.go"][n],
             ),
         ] {
             let found = gaps(out, id);
@@ -1334,13 +1334,13 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
             r"Harbour\Tenancy\BaseTenant",
             "v3.10.1",
             find,
-            r"`Harbour\Tenancy\BaseTenant`, whose source isn't read",
+            r"`Harbour\Tenancy\BaseTenant`: its source isn't in the app, and no checked package class",
         ),
         (
             PACKAGE,
             "v3.10.1",
             "Tenant::findOrFail($tenant)->delete(); return response()->noContent();",
-            "the package",
+            r"its parent `Stancl\Tenancy\Database\Models\Tenant` isn't the app's",
         ),
     ] {
         for (n, out) in tenant_board(parent, version, body).iter().enumerate() {

@@ -845,9 +845,17 @@ fn central_model(facts: &Facts, class: &str) -> bool {
     }
 }
 
+/// The isolated facts workspace boots on SQLite.
+fn on_default_connection(p: &Pending) -> bool {
+    p.php
+        .connection
+        .as_deref()
+        .is_none_or(|c| matches!(c, "mysql" | "sqlite"))
+}
+
 /// Require the ordinary Eloquent lookup, encoding and deletion paths.
-/// The isolated facts workspace boots on SQLite. A connection explicitly
-/// pinned by the model, including SQLite, cannot use the default pool.
+/// A connection explicitly pinned by the model, including SQLite, cannot use
+/// the default pool.
 fn mysql_standard_model(facts: &Facts, p: &Pending) -> bool {
     // Sanctum adds token operations, not query hooks. Continue the walk so an
     // unknown trait alongside it still disqualifies the model.
@@ -872,10 +880,7 @@ fn mysql_standard_model(facts: &Facts, p: &Pending) -> bool {
         "setKeysForSaveQuery",
         "touchOwners",
     ];
-    p.php
-        .connection
-        .as_deref()
-        .is_none_or(|c| matches!(c, "mysql" | "sqlite"))
+    on_default_connection(p)
         && outside.is_none()
         && standard_query_hooks(&chain, true, p.model.central)
         && chain.iter().all(|(class, _, file)| {
@@ -894,6 +899,8 @@ fn mysql_unread(facts: &Facts, p: &Pending) -> Option<String> {
         "a primary key that isn't `id`".to_owned()
     } else if p.table.mysql_collation.as_deref() != Some("utf8mb4_unicode_ci") {
         "a collation other than utf8mb4_unicode_ci".to_owned()
+    } else if !on_default_connection(p) {
+        "a connection other than the app's default".to_owned()
     } else if !mysql_standard_model(facts, p) {
         "a model with query methods of its own".to_owned()
     } else if tenant_model(facts, &p.php.class) {

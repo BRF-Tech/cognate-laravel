@@ -9299,7 +9299,9 @@ impl T<'_, '_> {
                     match method.as_str() {
                         "query" => {}
                         "on" => match Expr::positional(args, 0) {
-                            Some(Expr::Str(c)) => connection = Some(c.clone()),
+                            Some(Expr::Str(c)) => {
+                                connection = Some(self.connection_read(&class, &model, c));
+                            }
                             _ => {
                                 self.app_gap(
                                     line,

@@ -427,6 +427,8 @@ impl Look<'_> {
             | Visit::Rows(_)
             | Visit::RowsOf { .. }
             | Visit::OwnConnection(_)
+            | Visit::Moved(_)
+            | Visit::MovedCall(_)
             | Visit::Var(_)
             | Visit::Login
             | Visit::Read(_)
