@@ -70,3 +70,4 @@ Route::get('page/firstSafe/{name}', [PageController::class, 'firstSafe']);
 Route::get('page/firstAsked/{name}', [PageController::class, 'firstAsked']);
 Route::get('tags/{tag}/read', [PageController::class, 'read']);
 Route::get('lanterns/{lantern}/read', [PageController::class, 'readTime']);
+Route::get('lanterns/{lantern}/iso', [PageController::class, 'readIso']);

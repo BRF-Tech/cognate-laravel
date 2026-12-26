@@ -569,27 +569,9 @@ fn php_values(value: Value) -> Result<Value, Error> {
     }
 }
 
-/// Carbon's `toIso8601String()` (`Y-m-d\TH:i:sP`) of a serialized timestamp.
-fn php_iso8601(value: Value) -> Result<String, Error> {
-    let text = value.as_str().unwrap_or_default();
-    let invalid = || {
-        Error::new(
-            ErrorKind::InvalidOperation,
-            format!("not a timestamp: {text}"),
-        )
-    };
-    let (date_time, offset) = if let Some(s) = text.strip_suffix('Z') {
-        (s, "+00:00".to_owned())
-    } else if text.len() > 6 && matches!(text.as_bytes()[text.len() - 6], b'+' | b'-') {
-        (&text[..text.len() - 6], text[text.len() - 6..].to_owned())
-    } else {
-        (text, "+00:00".to_owned())
-    };
-    let seconds = date_time.split('.').next().ok_or_else(invalid)?;
-    if seconds.len() != 19 {
-        return Err(invalid());
-    }
-    Ok(format!("{}T{}{offset}", &seconds[..10], &seconds[11..]))
+/// Carbon's `toIso8601String()`: `Y-m-d\TH:i:sP` in the app's zone.
+fn php_iso8601(value: Value) -> Result<Value, Error> {
+    php_date(value, "Y-m-d\\TH:i:sP", false)
 }
 
 thread_local! {
