@@ -100,7 +100,8 @@ if [[ $name == tenant-app ]]; then
   fi
   if [[ $without_pg == no ]]; then
     : "${COGNATE_TEST_PG_URL:?The tenant test needs PostgreSQL. COGNATE_SKIP_PG_TESTS=1 leaves it out.}"
-    tenant_tests=(php:TestTenantReplayReconnect bootstrap:TestQueuedJobsRunInTheirTenant
+    tenant_tests=(php:TestTenantReplayReconnect php:TestOnlyRecentTenantsKeepConnections
+      bootstrap:TestQueuedJobsRunInTheirTenant
       bootstrap:TestJobsSentBeforeTheCommit bootstrap:TestASyncJobWaitsForTheCommit bootstrap:TestAJobThatCantBeSentStopsBeforeTheMiddlewareWrites)
     for test in "${tenant_tests[@]}"; do
       required+=("app/$test")
