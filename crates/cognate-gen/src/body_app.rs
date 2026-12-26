@@ -9722,7 +9722,7 @@ impl T<'_, '_> {
             self.app_gap(
                 line,
                 "a model whose connection may have no name",
-                format!("`config('{key}')` is an `env()` without a default"),
+                format!("the files don't say what `config('{key}')` is when the application runs"),
             );
             return None;
         }

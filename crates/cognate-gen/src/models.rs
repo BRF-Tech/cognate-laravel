@@ -4816,7 +4816,7 @@ mod tests {
         use ConnectionName::{Current, Named, Unsure};
         for (key, name) in [
             (CENTRAL_KEY, Named),
-            ("tenancy.made", Named),
+            ("tenancy.made", Unsure),
             ("tenancy.absent", Current),
             ("tenancy.none", Current),
             ("tenancy.empty", Current),
@@ -4824,6 +4824,9 @@ mod tests {
         ] {
             assert_eq!(config::connection_name(&facts, key), name, "{key}");
         }
+        put("config/tenancy.php", "<?php return [];");
+        let bare = Facts::load(app, &app.join("php-facts.json"), None).expect("facts");
+        assert_eq!(config::connection_name(&bare, CENTRAL_KEY), Current);
         let port = app_classes_for_query(&facts, r"App\Models\Port", MYSQL_PACKAGES);
         assert_eq!((port.0.len(), port.1), (1, None));
         let tokens = r"App\Models\Tokens";

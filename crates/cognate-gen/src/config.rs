@@ -761,7 +761,8 @@ fn settings(facts: &Facts, key: &str) -> Vec<Placed> {
 pub enum ConnectionName {
     /// No name: the setting is absent, null or an empty text. PHP reads the current connection.
     Current,
-    /// `env()` without a default: a name only where the variable is set.
+    /// `env()` without a default (a name only where the variable is set), or a value the app's
+    /// files don't say: code computes it, or a package may give it.
     Unsure,
     Named,
 }
@@ -772,8 +773,19 @@ pub fn connection_name(facts: &Facts, key: &str) -> ConnectionName {
         ir::PhpLiteral::Str(s) => s.is_empty(),
         _ => false,
     };
+    let numeric = |part: &str| part.parse::<u64>().is_ok();
     match settings(facts, key).as_slice() {
         [] => ConnectionName::Current,
+        [(_, _, ir::PhpConfigValue::Missing)] => ConnectionName::Unsure,
+        // The file has a list where the key goes on (`return [];`): it has no key that is a name.
+        [(at, _, ir::PhpConfigValue::Literal(_))] if at != key && !key.split('.').any(numeric) => {
+            let file = key.split('.').next().unwrap_or_default();
+            if is_package_file(facts, file) {
+                ConnectionName::Unsure
+            } else {
+                ConnectionName::Current
+            }
+        }
         [(_, _, ir::PhpConfigValue::Literal(value))] if empty(value) => ConnectionName::Current,
         [(_, _, ir::PhpConfigValue::Env { default, .. })] if empty(default) => {
             ConnectionName::Unsure

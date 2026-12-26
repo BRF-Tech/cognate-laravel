@@ -2604,8 +2604,8 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   (below), `wasRecentlyCreated` after `create()`/`firstOrCreate()`. Relation properties
   (`$order->customer?->country`) run the query where PHP loads them lazily. A model pinned to a connection (`getConnectionName()` returning a constant or
   `config(..)`) is queried on it, and on the current connection where that setting is absent, null
-  or empty. An `env()` without a default there is a gap: whether it has a name shows only when the
-  application runs. A value is converted into its column's exact type (`i32`
+  or empty. An `env()` without a default there is a gap, and so is a value the files don't say (code computes
+  it, or a package may give it): whether it has a name shows only when the application runs. A value is converted into its column's exact type (`i32`
   columns, `Option`, PHP's `encrypted` cast with the app key); an optional value compared with a
   NOT NULL column matches no row, as PHP's `where(col, null)`. An array value in a `where`, a
   `whereIn`/`whereNotIn` list or a write is bound as PHP binds it (`Connection::prepareBindings()`):
