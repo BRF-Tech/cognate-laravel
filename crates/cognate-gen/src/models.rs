@@ -833,7 +833,7 @@ fn mysql_unread(facts: &Facts, p: &Pending) -> Option<String> {
 }
 
 fn mysql_column(field: &ir::Field, col: &Column) -> bool {
-    field.name == col.name
+    field.column.as_deref().unwrap_or(&field.name) == col.name
         && match col.name.as_str() {
             "id" if crate::mysql::integer(&col.ty) => {
                 col.auto_increment && field.ty == FieldType::I64
