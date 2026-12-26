@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ArgumentController;
+use App\Http\Controllers\BerthController;
 use App\Http\Controllers\KeeperController;
 use App\Http\Controllers\LanternController;
 use App\Http\Controllers\LeaseController;
@@ -56,6 +57,11 @@ Route::post('lanterns/{lantern}/active', [LanternController::class, 'active']);
 Route::put('lanterns/{lantern}', [LanternController::class, 'update']);
 Route::put('lanterns/{lantern}/whole', [LanternController::class, 'whole']);
 Route::post('lanterns/{lantern}/set', [LanternController::class, 'set']);
+Route::get('berths/absent', [BerthController::class, 'absent']);
+Route::get('berths/nothing', [BerthController::class, 'nothing']);
+Route::get('berths/empty', [BerthController::class, 'empty']);
+Route::get('berths/missing', [BerthController::class, 'missing']);
+Route::get('berths/blank', [BerthController::class, 'blank']);
 Route::get('tags/lantern', [TagController::class, 'withLantern']);
 Route::get('tags/{tag}/lantern/loaded', [TagController::class, 'loadLantern']);
 Route::get('tags/{tag}/lantern', [TagController::class, 'lantern']);

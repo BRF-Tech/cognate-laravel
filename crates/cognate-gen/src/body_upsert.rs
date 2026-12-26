@@ -1380,6 +1380,7 @@ impl T<'_, '_> {
     pub(super) fn draft_save(&mut self, line: u32, var: &str) -> Option<Vec<S>> {
         let d = self.drafts.get(var)?.clone();
         let m = self.ctx.app?.models.get(&d.model)?.clone();
+        self.connection_is_known(line, &m.class)?;
         if self.write_rules_gap(line, &m, Write::Insert) {
             return None;
         }

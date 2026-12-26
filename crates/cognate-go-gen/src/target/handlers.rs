@@ -654,6 +654,9 @@ pub(super) fn records_file(header: &str, app: &App) -> Option<String> {
     })
 }
 
+/// `config()`'s key of the connection stancl/tenancy's own models use.
+const CENTRAL_KEY: &str = "tenancy.database.central_connection";
+
 /// The gap of a call of a function that may start a tenant where the code after it can't go on
 /// in the tenant (the app-fn-tenant fix's construct, for the same shapes).
 const TENANT_CALL: &str =
@@ -948,10 +951,21 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
     }
 
+    /// The environment variable a setting is read from.
+    fn setting_variable(&self, key: &str) -> Option<&'a str> {
+        let (_, value) = self.cx.app.php_config.iter().find(|(k, _)| k == key)?;
+        match value {
+            cognate_gen::ir::PhpConfigValue::Env { name, .. } => Some(name),
+            _ => None,
+        }
+    }
+
     /// A query on the app's default (central) connection inside a tenant (`$connection =
     /// 'pgsql'`): a closure run with the central database (`php.OnCentral`), as Cognate's
     /// `using_connection` future; outside a tenant it is the default connection already.
-    fn central(&mut self, inner: &E) -> R<(String, Ty)> {
+    /// `setting`: the setting names the connection; where that is an environment variable's,
+    /// `php.OnNamed` checks it first.
+    fn central(&mut self, inner: &E, setting: Option<&str>) -> R<(String, Ty)> {
         let mut probe = self.sub(Mode::Function {
             zero: Some("nil".to_owned()),
         });
@@ -972,8 +986,12 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.uses("app/php");
         self.uses("go.laravel.com/web");
         let t = self.temp();
+        let on = match setting.and_then(|key| self.setting_variable(key).map(|env| (key, env))) {
+            Some((key, env)) => format!("php.OnNamed(r, {}, {}, ", quote(key), quote(env)),
+            None => "php.OnCentral(r, ".to_owned(),
+        };
         self.line(&format!(
-            "{t}, err := php.OnCentral(r, func(r *web.Request) ({go}, error) {{"
+            "{t}, err := {on}func(r *web.Request) ({go}, error) {{"
         ));
         self.out.push_str(&sub.out);
         self.line("})");
@@ -1340,7 +1358,10 @@ impl<'a, 'c> Gen<'a, 'c> {
                 }
                 let mut central = u.clone();
                 central.connection = None;
-                let (m, _) = self.central(&E::App(Box::new(AppE::Upsert(Box::new(central)))))?;
+                let (m, _) = self.central(
+                    &E::App(Box::new(AppE::Upsert(Box::new(central)))),
+                    Some(CENTRAL_KEY),
+                )?;
                 return Ok((m, "false".to_owned()));
             }
         }
@@ -4267,7 +4288,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                         name.clone(),
                     );
                 }
-                self.central(inner)?
+                self.central(inner, name.strip_prefix("config:"))?
             }
             E::Island { binds, value, back } => self.island_value(binds, value, *back)?,
             E::App(a) => match &**a {
@@ -7897,7 +7918,10 @@ impl<'a, 'c> Gen<'a, 'c> {
             // central database (php.OnCentral).
             let mut central = q.clone();
             central.connection = None;
-            return self.central(&E::App(Box::new(AppE::Query(Box::new(central)))));
+            return self.central(
+                &E::App(Box::new(AppE::Query(Box::new(central)))),
+                central_key.then_some(CENTRAL_KEY),
+            );
         }
         if let QEnd::MySqlUpsert(write) = &q.end {
             self.uses("go.laravel.com/db");

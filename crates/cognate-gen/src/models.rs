@@ -13,6 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::attributes::Site;
+use crate::config::{self, ConnectionName};
 use crate::facts::{Facts, PhpModel};
 use crate::ir::{self, Driver, FieldType, RelationKind};
 use crate::names;
@@ -903,6 +904,11 @@ fn mysql_unread(facts: &Facts, p: &Pending) -> Option<String> {
         "a connection other than the app's default".to_owned()
     } else if !mysql_standard_model(facts, p) {
         "a model with query methods of its own".to_owned()
+    } else if p.model.central
+        && config::connection_name(facts, CENTRAL_KEY) != ConnectionName::Named
+    {
+        // PHP reads the current connection without a name: the tenant's, in a tenant.
+        format!("a central connection that `config('{CENTRAL_KEY}')` doesn't name")
     } else if tenant_model(facts, &p.php.class) {
         let text = p.model.fields.iter().any(|f| {
             f.name == "id"
@@ -4756,6 +4762,10 @@ mod tests {
             "php-facts.json",
             r#"{"schema": "cognate.php-facts/1", "laravel": {"routes": [], "models": []}}"#,
         );
+        put(
+            "config/tenancy.php",
+            "<?php return ['database' => ['central_connection' => env('DB_CONNECTION', 'central')], 'none' => null, 'empty' => '', 'made' => made(), 'unset' => env('X')];",
+        );
         for (name, body) in [
             (
                 "Base",
@@ -4818,6 +4828,20 @@ mod tests {
             assert_eq!(central_model(&facts, &class), central, "{model}");
             assert_eq!(tenant_model(&facts, &class), tenant, "{model}");
         }
+        use ConnectionName::{Current, Named, Unsure};
+        for (key, name) in [
+            (CENTRAL_KEY, Named),
+            ("tenancy.made", Unsure),
+            ("tenancy.absent", Current),
+            ("tenancy.none", Current),
+            ("tenancy.empty", Current),
+            ("tenancy.unset", Unsure),
+        ] {
+            assert_eq!(config::connection_name(&facts, key), name, "{key}");
+        }
+        put("config/tenancy.php", "<?php return [];");
+        let bare = Facts::load(app, &app.join("php-facts.json"), None).expect("facts");
+        assert_eq!(config::connection_name(&bare, CENTRAL_KEY), Current);
         let port = app_classes_for_query(&facts, r"App\Models\Port", MYSQL_PACKAGES);
         assert_eq!((port.0.len(), port.1), (1, None));
         let tokens = r"App\Models\Tokens";

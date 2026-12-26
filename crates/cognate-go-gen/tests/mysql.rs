@@ -1201,11 +1201,12 @@ fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
         "\"name\": \"stancl/tenancy\",\n            \"version\": \"v3.10.1\"",
         &format!("\"name\": \"stancl/tenancy\",\n            \"version\": \"{version}\""),
     );
-    // The package's own configuration, which makes the tenant's key a text.
+    // The package's own configuration, which makes the tenant's key a text and names the central
+    // connection.
     change(
         "config/tenancy.php",
         "return [",
-        r"return ['id_generator' => \Stancl\Tenancy\UUIDGenerator::class,",
+        r"return ['id_generator' => \Stancl\Tenancy\UUIDGenerator::class, 'database' => ['central_connection' => env('DB_CONNECTION', 'central')],",
     );
     change(
         "app/Http/Middleware/TenantFromSignedToken.php",
@@ -1292,7 +1293,7 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
     let find = "return response()->json(['id' => Tenant::findOrFail($tenant)->id]);";
     let mut bad = Vec::new();
     for (n, out) in tenant_board(PACKAGE, "v3.10.1", find).iter().enumerate() {
-        let central = ["laravel::db::using_connection(", "php.OnCentral("][n];
+        let central = ["laravel::db::using_connection(", "php.OnNamed("][n];
         let found = gaps(out, BOARD);
         let named = out
             .files
@@ -1307,8 +1308,8 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
     let on = "$found = Tenant::on('mysql')->find($tenant); return response()->json(['found' => $found !== null]);";
     for (n, out) in tenant_board(PACKAGE, "v3.10.1", on).iter().enumerate() {
         let central = [
-            r#"laravel::db::using_connection(crate::php::config_text("tenancy.database.central_connection")?,"#,
-            "php.OnCentral(",
+            r#"laravel::db::using_connection(crate::php::connection_name(crate::php::config_text("tenancy.database.central_connection")?, "tenancy.database.central_connection")?,"#,
+            r#"php.OnNamed(r, "tenancy.database.central_connection", "DB_CONNECTION", "#,
         ][n];
         for (id, file) in [
             (BOARD, "note_controller"),
