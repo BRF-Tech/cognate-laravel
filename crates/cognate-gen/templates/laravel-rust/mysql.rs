@@ -51,16 +51,13 @@ pub(crate) fn configure(
         get("DB_CHARSET").is_none_or(|s| s == "utf8mb4"),
         "unsupported MySQL DB_CHARSET"
     );
-    // PHP prepares each statement anew. The server settles a parameter's type at the first value
-    // it is given, so a statement kept for the next one may read that otherwise: text that is no
-    // date, compared with a date column.
     let connection = match get("DATABASE_URL").filter(|s| !s.is_empty()) {
         Some(url) => {
             assert!(
                 url.starts_with("mysql://") && !url.contains(['?', '#']),
                 "unsupported MySQL DATABASE_URL"
             );
-            ConnectionConfig::new(format!("{url}?statement_cache_capacity=0"))
+            ConnectionConfig::new(url)
         }
         None => {
             let port =
@@ -74,8 +71,7 @@ pub(crate) fn configure(
                     .port(port)
                     .database(name)
                     .username(get("DB_USERNAME").unwrap_or_else(|| "root".into()))
-                    .password(get("DB_PASSWORD").unwrap_or_default())
-                    .statement_cache_capacity(0),
+                    .password(get("DB_PASSWORD").unwrap_or_default()),
             )
         }
     };

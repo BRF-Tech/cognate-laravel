@@ -1431,6 +1431,15 @@ fn php_rs(app: &App) -> String {
             "Driver::Sqlite => Ok(IntKey(Bound::Text(Some(text.into())))),",
             "Driver::Sqlite | Driver::MySql => Ok(IntKey(Bound::Text(Some(text.into())))),",
         );
+        // laravel-rust keeps a statement for the next values, and the server settles a parameter's
+        // type with the first: only a date reads the same in a kept one.
+        let start = "    use laravel::db::{Driver, Value as Bound};\n    let postgres = matches!(driver, Driver::Postgres);\n    let int = |n: i64|";
+        assert!(s.contains(start), "int_key() changed");
+        s = s.replace(
+            start,
+            &format!("    if bits == 0 && !a_date(&v) {{\n        return Err(not_translated(\"a value that is no date, compared with a column of dates\"));\n    }}\n{start}"),
+        );
+        s.push_str(include_str!("../../templates/laravel-rust/mysql_dates.rs"));
         // A value of another type than its column, of any type, is bound the same way.
         s = s.replace(
             "impl laravel::model::ComparableTo<i64> for IntKey {}\nimpl laravel::model::ComparableTo<Option<i64>> for IntKey {}\nimpl laravel::model::ComparableTo<i32> for IntKey {}\nimpl laravel::model::ComparableTo<Option<i32>> for IntKey {}\nimpl laravel::model::ComparableTo<i16> for IntKey {}\nimpl laravel::model::ComparableTo<Option<i16>> for IntKey {}\n",
@@ -3780,9 +3789,31 @@ fn rules_rs(app: &App) -> String {
                 "match value {\n            Value::String(_) => text(&shown),\n            _ => return Err(not_translated(\"a number or a bool in a rule that asks the database: Laravel's version says how it is compared\")),\n        }"
             }
         };
-        "\n".to_owned()
-            + &include_str!("../../templates/laravel-rust/rules_database_mysql.rs")
-                .replace("COGNATE_RULE_VALUE", bound)
+        asked.sort();
+        asked.dedup();
+        // A column no model has may hold dates.
+        let dates: Vec<String> = asked
+            .iter()
+            .filter(|(table, column)| {
+                app.models
+                    .iter()
+                    .filter(|m| m.table == *table)
+                    .flat_map(|m| &m.fields)
+                    .find(|f| f.column.as_deref().unwrap_or(&f.name) == column)
+                    .is_none_or(|f| {
+                        matches!(
+                            f.ty,
+                            FieldType::Date | FieldType::Timestamp | FieldType::DateTime
+                        )
+                    })
+            })
+            .map(|(table, column)| format!("({}, {})", lit(table), lit(column)))
+            .collect();
+        format!(
+            "\n/// The columns the app's `exists` and `unique` rules ask that may hold dates.\nconst DATES: &[(&str, &str)] = &[{}];\n\n",
+            dates.join(", ")
+        ) + &include_str!("../../templates/laravel-rust/rules_database_mysql.rs")
+            .replace("COGNATE_RULE_VALUE", bound)
     } else {
         asked.sort();
         asked.dedup();

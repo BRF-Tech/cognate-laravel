@@ -11,6 +11,9 @@ async fn rows_found(table: &str, column: &str, values: &[&Value], list: bool, sk
         }
         Ok(format!("`{name}`"))
     };
+    if DATES.contains(&(table, column)) && !values.iter().all(|v| crate::php::a_date(v)) {
+        return Err(not_translated("a value that is no date, looked up in a column that may hold dates"));
+    }
     let text = |text: &str| Bound::Text(Some(text.to_owned().into()));
     let (table, column) = (name(table)?, name(column)?);
     let mut bound: Vec<Bound<'static>> = Vec::new();

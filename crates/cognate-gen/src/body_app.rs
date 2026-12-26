@@ -5278,6 +5278,14 @@ pub(super) fn reads_raw(body: &[Stmt]) -> bool {
     hit
 }
 
+/// Whether the column holds days or points in time.
+fn time_column(f: &ir::Field) -> bool {
+    matches!(
+        f.ty,
+        FieldType::Date | FieldType::Timestamp | FieldType::DateTime
+    )
+}
+
 /// The type every branch's value fits: the same type, or JSON for text, numbers and JSON.
 fn unify(tys: &[Ty]) -> Option<Ty> {
     let first = tys.first()?.clone();
@@ -9692,9 +9700,11 @@ impl T<'_, '_> {
                 } else {
                     E::ToJson(Box::new(x))
                 };
+                // No bits: a column of dates, which is compared with a date only.
+                let bits = if time_column(f) { 0 } else { 64 };
                 return Some(E::App(Box::new(AppE::Php {
                     op: "int_key",
-                    args: vec![x, E::Int(64), E::Str(op.to_owned())],
+                    args: vec![x, E::Int(bits), E::Str(op.to_owned())],
                 })));
             }
             // A `date` column without a date cast: PHP binds the value as given and the column
@@ -9944,6 +9954,7 @@ impl T<'_, '_> {
                 let (v, vt) = self.expr(line, pos(1)?)?;
                 let kind = match f.ty {
                     FieldType::Json => "",
+                    _ if self.app()?.driver == Some(ir::Driver::MySql) && time_column(&f) => "",
                     // On MySQL each value goes to the server as PHP binds it, on any column.
                     _ if self.app()?.driver == Some(ir::Driver::MySql) && !f.json_text => "i64",
                     FieldType::Text => "text",
