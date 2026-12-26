@@ -8,7 +8,7 @@
 
 use crate::http::rules::{Input, Rule, Rules};
 
-/// From `$request->validate([...])` in `App\Http\Controllers\CouponController@inside` (app/Http/Controllers/CouponController.php:76).
+/// From `$request->validate([...])` in `App\Http\Controllers\CouponController@inside` (app/Http/Controllers/CouponController.php:77).
 ///
 /// cognate: decision `D-49` (fixture, 2026-12-25; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
@@ -35,7 +35,7 @@ impl Input for CouponInsideInput {
     };
 }
 
-/// From `$request->validate([...])` in `App\Http\Controllers\CouponController@issue` (app/Http/Controllers/CouponController.php:17).
+/// From `$request->validate([...])` in `App\Http\Controllers\CouponController@issue` (app/Http/Controllers/CouponController.php:18).
 ///
 /// cognate: decision `D-47` (fixture, 2026-12-25; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
@@ -72,7 +72,7 @@ impl Input for CouponIssueInput {
     };
 }
 
-/// From `$request->validate([...])` in `App\Http\Controllers\CouponController@number` (app/Http/Controllers/CouponController.php:61).
+/// From `$request->validate([...])` in `App\Http\Controllers\CouponController@number` (app/Http/Controllers/CouponController.php:62).
 ///
 /// cognate: decision `D-48` (fixture, 2026-12-25; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
@@ -101,7 +101,7 @@ impl Input for CouponNumberInput {
     };
 }
 
-/// From `$request->validate([...])` in `App\Http\Controllers\CouponController@punch` (app/Http/Controllers/CouponController.php:90).
+/// From `$request->validate([...])` in `App\Http\Controllers\CouponController@punch` (app/Http/Controllers/CouponController.php:91).
 ///
 /// cognate: decision `D-50` (fixture, 2026-12-25; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
@@ -118,6 +118,33 @@ impl Input for CouponPunchInput {
     const RULES: Rules<'static> = Rules {
         fields: &[
             ("code", &[Rule::Text("required"), Rule::Text("string"), Rule::Text("max:40")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
+}
+
+/// From `$request->validate([...])` in `App\Http\Controllers\CouponController@resize` (app/Http/Controllers/CouponController.php:114).
+///
+/// cognate: decision `D-51` (fixture, 2026-12-25; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
+/// code it was given for; when that code changes, it goes stale and this input denies again.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
+#[laravel::input]
+#[validate(anyone)]
+pub struct CouponResizeInput {
+    pub quantity: Option<serde_json::Value>,
+    pub gift_id: Option<serde_json::Value>,
+}
+
+impl Input for CouponResizeInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("quantity", &[Rule::Text("required"), Rule::Text("integer"), Rule::Text("min:0"), Rule::Text("max:9")]),
+            ("gift_id", &[Rule::Text("required"), Rule::Text("integer")]),
         ],
         messages: &[],
         attributes: &[],

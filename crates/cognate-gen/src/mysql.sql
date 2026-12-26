@@ -2,12 +2,16 @@
 SELECT JSON_OBJECT('kind','server','version',VERSION());
 SELECT JSON_OBJECT('kind','table','table',table_name,'engine',COALESCE(engine,table_type),
                    'options',COALESCE(create_options,''),'collation',COALESCE(table_collation,''))
-FROM information_schema.tables WHERE table_schema=DATABASE() ORDER BY table_name;
+FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type<>'VIEW' ORDER BY table_name;
+SELECT JSON_OBJECT('kind','view','view',table_name)
+FROM information_schema.views WHERE table_schema=DATABASE() ORDER BY table_name;
 SELECT JSON_OBJECT('kind','column','table',table_name,'extra',extra,'collation',collation_name,
                    'column',JSON_OBJECT('name',column_name,'type',LOWER(column_type),
                      'nullable',JSON_EXTRACT(IF(is_nullable='YES','true','false'),'$'),
                      'default',column_default))
-FROM information_schema.columns WHERE table_schema=DATABASE() ORDER BY table_name,ordinal_position;
+FROM information_schema.columns WHERE table_schema=DATABASE()
+  AND table_name NOT IN (SELECT table_name FROM information_schema.views WHERE table_schema=DATABASE())
+ORDER BY table_name,ordinal_position;
 SELECT JSON_OBJECT('kind','key','table',table_name,'name',index_name,'column',column_name,
                    'unique',IF(non_unique=0,1,0),
                    'supported',IF(index_type='BTREE' AND sub_part IS NULL AND expression IS NULL

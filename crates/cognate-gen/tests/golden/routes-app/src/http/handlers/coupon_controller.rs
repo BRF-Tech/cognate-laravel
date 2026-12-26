@@ -12,7 +12,7 @@ use crate::models::*;
 use crate::php::Json;
 use crate::http::inputs::coupon_controller_inputs::*;
 
-/// PHP: `App\Http\Controllers\CouponController@inside` (app/Http/Controllers/CouponController.php:74).
+/// PHP: `App\Http\Controllers\CouponController@inside` (app/Http/Controllers/CouponController.php:75).
 ///
 /// Routes: `POST api/coupons/inside`.
 ///
@@ -24,8 +24,9 @@ pub async fn inside(mut request: laravel::http::Request) -> laravel::Result<Resp
     let printed = laravel::db::transaction(async |_cognate_tx| -> laravel::Result<i64> {
         Box::pin(async {
             let fair = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fair::query().filter(Fair::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fair", cognate_find_ids)) } };
+            let cognate_given_quantity = data.value("count")?;
             let roll = laravel::model::create!(Roll { fair_id: fair.id, name: "counted".to_owned(), quantity: crate::http::rules::column_int("count", data.index("count")?)?, stem: Some(crate::http::rules::text("stem", data.index("stem")?)?), max_uses: 1_i64, closes_at: crate::php::none::<crate::clock::DbTime>(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-            let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("name".to_owned(), serde_json::json!(roll.name.clone())); cognate_raw.insert("quantity".to_owned(), serde_json::json!(roll.quantity)); cognate_raw.insert("stem".to_owned(), serde_json::json!(roll.stem.clone())); cognate_raw.insert("max_uses".to_owned(), serde_json::json!(roll.max_uses)); cognate_raw.insert("closes_at".to_owned(), serde_json::Value::Null); cognate_raw.insert("fair_id".to_owned(), serde_json::json!(roll.fair_id)); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(roll.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(roll.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(roll.id)); serde_json::Value::Object(cognate_raw) };
+            let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("name".to_owned(), serde_json::json!(roll.name.clone())); cognate_raw.insert("quantity".to_owned(), cognate_given_quantity.clone()); cognate_raw.insert("stem".to_owned(), serde_json::json!(roll.stem.clone())); cognate_raw.insert("max_uses".to_owned(), serde_json::json!(roll.max_uses)); cognate_raw.insert("closes_at".to_owned(), serde_json::Value::Null); cognate_raw.insert("fair_id".to_owned(), serde_json::json!(roll.fair_id)); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(roll.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(roll.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(roll.id)); serde_json::Value::Object(cognate_raw) };
             let _ = Box::pin(crate::app_code::roll_observer_created(roll.clone(), cognate_attributes.clone())).await?;
             return Ok(Box::pin(crate::app_code::coupon_printer_number(roll.clone())).await?);
         }).await
@@ -34,35 +35,37 @@ pub async fn inside(mut request: laravel::http::Request) -> laravel::Result<Resp
     Ok(Json(serde_json::json!({ "printed": (crate::php::json_finite(&(printed))?) })).checked()?.with_status(201))
 }
 
-/// PHP: `App\Http\Controllers\CouponController@issue` (app/Http/Controllers/CouponController.php:15).
+/// PHP: `App\Http\Controllers\CouponController@issue` (app/Http/Controllers/CouponController.php:16).
 ///
 /// Routes: `POST api/coupons/issue`.
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn issue(mut request: laravel::http::Request) -> laravel::Result<Response> {
     let data = crate::http::rules::validate::<CouponIssueInput>(&mut request, &[]).await?;
+    crate::http::rules::opt_column_int("count", data.value("count")?)?;
     crate::http::rules::opt_text("stem", data.value("stem")?)?;
     crate::http::rules::opt_column_int("uses", data.value("uses")?)?;
     crate::http::rules::opt_text("mode", data.value("mode")?)?;
     crate::http::rules::opt_int("gift_id", data.value("gift_id")?)?;
     crate::http::rules::opt_text("closes_at", data.value("closes_at")?)?;
-    let fair = { let cognate_find_key = crate::http::rules::int("fair_id", data.index("fair_id")?)?; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fair::query().filter(Fair::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fair", cognate_find_ids)) } };
+    let fair = { let cognate_find_key = crate::http::rules::column_int("fair_id", data.index("fair_id")?)?; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fair::query().filter(Fair::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fair", cognate_find_ids)) } };
     if !crate::php::json_empty(data.value("gift_id")?) {
         let valid = { let cognate_of = fair.clone(); match cognate_of.pool_id { Some(key) => Pool::query().filter(Pool::id.eq(key)).first().await?, None => None } }.is_some() && match crate::http::rules::opt_column_int("gift_id", data.index("gift_id")?)? { Some(cognate_key0) => Gift::query().filter(Gift::pool_id.eq((crate::php::must_some({ let cognate_of = fair.clone(); match cognate_of.pool_id { Some(key) => Pool::query().filter(Pool::id.eq(key)).first().await?, None => None } }, "gifts".to_owned())?).id)).filter(Gift::id.eq(cognate_key0)).exists().await?, None => false };
         if !valid {
             return Ok(Json(serde_json::json!({ "message": ("No such gift.".to_owned()) })).checked()?.with_status(422));
         }
     }
-    let count = match crate::http::rules::opt_int("count", data.value("count")?)? { Some(value) => value, None => 1_i64 };
     crate::php::only_stops(crate::php::opt_date_from_text(crate::http::rules::opt_text("closes_at", data.value("closes_at")?)?))?;
-    let roll = laravel::model::create!(Roll { fair_id: fair.id, name: format!("Fair {}", crate::clock::php_format(crate::clock::now(), "Y-m-d H:i")), quantity: count, stem: crate::http::rules::opt_text("stem", data.value("stem")?)?, max_uses: match crate::http::rules::opt_column_int("uses", data.value("uses")?)? { Some(value) => value, None => 1_i64 }, mode: match crate::http::rules::opt_text("mode", data.value("mode")?)? { Some(value) => value, None => "hand".to_owned() }, gift_id: crate::http::rules::opt_int("gift_id", data.value("gift_id")?)?, closes_at: crate::php::opt_date_from_text(crate::http::rules::opt_text("closes_at", data.value("closes_at")?)?)?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("name".to_owned(), serde_json::json!(roll.name.clone())); cognate_raw.insert("quantity".to_owned(), serde_json::json!(roll.quantity)); cognate_raw.insert("stem".to_owned(), serde_json::json!(roll.stem.clone())); cognate_raw.insert("max_uses".to_owned(), serde_json::json!(roll.max_uses)); cognate_raw.insert("mode".to_owned(), serde_json::json!(roll.mode.clone())); cognate_raw.insert("gift_id".to_owned(), serde_json::json!(roll.gift_id)); cognate_raw.insert("closes_at".to_owned(), serde_json::json!(roll.closes_at.map(crate::php::wall_text))); cognate_raw.insert("fair_id".to_owned(), serde_json::json!(roll.fair_id)); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(roll.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(roll.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(roll.id)); serde_json::Value::Object(cognate_raw) };
+    let cognate_given_quantity = crate::php::json_or(data.value("count")?, serde_json::json!(1_i64));
+    let cognate_given_max_uses = crate::php::json_or(data.value("uses")?, serde_json::json!(1_i64));
+    let roll = laravel::model::create!(Roll { fair_id: fair.id, name: format!("Fair {}", crate::clock::php_format(crate::clock::now(), "Y-m-d H:i")), quantity: match crate::http::rules::opt_column_int("count", data.value("count")?)? { Some(value) => value, None => 1_i64 }, stem: crate::http::rules::opt_text("stem", data.value("stem")?)?, max_uses: match crate::http::rules::opt_column_int("uses", data.value("uses")?)? { Some(value) => value, None => 1_i64 }, mode: match crate::http::rules::opt_text("mode", data.value("mode")?)? { Some(value) => value, None => "hand".to_owned() }, gift_id: crate::http::rules::opt_int("gift_id", data.value("gift_id")?)?, closes_at: crate::php::opt_date_from_text(crate::http::rules::opt_text("closes_at", data.value("closes_at")?)?)?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+    let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("name".to_owned(), serde_json::json!(roll.name.clone())); cognate_raw.insert("quantity".to_owned(), cognate_given_quantity.clone()); cognate_raw.insert("stem".to_owned(), serde_json::json!(roll.stem.clone())); cognate_raw.insert("max_uses".to_owned(), cognate_given_max_uses.clone()); cognate_raw.insert("mode".to_owned(), serde_json::json!(roll.mode.clone())); cognate_raw.insert("gift_id".to_owned(), serde_json::json!(roll.gift_id)); cognate_raw.insert("closes_at".to_owned(), serde_json::json!(roll.closes_at.map(crate::php::wall_text))); cognate_raw.insert("fair_id".to_owned(), serde_json::json!(roll.fair_id)); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(roll.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(roll.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(roll.id)); serde_json::Value::Object(cognate_raw) };
     let _ = Box::pin(crate::app_code::roll_observer_created(roll.clone(), cognate_attributes.clone())).await?;
     let _ = Box::pin(crate::app_code::coupon_printer_print(roll.clone())).await?;
-    Ok(Json(serde_json::json!({ "roll_id": (crate::php::json_finite(&(roll.id))?), "count": (crate::php::json_finite(&(count))?), "coupons": (crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Coupon::query().filter(Coupon::roll_id.eq(roll.id)).pluck(Coupon::code).await?)?)))?) })).checked()?.with_status(201))
+    Ok(Json(serde_json::json!({ "roll_id": (crate::php::json_finite(&(roll.id))?), "count": (crate::php::json_finite(&(crate::php::json_or(data.value("count")?, serde_json::json!(1_i64))))?), "coupons": (crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Coupon::query().filter(Coupon::roll_id.eq(roll.id)).pluck(Coupon::code).await?)?)))?) })).checked()?.with_status(201))
 }
 
-/// PHP: `App\Http\Controllers\CouponController@number` (app/Http/Controllers/CouponController.php:59).
+/// PHP: `App\Http\Controllers\CouponController@number` (app/Http/Controllers/CouponController.php:60).
 ///
 /// Routes: `POST api/coupons/number`.
 ///
@@ -74,14 +77,15 @@ pub async fn number(mut request: laravel::http::Request) -> laravel::Result<Resp
     crate::http::rules::opt_text("closes_at", data.value("closes_at")?)?;
     let fair = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Fair::query().filter(Fair::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Fair", cognate_find_ids)) } };
     crate::php::only_stops(crate::php::opt_date_from_text(crate::http::rules::opt_text("closes_at", data.value("closes_at")?)?))?;
+    let cognate_given_quantity = data.value("count")?;
     let roll = laravel::model::create!(Roll { fair_id: fair.id, name: "counted".to_owned(), quantity: crate::http::rules::column_int("count", data.index("count")?)?, stem: crate::http::rules::opt_text("stem", data.value("stem")?)?, max_uses: 1_i64, closes_at: crate::php::opt_date_from_text(crate::http::rules::opt_text("closes_at", data.value("closes_at")?)?)?.map(crate::clock::db_time), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
-    let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("name".to_owned(), serde_json::json!(roll.name.clone())); cognate_raw.insert("quantity".to_owned(), serde_json::json!(roll.quantity)); cognate_raw.insert("stem".to_owned(), serde_json::json!(roll.stem.clone())); cognate_raw.insert("max_uses".to_owned(), serde_json::json!(roll.max_uses)); cognate_raw.insert("closes_at".to_owned(), serde_json::json!(roll.closes_at.map(crate::php::wall_text))); cognate_raw.insert("fair_id".to_owned(), serde_json::json!(roll.fair_id)); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(roll.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(roll.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(roll.id)); serde_json::Value::Object(cognate_raw) };
+    let cognate_attributes = { let mut cognate_raw = serde_json::Map::new(); cognate_raw.insert("name".to_owned(), serde_json::json!(roll.name.clone())); cognate_raw.insert("quantity".to_owned(), cognate_given_quantity.clone()); cognate_raw.insert("stem".to_owned(), serde_json::json!(roll.stem.clone())); cognate_raw.insert("max_uses".to_owned(), serde_json::json!(roll.max_uses)); cognate_raw.insert("closes_at".to_owned(), serde_json::json!(roll.closes_at.map(crate::php::wall_text))); cognate_raw.insert("fair_id".to_owned(), serde_json::json!(roll.fair_id)); cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(roll.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("created_at".to_owned(), serde_json::json!(crate::clock::at(roll.created_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); cognate_raw.insert("id".to_owned(), serde_json::json!(roll.id)); serde_json::Value::Object(cognate_raw) };
     let _ = Box::pin(crate::app_code::roll_observer_created(roll.clone(), cognate_attributes.clone())).await?;
     let printed = Box::pin(crate::app_code::coupon_printer_number(roll.clone())).await?;
     Ok(Json(serde_json::json!({ "printed": (crate::php::json_finite(&(printed))?), "coupons": (crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Coupon::query().filter(Coupon::roll_id.eq(roll.id)).pluck(Coupon::code).await?)?)))?) })).checked()?.with_status(201))
 }
 
-/// PHP: `App\Http\Controllers\CouponController@punch` (app/Http/Controllers/CouponController.php:88).
+/// PHP: `App\Http\Controllers\CouponController@punch` (app/Http/Controllers/CouponController.php:89).
 ///
 /// Routes: `POST api/coupons/punch`.
 ///
@@ -113,4 +117,34 @@ pub async fn punch(mut request: laravel::http::Request) -> laravel::Result<Respo
         return Ok(Json(serde_json::json!({ "message": (crate::php::json_finite(&(if left == -1_i64 { "Used.".to_owned() } else { "Closed.".to_owned() }))?) })).checked()?.with_status(409));
     }
     Ok(Json(serde_json::json!({ "left": (crate::php::json_finite(&(left))?) })).checked()?.into_response())
+}
+
+/// PHP: `App\Http\Controllers\CouponController@resize` (app/Http/Controllers/CouponController.php:112).
+///
+/// Routes: `POST api/coupons/rolls/{id}`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn resize(Params(id_text): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\CouponController::resize(): Argument #2 ($id) must be of type int, string given".to_owned())?;
+    let data = crate::http::rules::validate::<crate::http::inputs::coupon_controller_inputs::CouponResizeInput>(&mut request, &[]).await?;
+    crate::http::rules::opt_int("quantity", data.value("quantity")?)?;
+    crate::http::rules::opt_int("gift_id", data.value("gift_id")?)?;
+    let mut roll = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Roll::query().filter(Roll::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Roll", cognate_find_ids)) } };
+    {
+        let cognate_v0 = crate::http::rules::int("quantity", data.index("quantity")?)?;
+        let cognate_v1 = Some(crate::http::rules::int("gift_id", data.index("gift_id")?)?);
+        let cognate_d0 = cognate_v0 != roll.quantity;
+        let cognate_d1 = cognate_v1 != roll.gift_id;
+        if cognate_d0 || cognate_d1 {
+            let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
+            let cognate_du = roll.updated_at != cognate_now;
+            laravel::model::update!(Roll::query().filter(Roll::id.eq(roll.id)) { quantity: cognate_v0.clone(), gift_id: cognate_v1.clone(), updated_at: cognate_now.clone() }).await?;
+            roll.quantity = cognate_v0;
+            roll.gift_id = cognate_v1;
+            roll.updated_at = cognate_now;
+            let cognate_changes = { let mut cognate_raw = serde_json::Map::new(); if cognate_d0 { cognate_raw.insert("quantity".to_owned(), serde_json::json!(roll.quantity)); } if cognate_d1 { cognate_raw.insert("gift_id".to_owned(), serde_json::json!(roll.gift_id)); } if cognate_du { cognate_raw.insert("updated_at".to_owned(), serde_json::json!(crate::clock::at(roll.updated_at).map(|t| crate::clock::php_format(t, "Y-m-d H:i:s")))); } serde_json::Value::Object(cognate_raw) };
+            let _ = Box::pin(crate::app_code::roll_observer_updated(roll.clone(), cognate_changes.clone())).await?;
+        }
+    }
+    Ok(Json(serde_json::json!({ "quantity": (crate::php::json_finite(&(roll.quantity))?) })).checked()?.into_response())
 }

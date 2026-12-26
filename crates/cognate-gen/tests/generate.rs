@@ -846,6 +846,7 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "CouponIssueInput",
                     "CouponNumberInput",
                     "CouponPunchInput",
+                    "CouponResizeInput",
                     "FlashStoreInput",
                     "HamperBookInput",
                     "HamperCrewInput",
@@ -861,10 +862,12 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "SatchelCarryInput",
                     "SatchelChangeInput",
                     "SatchelOpenInput",
+                    "SatchelRetagInput",
                     "SatchelSendInput",
                     "SatchelStoreInput",
                     "SatchelStrapInput",
                     "SatchelSwapInput",
+                    "SatchelTagInput",
                     "SatchelWearInput",
                     "ShelfRenameInput",
                     "ShelfStoreInput",
@@ -1002,6 +1005,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "CouponIssueInput",
             "CouponNumberInput",
             "CouponPunchInput",
+            "CouponResizeInput",
             "FlashStoreInput",
             "HamperBookInput",
             "HamperCrewInput",
@@ -1016,10 +1020,12 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "SatchelCarryInput",
             "SatchelChangeInput",
             "SatchelOpenInput",
+            "SatchelRetagInput",
             "SatchelSendInput",
             "SatchelStoreInput",
             "SatchelStrapInput",
             "SatchelSwapInput",
+            "SatchelTagInput",
             "SatchelWearInput",
             "ShelfRenameInput",
             "ShelfStoreInput",
@@ -1076,6 +1082,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:CouponIssueInput",
             "input:CouponNumberInput",
             "input:CouponPunchInput",
+            "input:CouponResizeInput",
             "input:FlashStoreInput",
             "input:HamperBookInput",
             "input:HamperCrewInput",
@@ -1090,10 +1097,12 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:SatchelCarryInput",
             "input:SatchelChangeInput",
             "input:SatchelOpenInput",
+            "input:SatchelRetagInput",
             "input:SatchelSendInput",
             "input:SatchelStoreInput",
             "input:SatchelStrapInput",
             "input:SatchelSwapInput",
+            "input:SatchelTagInput",
             "input:SatchelWearInput",
             "input:ShelfRenameInput",
             "input:ShelfStoreInput",
@@ -1113,7 +1122,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 48, "{warned:?}");
+    assert_eq!(warned.len(), 51, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"

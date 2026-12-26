@@ -72,16 +72,27 @@ async fn a_written_model_leaves_out_what_phps_json_does(
 ) -> laravel::Result<()> {
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/written-models.json")).unwrap();
-    assert_eq!(cases.len(), 56);
+    assert_eq!(cases.len(), 170);
     let setup = include_str!("../../fixtures/written-models-rows.json");
     let wrong = wrong_answers(&app, setup, &cases, |case, status, body, before, after| {
         let path = case["path"].as_str().unwrap();
         // A relation the model hides is loaded on it: the generated app would show it, so the
         // handler answers 501 and writes nothing. What the rules refuse is PHP's answer.
         let hides = path.ends_with("/carry") || path.ends_with("/strap");
-        // PHP's JSON keeps the text a form sent for the integer column: the generated model holds
-        // a number, so the handler answers 501 before it writes.
-        let kept = case["sent"].as_str().unwrap().contains("&depot_id=");
+        // The integer sent as text: a created model's JSON has it as sent, and a resource that
+        // leaves it out shows nothing of it. An updated model's JSON, and text the column would
+        // change (`+1`), answer 501 before the write.
+        let sent = case["sent"].as_str().unwrap();
+        let text = sent.contains("&depot_id=")
+            || sent.contains("\"depot_id\":\"") && !sent.contains("\"depot_id\":\"\"");
+        let told = [
+            "/api/satchels",
+            "/api/satchels/open",
+            "/api/satchels/wear",
+            "/api/satchels/tag",
+            "/api/satchels/1/tag",
+        ];
+        let kept = text && (!told.contains(&path) || sent.contains("\"+1\"") || sent.contains("\"-0\""));
         if (hides || kept) && case["status"] != 422 {
             status == 501 && after == before
         } else {

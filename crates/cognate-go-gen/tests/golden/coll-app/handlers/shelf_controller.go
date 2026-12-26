@@ -101,7 +101,7 @@ func ShelfControllerStore(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = data
-	_ = php.InputColumnPtr[string](data, "name", true)
+	_ = php.InputExactPtr[string](data, "name", true)
 	_ = php.InputColumnPtr[string](data, "opens_at", true)
 	_ = php.InputExactPtr[int64](data, "count", true)
 	cognate_go1, err := php.OptDateFromText(php.InputColumnPtr[string](data, "opens_at", true))
@@ -109,7 +109,7 @@ func ShelfControllerStore(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = cognate_go1
-	cognate_go2 := php.InputColumn[string](data, "name", false)
+	cognate_go2 := php.InputExact[string](data, "name", false)
 	cognate_go3, err := php.OptDateFromText(php.InputColumnPtr[string](data, "opens_at", true))
 	if err != nil {
 		return web.Fail(err)

@@ -11,7 +11,7 @@ import (
 	"app/php"
 )
 
-// CouponInsideInput is from `$request->validate([...])` in `App\Http\Controllers\CouponController@inside` (app/Http/Controllers/CouponController.php:76).
+// CouponInsideInput is from `$request->validate([...])` in `App\Http\Controllers\CouponController@inside` (app/Http/Controllers/CouponController.php:77).
 //
 // Who may submit it: anyone (decision `D-49`, an explicit answer, never a default).
 type CouponInsideInput = php.Validated
@@ -28,7 +28,7 @@ var couponInsideInputRules = php.RuleSet{
 	},
 }
 
-// CouponIssueInput is from `$request->validate([...])` in `App\Http\Controllers\CouponController@issue` (app/Http/Controllers/CouponController.php:17).
+// CouponIssueInput is from `$request->validate([...])` in `App\Http\Controllers\CouponController@issue` (app/Http/Controllers/CouponController.php:18).
 //
 // Who may submit it: anyone (decision `D-47`, an explicit answer, never a default).
 //
@@ -52,7 +52,7 @@ var couponIssueInputRules = php.RuleSet{
 	},
 }
 
-// CouponNumberInput is from `$request->validate([...])` in `App\Http\Controllers\CouponController@number` (app/Http/Controllers/CouponController.php:61).
+// CouponNumberInput is from `$request->validate([...])` in `App\Http\Controllers\CouponController@number` (app/Http/Controllers/CouponController.php:62).
 //
 // Who may submit it: anyone (decision `D-48`, an explicit answer, never a default).
 //
@@ -72,7 +72,7 @@ var couponNumberInputRules = php.RuleSet{
 	},
 }
 
-// CouponPunchInput is from `$request->validate([...])` in `App\Http\Controllers\CouponController@punch` (app/Http/Controllers/CouponController.php:90).
+// CouponPunchInput is from `$request->validate([...])` in `App\Http\Controllers\CouponController@punch` (app/Http/Controllers/CouponController.php:91).
 //
 // Who may submit it: anyone (decision `D-50`, an explicit answer, never a default).
 type CouponPunchInput = php.Validated
@@ -85,5 +85,22 @@ func ValidateCouponPunchInput(r *web.Request) (CouponPunchInput, error) {
 var couponPunchInputRules = php.RuleSet{
 	Fields: []php.RuleField{
 		{Key: "code", Rules: []string{"required", "string", "max:40"}},
+	},
+}
+
+// CouponResizeInput is from `$request->validate([...])` in `App\Http\Controllers\CouponController@resize` (app/Http/Controllers/CouponController.php:114).
+//
+// Who may submit it: anyone (decision `D-51`, an explicit answer, never a default).
+type CouponResizeInput = php.Validated
+
+// ValidateCouponResizeInput validates the request's input as PHP's validate() does.
+func ValidateCouponResizeInput(r *web.Request) (CouponResizeInput, error) {
+	return couponResizeInputRules.Validate(r)
+}
+
+var couponResizeInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "quantity", Rules: []string{"required", "integer", "min:0", "max:9"}},
+		{Key: "gift_id", Rules: []string{"required", "integer"}},
 	},
 }

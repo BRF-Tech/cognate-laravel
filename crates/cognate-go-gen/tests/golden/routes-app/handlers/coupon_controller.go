@@ -16,7 +16,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// CouponControllerInside is PHP's `App\Http\Controllers\CouponController@inside` (app/Http/Controllers/CouponController.php:74).
+// CouponControllerInside is PHP's `App\Http\Controllers\CouponController@inside` (app/Http/Controllers/CouponController.php:75).
 //
 // Routes: `POST api/coupons/inside`.
 //
@@ -39,6 +39,8 @@ func CouponControllerInside(r *web.Request, params []string) *web.Response {
 		}
 		fair := cognate_go2
 		_ = fair
+		var cognate_given_quantity any = php.InputRaw(data, "count", true)
+		_ = cognate_given_quantity
 		cognate_go3 := fair.ID
 		cognate_go4 := "counted"
 		cognate_go5 := php.InputColumn[int64](data, "count", false)
@@ -52,7 +54,7 @@ func CouponControllerInside(r *web.Request, params []string) *web.Response {
 		}
 		roll := cognate_go10
 		_ = roll
-		var cognate_attributes any = php.Object{{Key: "name", Value: roll.Name}, {Key: "quantity", Value: roll.Quantity}, {Key: "stem", Value: php.OptJSON(roll.Stem)}, {Key: "max_uses", Value: roll.MaxUses}, {Key: "closes_at", Value: nil}, {Key: "fair_id", Value: php.OptJSON(roll.FairId)}, {Key: "updated_at", Value: php.OptDateTimeText(roll.UpdatedAt)}, {Key: "created_at", Value: php.OptDateTimeText(roll.CreatedAt)}, {Key: "id", Value: roll.ID}}
+		var cognate_attributes any = php.Object{{Key: "name", Value: roll.Name}, {Key: "quantity", Value: cognate_given_quantity}, {Key: "stem", Value: php.OptJSON(roll.Stem)}, {Key: "max_uses", Value: roll.MaxUses}, {Key: "closes_at", Value: nil}, {Key: "fair_id", Value: php.OptJSON(roll.FairId)}, {Key: "updated_at", Value: php.OptDateTimeText(roll.UpdatedAt)}, {Key: "created_at", Value: php.OptDateTimeText(roll.CreatedAt)}, {Key: "id", Value: roll.ID}}
 		_ = cognate_attributes
 		if err := AppRollObserverCreated(r, roll, cognate_attributes); err != nil {
 			return 0, err
@@ -71,7 +73,7 @@ func CouponControllerInside(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "printed", Value: printed}}, 201)
 }
 
-// CouponControllerIssue is PHP's `App\Http\Controllers\CouponController@issue` (app/Http/Controllers/CouponController.php:15).
+// CouponControllerIssue is PHP's `App\Http\Controllers\CouponController@issue` (app/Http/Controllers/CouponController.php:16).
 //
 // Routes: `POST api/coupons/issue`.
 //
@@ -82,12 +84,13 @@ func CouponControllerIssue(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = data
+	_ = php.InputColumnPtr[int64](data, "count", true)
 	_ = php.InputExactPtr[string](data, "stem", true)
 	_ = php.InputColumnPtr[int64](data, "uses", true)
 	_ = php.InputExactPtr[string](data, "mode", true)
 	_ = php.InputExactPtr[int64](data, "gift_id", true)
 	_ = php.InputColumnPtr[string](data, "closes_at", true)
-	cognate_go1 := php.InputExact[int64](data, "fair_id", false)
+	cognate_go1 := php.InputColumn[int64](data, "fair_id", false)
 	cognate_go2, err := php.QueryFindOrFail(r, model.Query[models.Fair](), cognate_go1, cognate_go1, "App\\Models\\Fair")
 	if err != nil {
 		return web.Fail(err)
@@ -136,24 +139,26 @@ func CouponControllerIssue(r *web.Request, params []string) *web.Response {
 			return php.JSONResponse(php.Object{{Key: "message", Value: "No such gift."}}, 422)
 		}
 	}
-	cognate_go20 := php.InputExactPtr[int64](data, "count", true)
-	var cognate_go21 int64
-	if cognate_go20 != nil {
-		cognate_go21 = *cognate_go20
-	} else {
-		cognate_go21 = int64(1)
-	}
-	count := cognate_go21
-	_ = count
-	cognate_go22, err := php.OptDateFromText(php.InputColumnPtr[string](data, "closes_at", true))
+	cognate_go20, err := php.OptDateFromText(php.InputColumnPtr[string](data, "closes_at", true))
 	if err = php.OnlyStops(err); err != nil {
 		return web.Fail(err)
 	}
-	_ = cognate_go22
-	cognate_go23 := fair.ID
-	cognate_go24 := "Fair " + php.CarbonFormat(php.Now(r), "Y-m-d H:i")
-	cognate_go25 := cognate_go24
-	cognate_go26 := count
+	_ = cognate_go20
+	var cognate_given_quantity any = php.JSONOr(php.InputRaw(data, "count", true), int64(1))
+	_ = cognate_given_quantity
+	var cognate_given_max_uses any = php.JSONOr(php.InputRaw(data, "uses", true), int64(1))
+	_ = cognate_given_max_uses
+	cognate_go21 := fair.ID
+	cognate_go22 := "Fair " + php.CarbonFormat(php.Now(r), "Y-m-d H:i")
+	cognate_go23 := cognate_go22
+	cognate_go24 := php.InputColumnPtr[int64](data, "count", true)
+	var cognate_go25 int64
+	if cognate_go24 != nil {
+		cognate_go25 = *cognate_go24
+	} else {
+		cognate_go25 = int64(1)
+	}
+	cognate_go26 := cognate_go25
 	cognate_go27 := php.InputExactPtr[string](data, "stem", true)
 	cognate_go28 := php.InputColumnPtr[int64](data, "uses", true)
 	var cognate_go29 int64
@@ -179,13 +184,13 @@ func CouponControllerIssue(r *web.Request, params []string) *web.Response {
 	cognate_go36 := php.OptDBTime(cognate_go35)
 	cognate_go37 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go38 := php.Ptr(php.DBTime(php.Now(r)))
-	cognate_go39, err := php.Create[models.Roll](r, "rolls", db.Values{"fair_id": cognate_go23, "name": cognate_go25, "quantity": cognate_go26, "stem": cognate_go27, "max_uses": cognate_go30, "mode": cognate_go33, "gift_id": cognate_go34, "closes_at": cognate_go36, "created_at": cognate_go37, "updated_at": cognate_go38}, nil)
+	cognate_go39, err := php.Create[models.Roll](r, "rolls", db.Values{"fair_id": cognate_go21, "name": cognate_go23, "quantity": cognate_go26, "stem": cognate_go27, "max_uses": cognate_go30, "mode": cognate_go33, "gift_id": cognate_go34, "closes_at": cognate_go36, "created_at": cognate_go37, "updated_at": cognate_go38}, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
 	roll := cognate_go39
 	_ = roll
-	var cognate_attributes any = php.Object{{Key: "name", Value: roll.Name}, {Key: "quantity", Value: roll.Quantity}, {Key: "stem", Value: php.OptJSON(roll.Stem)}, {Key: "max_uses", Value: roll.MaxUses}, {Key: "mode", Value: roll.Mode}, {Key: "gift_id", Value: php.OptJSON(roll.GiftId)}, {Key: "closes_at", Value: php.OptDateTimeText(roll.ClosesAt)}, {Key: "fair_id", Value: php.OptJSON(roll.FairId)}, {Key: "updated_at", Value: php.OptDateTimeText(roll.UpdatedAt)}, {Key: "created_at", Value: php.OptDateTimeText(roll.CreatedAt)}, {Key: "id", Value: roll.ID}}
+	var cognate_attributes any = php.Object{{Key: "name", Value: roll.Name}, {Key: "quantity", Value: cognate_given_quantity}, {Key: "stem", Value: php.OptJSON(roll.Stem)}, {Key: "max_uses", Value: cognate_given_max_uses}, {Key: "mode", Value: roll.Mode}, {Key: "gift_id", Value: php.OptJSON(roll.GiftId)}, {Key: "closes_at", Value: php.OptDateTimeText(roll.ClosesAt)}, {Key: "fair_id", Value: php.OptJSON(roll.FairId)}, {Key: "updated_at", Value: php.OptDateTimeText(roll.UpdatedAt)}, {Key: "created_at", Value: php.OptDateTimeText(roll.CreatedAt)}, {Key: "id", Value: roll.ID}}
 	_ = cognate_attributes
 	if err := AppRollObserverCreated(r, roll, cognate_attributes); err != nil {
 		return web.Fail(err)
@@ -199,10 +204,10 @@ func CouponControllerIssue(r *web.Request, params []string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return php.JSONResponse(php.Object{{Key: "roll_id", Value: roll.ID}, {Key: "count", Value: count}, {Key: "coupons", Value: cognate_go41}}, 201)
+	return php.JSONResponse(php.Object{{Key: "roll_id", Value: roll.ID}, {Key: "count", Value: php.JSONOr(php.InputRaw(data, "count", true), int64(1))}, {Key: "coupons", Value: cognate_go41}}, 201)
 }
 
-// CouponControllerNumber is PHP's `App\Http\Controllers\CouponController@number` (app/Http/Controllers/CouponController.php:59).
+// CouponControllerNumber is PHP's `App\Http\Controllers\CouponController@number` (app/Http/Controllers/CouponController.php:60).
 //
 // Routes: `POST api/coupons/number`.
 //
@@ -228,6 +233,8 @@ func CouponControllerNumber(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = cognate_go3
+	var cognate_given_quantity any = php.InputRaw(data, "count", true)
+	_ = cognate_given_quantity
 	cognate_go4 := fair.ID
 	cognate_go5 := "counted"
 	cognate_go6 := php.InputColumn[int64](data, "count", false)
@@ -246,7 +253,7 @@ func CouponControllerNumber(r *web.Request, params []string) *web.Response {
 	}
 	roll := cognate_go13
 	_ = roll
-	var cognate_attributes any = php.Object{{Key: "name", Value: roll.Name}, {Key: "quantity", Value: roll.Quantity}, {Key: "stem", Value: php.OptJSON(roll.Stem)}, {Key: "max_uses", Value: roll.MaxUses}, {Key: "closes_at", Value: php.OptDateTimeText(roll.ClosesAt)}, {Key: "fair_id", Value: php.OptJSON(roll.FairId)}, {Key: "updated_at", Value: php.OptDateTimeText(roll.UpdatedAt)}, {Key: "created_at", Value: php.OptDateTimeText(roll.CreatedAt)}, {Key: "id", Value: roll.ID}}
+	var cognate_attributes any = php.Object{{Key: "name", Value: roll.Name}, {Key: "quantity", Value: cognate_given_quantity}, {Key: "stem", Value: php.OptJSON(roll.Stem)}, {Key: "max_uses", Value: roll.MaxUses}, {Key: "closes_at", Value: php.OptDateTimeText(roll.ClosesAt)}, {Key: "fair_id", Value: php.OptJSON(roll.FairId)}, {Key: "updated_at", Value: php.OptDateTimeText(roll.UpdatedAt)}, {Key: "created_at", Value: php.OptDateTimeText(roll.CreatedAt)}, {Key: "id", Value: roll.ID}}
 	_ = cognate_attributes
 	if err := AppRollObserverCreated(r, roll, cognate_attributes); err != nil {
 		return web.Fail(err)
@@ -264,7 +271,7 @@ func CouponControllerNumber(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.Object{{Key: "printed", Value: printed}, {Key: "coupons", Value: cognate_go15}}, 201)
 }
 
-// CouponControllerPunch is PHP's `App\Http\Controllers\CouponController@punch` (app/Http/Controllers/CouponController.php:88).
+// CouponControllerPunch is PHP's `App\Http\Controllers\CouponController@punch` (app/Http/Controllers/CouponController.php:89).
 //
 // Routes: `POST api/coupons/punch`.
 //
@@ -326,4 +333,15 @@ func CouponControllerPunch(r *web.Request, params []string) *web.Response {
 		return php.JSONResponse(php.Object{{Key: "message", Value: cognate_go11}}, 409)
 	}
 	return php.JSONResponse(php.Object{{Key: "left", Value: left}}, 200)
+}
+
+// CouponControllerResize is PHP's `App\Http\Controllers\CouponController@resize` (app/Http/Controllers/CouponController.php:112).
+//
+// Routes: `POST api/coupons/rolls/{id}`.
+//
+// cognate-go: the Laravel Go target can't render this body yet:
+// - getChanges() in an observer of update(): Roll
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func CouponControllerResize(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
 }
