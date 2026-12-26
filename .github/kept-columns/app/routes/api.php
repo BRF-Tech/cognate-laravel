@@ -3,12 +3,20 @@
 use App\Http\Controllers\KeeperController;
 use App\Http\Controllers\LanternController;
 use App\Http\Controllers\LeaseController;
+use App\Http\Controllers\LooseController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\StrictController;
 use App\Http\Controllers\TagController;
 use Illuminate\Support\Facades\Route;
 
 Route::put('keepers/{keeper}', [KeeperController::class, 'update']);
 Route::post('keepers/{keeper}/name', [KeeperController::class, 'name']);
+Route::post('loose', [LooseController::class, 'given']);
+Route::post('loose/returned', [LooseController::class, 'returned']);
+Route::post('loose/returnedOrNull', [LooseController::class, 'returnedOrNull']);
+Route::post('strict', [StrictController::class, 'given']);
+Route::post('strict/returned', [StrictController::class, 'returned']);
+Route::post('strict/returnedOrNull', [StrictController::class, 'returnedOrNull']);
 Route::get('leases', [LeaseController::class, 'index']);
 Route::put('leases/{lease}', [LeaseController::class, 'update']);
 Route::get('lanterns', [LanternController::class, 'index']);

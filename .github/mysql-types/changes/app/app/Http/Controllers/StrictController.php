@@ -20,6 +20,31 @@ class StrictController extends Controller
         return response()->json(['named' => $this->named($sent['name'] ?? null), 'text' => $this->text($sent['name'] ?? 'none')]);
     }
 
+    // The text a method declares as what it returns.
+    public function returned(Request $request)
+    {
+        $sent = $this->claims->read((string) $request->input('sent'));
+
+        return response()->json(['made' => $this->made($sent['name'] ?? 'none')]);
+    }
+
+    public function returnedOrNull(Request $request)
+    {
+        $sent = $this->claims->read((string) $request->input('sent'));
+
+        return response()->json(['made' => $this->madeOrNull($sent['name'] ?? null)]);
+    }
+
+    private function made(mixed $name): string
+    {
+        return $name;
+    }
+
+    private function madeOrNull(mixed $name): ?string
+    {
+        return $name;
+    }
+
     private function named(?string $name): int
     {
         return Lantern::where('name', $name)->count();
