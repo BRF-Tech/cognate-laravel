@@ -468,17 +468,17 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
             let mut sets: Vec<_> = fields
                 .iter()
                 .zip(&dirty)
-                .map(|((f, c), d)| {
-                    let check = c.alone().then(|| d.clone());
+                .map(|((f, _), d)| {
+                    let check = (fields.len() > 1).then(|| d.clone());
                     (f.clone(), format!("{v}.{f}.clone()"), check)
                 })
                 .collect();
             if let Some(now) = touch {
                 let _ = writeln!(s, "{ind}    let cognate_now = {};", top(now));
                 if changes.is_some() {
-                    let _ = writeln!(s, "{ind}    {}", super::upsert::touched(&v));
+                    let _ = writeln!(s, "{ind}    {}", super::upsert::touched(&v, now));
                 }
-                sets.push(super::upsert::stamp());
+                sets.push(super::upsert::stamp(&v, now));
             }
             for line in super::upsert::write_row(model, &v, &sets) {
                 let _ = writeln!(s, "{ind}    {line}");

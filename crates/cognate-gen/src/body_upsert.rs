@@ -56,13 +56,6 @@ pub enum Cmp {
 }
 
 impl Cmp {
-    /// Whether the row may hold an equal value written in another way: 2 for `true`, JSON text
-    /// with other spaces, a time with a fraction. Eloquent writes the attributes that changed, so
-    /// such a column keeps what it holds when another one is written.
-    pub fn alone(self) -> bool {
-        self != Self::Eq
-    }
-
     /// Whether the model shows the value it was given even when the row keeps its own: a time
     /// without the row's fraction. Eloquent sets the attributes before it looks for changes.
     pub fn shown(self) -> bool {
