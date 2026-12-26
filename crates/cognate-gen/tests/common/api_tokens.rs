@@ -244,10 +244,9 @@ fn written(
         .enumerate()
         .map(|(i, (name, ty))| json!({"name": name, "type": ty, "nullable": i > 4}))
         .collect();
-        schema["tables"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({"name": "personal_access_tokens", "columns": columns, "primary_key": ["id"]}));
+        schema["tables"].as_array_mut().unwrap().push(
+            json!({"name": "personal_access_tokens", "columns": columns, "primary_key": ["id"]}),
+        );
     }
     let (facts_file, schema_file) = (dir.join("php-facts.json"), dir.join("schema.json"));
     std::fs::write(&facts_file, facts.to_string()).unwrap();

@@ -46,6 +46,47 @@ class SilentController extends Controller
         return response()->json(['value' => $this->settings->givenOr('far.gone')]);
     }
 
+    // Laravel's files, a default only Laravel's own copy of one has, and a file nobody has.
+    public function givenName()
+    {
+        return response()->json(['value' => $this->settings->given('app.name')]);
+    }
+
+    public function givenDriver()
+    {
+        return response()->json(['value' => $this->settings->givenOr('queue.connections.sync.driver')]);
+    }
+
+    public function givenMerged()
+    {
+        return response()->json(['value' => $this->settings->givenOr('app.frontend_url')]);
+    }
+
+    public function givenNothing()
+    {
+        return response()->json(['value' => $this->settings->givenOr('app.gone')]);
+    }
+
+    public function givenFile()
+    {
+        return response()->json(['value' => $this->settings->givenOr('nofile.gone')]);
+    }
+
+    public function driver()
+    {
+        return response()->json(['value' => $this->settings->driver('sync')]);
+    }
+
+    public function booted()
+    {
+        return response()->json(['value' => $this->settings->booted()]);
+    }
+
+    public function kept()
+    {
+        return response()->json(['value' => $this->settings->kept()]);
+    }
+
     public function joined()
     {
         return response()->json(['value' => $this->settings->joined('one')]);

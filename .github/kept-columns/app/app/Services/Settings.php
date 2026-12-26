@@ -15,6 +15,22 @@ class Settings
         return config($key, 'none');
     }
 
+    // The provider sets the first of these once the files are read.
+    public function booted(): mixed
+    {
+        return config('far.booted');
+    }
+
+    public function kept(): mixed
+    {
+        return config('far.kept');
+    }
+
+    public function driver(string $name): mixed
+    {
+        return config("queue.connections.{$name}.driver", 'none');
+    }
+
     public function joined(string $name): mixed
     {
         return config('near.'.$name);

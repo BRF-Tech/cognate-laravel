@@ -48,7 +48,8 @@ pub const NAMES: &[&str] = &[
     "store",
 ];
 
-const ENTER: &str = "$given = $request->validate(['email' => ['required', 'email'], 'password' => ['required']]);";
+const ENTER: &str =
+    "$given = $request->validate(['email' => ['required', 'email'], 'password' => ['required']]);";
 const STORE: &str = "$request->validate(['cover' => 'nullable|image|max:64']);\nif ($request->hasFile('cover')) {\n$path = $request->file('cover')->store('covers', 'local');\nreturn redirect('/covers');\n}\nreturn redirect('/');";
 
 /// Who is let in, and the action.

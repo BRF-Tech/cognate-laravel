@@ -159,7 +159,7 @@ foreach ([1, 2, 3, 4] as $id) {
     $cases[] = ['GET', "lanterns/$id/right", null];
 }
 // What nothing in the action says: a setting of the model, a key put together, a macro.
-foreach (['ownNames', 'ownNamesToo', 'snakeNames', 'given', 'givenOr', 'givenAbsent', 'joined', 'part', 'file', 'under', 'underAbsent', 'queryMacro', 'staticMacro', 'ownMethod', 'eachHeld', 'eachHeldSafe'] as $call) {
+foreach (['ownNames', 'ownNamesToo', 'snakeNames', 'given', 'givenOr', 'givenAbsent', 'givenName', 'givenDriver', 'givenMerged', 'givenNothing', 'givenFile', 'driver', 'booted', 'kept', 'joined', 'part', 'file', 'under', 'underAbsent', 'queryMacro', 'staticMacro', 'ownMethod', 'eachHeld', 'eachHeldSafe'] as $call) {
     $cases[] = ['GET', "silent/$call", null];
 }
 // A loop over null, a text or a row: PHP fails, or walks what the object shows.
