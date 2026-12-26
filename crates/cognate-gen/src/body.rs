@@ -2208,9 +2208,12 @@ pub fn translate(
                     t.needs_request |= !list.is_empty();
                     ignored = list;
                 }
+                // The body stops before it: without the row the rule can't be asked.
                 None => {
                     first_gap = Some((s.line(), stmts.len(), 0));
                     ok = false;
+                    t.vars.insert(var.clone(), Ty::Input(name.to_owned()));
+                    continue;
                 }
             }
             params.push(HParam::Valid {
