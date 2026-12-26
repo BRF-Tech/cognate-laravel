@@ -51,6 +51,8 @@ foreach (['first', 'one', 'all', 'some', 'names', 'kinds'] as $way) { foreach ([
 foreach (['seat', 'move'] as $x) { foreach (['x', 'X', 'y', 'new'] as $tag) { foreach (['sail', 'row'] as $kind) { $send('POST', "guests/$x", ['tag' => $tag, 'kind' => $kind]); } } }
 foreach (['x', 'X ', 'none', '0', 0, 5, 1.5, true, false, null] as $tag) { foreach (['guests/leave', 'kept/leave', 'kept/given', 'kept/sent'] as $path) { $send('POST', $path, ['tag' => $tag]); } }
 
+foreach ([2.5, '3', 'x'] as $rate) { $send('POST', 'kept/fare', ['rate' => $rate]); }
+
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];
 foreach ($cases as [$m, $path, $type, $b]) {

@@ -193,7 +193,8 @@ one_app() {
             grep -A4 '^WRONG' "$out/$target.txt" | head -80 || :
             grep '^BY' "$out/$target.txt"
             grep '^SCORE' "$out/$target.txt" || failed=1
-            # `kept`: a value that may be a number, held in a variable, is refused by name.
+            # `kept`: a value that may be a number, held in a variable, is refused by name, and so is
+            # a write of a model with an event of its own.
             except=kept/
             [[ $app$target != storesgo ]] || except=cached/
             if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -v " $except"; then

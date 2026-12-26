@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\GradeHands;
 use App\Models\Boat;
+use App\Models\Fare;
 use App\Models\Hand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -145,6 +146,16 @@ class WriteController extends Controller
         $boat->delete();
 
         return response()->json(['left' => Boat::where('name', 5)->count()]);
+    }
+
+    public function fare(Request $request)
+    {
+        $data = $request->validate(['rate' => 'required|numeric']);
+        $fare = new Fare;
+        $fare->rate = $data['rate'];
+        $fare->save();
+
+        return response()->json(['id' => $fare->id]);
     }
 
     public function lateSent(Request $request, Boat $boat)

@@ -34,6 +34,7 @@ Route::get('days', [ReadController::class, 'days']);
 Route::get('guests/{way}/{tag}', [GuestController::class, 'ask']);
 Route::get('guests/list', [GuestController::class, 'list']);
 Route::post('guests/leave', [GuestController::class, 'leave']);
+Route::post('kept/fare', [WriteController::class, 'fare']);
 Route::post('kept/leave', [GuestController::class, 'leaveKept']);
 Route::post('kept/given', [GuestController::class, 'leaveGiven']);
 Route::post('kept/sent', [GuestController::class, 'leaveSent']);
