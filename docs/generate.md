@@ -2122,7 +2122,7 @@ that request's future, so two requests never see each other's time).
 
 - **Carbon's arithmetic** (v0.12, `src/body_carbon.rs`, `src/clock.rs`): on a point in time
   (`Ty::Time`), `Carbon::now()` (`Illuminate\Support\Carbon`, `Carbon\Carbon`), `addMonths()` /
-  `subMonths()`, `addDays()` / `subDays()`, `copy()`, `lt()` / `gt()` / `lte()` / `gte()`,
+  `subMonths()`, `addDays()` / `subDays()` (and `addMonth()`, `subMonth()`, `addDay()`, `subDay()`), `copy()`, `lt()` / `gt()` / `lte()` / `gte()`,
   `toDateString()`, `toDateTimeString()`, `diffInMonths()` and `diffInDays()` follow nesbot/carbon
   3.13.2 on PHP 8.4's `DateTime` (timelib) in the app's zone: whole microseconds (what PHP holds);
   months overflow, Carbon's default (`Units::addUnit` with `rawAdd()` of a `CarbonInterval`: 31
@@ -2667,7 +2667,8 @@ Since v0.9 the handler rules also translate:
   read again later); a loop that writes the models of a list variable is a gap, since PHP's
   collection keeps the written objects.
 - **Queries.** A grouped `where(fn ($q) => $q->where(..)->orWhere(..)->orWhereNull(..))` is one OR
-  group ANDed with the rest (`IS NULL` on a NOT NULL column is never true, `IS NOT NULL` always is);
+  group ANDed with the rest, and so are the conditions of `Model::where(..)->orWhere(..)->get()`
+  beside the soft delete's, as PHP groups them (an `orWhere()` on a relation's query stays a gap) (`IS NULL` on a NOT NULL column is never true, `IS NOT NULL` always is);
   a nested eager load (`with('items.product')`) is accepted when every segment is a relation of the
   model before it (relation reads query where they stand, so loading ahead changes nothing the body
   shows); a constrained load (a closure) stays a gap. `withCount('posts')` counts a has-many
