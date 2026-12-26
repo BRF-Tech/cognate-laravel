@@ -990,7 +990,9 @@ impl<'a, 'c> Gen<'a, 'c> {
             Some((key, env)) => format!("php.OnNamed(r, {}, {}, ", quote(key), quote(env)),
             None => "php.OnCentral(r, ".to_owned(),
         };
-        self.line(&format!("{t}, err := {on}func(r *web.Request) ({go}, error) {{"));
+        self.line(&format!(
+            "{t}, err := {on}func(r *web.Request) ({go}, error) {{"
+        ));
         self.out.push_str(&sub.out);
         self.line("})");
         self.line("if err != nil {");
