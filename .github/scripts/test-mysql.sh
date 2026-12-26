@@ -141,7 +141,7 @@ tenant_rows() {
     sql "$1" -e "INSERT INTO barges (name) VALUES ('north'),('south'),('gone')"
 }
 snapshot() {
-    sql "$1" < crates/cognate-gen/src/mysql.sql | jq -cS 'select(.table != "migrations" and .kind != "view")'
+    sql "$1" < crates/cognate-gen/src/mysql.sql | jq -cS 'select(.table != "migrations" and .kind != "view" and (.table | startswith("cognate_") | not))'
 }
 snapshot source_schema > "$work/expected"
 grep -q '"table":"posts"' "$work/expected"
@@ -153,6 +153,7 @@ test_rust() (
     for pass in 1 2; do timeout 60 "$CARGO_TARGET_DIR/debug/clock-rust" migrate; done
     cat "$repo/.github/scripts/mysql-pool.rs" "$repo/.github/scripts/mysql-tenants.rs" >> src/mysql.rs
     tenant_rows rust_schema
+    export QUEUE_CONNECTION=database DB_QUEUE_CONNECTION=mysql
     cargo test --lib mysql:: -- --nocapture
     sql rust_schema -e 'TRUNCATE barges'
 )
@@ -165,6 +166,7 @@ test_go() (
     cp "$repo/.github/scripts/mysql-pool.go" bootstrap/mysql_pool_test.go
     cp "$repo/.github/scripts/mysql-tenants.go" bootstrap/mysql_tenants_test.go
     tenant_rows go_schema
+    export QUEUE_CONNECTION=database DB_QUEUE_CONNECTION=mysql
     go test -count=1 -v ./bootstrap
     sql go_schema -e 'TRUNCATE barges'
     go test -count=1 -v ./php -run '^TestMySQLColumnValues$'

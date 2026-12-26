@@ -7,7 +7,7 @@ mod tenants {
 
     use cognate::{BridgeError, BridgeFuture, CallOptions, PhpBridge, PhpContext};
     use laravel::http::Method;
-    use laravel::testing::MakesHttpRequests;
+    use laravel::testing::{MakesConsoleRequests, MakesHttpRequests};
     use serde_json::{Value, json};
 
     use crate::bridge::{central, run_in};
@@ -186,6 +186,34 @@ mod tenants {
         .await?;
         assert_eq!(run_in("101", names()).await?, "tenant_many_101:m101");
 
+        // Another tenant's write inside a transaction isn't part of it, and the way back is.
+        run_in("1", async {
+            let own = backend().await?;
+            let sent = laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                write("open").await?;
+                run_in("2", async {
+                    assert_eq!(names().await?, "tenant-South1:s1,s2,s3");
+                    write("apart").await
+                })
+                .await?;
+                assert_eq!(central(names()).await?, before);
+                assert_eq!(backend().await?, own);
+                assert_eq!(names().await?, "tenant_north:n1,n2,n3,open");
+                Err(laravel::abort(418))
+            })
+            .await;
+            assert_eq!(sent.unwrap_err().status().as_u16(), 418);
+            assert_eq!(names().await?, "tenant_north:n1,n2,n3");
+            Ok(())
+        })
+        .await?;
+        run_in("2", async {
+            assert_eq!(names().await?, "tenant-South1:s1,s2,s3,apart");
+            laravel::db::default_connection()?.query("DELETE FROM barges WHERE name = 'apart'").delete().await?;
+            Ok(())
+        })
+        .await?;
+
         // Twice as many tenants at once as keep unused connections.
         let two = |key| async move {
             let (first, second) = tokio::join!(requests(key, 0), requests(key, 1));
@@ -267,6 +295,27 @@ mod tenants {
                     assert_eq!(got, names, "{header:?}");
                 }
             }
+            // One worker: a tenant's job that fails, a central one, then another tenant's.
+            for (path, harbor) in [("movefirst", Some("north")), ("movethird", None), ("movesecond", Some("south"))] {
+                let mut request = app.request(Method::POST, format!("/api/check/{path}")).header("host", "localhost").header("accept", "application/json");
+                if let Some(name) = harbor {
+                    request = request.header("x-harbor", name);
+                }
+                assert_eq!(request.await.status().as_u16(), 204, "{path}");
+            }
+            let home = std::env::var("DB_DATABASE").unwrap();
+            let rows = async || -> laravel::Result<[String; 4]> {
+                let jobs = laravel::db::default_connection()?
+                    .query("SELECT CONCAT((SELECT COUNT(*) FROM cognate_jobs), ' ', (SELECT COUNT(*) FROM cognate_failed_jobs))")
+                    .scalar::<String>()
+                    .await?;
+                Ok([jobs.unwrap(), names().await?, run_in("1", names()).await?, run_in("2", names()).await?])
+            };
+            let sent = app.scope(async || rows().await).await.unwrap();
+            assert_eq!(sent, ["3 0".to_owned(), format!("{home}:north,south,gone"), "tenant_north:n1,n2,n3".to_owned(), "tenant-South1:s1,s2,s3".to_owned()]);
+            app.command("queue:work database --stop-when-empty --sleep=0").await.assert_successful();
+            let done = app.scope(async || rows().await).await.unwrap();
+            assert_eq!(done, ["0 1".to_owned(), format!("{home}:north,south,moved"), "tenant_north:moved,stuck,n3".to_owned(), "tenant-South1:s1,moved,s3".to_owned()]);
         });
     }
 }

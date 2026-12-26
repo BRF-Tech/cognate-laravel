@@ -96,6 +96,55 @@ class EnterHarbor {
     }
 }
 PHP
+    # A job that carries its tenant (stancl's bootstrapper), in the central database's queue.
+    mkdir -p "$work/app/app/Jobs"
+    cat > "$work/app/app/Jobs/MoveBarge.php" <<'PHP'
+<?php
+namespace App\Jobs;
+use App\Models\Barge;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+class MoveBarge implements ShouldQueue {
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    public function __construct(public int $barge) {}
+    public function handle(): void {
+        Barge::where('id', $this->barge)->update(['name' => 'moved']);
+        if ($this->barge === 1) { throw new \RuntimeException('The barge is stuck.'); }
+    }
+    public function failed(\Throwable $e): void {
+        Barge::where('id', 2)->update(['name' => 'stuck']);
+    }
+}
+PHP
+    cat > "$work/app/config/queue.php" <<'PHP'
+<?php
+return [
+    'default' => env('QUEUE_CONNECTION', 'sync'),
+    'connections' => [
+        'sync' => ['driver' => 'sync'],
+        'database' => [
+            'driver' => 'database',
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => 'jobs',
+            'queue' => 'default',
+            'retry_after' => 60,
+            'after_commit' => false,
+        ],
+    ],
+];
+PHP
+    cat > "$work/app/config/tenancy.php" <<'PHP'
+<?php
+return [
+    'bootstrappers' => [
+        \Stancl\Tenancy\Bootstrappers\DatabaseTenancyBootstrapper::class,
+        \Stancl\Tenancy\Bootstrappers\QueueTenancyBootstrapper::class,
+    ],
+];
+PHP
     printf '%s\n' '@foreach ($barges as $barge)' '@foreach ($barge->entries as $entry)' '<p>{{ $barge->id }} {{ $entry->id }}</p>' '@endforeach' '@endforeach' > "$work/app/resources/views/entries.blade.php"
     cat > "$work/app/app/Http/Controllers/BargeController.php" <<'PHP'
 <?php
@@ -136,6 +185,9 @@ class BargeController {
     public function batch() { return response()->json(Entry::upsert([['id'=>1,'name'=>'Other']],['id'],['name'])); }
     public function refusesent() { return response()->json(['passed'=>true]); }
     public function harbor() { return response()->json(Barge::all()); }
+    public function movefirst() { \App\Jobs\MoveBarge::dispatch(1); return response()->noContent(); }
+    public function movesecond() { \App\Jobs\MoveBarge::dispatch(2); return response()->noContent(); }
+    public function movethird() { \App\Jobs\MoveBarge::dispatch(3); return response()->noContent(); }
     public function refusenamed() { return response()->json(['passed'=>true]); }
     public function lazypage() { return view('entries', ['barges'=>Barge::orderBy('name')->get()]); }
     public function loadedpage() { return view('entries', ['barges'=>Barge::with('entries')->orderBy('id')->get()]); }
@@ -166,12 +218,12 @@ PHP
         ($barge | .class="App\\Models\\Entry" | .raw.class=.class | .raw.table="entries"
            | .raw.relations=[] | .raw.attributes |= (map(select(.name=="name" or .name=="id")) + [(.[]|select(.name=="name")|.name="slug"|.unique=true)]))
       ] |
-      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","relation","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","ornull","ornotnull"]
+      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","relation","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","ornull","ornotnull","movefirst","movesecond","movethird"]
         | to_entries | map(.key as $i | .value as $act | $route |
           .order=$i | .action=("App\\Http\\Controllers\\BargeController@"+$act) |
           (if $act=="refusesent" then .middleware+=["App\\Http\\Middleware\\RefuseSent"]
            elif $act=="refusenamed" then .middleware+=["App\\Http\\Middleware\\RefuseNamed"]
-           elif $act=="harbor" then .middleware+=["App\\Http\\Middleware\\EnterHarbor"] else . end) |
+           elif $act=="harbor" or $act=="movefirst" or $act=="movesecond" then .middleware+=["App\\Http\\Middleware\\EnterHarbor"] else . end) |
           .method=(if $i==1 then "DELETE" elif ($i>=6 and $i<=16) or $i>=20 then "POST" else "GET|HEAD" end) |
           if $act=="byName" then .bindings[0].field="name" | .bindings[0].field_from="route" | .uri="api/key/{barge}"
           elif $i>1 then .bindings=[] | .uri=("api/check/"+$act) else . end))
