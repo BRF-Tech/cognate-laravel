@@ -5796,7 +5796,8 @@ impl T<'_, '_> {
     }
 
     /// A relation read on a value whose origin the view doesn't show (a component's own
-    /// variable, say): nothing tells whether it is loaded, so it is a gap (`false`).
+    /// variable, say): nothing tells whether it is loaded, so it is a gap (`false`). So is a column
+    /// kept out of the model's JSON, which the view's data doesn't have.
     fn view_untraced(
         &mut self,
         line: u32,
@@ -5807,7 +5808,14 @@ impl T<'_, '_> {
             return true;
         };
         let mut found = std::collections::BTreeSet::new();
+        let mut hidden = std::collections::BTreeSet::new();
         for m in view_models(app, tys) {
+            for f in m.fields.iter().filter(|f| f.hidden) {
+                let column = f.column.as_deref().unwrap_or(&f.name);
+                if untraced.contains(column) {
+                    hidden.insert(format!("`{}::{column}`", m.name));
+                }
+            }
             for r in m
                 .relations
                 .iter()
@@ -5824,7 +5832,15 @@ impl T<'_, '_> {
                 f.clone(),
             );
         }
-        found.is_empty()
+        for f in &hidden {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "view reads a hidden column on a value a component or the view itself sets",
+                f.clone(),
+            );
+        }
+        found.is_empty() && hidden.is_empty()
     }
 
     /// `view()`'s data with an enum's `cases()` as what a view reads of them.
@@ -6702,7 +6718,6 @@ impl T<'_, '_> {
         if let Some(page) = self.page_json(&v) {
             return page;
         }
-        self.note_secure_json(ty);
         self.note_left_out_json(&v, ty);
         if let E::Var(name, _) = &v
             && self.load_statements.contains(name)
