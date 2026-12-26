@@ -574,8 +574,9 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 	}
 	unique("ALTER TABLE barges DROP INDEX barges_name")
 
-	// One worker: a tenant's job that fails, a central one, then another tenant's.
-	for _, send := range []struct{ path, harbor string }{{"movefirst", "north"}, {"movethird", ""}, {"movesecond", "south"}} {
+	// One worker: a tenant's job that fails, a central one, another tenant's, then one that a tenant's
+	// request sent in central() and one it sent after that.
+	for _, send := range []struct{ path, harbor string }{{"movefirst", "north"}, {"movethird", ""}, {"movesecond", "south"}, {"quaymove", "north"}} {
 		req := httptest.NewRequest(http.MethodPost, "/api/check/"+send.path, strings.NewReader(""))
 		req.Header.Set("Accept", "application/json")
 		if send.harbor != "" {
@@ -600,7 +601,7 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 			t.Errorf("tenant %s read %q, %v; want %q", key, got, err, want)
 		}
 	}
-	queued("3 0")
+	queued("5 0")
 	reads(r, before)
 	in("1", "tenant_north:n1,n2,n3")
 	in("2", "tenant-South1:s1,s2,s3")
@@ -609,8 +610,8 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		t.Fatalf("queue:work: %v\n%s", err, out.String())
 	}
 	queued("0 1")
-	reads(r, os.Getenv("DB_DATABASE")+":north,south,moved")
-	in("1", "tenant_north:moved,stuck,n3")
+	reads(r, os.Getenv("DB_DATABASE")+":north,moved,moved")
+	in("1", "tenant_north:moved,stuck,moved")
 	in("2", "tenant-South1:s1,moved,s3")
 }
 
