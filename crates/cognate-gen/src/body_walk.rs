@@ -885,7 +885,10 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
                 each_call_in_query(q, f);
             }
         }
-        AppE::RefMut { var: _, model: _passed } => {}
+        AppE::RefMut {
+            var: _,
+            model: _passed,
+        } => {}
         AppE::Upsert(u) => each_call_in_upsert(u, f),
         AppE::Column { value, col } => {
             each_call(value, f);

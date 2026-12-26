@@ -4532,7 +4532,11 @@ mod tests {
             let facts = Facts::load(root, &root.join("php-facts.json"), None).unwrap();
             let class = format!(r"App\Models\{name}");
             let lineage = app_lineage(&facts, &class).unwrap();
-            assert_eq!(standard_query_hooks(&lineage, true, false), standard, "{name}");
+            assert_eq!(
+                standard_query_hooks(&lineage, true, false),
+                standard,
+                "{name}"
+            );
         }
     }
 
