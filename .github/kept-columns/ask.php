@@ -115,6 +115,15 @@ foreach ([
 ] as $call) {
     $cases[] = ['GET', "arguments/$call", null];
 }
+// The right side of a choice, which PHP comes to only when the left doesn't answer.
+foreach (['inputFinds', 'inputWrites', 'inputCalls', 'queryFinds', 'queryCalls', 'chained', 'assigned', 'keyFinds', 'keyCalls', 'shortFinds', 'shortCalls', 'shortHeader', 'branch', 'either', 'both', 'matched', 'given', 'stopped', 'plain'] as $side) {
+    foreach (['', '?v=0', '?v=x', '?v=', '?w=y'] as $sent) {
+        $cases[] = ['GET', "right/$side$sent", null];
+    }
+}
+foreach ([1, 2, 3, 4] as $id) {
+    $cases[] = ['GET', "lanterns/$id/right", null];
+}
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];
 foreach ($cases as [$m, $path, $body]) {

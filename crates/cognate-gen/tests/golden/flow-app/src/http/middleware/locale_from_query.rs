@@ -12,7 +12,7 @@ use crate::models::*;
 #[middleware]
 pub async fn locale_from_query(mut request: Request, next: Next) -> laravel::Result<Response> {
     crate::http::middleware::mark_passed(&mut request, "App\\Http\\Middleware\\LocaleFromQuery");
-    let mut hl = crate::php::or_else(crate::http::middleware::query_text(&request, "hl")?, crate::http::middleware::query_text(&request, "language")?);
+    let mut hl = { let cognate_left = crate::http::middleware::query_text(&request, "hl")?; if cognate_left.is_none() { crate::http::middleware::query_text(&request, "language")? } else { cognate_left } };
     if hl.clone().is_some() && crate::php::in_array_strict(crate::php::opt_text_json(hl.clone()), serde_json::json!([("en".to_owned()), ("de".to_owned())]))? {
     } else {
         hl = Some(crate::php::preferred_language(&request, serde_json::json!([("en".to_owned()), ("de".to_owned())])));
