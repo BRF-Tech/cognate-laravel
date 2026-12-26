@@ -544,7 +544,7 @@ impl Look<'_> {
         let AppQuery {
             model,
             class: _,
-            connection: _,
+            connection,
             filters,
             groups,
             whens,
