@@ -15,7 +15,7 @@ repo=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
 : "${MYSQL_TEST_ROOT:?set an empty test parent on the build volume}" "${MYSQL_BASEDIR:?set the MySQL 8.4 installation prefix}"
 here=$repo/.github/mysql-types
 read -ra targets <<< "${MYSQL_TEST_TARGETS:-rust go}"
-read -ra apps <<< "${MYSQL_TYPE_APPS:-changes integers times numbers keys queries stores}"
+read -ra apps <<< "${MYSQL_TYPE_APPS:-queries stores changes integers times numbers keys}"
 for target in "${targets[@]}"; do [[ $target == rust || $target == go ]]; done
 for app in "${apps[@]}"; do [[ -d $here/$app/app ]]; done
 unset MYSQL_PWD MYSQL_HOST MYSQL_TCP_PORT MYSQL_UNIX_PORT DATABASE_URL DB_URL DB_SOCKET DB_READ_HOSTS DB_WRITE_URL DB_TIMEZONE
@@ -113,8 +113,7 @@ queue_tables() {
     local t
     for t in jobs failed_jobs job_batches job_batch_jobs; do root -e "CREATE TABLE types_$1.cognate_$t LIKE types_empty.cognate_$t"; done
 }
-failed=0
-for app in "${apps[@]}"; do
+one_app() {
     # The application's zone and the one its MySQL session has.
     # One round is one of these, or the application on SQLite.
     zones=(utc)
@@ -194,7 +193,8 @@ for app in "${apps[@]}"; do
             grep -A4 '^WRONG' "$out/$target.txt" | head -80 || :
             grep '^BY' "$out/$target.txt"
             grep '^SCORE' "$out/$target.txt" || failed=1
-            except=none
+            # `kept`: a value that may be a number, held in a variable, is refused by name.
+            except=kept/
             [[ $app$target != storesgo ]] || except=cached/
             if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -v " $except"; then
                 grep '^501' "$out/$target.txt" | cut -c1-330 | sort -u -k3,3 | head -40
@@ -202,6 +202,23 @@ for app in "${apps[@]}"; do
             fi
         done
     done
+}
+# An application that doesn't build is a failure of its own: the others still answer.
+broken=()
+for app in "${apps[@]}"; do
+    set +e
+    (
+        set -e
+        pids=() failed=0
+        trap stop EXIT
+        one_app
+        [[ $failed == 0 ]]
+    )
+    [[ $? == 0 ]] || broken+=("$app")
+    set -e
 done
-[[ $failed == 0 ]]
+if [[ ${#broken[@]} != 0 ]]; then
+    echo "FAILED: ${broken[*]} on ${targets[*]}"
+    exit 1
+fi
 echo "Every column type answers as PHP or says 501: ${apps[*]} on ${targets[*]}."
