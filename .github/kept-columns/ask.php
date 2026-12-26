@@ -25,7 +25,7 @@ $seed = function () use ($d, $b, $pg) {
     $d->exec('DELETE FROM leases');
     $d->exec('DELETE FROM posters');
     $d->exec('DELETE FROM badges');
-    $d->exec("INSERT INTO posters (id, slug, code) VALUES (7, 'a', 'A7'), (8, 'b', '0'), (9, 'c', '')");
+    $d->exec("INSERT INTO posters (id, slug, code) VALUES (2, 'a', 'A7'), (3, 'b', '0'), (4, 'c', '')");
     $d->exec("INSERT INTO badges (code, slug) VALUES ('B1', 'a'), ('B2', 'b')");
     $d->exec("INSERT INTO leases (id, name, until) VALUES (1, 'a', '9999-12-31'), (2, 'b', '2026-03-29'), (3, 'c', NULL)");
     $d->exec("INSERT INTO keepers (id, name) VALUES ('ada', 'a'), ('7', 'b')");
@@ -116,7 +116,7 @@ foreach ([
     $cases[] = ['GET', "arguments/$call", null];
 }
 // The row a `unique` rule leaves out, by its key or by another column.
-foreach ([7, 8, 9] as $id) {
+foreach ([2, 3, 4] as $id) {
     foreach (['a', 'b', 'c', 'new'] as $slug) {
         foreach (['key', 'keyNamed', 'code', 'value'] as $by) {
             $cases[] = ['PUT', "posters/$id/$by", ['slug' => $slug]];
@@ -129,12 +129,12 @@ foreach (['B1', 'B2'] as $id) {
     }
 }
 // An application's rule with the name of a framework's runs for a field that isn't sent.
-foreach (['words', 'words/listed'] as $path) {
-    foreach ([[], ['word' => 'open'], ['word' => 'shut'], ['word' => '']] as $body) {
+foreach (['words', 'words/listed', 'words/chosen', 'words/written'] as $path) {
+    foreach ([[], ['word' => 'open'], ['word' => 'shut'], ['word' => ''], ['word' => 'a'], ['word' => 'b'], ['word' => 'c']] as $body) {
         $cases[] = ['POST', $path, $body];
     }
 }
-foreach (['posters/active', 'posters/coded', 'posters/7/shown', 'posters/7/cast', 'posters/7/fromTrait', 'posters/7/shownRow', 'items/overwritten', 'items/continued', 'items/twice', 'items/numbered', 'moved/from/here'] as $path) {
+foreach (['posters/active', 'posters/coded', 'posters/2/shown', 'posters/2/cast', 'posters/2/fromTrait', 'posters/2/shownRow', 'items/overwritten', 'items/continued', 'items/twice', 'items/numbered', 'moved/from/here'] as $path) {
     $cases[] = ['GET', $path, null];
 }
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);

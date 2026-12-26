@@ -63,6 +63,20 @@ class PosterController extends Controller
         return response()->noContent();
     }
 
+    public function chosen(Request $request)
+    {
+        $request->validate(['word' => ['string', Rule::in(['a', 'b', 1 => 'c'])]]);
+
+        return response()->noContent();
+    }
+
+    public function written(Request $request)
+    {
+        $request->validate(['word' => ['string', 'required', 1 => 'in:a,c']]);
+
+        return response()->noContent();
+    }
+
     public function shown(int $id)
     {
         return response()->json(['id' => ShownPoster::findOrFail($id)->id]);

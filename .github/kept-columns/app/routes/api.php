@@ -16,6 +16,8 @@ Route::put('posters/{poster}/value', [PosterController::class, 'byValue']);
 Route::put('badges/{badge}', [PosterController::class, 'badge']);
 Route::post('words', [PosterController::class, 'word']);
 Route::post('words/listed', [PosterController::class, 'listed']);
+Route::post('words/chosen', [PosterController::class, 'chosen']);
+Route::post('words/written', [PosterController::class, 'written']);
 Route::get('posters/active', [PosterController::class, 'active']);
 Route::get('posters/coded', [PosterController::class, 'coded']);
 Route::get('posters/{id}/shown', [PosterController::class, 'shown']);
