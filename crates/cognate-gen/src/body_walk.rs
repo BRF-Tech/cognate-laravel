@@ -65,8 +65,9 @@ pub enum Visit<'a> {
     Moved(&'a str),
     /// The same of a call of one of the app's functions: its body tells.
     MovedCall(&'a str),
-    /// An observer of a write that names its connection (`hooks`), which runs on the current one.
-    HookCall(&'a str),
+    /// An observer of a write of a model that names its connection (`hooks`), which runs on the
+    /// current one.
+    HookCall { model: &'a str, function: &'a str },
     /// A variable read as a whole, not for one column of it.
     Var(&'a Ty),
     /// The body logs in or out of the app's own guard (`body_login.rs`).
@@ -141,7 +142,7 @@ pub fn renders(stmts: &[S]) -> Renders {
         | Visit::OwnConnection(_)
         | Visit::Moved(_)
         | Visit::MovedCall(_)
-        | Visit::HookCall(_)
+        | Visit::HookCall { .. }
         | Visit::Var(_)
         | Visit::Read(_)
         | Visit::Op { .. }
@@ -190,7 +191,7 @@ pub fn reached(app: &crate::ir::App, body: &[S], stops: &dyn Fn(&str) -> bool) -
             | Visit::OwnConnection(_)
             | Visit::Moved(_)
             | Visit::MovedCall(_)
-            | Visit::HookCall(_)
+            | Visit::HookCall { .. }
             | Visit::Var(_)
             | Visit::Read(_)
             | Visit::Op { .. }
@@ -979,14 +980,14 @@ fn on_named(named: bool, f: &mut OnCall<'_>, held: impl FnOnce(&mut OnCall<'_>))
     });
 }
 
-/// Walks the observers of a write. With a connection of its own (`named`) both targets go back to the
-/// one that was current for them, as PHP does.
-fn hooks(named: bool, f: &mut OnCall<'_>, calls: &[E]) {
+/// Walks the observers of a write of `model`. With a connection of its own (`named`) both targets go
+/// back to the one that was current for them, as PHP does.
+fn hooks(named: bool, model: &str, f: &mut OnCall<'_>, calls: &[E]) {
     each_call_in_list(calls, &mut |v| {
         if let Visit::Call { function, .. } = v
             && named
         {
-            f(Visit::HookCall(function));
+            f(Visit::HookCall { model, function });
         }
         f(v);
     });
@@ -1088,10 +1089,10 @@ fn each_call_in_upsert(u: &Upsert, f: &mut OnCall<'_>) {
         each_call_in_opt(touch, f);
     });
     for calls in [on_created, on_updated, on_saved] {
-        hooks(connection.is_some(), f, calls);
+        hooks(connection.is_some(), model, f, calls);
     }
     on_named(connection.is_some(), f, |f| each_call_in_opt(changes, f));
-    hooks(connection.is_some(), f, before);
+    hooks(connection.is_some(), model, f, before);
 }
 
 fn each_call_in_coll(op: &CollOp, f: &mut OnCall<'_>) {
@@ -1571,7 +1572,7 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
                 each_call_in_opt(touch, f);
             });
             for calls in [on_created, on_updated, on_saved] {
-                hooks(connection.is_some(), f, calls);
+                hooks(connection.is_some(), model, f, calls);
             }
             on_named(connection.is_some(), f, |f| {
                 each_call_in_opt(created_raw, f);

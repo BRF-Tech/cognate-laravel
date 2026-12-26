@@ -564,8 +564,9 @@ One `#[model]` struct per PHP model:
   The observers of such a model, which `firstOrCreate()`, `updateOrCreate()` and the `save()` of a
   model `firstOrNew()` gave run, are translated: as in PHP a row they write without a connection of
   its own goes to the one that was current, the tenant's database inside a tenant, and only a
-  transaction of that one takes it back. One that sends a job or may start a tenant stays the same
-  gap.
+  transaction of that one takes it back. One that sends a job, may start a tenant or calls one of the
+  app's services stays the same gap, and so does one with a query when the write names its connection
+  with `on()` or the model has another one than the central connection.
 - **A tenant's attributes** (stancl/tenancy's tenant model, or an app model with its
   `VirtualColumn` or `HasDataColumn`): PHP spreads the row's `data` column over the attributes, so
   the generated model keeps only `id`, where `getCustomColumns()` is the package's own or a literal

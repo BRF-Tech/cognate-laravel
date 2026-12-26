@@ -352,6 +352,7 @@ mod tenants {
             for (route, harbor, status, central, own) in [
                 ("berthmade", Some("north"), 204, "north,south,gone,made", ",opened made"),
                 ("berthchanged", Some("north"), 204, "north,renamed,gone", ",changed renamed"),
+                ("berthdouble", Some("north"), 204, "north,south,gone,double,beside", ",opened double"),
                 ("berthrefused", Some("north"), 500, "north,south,gone,refused", ""),
                 ("berthundone", Some("north"), 500, "north,south,gone,kept", ""),
                 ("berthcentral", Some("north"), 500, all, ""),

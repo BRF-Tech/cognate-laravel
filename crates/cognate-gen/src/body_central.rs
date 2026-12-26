@@ -69,12 +69,20 @@ impl T<'_, '_> {
         self.has_only(function, computes)
     }
 
-    /// Whether an observer of a model on a named connection does on the current one what PHP does:
-    /// not one that starts a tenant, nor one that sends a job, which waits for the transaction of
-    /// either connection.
-    fn runs_on_current(&self, function: &str) -> bool {
+    /// Whether an observer of `model`, written on a named connection, does on the current one what
+    /// PHP does: not one that starts a tenant, nor one that sends a job, which waits for the
+    /// transaction of either connection, nor one of a service, which may do both. A model that
+    /// isn't a central one keeps the connection `on()` gave it, and its `save()` and relations in
+    /// an observer use that one: only an observer without a query is known then.
+    fn runs_on_current(&self, model: &str, function: &str) -> bool {
+        if !self.central(model) {
+            return self.reads_no_rows(function);
+        }
         self.has_only(function, |v| {
-            !matches!(v, Visit::Dispatch(_) | Visit::Call { tenant: true, .. })
+            !matches!(
+                v,
+                Visit::Dispatch(_) | Visit::Service(_) | Visit::Call { tenant: true, .. }
+            )
         })
     }
 
@@ -121,7 +129,7 @@ impl T<'_, '_> {
             Visit::MovedCall(function) if !self.reads_no_rows(function) => {
                 moved.insert(format!("`{function}`"));
             }
-            Visit::HookCall(function) if !self.runs_on_current(function) => {
+            Visit::HookCall { model, function } if !self.runs_on_current(model, function) => {
                 moved.insert(format!("`{function}`"));
             }
             _ => {}

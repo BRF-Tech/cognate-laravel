@@ -1484,9 +1484,9 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// A controller's `store` (updateOrCreate) and `draft` (firstOrNew and save) of a model on the
-/// central connection whose observer has `created` and `updated` with this body.
-fn observed_berth(body: &str) -> [Generated; 2] {
+/// A controller's `store` (updateOrCreate) and `draft` (firstOrNew and save) of a model on this
+/// connection whose observer has `created` and `updated` with this body.
+fn observed_berth(connection: &str, body: &str) -> [Generated; 2] {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
     let dir = tempfile::tempdir().unwrap();
@@ -1511,17 +1511,17 @@ fn observed_berth(body: &str) -> [Generated; 2] {
     );
     write(
         "app/Models/Berth.php",
-        r"<?php
+        &format!(
+            r"<?php
 namespace App\Models;
 #[\Illuminate\Database\Eloquent\Attributes\ObservedBy(\App\Observers\BerthObserver::class)]
-class Berth extends \Illuminate\Database\Eloquent\Model {
+class Berth extends \Illuminate\Database\Eloquent\Model {{
     protected $table = 'barges';
     protected $fillable = ['name'];
-    public function getConnectionName(): ?string {
-        return config('tenancy.database.central_connection');
-    }
-}
-",
+    public function getConnectionName(): ?string {{ return {connection}; }}
+}}
+"
+        ),
     );
     write(
         "app/Models/Mark.php",
@@ -1658,8 +1658,10 @@ fn an_observer_of_a_central_model_writes_on_the_current_connection() {
     const STORE: &str = r"handler:App\Http\Controllers\BerthController@store";
     const DRAFT: &str = r"handler:App\Http\Controllers\BerthController@draft";
     const MOVED: &str = "query inside one on a named connection";
+    const CENTRAL: &str = "config('tenancy.database.central_connection')";
+    const WRITES: &str = "Mark::query()->create(['name' => $berth->name]);";
     let mut bad = Vec::new();
-    let made = observed_berth("Mark::query()->create(['name' => $berth->name]);");
+    let made = observed_berth(CENTRAL, WRITES);
     for (n, out) in made.iter().enumerate() {
         let found = gaps(out, STORE);
         let back = [
@@ -1682,15 +1684,20 @@ fn an_observer_of_a_central_model_writes_on_the_current_connection() {
             bad.push(format!("target {n}: save(): {found:?}"));
         }
     }
-    // PHP's job waits for whichever transaction is open, the central one's too: not asked.
-    for (n, out) in observed_berth(r"\App\Jobs\Report::dispatch();")
-        .iter()
-        .enumerate()
-    {
-        for id in [STORE, DRAFT] {
-            let found = gaps(out, id);
-            if !found.iter().any(|g| g.contains(MOVED)) {
-                bad.push(format!("target {n}: {id}: a job: {found:?}"));
+    // PHP's job waits for whichever transaction is open, the central one's too. A model on another
+    // connection than the central one takes it along: a save() or a relation of it in the observer
+    // would leave it. Neither is translated.
+    let refused = [
+        (CENTRAL, r"\App\Jobs\Report::dispatch();"),
+        ("'mysql'", WRITES),
+    ];
+    for (connection, body) in refused {
+        for (n, out) in observed_berth(connection, body).iter().enumerate() {
+            for id in [STORE, DRAFT] {
+                let found = gaps(out, id);
+                if !found.iter().any(|g| g.contains(MOVED)) {
+                    bad.push(format!("target {n}: {id}: {connection}: {found:?}"));
+                }
             }
         }
     }

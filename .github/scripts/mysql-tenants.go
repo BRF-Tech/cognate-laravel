@@ -482,6 +482,7 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 	}{
 		{"berthmade", "north", 204, unchanged + ",made", ",opened made"},
 		{"berthchanged", "north", 204, "north,renamed,gone", ",changed renamed"},
+		{"berthdouble", "north", 204, unchanged + ",double,beside", ",opened double"},
 		{"berthrefused", "north", 500, unchanged + ",refused", ""},
 		{"berthundone", "north", 500, unchanged + ",kept", ""},
 		{"berthcentral", "north", 500, unchanged, ""},
@@ -496,15 +497,17 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		landed(want.route, observed(t.Context(), want.route, want.harbor), want.status, want.central, want.own)
 	}
 	// The central database's transaction takes back the model's row and not the tenant's.
-	var code int
-	if err := php.Transaction(r, func(ctx context.Context) error {
-		code = observed(ctx, "berthmade", "north")
+	for route, own := range map[string]string{"berthmade": ",opened made", "berthdouble": ",opened double"} {
+		var code int
+		if err := php.Transaction(r, func(ctx context.Context) error {
+			code = observed(ctx, route, "north")
 
-		return stop
-	}); !errors.Is(err, stop) {
-		t.Errorf("the central transaction's error is %v", err)
+			return stop
+		}); !errors.Is(err, stop) {
+			t.Errorf("%s: the central transaction's error is %v", route, err)
+		}
+		landed(route+" in a central transaction", code, 204, unchanged, own)
 	}
-	landed("berthmade in a central transaction", code, 204, unchanged, ",opened made")
 
 	// One worker: a tenant's job that fails, a central one, then another tenant's.
 	for _, send := range []struct{ path, harbor string }{{"movefirst", "north"}, {"movethird", ""}, {"movesecond", "south"}} {
