@@ -44,6 +44,7 @@ foreach ($bools as $v) {
     $send('POST', 'flags', ['name' => 'n', 'raw' => $v], true);
 }
 $send('POST', 'flags', ['name' => 'n'], true);
+foreach (['flag', 'gauge', 'meter', 'small'] as $x) { foreach (['part', 'each', 'one', 'first'] as $y) { $send('GET', "some/$x/$y"); } }
 foreach (['', '/1', '/2', '/3', '/4', '/active', '/idle', '/raw', '/sorted'] as $x) { $send('GET', "flags$x"); }
 foreach ([1, '1', 0, -5, 2147483647, 2147483648, '7', null] as $v) { $send('POST', 'smalls', ['name' => 's', 'part_id' => $v], true); }
 foreach (['/1', '/4294967290', '/5', '/9999999999'] as $x) { $send('GET', "smalls$x"); $send('DELETE', "smalls$x"); }
