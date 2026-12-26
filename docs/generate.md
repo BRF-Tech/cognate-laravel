@@ -112,7 +112,10 @@ CI for each target. It needs a MySQL 8.4 installation at `MYSQL_BASEDIR` and a s
 `MYSQL_TEST_ROOT` path. [install-mysql.sh](../.github/scripts/install-mysql.sh) puts MySQL's own
 8.4.13 archive, checked by its checksum, in a directory. `MYSQL_TEST_TARGETS=rust` or `go` tests one
 target; the default is both.
-It starts its own server, builds both generated applications, runs migrations twice and
+[test-mysql-types.sh](../.github/scripts/test-mysql-types.sh) runs in CI too. It installs Laravel,
+sends the same requests to PHP and to each target over the applications in
+[.github/mysql-types](../.github/mysql-types), and compares the answers and the rows.
+test-mysql.sh starts its own server, builds both generated applications, runs migrations twice and
 compares catalog records. It also checks simultaneous and replacement connections,
 HTTP responses, affected-row counts and stored values.
 
@@ -2704,7 +2707,11 @@ are in [Transactions, jobs and model events](#transactions-jobs-and-model-events
   the keys `0..n`, `"7"` is the key 7, an integer isn't a float). Other types, a value written in
   another type than its column's (an array bound into an integer column, date text) and an
   `encrypted` column are gaps. `$model->update([...])` with such a value is written as before
-  (every value and `updated_at`), unless an `updated` observer depends on the check.
+  (every value and `updated_at`), unless an `updated` observer depends on the check. When the
+  update runs, a boolean of a number column, an `array`/`json` column and a date column are
+  written only if they changed themselves, as PHP writes `getDirty()`: the row may hold the same
+  value in another form (2 for `true`, JSON text with other spaces, a time with a fraction),
+  which stays.
 - **Row locks.** `lockForUpdate()`, `sharedLock()`, `lock()`, `lock(true)`, `lock(false)` and
   `lock('<clause>')` with `for update` or `for share`, each optionally `skip locked` or `nowait` (in
   any letter case), on laravel-rust's builder (`lock_for_update()`, `shared_lock()`,
