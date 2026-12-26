@@ -193,7 +193,6 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 		"GET|HEAD scoped/traitscopelets/without",
 		"GET|HEAD scoped/trashlets/app-method",
 		"GET|HEAD scoped/trashlets/bound-trashed/{trashlet}",
-		"GET|HEAD scoped/trashlets/pluck",
 		"POST chronlets/upsert/fstamp",
 		"POST chronlets/upsert/pstamp",
 		"POST chronlets/upsert/qday",
