@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"math"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,6 +18,8 @@ import (
 
 // The runtime represents PHP array values as nil, bool, int64, float64, json.Number,
 // string, Object or []any.
+
+var leadingNumber = regexp.MustCompile(`^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?`)
 
 // StringToInt is PHP's (int) of a string (zval_get_long, Zend/zend_operators.c): its leading
 // number; one that doesn't fit an int, written as an integer or as a float, saturates to the
@@ -172,6 +175,44 @@ func JSONInt(v any) int64 {
 			return 1
 		}
 		return 0
+	}
+
+	return 1
+}
+
+// JSONFloat is `(float) $value` of an array value: a text's leading number.
+func JSONFloat(v any) float64 {
+	switch v := v.(type) {
+	case nil:
+		return 0
+	case bool:
+		if v {
+			return 1
+		}
+
+		return 0
+	case int64:
+		return float64(v)
+	case int:
+		return float64(v)
+	case float64:
+		return v
+	case json.Number:
+		f, _ := v.Float64()
+
+		return f
+	case string:
+		f, _ := strconv.ParseFloat(leadingNumber.FindString(strings.TrimLeft(v, " \t\n\r\v\f")), 64)
+
+		return f
+	case Object:
+		if len(v) == 0 {
+			return 0
+		}
+	case []any:
+		if len(v) == 0 {
+			return 0
+		}
 	}
 
 	return 1
@@ -387,6 +428,20 @@ func OptJSON[T any](p *T) any {
 	}
 
 	return *p
+}
+
+// SentChanged is Eloquent's change check of an attribute without a cast, v as the request sent it:
+// the text of both numbers. true is never what a column of numbers held.
+func SentChanged(v, original any) bool {
+	if v == nil || original == nil {
+		return v != nil || original != nil
+	}
+	switch v.(type) {
+	case int64, float64, json.Number, string:
+		return Str(v) != Str(original)
+	}
+
+	return true
 }
 
 // OrElse is `$a ?? $b` on two nullable values.

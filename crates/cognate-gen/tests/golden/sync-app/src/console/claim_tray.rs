@@ -39,7 +39,11 @@ pub(crate) async fn run(
                 let cognate_v1 = Some(gardener.clone());
                 if cognate_v0 != tray.state || cognate_v1 != tray.holder {
                     let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-                    laravel::model::update!(Tray::query().filter(Tray::id.eq(tray.id)) { state: cognate_v0.clone(), holder: cognate_v1.clone(), updated_at: cognate_now.clone() }).await?;
+                    let mut cognate_update = Tray::query().filter(Tray::id.eq(tray.id)).update();
+                    if cognate_v0 != tray.state { cognate_update = cognate_update.state(cognate_v0.clone()); }
+                    if cognate_v1 != tray.holder { cognate_update = cognate_update.holder(cognate_v1.clone()); }
+                    cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, tray.updated_at) { cognate_now.clone() } else { tray.updated_at.clone() });
+                    cognate_update.await?;
                     tray.state = cognate_v0;
                     tray.holder = cognate_v1;
                     tray.updated_at = cognate_now;

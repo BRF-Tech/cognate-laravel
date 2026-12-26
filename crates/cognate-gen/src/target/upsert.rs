@@ -11,6 +11,7 @@ use std::fmt::Write as _;
 
 use super::top;
 use crate::body::E;
+use crate::body::app::AppE;
 use crate::body::upsert::{Cmp, DraftNew, DraftSave, UPSERTED, Upsert, exists_flag, set_flag, was};
 use crate::ir::{FieldType, Model};
 use crate::names::{self, string_literal as lit};
@@ -55,11 +56,33 @@ pub fn differs(value: &str, original: &str, cmp: Cmp) -> String {
         }
         Cmp::Time => format!("crate::php::time_changed({value}, {original})"),
         Cmp::TimeOpt => format!("crate::php::time_changed_opt({value}, {original})"),
+        Cmp::Float => format!("crate::php::float_changed({value}, {original})"),
+        Cmp::FloatText => format!("crate::php::float_text_changed({value}, {original})"),
+        Cmp::Sent => unreachable!("only a filled value is compared as it was sent"),
+    }
+}
+
+/// [`differs`] of a value a fill gives a column, held in `value`.
+fn fill_differs(e: &E, value: &str, original: &str, cmp: Cmp) -> String {
+    if cmp != Cmp::Sent {
+        return differs(value, original, cmp);
+    }
+    let Some((sent, day)) = crate::body::number::sent_value(e) else {
+        unreachable!("a value the request sent");
+    };
+    if day {
+        format!("crate::php::day_changed({}, {original})", top(sent))
+    } else {
+        format!(
+            "crate::php::sent_changed(&{}, &serde_json::json!({original}))",
+            super::expr(sent)
+        )
     }
 }
 
 /// The update of the row with the model `v`'s id: `sets` are the columns with their values, each
-/// with the check of a column that is written only when it changed ([`Cmp::alone`]).
+/// with its check when there are others: Eloquent writes the columns that changed
+/// (`getDirty()`), and another request may have written the rest since the model was read.
 pub fn write_row(model: &str, v: &str, sets: &[(String, String, Option<String>)]) -> Vec<String> {
     let rows = row_of(model, v);
     if sets.iter().all(|(_, _, check)| check.is_none()) {
@@ -110,11 +133,19 @@ fn dirty_flags_inline(b: &mut String, dirty: &[String]) -> Vec<String> {
 
 /// `updated_at`'s flag: the fresh timestamp (`cognate_now`) differs from the model's, as
 /// `originalIsEquivalent` compares `fromDateTime()` of both (whole seconds).
-pub fn touched(v: &str) -> String {
+pub fn touched(v: &str, now: &E) -> String {
     format!(
-        "let {} = {v}.updated_at != cognate_now;",
-        crate::body::changes::TOUCHED
+        "let {} = {};",
+        crate::body::changes::TOUCHED,
+        stamp_differs(v, now)
     )
+}
+
+fn stamp_differs(v: &str, now: &E) -> String {
+    let nullable =
+        matches!(now, E::App(e) if matches!(&**e, AppE::Column { col, .. } if col.nullable));
+    let cmp = if nullable { Cmp::TimeOpt } else { Cmp::Time };
+    differs("cognate_now", &format!("{v}.updated_at"), cmp)
 }
 
 /// `let cognate_changes = {..};`: `getChanges()` for the `updated` observers.
@@ -126,10 +157,15 @@ pub fn bind_changes(changes: &E) -> String {
     )
 }
 
-/// `updated_at` in [`write_row`].
-pub fn stamp() -> (String, String, Option<String>) {
-    let now = "cognate_now.clone()".to_owned();
-    ("updated_at".to_owned(), now, None)
+/// `updated_at` in [`write_row`]. In the second the row was written in it hasn't changed and the
+/// row keeps its own, which may have a fraction. The column is named all the same:
+/// laravel-rust's query sets it otherwise.
+pub fn stamp(v: &str, now: &E) -> (String, String, Option<String>) {
+    let value = format!(
+        "if {} {{ cognate_now.clone() }} else {{ {v}.updated_at.clone() }}",
+        stamp_differs(v, now)
+    );
+    ("updated_at".to_owned(), value, None)
 }
 
 /// An observer call whose value is dropped.
@@ -309,19 +345,18 @@ pub fn upsert(u: &Upsert) -> String {
             let mut sets: Vec<_> = u
                 .values
                 .iter()
-                .zip(&u.compare)
                 .enumerate()
-                .map(|(i, ((f, _), c))| {
-                    let check = c.alone().then(|| dirty[i].clone());
+                .map(|(i, (f, _))| {
+                    let check = (u.values.len() > 1).then(|| dirty[i].clone());
                     (f.clone(), format!("cognate_v{i}.clone()"), check)
                 })
                 .collect();
             if let Some(t) = &u.touch {
                 let _ = write!(b, "let cognate_now = {}; ", top(t));
                 if u.changes.is_some() {
-                    let _ = write!(b, "{} ", touched(UPSERTED));
+                    let _ = write!(b, "{} ", touched(UPSERTED, t));
                 }
-                sets.push(stamp());
+                sets.push(stamp(UPSERTED, t));
             }
             let _ = write!(b, "{} ", write_row(m, UPSERTED, &sets).join(" "));
             for (i, (f, _)) in u.values.iter().enumerate() {
@@ -414,17 +449,17 @@ pub fn draft_save(s: &mut String, d: &DraftSave, ind: &str) {
             .compare
             .iter()
             .zip(&dirty)
-            .map(|((f, c), d)| {
-                let check = c.alone().then(|| d.clone());
+            .map(|((f, _), flag)| {
+                let check = (d.compare.len() > 1).then(|| flag.clone());
                 (f.clone(), format!("{v}.{f}.clone()"), check)
             })
             .collect();
         if let Some(t) = &d.touch {
             let _ = write!(b, "let cognate_now = {}; ", top(t));
             if d.changes.is_some() {
-                let _ = write!(b, "{} ", touched(&v));
+                let _ = write!(b, "{} ", touched(&v, t));
             }
-            sets.push(stamp());
+            sets.push(stamp(&v, t));
         }
         let _ = write!(b, "{} ", write_row(m, &v, &sets).join(" "));
         if d.touch.is_some() {
@@ -502,7 +537,7 @@ pub fn fill(
     let dirty: Vec<String> = sets
         .iter()
         .enumerate()
-        .map(|(i, (f, _, c))| differs(&format!("cognate_v{i}"), &format!("{v}.{f}"), *c))
+        .map(|(i, (f, e, c))| fill_differs(e, &format!("cognate_v{i}"), &format!("{v}.{f}"), *c))
         .collect();
     let dirty = match changes {
         Some(_) => dirty_flags(s, &dirty, &format!("{ind}    ")),
@@ -512,17 +547,17 @@ pub fn fill(
     let mut parts: Vec<_> = sets
         .iter()
         .enumerate()
-        .map(|(i, (f, _, c))| {
-            let check = c.alone().then(|| dirty[i].clone());
+        .map(|(i, (f, _, _))| {
+            let check = (sets.len() > 1).then(|| dirty[i].clone());
             (f.clone(), format!("cognate_v{i}.clone()"), check)
         })
         .collect();
     if let Some(t) = touch {
         let _ = writeln!(s, "{ind}        let cognate_now = {};", top(t));
         if changes.is_some() {
-            let _ = writeln!(s, "{ind}        {}", touched(&v));
+            let _ = writeln!(s, "{ind}        {}", touched(&v, t));
         }
-        parts.push(stamp());
+        parts.push(stamp(&v, t));
     }
     for line in write_row(model, &v, &parts) {
         let _ = writeln!(s, "{ind}        {line}");
@@ -582,14 +617,24 @@ pub fn fill_sent(
                     "{ind}    let cognate_v{i} = if {has} {{ Some({}) }} else {{ None }};",
                     top(e)
                 );
-                dirty.push(format!(
-                    "cognate_v{i}.clone().is_some_and(|cognate_v| {})",
-                    differs("cognate_v", &format!("{v}.{f}"), *c)
-                ));
+                dirty.push(if *c == Cmp::Sent {
+                    let changed = fill_differs(e, "", &format!("{v}.{f}"), *c);
+                    format!("(cognate_v{i}.is_some() && {changed})")
+                } else {
+                    format!(
+                        "cognate_v{i}.clone().is_some_and(|cognate_v| {})",
+                        differs("cognate_v", &format!("{v}.{f}"), *c)
+                    )
+                });
             }
             None => {
                 let _ = writeln!(s, "{ind}    let cognate_v{i} = {};", top(e));
-                dirty.push(differs(&format!("cognate_v{i}"), &format!("{v}.{f}"), *c));
+                dirty.push(fill_differs(
+                    e,
+                    &format!("cognate_v{i}"),
+                    &format!("{v}.{f}"),
+                    *c,
+                ));
             }
         }
     }
@@ -599,12 +644,14 @@ pub fn fill_sent(
         "{ind}        let mut cognate_update = {}.update();",
         row_of(model, &v)
     );
-    for (i, (f, _, c)) in sets.iter().enumerate() {
+    for (i, (f, e, c)) in sets.iter().enumerate() {
+        let others = sets.len() > 1;
         if sent.iter().any(|(x, _)| x == f) {
-            let check = if c.alone() {
+            let check = if others {
+                let original = format!("{v}.{f}");
                 format!(
                     " && {}",
-                    differs("cognate_v.clone()", &format!("{v}.{f}"), *c)
+                    fill_differs(e, "cognate_v.clone()", &original, *c)
                 )
             } else {
                 String::new()
@@ -615,7 +662,7 @@ pub fn fill_sent(
             );
         } else {
             let set = format!("cognate_update = cognate_update.{f}(cognate_v{i}.clone());");
-            let set = if c.alone() {
+            let set = if others {
                 format!("if {} {{ {set} }}", dirty[i])
             } else {
                 set
@@ -627,7 +674,8 @@ pub fn fill_sent(
         let _ = writeln!(s, "{ind}        let cognate_now = {};", top(t));
         let _ = writeln!(
             s,
-            "{ind}        cognate_update = cognate_update.updated_at(cognate_now.clone());"
+            "{ind}        cognate_update = cognate_update.updated_at({});",
+            stamp(&v, t).1
         );
     }
     let _ = writeln!(s, "{ind}        cognate_update.await?;");

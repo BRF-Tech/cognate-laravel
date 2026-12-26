@@ -15,7 +15,7 @@ repo=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
 : "${MYSQL_TEST_ROOT:?set an empty test parent on the build volume}" "${MYSQL_BASEDIR:?set the MySQL 8.4 installation prefix}"
 here=$repo/.github/mysql-types
 read -ra targets <<< "${MYSQL_TEST_TARGETS:-rust go}"
-read -ra apps <<< "${MYSQL_TYPE_APPS:-queries stores changes integers times numbers keys}"
+read -ra apps <<< "${MYSQL_TYPE_APPS:-queries stores changes integers times numbers keys secrets}"
 for target in "${targets[@]}"; do [[ $target == rust || $target == go ]]; done
 for app in "${apps[@]}"; do [[ -d $here/$app/app ]]; done
 unset MYSQL_PWD MYSQL_HOST MYSQL_TCP_PORT MYSQL_UNIX_PORT DATABASE_URL DB_URL DB_SOCKET DB_READ_HOSTS DB_WRITE_URL DB_TIMEZONE

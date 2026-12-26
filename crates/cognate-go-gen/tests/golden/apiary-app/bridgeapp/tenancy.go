@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 	"go.laravel.com/config"
@@ -19,6 +20,14 @@ import (
 
 // Database is the app's default connection, the template of a tenant's (configure sets it).
 var Database config.Connection
+
+// openTenants is how many tenants keep their unused connections, for tenantIdle at most. The
+// server has one limit for all of them (max_connections: 100 by default on PostgreSQL, 151 on
+// MySQL), and PHP closes a tenant's connection with its request.
+const (
+	openTenants = 4
+	tenantIdle  = 10 * time.Second
+)
 
 var (
 	tenantsMu sync.Mutex
@@ -208,13 +217,11 @@ func tenantConnection(tenant *bridge.PhpContext) (*db.DB, error) {
 	}
 	tenantsMu.Lock()
 	defer tenantsMu.Unlock()
-	if openTenants > 0 {
-		recentTenants = append(slices.DeleteFunc(recentTenants, func(other string) bool { return other == place }), place)
-		if len(recentTenants) > openTenants {
-			// A query that is running keeps its connection until it ends.
-			closeIdle(tenants[recentTenants[0]])
-			recentTenants = recentTenants[1:]
-		}
+	recentTenants = append(slices.DeleteFunc(recentTenants, func(other string) bool { return other == place }), place)
+	if len(recentTenants) > openTenants {
+		// A query that is running keeps its connection until it ends.
+		closeIdle(tenants[recentTenants[0]])
+		recentTenants = recentTenants[1:]
 	}
 	if conn, ok := tenants[place]; ok {
 		return conn, nil

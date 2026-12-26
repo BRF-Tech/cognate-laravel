@@ -1,2 +1,2 @@
 <h1>Verify your email</h1>
-<p>{{ (php_user().email)|php }}</p>{{ "\n" }}
+<p>{{ (php_held(php_user(), "email").email)|php }}</p>{{ "\n" }}

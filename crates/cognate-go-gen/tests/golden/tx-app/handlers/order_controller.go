@@ -224,11 +224,13 @@ func OrderControllerConfirm(r *web.Request, params []string) *web.Response {
 		cognate_go3 := db.Values{}
 		cognate_go4 := false
 		cognate_go6 := "confirmed"
-		cognate_go3["status"] = cognate_go6
-		cognate_go4 = cognate_go4 || cognate_go6 != order.Status
+		if cognate_go6 != order.Status {
+			cognate_go3["status"] = cognate_go6
+			cognate_go4 = true
+		}
 		if cognate_go4 {
 			cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
-			cognate_go3["updated_at"] = cognate_go7
+			cognate_go3["updated_at"] = php.OptStamp(cognate_go7, order.UpdatedAt)
 			if _, err := model.Query[models.Order]().Where("id", "=", order.ID).Update(r, cognate_go3); err != nil {
 				return err
 			}
@@ -414,25 +416,32 @@ func OrderControllerRevise(r *web.Request, params []string) *web.Response {
 	order.Revision = php.ColumnAdd(order.Revision, int64(1))
 	if php.Changed(order.Status, cognate_go3) || php.Changed(order.Revision, cognate_go4) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go6, err := model.Query[models.Order]().Where("id", "=", order.ID).Update(r, db.Values{"status": order.Status, "revision": order.Revision, "updated_at": cognate_go5})
+		cognate_go6 := db.Values{"updated_at": php.OptStamp(cognate_go5, order.UpdatedAt)}
+		if php.Changed(order.Status, cognate_go3) {
+			cognate_go6["status"] = order.Status
+		}
+		if php.Changed(order.Revision, cognate_go4) {
+			cognate_go6["revision"] = order.Revision
+		}
+		cognate_go7, err := model.Query[models.Order]().Where("id", "=", order.ID).Update(r, cognate_go6)
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go6
+		_ = cognate_go7
 		order.UpdatedAt = php.FromDB(cognate_go5)
 	}
-	cognate_go7, err := php.FirstOrFail(db.Writer(r), model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
+	cognate_go8, err := php.FirstOrFail(db.Writer(r), model.Query[models.Order]().Where("id", "=", order.ID), "App\\Models\\Order")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if cognate_go8 := order.PHPLoadedRelations(); len(cognate_go8) != 0 {
-		cognate_go9, err := php.Load(r, cognate_go7, cognate_go8...)
+	if cognate_go9 := order.PHPLoadedRelations(); len(cognate_go9) != 0 {
+		cognate_go10, err := php.Load(r, cognate_go8, cognate_go9...)
 		if err != nil {
 			return web.Fail(err)
 		}
-		cognate_go7 = cognate_go9
+		cognate_go8 = cognate_go10
 	}
-	order = cognate_go7
+	order = cognate_go8
 	return php.JSONResponse(php.Object{{Key: "status", Value: order.Status}, {Key: "revision", Value: order.Revision}}, 200)
 }
 

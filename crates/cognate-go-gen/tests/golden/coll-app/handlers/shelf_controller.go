@@ -189,15 +189,11 @@ func ShelfControllerRelabel(r *web.Request, params []string) *web.Response {
 	shelf.Labels = cognate_go3
 	if php.JSONChangedPtr(shelf.Labels, cognate_go2) {
 		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5 := db.Values{"updated_at": cognate_go4}
-		if php.JSONChangedPtr(shelf.Labels, cognate_go2) {
-			cognate_go5["labels"] = shelf.Labels
-		}
-		cognate_go6, err := model.Query[models.Shelf]().Where("id", "=", shelf.ID).Update(r, cognate_go5)
+		cognate_go5, err := model.Query[models.Shelf]().Where("id", "=", shelf.ID).Update(r, db.Values{"labels": shelf.Labels, "updated_at": php.OptStamp(cognate_go4, shelf.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go6
+		_ = cognate_go5
 		shelf.UpdatedAt = php.FromDB(cognate_go4)
 	}
 	return php.JSONResponse(php.Object{{Key: "labels", Value: php.JSONColumnPtr(shelf.Labels)}}, 200)

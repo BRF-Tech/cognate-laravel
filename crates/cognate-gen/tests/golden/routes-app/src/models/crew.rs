@@ -13,11 +13,11 @@ use super::*;
 #[model(table = "crews", morph = "App\\Models\\Crew")]
 pub struct Crew {
     pub id: i64,
-    pub barge_id: i64,
+    pub barge_id: Option<i64>,
     pub name: String,
     pub deleted_at: Option<DbTime>,
 
     /// PHP `barge()`.
     #[belongs_to]
-    pub barge: BelongsTo<Barge>,
+    pub barge: BelongsTo<Option<Barge>>,
 }
