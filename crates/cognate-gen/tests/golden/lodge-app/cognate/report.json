@@ -12,7 +12,7 @@
     "app": "lodge-app",
     "php_facts": {
       "schema": "cognate.php-facts/1",
-      "generated_at": "2026-12-25T19:53:32Z"
+      "generated_at": "2026-12-25T20:55:24Z"
     },
     "database": {
       "driver": "sqlite",
@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 32,
+    "units": 38,
     "by_status": {
-      "generated": 27,
+      "generated": 33,
       "needs_decision": 1,
       "partial": 4
     },
@@ -35,7 +35,7 @@
         "generated": 1
       },
       "handler": {
-        "generated": 11,
+        "generated": 14,
         "partial": 2
       },
       "input": {
@@ -49,15 +49,15 @@
         "generated": 1
       },
       "route": {
-        "generated": 11,
+        "generated": 14,
         "partial": 2
       }
     }
   },
   "routes": {
-    "total": 13,
-    "registered": 13,
-    "complete": 11,
+    "total": 16,
+    "registered": 16,
+    "complete": 14,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
@@ -67,10 +67,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 11,
-    "methods_translated": 9,
-    "expressions_total": 98,
-    "expressions_translated": 65
+    "methods_total": 14,
+    "methods_translated": 12,
+    "expressions_total": 107,
+    "expressions_translated": 73
   },
   "units": [
     {
@@ -106,6 +106,17 @@
         "body": "translated",
         "diff_key": "GET /",
         "php": "App\\Http\\Controllers\\LodgeController@hall"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD back",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET back",
+        "php": "App\\Http\\Controllers\\LodgeController@back"
       }
     },
     {
@@ -165,6 +176,17 @@
     },
     {
       "kind": "route",
+      "id": "route:GET|HEAD resume",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET resume",
+        "php": "App\\Http\\Controllers\\LodgeController@resume"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:GET|HEAD storage/{path}",
       "status": "generated",
       "file": "src/routes/plain.rs",
@@ -206,6 +228,17 @@
         "body": "translated",
         "diff_key": "POST board/full",
         "php": "App\\Http\\Controllers\\BoardController@full"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST board/turn",
+      "status": "generated",
+      "file": "src/routes/web.rs",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST board/turn",
+        "php": "App\\Http\\Controllers\\BoardController@turn"
       }
     },
     {
@@ -289,6 +322,19 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\BoardController@turn",
+      "status": "generated",
+      "file": "src/http/handlers/board_controller.rs",
+      "source": "app/Http/Controllers/BoardController.php:26",
+      "details": {
+        "expressions": 4,
+        "expressions_translated": 4,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\DoorController@enter",
       "status": "partial",
       "reasons": [
@@ -305,7 +351,7 @@
       "file": "src/http/handlers/door_controller.rs",
       "source": "app/Http/Controllers/DoorController.php:15",
       "details": {
-        "expressions": 24,
+        "expressions": 25,
         "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
@@ -362,10 +408,23 @@
     },
     {
       "kind": "handler",
-      "id": "handler:App\\Http\\Controllers\\LodgeController@desk",
+      "id": "handler:App\\Http\\Controllers\\LodgeController@back",
       "status": "generated",
       "file": "src/http/handlers/lodge_controller.rs",
       "source": "app/Http/Controllers/LodgeController.php:15",
+      "details": {
+        "expressions": 1,
+        "expressions_translated": 1,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LodgeController@desk",
+      "status": "generated",
+      "file": "src/http/handlers/lodge_controller.rs",
+      "source": "app/Http/Controllers/LodgeController.php:25",
       "details": {
         "expressions": 12,
         "expressions_translated": 12,
@@ -391,7 +450,7 @@
       "id": "handler:App\\Http\\Controllers\\LodgeController@keys",
       "status": "generated",
       "file": "src/http/handlers/lodge_controller.rs",
-      "source": "app/Http/Controllers/LodgeController.php:30",
+      "source": "app/Http/Controllers/LodgeController.php:40",
       "details": {
         "expressions": 9,
         "expressions_translated": 9,
@@ -404,7 +463,7 @@
       "id": "handler:App\\Http\\Controllers\\LodgeController@me",
       "status": "generated",
       "file": "src/http/handlers/lodge_controller.rs",
-      "source": "app/Http/Controllers/LodgeController.php:20",
+      "source": "app/Http/Controllers/LodgeController.php:30",
       "details": {
         "expressions": 12,
         "expressions_translated": 12,
@@ -414,10 +473,23 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LodgeController@resume",
+      "status": "generated",
+      "file": "src/http/handlers/lodge_controller.rs",
+      "source": "app/Http/Controllers/LodgeController.php:20",
+      "details": {
+        "expressions": 3,
+        "expressions_translated": 3,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LodgeController@verify",
       "status": "generated",
       "file": "src/http/handlers/lodge_controller.rs",
-      "source": "app/Http/Controllers/LodgeController.php:25",
+      "source": "app/Http/Controllers/LodgeController.php:35",
       "details": {
         "expressions": 2,
         "expressions_translated": 2,
@@ -539,7 +611,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/DoorController.php",
-          "sha256": "a6d9d54d8de400507292e35c60046ff8c23be79577b22f93092886496735b509"
+          "sha256": "4a9aa6a653083e33619883fdfa98730794b1f717c4fe42b4b372c6dae8cb435c"
         }
       }
     }
@@ -563,7 +635,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/DoorController.php",
-            "sha256": "a6d9d54d8de400507292e35c60046ff8c23be79577b22f93092886496735b509"
+            "sha256": "4a9aa6a653083e33619883fdfa98730794b1f717c4fe42b4b372c6dae8cb435c"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"

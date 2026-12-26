@@ -2,7 +2,8 @@
 # The user of PHP's session, end to end: php/tests/fixtures/lodge-app as PHP serves it, and the programs
 # generated from it (the golden `lodge-app` of both targets), which share its session through the bridge.
 # cases.php asks all three the same in every state of a login, with the sessions in the database and in
-# files, with and without AuthenticateSession in the `web` group. Needs php, composer, cargo and go.
+# files, with and without AuthenticateSession in the `web` group, and in database-collected what a garbage
+# collection leaves of an expired session. Needs php, composer, cargo and go.
 #
 #   bash php/tests/session/run.sh
 #   COGNATE_SESSION_MODES="database-auth" bash php/tests/session/run.sh
@@ -12,7 +13,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 rust_golden="${COGNATE_SESSION_RUST:-$repo/crates/cognate-gen/tests/golden/lodge-app}"
 go_golden="${COGNATE_SESSION_GO:-$repo/crates/cognate-go-gen/tests/golden/lodge-app}"
-modes="${COGNATE_SESSION_MODES:-database file database-auth file-auth}"
+modes="${COGNATE_SESSION_MODES:-database file database-auth file-auth database-collected}"
 work="$(mktemp -d /tmp/cognate-session.XXXXXX)"
 
 pids=()
@@ -52,6 +53,9 @@ mkdir -p "$work/app/storage/"{app,logs,framework/{cache/data,sessions,views}}
 # What the generated app may ask PHP for, as `cargo cognate generate` lists it.
 mkdir -p "$work/app/config"
 cp "$rust_golden/cognate/php/cognate-bridge.php" "$work/app/config/cognate-bridge.php"
+# No garbage collection by chance: where it deletes an expired row between the read and the save, Laravel's
+# database handler updates no row and the new session is lost. The mode database-collected is about that.
+echo "<?php return ['lottery' => [0, 100]];" > "$work/app/config/session.php"
 export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1
 (
   cd "$work/app"
@@ -94,11 +98,16 @@ program() {
 failed=0
 for mode in $modes; do
   echo "== $mode"
-  driver="${mode%-auth}"
+  driver="${mode%%-*}"
   auth=no
   app="$work/app-$mode"
   cp -R "$work/app" "$app"
-  if [ "$mode" != "$driver" ]; then
+  collect=no
+  if [ "$mode" = database-collected ]; then
+    collect=yes
+    echo "<?php return ['lottery' => [1, 1]];" > "$app/config/session.php"
+  fi
+  if [ "$mode" = "$driver-auth" ]; then
     auth=yes
   else
     sed -i '/authenticateSessions()/d' "$app/bootstrap/app.php"
@@ -121,7 +130,7 @@ for mode in $modes; do
   program go 8330 http://127.0.0.1:8310
   program rust 8321 http://127.0.0.1:9
   program go 8331 http://127.0.0.1:9
-  "${php_env[@]}" php "$here/cases.php" --mode="$mode" --auth-session="$auth" --app="$app" --database="$DB_DATABASE" \
+  "${php_env[@]}" php "$here/cases.php" --mode="$mode" --auth-session="$auth" --collect="$collect" --app="$app" --database="$DB_DATABASE" \
     --php=8310 --log="$work/php-$mode.log" --secrets="$work/secrets" \
     --program=rust:8320:8321 --program=go:8330:8331 || failed=1
   stop

@@ -1295,6 +1295,7 @@ pub fn respond(response: Response, error: &laravel::Error, request: &Request) ->
     // A guest (`Handler::unauthenticated`): JSON, or the redirect to the `login` route.
     if e.is(AUTHENTICATION_EXCEPTION[0]) {
         let answer = if !should_render_json(&e, request) {
+            crate::php_session::remember_intended(request, !expects_json(request));
             crate::php::redirect_response(laravel::url::to("/login"), 302).ok()
         } else if !expects_json(request) {
             Some(unauthenticated_json(&e))

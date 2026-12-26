@@ -19,7 +19,7 @@ class DoorController extends Controller
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
 
-            return redirect('/desk');
+            return redirect()->intended('/desk');
         }
 
         return redirect('/login');

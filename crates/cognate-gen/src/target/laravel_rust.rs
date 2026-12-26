@@ -312,14 +312,7 @@ impl Target for LaravelRust {
             );
         }
         if carries_flash(app) {
-            add(
-                "src/http/flash.rs",
-                format!(
-                    "{HEADER}\n{}{}",
-                    include_str!("../../templates/laravel-rust/flash.rs"),
-                    include_str!("../../templates/laravel-rust/query_string.rs")
-                ),
-            );
+            add("src/http/flash.rs", flash_module(app));
         }
         add("src/http/handlers/mod.rs", handlers_mod(app));
         if !app.dispatchers.is_empty() {
@@ -1852,7 +1845,9 @@ fn guest(app: &App) -> (String, String) {
             String::new(),
             format!(
                 "    // A guest (`Handler::unauthenticated`): JSON, or the redirect to the `login` route.\n    if e.is(AUTHENTICATION_EXCEPTION[0]) {{\n        let answer = if !should_render_json(&e, request) {{\n{}            crate::php::redirect_response(laravel::url::to({}), 302).ok()\n        }} else if !expects_json(request) {{\n            Some(unauthenticated_json(&e))\n        }} else {{\n            None\n        }};\n        if let Some(answer) = answer {{\n            return crate::route_check::miss_cache_headers(error, request, false, answer);\n        }}\n    }}\n",
-                if carries_flash(app) && !super::bridge::php_session_used(app) {
+                if super::bridge::php_session_used(app) {
+                    "            crate::php_session::remember_intended(request, !expects_json(request));\n"
+                } else if carries_flash(app) {
                     "            crate::http::flash::remember_intended(request, !expects_json(request));\n"
                 } else {
                     ""
@@ -4329,6 +4324,25 @@ fn flash_stmt(flash: &Flash) -> String {
             format!("    crate::http::flash::input(&mut request, {only}).await?;\n")
         }
     }
+}
+
+/// `src/http/flash.rs`: the pages a redirect goes back to are PHP's session's where the web routes keep it.
+fn flash_module(app: &App) -> String {
+    let (pages, query) = if super::bridge::php_session_used(app) {
+        (
+            "/// The pages PHP's session names.\n#[allow(unused_imports)]\npub use crate::php_session::{intended, previous};\n",
+            "",
+        )
+    } else {
+        (
+            include_str!("../../templates/laravel-rust/flash_own.rs"),
+            include_str!("../../templates/laravel-rust/query_string.rs"),
+        )
+    };
+    format!(
+        "{HEADER}\n{}{query}",
+        include_str!("../../templates/laravel-rust/flash.rs").replace("// cognate: pages\n", pages)
+    )
 }
 
 /// Whether a handler's redirect reads or writes the session: the crate gets `src/http/flash.rs`.

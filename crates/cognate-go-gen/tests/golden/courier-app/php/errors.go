@@ -529,7 +529,7 @@ func renderException(r *web.Request, err error) *web.Response {
 			return JSONResponse(Object{{Key: "message", Value: e.Message}}, http.StatusUnauthorized)
 		}
 		if LoginURL != "" {
-			rememberIntended(r)
+			RememberIntended(r)
 
 			return RedirectResponse(URL(r, LoginURL), http.StatusFound)
 		}

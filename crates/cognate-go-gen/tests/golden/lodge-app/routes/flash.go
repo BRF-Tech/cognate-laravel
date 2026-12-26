@@ -15,7 +15,11 @@ var FlashReaders = []php.FlashReader{
 
 // SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the
 // touch holds it, and it is saved once after the action.
-var SessionWriters = []string{}
+var SessionWriters = []string{"GET|HEAD resume"}
+
+// GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address
+// for a guest (php.GuestPage).
+var GuestPages = []string{"GET|HEAD board", "GET|HEAD desk", "GET|HEAD keys", "GET|HEAD me", "GET|HEAD verify"}
 
 // ValidatesFirst is this app's web routes that validate the request before anything else: when
 // that refuses it, nothing has been written yet, and PHP can answer it instead.

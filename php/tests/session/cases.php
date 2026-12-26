@@ -6,7 +6,7 @@ declare(strict_types=1);
 // its session: the same status, place, kind and body, the same cookies, the same session left behind, and
 // no more calls to PHP than the state needs. run.sh starts the servers.
 //
-//   php cases.php --mode=<name> --auth-session=yes|no --app=<dir> --database=<file> --php=<port>
+//   php cases.php --mode=<name> --auth-session=yes|no --collect=yes|no --app=<dir> --database=<file> --php=<port>
 //     --log=<the PHP server's log> --secrets=<file> --program=<name>:<port>:<port without PHP>..
 
 const OWN_COOKIE = 'lodge-own';
@@ -20,9 +20,12 @@ final class Browser
     /** @var array<string, string> */
     public array $cookies = [];
 
+    /** @var (Closure(array<string, string>): string)|null what an answer's XSRF-TOKEN is to its session */
+    public static ?Closure $xsrf = null;
+
     /**
      * @param  array<string, string>|null  $form
-     * @return array{status: int, location: string, kind: string, body: string, cookies: list<string>}
+     * @return array{status: int, location: string, kind: string, body: string, cookies: list<string>, xsrf: string}
      */
     public function ask(int $port, string $page, bool $json = false, ?array $form = null, bool $keep = false, string $referer = ''): array
     {
@@ -55,12 +58,14 @@ final class Browser
             };
         }
         $names = [];
+        $values = [];
         foreach ($got['cookies'] as $line) {
             [$name, $value] = explode('=', explode(';', $line)[0], 2);
             if ($name === OWN_COOKIE) {
                 continue;
             }
             $gone = preg_match('/max-age=0(;|$)/i', $line) === 1;
+            $values[$name] = $value;
             $names[] = $name.($gone ? ' (deleted)' : '');
             if ($keep) {
                 $this->cookies[$name] = $value;
@@ -68,12 +73,13 @@ final class Browser
         }
         sort($names);
         $got['cookies'] = $names;
+        $got['xsrf'] = self::$xsrf === null ? '' : (self::$xsrf)($values);
 
         return $got;
     }
 }
 
-$options = getopt('', ['mode:', 'auth-session:', 'app:', 'database:', 'php:', 'log:', 'secrets:', 'program:']);
+$options = getopt('', ['mode:', 'auth-session:', 'collect:', 'app:', 'database:', 'php:', 'log:', 'secrets:', 'program:']);
 $mode = $options['mode'];
 $authed = $options['auth-session'] === 'yes';
 $php = (int) $options['php'];
@@ -83,6 +89,35 @@ foreach ((array) $options['program'] as $program) {
     $programs[$name] = [(int) $port, (int) $off];
 }
 $db = new PDO('sqlite:'.$options['database'], options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 10]);
+
+// The token in XSRF-TOKEN is the one of the session the same answer names: a script sends it back.
+$open = function (string $cookie): string {
+    $sealed = json_decode(base64_decode(rawurldecode($cookie)), true);
+    $key = base64_decode(substr(getenv('APP_KEY'), strlen('base64:')));
+    $plain = openssl_decrypt($sealed['value'], 'aes-256-cbc', $key, 0, base64_decode($sealed['iv']));
+
+    return substr($plain, strpos($plain, '|') + 1);
+};
+Browser::$xsrf = function (array $cookies) use ($db, $options, $open): string {
+    if (! isset($cookies['XSRF-TOKEN'], $cookies[SESSION_COOKIE])) {
+        return 'none';
+    }
+    $id = $open($cookies[SESSION_COOKIE]);
+    $file = $options['app'].'/storage/framework/sessions/'.$id;
+    $row = $db->prepare('select payload from sessions where id = ?');
+    $row->execute([$id]);
+    $raw = getenv('SESSION_DRIVER') === 'database' ? base64_decode((string) $row->fetchColumn()) : (is_file($file) ? file_get_contents($file) : '');
+    $session = json_decode($raw, true) ?? @unserialize($raw, ['allowed_classes' => false]);
+    $token = is_array($session) ? $session['_token'] ?? 'no token' : 'no session';
+    $sent = $open($cookies['XSRF-TOKEN']);
+
+    return match (true) {
+        $sent === $token => "the session's",
+        $token === 'no session' => 'for a session that was not saved',
+        $sent === '' => $token === 'no token' ? 'empty, the session has no token' : 'empty',
+        default => 'another',
+    };
+};
 
 $done = 0;
 $failures = [];
@@ -188,7 +223,7 @@ $plain = function (array $answer, string $email, string $id): array {
 
     return $answer;
 };
-$short = fn (array $a) => "{$a['status']} {$a['location']} {$a['kind']} ".strlen($a['body']).' bytes ['.implode(', ', $a['cookies']).']';
+$short = fn (array $a) => "{$a['status']} {$a['location']} {$a['kind']} ".strlen($a['body']).' bytes ['.implode(', ', $a['cookies'])."], XSRF-TOKEN: {$a['xsrf']}";
 $calls = function (int $from) use ($options): string {
     usleep(30_000);
     $lines = file_get_contents($options['log'], offset: $from);
@@ -209,6 +244,28 @@ $deletes = fn (array $cookies) => array_filter($cookies, fn ($c) => str_starts_w
 
 $secret((string) $db->query("select password from users where email = 'ada@example.com'")->fetchColumn());
 $secret(OTHER_HASH);
+// A garbage collection at every request: Laravel loses the session it makes in an expired row's place, unless a
+// login gives it another ID. The programs keep it; what PHP keeps, they must.
+if ($options['collect'] === 'yes') {
+    $lost = 0;
+    foreach (array_filter($states, fn (array $state) => str_starts_with($state[0], 'expired session')) as $state) {
+        foreach ($pages as [$page, $json]) {
+            $answers = [];
+            foreach (['php' => [$php]] + $programs as $program => [$port]) {
+                [$browser, $email] = $visitor($state);
+                $answers[$program] = $browser->ask($port, $page, $json)['xsrf'];
+                $forget($email);
+            }
+            $lost += $answers['php'] === "the session's" ? 0 : 1;
+            foreach ($programs as $program => $_) {
+                $check($answers[$program] === "the session's", "$state[0], $page, $program: XSRF-TOKEN: $answers[$program], PHP $answers[php]");
+            }
+        }
+    }
+    $check($lost > 0, 'PHP lost no session, so nothing was measured');
+    echo "$mode: PHP lost $lost sessions; $done checks passed, ".count($failures)." failed\n";
+    exit($failures === [] ? 0 : 1);
+}
 foreach ($states as $state) {
     [$name, , $remembered] = $state;
     $who = $state[$authed ? 5 : 4];
@@ -224,6 +281,7 @@ foreach ($states as $state) {
 
             continue;
         }
+        $check($want['xsrf'] === ($who === 'ended' ? 'empty, the session has no token' : "the session's"), "$what: PHP's XSRF-TOKEN is {$want['xsrf']}");
         if ($who === 'ended' && $remembered) {
             $check($deletes($want['cookies']), "$what: PHP deletes the remember cookie");
         }
@@ -233,7 +291,10 @@ foreach ($states as $state) {
             $got = $plain($browser->ask($port, $page, $json), $email, $id);
             $made = $calls($from);
             $check($got === $want, "$what, $program: {$short($got)}, PHP {$short($want)}");
-            $check($made === $state[$authed ? 7 : 6], "$what, $program: $made calls");
+            // A page kept for after the login takes a save more, where the touch couldn't tell a guest.
+            $sent = $want['status'] === 302 && ! in_array($page, ['/', '/login'], true);
+            $saves = $sent && ($who === 'unverified' || ($who === 'out' && str_ends_with($state[$authed ? 7 : 6], '+1')));
+            $check($made === $state[$authed ? 7 : 6].($saves ? ' and 1 others' : ''), "$what, $program: $made calls");
             if ($next !== null) {
                 $then = $plain($browser->ask($port, '/login'), $email, $id);
                 $check([$then['status'], $then['location'], $then['body']] === [$next['status'], $next['location'], $next['body']], "$what, $program, then /login: {$short($then)}, PHP {$short($next)}");
@@ -248,6 +309,14 @@ foreach ($states as $state) {
     echo "$mode: $name: asked\n";
 }
 
+// The database session's row, whose user, address and browser "log out other devices" goes by.
+$owner = function (?array $row, string $id): ?array {
+    if ($row !== null && $row['user_id'] !== null) {
+        $row['user_id'] = (string) $row['user_id'] === $id ? 'the visitor' : 'another';
+    }
+
+    return $row;
+};
 // What an answer leaves in PHP's session: what PHP's own leaves.
 foreach ($states as $state) {
     [$name, $login] = $state;
@@ -271,10 +340,7 @@ foreach ($states as $state) {
             $check($made && ($ended ? ! $left : $kept), "$name, $page: the session after $program has ".implode(' ', $after['keys']));
             // The pages the visitor came from and wanted too, which PHP keeps in a session it ends.
             $keys = [$after['keys'], $after['previous'], $after['intended'], $after['flash']];
-            $row = $after['row'];
-            if ($row !== null && $row['user_id'] !== null) {
-                $row['user_id'] = (string) $row['user_id'] === $id ? 'the visitor' : 'another';
-            }
+            $row = $owner($after['row'], $id);
             if ($program === 'php') {
                 $want = [$keys, $row];
             } else {
@@ -291,6 +357,7 @@ $forms = [
     ['pinned', '/board', ['title' => 'Bread & "salt"'], $board, 302, 'Pinned: Bread &amp; &quot;salt&quot;'],
     ['not valid', '/board', ['title' => 'A title that is much too long'], $board, 302, 'value="A title that is much too long"'],
     ['empty', '/board', ['title' => ''], $board, 302, 'The title field is required.'],
+    ['without a Referer', '/board', ['title' => ''], '', 302, 'The title field is required.'],
     ['refused by the handler', '/board/full', ['title' => 'Wood'], $board, 302, 'The board is full.'],
     ['sent from another page', '/board', ['title' => ''], 'http://localhost/desk', 302, 'The title field is required.'],
     ['into its own error bag', '/board', ['title' => '', '_error_bag' => 'note'], $board, 302, null],
@@ -308,7 +375,8 @@ foreach ($forms as [$form, $to, $fields, $referer, $status, $shown]) {
         $sent = $plain($browser->ask($port, $to, form: $fields + ['_token' => $token[1] ?? ''], keep: true, referer: $referer), $email, $id);
         $made = $calls($from);
         $left = json_decode($store($browser, 'dump'), true);
-        unset($left['token'], $left['row']);
+        unset($left['token']);
+        $left['row'] = $owner($left['row'], $id);
         $check(($left['input'] ?? null) === null || array_intersect(['pin', 'password'], array_keys($left['input'])) === [], "$what: the session keeps ".json_encode($left['input']));
         // PHP shows the page after a program's form; the program shows it after PHP's, below.
         $seen = [];
@@ -338,18 +406,77 @@ foreach ($forms as [$form, $to, $fields, $referer, $status, $shown]) {
     }
 }
 echo "$mode: forms: asked\n";
-// Without a Referer PHP goes back to the page its session names, which the programs don't know. The error
-// page is a page: what was flashed for this request is used up.
+// Where a redirect goes that PHP's session decides, and the page a guest comes back to after the login: what
+// PHP's session names, whoever wrote it and whoever reads it.
+$elsewhere = 'https://elsewhere.example/page?b=2&a=1';
+[$member, $unverified, $stranger, $guest, $doubtful] = [$states[0], $states[2], $states[3], $states[4], $states[13]];
+// Name; the visitor; the pages PHP answers first; the page asked; as JSON; the form; the Referer; where PHP
+// sends the browser; the page it keeps for after the login; the calls.
+$flows = [
+    ['back()', $member, ['/board'], '/back', false, null, '', '/board', null, '1+0'],
+    ['back() to the Referer', $member, ['/board'], '/back', false, null, 'http://localhost/desk?x=1', '/desk?x=1', null, '1+0'],
+    ['back() to another site', $member, ['/board'], '/back', false, null, $elsewhere, $elsewhere, null, '1+0'],
+    ['back() from nowhere', $stranger, [], '/back', false, null, '', 'http://localhost', null, '1+0'],
+    ['a form that goes back', $member, ['/board'], '/board/turn', false, [], '', '/board', null, '1+0 and 1 others'],
+    ['a guest', $guest, [], '/keys?b=2&a=1', false, null, '', '/login', 'http://localhost/keys?a=1&b=2', '1+0'],
+    ['a guest from another page', $guest, ['/'], '/desk', false, null, 'http://localhost/', '/login', 'http://localhost/desk', '1+0'],
+    ['a new guest', $stranger, [], '/desk', false, null, '', '/login', 'http://localhost/desk', '1+0'],
+    ['a guest that wants JSON', $guest, [], '/me', true, null, '', '', null, '1+0'],
+    ["a guest's form", $guest, ['/login'], '/board', false, ['title' => 'Wood'], '', '/login', 'http://localhost/login', '1+0 and 1 others'],
+    ["a guest's form from another page", $guest, ['/login'], '/board', false, ['title' => 'Wood'], 'http://localhost/', '/login', 'http://localhost/', '1+0 and 1 others'],
+    ["a guest's form that wants JSON", $guest, ['/login'], '/board', true, ['title' => 'Wood'], '', '', null, '1+0 and 1 others'],
+    ['a member whose user is gone', $doubtful, [], '/desk', false, null, '', '/login', 'http://localhost/desk', '1+1 and 1 others'],
+    ['a member with an unverified email', $unverified, [], '/keys', false, null, '', '/verify', 'http://localhost/keys', '1+0 and 1 others'],
+];
+foreach ($flows as [$flow, $state, $first, $page, $json, $form, $referer, $to, $kept, $takes]) {
+    $want = null;
+    foreach (['php' => [$php]] + $programs as $program => [$port]) {
+        // Who the browser asks next, for the page it was kept from: once, then the page the code names.
+        foreach (array_unique([$port, $php]) as $next) {
+            $what = "$flow, $program, then ".($next === $php ? 'php' : $program);
+            [$browser, $email, $id] = $visitor($state);
+            $token = [];
+            foreach ($first as $before) {
+                preg_match('/name="_token" value="([A-Za-z0-9]{40})"/', $browser->ask($php, $before, keep: true)['body'], $token);
+            }
+            $from = $logged();
+            $sent = $plain($browser->ask($port, $page, $json, $form === null ? null : $form + ['_token' => $token[1] ?? ''], true, $referer), $email, $id);
+            $made = $calls($from);
+            $left = json_decode($store($browser, 'dump'), true);
+            unset($left['token']);
+            $left['row'] = $owner($left['row'], $id);
+            $then = [];
+            foreach (['/resume', '/resume', '/back'] as $asked) {
+                $answer = $browser->ask($next, $asked, keep: true);
+                $then[] = [$answer['status'], $answer['location']];
+            }
+            $forget($email);
+            if ($want === null) {
+                $want = [$sent, $left, $then];
+                $check($to === '' ? $sent['location'] === '' && $sent['status'] === 401 : $sent['status'] === 302 && str_ends_with($sent['location'], $to), "$what: {$short($sent)}");
+                $check($left['intended'] === $kept, "$what: the session keeps ".json_encode($left['intended']));
+                $check(array_column($then, 1) === [$kept ?? 'http://localhost/desk', 'http://localhost/desk', $then[2][1]], "$what: then ".json_encode($then));
+
+                continue;
+            }
+            $check($sent === $want[0], "$what: {$short($sent)}, PHP {$short($want[0])}");
+            $check($left === $want[1], "$what: the session has ".json_encode($left).', PHP '.json_encode($want[1]));
+            $check($then === $want[2], "$what: ".json_encode($then).', PHP '.json_encode($want[2]));
+            $check($made === $takes, "$what: $made calls");
+        }
+    }
+}
+// The whole way: a program sends a guest to the login, PHP logs the visitor in and sends it on.
 foreach ($programs as $program => [$port]) {
-    [$browser, $email] = $visitor($states[0]);
-    preg_match('/name="_token" value="([A-Za-z0-9]{40})"/', $browser->ask($php, '/board', keep: true)['body'], $token);
-    $browser->ask($php, '/board', form: ['title' => 'Wood', '_token' => $token[1] ?? ''], keep: true, referer: $board);
-    $got = $browser->ask($port, '/board', form: ['title' => '', '_token' => $token[1] ?? '']);
-    $check($got['status'] === 501, "a form without a Referer, $program: {$short($got)}");
-    $next = $browser->ask($php, '/board')['body'];
-    $check(! str_contains($next, 'Pinned'), "a form without a Referer, $program, then $next");
+    [$browser, $email] = $visitor($guest);
+    $browser->ask($port, '/keys', keep: true);
+    preg_match('/name="_token" value="([A-Za-z0-9]{40})"/', $browser->ask($port, '/login', keep: true)['body'], $token);
+    $in = $browser->ask($php, '/login', form: ['_token' => $token[1] ?? '', 'email' => $email, 'password' => 'password'], keep: true);
+    $check($in['status'] === 302 && $in['location'] === 'http://localhost/keys', "a guest $program sent to the login, then in: {$short($in)}");
+    $check($browser->ask($port, '/keys')['status'] === 200, "a guest $program sent to the login, then in, then /keys");
     $forget($email);
 }
+echo "$mode: redirects: asked\n";
 
 // Without PHP nobody is taken for a guest.
 foreach ($programs as $program => [, $off]) {

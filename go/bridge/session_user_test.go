@@ -58,6 +58,37 @@ func TestOnlyASessionPHPJustEndedHasNoToken(t *testing.T) {
 	}
 }
 
+func TestTheSessionsPagesAreAskedFor(t *testing.T) {
+	ask := SessionAsk{Hold: true, ReadPrevious: true, ReadIntended: true}
+	for answer, ok := range map[string]bool{
+		`"previous_url":"http://localhost/desk","intended_url":"",`: true,
+		`"previous_url":"http://localhost/desk",`:                   false,
+		`"intended_url":"",`: false,
+		``:                   false,
+	} {
+		s := newStandin(t, false)
+		client := s.client(t, func(cfg *Config) { cfg.SessionCookie = "php_session" })
+		s.sessionTouch = func(w http.ResponseWriter, nonce string, _ []byte) {
+			s.answer(w, nonce, http.StatusOK, fmt.Sprintf(`{"ok":true,"result":{%s"id":%q,"token":%q,"started":false,"config":{"cookie":"php_session","lifetime":120,"path":"/","http_only":true},"xsrf":true}}`, answer, strings.Repeat("a", 40), strings.Repeat("t", 40)))
+		}
+		touched, err := client.SessionTouchUser(context.Background(), ParseCookies("php_session=enc"), nil, false, nil, ask)
+		if ok && (err != nil || *touched.PreviousURL != "http://localhost/desk" || *touched.IntendedURL != "") || !ok && err == nil {
+			t.Errorf("%s: %+v, %v", answer, touched, err)
+		}
+		if got := string(s.seen()[0].Body); got != `{"cookies":{"php_session":"enc"},"previous":null,"hold":true,"read_previous":true,"read_intended":true}` {
+			t.Errorf("body %s", got)
+		}
+	}
+	for op, want := range map[*SessionOp]string{
+		new(KeepIntended("http://localhost/keys?a=1&b=2")): `{"op":"intended","url":"http://localhost/keys?a=1&b=2"}`,
+		new(PullIntended()): `{"op":"pull_intended"}`,
+	} {
+		if got, err := op.MarshalJSON(); err != nil || string(got) != want {
+			t.Errorf("%s, %v, want %s", got, err, want)
+		}
+	}
+}
+
 func TestAHeldSessionIsAskedForAndClosedOnce(t *testing.T) {
 	s := newStandin(t, false)
 	client := s.client(t, func(cfg *Config) { cfg.SessionCookie = "php_session" })

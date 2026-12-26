@@ -116,6 +116,41 @@ class BridgeSessionTouchTest extends TestCase
         $this->assertSame(Carbon::now()->getTimestamp(), (int) DB::table('sessions')->where('id', $result['id'])->value('last_activity'));
     }
 
+    public function test_a_garbage_collection_in_the_touch_neither_loses_a_new_session_nor_brings_one_back(): void
+    {
+        config(['session.driver' => 'database', 'session.table' => 'sessions', 'session.lottery' => [1, 1]]);
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $row = static fn () => DB::table('sessions')->where('id', $id);
+        $data = static fn (): array => unserialize(base64_decode((string) $row()->value('payload')));
+        $key = auth()->guard('web')->getName();
+        $touch = fn (): array => $this->bridge('POST', 'session/touch', ['cookies' => $cookies])->assertOk()->json('result');
+
+        // A session in use stays as it was.
+        $this->assertSame($id, $touch()['id']);
+        $this->assertArrayHasKey($key, $data());
+
+        // An expired one: its row is deleted by this very request, and the new session is there.
+        $live = (array) $row()->first();
+        $row()->update(['last_activity' => 1]);
+        $new = $touch();
+        $this->assertSame([$id, 1], [$new['id'], $row()->count()]);
+        $this->assertSame($new['token'], $data()['_token']);
+        $this->assertArrayNotHasKey($key, $data());
+
+        // A logout in another tab, between this request's garbage collection and its save, stands.
+        $row()->update($live);
+        $collected = 0;
+        DB::listen(function ($query) use (&$collected, $row): void {
+            if (str_starts_with($query->sql, 'delete') && str_contains($query->sql, 'last_activity')) {
+                $collected++;
+                $row()->delete();
+            }
+        });
+        $touch();
+        $this->assertSame([1, 0], [$collected, $row()->count()]);
+    }
+
     public function test_database_session_rows_follow_the_browser_through_logout(): void
     {
         config(['session.driver' => 'database', 'session.table' => 'sessions', 'cognate-bridge.session.keys' => ['desk']]);
@@ -645,6 +680,71 @@ class BridgeSessionTouchTest extends TestCase
 
         $this->assertTrue($held['started']);
         $this->assertSame($held['token'], $this->sessionData($held['id'])['_token']);
+    }
+
+    public function test_the_previous_page_and_the_intended_one_are_told_only_when_asked(): void
+    {
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $this->putInSession($id, '_previous.url', 'http://localhost/desk');
+        $this->putInSession($id, 'url.intended', 'http://localhost/keys');
+        $page = ['cookies' => $cookies, 'previous' => ['url' => 'http://localhost/now', 'route' => null]];
+
+        $plain = $this->touchRaw(['cookies' => $cookies])->assertOk()->json('result');
+        $this->assertArrayNotHasKey('previous_url', $plain);
+        $this->assertArrayNotHasKey('intended_url', $plain);
+        // The page before this request, not this request's own, which is kept all the same.
+        $told = $this->touchRaw($page + ['read_previous' => true, 'read_intended' => true])->assertOk()->json('result');
+        $this->assertSame(['http://localhost/desk', 'http://localhost/keys'], [$told['previous_url'], $told['intended_url']]);
+        $this->assertSame('http://localhost/now', $this->sessionData($id)['_previous']['url']);
+        $this->assertSame('http://localhost/keys', $this->sessionData($id)['url']['intended']);
+
+        $new = $this->touchRaw(['cookies' => new \stdClass, 'read_previous' => true, 'read_intended' => true])->assertOk()->json('result');
+        $this->assertSame(['', ''], [$new['previous_url'], $new['intended_url']]);
+        foreach (['read_previous', 'read_intended'] as $read) {
+            $this->touchRaw(['cookies' => $cookies, $read => 'yes'])->assertStatus(400);
+        }
+    }
+
+    public function test_the_page_a_guest_asked_for_is_kept_only_for_a_certain_guest(): void
+    {
+        $url = 'http://localhost/keys?a=1';
+        $asked = ['client' => ['ip' => '192.0.2.7', 'user_agent' => 'Example browser'], 'user' => 'web', 'intended' => $url];
+        $kept = fn (array $result): ?string => $this->sessionData($result['id'])['url']['intended'] ?? null;
+
+        $guest = $this->touchRaw($asked + ['cookies' => new \stdClass])->assertOk()->json('result');
+        $this->assertSame([true, $url], [$guest['intended_kept'], $kept($guest)]);
+
+        // A remember-me cookie: only PHP's guard knows.
+        $recaller = auth()->guard('web')->getRecallerName();
+        $doubt = $this->touchRaw($asked + ['cookies' => [$recaller => '1|token|hash']])->assertOk()->json('result');
+        $this->assertSame([true, false, null], [$doubt['user']['ask'], $doubt['intended_kept'], $kept($doubt)]);
+
+        $member = $this->touchRaw($asked + ['cookies' => $this->login()])->assertOk()->json('result');
+        $this->assertSame([false, null], [$member['intended_kept'], $kept($member)]);
+
+        // The close keeps it for a held session.
+        $held = $this->touchRaw($asked + ['cookies' => new \stdClass, 'hold' => true])->assertOk()->json('result');
+        $this->assertSame([false, null], [$held['intended_kept'], $kept($held)]);
+    }
+
+    public function test_the_intended_page_is_kept_and_taken_by_a_close_that_leaves_the_flash(): void
+    {
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $this->flashStatus($cookies, 'for the next page');
+        $close = ['cookies' => $cookies, 'close' => true, 'flash_seen' => []];
+
+        $this->bridge('POST', 'session/write', $close + ['ops' => [['op' => 'intended', 'url' => 'http://localhost/keys']]])->assertOk();
+        $this->assertSame('http://localhost/keys', $this->sessionData($id)['url']['intended']);
+        $this->assertSame('for the next page', $this->sessionData($id)['status']);
+        $this->assertEquals(['old' => ['status'], 'new' => []], $this->sessionData($id)['_flash']);
+
+        $this->bridge('POST', 'session/write', $close + ['ops' => [['op' => 'pull_intended']]])->assertOk();
+        $this->assertArrayNotHasKey('intended', $this->sessionData($id)['url'] ?? []);
+        foreach ([[], ['url' => ''], ['url' => ['a']]] as $url) {
+            $this->bridge('POST', 'session/write', $close + ['ops' => [['op' => 'intended'] + $url]])->assertStatus(400);
+        }
     }
 
     public function test_a_flash_that_cannot_leave_php_is_consumed_untold_and_an_unlisted_key_is_refused(): void

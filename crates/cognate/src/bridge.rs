@@ -911,6 +911,17 @@ pub struct SessionTouched {
     /// [`PhpBridge::session_close`]: another request may flash something before it.
     #[serde(default)]
     pub flash_seen: Option<Vec<String>>,
+    /// The last page the session saw before this request, when the touch asked
+    /// ([`SessionAsk::read_previous`]); empty for none.
+    #[serde(default)]
+    pub previous_url: Option<String>,
+    /// The page a guest was sent to the login from (`url.intended`), when the touch asked
+    /// ([`SessionAsk::read_intended`]); empty for none.
+    #[serde(default)]
+    pub intended_url: Option<String>,
+    /// [`SessionAsk::intended`] is in the session.
+    #[serde(default)]
+    pub intended_kept: bool,
 }
 
 /// What a touch asks of the session ([`PhpBridge::session_touch_user`]).
@@ -926,8 +937,12 @@ pub struct SessionAsk<'a> {
     /// (`cognate-bridge.session.keys`, `.flash`) here, before the action, and not at the close.
     pub writes: &'a [&'a str],
     pub flashes: &'a [&'a str],
-    /// The page a visitor whose session is ended here asked for (`url.intended`).
+    /// The page asked for, which a visitor that is certainly a guest, or whose session is ended
+    /// here, comes back to after the login (`url.intended`).
     pub intended: Option<String>,
+    /// Whether a redirect may go to the session's previous page, or to the intended one.
+    pub read_previous: bool,
+    pub read_intended: bool,
     /// The user's password isn't the one the session was made with: PHP looks for itself and ends
     /// the session ([`SessionUser::ended`]) as `AuthenticateSession` does.
     pub end: bool,

@@ -5,10 +5,7 @@
 use std::sync::{Arc, Mutex};
 
 use bridge_app::configure;
-use cognate::protocol::{
-    AUDIENCE_RUST, HEADER_COGNATE_DIRECTIVE, HEADER_COGNATE_DIRECTIVE_SIGNATURE,
-    HEADER_COGNATE_NONCE, HEADER_COGNATE_REPLAYABLE, SigningKey, flash_reroute_directive,
-};
+use cognate::protocol::{HEADER_COGNATE_DIRECTIVE, HEADER_COGNATE_NONCE, HEADER_COGNATE_REPLAYABLE};
 use cognate::{
     BridgeError, BridgeFuture, CallOptions, PhpBridge, PreviousUrl, SessionAsk, SessionSettings,
     SessionTouched, SessionVisitor, SessionWritten,
@@ -23,6 +20,8 @@ const NONCE: &str = "00112233445566778899aabbccddeeff";
 const OWN: &str = "http://localhost/notes/new";
 const LIST: &str = "http://localhost/notes/list";
 const OTHER: &str = "http://localhost/panel/notes";
+/// The page PHP's session saw last.
+const BEFORE: &str = "http://localhost/panel/before";
 
 /// What each request asked of PHP's session: whether a touch held it, and what a close wrote.
 #[derive(Debug, Clone, PartialEq)]
@@ -78,6 +77,7 @@ impl PhpBridge for Php {
         ask: SessionAsk<'a>,
     ) -> BridgeFuture<'a, SessionTouched> {
         ASKED.lock().unwrap().push(Asked::Touch(ask.hold));
+        let previous_url = ask.read_previous.then(|| BEFORE.to_owned());
         Box::pin(async {
             Ok(SessionTouched {
                 id: Some("i".repeat(40)),
@@ -95,6 +95,7 @@ impl PhpBridge for Php {
                 }),
                 xsrf: true,
                 flash_seen: Some(vec!["status".to_owned()]),
+                previous_url,
                 ..SessionTouched::default()
             })
         })
@@ -162,8 +163,6 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
     // A page that reads is touched and saved at once.
     assert_eq!(asked(), [Asked::Touch(false), Asked::Touch(false)]);
 
-    let key = SigningKey::peer(APP_KEY, AUDIENCE_RUST).unwrap();
-    let (directive, signature) = flash_reroute_directive(&key, NONCE).unwrap();
     for (path, body, referer, sent, want) in [
         ("/notes", "title=short", Some(OTHER), Sent::Bare, 200),
         ("/notes", "title=too+long", Some(OWN), Sent::Bare, 302),
@@ -172,12 +171,10 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         ("/notes", "title=too+long", Some(OTHER), Sent::Bare, 302),
         ("/notes", "title=too+long", Some(OTHER), Sent::Held, 302),
         // PHP's session names the page before it.
-        ("/notes", "title=too+long", None, Sent::Bare, 501),
-        ("/notes", "title=too+long", None, Sent::Streamed, 501),
-        ("/notes", "title=too+long", None, Sent::Held, 409),
-        ("/notes/stages", "title=", None, Sent::Held, 409),
-        // The first validation passed: what ran after it may have written something.
-        ("/notes/stages", "title=x", None, Sent::Held, 501),
+        ("/notes", "title=too+long", None, Sent::Bare, 302),
+        ("/notes", "title=too+long", None, Sent::Streamed, 302),
+        ("/notes", "title=too+long", None, Sent::Held, 302),
+        ("/notes/stages", "title=x", None, Sent::Held, 302),
         ("/notes/stages", "title=x", Some(OTHER), Sent::Held, 302),
         ("/notes/stages", "title=x", Some(OWN), Sent::Held, 302),
         // Into the error bag the form names.
@@ -204,27 +201,18 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         let response = request.await;
         assert_eq!(response.status().as_u16(), want, "{case}");
         let header = |name: &str| response.headers().get(name).map(|v| v.to_str().unwrap());
-        if want == 409 {
-            assert_eq!(header(HEADER_COGNATE_DIRECTIVE), Some(&*directive), "{case}");
-            assert_eq!(
-                header(HEADER_COGNATE_DIRECTIVE_SIGNATURE),
-                Some(&*signature),
-                "{case}"
-            );
-        } else {
-            assert_eq!(header(HEADER_COGNATE_DIRECTIVE), None, "{case}");
-        }
+        // This app answers it, behind the connector too.
+        assert_eq!(header(HEADER_COGNATE_DIRECTIVE), None, "{case}");
         // None of it stays in this app's own session.
         assert!(response.session("errors").is_none(), "{case}");
         let asked = asked();
         if want != 302 {
-            // Saved once, after an error too, or not at all where PHP answers instead.
-            let saved = (want != 409).then(|| Asked::Close(Vec::new()));
-            let all: Vec<Asked> = [Asked::Touch(true)].into_iter().chain(saved).collect();
-            assert_eq!(asked, all, "{case}");
+            // Saved once.
+            assert_eq!(asked, [Asked::Touch(true), Asked::Close(Vec::new())], "{case}");
             continue;
         }
-        assert_eq!(header("location"), referer, "{case}");
+        assert_eq!(header("location"), referer.or(Some(BEFORE)), "{case}");
+        assert!(response.text().contains(&format!("url='{}'", referer.unwrap_or(BEFORE))), "{case}");
         let bag = if path.contains("_error_bag") { "note" } else { "default" };
         let mut input = json!({"title": body.split_once('=').unwrap().1.replace('+', " ")});
         if bag == "note" {

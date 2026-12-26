@@ -839,15 +839,18 @@ pub(crate) mod router_errors_tests {
 /// This app's routes: (methods, URI, domain, what answers).
 pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/", None, Owner::Route("GET|HEAD /")),
+    (&["GET", "HEAD"], "/back", None, Owner::Route("GET|HEAD back")),
     (&["GET", "HEAD"], "/board", None, Owner::Route("GET|HEAD board")),
     (&["POST"], "/board", None, Owner::Route("POST board")),
     (&["POST"], "/board/full", None, Owner::Route("POST board/full")),
+    (&["POST"], "/board/turn", None, Owner::Route("POST board/turn")),
     (&["GET", "HEAD"], "/desk", None, Owner::Route("GET|HEAD desk")),
     (&["GET", "HEAD"], "/keys", None, Owner::Route("GET|HEAD keys")),
     (&["GET", "HEAD"], "/login", None, Owner::Route("GET|HEAD login")),
     (&["POST"], "/login", None, Owner::Route("POST login")),
     (&["POST"], "/logout", None, Owner::Route("POST logout")),
     (&["GET", "HEAD"], "/me", None, Owner::Route("GET|HEAD me")),
+    (&["GET", "HEAD"], "/resume", None, Owner::Route("GET|HEAD resume")),
     (&["GET", "HEAD"], "/verify", None, Owner::Route("GET|HEAD verify")),
     (&["GET", "HEAD"], "/storage/{*path}", None, Owner::Route("GET|HEAD storage/{path}")),
     (&["PUT"], "/storage/{*path}", None, Owner::Route("PUT storage/{path}")),

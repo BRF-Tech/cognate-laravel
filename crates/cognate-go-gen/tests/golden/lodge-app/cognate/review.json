@@ -20,7 +20,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/DoorController.php",
-            "sha256": "a6d9d54d8de400507292e35c60046ff8c23be79577b22f93092886496735b509"
+            "sha256": "4a9aa6a653083e33619883fdfa98730794b1f717c4fe42b4b372c6dae8cb435c"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"
@@ -43,7 +43,7 @@
         "binds": {
           "input": {
             "file": "app/Http/Controllers/DoorController.php",
-            "sha256": "a6d9d54d8de400507292e35c60046ff8c23be79577b22f93092886496735b509"
+            "sha256": "4a9aa6a653083e33619883fdfa98730794b1f717c4fe42b4b372c6dae8cb435c"
           }
         },
         "note": "no middleware checks the caller on every route: a logged-in user is the safe default to approve or change"

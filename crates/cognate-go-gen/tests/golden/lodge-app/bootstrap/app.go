@@ -31,6 +31,9 @@ func Options() laravel.Options {
 	php.CognateRoutes = routes.Cognate
 	php.FlashReaders = routes.FlashReaders
 	php.SessionWriters = routes.SessionWriters
+	php.GuestPages = routes.GuestPages
+	php.GoesBack = true
+	php.PullsIntended = true
 	php.ValidatesFirst = routes.ValidatesFirst
 	bridgeapp.FlashedKeys = []string{"status"}
 	php.Views = resources.Views
