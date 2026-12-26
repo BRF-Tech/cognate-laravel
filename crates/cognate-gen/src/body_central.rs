@@ -7,7 +7,8 @@
 //!
 //! What such a query holds (a value of its clauses, of a row it writes) is run where the query is,
 //! on both targets, where PHP reads it on the current connection first: another query there is a
-//! gap too, on every database.
+//! gap too, on every database. The model's observers are not: PHP runs them with the connection that
+//! was current, and so do both targets (`target::upsert`, `php.InCurrent`).
 
 use super::app::{AppE, AppS};
 use super::walk::{Visit, each_call_in_stmts};
@@ -62,9 +63,24 @@ impl T<'_, '_> {
         Some(read)
     }
 
-    /// Whether the body of the app's function shows that it uses no database: it, and each function
-    /// it calls, is translated and has only what [`computes`].
+    /// Whether the body of the app's function shows that it uses no database: it has only what
+    /// [`computes`].
     fn reads_no_rows(&self, function: &str) -> bool {
+        self.has_only(function, computes)
+    }
+
+    /// Whether an observer of a model on a named connection does on the current one what PHP does:
+    /// not one that starts a tenant, nor one that sends a job, which waits for the transaction of
+    /// either connection.
+    fn runs_on_current(&self, function: &str) -> bool {
+        self.has_only(function, |v| {
+            !matches!(v, Visit::Dispatch(_) | Visit::Call { tenant: true, .. })
+        })
+    }
+
+    /// Whether the app's function, and each function it calls, is translated and has only what
+    /// `fits`.
+    fn has_only(&self, function: &str, fits: fn(Visit<'_>) -> bool) -> bool {
         let Some(app) = self.ctx.app else {
             return false;
         };
@@ -76,7 +92,7 @@ impl T<'_, '_> {
             };
             let mut plain = true;
             each_call_in_stmts(&body, &mut |v| {
-                plain &= computes(v);
+                plain &= fits(v);
                 if let Visit::Call { function, .. } = v
                     && seen.insert(function.to_owned())
                 {
@@ -103,6 +119,9 @@ impl T<'_, '_> {
                 moved.insert(format!("`{what}`"));
             }
             Visit::MovedCall(function) if !self.reads_no_rows(function) => {
+                moved.insert(format!("`{function}`"));
+            }
+            Visit::HookCall(function) if !self.runs_on_current(function) => {
                 moved.insert(format!("`{function}`"));
             }
             _ => {}

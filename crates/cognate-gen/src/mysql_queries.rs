@@ -430,6 +430,7 @@ impl Look<'_> {
             | Visit::OwnConnection(_)
             | Visit::Moved(_)
             | Visit::MovedCall(_)
+            | Visit::HookCall(_)
             | Visit::Var(_)
             | Visit::Login
             | Visit::Read(_)

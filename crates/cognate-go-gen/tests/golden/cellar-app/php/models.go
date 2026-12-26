@@ -37,14 +37,33 @@ func WithCentral(ctx context.Context, central *db.DB) context.Context {
 
 // OnCentral runs fn with r on the app's default (central) database: a query on the
 // connection a model names ($connection = 'pgsql', stancl's CentralConnection) inside a
-// tenant. Outside one the default connection is the central one already.
+// tenant. Outside one the default connection is the central one already, and so it is in
+// tenancy()->central() inside one, whose transaction may be open.
 func OnCentral[T any](r *web.Request, fn func(r *web.Request) (T, error)) (T, error) {
-	central, ok := r.Value(centralKey{}).(*db.DB)
-	if !ok {
+	if onCentral(r) {
 		return fn(r)
 	}
+	central, _ := centralDatabase(r)
 
-	return fn(r.WithContext(central.Context(r.Context())))
+	return fn(r.WithContext(central))
+}
+
+// onCentral reports whether ctx runs on the central database, or in a transaction there.
+func onCentral(ctx context.Context) bool {
+	central, ok := ctx.Value(centralKey{}).(*db.DB)
+
+	return !ok || db.From(ctx).Pool() == central.Pool()
+}
+
+// InCurrent is r on the connection of current, the request before OnCentral ran a write of a model
+// on the central database: PHP runs the model's observers with the connection that was current. If
+// that was the central one, r stays in the savepoint the write may have opened.
+func InCurrent(r, current *web.Request) *web.Request {
+	if onCentral(current) {
+		return r
+	}
+
+	return r.WithContext(db.From(current).Context(r.Context()))
 }
 
 // OnNamed is OnCentral for a model whose connection a setting names (its getConnectionName()), read
