@@ -23,6 +23,24 @@ foreach ([1, 2, 3, 4] as $id) {
         }
     }
 }
+foreach (['asked', 'guarded'] as $path) {
+    foreach (['', '?dir=', '?dir=asc', '?dir=ASC', '?dir=desc', '?dir=DESC', '?dir=down'] as $dir) {
+        $cases[] = ['GET', "sorted/$path$dir", null];
+    }
+}
+foreach (['falling', 'capitals', 'rising', 'down', 'missing'] as $path) {
+    $cases[] = ['GET', "sorted/$path", null];
+}
+foreach (['asked', 'one', 'strict', 'loose', 'guarded'] as $path) {
+    foreach (['1', '01', 'a', 'b'] as $code) {
+        foreach ($path === 'asked' || $path === 'guarded' ? ['', '&strict=yes', '&strict=no'] : [''] as $strict) {
+            $cases[] = ['GET', "listed/$path?code=$code$strict", null];
+        }
+    }
+}
+foreach (['computed', 'written', 'plain'] as $path) {
+    $cases[] = ['GET', "moved/$path", null];
+}
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];
 foreach ($cases as [$m, $path, $body]) {
