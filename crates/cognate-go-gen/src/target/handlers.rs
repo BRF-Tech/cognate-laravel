@@ -5346,6 +5346,21 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.OptUncastTimeText({})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Time)))
             }
+            // A MySQL DATE column keeps the day of the text Eloquent stores.
+            ("date_cast_from_text", [Ty::Str])
+                if self.cx.app.driver == cognate_gen::ir::Driver::MySql =>
+            {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.DayFromText({})", code(0)));
+                (t, Ty::Time)
+            }
+            ("opt_date_cast_from_text", [Ty::Opt(v)])
+                if **v == Ty::Str && self.cx.app.driver == cognate_gen::ir::Driver::MySql =>
+            {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptDayFromText({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Time)))
+            }
             ("int_from_text", [Ty::Str]) => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.IntFromText({})", code(0)));

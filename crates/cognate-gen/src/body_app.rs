@@ -8283,6 +8283,9 @@ impl T<'_, '_> {
             };
             if let Some((op, from_opt)) = op {
                 self.date_text_gap(line, column);
+                let mysql = self
+                    .app()
+                    .is_some_and(|app| app.driver == Some(ir::Driver::MySql));
                 let g = Gap {
                     class: GapClass::NotYet,
                     construct:
@@ -8295,7 +8298,7 @@ impl T<'_, '_> {
                     ),
                     bridge: None,
                 };
-                if !self.runtime_gaps.contains(&g) {
+                if !mysql && !self.runtime_gaps.contains(&g) {
                     self.runtime_gaps.push(g);
                 }
                 return Some((

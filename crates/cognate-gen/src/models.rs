@@ -835,6 +835,10 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                             }
                         }
                         _ if col.name.ends_with("_id") => false,
+                        _ if col.ty == "date" => {
+                            field.ty == FieldType::Date
+                                && field.uncast_time.as_ref().is_none_or(|u| u.unknown.is_none())
+                        }
                         // PHP reads a DECIMAL as text, and a FLOAT or DOUBLE as a float.
                         _ if crate::mysql::decimal(&col.ty).is_some() && field.scale.is_none() => {
                             field.ty == FieldType::Decimal

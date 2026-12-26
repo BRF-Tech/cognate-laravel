@@ -69,3 +69,29 @@ func OptFitsDecimal(f *float64, scale int64) (*float64, error) {
 
 	return &v, err
 }
+
+// DayFromText is text written to a `date`-cast attribute. Eloquent stores its `Y-m-d H:i:s`, a
+// DATE column keeps the day, and the cast reads that day's start in the app's zone.
+func DayFromText(text string) (time.Time, error) {
+	t, err := DateFromText(text)
+	if err != nil {
+		return t, err
+	}
+	t = t.In(Zone)
+	y, m, d := t.Date()
+
+	return time.Date(y, m, d, 0, 0, 0, 0, t.Location()), nil
+}
+
+// OptDayFromText is DayFromText of text that may be null (null stays null).
+func OptDayFromText(text *string) (*time.Time, error) {
+	if text == nil {
+		return nil, nil
+	}
+	t, err := DayFromText(*text)
+	if err != nil {
+		return nil, err
+	}
+
+	return &t, nil
+}

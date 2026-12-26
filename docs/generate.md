@@ -68,8 +68,9 @@ written to an integer column: MySQL would round or convert it. So does a row who
 UNSIGNED is above the signed range. A timestamp or datetime column of any name reads and
 writes through its `datetime` cast, with 0 or 6 fractional digits. Without the cast PHP shows
 the stored text, so each use of that column answers a named 501 and the rest of the model
-works. TINYTEXT, TEXT, MEDIUMTEXT and LONGTEXT read alike. A model with a DATE column stays in
-PHP.
+works. TINYTEXT, TEXT, MEDIUMTEXT and LONGTEXT read alike. A DATE column
+with a `date` cast shows the start of its day in the application's zone; without the cast its
+uses answer a named 501, as a timestamp's do.
 
 A DECIMAL column without a cast, or with `decimal:n` where n is the column's scale, reads as
 its text, trailing zeros included, and never passes through a float. Writing one answers a
