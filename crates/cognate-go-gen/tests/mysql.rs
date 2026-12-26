@@ -125,19 +125,11 @@ fn mysql_schema_and_connection_are_shared_by_both_targets() {
             "{:?}",
             model.reasons
         );
-        for (action, reason) in [
-            ("BargeController@rename", "route model binding"),
-            ("ChestController@store", "unique validation"),
-        ] {
-            let id = format!(r"handler:App\Http\Controllers\{action}");
-            let handler = generated.report.units.iter().find(|u| u.id == id).unwrap();
-            assert_eq!(handler.status, cognate_gen::report::Status::Partial);
+        for action in ["BargeController@rename", "ChestController@store"] {
+            let handler = unit(&format!(r"handler:App\Http\Controllers\{action}"));
             assert!(
-                handler
-                    .gaps
-                    .iter()
-                    .any(|gap| gap.construct == format!("unverified MySQL {reason}")),
-                "{id}: {:?}",
+                handler.gaps.iter().all(|g| !g.construct.contains("MySQL")),
+                "{action}: {:?}",
                 handler.gaps
             );
         }
@@ -154,7 +146,7 @@ fn mysql_schema_and_connection_are_shared_by_both_targets() {
 }
 
 #[test]
-fn mysql_only_uses_models_in_whole_read_actions() {
+fn mysql_translates_a_query_or_names_what_it_would_answer_otherwise() {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
     let dir = tempfile::tempdir().unwrap();
@@ -316,7 +308,14 @@ class Filtered extends \Illuminate\Foundation\Http\FormRequest {
         ] {
             let id = format!(r"handler:App\Http\Controllers\BargeController@{action}");
             let unit = out.report.units.iter().find(|u| u.id == id).unwrap();
-            if matches!(action, "show" | "index") {
+            if matches!(action, "countChanges" | "helper" | "service" | "form") {
+                // Whatever else no database translates, the query is PHP's.
+                assert!(
+                    unit.gaps.iter().all(|g| !g.construct.contains("MySQL")),
+                    "{id} {:?}",
+                    unit.gaps
+                );
+            } else if matches!(action, "show" | "index" | "write") {
                 assert_eq!(
                     unit.status,
                     cognate_gen::report::Status::Generated,
@@ -324,12 +323,7 @@ class Filtered extends \Illuminate\Foundation\Http\FormRequest {
                     unit.gaps
                 );
             } else {
-                assert_eq!(unit.status, cognate_gen::report::Status::Partial);
-                assert!(
-                    unit.gaps
-                        .iter()
-                        .any(|g| g.construct.contains("unverified MySQL"))
-                );
+                assert_eq!(unit.status, cognate_gen::report::Status::Partial, "{id}");
             }
         }
     }
@@ -633,17 +627,12 @@ const QUERIES: &[(&str, &str, &str)] = &[
     (
         "Sent",
         "public function handle(Request $request, Closure $next) { if (Barge::where('name', $request->input('q'))->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
-    ),
-    (
-        "Held",
-        "public function handle(Request $request, Closure $next) { $q = $request->input('q'); if (! $q) { abort(400); } if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Number",
         "public function handle(Request $request, Closure $next) { if (Barge::where('name', 5)->count() > 0) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Helped",
@@ -691,59 +680,65 @@ const QUERIES: &[(&str, &str, &str)] = &[
     (
         "Typed",
         "public function handle(Request $request, Closure $next, int $q) { if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Mixed",
         "public function handle(Request $request, Closure $next, int|float $q) { if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Counted",
         "public function handle(Request $request, Closure $next, $q = 5) { if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Each",
         "public function handle(Request $request, Closure $next) { $q = 'x'; foreach ([5] as $q) { if (Barge::where('name', $q)->exists()) { abort(403); } } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Unpacked",
         "public function handle(Request $request, Closure $next) { $q = 'x'; [$q] = [5]; if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Listed",
         "public function handle(Request $request, Closure $next) { $q = 'x'; list($q) = [5]; if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Shared",
         "public function handle(Request $request, Closure $next) { $q = 'x'; $r = &$q; $r = 5; if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Extracted",
         "public function handle(Request $request, Closure $next) { $q = 'x'; extract(['q' => 5]); if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Filled",
         "public function handle(Request $request, Closure $next) { $q = 'x'; preg_match('/x/', 'x', $q); if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Inner",
         "public function handle(Request $request, Closure $next) { $q = 'x'; if (collect([5])->contains(fn ($q) => Barge::where('name', $q)->exists())) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Checked",
         "public function handle(Request $request, Closure $next) { $request->validate(['q' => 'exists:barges,name']); return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
 ];
+
+/// The request's own value: read as the text it is, so a JSON number answers 501 as it is read.
+const HELD: (&str, &str) = (
+    "Held",
+    "public function handle(Request $request, Closure $next) { $q = $request->input('q'); if (! $q) { abort(400); } if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+);
 
 const PASSED: &[(&str, &str)] = &[
     (
@@ -780,14 +775,20 @@ const PASSED: &[(&str, &str)] = &[
 ];
 
 #[test]
-fn a_middleware_query_is_measured_or_answers_501() {
+fn a_middleware_query_binds_what_php_binds_or_answers_501() {
     let mut classes: Vec<(&str, &str)> = QUERIES.iter().map(|(c, b, _)| (*c, *b)).collect();
     classes.extend(PASSED);
+    classes.push(HELD);
     for out in reports("mysql", &classes, &[], &[]) {
+        let read = out
+            .files
+            .iter()
+            .any(|f| f.contents.contains("sent_opt_text(") || f.contents.contains("SentOptText("));
+        assert!(read, "{HELD:?} doesn't tell a number from a text");
         for (class, _, why) in QUERIES {
             let found = gaps(&out, &format!(r"middleware:App\Http\Middleware\{class}"));
             assert!(
-                found.iter().any(|g| g.starts_with(why)) && found.len() > 1,
+                found.iter().any(|g| g.starts_with(why)),
                 "{class}: {found:?}"
             );
         }

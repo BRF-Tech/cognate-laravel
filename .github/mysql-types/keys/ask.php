@@ -9,6 +9,7 @@ $seed = function () use ($d, $tables) { foreach ($tables as $t => $rows) { $d->e
 $cases = [];
 $send = function (string $m, string $p, ?array $b = null) use (&$cases) { $cases[] = [$m, $p, 'application/json', $b === null ? '' : json_encode($b, JSON_PRESERVE_ZERO_FRACTION)]; if ($b && count(array_filter($b, 'is_string')) === count($b)) { $cases[] = [$m, $p, 'application/x-www-form-urlencoded', http_build_query($b)]; } };
 
+foreach (['shop', 'mooring', 'item'] as $x) { foreach (['part', 'each', 'one', 'first'] as $y) { $send('GET', "some/$x/$y"); } }
 foreach (['shops', 'shops/full', 'shops/counted', 'owned', 'wrong', 'moorings', 'owner/1', 'owner/2', 'owner/5', 'owner/6'] as $x) { $send('GET', $x); }
 foreach (['acme', 'ACME', 'Acme%20', '%20acme', '1', '01', '1.0', '0', '00', 'cafe', 'caf%C3%A9', 'CAFE%CC%81', '2x', '2', 'gone', 'a%27b', str_repeat('a', 300)] as $k) {
     $send('GET', "shops/$k"); $send('GET', "loaded/$k"); $send('DELETE', "shops/$k"); $send('PUT', "shops/$k", ['name' => 'new']); $send('PUT', "shops/$k", ['id' => 'moved', 'name' => 'new']);
