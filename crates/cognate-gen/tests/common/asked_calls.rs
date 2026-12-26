@@ -456,10 +456,10 @@ pub fn write(
             Vec::new()
         }
         "asked-cache" => {
-            let model = std::fs::read_to_string(to.join("app/Models/Galley.php")).unwrap();
+            let model = std::fs::read_to_string(to.join("app/Models/Ferry.php")).unwrap();
             assert!(model.contains("Cache::rememberForever("));
             let model = model.replace("Cache::rememberForever(", "Cache::sear(");
-            write("app/Models/Galley.php", &model);
+            write("app/Models/Ferry.php", &model);
             Vec::new()
         }
         other => panic!("{other}"),

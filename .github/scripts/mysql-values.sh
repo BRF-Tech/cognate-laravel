@@ -215,6 +215,7 @@ namespace App\Http\Controllers;
 use App\Models\Barge;
 use App\Models\Berth;
 use App\Models\Entry;
+use App\Models\Mark;
 use App\Models\Quay;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -281,14 +282,14 @@ class BargeController {
     public function quayforced() { $quay = Quay::where('id', 2)->firstOrFail(); $quay->forceFill(['name'=>'forced'])->save(); return response()->noContent(); }
     public function quaydraft() { $quay = Quay::firstOrNew(['name'=>'draft']); $quay->save(); return response()->noContent(); }
     public function quayread() { $quay = Quay::where('id', 2)->firstOrFail(); $quay->refresh(); return response()->json([$quay]); }
-    public function quaybarge() { Barge::on('mysql')->updateOrCreate(['name'=>'named'], ['name'=>'named']); return response()->noContent(); }
+    public function quaybarge() { Mark::on('mysql')->updateOrCreate(['name'=>'named'], ['name'=>'named']); return response()->noContent(); }
     public function quaybargenew() {
-        $barge = Barge::on('mysql')->firstOrCreate(['name'=>'named']);
+        $barge = Mark::on('mysql')->firstOrCreate(['name'=>'named']);
         if (! $barge->wasRecentlyCreated) { abort(409); }
         return response()->noContent();
     }
     public function quaybargeold() {
-        $barge = Barge::on('mysql')->firstOrCreate(['name'=>'south']);
+        $barge = Mark::on('mysql')->firstOrCreate(['name'=>'south']);
         if ($barge->wasRecentlyCreated) { abort(409); }
         return response()->noContent();
     }
