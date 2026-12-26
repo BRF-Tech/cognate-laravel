@@ -13744,9 +13744,8 @@ fn ask(
         .filter(|(method, calls)| !calls.is_empty() && !plain.contains_key(*method))
         .map(|(method, _)| method.clone())
         .collect();
-    let same = |now: &BTreeMap<String, Shown>, method: &String| {
-        now.get(method) == plain.get(method)
-    };
+    let same =
+        |now: &BTreeMap<String, Shown>, method: &String| now.get(method) == plain.get(method);
     // A name PHP doesn't know is refused: another translation than the one without it is wrong too.
     let answers = |now: &BTreeMap<String, Shown>, method: &String| {
         now.get(method)

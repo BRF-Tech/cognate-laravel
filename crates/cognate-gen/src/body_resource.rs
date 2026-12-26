@@ -865,10 +865,12 @@ impl T<'_, '_> {
             };
             // `new XResource($this->whenLoaded('x'))` or `new XResource($this->x)`.
             let (relation, held) = match (when_loaded(arg), this_prop(arg)) {
-                (Some([name]), _) if name.plain() => match self.relation_held(line, &name.value, place)? {
-                    Some((relation, true)) => (relation.clone(), place.held.of(&relation)),
-                    _ => return Some(None),
-                },
+                (Some([name]), _) if name.plain() => {
+                    match self.relation_held(line, &name.value, place)? {
+                        Some((relation, true)) => (relation.clone(), place.held.of(&relation)),
+                        _ => return Some(None),
+                    }
+                }
                 (None, Some(name)) if self.has_relation(place.model, name) => {
                     (name.to_owned(), place.held.of(name))
                 }
