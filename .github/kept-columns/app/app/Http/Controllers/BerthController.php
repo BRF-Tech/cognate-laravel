@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Berth;
 use App\Models\Jetty;
+use App\Models\Lantern;
 use App\Models\Pier;
 use App\Models\Slip;
 use App\Models\Wharf;
@@ -29,6 +30,16 @@ class BerthController extends Controller
     public function missing()
     {
         return response()->json(['name' => Slip::where('id', 1)->first()?->name]);
+    }
+
+    public function on()
+    {
+        return response()->json(['name' => Lantern::on('')->where('id', 1)->first()?->name]);
+    }
+
+    public function find()
+    {
+        return response()->json(['name' => Lantern::on('')->find(1)?->name]);
     }
 
     public function blank()

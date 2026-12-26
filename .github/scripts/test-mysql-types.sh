@@ -111,13 +111,13 @@ queue_tables() {
     root -e 'DROP DATABASE IF EXISTS types_empty; CREATE DATABASE types_empty CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
     (use empty && cd "$2" && CACHE_STORE=memory timeout 120 "$3" migrate --force)
     local t
-    for t in jobs failed_jobs job_batches job_batch_jobs; do root -e "CREATE TABLE types_$1.cognate_$t LIKE types_empty.cognate_$t"; done
+    for t in jobs failed_jobs job_batches job_batch_jobs; do root -e "CREATE TABLE IF NOT EXISTS types_$1.cognate_$t LIKE types_empty.cognate_$t"; done
 }
 one_app() {
     # The application's zone and the one its MySQL session has.
     # One round is one of these, or the application on SQLite.
     zones=(utc)
-    case $app in times) zones=(utc berlin session) ;; numbers) zones=(utc berlin sao-paulo) ;; changes) zones=(utc sqlite sqlite-berlin) ;; esac
+    case $app in times) zones=(utc berlin session) ;; numbers) zones=(utc berlin sao-paulo) ;; stores) zones=(utc blank) ;; changes) zones=(utc sqlite sqlite-berlin) ;; esac
     export QUEUE_CONNECTION=sync
     [[ $app != stores ]] || export QUEUE_CONNECTION=database
     laravel=$work/$app
@@ -137,6 +137,8 @@ one_app() {
         sao-paulo) sed -i "s#'timezone' => '[^']*'#'timezone' => 'America/Sao_Paulo'#" "$laravel/config/app.php" ;;
         session) sed -i "0,/'driver' => 'mysql',/s##'driver' => 'mysql', 'timezone' => '+00:00',#" "$laravel/config/database.php" ;;
         esac
+        # The queue's, the cache's and the session's connection without a name.
+        [[ $zone != blank ]] || export DB_QUEUE_CONNECTION= DB_QUEUE_FAILED_CONNECTION= DB_CACHE_CONNECTION= DB_CACHE_LOCK_CONNECTION= SESSION_CONNECTION=
         [[ $zone != *berlin ]] || grep -q "'Europe/Berlin'" "$laravel/config/app.php"
         [[ $zone != sao-paulo ]] || grep -q "'America/Sao_Paulo'" "$laravel/config/app.php"
         [[ $zone != session ]] || grep -q "'timezone' => '+00:00'" "$laravel/config/database.php"
