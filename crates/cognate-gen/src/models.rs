@@ -933,7 +933,9 @@ fn boots_write_events(class: &str, m: &php::FunctionLike) -> bool {
         && !matches!(name.as_str(), "boot" | "boottraits" | "bootifnotbooted")
         && m.body.iter().all(|s| {
             matches!(s, php::Stmt::Expr(_, Expr::StaticCall { class: on, method, .. })
-                if on == class && crate::model_events::MODEL_EVENTS.contains(&method.as_str()))
+                if on == class
+                    && crate::model_events::MODEL_EVENTS.contains(&method.as_str())
+                    && !crate::model_events::READ_EVENTS.contains(&method.as_str()))
         })
 }
 
