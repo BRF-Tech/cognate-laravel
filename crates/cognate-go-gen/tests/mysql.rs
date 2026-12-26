@@ -1251,9 +1251,17 @@ fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
     });
     let path = dir.path().join("schema.json");
     std::fs::write(&path, serde_json::to_vec(&schema).unwrap()).unwrap();
+    // The models as the facts have them with this database: on the default connection.
+    let facts = dir.path().join("php-facts.json");
+    let text = std::fs::read_to_string(fixture.join("php-facts.json")).unwrap();
+    std::fs::write(
+        &facts,
+        text.replace(r#""database": "pgsql""#, r#""database": "mysql""#),
+    )
+    .unwrap();
     let options = Options {
         app_dir,
-        php_facts: fixture.join("php-facts.json"),
+        php_facts: facts,
         audit: None,
         schema: SchemaSource::File(path),
         package: Some("mysql-fixture".to_owned()),
