@@ -1201,6 +1201,12 @@ fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
         "\"name\": \"stancl/tenancy\",\n            \"version\": \"v3.10.1\"",
         &format!("\"name\": \"stancl/tenancy\",\n            \"version\": \"{version}\""),
     );
+    // The package's own configuration, which makes the tenant's key a text.
+    change(
+        "config/tenancy.php",
+        "return [",
+        r"return ['id_generator' => \Stancl\Tenancy\UUIDGenerator::class,",
+    );
     change(
         "app/Http/Middleware/TenantFromSignedToken.php",
         "Tenant::on('pgsql')",
