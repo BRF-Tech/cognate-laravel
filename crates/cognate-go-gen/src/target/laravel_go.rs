@@ -415,6 +415,11 @@ impl Target for LaravelGo {
                         "Both of the Go target's databases (PostgreSQL, SQLite)\n// quote a column with double quotes.",
                         "MySQL quotes a\n// column with backquotes.",
                     );
+                source = source.replacen(
+                    "\t\"context\"\n\t\"errors\"\n",
+                    "\t\"context\"\n\t\"encoding/json\"\n\t\"errors\"\n",
+                    1,
+                );
                 source.push_str(include_str!(
                     "../../templates/laravel-go/mysql_insert.go.inc"
                 ));

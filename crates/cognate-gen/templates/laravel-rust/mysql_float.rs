@@ -104,6 +104,171 @@ pub fn opt_fits_decimal(value: Option<f64>, scale: i64) -> laravel::Result<Optio
     value.map(|v| fits_decimal(v, scale)).transpose()
 }
 
+const OTHER_NUMBER: &str = "a number its column doesn't give back as PHP's model holds it";
+
+/// The text PHP binds for a number.
+fn number_text(v: &Value) -> laravel::Result<String> {
+    match v {
+        Value::Number(n) => match n.as_i64() {
+            Some(i) => Ok(i.to_string()),
+            None => float_text(n.as_f64().unwrap_or(0.0)),
+        },
+        Value::String(s) => Ok(s.clone()),
+        _ => Err(not_translated(OTHER_NUMBER)),
+    }
+}
+
+/// The number `text` spells, with `scale` digits after its point, rounded half up as MySQL and the
+/// `decimal` cast round it. `None` for text that is no number, a negative one that rounds to zero,
+/// and one of more digits than a DECIMAL has.
+fn decimal_text(text: &str, scale: usize) -> Option<String> {
+    let (negative, body) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, text.strip_prefix('+').unwrap_or(text)),
+    };
+    let (mantissa, exponent) = match body.split_once(['e', 'E']) {
+        Some((m, e)) => (m, e.parse::<i64>().ok().filter(|e| e.abs() <= 400)?),
+        None => (body, 0),
+    };
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let mut digits: Vec<u8> = [whole, fraction].concat().into_bytes();
+    if digits.is_empty() || digits.len() > 400 || !digits.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    let zero = digits.iter().all(|d| *d == b'0');
+    let extra = i64::try_from(fraction.len()).ok()? - exponent - i64::try_from(scale).ok()?;
+    if extra <= 0 {
+        digits.resize(digits.len() + usize::try_from(-extra).ok()?, b'0');
+    } else {
+        let extra = usize::try_from(extra).ok()?;
+        if extra > digits.len() {
+            digits = vec![b'0'];
+        } else {
+            let up = digits[digits.len() - extra] >= b'5';
+            digits.truncate(digits.len() - extra);
+            digits.insert(0, b'0');
+            if up {
+                for d in digits.iter_mut().rev() {
+                    if *d == b'9' {
+                        *d = b'0';
+                    } else {
+                        *d += 1;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if digits.len() <= scale {
+        let mut padded = vec![b'0'; scale + 1 - digits.len()];
+        padded.append(&mut digits);
+        digits = padded;
+    }
+    let lead = digits.iter().take_while(|d| **d == b'0').count();
+    digits.drain(..lead.min(digits.len() - scale - 1));
+    if digits.len() > 65 + scale {
+        return None;
+    }
+    let none = digits.iter().all(|d| *d == b'0');
+    if negative && none && !zero {
+        return None;
+    }
+    let mut out = String::from_utf8(digits).ok()?;
+    if scale > 0 {
+        out.insert(out.len() - scale, '.');
+    }
+    if negative && !none {
+        out.insert(0, '-');
+    }
+    Some(out)
+}
+
+/// A number for a DECIMAL column, as the column holds it; one outside its range is the
+/// database's error. `exact` takes only the text the row gives back.
+pub fn opt_decimal_sent(v: Value, scale: i64, exact: bool) -> laravel::Result<Option<laravel::numeric::Decimal>> {
+    if v.is_null() {
+        return Ok(None);
+    }
+    let text = number_text(&v)?;
+    decimal_text(&text, usize::try_from(scale).unwrap_or(0))
+        .filter(|kept| !exact || v.as_str() == Some(kept))
+        .and_then(|kept| kept.parse().ok())
+        .map(Some)
+        .ok_or_else(|| not_translated(OTHER_NUMBER))
+}
+
+pub fn decimal_sent(v: Value, scale: i64, exact: bool) -> laravel::Result<laravel::numeric::Decimal> {
+    opt_decimal_sent(v, scale, exact)?.ok_or_else(|| not_translated(OTHER_NUMBER))
+}
+
+/// A number for a column PHP reads as a float: a DECIMAL of the scale `kind`, a DOUBLE (-1) or a
+/// FLOAT (-2). PHP's model shows the number it was given, so only one the row gives back is
+/// taken: PHP binds fourteen digits, a FLOAT gives six, a DECIMAL its scale.
+pub fn opt_float_sent(v: Value, kind: i64, exact: bool) -> laravel::Result<Option<f64>> {
+    if v.is_null() {
+        return Ok(None);
+    }
+    let text = number_text(&v)?;
+    let given = match &v {
+        Value::Number(n) => n.as_f64(),
+        _ => decimal_text(&text, 30).and_then(|_| text.parse().ok()),
+    };
+    let kept = |x: f64| match usize::try_from(kind) {
+        Ok(scale) => {
+            let held = decimal_text(&text, scale);
+            (!exact || held.as_deref() == v.as_str() && held.is_some())
+                && held.and_then(|t| t.parse().ok()) == Some(x)
+        }
+        Err(_) => (!exact || v.is_number()) && (kind == -1 || six_digits(x as f32) == x),
+    };
+    match given {
+        Some(x) if x.is_finite() && !(x == 0.0 && x.is_sign_negative()) && float_param(x)? == x && kept(x) => {
+            Ok(Some(x))
+        }
+        _ => Err(not_translated(OTHER_NUMBER)),
+    }
+}
+
+pub fn float_sent(v: Value, kind: i64, exact: bool) -> laravel::Result<f64> {
+    opt_float_sent(v, kind, exact)?.ok_or_else(|| not_translated(OTHER_NUMBER))
+}
+
+/// A float attribute, which may be null.
+pub trait HeldFloat {
+    fn held(self) -> Option<f64>;
+}
+
+impl HeldFloat for f64 {
+    fn held(self) -> Option<f64> {
+        Some(self)
+    }
+}
+
+impl HeldFloat for MysqlFloat {
+    fn held(self) -> Option<f64> {
+        Some(self.0)
+    }
+}
+
+impl<T: HeldFloat> HeldFloat for Option<T> {
+    fn held(self) -> Option<f64> {
+        self.and_then(T::held)
+    }
+}
+
+/// Eloquent's change check of a `float` cast.
+pub fn float_changed(value: impl HeldFloat, original: impl HeldFloat) -> bool {
+    match (value.held(), original.held()) {
+        (Some(a), Some(b)) => (a - b).abs() >= f64::EPSILON * 4.0,
+        (a, b) => a.is_some() != b.is_some(),
+    }
+}
+
+/// Eloquent's change check of a float without a cast.
+pub fn float_text_changed(value: impl HeldFloat, original: impl HeldFloat) -> bool {
+    value.held().map(float_to_string) != original.held().map(float_to_string)
+}
+
 /// Text a CHAR column gives back as it was written: MySQL drops the spaces it ends with, and
 /// PHP's model keeps them until the row is read again.
 pub fn fits_char(value: String) -> laravel::Result<String> {
@@ -119,7 +284,67 @@ pub fn opt_fits_char(value: Option<String>) -> laravel::Result<Option<String>> {
 
 #[cfg(test)]
 mod mysql_float_tests {
-    use super::{fits_char, fits_decimal, six_digits};
+    use super::{decimal_text, fits_char, fits_decimal, opt_decimal_sent, opt_float_sent, sent_changed, six_digits};
+    use serde_json::json;
+
+    #[test]
+    fn a_decimal_is_rounded_as_the_column_rounds_it() {
+        for (text, want) in [
+            ("1", Some("1.00")),
+            ("+1.5", Some("1.50")),
+            (".5", Some("0.50")),
+            ("5.", Some("5.00")),
+            ("01.5", Some("1.50")),
+            ("1e2", Some("100.00")),
+            ("12.345", Some("12.35")),
+            ("12.344", Some("12.34")),
+            ("0.005", Some("0.01")),
+            ("9.995", Some("10.00")),
+            ("-0", Some("0.00")),
+            ("-1.5", Some("-1.50")),
+            ("1.0E-7", Some("0.00")),
+            ("-0.001", None),
+            ("x", None),
+            ("", None),
+            ("1e999", None),
+        ] {
+            assert_eq!(decimal_text(text, 2).as_deref(), want, "{text}");
+        }
+        assert_eq!(decimal_text("12.5", 0).as_deref(), Some("13"));
+    }
+
+    #[test]
+    fn a_number_is_taken_where_the_row_gives_it_back() {
+        let decimal = |v, exact| opt_decimal_sent(v, 2, exact).map(|d| d.map(|d| d.to_string()));
+        assert_eq!(decimal(json!(1.5), false).unwrap().as_deref(), Some("1.50"));
+        assert_eq!(decimal(json!("1.50"), true).unwrap().as_deref(), Some("1.50"));
+        assert_eq!(decimal(json!(null), true).unwrap(), None);
+        assert!(decimal(json!(1.5), true).is_err());
+        assert!(decimal(json!(true), false).is_err());
+        for (v, kind) in [(json!(1), 2), (json!("12.3"), 2), (json!(0.1), -1), (json!("1e3"), -1), (json!(12.345), -2)] {
+            assert!(opt_float_sent(v.clone(), kind, false).is_ok(), "{v}");
+        }
+        for (v, kind) in [
+            (json!(12.345), 2),
+            (json!(0.300_000_000_000_000_04), -1),
+            (json!(-0.0), -1),
+            (json!(1_234_567.891), -2),
+            (json!("x"), -1),
+        ] {
+            assert_eq!(opt_float_sent(v.clone(), kind, false).unwrap_err().status().as_u16(), 501, "{v}");
+        }
+    }
+
+    #[test]
+    fn a_number_without_a_cast_is_compared_as_text() {
+        assert!(sent_changed(&json!(1.5), &json!("1.50")));
+        assert!(!sent_changed(&json!("1.50"), &json!("1.50")));
+        assert!(!sent_changed(&json!("5"), &json!(5)));
+        assert!(sent_changed(&json!(true), &json!(1)));
+        assert!(!sent_changed(&json!(1), &json!(1.0)));
+        assert!(!sent_changed(&json!(null), &json!(null)));
+        assert!(sent_changed(&json!(null), &json!(0)));
+    }
 
     #[test]
     fn a_char_column_keeps_text_without_a_space_at_its_end() {

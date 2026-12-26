@@ -17,6 +17,11 @@ return new class extends Migration
             $table->dateTime('lit_at', 6)->nullable();
             $table->timestamps();
         });
+        Schema::create('leases', function (Blueprint $table) {
+            $table->id();
+            $table->string('name', 20);
+            $table->date('until')->nullable();
+        });
         Schema::create('keepers', function (Blueprint $table) {
             $table->string('id', 20)->primary();
             $table->string('name', 20);

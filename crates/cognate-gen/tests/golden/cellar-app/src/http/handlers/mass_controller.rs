@@ -101,7 +101,7 @@ pub async fn dirtyone_row(mut request: laravel::http::Request) -> laravel::Resul
     {
         let cognate_v0 = crate::http::rules::text("name", data.index("name")?)?;
         let cognate_v1 = if crate::php::json_has(&cognate_sent_data.clone(), "kind") { Some(crate::http::rules::opt_text("kind", data.index("kind")?)?) } else { None };
-        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::int("qty", data.index("qty")?)?)?) } else { None };
+        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::column_int("qty", data.index("qty")?)?)?) } else { None };
         let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         let cognate_v4 = if cognate_v0 != row.name { Some("moved".to_owned()) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) || cognate_v4.clone().is_some_and(|cognate_v| cognate_v != row.state) {
@@ -122,7 +122,7 @@ pub async fn dirtyone_row(mut request: laravel::http::Request) -> laravel::Resul
             row.updated_at = cognate_now;
         }
     }
-    Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::php::json_given_sent(serde_json::json!(crate::php::json_leaf(&(row.clone()))?), "qty".to_owned(), data.value("qty")?, crate::php::json_has(&cognate_sent_data.clone(), "qty"))))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@dirtytwoRow` (app/Http/Controllers/MassController.php:844).
@@ -181,7 +181,7 @@ pub async fn fillsave_row(mut request: laravel::http::Request) -> laravel::Resul
     {
         let cognate_v0 = crate::http::rules::text("name", data.index("name")?)?;
         let cognate_v1 = if crate::php::json_has(&cognate_sent_data.clone(), "kind") { Some(crate::http::rules::opt_text("kind", data.index("kind")?)?) } else { None };
-        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::int("qty", data.index("qty")?)?)?) } else { None };
+        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::column_int("qty", data.index("qty")?)?)?) } else { None };
         let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
@@ -199,7 +199,7 @@ pub async fn fillsave_row(mut request: laravel::http::Request) -> laravel::Resul
             row.updated_at = cognate_now;
         }
     }
-    Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::php::json_given_sent(serde_json::json!(crate::php::json_leaf(&(row.clone()))?), "qty".to_owned(), data.value("qty")?, crate::php::json_has(&cognate_sent_data.clone(), "qty"))))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@fillthenRow` (app/Http/Controllers/MassController.php:257).
@@ -214,7 +214,7 @@ pub async fn fillthen_row(mut request: laravel::http::Request) -> laravel::Resul
     {
         let cognate_v0 = crate::http::rules::text("name", data.index("name")?)?;
         let cognate_v1 = if crate::php::json_has(&cognate_sent_data.clone(), "kind") { Some(crate::http::rules::opt_text("kind", data.index("kind")?)?) } else { None };
-        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::int("qty", data.index("qty")?)?)?) } else { None };
+        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::column_int("qty", data.index("qty")?)?)?) } else { None };
         let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
@@ -232,7 +232,7 @@ pub async fn fillthen_row(mut request: laravel::http::Request) -> laravel::Resul
             row.updated_at = cognate_now;
         }
     }
-    Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::php::json_given_sent(serde_json::json!(crate::php::json_leaf(&(row.clone()))?), "qty".to_owned(), data.value("qty")?, crate::php::json_has(&cognate_sent_data.clone(), "qty"))))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@firstorRow` (app/Http/Controllers/MassController.php:349).
@@ -1313,7 +1313,7 @@ pub async fn update_row(mut request: laravel::http::Request) -> laravel::Result<
     {
         let cognate_v0 = crate::http::rules::text("name", data.index("name")?)?;
         let cognate_v1 = if crate::php::json_has(&cognate_sent_data.clone(), "kind") { Some(crate::http::rules::opt_text("kind", data.index("kind")?)?) } else { None };
-        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::int("qty", data.index("qty")?)?)?) } else { None };
+        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::column_int("qty", data.index("qty")?)?)?) } else { None };
         let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
@@ -1331,7 +1331,7 @@ pub async fn update_row(mut request: laravel::http::Request) -> laravel::Result<
             row.updated_at = cognate_now;
         }
     }
-    Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::php::json_given_sent(serde_json::json!(crate::php::json_leaf(&(row.clone()))?), "qty".to_owned(), data.value("qty")?, crate::php::json_has(&cognate_sent_data.clone(), "qty"))))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@updateinlineRow` (app/Http/Controllers/MassController.php:231).
@@ -1346,7 +1346,7 @@ pub async fn updateinline_row(mut request: laravel::http::Request) -> laravel::R
     {
         let cognate_v0 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "name") { Some(crate::http::rules::text("name", cognate_input1.index("name")?)?) } else { None };
         let cognate_v1 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "kind") { Some(crate::http::rules::opt_text("kind", cognate_input1.index("kind")?)?) } else { None };
-        let cognate_v2 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::int("qty", cognate_input1.index("qty")?)?)?) } else { None };
+        let cognate_v2 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::column_int("qty", cognate_input1.index("qty")?)?)?) } else { None };
         if cognate_v0.clone().is_some_and(|cognate_v| cognate_v != row.name) || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
             if let Some(cognate_v) = &cognate_v0 && cognate_v.clone() != row.name { cognate_update = cognate_update.name(cognate_v.clone()); }
@@ -1361,7 +1361,7 @@ pub async fn updateinline_row(mut request: laravel::http::Request) -> laravel::R
             row.updated_at = cognate_now;
         }
     }
-    Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::php::json_given_sent(serde_json::json!(crate::php::json_leaf(&(row.clone()))?), "qty".to_owned(), cognate_input1.value("qty")?, crate::php::json_has(&cognate_sent_cognate_input1.clone(), "qty"))))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@updatemergeRow` (app/Http/Controllers/MassController.php:214).
@@ -1376,7 +1376,7 @@ pub async fn updatemerge_row(mut request: laravel::http::Request) -> laravel::Re
     {
         let cognate_v0 = crate::http::rules::text("name", data.index("name")?)?;
         let cognate_v1 = if crate::php::json_has(&cognate_sent_data.clone(), "kind") { Some(crate::http::rules::opt_text("kind", data.index("kind")?)?) } else { None };
-        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::int("qty", data.index("qty")?)?)?) } else { None };
+        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::column_int("qty", data.index("qty")?)?)?) } else { None };
         let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         let cognate_v4 = Some("5".to_owned());
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) || cognate_v4 != row.pin {
@@ -1397,7 +1397,7 @@ pub async fn updatemerge_row(mut request: laravel::http::Request) -> laravel::Re
             row.updated_at = cognate_now;
         }
     }
-    Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::php::json_given_sent(serde_json::json!(crate::php::json_leaf(&(row.clone()))?), "qty".to_owned(), data.value("qty")?, crate::php::json_has(&cognate_sent_data.clone(), "qty"))))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@updateopenRow` (app/Http/Controllers/MassController.php:239).
@@ -1526,7 +1526,7 @@ pub async fn updateunset_row(mut request: laravel::http::Request) -> laravel::Re
     {
         let cognate_v0 = crate::http::rules::text("name", data.value("name")?)?;
         let cognate_v1 = if cognate_has_1_kind { Some(cognate_set_1_kind.clone()) } else { None };
-        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::int("qty", data.index("qty")?)?)?) } else { None };
+        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "qty") { Some(crate::php::to_i32(crate::http::rules::column_int("qty", data.index("qty")?)?)?) } else { None };
         let cognate_v3 = if crate::php::json_has(&cognate_sent_data.clone(), "ok") { Some(crate::http::rules::column_boolean("ok", data.index("ok")?)?) } else { None };
         if cognate_v0 != row.name || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != row.kind) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != row.qty) || cognate_v3.clone().is_some_and(|cognate_v| cognate_v != row.ok) {
             let mut cognate_update = Keg::query().filter(Keg::id.eq(row.id)).update();
@@ -1544,7 +1544,7 @@ pub async fn updateunset_row(mut request: laravel::http::Request) -> laravel::Re
             row.updated_at = cognate_now;
         }
     }
-    Ok(Json(crate::php::json_finite(&(row.clone()))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::php::json_given_sent(serde_json::json!(crate::php::json_leaf(&(row.clone()))?), "qty".to_owned(), data.value("qty")?, crate::php::json_has(&cognate_sent_data.clone(), "qty"))))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\MassController@upsertRow` (app/Http/Controllers/MassController.php:357).

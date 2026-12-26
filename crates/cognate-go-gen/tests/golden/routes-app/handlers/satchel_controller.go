@@ -59,7 +59,7 @@ func SatchelControllerSwap(r *web.Request, params []string) *web.Response {
 	cognate_go10 := php.JSONHas(cognate_sent_data, "depot_id")
 	cognate_go11 := pannier.DepotId
 	if cognate_go10 {
-		cognate_go12 := php.InputExactPtr[int64](data, "depot_id", false)
+		cognate_go12 := php.InputColumnPtr[int64](data, "depot_id", false)
 		if !php.SameOpt(cognate_go12, pannier.DepotId) {
 			cognate_go3["depot_id"] = cognate_go12
 			cognate_go4 = true
@@ -80,7 +80,7 @@ func SatchelControllerSwap(r *web.Request, params []string) *web.Response {
 		pannier.DepotId = cognate_go11
 		pannier.Clasp = cognate_go14
 	}
-	return php.JSONResponse(pannier, 200)
+	return php.JSONResponse(php.JSONGivenSent(pannier, "depot_id", php.InputRaw(data, "depot_id", true), php.JSONHas(cognate_sent_data, "depot_id")), 200)
 }
 
 // SatchelControllerStrap is PHP's `App\Http\Controllers\SatchelController@strap` (app/Http/Controllers/SatchelController.php:69).
@@ -333,7 +333,7 @@ func SatchelControllerChange(r *web.Request, params []string) *web.Response {
 	cognate_go10 := php.JSONHas(cognate_sent_data, "depot_id")
 	cognate_go11 := satchel.DepotId
 	if cognate_go10 {
-		cognate_go12 := php.InputExactPtr[int64](data, "depot_id", false)
+		cognate_go12 := php.InputColumnPtr[int64](data, "depot_id", false)
 		if !php.SameOpt(cognate_go12, satchel.DepotId) {
 			cognate_go3["depot_id"] = cognate_go12
 			cognate_go4 = true
@@ -354,7 +354,7 @@ func SatchelControllerChange(r *web.Request, params []string) *web.Response {
 		satchel.DepotId = cognate_go11
 		satchel.Clasp = cognate_go14
 	}
-	return php.JSONResponse(satchel, 200)
+	return php.JSONResponse(php.JSONGivenSent(satchel, "depot_id", php.InputRaw(data, "depot_id", true), php.JSONHas(cognate_sent_data, "depot_id")), 200)
 }
 
 // SatchelControllerRetag is PHP's `App\Http\Controllers\SatchelController@retag` (app/Http/Controllers/SatchelController.php:84).

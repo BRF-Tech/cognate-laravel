@@ -76,11 +76,16 @@ with a `date` cast shows the start of its day in the application's zone; without
 uses answer a named 501, as a timestamp's do.
 
 A DECIMAL column without a cast, or with `decimal:n` where n is the column's scale, reads as
-its text, trailing zeros included, and never passes through a float. Writing one answers a
-named 501, as on the other databases. With a `float` cast it is the number that text spells. A
-number with more digits than the column keeps answers a named 501 before the write: PHP's model
-shows it as given while MySQL rounds the row. A FLOAT reads as the double its six digits spell,
-as PHP's MySQL driver reads it.
+its text, trailing zeros included, and never passes through a float. A number written to one is
+rounded as MySQL and the cast round it, and an answer after the write shows what PHP's model
+shows. With a `float` cast it is the number that text spells. A FLOAT reads as the double its six
+digits spell, as PHP's MySQL driver reads it. A number that a column read as a float doesn't
+give back answers a named 501 before the write: more digits than the DECIMAL or FLOAT keeps, or
+more than the fourteen PHP binds. `true` written to a number column answers one as well.
+
+`(float) $value` and `$request->float('key')` read a text's leading number, as PHP does. After an
+`update()` in a variable, the model's JSON shows a column without a cast as the request sent it
+(`"7"`, `true`), on every database.
 
 `orderBy()` on an integer column and a `where()` that compares one with a whole number in the
 code run on the server, as `increment()` and `decrement()` do. Text key lookups, ordering and `LIKE` run on the server

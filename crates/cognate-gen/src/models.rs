@@ -831,84 +831,107 @@ fn mysql_standard_model(facts: &Facts, p: &Pending) -> bool {
         })
 }
 
-/// Only complete row layouts compared against PHP on this collation.
-fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
-    p.table.primary_key == ["id"]
-        && p.table.mysql_collation.as_deref() == Some("utf8mb4_unicode_ci")
-        && mysql_standard_model(facts, p)
-        && p.model.left_out.is_empty()
-        && p.gaps.is_empty()
-        && p.model.fields.len() == p.table.columns.len()
-        && p.model
+/// Why the rows of a model aren't read on MySQL: only complete row layouts compared against PHP
+/// on this collation are.
+fn mysql_unread(facts: &Facts, p: &Pending) -> Option<String> {
+    let why = if p.table.primary_key != ["id"] {
+        "a primary key that isn't `id`".to_owned()
+    } else if p.table.mysql_collation.as_deref() != Some("utf8mb4_unicode_ci") {
+        "a collation other than utf8mb4_unicode_ci".to_owned()
+    } else if !mysql_standard_model(facts, p) {
+        "a model with query methods of its own".to_owned()
+    } else if let Some(gap) = p.gaps.iter().find(|g| {
+        // The model holds the column's text and leaves it out of its JSON, on every database.
+        !matches!(
+            g.construct.as_str(),
+            "encrypted cast" | "attribute accessor/mutator"
+        )
+    }) {
+        gap.construct.clone()
+    } else if let Some((name, _)) = p.model.left_out.first() {
+        format!("`{name}`")
+    } else if p.model.fields.len() != p.table.columns.len() {
+        "columns the model doesn't list".to_owned()
+    } else {
+        let columns: Vec<String> = p
+            .model
             .fields
             .iter()
             .zip(&p.table.columns)
-            .all(|(field, col)| {
-                (!field.hidden || matches!(col.name.as_str(), "remember_token" | "password"))
-                    && field.name == col.name
-                    && match col.name.as_str() {
-                        "id" if crate::mysql::integer(&col.ty) => {
-                            col.auto_increment && field.ty == FieldType::I64
-                        }
-                        // Without a date cast PHP holds the text as stored: every use of the
-                        // column answers 501 by its name, the other columns of the row don't.
-                        _ if crate::mysql::temporal(&col.ty) => {
-                            field.ty == FieldType::Timestamp
-                                && field
-                                    .uncast_time
-                                    .as_ref()
-                                    .is_none_or(|u| u.unknown.is_none())
-                        }
-                        "password" if field.hidden => {
-                            field.ty == FieldType::PasswordHash && col.ty.starts_with("varchar(")
-                        }
-                        _ if crate::mysql::integer(&col.ty) => {
-                            match field
-                                .cast
-                                .as_deref()
-                                .map(str::to_ascii_lowercase)
-                                .as_deref()
-                            {
-                                None | Some("int" | "integer") => matches!(
-                                    field.ty,
-                                    FieldType::I16 | FieldType::I32 | FieldType::I64
-                                ),
-                                Some("bool" | "boolean") => field.ty == FieldType::Bool,
-                                _ => false,
-                            }
-                        }
-                        _ if col.ty == "date" => {
-                            field.ty == FieldType::Date
-                                && field
-                                    .uncast_time
-                                    .as_ref()
-                                    .is_none_or(|u| u.unknown.is_none())
-                        }
-                        // PHP reads a DECIMAL as text, and a FLOAT or DOUBLE as a float.
-                        _ if crate::mysql::decimal(&col.ty).is_some() && field.scale.is_none() => {
-                            field.ty == FieldType::Decimal
-                        }
-                        _ if field.ty == FieldType::F64 => true,
-                        _ if matches!(field.ty, FieldType::Enum(_)) => {
-                            col.ty.starts_with("varchar(")
-                        }
-                        _ if col.ty == "json" => {
-                            field.json_text
-                                || (field.ty == FieldType::Json
-                                    && field.cast.as_deref() == Some("array"))
-                        }
-                        _ => {
-                            field.cast.is_none()
-                                && field.ty == FieldType::Text
-                                && (col.ty.starts_with("varchar(")
-                                    || field.mysql_char
-                                    || matches!(
-                                        col.ty.as_str(),
-                                        "text" | "tinytext" | "mediumtext" | "longtext"
-                                    ))
-                        }
+            .filter(|(field, col)| !mysql_column(field, col))
+            .map(|(_, col)| format!("`{}` {}", col.name, col.ty))
+            .collect();
+        if columns.is_empty() {
+            return None;
+        }
+        columns.join(", ")
+    };
+    Some(format!("unverified MySQL model values: {why}"))
+}
+
+fn mysql_column(field: &ir::Field, col: &Column) -> bool {
+    field.column.as_deref().unwrap_or(&field.name) == col.name
+        && match col.name.as_str() {
+            "id" if crate::mysql::integer(&col.ty) => {
+                col.auto_increment && field.ty == FieldType::I64
+            }
+            // Without a date cast PHP holds the text as stored: every use of the
+            // column answers 501 by its name, the other columns of the row don't.
+            _ if crate::mysql::temporal(&col.ty) => {
+                field.ty == FieldType::Timestamp
+                    && field
+                        .uncast_time
+                        .as_ref()
+                        .is_none_or(|u| u.unknown.is_none())
+            }
+            "password" if field.hidden => {
+                field.ty == FieldType::PasswordHash && col.ty.starts_with("varchar(")
+            }
+            _ if crate::mysql::integer(&col.ty) => {
+                match field
+                    .cast
+                    .as_deref()
+                    .map(str::to_ascii_lowercase)
+                    .as_deref()
+                {
+                    None | Some("int" | "integer") => {
+                        matches!(field.ty, FieldType::I16 | FieldType::I32 | FieldType::I64)
                     }
-            })
+                    Some("bool" | "boolean") => field.ty == FieldType::Bool,
+                    _ => false,
+                }
+            }
+            _ if col.ty == "date" => {
+                field.ty == FieldType::Date
+                    && field
+                        .uncast_time
+                        .as_ref()
+                        .is_none_or(|u| u.unknown.is_none())
+            }
+            // PHP reads a DECIMAL as text, and a FLOAT or DOUBLE as a float.
+            _ if crate::mysql::decimal(&col.ty).is_some() && field.scale.is_none() => {
+                field.ty == FieldType::Decimal
+            }
+            _ if field.ty == FieldType::F64 => true,
+            _ if matches!(field.ty, FieldType::Enum(_)) => col.ty.starts_with("varchar("),
+            _ if col.ty == "json" => {
+                field.json_text
+                    || (field.ty == FieldType::Json && field.cast.as_deref() == Some("array"))
+            }
+            _ => {
+                field
+                    .cast
+                    .as_deref()
+                    .is_none_or(|c| c.eq_ignore_ascii_case("encrypted"))
+                    && field.ty == FieldType::Text
+                    && (col.ty.starts_with("varchar(")
+                        || field.mysql_char
+                        || matches!(
+                            col.ty.as_str(),
+                            "text" | "tinytext" | "mediumtext" | "longtext"
+                        ))
+            }
+        }
 }
 
 /// Whether the database keeps a row in `owner` for every value of the foreign key `col`, and
@@ -1479,6 +1502,14 @@ fn analyze_with(
             if four && ty == FieldType::F32 {
                 ty = FieldType::F64;
             }
+            let number = match (&ty, crate::mysql::decimal(&column.ty)) {
+                _ if driver != Driver::MySql => None,
+                (FieldType::Decimal | FieldType::F64, Some((_, scale))) => {
+                    i32::try_from(scale).ok()
+                }
+                (FieldType::F64, None) => Some(if four { -2 } else { -1 }),
+                _ => None,
+            };
             let mysql_char = driver == Driver::MySql && column.ty.starts_with("char(");
             let mysql_float = own_cells && (four || scale.is_some());
             let sqlite_tiny = own_cells
@@ -1503,6 +1534,7 @@ fn analyze_with(
                 mysql_float,
                 mysql_char,
                 scale,
+                number,
                 json_text,
                 name,
             });
@@ -1625,8 +1657,9 @@ fn analyze_with(
             .or_else(|| global_scope(facts, &sites, &p.php.class, p.model.soft))
             .or_else(|| kept_without_key(p))
             .or_else(|| {
-                (driver == Driver::MySql && !mysql_readable(facts, p))
-                    .then(|| "unverified MySQL model values".to_owned())
+                (driver == Driver::MySql)
+                    .then(|| mysql_unread(facts, p))
+                    .flatten()
             })
             .or_else(|| {
                 // No model event fires for an aggregate either.

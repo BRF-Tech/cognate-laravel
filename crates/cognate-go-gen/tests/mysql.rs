@@ -967,6 +967,10 @@ fn a_created_model_keeps_the_json_the_request_left_optional() {
 /// Why `App\Models\Barge` stays in PHP on both targets, with one more column of type `ty` and
 /// the cast `cast`; `None`: both generate the model and the action that shows it.
 fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
+    named_column_kept("level", ty, shown, cast)
+}
+
+fn named_column_kept(name: &str, ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
     let dir = tempfile::tempdir().unwrap();
@@ -976,7 +980,7 @@ fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
         std::fs::create_dir_all(app.join(path)).unwrap();
     }
     let casts = cast.map_or(String::new(), |c| {
-        format!("protected $casts = ['level' => '{c}'];")
+        format!("protected $casts = ['{name}' => '{c}'];")
     });
     for (path, text) in [
         (
@@ -1016,7 +1020,7 @@ fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
         .find(|c| c["name"] == "name")
         .unwrap()
         .clone();
-    column["name"] = "level".into();
+    column["name"] = name.into();
     column["type"] = shown.into();
     column["nullable"] = true.into();
     column["cast"] = serde_json::json!(cast);
@@ -1028,7 +1032,7 @@ fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
         "name":"barges","mysql_collation":"utf8mb4_unicode_ci","columns":[
             {"name":"id","type":"bigint unsigned","nullable":false,"auto_increment":true},
             {"name":"name","type":"varchar(255)","nullable":false},
-            {"name":"level","type":ty,"nullable":true},
+            {"name":name,"type":ty,"nullable":true},
             {"name":"created_at","type":"timestamp","nullable":true},
             {"name":"updated_at","type":"timestamp","nullable":true}],"primary_key":["id"]}]});
     std::fs::write(&schema, serde_json::to_vec(&tables).unwrap()).unwrap();
@@ -1059,7 +1063,7 @@ fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
         }
         kept.then(|| format!("{:?} {:?}", model.reasons, model.gaps))
     });
-    assert_eq!(rust.is_some(), go.is_some(), "{ty} {cast:?}");
+    assert_eq!(rust.is_some(), go.is_some(), "{name} {ty} {cast:?}");
     rust
 }
 
@@ -1137,5 +1141,35 @@ fn mysql_reads_decimal_float_and_date_columns() {
         for cast in casts {
             assert_eq!(column_kept(ty, ty, *cast), None, "{ty} {cast:?}");
         }
+    }
+}
+
+/// The field of such a column has another name than the column: every rule of the row's columns
+/// is about the column.
+#[test]
+fn mysql_reads_columns_whose_name_is_no_rust_field_name() {
+    let types = [
+        ("varchar(255)", None),
+        ("text", None),
+        ("char(36)", None),
+        ("int", None),
+        ("tinyint(1)", Some("boolean")),
+        ("decimal(8,2)", None),
+        ("double", None),
+        ("date", Some("date")),
+        ("timestamp", Some("datetime")),
+        ("json", Some("array")),
+    ];
+    for name in ["type", "match", "levelType"] {
+        for (ty, cast) in types {
+            assert_eq!(named_column_kept(name, ty, ty, cast), None, "{name} {ty}");
+        }
+    }
+    let names = "abstract as async await become box break const continue crate do dyn else enum \
+                 extern false final fn for gen if impl in let loop macro mod move mut override \
+                 priv pub ref return self Self static struct super trait true try typeof union \
+                 unsafe unsized use virtual where while yield";
+    for (name, (ty, cast)) in names.split_whitespace().zip(types.into_iter().cycle()) {
+        assert_eq!(named_column_kept(name, ty, ty, cast), None, "{name} {ty}");
     }
 }

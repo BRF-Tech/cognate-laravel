@@ -102,13 +102,14 @@ func TestAWrittenModelLeavesOutWhatPHPsJSONDoes(t *testing.T) {
 		// A relation the model hides is loaded on it: the generated app would show it, so the
 		// handler answers 501 and writes nothing. What the rules refuse may be PHP's answer.
 		hides := strings.HasSuffix(c.Path, "/carry") || strings.HasSuffix(c.Path, "/strap")
-		// The integer sent as text: a created model's JSON has it as sent, and a resource that
-		// leaves it out shows nothing of it. An updated model's JSON, and text the column would
-		// change (`+1`), answer 501 before the write.
+		// The integer sent as text: a created or updated model's JSON has it as sent, and a
+		// resource that leaves it out shows nothing of it. A model with a loaded relation, and
+		// text the column would change (`+1`), answer 501 before the write.
 		text := strings.Contains(c.Sent, "&depot_id=") ||
 			strings.Contains(c.Sent, `"depot_id":"`) && !strings.Contains(c.Sent, `"depot_id":""`)
 		told := slices.Contains([]string{
-			"/api/satchels", "/api/satchels/open", "/api/satchels/wear", "/api/satchels/tag", "/api/satchels/1/tag",
+			"/api/satchels", "/api/satchels/open", "/api/satchels/wear", "/api/satchels/1", "/api/panniers/1",
+			"/api/satchels/tag", "/api/satchels/1/tag",
 		}, c.Path)
 		changed := strings.Contains(c.Sent, `"+1"`) || strings.Contains(c.Sent, `"-0"`)
 		kept := text && (!told || changed) && c.Status != 422

@@ -42,6 +42,7 @@ foreach ($bools as $v) {
         $send('POST', 'flags', ['name' => 'n', $c => $v], true);
     }
     $send('POST', 'flags', ['name' => 'n', 'raw' => $v], true);
+    foreach ([1, 2, 3, 4] as $n) { $send('PUT', "flags/$n", ['name' => 'a', 'active' => true, 'raw' => $v]); }
 }
 $send('POST', 'flags', ['name' => 'n'], true);
 foreach (['', '/1', '/2', '/3', '/4', '/active', '/idle', '/raw', '/sorted'] as $x) { $send('GET', "flags$x"); }

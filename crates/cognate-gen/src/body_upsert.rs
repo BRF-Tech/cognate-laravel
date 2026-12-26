@@ -53,13 +53,23 @@ pub enum Cmp {
     Time,
     /// The same on a nullable column (`Option<Timestamp>`): null equals only null.
     TimeOpt,
+    /// A float cast: the numbers differ by less than four times PHP's `PHP_FLOAT_EPSILON`.
+    Float,
+    /// A float without a cast: the text of both, which has fourteen digits.
+    FloatText,
+    /// The text of what the request sent, before the column's conversion, and of the attribute
+    /// ([`super::number::sent_value`]).
+    Sent,
 }
 
 impl Cmp {
     /// Whether the model shows the value it was given even when the row keeps its own: a time
     /// without the row's fraction. Eloquent sets the attributes before it looks for changes.
     pub fn shown(self) -> bool {
-        matches!(self, Self::Time | Self::TimeOpt)
+        matches!(
+            self,
+            Self::Time | Self::TimeOpt | Self::Float | Self::FloatText | Self::Sent
+        )
     }
 }
 
@@ -274,6 +284,18 @@ impl T<'_, '_> {
                 })
             }
             FieldType::Timestamp | FieldType::DateTime => self.date_compare(m, field, col),
+            // Both sides are the text the `decimal` cast makes, of the column's own scale.
+            FieldType::Decimal
+                if field.number.is_some()
+                    && cast == field.number.map(|scale| format!("decimal:{scale}")) =>
+            {
+                Ok(Cmp::Eq)
+            }
+            FieldType::F64 if field.number.is_some() => match cast.as_deref() {
+                None => Ok(Cmp::FloatText),
+                Some("float" | "double" | "real") => Ok(Cmp::Float),
+                Some(c) => Err(format!("`{}::{col}`: cast `{c}`", m.name)),
+            },
             other => Err(format!(
                 "`{}::{col}` ({other:?}{}): the change check `save()` runs isn't generated for this type yet",
                 m.name,
@@ -333,6 +355,9 @@ impl T<'_, '_> {
     /// the text `date_from_text` reads (Laravel 13.45 `HasAttributes::setAttribute`).
     pub(super) fn compared_write(e: &E, cmp: Cmp) -> bool {
         let date = matches!(cmp, Cmp::Time | Cmp::TimeOpt);
+        if cmp == Cmp::FloatText && !Self::float_as_given(e) {
+            return false;
+        }
         match e {
             E::App(a) => match &**a {
                 AppE::Column { value, .. } => !matches!(
