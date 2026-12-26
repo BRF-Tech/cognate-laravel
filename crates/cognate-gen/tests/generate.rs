@@ -13671,6 +13671,8 @@ struct Shown {
     /// Where it answers 501.
     stop: String,
     whole: bool,
+    /// The line of the statement it answers 501 from.
+    cut: Option<u32>,
 }
 
 /// Every translated body, by its PHP method.
@@ -13680,9 +13682,14 @@ fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, Shown> {
         text,
         stop,
         whole: true,
+        cut: None,
     };
     // Only where: what the rest has isn't translated.
     let stops = |cut: &Option<cognate_gen::body::Cut>| cut.as_ref().map(|c| c.location.clone());
+    let line = |cut: &Option<cognate_gen::body::Cut>| {
+        let (_, line) = cut.as_ref()?.location.rsplit_once(':')?;
+        line.parse().ok()
+    };
     let mut out: BTreeMap<String, Shown> = app
         .handlers
         .iter()
@@ -13694,6 +13701,7 @@ fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, Shown> {
                     text: format!("{:?} {:?}", t.params, t.stmts),
                     stop: format!("{:?} {:?}", stops(&t.cut), t.runtime_gaps),
                     whole: t.cut.is_none(),
+                    cut: line(&t.cut),
                 },
             )),
             cognate_gen::body::Body::Stub(_) => None,
@@ -13707,6 +13715,7 @@ fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, Shown> {
                     text: format!("{body:?}"),
                     stop: format!("{:?} {:?}", stops(&f.cut), f.runtime_gaps),
                     whole: f.cut.is_none(),
+                    cut: line(&f.cut),
                 },
             );
         }
@@ -13818,6 +13827,13 @@ fn ask(
     };
     // Which calls of a body that stops early come before that.
     let mut unread: BTreeSet<(&String, usize)> = BTreeSet::new();
+    // From the statement it answers 501 at, nothing is translated, whatever a call there is given.
+    for (method, calls) in &called {
+        if let Some(cut) = plain.get(method).and_then(|body| body.cut) {
+            let from = calls.iter().enumerate().filter(|(_, c)| c.line >= cut);
+            unread.extend(from.map(|(nth, _)| (method, nth)));
+        }
+    }
     let stops: Vec<_> = called
         .iter()
         .filter(|(method, _)| plain.get(*method).is_some_and(|body| !body.whole))
@@ -13959,6 +13975,7 @@ fn a_dropped_argument_is_found() {
                             stop: stop.to_owned(),
                             text: body,
                             whole: true,
+                            cut: None,
                         };
                         bodies.insert(format!("{}::{}", class.fqn, method.name), shown);
                     }
@@ -14049,6 +14066,7 @@ fn a_translated_call_reads_all_of_its_arguments() {
                             text,
                             stop,
                             whole: true,
+                            cut: None,
                         };
                         BTreeMap::from([(method.clone(), shown)])
                     };

@@ -260,6 +260,8 @@ pub struct Called {
     pub args: usize,
     /// Whether [`Change::Name`] can change it.
     pub named: bool,
+    /// The line of the body's statement it is in.
+    pub line: u32,
 }
 
 /// The change to make in each method (`App\Models\Post::publish`): to its which call.
@@ -290,8 +292,9 @@ pub(crate) fn probe(file: &mut crate::php::File) {
                 let change = changes.get(&key).copied();
                 let mut calls = Vec::new();
                 for s in &mut method.body {
+                    let line = s.line();
                     crate::php::rewrite_stmt(s, &mut |e| {
-                        if let Some(called) = called(e) {
+                        if let Some(called) = called(e, line) {
                             if let Some((nth, change)) = change
                                 && nth == calls.len()
                             {
@@ -307,7 +310,7 @@ pub(crate) fn probe(file: &mut crate::php::File) {
     });
 }
 
-fn called(e: &Expr) -> Option<Called> {
+fn called(e: &Expr, line: u32) -> Option<Called> {
     let (on, method, args) = match e {
         Expr::MethodCall {
             object,
@@ -339,6 +342,7 @@ fn called(e: &Expr) -> Option<Called> {
         method: method.clone(),
         args: args.len(),
         named: args.last().is_some_and(|a| a.name.is_none() && !a.spread),
+        line,
     })
 }
 
