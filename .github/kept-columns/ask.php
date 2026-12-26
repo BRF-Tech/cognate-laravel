@@ -109,7 +109,7 @@ foreach (['first', 'firstSafe', 'firstAsked'] as $page) {
     $cases[] = ['GET', "page/$page/gone", null];
 }
 // A model whose connection has no name reads the current one.
-foreach (['absent', 'nothing', 'empty', 'missing', 'blank'] as $name) {
+foreach (['absent', 'nothing', 'empty', 'missing', 'blank', 'on', 'find'] as $name) {
     $cases[] = ['GET', "berths/$name", null];
 }
 // Calls with an argument that changes the answer; a header of theirs is part of it.
@@ -122,6 +122,10 @@ foreach ([
     'awaySecureResponse', 'toHeadersResponse', 'pageResponse', 'pageMergedResponse',
 ] as $call) {
     $cases[] = ['GET', "arguments/$call", null];
+}
+// Arguments with a name of their own, or one more than PHP reads.
+foreach (['letter', 'letterMore', 'letterNamed', 'random', 'randomNamed', 'load', 'loadUnknown', 'loadNamed', 'withNamed', 'attribute', 'attributeNamed', 'map', 'mapNamed', 'take', 'takeNamed', 'takeOther', 'getNamed', 'nullNamed', 'updateNamed'] as $call) {
+    $cases[] = ['GET', "given/$call", null];
 }
 // The row a `unique` rule leaves out, by its key or by another column.
 foreach ([2, 3, 4] as $id) {

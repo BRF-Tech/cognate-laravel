@@ -278,7 +278,7 @@ impl T<'_, '_> {
         for (method, args) in &chain.after {
             match (*method, *args) {
                 ("withQueryString", []) => query = true,
-                ("onEachSide", [a]) if matches!(a.value, Expr::Int(0..=1000)) => {
+                ("onEachSide", [a]) if a.plain() && matches!(a.value, Expr::Int(0..=1000)) => {
                     if let Expr::Int(n) = a.value {
                         sides = n;
                     }

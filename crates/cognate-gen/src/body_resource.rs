@@ -452,7 +452,7 @@ impl T<'_, '_> {
                 ("setStatusCode", [_]) if responded => {
                     status = Some(self.status(line, Expr::positional(args, 0))?);
                 }
-                ("additional", [a]) if !responded && additional.is_empty() => {
+                ("additional", [a]) if a.plain() && !responded && additional.is_empty() => {
                     let Expr::Array(items) = &a.value else {
                         return self.resource_gap(
                             line,
@@ -865,10 +865,12 @@ impl T<'_, '_> {
             };
             // `new XResource($this->whenLoaded('x'))` or `new XResource($this->x)`.
             let (relation, held) = match (when_loaded(arg), this_prop(arg)) {
-                (Some([name]), _) => match self.relation_held(line, &name.value, place)? {
-                    Some((relation, true)) => (relation.clone(), place.held.of(&relation)),
-                    _ => return Some(None),
-                },
+                (Some([name]), _) if name.plain() => {
+                    match self.relation_held(line, &name.value, place)? {
+                        Some((relation, true)) => (relation.clone(), place.held.of(&relation)),
+                        _ => return Some(None),
+                    }
+                }
                 (None, Some(name)) if self.has_relation(place.model, name) => {
                     (name.to_owned(), place.held.of(name))
                 }
@@ -885,7 +887,7 @@ impl T<'_, '_> {
                 .map(Some);
         }
         if let Some(args) = when_loaded(e) {
-            let [name] = args else {
+            let ([name], true) = (args, args.iter().all(php::Arg::plain)) else {
                 return self.resource_gap(line, "whenLoaded() with a value", String::new());
             };
             let Some((relation, true)) = self.relation_held(line, &name.value, place)? else {

@@ -766,6 +766,18 @@ pub fn visit_expr(e: &Expr, f: &mut dyn FnMut(&Expr)) {
     for_each_child(e, &mut |c| visit_expr(c, f));
 }
 
+/// What stands for a named or spread argument.
+pub(crate) static NAMED: std::sync::LazyLock<Expr> = std::sync::LazyLock::new(|| {
+    Expr::Unsupported("a call with named or spread arguments".to_owned())
+});
+
+impl Arg {
+    /// An argument in its place: it has no name, and isn't spread.
+    pub fn plain(&self) -> bool {
+        self.name.is_none() && !self.spread
+    }
+}
+
 impl Expr {
     pub fn as_str(&self) -> Option<&str> {
         match self {
@@ -774,14 +786,15 @@ impl Expr {
         }
     }
 
-    /// Positional argument `i` of a call, if it isn't named or spread. Every argument of a call
-    /// with one nobody reads is the mark `php_args` put on it, which isn't translated.
+    /// Positional argument `i` of a call. Every argument of a call that names or spreads one is
+    /// `NAMED`, and of a call with one nobody reads the mark `php_args` put on it: neither is
+    /// translated, nor taken for an argument that isn't there.
     pub fn positional(args: &[Arg], i: usize) -> Option<&Expr> {
         if crate::php_args::refused(args).is_some() {
             return args.first().map(|a| &a.value);
         }
-        if args.iter().any(|a| a.name.is_some() || a.spread) {
-            return None;
+        if !args.iter().all(Arg::plain) {
+            return Some(std::sync::LazyLock::force(&NAMED));
         }
         args.get(i).map(|a| &a.value)
     }

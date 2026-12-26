@@ -569,6 +569,7 @@ impl T<'_, '_> {
                 args,
                 nullsafe: false,
             } if args.len() == 1
+                && args[0].plain()
                 && matches!(
                     method.as_str(),
                     "addSeconds" | "subSeconds" | "addMinutes" | "subMinutes"

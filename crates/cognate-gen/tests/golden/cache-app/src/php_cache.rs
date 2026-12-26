@@ -984,7 +984,7 @@ fn store() -> laravel::Result<Store> {
     match name.as_str() {
         "array" => Ok(Store::Array),
         "database" => Ok(Store::Database {
-            connection: setting(Some("DB_CACHE_CONNECTION"), None)?,
+            connection: setting(Some("DB_CACHE_CONNECTION"), None)?.filter(|name| !name.is_empty()),
             table: setting(Some("DB_CACHE_TABLE"), Some("cache"))?.ok_or_else(|| fail("the `database` store's table is null"))?,
             prefix: match php_env("CACHE_PREFIX") { None => format!("{}{}", slug(&setting_text("APP_NAME", "laravel"), '-')?, "-cache-"), Some(EnvValue::Text(t)) => t, Some(EnvValue::Bool(true)) => "1".to_owned(), Some(EnvValue::Bool(false) | EnvValue::Null) => String::new() },
         }),

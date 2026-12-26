@@ -1429,6 +1429,17 @@ impl Ty {
     }
 }
 
+/// The parameters of framework methods that a rule reads by their names.
+const NAMED_PARAMETERS: &[(&str, &str)] = &[
+    ("make", "get"),
+    ("make", "set"),
+    ("random", "length"),
+    ("retry", "sleepMilliseconds"),
+    ("retry", "throw"),
+    ("retry", "times"),
+    ("retry", "when"),
+];
+
 struct T<'c, 'a> {
     ctx: &'c Ctx<'a>,
     vars: BTreeMap<String, Ty>,
@@ -4268,9 +4279,57 @@ impl T<'_, '_> {
         }
     }
 
+    /// Refuses a statement that names or spreads an argument of a method that isn't the app's
+    /// own: the rules read a framework method's arguments by their places. A block's statements
+    /// are asked where they are translated.
+    fn argument_names(&mut self, s: &Stmt) -> Option<()> {
+        let Some(app) = self.ctx.app else {
+            return Some(());
+        };
+        let facts = app.facts;
+        let mut found: Option<String> = None;
+        let mut read = |e: &Expr| {
+            let (Expr::MethodCall { method, args, .. } | Expr::StaticCall { method, args, .. }) = e
+            else {
+                return;
+            };
+            let known = |a: &php::Arg| {
+                let name = a.name.as_deref();
+                a.plain()
+                    || name.is_some_and(|n| NAMED_PARAMETERS.contains(&(method.as_str(), n)))
+                    || facts.own_parameter(method, name)
+            };
+            if found.is_none() && !args.iter().all(known) {
+                found = Some(method.clone());
+            }
+        };
+        match s {
+            Stmt::If { branches, .. } => {
+                for (cond, _) in branches {
+                    php::visit_expr(cond, &mut read);
+                }
+            }
+            Stmt::Foreach { subject, .. } => php::visit_expr(subject, &mut read),
+            Stmt::While { cond, .. } => php::visit_expr(cond, &mut read),
+            Stmt::Try { .. } => {}
+            _ => php::visit_stmt(s, &mut read),
+        }
+        let Some(method) = found else {
+            return Some(());
+        };
+        self.gap(
+            s.line(),
+            GapClass::NotYet,
+            &format!("{method}() with named or spread arguments"),
+            String::new(),
+        );
+        None
+    }
+
     /// A statement. One with a call of a method that may start a tenant has it as its
     /// whole value, so the targets can run the statements after it in the tenant.
     fn stmt(&mut self, s: &Stmt) -> Option<Vec<S>> {
+        self.argument_names(s)?;
         let calls = self.tenant_calls;
         let shows = std::mem::replace(
             &mut self.shows_write,
@@ -5121,6 +5180,10 @@ impl T<'_, '_> {
         let mut wanted = Vec::new();
         for a in args {
             match &a.value {
+                _ if !a.plain() => {
+                    self.named_load(line);
+                    return None;
+                }
                 Expr::Str(r) => wanted.push(r.clone()),
                 Expr::Array(items)
                     if items
@@ -7076,7 +7139,13 @@ impl T<'_, '_> {
                 class,
                 method,
                 args,
-            } if class == "Illuminate\\Support\\Str" && method == "random" && args.len() <= 1 => {
+            } if class == "Illuminate\\Support\\Str"
+                && method == "random"
+                && args.len() <= 1
+                && args
+                    .iter()
+                    .all(|a| !a.spread && a.name.as_deref().is_none_or(|n| n == "length")) =>
+            {
                 self.random_text(line, e)
             }
             Expr::Unary(UnOp::CastString, _) => self.string_cast(line, e),
@@ -7280,11 +7349,9 @@ impl T<'_, '_> {
                 key: Box::new(key.for_column()),
             }
         };
+        let connection = self.connection_read(line, class, &model, connection)?;
         Some((
-            E::OnConnection(
-                self.connection_read(class, &model, connection),
-                Box::new(find),
-            ),
+            E::OnConnection(connection, Box::new(find)),
             Ty::OptModel(model),
         ))
     }
@@ -7624,7 +7691,7 @@ impl T<'_, '_> {
         let Expr::StaticCall { args, .. } = e else {
             return None;
         };
-        let n = match Expr::positional(args, 0) {
+        let n = match args.first().map(|a| &a.value) {
             Some(x) => {
                 let (v, ty) = self.expr(line, x)?;
                 if ty != Ty::Int {
@@ -8282,7 +8349,7 @@ impl T<'_, '_> {
                 ("query", 0) => {}
                 ("on", 1) if i == 0 => match pos(0) {
                     Some(Expr::Str(c)) => {
-                        connection = Some(self.connection_read(&class, &model, c));
+                        connection = Some(self.connection_read(line, &class, &model, c)?);
                     }
                     _ => {
                         self.gap(

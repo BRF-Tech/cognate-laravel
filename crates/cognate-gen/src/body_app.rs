@@ -1948,6 +1948,21 @@ impl T<'_, '_> {
             ) if matches!(method.as_str(), "load" | "loadMissing")
                 && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) =>
             {
+                if !args.iter().all(php::Arg::plain) {
+                    self.named_load(line);
+                    return Some(None);
+                }
+                if let Expr::Var(v) = &**object
+                    && let Some(Ty::Model(model)) = self.vars.get(v).cloned()
+                    && let Some(unknown) = self.unknown_relation(&model, args)
+                {
+                    self.app_gap(
+                        line,
+                        "load() of something that isn't a relation of the model",
+                        format!("`{model}::{unknown}`"),
+                    );
+                    return Some(None);
+                }
                 if let Expr::Var(v) = &**object {
                     let gaps = self.gaps.len();
                     match self.load_statement(line, v, method, args) {
@@ -3182,6 +3197,7 @@ impl T<'_, '_> {
                 nullsafe: false,
             } if method == "getAttribute"
                 && args.len() == 1
+                && args[0].plain()
                 && matches!(&args[0].value, Expr::Str(_))
                 && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) =>
             {
@@ -5097,7 +5113,7 @@ impl T<'_, '_> {
         if method == "pluck" {
             return Some(self.app_query(line, cur));
         }
-        if method != "map" || args.len() != 1 {
+        if method != "map" || args.len() != 1 || !args[0].plain() {
             return None;
         }
         let Expr::Closure(f) = &args[0].value else {
@@ -5674,6 +5690,26 @@ impl T<'_, '_> {
                 line,
                 "getAttributes() of a model the caller didn't just create",
                 format!("`{key}`: {why}"),
+            );
+            return None;
+        }
+        // PHP ignores an argument the function has no parameter for, but computes it.
+        let ignored = args.iter().skip(f.params.len()).any(|a| {
+            !matches!(
+                a.value,
+                Expr::Var(_)
+                    | Expr::Str(_)
+                    | Expr::Int(_)
+                    | Expr::Float(_)
+                    | Expr::Bool(_)
+                    | Expr::Null
+            ) && !matches!(&a.value, Expr::Array(items) if items.is_empty())
+        });
+        if ignored {
+            self.app_gap(
+                line,
+                "call with a computed argument the function has no parameter for",
+                format!("`{key}`"),
             );
             return None;
         }
@@ -6832,6 +6868,14 @@ impl T<'_, '_> {
         };
         let app = self.app()?;
         let m = app.model(&model)?.clone();
+        if !args.iter().all(php::Arg::plain) {
+            self.app_gap(
+                line,
+                &format!("{method}() with named or spread arguments"),
+                String::new(),
+            );
+            return Some(None);
+        }
         // Inside the write the model is there (`AppS::MustSome` unwraps it).
         if optional {
             self.vars.insert(var.clone(), Ty::Model(model.clone()));
@@ -8069,6 +8113,37 @@ impl T<'_, '_> {
             }
         }
         Some(Some(q))
+    }
+
+    /// `load(relations: ..)`: Laravel takes the names from the arguments in their places.
+    pub(super) fn named_load(&mut self, line: u32) {
+        self.app_gap(line, "load() with named or spread arguments", String::new());
+    }
+
+    /// The first name `load()` is given that isn't a relation of `model`, nor of the model a
+    /// relation before it reaches: Laravel throws a `RelationNotFoundException`.
+    fn unknown_relation(&self, model: &str, args: &[php::Arg]) -> Option<String> {
+        let app = self.app()?;
+        let unknown = |path: &str| {
+            let mut class = app.model(model)?.class.clone();
+            for name in path.split('.') {
+                let name = name.split(':').next().unwrap_or(name);
+                let shown = app.facts.models.iter().find(|m| m.class == class)?;
+                match shown.relations.iter().find(|r| r.name == name) {
+                    Some(r) => class = r.related.clone(),
+                    None => return Some(name.to_owned()),
+                }
+            }
+            None
+        };
+        args.iter().find_map(|a| match &a.value {
+            Expr::Str(path) => unknown(path),
+            Expr::Array(items) => items.iter().find_map(|i| match (&i.key, &i.value) {
+                (Some(Expr::Str(path)), _) | (None, Expr::Str(path)) => unknown(path),
+                _ => None,
+            }),
+            _ => None,
+        })
     }
 
     /// `$var->load(..)` / `loadMissing(..)` as a statement of a handler: the variable with the
@@ -9431,7 +9506,7 @@ impl T<'_, '_> {
                         "query" => {}
                         "on" => match Expr::positional(args, 0) {
                             Some(Expr::Str(c)) => {
-                                connection = Some(self.connection_read(&class, &model, c));
+                                connection = Some(self.connection_read(line, &class, &model, c)?);
                             }
                             _ => {
                                 self.app_gap(
@@ -10167,6 +10242,15 @@ impl T<'_, '_> {
                 other => other,
             }
         };
+        // The model may have a scope of its own by that name, whose parameters are named.
+        if !args.iter().all(php::Arg::plain) && self.local_scope(&m.class, meth).is_err() {
+            self.app_gap(
+                line,
+                &format!("{meth}() with named or spread arguments"),
+                String::new(),
+            );
+            return None;
+        }
         match (meth, args.len()) {
             // `where(fn ($q) => $q->where(A)->orWhere(B)->orWhereNull(C))`: `(A OR B OR C)`.
             ("where", 1) if matches!(pos(0), Some(Expr::Closure(_))) => {
