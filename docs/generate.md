@@ -939,7 +939,8 @@ registered with `route.any` on the source URI with the route's middleware, in it
   `Route::redirect('/start', 'notes/create')` answers `Location: notes/create` and an absolute
   destination (`https://example.com/docs?x=1`) is sent as written; a destination starting with
   `//` keeps one `/`;
-- the status is the route's (`302` by default); Symfony accepts `201`, `301`, `302`, `303`, `307`
+- the status is the route's, a number written in the route file (`302` by default; PHP
+  answers the route, `forwarded`, for a computed one); Symfony accepts `201`, `301`, `302`, `303`, `307`
   and `308`, anything else and an empty `Location` are `InvalidArgumentException` (a `500`);
 - the headers and body are what Symfony sends: `Content-Type: text/html; charset=utf-8`,
   `Cache-Control: no-cache, private` (none for a `301`, whose constructor removes it), and the
@@ -1747,8 +1748,17 @@ The guards, each with its reason:
   stops before its row is written.
 - **`hash()` and `hash_hmac()` with another algorithm than `sha256`** in a translated service:
   only `sha256` is written.
-- **`in_array()` without `strict` between values of different types**, and **`unique()` of arrays,
-  booleans or `null`**: PHP's loose comparison of those isn't translated.
+- **`in_array()` without `strict` of an array in an array**, when both have the same size, and
+  **`unique()` of arrays, booleans or `null`**: PHP's loose comparison of those isn't translated.
+- **`in_array()` without `strict` in a list of numbers written as text**, such as `['1e1']`, `['1.5']`
+  or `['01', 'a']`: PHP compares them byte by byte with opcache and as numbers without it. This is
+  about a list the file writes, in the call or elsewhere, whose values are all text and none of them
+  an integer in its usual form: `['1', 'a']`, `['a', 'b']`, `[1.5]` and a list the request sends are
+  translated, as is the same call with `strict`.
+- **`orderBy()` with a direction that isn't `asc` or `desc` written in the code** (in any case):
+  one sent with the request, held in a variable, or text PHP refuses with an exception.
+- **`in_array()` with a third argument that isn't `true` or `false` written in the code**, in a
+  controller or a middleware.
 - **An array given to `where()` or `find()`** on a text or integer column: PHP binds its first
   value, or turns the query into `whereIn()`.
 - **Text written to a date or time column** that the forms above [Models](#models) and
@@ -2604,7 +2614,8 @@ Since v0.6 a body also reaches beyond itself (`src/body_app.rs`):
   array values, `??` with any default (`?? collect()` on a list of models), `+` on arrays,
   `is_string`, `===`/`!==` between an optional value and a value, PHP's truthiness of models,
   optional text and arrays in `if`, `&&`, `||`, `!`, `?:`; `bin2hex(random_bytes(n))`; a value
-  passed to a `string` parameter under `strict_types` (`TypeError` otherwise); PHP's warning and
+  passed to a `string` parameter under `strict_types` (`TypeError` otherwise), and the text PHP makes
+  of a number or a bool passed to one, or returned as one, without it; PHP's warning and
   error on `null` (`$x->field`, `$x->method()` on a value that may be null).
 - **Control flow.** `if ($x === null) { throw/return }` and `if (! $x || ..)` narrow `$x` for the
   rest of the block; a variable every branch of an `if`/`else` assigns is declared before it with

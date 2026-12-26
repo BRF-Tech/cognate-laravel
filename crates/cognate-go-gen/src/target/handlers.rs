@@ -12,6 +12,7 @@ use cognate_gen::body::app::{
     self, AppE, AppQuery, AppS, ColTy, FIND_KEY, LoadPath, QEnd, ROW_ONLY, When,
 };
 use cognate_gen::body::http::{HttpE, HttpOpt};
+use cognate_gen::body::lazy;
 use cognate_gen::body::login::{LoginE, Via};
 use cognate_gen::body::redirect::Flash;
 use cognate_gen::body::upsert::{Cmp, UPSERTED, Upsert};
@@ -4143,8 +4144,25 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             E::Elvis(a, b, ty) => {
                 let (ac, _) = self.expr(a)?;
-                let (bc, _) = self.expr(b)?;
+                let (bc, _, steps) = self.right_side(b)?;
                 self.uses("app/php");
+                if let Some(steps) = steps {
+                    let held = self.temp();
+                    self.line(&format!("{held} := {}", bare(ac)));
+                    let t = self.temp();
+                    let (go, left) = match ty {
+                        Ty::Str => ("string", format!("*{held}")),
+                        _ => ("*string", held.clone()),
+                    };
+                    self.line(&format!("var {t} {go}"));
+                    self.line(&format!("if {held} != nil && php.Truthy(*{held}) {{"));
+                    self.line(&format!("\t{t} = {left}"));
+                    self.line("} else {");
+                    self.out.push_str(&steps);
+                    self.line(&format!("\t{t} = {}", bare(bc)));
+                    self.line("}");
+                    return Ok((t, ty.clone()));
+                }
                 match ty {
                     Ty::Str => (format!("php.ElvisStr({}, {})", bare(ac), bare(bc)), Ty::Str),
                     _ => (
@@ -5105,7 +5123,17 @@ impl<'a, 'c> Gen<'a, 'c> {
             });
         }
         let mut a = Vec::new();
-        for x in args {
+        for (i, x) in args.iter().enumerate() {
+            // `$a ?? $b`: `$b`'s own steps run only when `$a` is null.
+            if i == 1 && args.len() == 2 && matches!(op, "json_or" | "or_else") {
+                let (code, ty, steps) = self.right_side(x)?;
+                if let Some(steps) = steps {
+                    let (left, lt) = a.remove(0);
+                    return self.when_missing(op, left, lt, code, ty, &steps);
+                }
+                a.push((code, ty));
+                continue;
+            }
             a.push(self.expr(x)?);
         }
         let types: Vec<&Ty> = a.iter().map(|(_, t)| t).collect();
@@ -5427,6 +5455,16 @@ impl<'a, 'c> Gen<'a, 'c> {
             ("strict_opt_text", [Ty::Json]) => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.StrictOptText({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Str)))
+            }
+            ("loose_text", [Ty::Json]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.LooseText({})", code(0)));
+                (t, Ty::Str)
+            }
+            ("loose_opt_text", [Ty::Json]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.LooseOptText({})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Str)))
             }
             ("bind_opt_text", [Ty::Json]) => {
@@ -7466,13 +7504,75 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
     }
 
+    /// The right side of `??` or `?:`: its code, its type and, when it does something PHP may
+    /// not come to, the steps that make it, for the branch that needs it (one level deeper).
+    fn right_side(&mut self, e: &E) -> R<(String, Ty, Option<String>)> {
+        let ((code, ty), steps) = self.right_side_with(e, |g| g.expr(e))?;
+        Ok((code, ty, steps))
+    }
+
+    fn right_side_with<X>(
+        &mut self,
+        e: &E,
+        write: impl FnOnce(&mut Self) -> R<X>,
+    ) -> R<(X, Option<String>)> {
+        if lazy::settled(e) {
+            return Ok((write(self)?, None));
+        }
+        let mark = self.out.len();
+        self.depth += 1;
+        self.push_scope(BTreeMap::new());
+        let made = write(self);
+        self.pop_scope();
+        self.depth -= 1;
+        let made = made?;
+        let steps = self.out.split_off(mark);
+        let now = steps.is_empty() && lazy::unnoticed(e);
+        Ok((made, (!now).then_some(steps)))
+    }
+
+    /// `$left ?? $right` whose right side runs `steps`.
+    fn when_missing(
+        &mut self,
+        op: &str,
+        left: String,
+        lt: Ty,
+        right: String,
+        rt: Ty,
+        steps: &str,
+    ) -> R<(String, Ty)> {
+        let fits = match (op, &lt, &rt) {
+            ("json_or", Ty::Json, Ty::Json) => true,
+            ("or_else", Ty::Opt(x), Ty::Opt(y)) => x == y,
+            ("or_else", Ty::OptModel(x), Ty::OptModel(y)) => x == y,
+            _ => false,
+        };
+        if !fits {
+            return unsupported(
+                format!("the PHP runtime operation `{op}` (AppE::Php)"),
+                format!("{lt:?} ?? {rt:?}"),
+            );
+        }
+        let t = self.temp();
+        let go = self.typ(&lt)?;
+        self.line(&format!("var {t} {go} = {}", bare(left)));
+        self.line(&format!("if {t} == nil {{"));
+        self.out.push_str(steps);
+        self.line(&format!("\t{t} = {}", bare(right)));
+        self.line("}");
+        Ok((t, lt))
+    }
+
     /// `$x ?? $default` on an optional value: the default is evaluated only when it is null.
     fn unwrap_or(&mut self, v: &E, d: &E) -> R<(String, Ty)> {
         let (vc, vt) = self.expr(v)?;
         if vt == Ty::Json {
             // A JSON value's `??`: the Go target holds a missing one as nil (`opt_field`).
-            let dc = self.json_value(d)?;
+            let (dc, steps) = self.right_side_with(d, |g| g.json_value(d))?;
             self.uses("app/php");
+            if let Some(steps) = steps {
+                return self.when_missing("json_or", vc, vt, dc, Ty::Json, &steps);
+            }
             return Ok((format!("php.JSONOr({}, {})", bare(vc), bare(dc)), Ty::Json));
         }
         let inner = match &vt {
@@ -9363,7 +9463,14 @@ impl Gen<'_, '_> {
                 let index = bare(self.expr(index)?.0);
                 match default {
                     Some(d) => {
-                        let d = bare(self.expr(d)?.0);
+                        let (code, _, steps) = self.right_side(d)?;
+                        if steps.is_some() {
+                            return unsupported(
+                                "`??` on a job's list with a default that runs code",
+                                describe_e(d),
+                            );
+                        }
+                        let d = bare(code);
                         (format!("php.IntListOr({list}, {index}, {d})"), Ty::Int)
                     }
                     None => (

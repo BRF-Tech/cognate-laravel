@@ -177,7 +177,13 @@ pub fn expr_of(w: &WorkerE) -> String {
                 items.join(", ")
             );
             match default {
-                Some(d) => format!("{pick}.unwrap_or({})", top(d)),
+                Some(d) if crate::body::lazy::costless(d) => {
+                    format!("{pick}.unwrap_or({})", top(d))
+                }
+                Some(d) => format!(
+                    "match {pick} {{ Some(value) => value, None => {} }}",
+                    top(d)
+                ),
                 None => format!(
                     "{pick}.ok_or_else(|| crate::errors::Exception::app(crate::errors::ERROR, \"Undefined array key\", Vec::new()))?"
                 ),

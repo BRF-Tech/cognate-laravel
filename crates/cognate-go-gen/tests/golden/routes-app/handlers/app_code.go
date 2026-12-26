@@ -123,7 +123,7 @@ func AppBargeMotto(r *web.Request, cognate_this models.Barge) (*string, error) {
 		cognate_go2 := "Sail <" + cognate_this.Name + "> & on"
 		cognate_go1 = cognate_go2
 	}
-	cognate_go3, err := php.StrictOptText(cognate_go1)
+	cognate_go3, err := php.LooseOptText(cognate_go1)
 	if err != nil {
 		return nil, err
 	}

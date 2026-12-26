@@ -12,12 +12,39 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::writes::Write;
-use super::{Counts, Ctx, E, InputRead, Mode, S, T, Ty, field_ty};
+use super::{
+    Counts, Ctx, E, InputRead, Mode, ORDER_DIRECTION, S, T, Ty, descending, field_ty,
+    strict_argument,
+};
 use crate::hooks;
 use crate::ir::{self, FieldType, RelationKind};
 use crate::names;
 use crate::php::{self, BinOp, Expr, Stmt, UnOp};
 use crate::report::{Gap, GapClass};
+use crate::written_list;
+
+/// Whether a PHP value of type `ty` may be a text.
+fn may_be_text(ty: &Ty) -> bool {
+    match ty {
+        Ty::Opt(inner) => may_be_text(inner),
+        Ty::Int
+        | Ty::Float
+        | Ty::Bool
+        | Ty::Null
+        | Ty::Model(_)
+        | Ty::OptModel(_)
+        | Ty::Models(_)
+        | Ty::KeyedModels(_)
+        | Ty::Time
+        | Ty::Obj(..)
+        | Ty::Exc(_)
+        | Ty::PhpUser
+        | Ty::Record(_)
+        | Ty::Groups(_)
+        | Ty::Page(_) => false,
+        _ => true,
+    }
+}
 
 /// A validated input struct: (module, name, field types).
 type InputEntry = (String, String, BTreeMap<String, Ty>);
@@ -1778,6 +1805,15 @@ impl T<'_, '_> {
                         if mt != Ty::Str {
                             return None;
                         }
+                        // PHP makes the message before it asks the condition.
+                        if !super::lazy::unnoticed(&m) {
+                            self.app_gap(
+                                line,
+                                "abort_if() of a null value with a message that runs code",
+                                String::new(),
+                            );
+                            return Some(None);
+                        }
                         S::AbortWith(*code as u16, m)
                     }
                 };
@@ -1818,13 +1854,39 @@ impl T<'_, '_> {
                     );
                     return Some(None);
                 }
-                let c = if name == "abort_unless" {
-                    E::Not(Box::new(c))
-                } else {
-                    c
+                let not = |c: E| {
+                    if name == "abort_unless" {
+                        E::Not(Box::new(c))
+                    } else {
+                        c
+                    }
                 };
+                // PHP makes a call's arguments before the call: the message too, whatever the
+                // condition is.
+                if !super::lazy::unnoticed(&m) {
+                    let (asked, message) = (
+                        format!("cognate_asked_{line}"),
+                        format!("cognate_message_{line}"),
+                    );
+                    let held = |name: &String, value: E| S::Let {
+                        name: name.clone(),
+                        value,
+                        mutable: false,
+                    };
+                    return Some(Some(vec![
+                        held(&asked, c),
+                        held(&message, m),
+                        S::If {
+                            branches: vec![(
+                                not(E::Var(asked, Ty::Bool)),
+                                vec![S::AbortWith(*code as u16, E::Var(message, Ty::Str))],
+                            )],
+                            otherwise: None,
+                        },
+                    ]));
+                }
                 Some(Some(vec![S::If {
-                    branches: vec![(c, vec![S::AbortWith(*code as u16, m)])],
+                    branches: vec![(not(c), vec![S::AbortWith(*code as u16, m)])],
                     otherwise: None,
                 }]))
             }
@@ -2490,24 +2552,18 @@ impl T<'_, '_> {
         ))
     }
 
-    /// A value given to a parameter, or returned, whose declared type is `to`. Without
-    /// `strict_types` PHP makes text of a number for a `string` one, which a query on MySQL then
-    /// compares as text.
+    /// A value given to a parameter, or returned, whose declared type is `to`: without
+    /// `strict_types` PHP makes text of a number or a bool for a `string` one.
     fn coerce_declared(&mut self, line: u32, v: E, from: &Ty, to: &Ty) -> Option<E> {
-        let text = *to == Ty::Str || *to == Ty::Opt(Box::new(Ty::Str));
-        let weak = *from == Ty::Json
-            && text
-            && self.app()?.driver == Some(ir::Driver::MySql)
-            && !self.strict_types();
-        let v = if weak {
-            E::App(Box::new(AppE::Php {
-                op: "key_text",
-                args: vec![v],
-            }))
-        } else {
-            v
+        let op = match to {
+            Ty::Str => "loose_text",
+            Ty::Opt(inner) if **inner == Ty::Str => "loose_opt_text",
+            _ => return self.coerce(line, v, from, to),
         };
-        self.coerce(line, v, from, to)
+        if *from != Ty::Json || self.strict_types() {
+            return self.coerce(line, v, from, to);
+        }
+        Some(E::App(Box::new(AppE::Php { op, args: vec![v] })))
     }
 
     /// A value of type `from` where `to` is expected.
@@ -3855,11 +3911,33 @@ impl T<'_, '_> {
         )))
     }
 
+    /// Whether PHP's answer for `in_array()` of a value of type `ty` in `list`, without `strict`,
+    /// depends on opcache ([`written_list`]). Only texts are looked up another way.
+    fn depends_on_opcache(&self, ty: &Ty, list: &Expr) -> bool {
+        let text = |e: &Expr| match e {
+            Expr::Var(v) => self.vars.get(v).is_none_or(may_be_text),
+            _ => true,
+        };
+        may_be_text(ty)
+            && written_list::depends_on_opcache(list, text, || {
+                self.app()
+                    .and_then(|a| a.facts.parse(&self.ctx.file))
+                    .is_none_or(|f| written_list::writes_numbers(&f))
+            })
+    }
+
     fn in_array_call(&mut self, line: u32, e: &Expr) -> Option<Option<(E, Ty)>> {
         let Expr::Call(_, args) = e else {
             return None;
         };
-        let strict = matches!(Expr::positional(args, 2), Some(Expr::Bool(true)));
+        let Some(strict) = strict_argument(args) else {
+            self.app_gap(
+                line,
+                "in_array() with a computed third argument",
+                String::new(),
+            );
+            return Some(None);
+        };
         let (n, nt) = self.expr(line, Expr::positional(args, 0)?)?;
         let (h, ht) = self.expr(line, Expr::positional(args, 1)?)?;
         self.note_comparison(&nt, &ht);
@@ -3869,6 +3947,10 @@ impl T<'_, '_> {
                 "in_array() on something other than an array",
                 String::new(),
             );
+            return Some(None);
+        }
+        if !strict && self.depends_on_opcache(&nt, Expr::positional(args, 1)?) {
+            self.app_gap(line, written_list::GAP, written_list::EVIDENCE.to_owned());
             return Some(None);
         }
         let n = self.to_json(n, &nt);
@@ -4363,7 +4445,14 @@ impl T<'_, '_> {
                     && (args.len() == 2 || args.len() == 3)
                     && self.ctx.mode == Mode::Middleware =>
             {
-                let strict = matches!(Expr::positional(args, 2), Some(Expr::Bool(true)));
+                let Some(strict) = strict_argument(args) else {
+                    self.app_gap(
+                        line,
+                        "in_array() with a computed third argument",
+                        String::new(),
+                    );
+                    return Some(None);
+                };
                 let (n, nt) = self.expr(line, Expr::positional(args, 0)?)?;
                 let (h, ht) = self.expr(line, Expr::positional(args, 1)?)?;
                 self.note_comparison(&nt, &ht);
@@ -4373,6 +4462,10 @@ impl T<'_, '_> {
                         "in_array() on something other than an array",
                         String::new(),
                     );
+                    return Some(None);
+                }
+                if !strict && self.depends_on_opcache(&nt, Expr::positional(args, 1)?) {
+                    self.app_gap(line, written_list::GAP, written_list::EVIDENCE.to_owned());
                     return Some(None);
                 }
                 let n = self.to_json(n, &nt);
@@ -10169,7 +10262,10 @@ impl T<'_, '_> {
             }
             ("orderBy", 1) => q.order.push((field(self, pos(0)?)?.name, false)),
             ("orderBy", 2) => {
-                let desc = matches!(pos(1), Some(Expr::Str(d)) if d.eq_ignore_ascii_case("desc"));
+                let Some(desc) = pos(1).and_then(descending) else {
+                    self.app_gap(line, ORDER_DIRECTION, String::new());
+                    return None;
+                };
                 q.order.push((field(self, pos(0)?)?.name, desc));
             }
             ("orderByDesc", 1) => q.order.push((field(self, pos(0)?)?.name, true)),
