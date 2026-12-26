@@ -29,8 +29,13 @@ enum Item {
 
 /// Whether PHP's answer for `in_array($value, $list)` without `strict` depends on opcache.
 /// `numbers` says whether the call's file writes a text that is a number another way
-/// ([`writes_numbers`]): asked when the list itself isn't written in the call.
-pub(crate) fn depends_on_opcache(list: &Expr, numbers: impl FnOnce() -> bool) -> bool {
+/// ([`writes_numbers`]): asked when the list itself isn't written in the call. `text` says whether
+/// a value the source doesn't tell may be a text: an object or a number keeps `==`.
+pub(crate) fn depends_on_opcache(
+    list: &Expr,
+    text: impl Fn(&Expr) -> bool,
+    numbers: impl FnOnce() -> bool,
+) -> bool {
     let items = match list {
         Expr::Array(items) => items,
         // What a request, a query or a property holds isn't known when the file is compiled.
@@ -42,9 +47,11 @@ pub(crate) fn depends_on_opcache(list: &Expr, numbers: impl FnOnce() -> bool) ->
         .iter()
         .map(|i| {
             if i.spread {
-                Item::Unknown
-            } else {
-                item(&i.value)
+                return Item::Unknown;
+            }
+            match item(&i.value) {
+                Item::Unknown if !text(&i.value) => Item::Keeps,
+                known => known,
             }
         })
         .collect();
@@ -151,7 +158,8 @@ mod tests {
     /// `depends_on_opcache` for a file that returns the list.
     fn asked(list: &str, numbers: bool) -> bool {
         let file = php::parse(format!("<?php return {list};").as_bytes());
-        depends_on_opcache(file.returned().unwrap(), || numbers)
+        let text = |e: &Expr| !matches!(e, Expr::Var(v) if v == "object");
+        depends_on_opcache(file.returned().unwrap(), text, || numbers)
     }
 
     #[test]
@@ -204,6 +212,7 @@ mod tests {
             "self::LIST",
             "$this->list()",
             "['a', $x]",
+            "[$x]",
             "[...$x]",
         ] {
             assert!(asked(list, true), "{list}");
@@ -213,6 +222,8 @@ mod tests {
             "$this->codes",
             "['1', $x]",
             "['a']",
+            "[$object]",
+            "['1e1', $object]",
         ] {
             assert!(!asked(list, true), "{list}");
         }

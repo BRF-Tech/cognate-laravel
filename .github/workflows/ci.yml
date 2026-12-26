@@ -37,7 +37,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       # Includes the compatibility kit's Rust tests against the committed PHP fixtures.
-      - run: cargo test --workspace
+      - run: cargo test --workspace --no-fail-fast
       - name: PHP forwarding with the Laravel HTTP router
         run: |
           required=(

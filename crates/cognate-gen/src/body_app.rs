@@ -23,6 +23,29 @@ use crate::php::{self, BinOp, Expr, Stmt, UnOp};
 use crate::report::{Gap, GapClass};
 use crate::written_list;
 
+/// Whether a PHP value of type `ty` may be a text.
+fn may_be_text(ty: &Ty) -> bool {
+    match ty {
+        Ty::Opt(inner) => may_be_text(inner),
+        Ty::Int
+        | Ty::Float
+        | Ty::Bool
+        | Ty::Null
+        | Ty::Model(_)
+        | Ty::OptModel(_)
+        | Ty::Models(_)
+        | Ty::KeyedModels(_)
+        | Ty::Time
+        | Ty::Obj(..)
+        | Ty::Exc(_)
+        | Ty::PhpUser
+        | Ty::Record(_)
+        | Ty::Groups(_)
+        | Ty::Page(_) => false,
+        _ => true,
+    }
+}
+
 /// A validated input struct: (module, name, field types).
 type InputEntry = (String, String, BTreeMap<String, Ty>);
 /// A translated branch: its condition, statements and the variables after it.
@@ -3819,8 +3842,12 @@ impl T<'_, '_> {
     /// Whether PHP's answer for `in_array()` of a value of type `ty` in `list`, without `strict`,
     /// depends on opcache ([`written_list`]). Only texts are looked up another way.
     fn depends_on_opcache(&self, ty: &Ty, list: &Expr) -> bool {
-        !matches!(ty, Ty::Int | Ty::Float | Ty::Bool | Ty::Null)
-            && written_list::depends_on_opcache(list, || {
+        let text = |e: &Expr| match e {
+            Expr::Var(v) => self.vars.get(v).is_none_or(may_be_text),
+            _ => true,
+        };
+        may_be_text(ty)
+            && written_list::depends_on_opcache(list, text, || {
                 self.app()
                     .and_then(|a| a.facts.parse(&self.ctx.file))
                     .is_none_or(|f| written_list::writes_numbers(&f))

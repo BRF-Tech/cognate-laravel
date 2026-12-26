@@ -152,6 +152,14 @@ pub(crate) enum T {
     Opt(Box<T>),
 }
 
+/// Whether a PHP value of type `ty` may be a text.
+fn may_be_text(ty: &T) -> bool {
+    match ty {
+        T::Opt(inner) => may_be_text(inner),
+        _ => matches!(ty, T::Str | T::Value),
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CKind {
     Class,
@@ -6295,9 +6303,14 @@ impl<'w> Tr<'w> {
             "in_array" => {
                 let strict = opt!(2, T::Bool, lit(K::Bool(false), T::Bool));
                 let value = self.expr(arg(0)?)?;
+                let text = |e: &Expr| match e {
+                    Expr::Var(v) => self.vars.get(v).is_none_or(may_be_text),
+                    _ => true,
+                };
+                let numbers = || self.writes_numbers();
                 if !matches!(arg(2), Some(Expr::Bool(true)))
-                    && !matches!(value.ty, T::Int | T::Float | T::Bool | T::Null)
-                    && crate::written_list::depends_on_opcache(arg(1)?, || self.writes_numbers())
+                    && may_be_text(&value.ty)
+                    && crate::written_list::depends_on_opcache(arg(1)?, text, numbers)
                 {
                     return self.not_yet(crate::written_list::GAP, crate::written_list::EVIDENCE);
                 }
