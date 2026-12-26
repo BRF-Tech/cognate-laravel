@@ -815,14 +815,11 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                                 && col.auto_increment
                                 && field.ty == FieldType::I64
                         }
-                        "created_at" | "updated_at" | "deleted_at" | "published_at"
-                        | "email_verified_at" => {
-                            matches!(
-                                col.ty.as_str(),
-                                "timestamp" | "timestamp(6)" | "datetime(6)"
-                            ) && field.uncast_time.is_none()
-                                && col.nullable
-                                && field.ty == FieldType::Timestamp
+                        // Without a date cast PHP holds the text as stored: every use of the
+                        // column answers 501 by its name, the other columns of the row don't.
+                        _ if crate::mysql::temporal(&col.ty) => {
+                            field.ty == FieldType::Timestamp
+                                && field.uncast_time.as_ref().is_none_or(|u| u.unknown.is_none())
                         }
                         "password" if field.hidden => {
                             field.ty == FieldType::PasswordHash && col.ty.starts_with("varchar(")
@@ -849,7 +846,11 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                         _ => {
                             field.cast.is_none()
                                 && field.ty == FieldType::Text
-                                && (col.ty.starts_with("varchar(") || col.ty == "text")
+                                && (col.ty.starts_with("varchar(")
+                                    || matches!(
+                                        col.ty.as_str(),
+                                        "text" | "tinytext" | "mediumtext" | "longtext"
+                                    ))
                         }
                     }
             })

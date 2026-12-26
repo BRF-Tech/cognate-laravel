@@ -307,7 +307,7 @@ pub(crate) fn supported_collation(collation: &str) -> bool {
     )
 }
 
-fn temporal(ty: &str) -> bool {
+pub(crate) fn temporal(ty: &str) -> bool {
     matches!(
         ty,
         "timestamp" | "datetime" | "timestamp(0)" | "datetime(0)" | "timestamp(6)" | "datetime(6)"
