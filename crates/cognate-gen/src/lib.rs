@@ -663,6 +663,13 @@ fn analyze_with_models(
         migration.tables.push(t.clone());
     }
     for v in &db.views {
+        if driver == ir::Driver::MySql {
+            migration.skipped.push((
+                v.name.clone(),
+                "a view: MySQL keeps its text with the name of its own database, so the generated migration doesn't create it".to_owned(),
+            ));
+            continue;
+        }
         if v.schema.is_none() || v.schema == default_schema {
             migration.views.push(v.clone());
         }

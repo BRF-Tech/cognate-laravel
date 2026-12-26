@@ -30,13 +30,19 @@ import (
 // A code's random part, masked as the recorder masks it.
 var randomCode = regexp.MustCompile(`[0-9A-F]{10}"`)
 
+// A whole number sent as text in JSON where it isn't followed.
+var textInteger = regexp.MustCompile(`"(quantity|gift_id)":"|:"\+`)
+
 func TestCouponsArePrintedAndUsedAsPHP(t *testing.T) {
-	writtenCases(t, "coupon-rolls", 49, func(c writtenCase, status int, body, before, after string) bool {
-		// Text only strtotime() reads, and an integer sent as text, which PHP keeps as text: the
-		// request answers 501 and writes nothing.
+	writtenCases(t, "coupon-rolls", 73, func(c writtenCase, status int, body, before, after string) bool {
+		// Text only strtotime() reads, a gift's number sent as text (the model a service gets keeps
+		// it as text), text a column would change (`+1`) and an update whose observer reads
+		// getChanges(): the request answers 501 and writes nothing. Any other number sent as text is
+		// written as the number, and logged and answered as the text.
 		date := strings.Contains(c.Sent, "tomorrow") || strings.Contains(c.Sent, "+1 day")
-		text := strings.HasPrefix(c.Sent, "fair_id=1") || strings.Contains(c.Sent, `"fair_id":"1"`)
-		if status == 501 && (date || text) {
+		text := strings.Contains(c.Sent, "&gift_id=") || textInteger.MatchString(c.Sent)
+		changes := strings.HasPrefix(c.Path, "/api/coupons/rolls/")
+		if status == 501 && (changes || date || c.Status != 422 && text) {
 			return after == before
 		}
 

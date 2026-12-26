@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run inside a disposable job with MySQL Community Server 8.4 and its client.
 # Only the server initialized here receives DDL. No inherited connection is used.
+# MYSQL_TEST_TARGETS is the generated applications to build and test ("rust go").
 set +x
 set -euo pipefail
 umask 077
@@ -9,6 +10,9 @@ cd "$repo"
 unset MYSQL_PWD MYSQL_HOST MYSQL_TCP_PORT MYSQL_UNIX_PORT DATABASE_URL DB_URL DB_SOCKET
 unset DB_READ_HOSTS DB_WRITE_URL DB_TIMEZONE MYSQL_ATTR_SSL_CA DB_CHARSET DB_COLLATION
 : "${MYSQL_TEST_ROOT:?set an empty test parent on the build volume}"
+read -ra targets <<< "${MYSQL_TEST_TARGETS:-rust go}"
+[[ ${#targets[@]} -gt 0 ]]
+for target in "${targets[@]}"; do [[ $target == rust || $target == go ]]; done
 : "${MYSQL_BASEDIR:?set the MySQL 8.4 installation prefix}"
 export PATH="$MYSQL_BASEDIR/bin:$MYSQL_BASEDIR/sbin:$PATH"
 mysqld --no-defaults --version | grep -E 'Ver 8\.4\.'
@@ -106,12 +110,18 @@ jq '.decisions | .decisions |= map(if .unit | startswith("input:") then .answer 
 "${rust[@]}" --out "$work/rust" --decisions "$work/decisions.json"
 "$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${inputs[@]}" --name clock-go --out "$work/go" --cognate-go-path "$repo/go"
 cmp "$work/rust/cognate/schema.json" "$work/go/cognate/schema.json"
+for target in rust go; do
+    jq -e '[.views[].name] == ["post_counts"]' "$work/$target/cognate/schema.json" > /dev/null
+    # Not even a view's text names the database that was read.
+    if grep -rl source_schema "$work/$target"; then exit 1; fi
+    grep -q 'post_counts` left out: a view' "$work/$target/cognate/report.json"
+done
 snapshot() {
-    sql "$1" < crates/cognate-gen/src/mysql.sql | jq -cS 'select(.table != "migrations")'
+    sql "$1" < crates/cognate-gen/src/mysql.sql | jq -cS 'select(.table != "migrations" and .kind != "view")'
 }
 snapshot source_schema > "$work/expected"
 grep -q '"table":"posts"' "$work/expected"
-(
+test_rust() (
     cd "$work/rust"
     export DB_DATABASE=rust_schema
     echo 'Building the Rust application'
@@ -120,7 +130,7 @@ grep -q '"table":"posts"' "$work/expected"
     cat "$repo/.github/scripts/mysql-pool.rs" >> src/mysql.rs
     cargo test --lib mysql:: -- --nocapture
 )
-(
+test_go() (
     cd "$work/go"
     export DB_DATABASE=go_schema
     echo 'Building the Go application'
@@ -130,10 +140,15 @@ grep -q '"table":"posts"' "$work/expected"
     go test -count=1 -v ./bootstrap
     go test -count=1 -v ./php -run '^TestMySQLColumnValues$'
 )
-for target in rust go; do
+for target in "${targets[@]}"; do
+    "test_$target"
     snapshot "${target}_schema" > "$work/$target.catalog"
     diff -u "$work/expected" "$work/$target.catalog"
 done
-mysql_values rust "$CARGO_TARGET_DIR/debug/clock-rust" 18101 rust_schema
-mysql_values go "$work/clock-go" 18102 go_schema
-echo 'MySQL catalog, migrations, connection pools and values agree.'
+for target in "${targets[@]}"; do
+    case $target in
+    rust) mysql_values rust "$CARGO_TARGET_DIR/debug/clock-rust" 18101 rust_schema ;;
+    go) mysql_values go "$work/clock-go" 18102 go_schema ;;
+    esac
+done
+echo "MySQL catalog, migrations, connection pools and values agree: ${targets[*]}."

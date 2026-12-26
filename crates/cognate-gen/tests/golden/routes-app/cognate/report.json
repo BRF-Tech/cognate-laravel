@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 651,
+    "units": 661,
     "by_status": {
-      "generated": 587,
+      "generated": 597,
       "partial": 64
     },
     "by_kind": {
@@ -37,14 +37,14 @@
         "generated": 1
       },
       "function": {
-        "generated": 35
+        "generated": 36
       },
       "handler": {
-        "generated": 223,
+        "generated": 226,
         "partial": 27
       },
       "input": {
-        "generated": 52,
+        "generated": 55,
         "partial": 2
       },
       "lang": {
@@ -57,7 +57,7 @@
         "generated": 28
       },
       "route": {
-        "generated": 224,
+        "generated": 227,
         "partial": 29
       },
       "service": {
@@ -67,9 +67,9 @@
     }
   },
   "routes": {
-    "total": 253,
-    "registered": 253,
-    "complete": 224,
+    "total": 256,
+    "registered": 256,
+    "complete": 227,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
@@ -89,10 +89,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 334,
-    "methods_translated": 300,
-    "expressions_total": 4931,
-    "expressions_translated": 4391
+    "methods_total": 338,
+    "methods_translated": 304,
+    "expressions_total": 5008,
+    "expressions_translated": 4468
   },
   "lang": {
     "locales": [
@@ -2867,7 +2867,7 @@
       "id": "route:POST api/coupons/inside",
       "status": "generated",
       "file": "src/routes/api.rs",
-      "source": "app/Http/Controllers/CouponController.php:74",
+      "source": "app/Http/Controllers/CouponController.php:75",
       "details": {
         "body": "translated",
         "diff_key": "POST api/coupons/inside",
@@ -2882,7 +2882,7 @@
         "See `handler:App\\Http\\Controllers\\CouponController@issue` for the scope of the 501 response."
       ],
       "file": "src/routes/api.rs",
-      "source": "app/Http/Controllers/CouponController.php:15",
+      "source": "app/Http/Controllers/CouponController.php:16",
       "details": {
         "body": "stub",
         "diff_key": "POST api/coupons/issue",
@@ -2897,7 +2897,7 @@
         "See `handler:App\\Http\\Controllers\\CouponController@number` for the scope of the 501 response."
       ],
       "file": "src/routes/api.rs",
-      "source": "app/Http/Controllers/CouponController.php:59",
+      "source": "app/Http/Controllers/CouponController.php:60",
       "details": {
         "body": "stub",
         "diff_key": "POST api/coupons/number",
@@ -2909,14 +2909,26 @@
       "id": "route:POST api/coupons/punch",
       "status": "generated",
       "file": "src/routes/api.rs",
-      "source": "app/Http/Controllers/CouponController.php:88",
+      "source": "app/Http/Controllers/CouponController.php:89",
       "details": {
         "body": "translated",
         "diff_key": "POST api/coupons/punch",
         "php": "App\\Http\\Controllers\\CouponController@punch",
         "stops_after_write": [
-          "app/Http/Controllers/CouponController.php:91: an integer operation whose result may leave the integers"
+          "app/Http/Controllers/CouponController.php:92: an integer operation whose result may leave the integers"
         ]
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/coupons/rolls/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/CouponController.php:112",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/coupons/rolls/{id}",
+        "php": "App\\Http\\Controllers\\CouponController@resize"
       }
     },
     {
@@ -3140,7 +3152,7 @@
       "id": "route:POST api/satchels",
       "status": "generated",
       "file": "src/routes/api.rs",
-      "source": "app/Http/Controllers/SatchelController.php:12",
+      "source": "app/Http/Controllers/SatchelController.php:13",
       "details": {
         "body": "translated",
         "diff_key": "POST api/satchels",
@@ -3155,7 +3167,7 @@
         "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "src/routes/api.rs",
-      "source": "app/Http/Controllers/SatchelController.php:60",
+      "source": "app/Http/Controllers/SatchelController.php:61",
       "details": {
         "body": "stub",
         "diff_key": "POST api/satchels/carry",
@@ -3167,7 +3179,7 @@
       "id": "route:POST api/satchels/open",
       "status": "generated",
       "file": "src/routes/api.rs",
-      "source": "app/Http/Controllers/SatchelController.php:20",
+      "source": "app/Http/Controllers/SatchelController.php:21",
       "details": {
         "body": "translated",
         "diff_key": "POST api/satchels/open",
@@ -3179,7 +3191,7 @@
       "id": "route:POST api/satchels/send",
       "status": "generated",
       "file": "src/routes/api.rs",
-      "source": "app/Http/Controllers/SatchelController.php:52",
+      "source": "app/Http/Controllers/SatchelController.php:53",
       "details": {
         "body": "translated",
         "diff_key": "POST api/satchels/send",
@@ -3188,10 +3200,22 @@
     },
     {
       "kind": "route",
+      "id": "route:POST api/satchels/tag",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/SatchelController.php:77",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/satchels/tag",
+        "php": "App\\Http\\Controllers\\SatchelController@tag"
+      }
+    },
+    {
+      "kind": "route",
       "id": "route:POST api/satchels/wear",
       "status": "generated",
       "file": "src/routes/api.rs",
-      "source": "app/Http/Controllers/SatchelController.php:28",
+      "source": "app/Http/Controllers/SatchelController.php:29",
       "details": {
         "body": "translated",
         "diff_key": "POST api/satchels/wear",
@@ -3585,7 +3609,7 @@
       "id": "route:PUT api/panniers/{pannier}",
       "status": "generated",
       "file": "src/routes/api.rs",
-      "source": "app/Http/Controllers/SatchelController.php:44",
+      "source": "app/Http/Controllers/SatchelController.php:45",
       "details": {
         "body": "translated",
         "diff_key": "PUT api/panniers/{pannier}",
@@ -3600,7 +3624,7 @@
         "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "src/routes/api.rs",
-      "source": "app/Http/Controllers/SatchelController.php:68",
+      "source": "app/Http/Controllers/SatchelController.php:69",
       "details": {
         "body": "stub",
         "diff_key": "PUT api/panniers/{pannier}/strap",
@@ -3624,11 +3648,23 @@
       "id": "route:PUT api/satchels/{satchel}",
       "status": "generated",
       "file": "src/routes/api.rs",
-      "source": "app/Http/Controllers/SatchelController.php:36",
+      "source": "app/Http/Controllers/SatchelController.php:37",
       "details": {
         "body": "translated",
         "diff_key": "PUT api/satchels/{satchel}",
         "php": "App\\Http\\Controllers\\SatchelController@change"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:PUT api/satchels/{satchel}/tag",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/SatchelController.php:84",
+      "details": {
+        "body": "translated",
+        "diff_key": "PUT api/satchels/{satchel}/tag",
+        "php": "App\\Http\\Controllers\\SatchelController@retag"
       }
     },
     {
@@ -4516,7 +4552,7 @@
       "id": "handler:App\\Http\\Controllers\\CouponController@inside",
       "status": "generated",
       "file": "src/http/handlers/coupon_controller.rs",
-      "source": "app/Http/Controllers/CouponController.php:74",
+      "source": "app/Http/Controllers/CouponController.php:75",
       "details": {
         "expressions": 47,
         "expressions_translated": 47,
@@ -4535,12 +4571,12 @@
         {
           "class": "not_yet",
           "construct": "text written to a date column in a form only strtotime() reads",
-          "location": "app/Http/Controllers/CouponController.php:39",
+          "location": "app/Http/Controllers/CouponController.php:40",
           "evidence": "`closes_at`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads common numeric dates, English months, 12-hour times and ISO timestamps. Eight-digit numeric strings are Unix seconds on write. Other forms can answer 501"
         }
       ],
       "file": "src/http/handlers/coupon_controller.rs",
-      "source": "app/Http/Controllers/CouponController.php:15",
+      "source": "app/Http/Controllers/CouponController.php:16",
       "details": {
         "expressions": 121,
         "expressions_translated": 121,
@@ -4559,12 +4595,12 @@
         {
           "class": "not_yet",
           "construct": "text written to a date column in a form only strtotime() reads",
-          "location": "app/Http/Controllers/CouponController.php:67",
+          "location": "app/Http/Controllers/CouponController.php:68",
           "evidence": "`closes_at`: Eloquent's `fromDateTime()` (Laravel 13 `HasAttributes::asDateTime`) takes `Y-m-d`, `Y-m-d H:i:s`, then anything Carbon's parser reads; the generated code reads common numeric dates, English months, 12-hour times and ISO timestamps. Eight-digit numeric strings are Unix seconds on write. Other forms can answer 501"
         }
       ],
       "file": "src/http/handlers/coupon_controller.rs",
-      "source": "app/Http/Controllers/CouponController.php:59",
+      "source": "app/Http/Controllers/CouponController.php:60",
       "details": {
         "expressions": 59,
         "expressions_translated": 59,
@@ -4577,15 +4613,28 @@
       "id": "handler:App\\Http\\Controllers\\CouponController@punch",
       "status": "generated",
       "file": "src/http/handlers/coupon_controller.rs",
-      "source": "app/Http/Controllers/CouponController.php:88",
+      "source": "app/Http/Controllers/CouponController.php:89",
       "details": {
         "expressions": 63,
         "expressions_translated": 63,
         "methods": 1,
         "methods_translated": 1,
         "stops_after_write": [
-          "app/Http/Controllers/CouponController.php:91: an integer operation whose result may leave the integers"
+          "app/Http/Controllers/CouponController.php:92: an integer operation whose result may leave the integers"
         ]
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\CouponController@resize",
+      "status": "generated",
+      "file": "src/http/handlers/coupon_controller.rs",
+      "source": "app/Http/Controllers/CouponController.php:112",
+      "details": {
+        "expressions": 30,
+        "expressions_translated": 30,
+        "methods": 1,
+        "methods_translated": 1
       }
     },
     {
@@ -6542,20 +6591,20 @@
       "id": "handler:App\\Http\\Controllers\\SatchelController@carry",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/SatchelController.php:63 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/SatchelController.php:64 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model that hides a relation loaded on it",
-          "location": "app/Http/Controllers/SatchelController.php:65",
+          "location": "app/Http/Controllers/SatchelController.php:66",
           "evidence": "`Satchel::depot`: PHP leaves out a relation `$hidden` names, or `$visible` doesn't; the generated model shows each one loaded"
         }
       ],
       "file": "src/http/handlers/satchel_controller.rs",
-      "source": "app/Http/Controllers/SatchelController.php:60",
+      "source": "app/Http/Controllers/SatchelController.php:61",
       "details": {
-        "cut": "app/Http/Controllers/SatchelController.php:63",
+        "cut": "app/Http/Controllers/SatchelController.php:64",
         "cut_reason": "write",
         "expressions": 22,
         "expressions_translated": 17,
@@ -6568,7 +6617,7 @@
       "id": "handler:App\\Http\\Controllers\\SatchelController@change",
       "status": "generated",
       "file": "src/http/handlers/satchel_controller.rs",
-      "source": "app/Http/Controllers/SatchelController.php:36",
+      "source": "app/Http/Controllers/SatchelController.php:37",
       "details": {
         "expressions": 19,
         "expressions_translated": 19,
@@ -6581,7 +6630,7 @@
       "id": "handler:App\\Http\\Controllers\\SatchelController@open",
       "status": "generated",
       "file": "src/http/handlers/satchel_controller.rs",
-      "source": "app/Http/Controllers/SatchelController.php:20",
+      "source": "app/Http/Controllers/SatchelController.php:21",
       "details": {
         "expressions": 19,
         "expressions_translated": 19,
@@ -6591,10 +6640,23 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SatchelController@retag",
+      "status": "generated",
+      "file": "src/http/handlers/satchel_controller.rs",
+      "source": "app/Http/Controllers/SatchelController.php:84",
+      "details": {
+        "expressions": 18,
+        "expressions_translated": 18,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\SatchelController@send",
       "status": "generated",
       "file": "src/http/handlers/satchel_controller.rs",
-      "source": "app/Http/Controllers/SatchelController.php:52",
+      "source": "app/Http/Controllers/SatchelController.php:53",
       "details": {
         "expressions": 22,
         "expressions_translated": 22,
@@ -6607,7 +6669,7 @@
       "id": "handler:App\\Http\\Controllers\\SatchelController@store",
       "status": "generated",
       "file": "src/http/handlers/satchel_controller.rs",
-      "source": "app/Http/Controllers/SatchelController.php:12",
+      "source": "app/Http/Controllers/SatchelController.php:13",
       "details": {
         "expressions": 21,
         "expressions_translated": 21,
@@ -6620,20 +6682,20 @@
       "id": "handler:App\\Http\\Controllers\\SatchelController@strap",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/SatchelController.php:71 (its first write), 501 from there; nothing before it writes"
+        "guard prefix: translated up to app/Http/Controllers/SatchelController.php:72 (its first write), 501 from there; nothing before it writes"
       ],
       "gaps": [
         {
           "class": "not_yet",
           "construct": "JSON of a model that hides a relation loaded on it",
-          "location": "app/Http/Controllers/SatchelController.php:73",
+          "location": "app/Http/Controllers/SatchelController.php:74",
           "evidence": "`Pannier::depot`: PHP leaves out a relation `$hidden` names, or `$visible` doesn't; the generated model shows each one loaded"
         }
       ],
       "file": "src/http/handlers/satchel_controller.rs",
-      "source": "app/Http/Controllers/SatchelController.php:68",
+      "source": "app/Http/Controllers/SatchelController.php:69",
       "details": {
-        "cut": "app/Http/Controllers/SatchelController.php:71",
+        "cut": "app/Http/Controllers/SatchelController.php:72",
         "cut_reason": "write",
         "expressions": 21,
         "expressions_translated": 16,
@@ -6646,7 +6708,20 @@
       "id": "handler:App\\Http\\Controllers\\SatchelController@swap",
       "status": "generated",
       "file": "src/http/handlers/satchel_controller.rs",
-      "source": "app/Http/Controllers/SatchelController.php:44",
+      "source": "app/Http/Controllers/SatchelController.php:45",
+      "details": {
+        "expressions": 19,
+        "expressions_translated": 19,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\SatchelController@tag",
+      "status": "generated",
+      "file": "src/http/handlers/satchel_controller.rs",
+      "source": "app/Http/Controllers/SatchelController.php:77",
       "details": {
         "expressions": 19,
         "expressions_translated": 19,
@@ -6659,7 +6734,7 @@
       "id": "handler:App\\Http\\Controllers\\SatchelController@wear",
       "status": "generated",
       "file": "src/http/handlers/satchel_controller.rs",
-      "source": "app/Http/Controllers/SatchelController.php:28",
+      "source": "app/Http/Controllers/SatchelController.php:29",
       "details": {
         "expressions": 21,
         "expressions_translated": 21,
@@ -7570,7 +7645,7 @@
         "authorization from decision `D-49` (fixture at 2026-12-25): anyone"
       ],
       "file": "src/http/inputs/coupon_controller_inputs.rs",
-      "source": "app/Http/Controllers/CouponController.php:76",
+      "source": "app/Http/Controllers/CouponController.php:77",
       "details": {
         "fields": 2
       }
@@ -7586,12 +7661,12 @@
         {
           "class": "not_yet",
           "construct": "validation rule",
-          "location": "app/Http/Controllers/CouponController.php:17",
+          "location": "app/Http/Controllers/CouponController.php:18",
           "evidence": "`closes_at`: `date` reads calendar dates, English month names and ISO timestamps. Other strtotime forms can answer 501"
         }
       ],
       "file": "src/http/inputs/coupon_controller_inputs.rs",
-      "source": "app/Http/Controllers/CouponController.php:17",
+      "source": "app/Http/Controllers/CouponController.php:18",
       "details": {
         "fields": 7
       }
@@ -7607,12 +7682,12 @@
         {
           "class": "not_yet",
           "construct": "validation rule",
-          "location": "app/Http/Controllers/CouponController.php:61",
+          "location": "app/Http/Controllers/CouponController.php:62",
           "evidence": "`closes_at`: `date` reads calendar dates, English month names and ISO timestamps. Other strtotime forms can answer 501"
         }
       ],
       "file": "src/http/inputs/coupon_controller_inputs.rs",
-      "source": "app/Http/Controllers/CouponController.php:61",
+      "source": "app/Http/Controllers/CouponController.php:62",
       "details": {
         "fields": 3
       }
@@ -7625,9 +7700,22 @@
         "authorization from decision `D-50` (fixture at 2026-12-25): anyone"
       ],
       "file": "src/http/inputs/coupon_controller_inputs.rs",
-      "source": "app/Http/Controllers/CouponController.php:90",
+      "source": "app/Http/Controllers/CouponController.php:91",
       "details": {
         "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:CouponResizeInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-51` (fixture at 2026-12-25): anyone"
+      ],
+      "file": "src/http/inputs/coupon_controller_inputs.rs",
+      "source": "app/Http/Controllers/CouponController.php:114",
+      "details": {
+        "fields": 2
       }
     },
     {
@@ -7820,7 +7908,7 @@
         "authorization from decision `D-34` (fixture at 2026-12-24): anyone"
       ],
       "file": "src/http/inputs/satchel_controller_inputs.rs",
-      "source": "app/Http/Controllers/SatchelController.php:62",
+      "source": "app/Http/Controllers/SatchelController.php:63",
       "details": {
         "fields": 4
       }
@@ -7833,7 +7921,7 @@
         "authorization from decision `D-31` (fixture at 2026-12-24): anyone"
       ],
       "file": "src/http/inputs/satchel_controller_inputs.rs",
-      "source": "app/Http/Controllers/SatchelController.php:38",
+      "source": "app/Http/Controllers/SatchelController.php:39",
       "details": {
         "fields": 4
       }
@@ -7846,9 +7934,22 @@
         "authorization from decision `D-29` (fixture at 2026-12-24): anyone"
       ],
       "file": "src/http/inputs/satchel_controller_inputs.rs",
-      "source": "app/Http/Controllers/SatchelController.php:22",
+      "source": "app/Http/Controllers/SatchelController.php:23",
       "details": {
         "fields": 3
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SatchelRetagInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-53` (fixture at 2026-12-24): anyone"
+      ],
+      "file": "src/http/inputs/satchel_controller_inputs.rs",
+      "source": "app/Http/Controllers/SatchelController.php:86",
+      "details": {
+        "fields": 4
       }
     },
     {
@@ -7859,7 +7960,7 @@
         "authorization from decision `D-33` (fixture at 2026-12-24): anyone"
       ],
       "file": "src/http/inputs/satchel_controller_inputs.rs",
-      "source": "app/Http/Controllers/SatchelController.php:54",
+      "source": "app/Http/Controllers/SatchelController.php:55",
       "details": {
         "fields": 4
       }
@@ -7872,7 +7973,7 @@
         "authorization from decision `D-28` (fixture at 2026-12-24): anyone"
       ],
       "file": "src/http/inputs/satchel_controller_inputs.rs",
-      "source": "app/Http/Controllers/SatchelController.php:14",
+      "source": "app/Http/Controllers/SatchelController.php:15",
       "details": {
         "fields": 4
       }
@@ -7885,7 +7986,7 @@
         "authorization from decision `D-35` (fixture at 2026-12-24): anyone"
       ],
       "file": "src/http/inputs/satchel_controller_inputs.rs",
-      "source": "app/Http/Controllers/SatchelController.php:70",
+      "source": "app/Http/Controllers/SatchelController.php:71",
       "details": {
         "fields": 4
       }
@@ -7898,7 +7999,20 @@
         "authorization from decision `D-32` (fixture at 2026-12-24): anyone"
       ],
       "file": "src/http/inputs/satchel_controller_inputs.rs",
-      "source": "app/Http/Controllers/SatchelController.php:46",
+      "source": "app/Http/Controllers/SatchelController.php:47",
+      "details": {
+        "fields": 4
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:SatchelTagInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-52` (fixture at 2026-12-24): anyone"
+      ],
+      "file": "src/http/inputs/satchel_controller_inputs.rs",
+      "source": "app/Http/Controllers/SatchelController.php:79",
       "details": {
         "fields": 4
       }
@@ -7911,7 +8025,7 @@
         "authorization from decision `D-30` (fixture at 2026-12-24): anyone"
       ],
       "file": "src/http/inputs/satchel_controller_inputs.rs",
-      "source": "app/Http/Controllers/SatchelController.php:30",
+      "source": "app/Http/Controllers/SatchelController.php:31",
       "details": {
         "fields": 4
       }
@@ -8940,6 +9054,20 @@
     },
     {
       "kind": "function",
+      "id": "function:App\\Observers\\RollObserver::updated",
+      "status": "generated",
+      "file": "src/app_code.rs",
+      "source": "app/Observers/RollObserver.php:17",
+      "details": {
+        "expressions": 10,
+        "expressions_translated": 10,
+        "methods": 1,
+        "methods_translated": 1,
+        "rust": "roll_observer_updated"
+      }
+    },
+    {
+      "kind": "function",
       "id": "function:App\\Printing\\CouponPrinter::freeCode",
       "status": "generated",
       "file": "src/app_code.rs",
@@ -9263,6 +9391,13 @@
       "at": "2026-12-25"
     },
     {
+      "unit": "input:CouponResizeInput",
+      "decision": "D-51",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25"
+    },
+    {
       "unit": "input:FlashStoreInput",
       "decision": "D-16",
       "answer": "anyone",
@@ -9368,6 +9503,13 @@
       "at": "2026-12-24"
     },
     {
+      "unit": "input:SatchelRetagInput",
+      "decision": "D-53",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24"
+    },
+    {
       "unit": "input:SatchelSendInput",
       "decision": "D-33",
       "answer": "anyone",
@@ -9391,6 +9533,13 @@
     {
       "unit": "input:SatchelSwapInput",
       "decision": "D-32",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24"
+    },
+    {
+      "unit": "input:SatchelTagInput",
+      "decision": "D-52",
       "answer": "anyone",
       "by": "fixture",
       "at": "2026-12-24"
@@ -9548,7 +9697,7 @@
       "class": "not_yet",
       "construct": "text written to a date column in a form only strtotime() reads",
       "count": 3,
-      "first": "app/Http/Controllers/CouponController.php:39"
+      "first": "app/Http/Controllers/CouponController.php:40"
     },
     {
       "class": "no_equivalent",
@@ -9560,7 +9709,7 @@
       "class": "not_yet",
       "construct": "JSON of a model that hides a relation loaded on it",
       "count": 2,
-      "first": "app/Http/Controllers/SatchelController.php:65"
+      "first": "app/Http/Controllers/SatchelController.php:66"
     },
     {
       "class": "not_yet",
@@ -9590,7 +9739,7 @@
       "class": "not_yet",
       "construct": "validation rule",
       "count": 2,
-      "first": "app/Http/Controllers/CouponController.php:17"
+      "first": "app/Http/Controllers/CouponController.php:18"
     },
     {
       "class": "not_yet",
@@ -9740,6 +9889,7 @@
     "decision `D-47` (fixture at 2026-12-25) lets anyone submit `input:CouponIssueInput`: an explicit human answer, never a default",
     "decision `D-48` (fixture at 2026-12-25) lets anyone submit `input:CouponNumberInput`: an explicit human answer, never a default",
     "decision `D-50` (fixture at 2026-12-25) lets anyone submit `input:CouponPunchInput`: an explicit human answer, never a default",
+    "decision `D-51` (fixture at 2026-12-25) lets anyone submit `input:CouponResizeInput`: an explicit human answer, never a default",
     "decision `D-16` (fixture at 2026-12-23) lets anyone submit `input:FlashStoreInput`: an explicit human answer, never a default",
     "decision `D-19` (fixture at 2026-12-23) lets anyone submit `input:HamperStoreInput`: an explicit human answer, never a default",
     "decision `D-23` (fixture at 2026-12-23) lets anyone submit `input:HamperBookInput`: an explicit human answer, never a default",
@@ -9758,8 +9908,10 @@
     "decision `D-34` (fixture at 2026-12-24) lets anyone submit `input:SatchelCarryInput`: an explicit human answer, never a default",
     "decision `D-29` (fixture at 2026-12-24) lets anyone submit `input:SatchelOpenInput`: an explicit human answer, never a default",
     "decision `D-33` (fixture at 2026-12-24) lets anyone submit `input:SatchelSendInput`: an explicit human answer, never a default",
+    "decision `D-52` (fixture at 2026-12-24) lets anyone submit `input:SatchelTagInput`: an explicit human answer, never a default",
     "decision `D-30` (fixture at 2026-12-24) lets anyone submit `input:SatchelWearInput`: an explicit human answer, never a default",
     "decision `D-31` (fixture at 2026-12-24) lets anyone submit `input:SatchelChangeInput`: an explicit human answer, never a default",
+    "decision `D-53` (fixture at 2026-12-24) lets anyone submit `input:SatchelRetagInput`: an explicit human answer, never a default",
     "decision `D-10` (fixture at 2026-12-23) lets anyone submit `input:ShelfStoreInput`: an explicit human answer, never a default",
     "decision `D-11` (fixture at 2026-12-23) lets anyone submit `input:ShelfRenameInput`: an explicit human answer, never a default",
     "decision `D-43` (fixture at 2026-12-25) lets anyone submit `input:SkeinStoreInput`: an explicit human answer, never a default",

@@ -8,7 +8,7 @@
 
 use crate::http::rules::{Input, Rule, Rules};
 
-/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@swap` (app/Http/Controllers/SatchelController.php:46).
+/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@swap` (app/Http/Controllers/SatchelController.php:47).
 ///
 /// cognate: decision `D-32` (fixture, 2026-12-24; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
@@ -39,7 +39,7 @@ impl Input for SatchelSwapInput {
     };
 }
 
-/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@strap` (app/Http/Controllers/SatchelController.php:70).
+/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@strap` (app/Http/Controllers/SatchelController.php:71).
 ///
 /// cognate: decision `D-35` (fixture, 2026-12-24; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
@@ -70,7 +70,7 @@ impl Input for SatchelStrapInput {
     };
 }
 
-/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@store` (app/Http/Controllers/SatchelController.php:14).
+/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@store` (app/Http/Controllers/SatchelController.php:15).
 ///
 /// cognate: decision `D-28` (fixture, 2026-12-24; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
@@ -101,7 +101,7 @@ impl Input for SatchelStoreInput {
     };
 }
 
-/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@carry` (app/Http/Controllers/SatchelController.php:62).
+/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@carry` (app/Http/Controllers/SatchelController.php:63).
 ///
 /// cognate: decision `D-34` (fixture, 2026-12-24; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
@@ -132,7 +132,7 @@ impl Input for SatchelCarryInput {
     };
 }
 
-/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@open` (app/Http/Controllers/SatchelController.php:22).
+/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@open` (app/Http/Controllers/SatchelController.php:23).
 ///
 /// cognate: decision `D-29` (fixture, 2026-12-24; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
@@ -161,7 +161,7 @@ impl Input for SatchelOpenInput {
     };
 }
 
-/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@send` (app/Http/Controllers/SatchelController.php:54).
+/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@send` (app/Http/Controllers/SatchelController.php:55).
 ///
 /// cognate: decision `D-33` (fixture, 2026-12-24; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
@@ -192,7 +192,38 @@ impl Input for SatchelSendInput {
     };
 }
 
-/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@wear` (app/Http/Controllers/SatchelController.php:30).
+/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@tag` (app/Http/Controllers/SatchelController.php:79).
+///
+/// cognate: decision `D-52` (fixture, 2026-12-24; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
+/// code it was given for; when that code changes, it goes stale and this input denies again.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
+#[laravel::input]
+#[validate(anyone)]
+pub struct SatchelTagInput {
+    pub label: Option<serde_json::Value>,
+    pub note: Option<serde_json::Value>,
+    pub depot_id: Option<serde_json::Value>,
+    pub clasp: Option<serde_json::Value>,
+}
+
+impl Input for SatchelTagInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("label", &[Rule::Text("required"), Rule::Text("string")]),
+            ("note", &[Rule::Text("nullable"), Rule::Text("string")]),
+            ("depot_id", &[Rule::Text("nullable"), Rule::Text("integer")]),
+            ("clasp", &[Rule::Text("required"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
+}
+
+/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@wear` (app/Http/Controllers/SatchelController.php:31).
 ///
 /// cognate: decision `D-30` (fixture, 2026-12-24; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
@@ -223,7 +254,7 @@ impl Input for SatchelWearInput {
     };
 }
 
-/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@change` (app/Http/Controllers/SatchelController.php:38).
+/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@change` (app/Http/Controllers/SatchelController.php:39).
 ///
 /// cognate: decision `D-31` (fixture, 2026-12-24; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
 /// code it was given for; when that code changes, it goes stale and this input denies again.
@@ -240,6 +271,37 @@ pub struct SatchelChangeInput {
 }
 
 impl Input for SatchelChangeInput {
+    const RULES: Rules<'static> = Rules {
+        fields: &[
+            ("label", &[Rule::Text("required"), Rule::Text("string")]),
+            ("note", &[Rule::Text("nullable"), Rule::Text("string")]),
+            ("depot_id", &[Rule::Text("nullable"), Rule::Text("integer")]),
+            ("clasp", &[Rule::Text("required"), Rule::Text("string")]),
+        ],
+        messages: &[],
+        attributes: &[],
+        unread: None,
+        lines: None,
+    };
+}
+
+/// From `$request->validate([...])` in `App\Http\Controllers\SatchelController@retag` (app/Http/Controllers/SatchelController.php:86).
+///
+/// cognate: decision `D-53` (fixture, 2026-12-24; `--decisions`): anyone who reaches the route (an explicit answer, never a default). The decision is bound to the
+/// code it was given for; when that code changes, it goes stale and this input denies again.
+///
+/// The struct holds what a multipart form sends, for its files; the rules run in
+/// src/http/rules.rs.
+#[laravel::input]
+#[validate(anyone)]
+pub struct SatchelRetagInput {
+    pub label: Option<serde_json::Value>,
+    pub note: Option<serde_json::Value>,
+    pub depot_id: Option<serde_json::Value>,
+    pub clasp: Option<serde_json::Value>,
+}
+
+impl Input for SatchelRetagInput {
     const RULES: Rules<'static> = Rules {
         fields: &[
             ("label", &[Rule::Text("required"), Rule::Text("string")]),

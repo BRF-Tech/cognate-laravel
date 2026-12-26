@@ -52,11 +52,37 @@ Both targets create InnoDB tables, their primary and secondary keys, then their 
 The migration preserves integer signedness, AUTO_INCREMENT, nullability, text lengths,
 supported utf8mb4 collations, timestamp precision and referential actions. It omits Laravel's
 migration history. Use a fresh database. MySQL can commit DDL even when a later statement fails.
-Views, generated columns, mixed column collations, expression or prefix indexes, and unsupported
-types such as FLOAT and ENUM stop generation with a diagnostic.
+Generated columns, mixed column collations, expression or prefix indexes, and unsupported
+types such as ENUM and `FLOAT(7,3)` stop generation with a diagnostic. A JSON default is kept
+when it is a literal, as in `DEFAULT ('{}')`.
+A view is read but not created: MySQL keeps its text with the name of its own database, so
+the schema file has the view without its text. The report names every view that was left out, and a model on a view isn't
+generated.
 
-Model queries require an auto-incrementing unsigned BIGINT `id`, a complete supported row
-layout and `utf8mb4_unicode_ci`. Text key lookups, ordering and `LIKE` run on the server
+Model queries require an `id`, an auto-incrementing integer or text, a complete supported row layout
+and `utf8mb4_unicode_ci`. The other columns may be integers of any width, signed or not, with
+or without an `integer` cast. An integer column with a `boolean` cast reads as PHP's `(bool)`;
+without the cast it stays a number, `tinyint(1)` included. A number with a fraction, or text
+that isn't a whole number a signed 64-bit integer holds, answers a named 501 before it is
+written to an integer column: MySQL would round or convert it. So does a row whose BIGINT
+UNSIGNED is above the signed range. A timestamp or datetime column of any name reads and
+writes through its `datetime` cast, with 0 or 6 fractional digits. Without the cast PHP shows
+the stored text, so each use of that column answers a named 501 and the rest of the model
+works. TINYTEXT, TEXT, MEDIUMTEXT and LONGTEXT read alike, CHAR too, and text
+that ends with a space answers a named 501 before it is written to a CHAR column. A text key is
+looked up by the column's collation and joined by its exact text, as Eloquent does. A DATE column
+with a `date` cast shows the start of its day in the application's zone; without the cast its
+uses answer a named 501, as a timestamp's do.
+
+A DECIMAL column without a cast, or with `decimal:n` where n is the column's scale, reads as
+its text, trailing zeros included, and never passes through a float. Writing one answers a
+named 501, as on the other databases. With a `float` cast it is the number that text spells. A
+number with more digits than the column keeps answers a named 501 before the write: PHP's model
+shows it as given while MySQL rounds the row. A FLOAT reads as the double its six digits spell,
+as PHP's MySQL driver reads it.
+
+`orderBy()` on an integer column and a `where()` that compares one with a whole number in the
+code run on the server, as `increment()` and `decrement()` do. Text key lookups, ordering and `LIKE` run on the server
 so its case, accent and trailing-space rules apply. Supported actions include form writes,
 single-key updates that return the number of changed rows, shared and exclusive locking
 reads, and literal batches for `upsert`. A batch needs complete rows, explicit positive
@@ -81,8 +107,11 @@ A view that reads a relation joined on text needs that relation loaded with `wit
 otherwise the page answers 501. PHP looks up each row by the column's collation there, and the
 generated app would match the rows by their exact text.
 
-The isolated [.github/scripts/test-mysql.sh](../.github/scripts/test-mysql.sh) test needs
-a MySQL 8.4 installation at `MYSQL_BASEDIR` and a short, writable `MYSQL_TEST_ROOT` path.
+The isolated [.github/scripts/test-mysql.sh](../.github/scripts/test-mysql.sh) test runs in
+CI for each target. It needs a MySQL 8.4 installation at `MYSQL_BASEDIR` and a short, writable
+`MYSQL_TEST_ROOT` path. [install-mysql.sh](../.github/scripts/install-mysql.sh) puts MySQL's own
+8.4.13 archive, checked by its checksum, in a directory. `MYSQL_TEST_TARGETS=rust` or `go` tests one
+target; the default is both.
 It starts its own server, builds both generated applications, runs migrations twice and
 compares catalog records. It also checks simultaneous and replacement connections,
 HTTP responses, affected-row counts and stored values.
@@ -2336,7 +2365,12 @@ them as Laravel's validator does:
 
 A validated value the translated code uses as a number, a text or a boolean must have that PHP type,
 or the request answers `501`. On its way to a column of whole numbers, or into a query on one, the
-text of a whole number is taken too, as the database takes it. When the code may
+text of a whole number is taken too, as the database takes it. PHP's model still holds that text until
+the row is read again, so a handler that shows it is followed: the JSON of a model it created has the
+number as the request sent it, and so has what a `created` observer reads with `getAttributes()`. A
+resource that doesn't read the column shows nothing of it. Where the text could be seen another way (the
+JSON of an updated model, `getChanges()`, a service the model is given to), and for text the column would
+change (`+1`), the request answers `501` before anything is written. When the code may
 write a row before it reads the value, the type is checked right after the validation, so that this
 `501` leaves nothing written. So are, before the first write, the conversions of a request's value
 that have a `501` of their own: text for an integer, date or enum column, a password over 72 bytes and

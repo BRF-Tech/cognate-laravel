@@ -1702,6 +1702,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         for (key, field, kind) in attrs {
             let value = if *kind == "null" {
                 "nil".to_owned()
+            } else if *kind == "given_json" {
+                // The value as given: `field` names the variable that holds it.
+                self.expr(&E::Var(field.clone(), Ty::Json))?.0
             } else {
                 let Some(f) = m.fields.iter().find(|x| &x.name == field) else {
                     return unsupported("a model field the IR doesn't list", field.clone());
@@ -5059,6 +5062,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 (format!("php.JSONOr({}, {})", code(0), code(1)), Ty::Json)
             }
+            ("json_given", [Ty::Json, Ty::Str, Ty::Json]) => {
+                self.uses("app/php");
+                (
+                    format!("php.JSONGiven({}, {}, {})", code(0), code(1), code(2)),
+                    Ty::Json,
+                )
+            }
             ("opt_text_json" | "opt_int_json" | "opt_json", [Ty::Opt(_)]) => {
                 self.uses("app/php");
                 (format!("php.OptJSON({})", code(0)), Ty::Json)
@@ -5102,6 +5112,26 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.OptRouteInt({}, {})", code(0), code(1)));
                 (t, Ty::Opt(Box::new(Ty::Int)))
+            }
+            ("fits_char", [Ty::Str]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.FitsChar({})", code(0)));
+                (t, Ty::Str)
+            }
+            ("opt_fits_char", [Ty::Opt(x)]) if **x == Ty::Str => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptFitsChar({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Str)))
+            }
+            ("fits_decimal", [Ty::Float, Ty::Int]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.FitsDecimal({}, {})", code(0), code(1)));
+                (t, Ty::Float)
+            }
+            ("opt_fits_decimal", [Ty::Opt(x), Ty::Int]) if **x == Ty::Float => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptFitsDecimal({}, {})", code(0), code(1)));
+                (t, Ty::Opt(Box::new(Ty::Float)))
             }
             ("opt_float_text", [Ty::Opt(x)]) if **x == Ty::Float => {
                 self.uses("app/php");
@@ -5324,6 +5354,21 @@ impl<'a, 'c> Gen<'a, 'c> {
             ("opt_uncast_time_text", [Ty::Opt(v), Ty::Str]) if **v == Ty::Str => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.OptUncastTimeText({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Time)))
+            }
+            // A MySQL DATE column keeps the day of the text Eloquent stores.
+            ("date_cast_from_text", [Ty::Str])
+                if self.cx.app.driver == cognate_gen::ir::Driver::MySql =>
+            {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.DayFromText({})", code(0)));
+                (t, Ty::Time)
+            }
+            ("opt_date_cast_from_text", [Ty::Opt(v)])
+                if **v == Ty::Str && self.cx.app.driver == cognate_gen::ir::Driver::MySql =>
+            {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptDayFromText({})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Time)))
             }
             ("int_from_text", [Ty::Str]) => {

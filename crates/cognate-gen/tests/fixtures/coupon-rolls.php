@@ -64,7 +64,9 @@ foreach ([
     '{"fair_id":1}', '{"fair_id":1,"count":3,"stem":"st"}', '{"fair_id":1,"count":2,"uses":2,"gift_id":1,"mode":"post","closes_at":"2030-01-02"}',
     '{"fair_id":2,"count":1,"stem":"0"}', '{"fair_id":2,"stem":"","mode":null,"closes_at":""}', '{"fair_id":1,"gift_id":2}', '{"fair_id":2,"gift_id":1}',
     '{"fair_id":2,"gift_id":0}', '{"fair_id":9}', '{"count":1}', '{"fair_id":1,"count":0}', '{"fair_id":1,"count":21,"stem":"a b","uses":10,"mode":"x"}',
-    '{"fair_id":"1","count":"2"}',
+    '{"fair_id":"1","count":"2"}', '{"fair_id":1,"count":"3","uses":"2"}', '{"fair_id":" 1 ","count":""}', '{"fair_id":"9"}', '{"fair_id":"1","gift_id":"1"}',
+    '{"fair_id":"+1"}', '{"fair_id":"01"}', '{"fair_id":"1.0"}', '{"fair_id":"1e3"}', '{"fair_id":"99999999999999999999"}', '{"fair_id":""}',
+    '{"fair_id":1,"count":"+2"}', '{"fair_id":1,"count":"02"}', '{"fair_id":1,"count":"2.0"}',
 ] as $sent) {
     $ask('/api/coupons/issue', JSON, $sent);
 }
@@ -77,7 +79,7 @@ foreach ([
 foreach (['fair_id=1', 'fair_id=1&stem=st&mode=post&closes_at=2030-01-02', 'fair_id=1&count=2', 'fair_id=1&uses=3', 'fair_id=1&gift_id=1', 'count=2'] as $sent) {
     $ask('/api/coupons/issue', FORM, $sent);
 }
-foreach (['{"count":0}', '{"count":1}', '{"count":3,"stem":"st"}', '{"count":2,"stem":"old","closes_at":"2030-01-02 03:04:05"}', '{"count":4,"stem":"st"}', '{"count":6,"stem":"st"}', '{"count":10}'] as $sent) {
+foreach (['{"count":0}', '{"count":1}', '{"count":3,"stem":"st"}', '{"count":2,"stem":"old","closes_at":"2030-01-02 03:04:05"}', '{"count":4,"stem":"st"}', '{"count":6,"stem":"st"}', '{"count":10}', '{"count":"2","stem":"st"}'] as $sent) {
     $ask('/api/coupons/number', JSON, $sent);
 }
 foreach (['{"count":0,"stem":"st"}', '{"count":2,"stem":"old"}', '{"count":4,"stem":"st"}', '{"count":6,"stem":"st"}'] as $sent) {
@@ -85,6 +87,13 @@ foreach (['{"count":0,"stem":"st"}', '{"count":2,"stem":"old"}', '{"count":4,"st
 }
 foreach (['free', 'last', 'used', 'closed', 'many', 'none', ''] as $code) {
     $ask('/api/coupons/punch', JSON, "{\"code\":\"$code\"}");
+}
+// What an update changes: a number that is there already isn't, sent as text or not.
+foreach ([
+    '{"quantity":2,"gift_id":1}', '{"quantity":3,"gift_id":2}', '{"quantity":"2","gift_id":"1"}', '{"quantity":"3","gift_id":1}', '{"quantity":2,"gift_id":"2"}',
+    '{"quantity":"+2","gift_id":1}', '{"quantity":2,"gift_id":"+1"}', '{"quantity":" 3 ","gift_id":1}', '{"quantity":"03","gift_id":1}', '{"quantity":"","gift_id":1}',
+] as $sent) {
+    $ask('/api/coupons/rolls/90', JSON, $sent);
 }
 
 echo json_encode($cases, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n";

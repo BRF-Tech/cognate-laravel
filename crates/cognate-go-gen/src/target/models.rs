@@ -193,10 +193,24 @@ fn auth_methods(m: &Model, imports: &mut BTreeSet<String>) -> String {
     )
 }
 
+/// Whether `column` is a MySQL FLOAT, which PHP reads as the double its six digits spell.
+fn four_bytes(app: &App, m: &Model, column: &str) -> bool {
+    app.migration
+        .tables
+        .iter()
+        .find(|t| t.name == m.table)
+        .and_then(|t| t.columns.iter().find(|c| c.name == column))
+        .is_some_and(|c| c.ty.starts_with("float"))
+}
+
 /// SQLite gives tinyint(1) integer affinity, but also accepts text, blobs and reals.
-/// Scan separately so database/sql cannot coerce or reject a value before PHP reads it.
+/// Scan separately so database/sql cannot coerce or reject a value before PHP reads it. On
+/// MySQL that is a `boolean` cast of an integer column: database/sql takes no 2 for a bool.
 pub(super) fn tiny_slot(app: &App, m: &Model, f: &Field) -> Option<String> {
-    if app.driver != Driver::Sqlite || f.key || !matches!(f.ty, FieldType::I64 | FieldType::Bool) {
+    let mysql = app.driver == Driver::MySql && f.ty == FieldType::Bool;
+    let sqlite =
+        app.driver == Driver::Sqlite && matches!(f.ty, FieldType::I64 | FieldType::Bool);
+    if f.key || !(mysql || sqlite) {
         return None;
     }
     let name = f.column.as_deref().unwrap_or(&f.name);
@@ -208,10 +222,7 @@ pub(super) fn tiny_slot(app: &App, m: &Model, f: &Field) -> Option<String> {
         .columns
         .iter()
         .find(|c| c.name == name)?;
-    column
-        .ty
-        .trim()
-        .eq_ignore_ascii_case("tinyint(1)")
+    (mysql || column.ty.trim().eq_ignore_ascii_case("tinyint(1)"))
         .then(|| format!("CognateTiny_{}", model_field(m, &f.name)))
 }
 
@@ -255,6 +266,8 @@ pub(super) fn model(header: &str, app: &App, m: &Model) -> String {
                     None => " cognate:\"sqlite_float_raw\"",
                     _ => "",
                 }
+            } else if app.driver == Driver::MySql && four_bytes(app, m, &column) {
+                " cognate:\"mysql_float\""
             } else {
                 ""
             };

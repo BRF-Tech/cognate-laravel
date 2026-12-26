@@ -14,7 +14,7 @@ import (
 	"go.laravel.com/web"
 )
 
-// SatchelControllerSwap is PHP's `App\Http\Controllers\SatchelController@swap` (app/Http/Controllers/SatchelController.php:44).
+// SatchelControllerSwap is PHP's `App\Http\Controllers\SatchelController@swap` (app/Http/Controllers/SatchelController.php:45).
 //
 // Routes: `PUT api/panniers/{pannier}`.
 //
@@ -75,11 +75,11 @@ func SatchelControllerSwap(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(pannier, 200)
 }
 
-// SatchelControllerStrap is PHP's `App\Http\Controllers\SatchelController@strap` (app/Http/Controllers/SatchelController.php:68).
+// SatchelControllerStrap is PHP's `App\Http\Controllers\SatchelController@strap` (app/Http/Controllers/SatchelController.php:69).
 //
 // Routes: `PUT api/panniers/{pannier}/strap`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/SatchelController.php:71` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/SatchelController.php:72` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func SatchelControllerStrap(r *web.Request, params []string) *web.Response {
 	pannier_key := params[0]
@@ -104,7 +104,7 @@ func SatchelControllerStrap(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// SatchelControllerStore is PHP's `App\Http\Controllers\SatchelController@store` (app/Http/Controllers/SatchelController.php:12).
+// SatchelControllerStore is PHP's `App\Http\Controllers\SatchelController@store` (app/Http/Controllers/SatchelController.php:13).
 //
 // Routes: `POST api/satchels`.
 //
@@ -124,7 +124,7 @@ func SatchelControllerStore(r *web.Request, params []string) *web.Response {
 		cognate_go3["note"] = php.InputExactPtr[string](data, "note", false)
 	}
 	if php.JSONHas(cognate_sent_data, "depot_id") {
-		cognate_go3["depot_id"] = php.InputExactPtr[int64](data, "depot_id", false)
+		cognate_go3["depot_id"] = php.InputColumnPtr[int64](data, "depot_id", false)
 	}
 	cognate_go4, err := php.Create[models.Satchel](r, "satchels", cognate_go3, nil)
 	if err != nil {
@@ -132,14 +132,14 @@ func SatchelControllerStore(r *web.Request, params []string) *web.Response {
 	}
 	satchel := cognate_go4
 	_ = satchel
-	return php.JSONResponse(php.HeldSent(php.Held(satchel, true, []string{"label", "note", "depot_id", "clasp", "id"}, []string{"rank"}), map[string]bool{"note": php.JSONHas(cognate_sent_data, "note"), "depot_id": php.JSONHas(cognate_sent_data, "depot_id")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(satchel, true, []string{"label", "note", "depot_id", "clasp", "id"}, []string{"rank"}), map[string]bool{"note": php.JSONHas(cognate_sent_data, "note"), "depot_id": php.JSONHas(cognate_sent_data, "depot_id")}), "depot_id", php.InputRaw(data, "depot_id", true)), 201)
 }
 
-// SatchelControllerCarry is PHP's `App\Http\Controllers\SatchelController@carry` (app/Http/Controllers/SatchelController.php:60).
+// SatchelControllerCarry is PHP's `App\Http\Controllers\SatchelController@carry` (app/Http/Controllers/SatchelController.php:61).
 //
 // Routes: `POST api/satchels/carry`.
 //
-// cognate-go: guard prefix. Translated up to `app/Http/Controllers/SatchelController.php:63` (its first write); from there it answers
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/SatchelController.php:64` (its first write); from there it answers
 // 501 (fails closed): nothing before it writes.
 func SatchelControllerCarry(r *web.Request, params []string) *web.Response {
 	data, err := inputs.ValidateSatchelCarryInput(r)
@@ -152,7 +152,7 @@ func SatchelControllerCarry(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
 }
 
-// SatchelControllerOpen is PHP's `App\Http\Controllers\SatchelController@open` (app/Http/Controllers/SatchelController.php:20).
+// SatchelControllerOpen is PHP's `App\Http\Controllers\SatchelController@open` (app/Http/Controllers/SatchelController.php:21).
 //
 // Routes: `POST api/satchels/open`.
 //
@@ -171,7 +171,7 @@ func SatchelControllerOpen(r *web.Request, params []string) *web.Response {
 		cognate_go2["note"] = php.InputExactPtr[string](data, "note", false)
 	}
 	if php.JSONHas(cognate_sent_data, "depot_id") {
-		cognate_go2["depot_id"] = php.InputExactPtr[int64](data, "depot_id", false)
+		cognate_go2["depot_id"] = php.InputColumnPtr[int64](data, "depot_id", false)
 	}
 	cognate_go3, err := php.Create[models.Satchel](r, "satchels", cognate_go2, nil)
 	if err != nil {
@@ -179,10 +179,10 @@ func SatchelControllerOpen(r *web.Request, params []string) *web.Response {
 	}
 	satchel := cognate_go3
 	_ = satchel
-	return php.JSONResponse(php.HeldSent(php.Held(satchel, true, []string{"label", "note", "depot_id", "id"}, []string{"rank"}), map[string]bool{"note": php.JSONHas(cognate_sent_data, "note"), "depot_id": php.JSONHas(cognate_sent_data, "depot_id")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(satchel, true, []string{"label", "note", "depot_id", "id"}, []string{"rank"}), map[string]bool{"note": php.JSONHas(cognate_sent_data, "note"), "depot_id": php.JSONHas(cognate_sent_data, "depot_id")}), "depot_id", php.InputRaw(data, "depot_id", true)), 201)
 }
 
-// SatchelControllerSend is PHP's `App\Http\Controllers\SatchelController@send` (app/Http/Controllers/SatchelController.php:52).
+// SatchelControllerSend is PHP's `App\Http\Controllers\SatchelController@send` (app/Http/Controllers/SatchelController.php:53).
 //
 // Routes: `POST api/satchels/send`.
 //
@@ -217,7 +217,39 @@ func SatchelControllerSend(r *web.Request, params []string) *web.Response {
 	return php.JSONResponse(php.HeldSent(php.Held(cognate_go5, true, []string{"label", "note", "depot_id", "clasp", "id"}, []string{"rank"}), map[string]bool{"note": php.JSONHas(cognate_sent_data, "note"), "depot_id": php.JSONHas(cognate_sent_data, "depot_id")}), 200)
 }
 
-// SatchelControllerWear is PHP's `App\Http\Controllers\SatchelController@wear` (app/Http/Controllers/SatchelController.php:28).
+// SatchelControllerTag is PHP's `App\Http\Controllers\SatchelController@tag` (app/Http/Controllers/SatchelController.php:77).
+//
+// Routes: `POST api/satchels/tag`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func SatchelControllerTag(r *web.Request, params []string) *web.Response {
+	cognate_go1, err := inputs.ValidateSatchelTagInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognateInput1 := cognate_go1
+	_ = cognateInput1
+	var cognate_sent_cognate_input1 any = cognateInput1.Array()
+	_ = cognate_sent_cognate_input1
+	cognate_go2 := php.InputExact[string](cognateInput1, "label", false)
+	cognate_go3 := php.InputColumn[string](cognateInput1, "clasp", false)
+	cognate_go4 := db.Values{"label": cognate_go2, "clasp": cognate_go3}
+	if php.JSONHas(cognate_sent_cognate_input1, "note") {
+		cognate_go4["note"] = php.InputExactPtr[string](cognateInput1, "note", false)
+	}
+	if php.JSONHas(cognate_sent_cognate_input1, "depot_id") {
+		cognate_go4["depot_id"] = php.InputColumnPtr[int64](cognateInput1, "depot_id", false)
+	}
+	cognate_go5, err := php.Create[models.Satchel](r, "satchels", cognate_go4, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	satchel := cognate_go5
+	_ = satchel
+	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "id", Value: satchel.ID}, {Key: "label", Value: satchel.Label}, {Key: "note", Value: satchel.Note}}}}, 201)
+}
+
+// SatchelControllerWear is PHP's `App\Http\Controllers\SatchelController@wear` (app/Http/Controllers/SatchelController.php:29).
 //
 // Routes: `POST api/satchels/wear`.
 //
@@ -237,7 +269,7 @@ func SatchelControllerWear(r *web.Request, params []string) *web.Response {
 		cognate_go3["note"] = php.InputExactPtr[string](data, "note", false)
 	}
 	if php.JSONHas(cognate_sent_data, "depot_id") {
-		cognate_go3["depot_id"] = php.InputExactPtr[int64](data, "depot_id", false)
+		cognate_go3["depot_id"] = php.InputColumnPtr[int64](data, "depot_id", false)
 	}
 	cognate_go4, err := php.Create[models.Pannier](r, "satchels", cognate_go3, nil)
 	if err != nil {
@@ -245,10 +277,10 @@ func SatchelControllerWear(r *web.Request, params []string) *web.Response {
 	}
 	pannier := cognate_go4
 	_ = pannier
-	return php.JSONResponse(php.HeldSent(php.Held(pannier, true, []string{"label", "note", "depot_id", "clasp", "id"}, []string{}), map[string]bool{"note": php.JSONHas(cognate_sent_data, "note"), "depot_id": php.JSONHas(cognate_sent_data, "depot_id")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(pannier, true, []string{"label", "note", "depot_id", "clasp", "id"}, []string{}), map[string]bool{"note": php.JSONHas(cognate_sent_data, "note"), "depot_id": php.JSONHas(cognate_sent_data, "depot_id")}), "depot_id", php.InputRaw(data, "depot_id", true)), 201)
 }
 
-// SatchelControllerChange is PHP's `App\Http\Controllers\SatchelController@change` (app/Http/Controllers/SatchelController.php:36).
+// SatchelControllerChange is PHP's `App\Http\Controllers\SatchelController@change` (app/Http/Controllers/SatchelController.php:37).
 //
 // Routes: `PUT api/satchels/{satchel}`.
 //
@@ -307,4 +339,66 @@ func SatchelControllerChange(r *web.Request, params []string) *web.Response {
 		satchel.Clasp = cognate_go14
 	}
 	return php.JSONResponse(satchel, 200)
+}
+
+// SatchelControllerRetag is PHP's `App\Http\Controllers\SatchelController@retag` (app/Http/Controllers/SatchelController.php:84).
+//
+// Routes: `PUT api/satchels/{satchel}/tag`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func SatchelControllerRetag(r *web.Request, params []string) *web.Response {
+	satchel_key := params[0]
+	_ = satchel_key
+	cognate_go1, err := php.IntKey(r, satchel_key, 64, "eq")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognate_go2, err := php.QueryFirstOrMissing(r, model.Query[models.Satchel]().Where("id", "=", cognate_go1), satchel_key, "App\\Models\\Satchel")
+	if err != nil {
+		return web.Fail(err)
+	}
+	satchel := cognate_go2
+	_ = satchel
+	cognate_go3, err := inputs.ValidateSatchelRetagInput(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cognateInput1 := cognate_go3
+	_ = cognateInput1
+	var cognate_sent_cognate_input1 any = cognateInput1.Array()
+	_ = cognate_sent_cognate_input1
+	cognate_go4 := db.Values{}
+	cognate_go5 := false
+	cognate_go7 := php.InputExact[string](cognateInput1, "label", false)
+	cognate_go4["label"] = cognate_go7
+	cognate_go5 = cognate_go5 || cognate_go7 != satchel.Label
+	cognate_go8 := php.JSONHas(cognate_sent_cognate_input1, "note")
+	cognate_go9 := satchel.Note
+	if cognate_go8 {
+		cognate_go10 := php.InputExactPtr[string](cognateInput1, "note", false)
+		cognate_go4["note"] = cognate_go10
+		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go10, satchel.Note)
+		cognate_go9 = cognate_go10
+	}
+	cognate_go11 := php.JSONHas(cognate_sent_cognate_input1, "depot_id")
+	cognate_go12 := satchel.DepotId
+	if cognate_go11 {
+		cognate_go13 := php.InputColumnPtr[int64](cognateInput1, "depot_id", false)
+		cognate_go4["depot_id"] = cognate_go13
+		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go13, satchel.DepotId)
+		cognate_go12 = cognate_go13
+	}
+	cognate_go15 := php.InputColumn[string](cognateInput1, "clasp", false)
+	cognate_go4["clasp"] = cognate_go15
+	cognate_go5 = cognate_go5 || cognate_go15 != satchel.Clasp
+	if cognate_go5 {
+		if _, err := model.Query[models.Satchel]().Where("id", "=", satchel.ID).Update(r, cognate_go4); err != nil {
+			return web.Fail(err)
+		}
+		satchel.Label = cognate_go7
+		satchel.Note = cognate_go9
+		satchel.DepotId = cognate_go12
+		satchel.Clasp = cognate_go15
+	}
+	return php.JSONResponse(php.Object{{Key: "data", Value: php.Object{{Key: "id", Value: satchel.ID}, {Key: "label", Value: satchel.Label}, {Key: "note", Value: satchel.Note}}}}, 200)
 }

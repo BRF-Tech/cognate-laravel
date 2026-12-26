@@ -1425,6 +1425,15 @@ fn php_rs(app: &App) -> String {
             "match source.to_string().as_str() {",
             "if let Some(guard) = crate::mysql::column_decode(&source.to_string()) {\n        return Some(guard);\n    }\n    match source.to_string().as_str() {",
         );
+        // A MySQL DATE column keeps the day of the text too.
+        s = s.replace(
+            "    if !matches!(driver, laravel::db::Driver::Postgres) {\n        return Err(not_translated(\n            \"text written to a `date`-cast",
+            "    if !matches!(driver, laravel::db::Driver::MySql) {\n        return Err(not_translated(\n            \"text written to a `date`-cast",
+        );
+        s = s.replace(
+            "pub fn bind_opt_int(v: Value) -> laravel::Result<Option<i64>> {\n",
+            "pub fn bind_opt_int(v: Value) -> laravel::Result<Option<i64>> {\n    crate::mysql::whole_number(&v)?;\n",
+        );
         s.push_str("\n/// PHP binds route parameters as text. Let MySQL perform the comparison.\npub fn mysql_int_key(text: String) -> IntKey {\n    IntKey(laravel::db::Value::Text(Some(text.into())))\n}\n");
     }
     let except: Vec<String> = crate::ir::TRIM_EXCEPT
@@ -1442,7 +1451,8 @@ fn php_rs(app: &App) -> String {
         s.push_str(include_str!("../../templates/laravel-rust/like.rs"));
     }
     s.push_str(match app.driver {
-        Driver::Postgres | Driver::MySql => "\npub use self::float_param as db_float_param;\n",
+        Driver::Postgres => "\npub use self::float_param as db_float_param;\n",
+        Driver::MySql => include_str!("../../templates/laravel-rust/mysql_float.rs"),
         Driver::Sqlite => "\npub use self::sqlite_float_param as db_float_param;\n",
     });
     if app.driver == Driver::Sqlite
@@ -2482,7 +2492,7 @@ fn model(app: &App, m: &Model) -> String {
                 let _ = writeln!(s, "    #[serde(rename = {})]", lit(col));
             }
             match app.driver {
-                Driver::Postgres if date_cast(f) => {
+                Driver::Postgres | Driver::MySql if date_cast(f) => {
                     s.push_str("    #[serde(serialize_with = \"crate::php::date_cast_json\")]\n")
                 }
                 // `SqliteDate` writes the time itself.
@@ -2493,6 +2503,7 @@ fn model(app: &App, m: &Model) -> String {
             (_, Driver::Sqlite) if f.sqlite_tiny => {
                 format!("crate::php::SqliteTiny<{}>", field_type(&f.ty))
             }
+            _ if f.mysql_float => "crate::php::MysqlFloat".to_owned(),
             (FieldType::Decimal, Driver::Sqlite) => "crate::php::SqliteNumeric".to_owned(),
             (FieldType::Date, Driver::Sqlite) if f.uncast_time.is_some() => {
                 "crate::php::SqliteDate<false>".to_owned()

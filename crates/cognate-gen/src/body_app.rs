@@ -4613,7 +4613,7 @@ impl T<'_, '_> {
                         })),
                         t,
                     ),
-                    None if f.sqlite_tiny => (
+                    None if f.sqlite_tiny || f.mysql_float => (
                         E::App(Box::new(AppE::Php {
                             op: if matches!(t, Ty::Opt(_)) {
                                 "opt_tiny_read"
@@ -5235,7 +5235,7 @@ pub(super) fn eager_paths(v: &E) -> Option<std::collections::BTreeSet<String>> {
 pub const ROW_ONLY: &str = "row=";
 
 /// Whether a method's body calls `->getAttributes()`.
-fn reads_attributes(body: &[Stmt]) -> bool {
+pub(super) fn reads_attributes(body: &[Stmt]) -> bool {
     let mut hit = false;
     for s in body {
         php::visit_stmt(s, &mut |e| {
@@ -5243,6 +5243,19 @@ fn reads_attributes(body: &[Stmt]) -> bool {
             {
                 hit = true;
             }
+        });
+    }
+    hit
+}
+
+/// Whether a method's body reads attributes of a model without their casts, `getAttributes()`
+/// aside ([`reads_attributes`]).
+pub(super) fn reads_raw(body: &[Stmt]) -> bool {
+    const RAW: [&str; 4] = ["getChanges", "getDirty", "getPrevious", "getRawOriginal"];
+    let mut hit = false;
+    for s in body {
+        php::visit_stmt(s, &mut |e| {
+            hit |= matches!(e, Expr::MethodCall { method, .. } if RAW.contains(&method.as_str()));
         });
     }
     hit
@@ -6704,7 +6717,10 @@ impl T<'_, '_> {
                         self.secure_gap(line, "update()", &m, k, &label);
                         return Some(None);
                     }
-                    let (f, v) = self.column_value(line, &m, k, &item.value)?;
+                    let writing = self.writing.replace(kind);
+                    let written = self.column_value(line, &m, k, &item.value);
+                    self.writing = writing;
+                    let (f, v) = written?;
                     sets.push((f, "=", v));
                 }
                 for arg in args.iter().skip(1) {
@@ -6730,7 +6746,10 @@ impl T<'_, '_> {
                             self.secure_gap(line, "update()", &m, k, &label);
                             return Some(None);
                         }
-                        let (f, v) = self.column_value(line, &m, k, &item.value)?;
+                        let writing = self.writing.replace(kind);
+                        let written = self.column_value(line, &m, k, &item.value);
+                        self.writing = writing;
+                        let (f, v) = written?;
                         if sets.iter().any(|(x, _, _)| *x == f) {
                             self.app_gap(
                                 line,
@@ -8099,7 +8118,28 @@ impl T<'_, '_> {
     }
 
     fn tiny_parameter(v: E, f: &ir::Field, optional: bool) -> E {
-        if !f.sqlite_tiny {
+        // PHP's model shows the number it was given; the generated one the row's. They agree
+        // where the column keeps every digit.
+        let v = match f.scale {
+            Some(scale) => E::App(Box::new(AppE::Php {
+                op: if optional {
+                    "opt_fits_decimal"
+                } else {
+                    "fits_decimal"
+                },
+                args: vec![v, E::Int(i64::from(scale))],
+            })),
+            None if f.mysql_char => E::App(Box::new(AppE::Php {
+                op: if optional {
+                    "opt_fits_char"
+                } else {
+                    "fits_char"
+                },
+                args: vec![v],
+            })),
+            None => v,
+        };
+        if !f.sqlite_tiny && !f.mysql_float {
             return v;
         }
         E::App(Box::new(AppE::Php {
@@ -8226,16 +8266,13 @@ impl T<'_, '_> {
             let v = self.enum_write(line, m, &f, value)?;
             return Some((f.name.clone(), v));
         }
-        let (v, ty) = self.expr(line, value)?;
-        let (v, ty) = match self.sent_value(m, &f, encrypted, &v) {
+        // `"7"` is written to an integer column as 7, but PHP's model keeps the text until the
+        // row is read again: see `written_value`.
+        let (v, ty, shown) = self.written_value(line, m, column, value)?;
+        let (v, ty) = match self.sent_value(m, &f, encrypted, &v, shown) {
             Some(sent) => sent,
             None => (v, ty),
         };
-        // `"7"` is written to an integer column as 7, but PHP's model keeps the text until the
-        // row is read again: where the body shows the model, only a value of the column's own
-        // type is written.
-        let shown = self.shows_write && matches!(self.field_cast(m, column), Ok(None));
-        let v = if shown { v } else { v.for_column() };
         // Text into a `date`-cast attribute (v0.12): PostgreSQL's `date` column keeps the day of
         // the `Y-m-d H:i:s` text Eloquent stores; on another driver the generated code fails
         // closed at run time (`crate::php::date_cast_from_text`). A model pinned to a
@@ -8254,6 +8291,9 @@ impl T<'_, '_> {
             };
             if let Some((op, from_opt)) = op {
                 self.date_text_gap(line, column);
+                let mysql = self
+                    .app()
+                    .is_some_and(|app| app.driver == Some(ir::Driver::MySql));
                 let g = Gap {
                     class: GapClass::NotYet,
                     construct:
@@ -8266,7 +8306,7 @@ impl T<'_, '_> {
                     ),
                     bridge: None,
                 };
-                if !self.runtime_gaps.contains(&g) {
+                if !mysql && !self.runtime_gaps.contains(&g) {
                     self.runtime_gaps.push(g);
                 }
                 return Some((
@@ -8460,7 +8500,15 @@ impl T<'_, '_> {
     /// the column's own type (501 otherwise): where the model has no cast and the body shows it,
     /// PHP keeps the value as sent until the row is read again, and a boolean column without a
     /// cast is compared by `===`.
-    fn sent_value(&self, m: &ir::Model, f: &ir::Field, encrypted: bool, v: &E) -> Option<(E, Ty)> {
+    /// So does an observer that reads what the model holds (`kept`, `T::written_value`).
+    fn sent_value(
+        &self,
+        m: &ir::Model,
+        f: &ir::Field,
+        encrypted: bool,
+        v: &E,
+        kept: bool,
+    ) -> Option<(E, Ty)> {
         let read = match v {
             E::Input(_) => true,
             E::App(a) => matches!(
@@ -8488,7 +8536,7 @@ impl T<'_, '_> {
             (Ty::Bool, None | Some("bool" | "boolean"), false) => ("sent_bool", true),
             _ => return None,
         };
-        let own = cast.is_none() && (own || self.shows_write);
+        let own = kept || cast.is_none() && (own || self.shows_write);
         let ty = if f.nullable {
             Ty::Opt(Box::new(want))
         } else {
@@ -10069,7 +10117,8 @@ impl T<'_, '_> {
                     let (x, xt) = self.expr(line, pos(0)?)?;
                     let v =
                         to_column(self, &f, E::Var(FIND_KEY.to_owned(), xt.clone()), &xt, "eq")?;
-                    q.find_key = Some((x, xt));
+                    // Text of a number finds its row, and the message prints the same.
+                    q.find_key = Some((x.for_column(), xt));
                     v
                 } else {
                     filter_value(self, &f, pos(0)?, "eq")?
@@ -10208,6 +10257,9 @@ impl T<'_, '_> {
                 let wants_raw =
                     self.observe_into.is_some() && self.observers_read_attributes(&m.class);
                 let mut raw: Result<Vec<(String, String, &'static str)>, String> = Ok(Vec::new());
+                // A create among the values keeps its own.
+                let outer = std::mem::take(&mut self.given);
+                let outer_raw = std::mem::replace(&mut self.raw_given, wants_raw.then(Vec::new));
                 for item in items {
                     let Some(Expr::Str(k)) = &item.key else {
                         self.app_gap(line, "create() with a computed key", String::new());
@@ -10219,7 +10271,10 @@ impl T<'_, '_> {
                             Err(why) => raw = Err(why),
                         }
                     }
-                    let (f, v) = self.column_value(line, m, k, &item.value)?;
+                    let writing = self.writing.replace(super::tx::WriteKind::Create);
+                    let written = self.column_value(line, m, k, &item.value);
+                    self.writing = writing;
+                    let (f, v) = written?;
                     // The relation's foreign key is set after the array's.
                     if fields.iter().any(|(x, _)| *x == f) && self.computes_nothing(&item.value) {
                         continue;
@@ -10234,6 +10289,13 @@ impl T<'_, '_> {
                     .collect();
                 let mut held =
                     self.held_after_create(line, m, &items.iter().collect::<Vec<_>>(), &fk, false);
+                let keys: Vec<String> = fk.iter().map(|f| column_of_name(m, f)).collect();
+                held.given = std::mem::replace(&mut self.given, outer);
+                held.given.retain(|(c, _)| !keys.contains(c));
+                if let Ok(r) = &mut raw {
+                    self.bind_given(r, &keys);
+                }
+                self.raw_given = outer_raw;
                 held.sent = sent
                     .into_iter()
                     .filter(|(k, _)| {

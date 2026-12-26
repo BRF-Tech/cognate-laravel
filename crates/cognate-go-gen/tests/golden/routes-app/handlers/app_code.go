@@ -299,6 +299,24 @@ func AppRollObserverCreated(r *web.Request, roll models.Roll, cognate_attributes
 	return nil
 }
 
+// AppRollObserverUpdated is PHP's `App\Observers\RollObserver::updated` (app/Observers/RollObserver.php:17), one of the app's own methods its handlers call.
+func AppRollObserverUpdated(r *web.Request, roll models.Roll, cognate_changes any) error {
+	cognate_go1 := "rerolled " + php.Str(roll.ID)
+	cognate_go2 := cognate_go1
+	cognate_go3, err := php.JSONCastPtr(cognate_changes, "App\\Models\\Logline", "changes")
+	if err != nil {
+		return err
+	}
+	cognate_go4 := cognate_go3
+	cognate_go5, err := php.Create[models.Logline](r, "loglines", db.Values{"code": cognate_go2, "changes": cognate_go4}, nil)
+	if err != nil {
+		return err
+	}
+	cognate_go5.Changes = cognate_go4
+	_ = cognate_go5
+	return nil
+}
+
 // AppCouponPrinterFreeCode is PHP's `App\Printing\CouponPrinter::freeCode` (app/Printing/CouponPrinter.php:41), one of the app's own methods its handlers call.
 func AppCouponPrinterFreeCode(r *web.Request, stem *string) (string, error) {
 	try := int64(0)

@@ -222,6 +222,26 @@ pub async fn dispatch_satchels_send() -> laravel::Result<Response> {
     Err(crate::route_check::not_found())
 }
 
+/// The PHP route `dispatch_satchels_tag` answers a request with (`PUT api/satchels/{satchel}`), or none.
+pub fn select_dispatch_satchels_tag(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let _ = method;
+    let _ = segment;
+    Some("PUT api/satchels/{satchel}")
+}
+
+/// `/satchels/tag`: `PUT api/satchels/{satchel}`.
+pub async fn dispatch_satchels_tag() -> laravel::Result<Response> {
+    let chosen = select_dispatch_satchels_tag("", &|name: &str| { let _ = name; String::new() });
+    // PUT api/satchels/{satchel}
+    if chosen == Some("PUT api/satchels/{satchel}") {
+        let p1 = "tag".to_owned();
+        let _ = p1;
+        // cognate: this handler reads the request's body; the dispatcher can't pass it yet.
+        return Err(crate::php::not_translated("a route that shares its path and whose handler reads the request's body isn't translated here"));
+    }
+    Err(crate::route_check::not_found())
+}
+
 /// The PHP route `dispatch_satchels_wear` answers a request with (`PUT api/satchels/{satchel}`), or none.
 pub fn select_dispatch_satchels_wear(method: &str, segment: &dyn Fn(&str) -> String) -> Option<&'static str> {
     let _ = method;
