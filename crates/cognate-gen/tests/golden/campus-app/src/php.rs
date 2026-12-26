@@ -98,8 +98,13 @@ fn versioned<T>(answer: crate::php_version::Answer<T>) -> laravel::Result<T> {
     })
 }
 
-/// PostgreSQL NUMERIC special values reach PHP as text. Match only the driver's
-/// column decode errors. The PostgreSQL decoder reports both infinities alike.
+/// What the drivers say of a time that `Timestamp` doesn't hold: PostgreSQL's, and the others'.
+const PG_TIME_RANGE: &str = "database temporal value is outside the supported finite range";
+const TIME_RANGE: &str = "failed to convert civil datetime to timestamp";
+
+/// PostgreSQL NUMERIC special values reach PHP as text, and PHP goes on past the last time
+/// `Timestamp` holds. Match only the driver's column decode errors. The PostgreSQL decoder
+/// reports both infinities alike.
 pub(crate) fn numeric_decode(error: &laravel::Error) -> Option<laravel::Error> {
     use laravel::db::DatabaseError;
 
@@ -110,6 +115,9 @@ pub(crate) fn numeric_decode(error: &laravel::Error) -> Option<laravel::Error> {
         "PostgreSQL numeric NaN is not supported"
         | "PostgreSQL numeric infinity is not supported" => {
             Some(not_translated("PHP reads numeric NaN/Infinity as text"))
+        }
+        message if message == PG_TIME_RANGE || message.starts_with(TIME_RANGE) => {
+            Some(not_translated("a time after 9999-12-30T22:00:00Z isn't translated"))
         }
         _ => None,
     }
@@ -3558,6 +3566,12 @@ mod tests {
             let protocol = laravel::Error::new(500, DatabaseError::Protocol(message.into()));
             assert!(numeric_decode(&protocol).is_none());
             assert!(numeric_decode(&decode(&format!("{message} (other cause)"))).is_none());
+        }
+        let last = laravel::time::civil::DateTime::MAX;
+        let late = laravel::time::tz::Offset::UTC.to_timestamp(last).unwrap_err();
+        for message in [PG_TIME_RANGE.to_owned(), late.to_string()] {
+            assert_guard(&message, &numeric_decode(&decode(&message)).unwrap());
+            assert!(numeric_decode(&laravel::Error::msg(message)).is_none());
         }
         for message in [
             "invalid PostgreSQL numeric sign",
