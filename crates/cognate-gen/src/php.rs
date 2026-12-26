@@ -787,6 +787,72 @@ impl Expr {
     }
 }
 
+/// An array literal as PHP builds it: a key written twice keeps its first place and has its last
+/// value. Not translated where the value it loses may do something.
+fn array_literal(items: Vec<ArrayItem>) -> Expr {
+    let mut places: HashMap<String, usize> = HashMap::new();
+    let mut next = 0;
+    // The keys after a spread array aren't known here, nor the next number after a computed key.
+    let mut known = true;
+    let mut counted = true;
+    let mut out: Vec<ArrayItem> = Vec::new();
+    for item in items {
+        known &= !item.spread;
+        let key = match &item.key {
+            _ if !known => None,
+            None if !counted => None,
+            None => Some(next.to_string()),
+            Some(Expr::Str(k)) => Some(k.clone()),
+            Some(Expr::Int(k)) => Some(k.to_string()),
+            Some(Expr::Bool(k)) => Some(i64::from(*k).to_string()),
+            Some(Expr::Null) => Some(String::new()),
+            Some(_) => None,
+        };
+        let Some(key) = key else {
+            counted = false;
+            out.push(item);
+            continue;
+        };
+        if let Ok(n) = key.parse::<i64>()
+            && n.to_string() == key
+            && n >= next
+        {
+            next = n.saturating_add(1);
+        }
+        match places.get(&key) {
+            // The later value is evaluated at the first one's place: nothing between may see it.
+            Some(&at)
+                if still(&out[at].value)
+                    && (still(&item.value) || out[at..].iter().all(|i| still(&i.value))) =>
+            {
+                out[at].value = item.value;
+            }
+            Some(_) => {
+                return Expr::Unsupported("an array literal that writes a key twice".to_owned());
+            }
+            None => {
+                places.insert(key, out.len());
+                out.push(item);
+            }
+        }
+    }
+    Expr::Array(out)
+}
+
+/// Whether evaluating `e` does nothing.
+fn still(e: &Expr) -> bool {
+    matches!(
+        e,
+        Expr::Str(_)
+            | Expr::Int(_)
+            | Expr::Float(_)
+            | Expr::Bool(_)
+            | Expr::Null
+            | Expr::Var(_)
+            | Expr::ClassName(_)
+    )
+}
+
 fn visibility<'a, 'b: 'a>(mut modifiers: impl Iterator<Item = &'a Modifier<'b>>) -> Visibility {
     let mut v = Visibility::Public;
     for m in modifiers.by_ref() {
@@ -1982,8 +2048,8 @@ impl Converter {
                 Expr::Unsupported("shell-exec backticks".to_owned())
             }
             Expression::Parenthesized(p) => self.expr(p.expression),
-            Expression::Array(a) => Expr::Array(self.array_items(&a.elements)),
-            Expression::LegacyArray(a) => Expr::Array(self.array_items(&a.elements)),
+            Expression::Array(a) => array_literal(self.array_items(&a.elements)),
+            Expression::LegacyArray(a) => array_literal(self.array_items(&a.elements)),
             Expression::Variable(Variable::Direct(v)) => {
                 let name = text(v.name);
                 let name = name.trim_start_matches('$');
@@ -2457,6 +2523,36 @@ class NoteController extends Controller {
         let x = class.method("x").unwrap();
         assert!(x.is_static);
         assert_eq!(x.visibility, Visibility::Private);
+    }
+
+    /// A key written twice is one entry: the first one's place, the last one's value.
+    #[test]
+    fn a_key_written_twice_is_one_entry() {
+        let of = |list: &str| {
+            let source = format!("<?php\nreturn {list};\n");
+            let file = parse(source.as_bytes());
+            match &file.statements[0] {
+                Stmt::Return(_, Some(e)) => e.clone(),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(
+            of("['a' => 1, 'b' => 2, 'a' => 3]"),
+            of("['a' => 3, 'b' => 2]")
+        );
+        assert_eq!(of("['x', 0 => 'y']"), of("['y']"));
+        assert_eq!(
+            of("['x', '0' => 'y', 5 => 'z', 'w']"),
+            of("['y', 5 => 'z', 'w']")
+        );
+        assert!(matches!(
+            of("['a' => next_one(), 'a' => 3]"),
+            Expr::Unsupported(_)
+        ));
+        assert!(matches!(
+            of("['a' => 1, 'b' => next_one(), 'a' => next_one()]"),
+            Expr::Unsupported(_)
+        ));
     }
 
     #[test]

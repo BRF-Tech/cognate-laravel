@@ -217,9 +217,9 @@ func (v *validator) calls(f RuleField) []ruleCall {
 			}
 		}
 		if row, ok := f.Ignoring[i]; ok && call.name == "CurrentPassword" {
-			call.params = []string{theUsers, v.ignored[row.At]}
+			call.params = []string{theUsers, v.leftOut(row.At)}
 		} else if ok {
-			id := v.ignored[row.At]
+			id := v.leftOut(row.At)
 			// PHP reads the id out of the rule's text.
 			if call.unreadParams || id == "" || id == "0" || strings.ContainsAny(id, "\"\\,\r\n") {
 				stop("the row a `unique` rule leaves out")
@@ -233,6 +233,15 @@ func (v *validator) calls(f RuleField) []ruleCall {
 	}
 
 	return out
+}
+
+// leftOut is the call's value for a rule that takes one. A call that gives fewer isn't translated.
+func (v *validator) leftOut(at int) string {
+	if at >= len(v.ignored) {
+		stop("a value a validation rule takes from the call")
+	}
+
+	return v.ignored[at]
 }
 
 // studly is Str::studly() of a rule's name.
