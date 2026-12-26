@@ -1755,9 +1755,12 @@ fn analyze_with(
                 names::ident(if own_cells { &key } else { &rel.name }),
                 &mut rel_names,
             );
-            // Laravel Rust names a loaded relation in the JSON after its field.
+            // Laravel Rust names a loaded relation in the JSON after its field, and Laravel Go
+            // loads it by the snake case of its own (`match`, not Rust's `match_`).
             if own_cells && field == names::ident(&key) {
                 field = names::shown_ident(&key);
+            } else if !own_cells && field == names::ident(&rel.name) {
+                field.truncate(field.trim_end_matches('_').len());
             }
             let kind = rel.kind.as_str();
             let at = format!("`{}::{}()`", names::basename(&p.php.class), rel.name);
