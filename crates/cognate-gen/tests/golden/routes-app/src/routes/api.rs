@@ -120,6 +120,8 @@ pub fn routes(route: &mut Router) {
     route.post("/coupons/number", handlers::coupon_controller::number);
     // POST api/coupons/punch
     route.post("/coupons/punch", handlers::coupon_controller::punch);
+    // POST api/coupons/rolls/{id}
+    route.post("/coupons/rolls/{id}", handlers::coupon_controller::resize);
     // POST api/hampers
     route.post("/hampers", handlers::hamper_controller::store);
     // POST api/hampers/book
@@ -304,12 +306,18 @@ pub fn routes(route: &mut Router) {
     route.post("/satchels/send", handlers::satchel_controller::send);
     // PUT api/satchels/{satchel}
     route.put("/satchels/send", handlers::dispatch::dispatch_satchels_send);
+    // POST api/satchels/tag
+    route.post("/satchels/tag", handlers::satchel_controller::tag);
+    // PUT api/satchels/{satchel}
+    route.put("/satchels/tag", handlers::dispatch::dispatch_satchels_tag);
     // POST api/satchels/wear
     route.post("/satchels/wear", handlers::satchel_controller::wear);
     // PUT api/satchels/{satchel}
     route.put("/satchels/wear", handlers::dispatch::dispatch_satchels_wear);
     // PUT api/satchels/{satchel}
     route.put("/satchels/{satchel}", handlers::satchel_controller::change);
+    // PUT api/satchels/{satchel}/tag
+    route.put("/satchels/{satchel}/tag", handlers::satchel_controller::retag);
     // GET|HEAD api/shelves
     route.get("/shelves", handlers::shelf_controller::index);
     // POST api/shelves

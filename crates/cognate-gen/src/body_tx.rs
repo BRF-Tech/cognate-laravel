@@ -2623,6 +2623,7 @@ impl T<'_, '_> {
         let translated = self.expr(line, value);
         let calls = std::mem::replace(&mut self.observe_into, outer).unwrap_or_default();
         let raw = self.created_raw.take();
+        let given = std::mem::take(&mut self.given_lets);
         let Some((v, ty)) = translated else {
             return Some(None);
         };
@@ -2643,11 +2644,19 @@ impl T<'_, '_> {
         self.carry(&name, &v);
         self.hold(&name, &v);
         self.vars.insert(name.clone(), ty);
-        let mut out = vec![S::Let {
+        let mut out: Vec<S> = given
+            .into_iter()
+            .map(|(name, value)| S::Let {
+                name,
+                value,
+                mutable: false,
+            })
+            .collect();
+        out.push(S::Let {
             name: name.clone(),
             value: v,
             mutable: false,
-        }];
+        });
         // An observer that reads `getAttributes()`: the raw attributes this create left.
         let bound = match raw {
             Some(Ok(attrs)) => {

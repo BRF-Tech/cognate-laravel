@@ -65,7 +65,7 @@ func MassControllerCreateRow(r *web.Request, params []string) *web.Response {
 		cognate_go4["kind"] = php.InputExactPtr[string](data, "kind", false)
 	}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go5, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go5, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -80,7 +80,7 @@ func MassControllerCreateRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go6
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerCrewgoneRow is PHP's `App\Http\Controllers\MassController@crewgoneRow` (app/Http/Controllers/MassController.php:608).
@@ -823,7 +823,7 @@ func MassControllerInlineRow(r *web.Request, params []string) *web.Response {
 		cognate_go5["kind"] = php.InputExactPtr[string](cognateInput1, "kind", false)
 	}
 	if php.JSONHas(cognate_sent_cognate_input1, "qty") {
-		cognate_go6, err := php.ToI32(php.InputExact[int64](cognateInput1, "qty", false))
+		cognate_go6, err := php.ToI32(php.InputColumn[int64](cognateInput1, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -835,7 +835,7 @@ func MassControllerInlineRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go7
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "updated_at", "created_at", "id"}, []string{"crew_id", "ok", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_cognate_input1, "kind"), "qty": php.JSONHas(cognate_sent_cognate_input1, "qty")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "updated_at", "created_at", "id"}, []string{"crew_id", "ok", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_cognate_input1, "kind"), "qty": php.JSONHas(cognate_sent_cognate_input1, "qty")}), "qty", php.InputRaw(cognateInput1, "qty", true)), 201)
 }
 
 // MassControllerInlinejsonRow is PHP's `App\Http\Controllers\MassController@inlinejsonRow` (app/Http/Controllers/MassController.php:68).
@@ -961,7 +961,7 @@ func MassControllerMergeRow(r *web.Request, params []string) *web.Response {
 	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go5 := db.Values{"name": cognate_go1, "kind": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go6, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go6, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -976,7 +976,7 @@ func MassControllerMergeRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go7
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.HeldMoved(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), "kind", []string{"name", "kind", "qty", "ok", "state"}, php.JSONHas(cognate_sent_data, "kind")), map[string]bool{"qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.HeldMoved(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), "kind", []string{"name", "kind", "qty", "ok", "state"}, php.JSONHas(cognate_sent_data, "kind")), map[string]bool{"qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerMergefillRow is PHP's `App\Http\Controllers\MassController@mergefillRow` (app/Http/Controllers/MassController.php:97).
@@ -999,7 +999,7 @@ func MassControllerMergefillRow(r *web.Request, params []string) *web.Response {
 	cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go6 := db.Values{"name": cognate_go1, "kind": cognate_go2, "pin": cognate_go3, "created_at": cognate_go4, "updated_at": cognate_go5}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go7, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go7, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1014,7 +1014,7 @@ func MassControllerMergefillRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go8
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.HeldMoved(php.Held(row, true, []string{"name", "kind", "qty", "ok", "pin", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), "kind", []string{"name", "kind", "qty", "ok"}, php.JSONHas(cognate_sent_data, "kind")), map[string]bool{"qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.HeldMoved(php.Held(row, true, []string{"name", "kind", "qty", "ok", "pin", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), "kind", []string{"name", "kind", "qty", "ok"}, php.JSONHas(cognate_sent_data, "kind")), map[string]bool{"qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerMergeunderRow is PHP's `App\Http\Controllers\MassController@mergeunderRow` (app/Http/Controllers/MassController.php:105).
@@ -1043,7 +1043,7 @@ func MassControllerMergeunderRow(r *web.Request, params []string) *web.Response 
 	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go7 := db.Values{"kind": cognate_go2, "pin": cognate_go3, "name": cognate_go4, "created_at": cognate_go5, "updated_at": cognate_go6}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go8, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go8, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1058,7 +1058,7 @@ func MassControllerMergeunderRow(r *web.Request, params []string) *web.Response 
 	}
 	row := cognate_go9
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.Held(row, true, []string{"kind", "pin", "name", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(row, true, []string{"kind", "pin", "name", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerNeededRow is PHP's `App\Http\Controllers\MassController@neededRow` (app/Http/Controllers/MassController.php:73).
@@ -1073,7 +1073,7 @@ func MassControllerNeededRow(r *web.Request, params []string) *web.Response {
 	}
 	_ = data
 	cognate_go1 := php.InputExact[string](data, "name", false)
-	cognate_go2, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+	cognate_go2, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -1087,7 +1087,7 @@ func MassControllerNeededRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go7
 	_ = row
-	return php.JSONResponse(php.Held(row, true, []string{"name", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "kind", "due", "cask_id", "state"}), 201)
+	return php.JSONResponse(php.JSONGiven(php.Held(row, true, []string{"name", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "kind", "due", "cask_id", "state"}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerNewfillRow is PHP's `App\Http\Controllers\MassController@newfillRow` (app/Http/Controllers/MassController.php:287).
@@ -1111,7 +1111,7 @@ func MassControllerNewfillRow(r *web.Request, params []string) *web.Response {
 		cognate_go4["kind"] = php.InputExactPtr[string](data, "kind", false)
 	}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go5, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go5, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1126,7 +1126,7 @@ func MassControllerNewfillRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go6
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerNewreturnedRow is PHP's `App\Http\Controllers\MassController@newreturnedRow` (app/Http/Controllers/MassController.php:297).
@@ -1150,7 +1150,7 @@ func MassControllerNewreturnedRow(r *web.Request, params []string) *web.Response
 		cognate_go4["kind"] = php.InputExactPtr[string](data, "kind", false)
 	}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go5, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go5, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1165,7 +1165,7 @@ func MassControllerNewreturnedRow(r *web.Request, params []string) *web.Response
 	}
 	row := cognate_go6
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerNewsaveRow is PHP's `App\Http\Controllers\MassController@newsaveRow` (app/Http/Controllers/MassController.php:267).
@@ -1189,7 +1189,7 @@ func MassControllerNewsaveRow(r *web.Request, params []string) *web.Response {
 		cognate_go4["kind"] = php.InputExactPtr[string](data, "kind", false)
 	}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go5, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go5, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1204,7 +1204,7 @@ func MassControllerNewsaveRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go6
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerNewsetRow is PHP's `App\Http\Controllers\MassController@newsetRow` (app/Http/Controllers/MassController.php:276).
@@ -1230,7 +1230,7 @@ func MassControllerNewsetRow(r *web.Request, params []string) *web.Response {
 		cognate_go6["kind"] = php.InputExactPtr[string](data, "kind", false)
 	}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go7, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go7, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1245,7 +1245,7 @@ func MassControllerNewsetRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go8
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "crew_id", "state", "updated_at", "created_at", "id"}, []string{"due", "cask_id"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "crew_id", "state", "updated_at", "created_at", "id"}, []string{"due", "cask_id"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerNocontentRow is PHP's `App\Http\Controllers\MassController@nocontentRow` (app/Http/Controllers/MassController.php:616).
@@ -1356,7 +1356,7 @@ func MassControllerPlusRow(r *web.Request, params []string) *web.Response {
 		cognate_go5["kind"] = php.InputExactPtr[string](data, "kind", false)
 	}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go6, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go6, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1371,7 +1371,7 @@ func MassControllerPlusRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go7
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "pin", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "pin", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerPlusunderRow is PHP's `App\Http\Controllers\MassController@plusunderRow` (app/Http/Controllers/MassController.php:456).
@@ -1400,7 +1400,7 @@ func MassControllerPlusunderRow(r *web.Request, params []string) *web.Response {
 	cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go7 := db.Values{"name": cognate_go1, "kind": cognate_go3, "pin": cognate_go4, "created_at": cognate_go5, "updated_at": cognate_go6}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go8, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go8, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1415,7 +1415,7 @@ func MassControllerPlusunderRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go9
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.HeldMoved(php.Held(row, true, []string{"name", "kind", "qty", "ok", "pin", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), "kind", []string{"name", "kind", "qty", "ok"}, php.JSONHas(cognate_sent_data, "kind")), map[string]bool{"qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.HeldMoved(php.Held(row, true, []string{"name", "kind", "qty", "ok", "pin", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), "kind", []string{"name", "kind", "qty", "ok"}, php.JSONHas(cognate_sent_data, "kind")), map[string]bool{"qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerQueriedRow is PHP's `App\Http\Controllers\MassController@queriedRow` (app/Http/Controllers/MassController.php:594).
@@ -1606,7 +1606,7 @@ func MassControllerRelatedRow(r *web.Request, params []string) *web.Response {
 		cognate_go7["kind"] = php.InputExactPtr[string](data, "kind", false)
 	}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go8, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go8, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1621,7 +1621,7 @@ func MassControllerRelatedRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go9
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "crew_id", "updated_at", "created_at", "id"}, []string{"due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "ok", "crew_id", "updated_at", "created_at", "id"}, []string{"due", "cask_id", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerRelatedsetRow is PHP's `App\Http\Controllers\MassController@relatedsetRow` (app/Http/Controllers/MassController.php:195).
@@ -1690,7 +1690,7 @@ func MassControllerRenamedRow(r *web.Request, params []string) *web.Response {
 	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go5 := db.Values{"name": cognate_go1, "kind": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go6, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go6, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1705,7 +1705,7 @@ func MassControllerRenamedRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go7
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.HeldMoved(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), "kind", []string{"name", "kind", "qty", "ok"}, php.JSONHas(cognate_sent_data, "kind")), map[string]bool{"qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.HeldMoved(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), "kind", []string{"name", "kind", "qty", "ok"}, php.JSONHas(cognate_sent_data, "kind")), map[string]bool{"qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerReturnedRow is PHP's `App\Http\Controllers\MassController@returnedRow` (app/Http/Controllers/MassController.php:55).
@@ -2650,7 +2650,7 @@ func MassControllerSpreadRow(r *web.Request, params []string) *web.Response {
 	cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
 	cognate_go5 := db.Values{"name": cognate_go1, "kind": cognate_go2, "created_at": cognate_go3, "updated_at": cognate_go4}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go6, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go6, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -2665,7 +2665,7 @@ func MassControllerSpreadRow(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go7
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.HeldMoved(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), "kind", []string{"name", "kind", "qty", "ok"}, php.JSONHas(cognate_sent_data, "kind")), map[string]bool{"qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.HeldMoved(php.Held(row, true, []string{"name", "kind", "qty", "ok", "updated_at", "created_at", "id"}, []string{"crew_id", "due", "cask_id", "state"}), "kind", []string{"name", "kind", "qty", "ok"}, php.JSONHas(cognate_sent_data, "kind")), map[string]bool{"qty": php.JSONHas(cognate_sent_data, "qty"), "ok": php.JSONHas(cognate_sent_data, "ok")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // MassControllerStateRow is PHP's `App\Http\Controllers\MassController@stateRow` (app/Http/Controllers/MassController.php:333).

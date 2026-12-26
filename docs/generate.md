@@ -2343,7 +2343,12 @@ them as Laravel's validator does:
 
 A validated value the translated code uses as a number, a text or a boolean must have that PHP type,
 or the request answers `501`. On its way to a column of whole numbers, or into a query on one, the
-text of a whole number is taken too, as the database takes it. When the code may
+text of a whole number is taken too, as the database takes it. PHP's model still holds that text until
+the row is read again, so a handler that shows it is followed: the JSON of a model it created has the
+number as the request sent it, and so has what a `created` observer reads with `getAttributes()`. A
+resource that doesn't read the column shows nothing of it. Where the text could be seen another way (the
+JSON of an updated model, `getChanges()`, a service the model is given to), and for text the column would
+change (`+1`), the request answers `501` before anything is written. When the code may
 write a row before it reads the value, the type is checked right after the validation, so that this
 `501` leaves nothing written. So are, before the first write, the conversions of a request's value
 that have a `501` of their own: text for an integer, date or enum column, a password over 72 bytes and

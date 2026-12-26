@@ -1702,6 +1702,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         for (key, field, kind) in attrs {
             let value = if *kind == "null" {
                 "nil".to_owned()
+            } else if *kind == "given_json" {
+                // The value as given: `field` names the variable that holds it.
+                self.expr(&E::Var(field.clone(), Ty::Json))?.0
             } else {
                 let Some(f) = m.fields.iter().find(|x| &x.name == field) else {
                     return unsupported("a model field the IR doesn't list", field.clone());
@@ -5058,6 +5061,13 @@ impl<'a, 'c> Gen<'a, 'c> {
             ("json_or", [Ty::Json, Ty::Json]) => {
                 self.uses("app/php");
                 (format!("php.JSONOr({}, {})", code(0), code(1)), Ty::Json)
+            }
+            ("json_given", [Ty::Json, Ty::Str, Ty::Json]) => {
+                self.uses("app/php");
+                (
+                    format!("php.JSONGiven({}, {}, {})", code(0), code(1), code(2)),
+                    Ty::Json,
+                )
             }
             ("opt_text_json" | "opt_int_json" | "opt_json", [Ty::Opt(_)]) => {
                 self.uses("app/php");
