@@ -8,6 +8,8 @@
 pub const FORWARD: &[&str] = &[
     // 2 routes of `livewire/livewire`
     "{livewire}",
+    // 1 route of `laravel/framework route`
+    "/old-posts$",
 ];
 
 /// The bridge's service provider (`Inject<dyn PhpBridge>`, `PhpUser`, the boot check of the PHP

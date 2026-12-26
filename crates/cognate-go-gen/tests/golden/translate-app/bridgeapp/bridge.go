@@ -6,6 +6,7 @@
 //
 // Forwarded prefixes (http_forward), whose requests PHP answers whole:
 // Forwarded: /livewire-0a1b2c3d (livewire/livewire; 2 PHP routes).
+// Forwarded: /old-posts$ (laravel/framework route; 1 PHP routes).
 package bridgeapp
 
 import (
