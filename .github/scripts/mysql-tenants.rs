@@ -186,6 +186,34 @@ mod tenants {
         .await?;
         assert_eq!(run_in("101", names()).await?, "tenant_many_101:m101");
 
+        // Another tenant's write inside a transaction isn't part of it, and the way back is.
+        run_in("1", async {
+            let own = backend().await?;
+            let sent = laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                write("open").await?;
+                run_in("2", async {
+                    assert_eq!(names().await?, "tenant-South1:s1,s2,s3");
+                    write("apart").await
+                })
+                .await?;
+                assert_eq!(central(names()).await?, before);
+                assert_eq!(backend().await?, own);
+                assert_eq!(names().await?, "tenant_north:n1,n2,n3,open");
+                Err(laravel::abort(418))
+            })
+            .await;
+            assert_eq!(sent.unwrap_err().status().as_u16(), 418);
+            assert_eq!(names().await?, "tenant_north:n1,n2,n3");
+            Ok(())
+        })
+        .await?;
+        run_in("2", async {
+            assert_eq!(names().await?, "tenant-South1:s1,s2,s3,apart");
+            laravel::db::default_connection()?.query("DELETE FROM barges WHERE name = 'apart'").delete().await?;
+            Ok(())
+        })
+        .await?;
+
         // Twice as many tenants at once as keep unused connections.
         let two = |key| async move {
             let (first, second) = tokio::join!(requests(key, 0), requests(key, 1));

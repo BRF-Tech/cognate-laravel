@@ -183,6 +183,62 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// A tenant in use keeps its connection while others come and go in its transaction. Another
+	// tenant's write there isn't part of the transaction, and the way back is.
+	_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
+		own, err := backend(r)
+		if err != nil {
+			return struct{}{}, err
+		}
+		_, err = php.TransactionValue(r, func(ctx context.Context) (struct{}, error) {
+			r := r.WithContext(ctx)
+			if _, err := write("open")(r); err != nil {
+				return struct{}{}, err
+			}
+			for id := 101; id <= 110; id++ {
+				key := strconv.Itoa(id)
+				if got, err := bridgeapp.RunIn(r, key, names); err != nil || got != "tenant_many_"+key+":m"+key {
+					return struct{}{}, fmt.Errorf("tenant %s read %q: %w", key, got, err)
+				}
+			}
+			_, err := bridgeapp.RunIn(r, "2", func(r *web.Request) (struct{}, error) {
+				reads(r, "tenant-South1:s1,s2,s3")
+
+				return write("apart")(r)
+			})
+			if err != nil {
+				return struct{}{}, err
+			}
+			if central, err := php.OnCentral(r, names); err != nil || central != before {
+				t.Errorf("central() read %q, %v", central, err)
+			}
+			if id, err := backend(r); err != nil || id != own {
+				t.Errorf("the transaction went from the connection %s to %s, %v", own, id, err)
+			}
+			reads(r, "tenant_north:n1,n2,n3,open")
+
+			return struct{}{}, stop
+		})
+		if !errors.Is(err, stop) {
+			t.Errorf("the transaction's error is %v", err)
+		}
+		reads(r, "tenant_north:n1,n2,n3")
+
+		return struct{}{}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = bridgeapp.RunIn(r, "2", func(r *web.Request) (struct{}, error) {
+		reads(r, "tenant-South1:s1,s2,s3,apart")
+		_, err := db.Exec(r, "DELETE FROM barges WHERE name = 'apart'")
+
+		return struct{}{}, err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	// Twice as many tenants at once as keep unused connections: queries with a pause between them,
 	// a transaction that commits, and one that rolls back.
 	var all sync.WaitGroup
