@@ -39,6 +39,17 @@ pub fn not_translated(message: impl Into<String>) -> laravel::Error {
     )
 }
 
+/// The connection a setting names for a model (its `getConnectionName()`). PHP reads the current
+/// connection where the environment gives an empty name; no query starts here then.
+pub fn connection_name(name: String, setting: &str) -> laravel::Result<String> {
+    if name.is_empty() {
+        return Err(not_translated(format!(
+            "a model whose connection has no name: `config('{setting}')` is empty"
+        )));
+    }
+    Ok(name)
+}
+
 /// What `answer` stops the generated code for ([`not_translated`]), before the app's first write.
 /// Any other error is PHP's, which the write itself raises.
 pub fn only_stops<T>(answer: laravel::Result<T>) -> laravel::Result<()> {

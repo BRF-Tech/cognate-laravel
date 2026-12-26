@@ -263,6 +263,9 @@ impl T<'_, '_> {
         if listed(BUILDER_METHODS, name) {
             return Err("Eloquent's builder has a method of this name");
         }
+        if app.facts.query_macro(name) {
+            return Err("Eloquent's builder may have a macro of this name");
+        }
         Ok(f.clone())
     }
 

@@ -369,4 +369,34 @@ mod tenants {
             assert_eq!(done, ["0 1".to_owned(), format!("{home}:north,south,moved"), "tenant_north:moved,stuck,n3".to_owned(), "tenant-South1:s1,moved,s3".to_owned()]);
         });
     }
+
+    /// The application without a setting that names the central connection (test-mysql.sh): PHP
+    /// reads the current connection then, the tenant's (kept-columns/connections.php).
+    #[test]
+    #[ignore = "asks the application of those settings"]
+    fn a_connection_without_a_name_is_the_tenants() {
+        tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap().block_on(async {
+            let app = crate::configure()
+                .for_testing(env!("CARGO_MANIFEST_DIR"))
+                .with_services(|app| {
+                    app.singleton_as(|_| async { Ok(Arc::new(Php) as Arc<dyn PhpBridge>) });
+                })
+                .create();
+            let mut wrong = Vec::new();
+            for route in ["quays", "quayset"] {
+                let response = app.request(Method::POST, &format!("/api/check/{route}")).header("host", "localhost").header("accept", "application/json").header("x-harbor", "north").await;
+                let (status, body) = (response.status().as_u16(), response.text());
+                let rows: Vec<Value> = serde_json::from_str(&body).unwrap_or_default();
+                let read: Vec<_> = rows.iter().filter_map(|r| r["name"].as_str()).collect();
+                let tenants = route == "quays" && status == 200 && read == ["n1"];
+                if status != 501 && !tenants {
+                    wrong.push(format!("{route} answered {status} {body:.600}"));
+                }
+            }
+            let rows = app.scope(async || -> laravel::Result<_> { Ok((names().await?, run_in("1", names()).await?)) }).await.unwrap();
+            let home = std::env::var("DB_DATABASE").unwrap();
+            assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+            assert_eq!(rows, (format!("{home}:north,south,gone"), "tenant_north:n1".to_owned()));
+        });
+    }
 }

@@ -181,7 +181,7 @@ fn on_connection(connection: &Option<String>, code: String, value: bool) -> Stri
         return code;
     };
     let conn = match c.strip_prefix("config:") {
-        Some(key) => format!("crate::php::config_text({})?", lit(key)),
+        Some(key) => super::setting_connection(key),
         None => format!("{}.to_owned()", lit(c)),
     };
     if value {

@@ -13,6 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::attributes::Site;
+use crate::config::{self, ConnectionName};
 use crate::facts::{Facts, PhpModel};
 use crate::ir::{self, Driver, FieldType, RelationKind};
 use crate::names;
@@ -903,6 +904,11 @@ fn mysql_unread(facts: &Facts, p: &Pending) -> Option<String> {
         "a connection other than the app's default".to_owned()
     } else if !mysql_standard_model(facts, p) {
         "a model with query methods of its own".to_owned()
+    } else if p.model.central
+        && config::connection_name(facts, CENTRAL_KEY) != ConnectionName::Named
+    {
+        // PHP reads the current connection without a name: the tenant's, in a tenant.
+        format!("a central connection that `config('{CENTRAL_KEY}')` doesn't name")
     } else if tenant_model(facts, &p.php.class) {
         let text = p.model.fields.iter().any(|f| {
             f.name == "id"
@@ -1760,7 +1766,7 @@ fn analyze_with(
     pending.retain(|p| {
         match kept_by_attributes(facts, &p.php.class, &p.table.name)
             .or_else(|| global_scope(facts, &sites, &p.php.class, p.model.soft))
-            .or_else(|| kept_without_key(p))
+            .or_else(|| kept_without_key(facts, p))
             .or_else(|| {
                 (driver == Driver::MySql)
                     .then(|| mysql_unread(facts, p))
@@ -2502,7 +2508,7 @@ fn key_column(p: &Pending) -> &str {
 /// Why PHP keeps the model `p`: the model has no key column (the single primary key column, else
 /// `id`) or leaves it out, and a generated model needs one: Laravel Rust's `#[model]` doesn't
 /// compile without, Laravel Go's `model.Query` panics. `None`: it keeps its key.
-fn kept_without_key(p: &Pending) -> Option<String> {
+fn kept_without_key(facts: &Facts, p: &Pending) -> Option<String> {
     let key = match p.table.primary_key.as_slice() {
         [single] => single.as_str(),
         _ if p.table.columns.iter().any(|c| c.name == "id") => "id",
@@ -2520,6 +2526,21 @@ fn kept_without_key(p: &Pending) -> Option<String> {
             ));
         }
     };
+    // `$model->id`, its JSON and what is keyed on it read the accessor's value; the row is found by
+    // the column's.
+    let reported = p.php.attributes.iter().find(|a| a.name == key);
+    let accessor = matches!(
+        reported.and_then(|a| a.cast.as_deref()),
+        Some("accessor" | "attribute")
+    ) || source_chain(facts, &p.php.class)
+        .iter()
+        .any(|(_, class, file)| source_accessor(file, class, key).is_some());
+    if accessor {
+        return Some(format!(
+            "PHP reads or writes its key `{}.{key}` through the model's accessor or mutator, which isn't translated",
+            p.table.name
+        ));
+    }
     if let Some((_, why)) = p.model.left_out.iter().find(|(c, _)| c == key) {
         return Some(format!(
             "its key `{}.{key}` is left out ({why}), and a generated model needs one",
@@ -4741,6 +4762,10 @@ mod tests {
             "php-facts.json",
             r#"{"schema": "cognate.php-facts/1", "laravel": {"routes": [], "models": []}}"#,
         );
+        put(
+            "config/tenancy.php",
+            "<?php return ['database' => ['central_connection' => env('DB_CONNECTION', 'central')], 'none' => null, 'empty' => '', 'made' => made(), 'unset' => env('X')];",
+        );
         for (name, body) in [
             (
                 "Base",
@@ -4803,6 +4828,20 @@ mod tests {
             assert_eq!(central_model(&facts, &class), central, "{model}");
             assert_eq!(tenant_model(&facts, &class), tenant, "{model}");
         }
+        use ConnectionName::{Current, Named, Unsure};
+        for (key, name) in [
+            (CENTRAL_KEY, Named),
+            ("tenancy.made", Unsure),
+            ("tenancy.absent", Current),
+            ("tenancy.none", Current),
+            ("tenancy.empty", Current),
+            ("tenancy.unset", Unsure),
+        ] {
+            assert_eq!(config::connection_name(&facts, key), name, "{key}");
+        }
+        put("config/tenancy.php", "<?php return [];");
+        let bare = Facts::load(app, &app.join("php-facts.json"), None).expect("facts");
+        assert_eq!(config::connection_name(&bare, CENTRAL_KEY), Current);
         let port = app_classes_for_query(&facts, r"App\Models\Port", MYSQL_PACKAGES);
         assert_eq!((port.0.len(), port.1), (1, None));
         let tokens = r"App\Models\Tokens";

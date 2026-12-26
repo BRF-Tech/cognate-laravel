@@ -461,3 +461,42 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 	in("1", "tenant_north:moved,stuck,n3")
 	in("2", "tenant-South1:s1,moved,s3")
 }
+
+// TestAConnectionWithoutANameIsTheTenants asks the application without a setting that names the
+// central connection (test-mysql.sh): PHP reads the current connection then, the tenant's
+// (kept-columns/connections.php).
+func TestAConnectionWithoutANameIsTheTenants(t *testing.T) {
+	if os.Getenv("CLOCK_UNNAMED") == "" {
+		t.Skip("asks the application of those settings")
+	}
+	t.Setenv("COGNATE_BRIDGE_URL", harborBridge(t))
+	t.Setenv("APP_BASE_PATH", t.TempDir())
+	app, err := laravel.New(Options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+	for _, route := range []string{"quays", "quayset"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/check/"+route, strings.NewReader(""))
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("X-Harbor", "north")
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		var rows []struct{ Name string }
+		_ = json.Unmarshal(res.Body.Bytes(), &rows)
+		tenants := route == "quays" && res.Code == http.StatusOK && len(rows) == 1 && rows[0].Name == "n1"
+		if res.Code != http.StatusNotImplemented && !tenants {
+			t.Errorf("%s answered %d %.600s", route, res.Code, res.Body)
+		}
+	}
+	names := func(r *web.Request) (string, error) {
+		return db.SelectOne[string](r, "SELECT CONCAT(DATABASE(), ':', GROUP_CONCAT(name ORDER BY id)) FROM barges")
+	}
+	r := web.NewRequest(httptest.NewRequest(http.MethodPost, "/", nil)).WithContext(app.Context(t.Context()))
+	if got, err := names(r); err != nil || got != os.Getenv("DB_DATABASE")+":north,south,gone" {
+		t.Errorf("the central database has %q, %v", got, err)
+	}
+	if got, err := bridgeapp.RunIn(r, "1", names); err != nil || got != "tenant_north:n1" {
+		t.Errorf("the tenant has %q, %v", got, err)
+	}
+}

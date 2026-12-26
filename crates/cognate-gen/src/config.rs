@@ -756,6 +756,44 @@ fn settings(facts: &Facts, key: &str) -> Vec<Placed> {
     Vec::new()
 }
 
+/// What `config($key)` gives as the name of a database connection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectionName {
+    /// No name: the setting is absent, null or an empty text. PHP reads the current connection.
+    Current,
+    /// `env()` without a default (a name only where the variable is set), or a value the app's
+    /// files don't say: code computes it, or a package may give it.
+    Unsure,
+    Named,
+}
+
+pub fn connection_name(facts: &Facts, key: &str) -> ConnectionName {
+    let empty = |value: &ir::PhpLiteral| match value {
+        ir::PhpLiteral::Null => true,
+        ir::PhpLiteral::Str(s) => s.is_empty(),
+        _ => false,
+    };
+    let numeric = |part: &str| part.parse::<u64>().is_ok();
+    match settings(facts, key).as_slice() {
+        [] => ConnectionName::Current,
+        [(_, _, ir::PhpConfigValue::Missing)] => ConnectionName::Unsure,
+        // The file has a list where the key goes on (`return [];`): it has no key that is a name.
+        [(at, _, ir::PhpConfigValue::Literal(_))] if at != key && !key.split('.').any(numeric) => {
+            let file = key.split('.').next().unwrap_or_default();
+            if is_package_file(facts, file) {
+                ConnectionName::Unsure
+            } else {
+                ConnectionName::Current
+            }
+        }
+        [(_, _, ir::PhpConfigValue::Literal(value))] if empty(value) => ConnectionName::Current,
+        [(_, _, ir::PhpConfigValue::Env { default, .. })] if empty(default) => {
+            ConnectionName::Unsure
+        }
+        _ => ConnectionName::Named,
+    }
+}
+
 /// Whether a config file is a package's (`config/tenancy.php` of `stancl/tenancy`).
 fn is_package_file(facts: &Facts, key: &str) -> bool {
     facts.packages().iter().any(|p| {
