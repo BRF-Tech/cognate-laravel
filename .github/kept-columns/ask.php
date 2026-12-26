@@ -104,6 +104,10 @@ foreach (['first', 'firstSafe', 'firstAsked'] as $page) {
     $cases[] = ['GET', "page/$page/a", null];
     $cases[] = ['GET', "page/$page/gone", null];
 }
+// A model whose connection has no name reads the current one.
+foreach (['absent', 'nothing', 'empty', 'missing'] as $name) {
+    $cases[] = ['GET', "berths/$name", null];
+}
 // Calls with an argument that changes the answer; a header of theirs is part of it.
 foreach ([
     'present', 'absent', 'absentAlone', 'absentFile', 'under', 'nothing', 'item', 'pastItems', 'items', 'branch',

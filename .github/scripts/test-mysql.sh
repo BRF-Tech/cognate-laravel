@@ -180,4 +180,27 @@ for target in "${targets[@]}"; do
     go) mysql_values go "$work/clock-go" 18102 go_schema ;;
     esac
 done
+# The same application without a setting that names the central connection.
+cp -a "$work/app" "$work/unnamed"
+printf '%s\n' '<?php' 'return [];' > "$work/unnamed/config/tenancy.php"
+unnamed=(generate "$work/unnamed" --php-facts "$work/mysql-facts.json" --database mysql:source_schema --decisions "$work/decisions.json")
+unnamed_rust() (
+    "$CARGO_TARGET_DIR/debug/cargo-cognate" "${unnamed[@]}" --name clock-rust --cognate-path "$repo/crates/cognate" --out "$work/unnamed-rust"
+    cd "$work/unnamed-rust"
+    cat "$repo/.github/scripts/mysql-pool.rs" "$repo/.github/scripts/mysql-tenants.rs" >> src/mysql.rs
+    cargo test --lib mysql::tenants::a_connection_without_a_name_is_the_tenants -- --ignored --nocapture
+)
+unnamed_go() (
+    "$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${unnamed[@]}" --name clock-go --out "$work/unnamed-go" --cognate-go-path "$repo/go"
+    cd "$work/unnamed-go"
+    cp "$repo/.github/scripts/mysql-pool.go" bootstrap/mysql_pool_test.go
+    cp "$repo/.github/scripts/mysql-tenants.go" bootstrap/mysql_tenants_test.go
+    CLOCK_UNNAMED=1 go test -count=1 -v ./bootstrap -run '^TestAConnectionWithoutANameIsTheTenants$'
+)
+for target in "${targets[@]}"; do
+    export DB_DATABASE=${target}_schema APP_DEBUG=true
+    sql "$DB_DATABASE" -e 'TRUNCATE barges'
+    tenant_rows "$DB_DATABASE"
+    "unnamed_$target"
+done
 echo "MySQL catalog, migrations, connection pools and values agree: ${targets[*]}."

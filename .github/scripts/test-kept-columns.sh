@@ -23,6 +23,7 @@ cp -a "$here/app/." "$laravel/"
 cp "$here/bootstrap.php" "$laravel/bootstrap/app.php"
 mkdir -p "$laravel"/storage/framework/{sessions,views,cache/data} "$laravel/storage/logs" "$laravel/bootstrap/cache"
 (cd "$laravel" && composer dump-autoload --quiet --no-scripts)
+DB_CONNECTION=sqlite DB_DATABASE=:memory: php "$here/connections.php" "$laravel"
 (cd "$ci_root" && cargo build --locked -p cargo-cognate -p cargo-cognate-go)
 # use <who>: the database of PHP or of a target in this round.
 use() {
