@@ -2353,7 +2353,7 @@ fn the_v0_12_view_rules() {
     let front = &out["resources/views/cards/front.html"];
     assert!(front.contains("{% set tone = "), "{front}");
     assert!(front.contains("{{ (card)|php_js|safe }}"), "{front}");
-    assert!(front.contains("{{ (shelf.name)|php_js|safe }}"), "{front}");
+    assert!(front.contains("{{ (php_held(shelf, \"name\").name)|php_js|safe }}"), "{front}");
     assert_eq!(front.matches("cognate_call(").count(), 3, "{front}");
     // PHP prints the file's last newline, MiniJinja would drop it.
     assert!(front.ends_with("</html>{{ \"\\n\" }}"), "{front}");

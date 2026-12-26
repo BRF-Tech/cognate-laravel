@@ -3223,7 +3223,8 @@ PHP's does.
 
 Every translated statement is checked: one that reads such a model without the condition answers
 501, so a deleted row is never shown by a read the generator missed. That includes today
-`Model::destroy()`, `load()`, and the eager load of a parent that is soft-deleted.
+`Model::destroy()`, `load()` and, in the Go target, the eager load through a required key of a parent
+that is soft-deleted; the Rust target reads that parent as null, as PHP does.
 `firstOrCreate()` and `updateOrCreate()` look only at the rows that aren't deleted. The model stays in PHP when it is the app's user, or when it renames
 `DELETED_AT` or has its own version of one of the trait's methods.
 
@@ -3926,6 +3927,12 @@ rules, with the views it includes and extends:
   (`php.ViewCalls`), which the render runs when it reaches the call. The same call twice in a view is
   computed once (it writes nothing). An error view (`errors::404`, ...) or a view one uses has no
   handler to compute it: a gap.
+- `$post->author->name` and `$post->author['name']` → `php_held(..)` around what the read starts
+  from. Where that is null (a related row that isn't there or is deleted, an empty column, a model
+  that wasn't found) PHP fails and the page is a 500, while a template would print nothing. The
+  same goes for `->format()` and the other date methods. `isset()`, `empty()`, `@isset`, `@empty`
+  and the left side of `??` read through a null, and a null before a `?->` ends the whole chain, as
+  in PHP. A `@foreach` variable is not checked: what a loop gives is not null.
 - `<`, `<=`, `>` and `>=` → `php_compare("<", a, b)`: PHP 8's comparison of null, bools, numbers
   and text (`'10' > '9'` is a comparison of numbers, `null < 1` one of truthiness), where
   MiniJinja's own operators order values by their type first.
