@@ -423,6 +423,27 @@ pub fn input_integer(v: Option<Value>, default: i64) -> laravel::Result<i64> {
     v.map_or(Ok(default), json_int)
 }
 
+/// `(float) $value` of an array value: a text's leading number.
+pub fn json_float(v: Value) -> f64 {
+    match v {
+        Value::Null => 0.0,
+        Value::Bool(b) => f64::from(u8::from(b)),
+        Value::Number(n) => n.as_f64().unwrap_or(0.0),
+        Value::String(s) => match numeric_prefix(s.as_bytes()) {
+            Some((Numeric::Int(i), _)) => i as f64,
+            Some((Numeric::Float(f), _)) => f,
+            None => 0.0,
+        },
+        Value::Array(a) => f64::from(u8::from(!a.is_empty())),
+        Value::Object(o) => f64::from(u8::from(!o.is_empty())),
+    }
+}
+
+/// `$request->float($key)` (Laravel 13 `InteractsWithData::float`), 0 without the key.
+pub fn input_float(v: Option<Value>) -> f64 {
+    v.map_or(0.0, json_float)
+}
+
 /// `$request->filled($key)` (Laravel 13 `InteractsWithData::isEmptyString`): the input is there and
 /// isn't null or text `trim()` leaves empty. false and an empty list are values.
 pub fn input_filled(v: Option<Value>) -> bool {
@@ -698,6 +719,31 @@ pub fn json_given(mut row: Value, key: String, value: Value) -> Value {
         *held = value;
     }
     row
+}
+
+/// [`json_given`] for a column the request may leave out.
+pub fn json_given_sent(row: Value, key: String, value: Value, sent: bool) -> Value {
+    if sent { json_given(row, key, value) } else { row }
+}
+
+/// Eloquent's change check of an attribute without a cast, `value` as the request sent it: the
+/// text of both numbers. `true` is never what a column of numbers held.
+pub fn sent_changed(value: &Value, original: &Value) -> bool {
+    let text = |v: &Value| match v {
+        Value::Number(n) => Some(match n.as_i64() {
+            Some(i) => i.to_string(),
+            None => float_to_string(n.as_f64().unwrap_or(0.0)),
+        }),
+        Value::String(s) => Some(s.clone()),
+        _ => None,
+    };
+    if value.is_null() {
+        return !original.is_null();
+    }
+    match (text(value), text(original)) {
+        (Some(a), Some(b)) => a != b,
+        _ => true,
+    }
 }
 
 /// A model's JSON without the columns the request left out.

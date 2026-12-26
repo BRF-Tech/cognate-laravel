@@ -98,9 +98,12 @@ func HeldMoved(row Object, key string, before []string, there bool) Object {
 	return slices.Insert(row, to, moved)
 }
 
-// JSONGiven is a created model's JSON with the value the request sent for the column key: PHP's
-// model keeps text of a number as text.
+// JSONGiven is a created or updated model's JSON with the value the request sent for the column
+// key: PHP's model keeps text of a number as text.
 func JSONGiven(row any, key string, value any) any {
+	if m, ok := row.(Arrayable); ok {
+		row = m.PHPArray()
+	}
 	o, ok := row.(Object)
 	if !ok {
 		return row
@@ -112,6 +115,15 @@ func JSONGiven(row any, key string, value any) any {
 	}
 
 	return o
+}
+
+// JSONGivenSent is JSONGiven for a column the request may leave out.
+func JSONGivenSent(row any, key string, value any, sent bool) any {
+	if !sent {
+		return row
+	}
+
+	return JSONGiven(row, key, value)
 }
 
 // HeldSent is a model's JSON without the columns the request left out.

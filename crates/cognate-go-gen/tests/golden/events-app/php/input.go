@@ -288,6 +288,15 @@ func InputInteger(v *any, def int64) int64 {
 	return JSONInt(*v)
 }
 
+// InputFloat is $request->float($key) (Laravel 13 InteractsWithData::float): 0 without the key.
+func InputFloat(v *any) float64 {
+	if v == nil {
+		return 0
+	}
+
+	return JSONFloat(*v)
+}
+
 // InputFilled is $request->filled($key) (Laravel 13 InteractsWithData::isEmptyString): the input is
 // there and isn't null or text trim() leaves empty. false and an empty list are values.
 func InputFilled(v *any) bool {

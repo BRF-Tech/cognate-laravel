@@ -423,6 +423,27 @@ pub fn input_integer(v: Option<Value>, default: i64) -> laravel::Result<i64> {
     v.map_or(Ok(default), json_int)
 }
 
+/// `(float) $value` of an array value: a text's leading number.
+pub fn json_float(v: Value) -> f64 {
+    match v {
+        Value::Null => 0.0,
+        Value::Bool(b) => f64::from(u8::from(b)),
+        Value::Number(n) => n.as_f64().unwrap_or(0.0),
+        Value::String(s) => match numeric_prefix(s.as_bytes()) {
+            Some((Numeric::Int(i), _)) => i as f64,
+            Some((Numeric::Float(f), _)) => f,
+            None => 0.0,
+        },
+        Value::Array(a) => f64::from(u8::from(!a.is_empty())),
+        Value::Object(o) => f64::from(u8::from(!o.is_empty())),
+    }
+}
+
+/// `$request->float($key)` (Laravel 13 `InteractsWithData::float`), 0 without the key.
+pub fn input_float(v: Option<Value>) -> f64 {
+    v.map_or(0.0, json_float)
+}
+
 /// `$request->filled($key)` (Laravel 13 `InteractsWithData::isEmptyString`): the input is there and
 /// isn't null or text `trim()` leaves empty. false and an empty list are values.
 pub fn input_filled(v: Option<Value>) -> bool {
@@ -698,6 +719,31 @@ pub fn json_given(mut row: Value, key: String, value: Value) -> Value {
         *held = value;
     }
     row
+}
+
+/// [`json_given`] for a column the request may leave out.
+pub fn json_given_sent(row: Value, key: String, value: Value, sent: bool) -> Value {
+    if sent { json_given(row, key, value) } else { row }
+}
+
+/// Eloquent's change check of an attribute without a cast, `value` as the request sent it: the
+/// text of both numbers. `true` is never what a column of numbers held.
+pub fn sent_changed(value: &Value, original: &Value) -> bool {
+    let text = |v: &Value| match v {
+        Value::Number(n) => Some(match n.as_i64() {
+            Some(i) => i.to_string(),
+            None => float_to_string(n.as_f64().unwrap_or(0.0)),
+        }),
+        Value::String(s) => Some(s.clone()),
+        _ => None,
+    };
+    if value.is_null() {
+        return !original.is_null();
+    }
+    match (text(value), text(original)) {
+        (Some(a), Some(b)) => a != b,
+        _ => true,
+    }
 }
 
 /// A model's JSON without the columns the request left out.
@@ -4868,9 +4914,90 @@ where
     let Some(day) = (*day).into() else {
         return s.serialize_none();
     };
-    let at = crate::clock::from_db_text_in(&day.to_string(), crate::clock::timezone())
-        .map_err(serde::ser::Error::custom)?;
-    serde::Serialize::serialize(&time_json(at.at()), s)
+    let tz = crate::clock::timezone();
+    match crate::clock::from_db_text_in(&day.to_string(), tz) {
+        Ok(at) => serde::Serialize::serialize(&time_json(at.at()), s),
+        Err(why) => match last_days_json(day, tz) {
+            Some(text) => s.serialize_str(&text),
+            None => Err(serde::ser::Error::custom(why)),
+        },
+    }
+}
+
+/// The same of the last days of the year 9999, which a `Timestamp` doesn't hold: `9999-12-31` is
+/// what an app writes for "never". A start past the year 9999 in UTC stays refused.
+fn last_days_json(
+    day: laravel::time::civil::Date,
+    tz: &laravel::time::tz::TimeZone,
+) -> Option<String> {
+    if (day.year(), day.month()) != (9999, 12) {
+        return None;
+    }
+    let last = laravel::time::Timestamp::MAX;
+    let offset = laravel::time::SignedDuration::from_secs(tz.to_offset(last).seconds().into());
+    let start = laravel::time::civil::DateTime::new(9999, 12, day.day(), 0, 0, 0, 0).ok()?;
+    let utc = start.checked_sub(offset).ok()?;
+    Some(utc.strftime("%Y-%m-%dT%H:%M:%S.000000Z").to_string())
+}
+
+#[test]
+fn the_last_day_of_the_year_9999_is_json() {
+    let day = laravel::time::civil::Date::new(9999, 12, 31).unwrap();
+    for (zone, want) in [
+        ("UTC", Some("9999-12-31T00:00:00.000000Z")),
+        ("Europe/Berlin", Some("9999-12-30T23:00:00.000000Z")),
+        ("America/Sao_Paulo", Some("9999-12-31T03:00:00.000000Z")),
+    ] {
+        let tz = laravel::time::tz::TimeZone::get(zone).unwrap();
+        assert_eq!(last_days_json(day, &tz).as_deref(), want, "{zone}");
+    }
+}
+
+/// Eloquent's change check of a `date` cast, on the text it was given: `Y-m-d H:i:s` of both, and
+/// the row's is the start of its day: an hour later where the clocks skip midnight.
+pub fn day_changed(
+    text: impl Into<Option<String>>,
+    original: impl Into<Option<laravel::time::civil::Date>>,
+) -> bool {
+    day_changed_in(text.into(), original.into(), crate::clock::timezone())
+}
+
+fn day_changed_in(
+    text: Option<String>,
+    original: Option<laravel::time::civil::Date>,
+    tz: &laravel::time::tz::TimeZone,
+) -> bool {
+    use laravel::time::civil::DateTime;
+    let (Some(text), Some(day)) = (&text, original) else {
+        return text.is_some() != original.is_some();
+    };
+    let written = |wall: DateTime| {
+        match crate::clock::from_db_wall_in(wall, tz) {
+            Ok(at) => crate::clock::db_text_in(at, tz),
+            // The last days of the year 9999.
+            Err(_) => wall.strftime("%Y-%m-%d %H:%M:%S").to_string(),
+        }
+    };
+    let start = DateTime::new(day.year(), day.month(), day.day(), 0, 0, 0, 0).ok();
+    match date_wall(text, tz).map(written) {
+        Some(sent) => Some(sent) != start.map(written),
+        None => true,
+    }
+}
+
+#[test]
+fn a_day_starts_an_hour_later_where_the_clocks_skip_midnight() {
+    let tz = laravel::time::tz::TimeZone::get("America/Sao_Paulo").unwrap();
+    let day = laravel::time::civil::Date::new(2018, 11, 4).unwrap();
+    for (text, changed) in [
+        ("2018-11-04", false),
+        ("2018-11-04 00:30:00", true),
+        ("2018-11-04 01:00:00", false),
+        ("2018-11-04 12:00:00", true),
+        ("2018-11-03", true),
+    ] {
+        assert_eq!(day_changed_in(Some(text.to_owned()), Some(day), &tz), changed, "{text}");
+    }
 }
 // ---------------------------------------------------------------------------------------------
 // Numeric strings

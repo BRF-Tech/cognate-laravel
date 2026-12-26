@@ -208,7 +208,7 @@ func MassControllerDirtyoneRow(r *web.Request, params []string) *web.Response {
 	cognate_go11 := php.JSONHas(cognate_sent_data, "qty")
 	cognate_go12 := row.Qty
 	if cognate_go11 {
-		cognate_go13, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go13, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -251,7 +251,7 @@ func MassControllerDirtyoneRow(r *web.Request, params []string) *web.Response {
 		row.State = cognate_go18
 		row.UpdatedAt = php.FromDB(cognate_go20)
 	}
-	return php.JSONResponse(row, 200)
+	return php.JSONResponse(php.JSONGivenSent(row, "qty", php.InputRaw(data, "qty", true), php.JSONHas(cognate_sent_data, "qty")), 200)
 }
 
 // MassControllerDirtytwoRow is PHP's `App\Http\Controllers\MassController@dirtytwoRow` (app/Http/Controllers/MassController.php:844).
@@ -410,7 +410,7 @@ func MassControllerFillsaveRow(r *web.Request, params []string) *web.Response {
 	cognate_go10 := php.JSONHas(cognate_sent_data, "qty")
 	cognate_go11 := row.Qty
 	if cognate_go10 {
-		cognate_go12, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go12, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -443,7 +443,7 @@ func MassControllerFillsaveRow(r *web.Request, params []string) *web.Response {
 		row.Ok = cognate_go15
 		row.UpdatedAt = php.FromDB(cognate_go17)
 	}
-	return php.JSONResponse(row, 200)
+	return php.JSONResponse(php.JSONGivenSent(row, "qty", php.InputRaw(data, "qty", true), php.JSONHas(cognate_sent_data, "qty")), 200)
 }
 
 // MassControllerFillthenRow is PHP's `App\Http\Controllers\MassController@fillthenRow` (app/Http/Controllers/MassController.php:257).
@@ -486,7 +486,7 @@ func MassControllerFillthenRow(r *web.Request, params []string) *web.Response {
 	cognate_go10 := php.JSONHas(cognate_sent_data, "qty")
 	cognate_go11 := row.Qty
 	if cognate_go10 {
-		cognate_go12, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go12, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -519,7 +519,7 @@ func MassControllerFillthenRow(r *web.Request, params []string) *web.Response {
 		row.Ok = cognate_go15
 		row.UpdatedAt = php.FromDB(cognate_go17)
 	}
-	return php.JSONResponse(row, 200)
+	return php.JSONResponse(php.JSONGivenSent(row, "qty", php.InputRaw(data, "qty", true), php.JSONHas(cognate_sent_data, "qty")), 200)
 }
 
 // MassControllerFirstorRow is PHP's `App\Http\Controllers\MassController@firstorRow` (app/Http/Controllers/MassController.php:349).
@@ -2961,7 +2961,7 @@ func MassControllerUpdateRow(r *web.Request, params []string) *web.Response {
 	cognate_go10 := php.JSONHas(cognate_sent_data, "qty")
 	cognate_go11 := row.Qty
 	if cognate_go10 {
-		cognate_go12, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go12, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -2994,7 +2994,7 @@ func MassControllerUpdateRow(r *web.Request, params []string) *web.Response {
 		row.Ok = cognate_go15
 		row.UpdatedAt = php.FromDB(cognate_go17)
 	}
-	return php.JSONResponse(row, 200)
+	return php.JSONResponse(php.JSONGivenSent(row, "qty", php.InputRaw(data, "qty", true), php.JSONHas(cognate_sent_data, "qty")), 200)
 }
 
 // MassControllerUpdateinlineRow is PHP's `App\Http\Controllers\MassController@updateinlineRow` (app/Http/Controllers/MassController.php:231).
@@ -3043,7 +3043,7 @@ func MassControllerUpdateinlineRow(r *web.Request, params []string) *web.Respons
 	cognate_go12 := php.JSONHas(cognate_sent_cognate_input1, "qty")
 	cognate_go13 := row.Qty
 	if cognate_go12 {
-		cognate_go14, err := php.ToI32(php.InputExact[int64](cognateInput1, "qty", false))
+		cognate_go14, err := php.ToI32(php.InputColumn[int64](cognateInput1, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -3065,7 +3065,7 @@ func MassControllerUpdateinlineRow(r *web.Request, params []string) *web.Respons
 		row.Qty = cognate_go13
 		row.UpdatedAt = php.FromDB(cognate_go16)
 	}
-	return php.JSONResponse(row, 200)
+	return php.JSONResponse(php.JSONGivenSent(row, "qty", php.InputRaw(cognateInput1, "qty", true), php.JSONHas(cognate_sent_cognate_input1, "qty")), 200)
 }
 
 // MassControllerUpdatemergeRow is PHP's `App\Http\Controllers\MassController@updatemergeRow` (app/Http/Controllers/MassController.php:214).
@@ -3108,7 +3108,7 @@ func MassControllerUpdatemergeRow(r *web.Request, params []string) *web.Response
 	cognate_go10 := php.JSONHas(cognate_sent_data, "qty")
 	cognate_go11 := row.Qty
 	if cognate_go10 {
-		cognate_go12, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go12, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -3147,7 +3147,7 @@ func MassControllerUpdatemergeRow(r *web.Request, params []string) *web.Response
 		row.Pin = cognate_go18
 		row.UpdatedAt = php.FromDB(cognate_go19)
 	}
-	return php.JSONResponse(row, 200)
+	return php.JSONResponse(php.JSONGivenSent(row, "qty", php.InputRaw(data, "qty", true), php.JSONHas(cognate_sent_data, "qty")), 200)
 }
 
 // MassControllerUpdateopenRow is PHP's `App\Http\Controllers\MassController@updateopenRow` (app/Http/Controllers/MassController.php:239).
@@ -3422,7 +3422,7 @@ func MassControllerUpdateunsetRow(r *web.Request, params []string) *web.Response
 	cognate_go10 := php.JSONHas(cognate_sent_data, "qty")
 	cognate_go11 := row.Qty
 	if cognate_go10 {
-		cognate_go12, err := php.ToI32(php.InputExact[int64](data, "qty", false))
+		cognate_go12, err := php.ToI32(php.InputColumn[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -3455,7 +3455,7 @@ func MassControllerUpdateunsetRow(r *web.Request, params []string) *web.Response
 		row.Ok = cognate_go15
 		row.UpdatedAt = php.FromDB(cognate_go17)
 	}
-	return php.JSONResponse(row, 200)
+	return php.JSONResponse(php.JSONGivenSent(row, "qty", php.InputRaw(data, "qty", true), php.JSONHas(cognate_sent_data, "qty")), 200)
 }
 
 // MassControllerUpsertRow is PHP's `App\Http\Controllers\MassController@upsertRow` (app/Http/Controllers/MassController.php:357).
