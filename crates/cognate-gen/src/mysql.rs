@@ -1894,6 +1894,6 @@ class Lookup {
         let mut saved = catalog(SAMPLE).unwrap();
         saved.tables[0].columns[1].ty = "varchar(2) not null, extra int".into();
         assert!(ddl(&saved).is_err());
-        assert!(read("//host/database").is_err());
+        assert!(read("//host/database", None).is_err());
     }
 }

@@ -58,7 +58,7 @@ class ContextTest extends TestCase
         $expected = [
             'name' => 'tenant',
             'id' => $this->id,
-            'data' => ['driver' => 'sqlite', 'connection' => 'sqlite', 'database' => 'tenant_'.$this->id.'.sqlite'],
+            'data' => ['driver' => 'sqlite', 'connection' => 'sqlite', 'database' => 'tenant_'.$this->id.'.sqlite', 'own_connection' => false],
         ];
 
         $this->resolve('id', $this->id)->assertOk()->assertExactJson(['ok' => true, 'result' => ['context' => $expected]]);

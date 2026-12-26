@@ -19,8 +19,9 @@ use laravel::db::{AssertSqlSafe, DatabaseManager};
 
 use crate::bridge::PhpContext;
 
-/// How many tenants that nothing runs in keep their MySQL connections. The server has one limit for all of them
-/// (`max_connections`, 151 by default), and PHP closes a tenant's connection with its request.
+/// How many tenants that nothing runs in keep their MySQL connections. The server has one limit
+/// for all of them (`max_connections`, 151 by default), and PHP closes a tenant's connection with
+/// its request.
 const OPEN_TENANTS: usize = 4;
 
 /// How long an unused connection to a tenant's MySQL database stays open.

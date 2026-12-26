@@ -24,9 +24,9 @@ database = ["laravel", "laravel-rust/database"]
 # `context_connection`: a Laravel Rust database connection whose search_path is a PHP tenant's
 # PostgreSQL schema. Turns on laravel-rust's `database-postgres`.
 postgres = ["database", "laravel-rust/database-postgres"]
-# `context_connection` for a tenant with a MySQL database of its own. Turns on laravel-rust's
-# `database-mysql`.
-mysql = ["database", "laravel-rust/database-mysql"]
+# `context_connection` for a tenant with a MySQL database of its own. The app turns on
+# laravel-rust's `database-mysql`.
+mysql = ["database"]
 
 [dependencies]
 # No default features: Inertia, MiniJinja and SQLx aren't needed.
