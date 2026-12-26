@@ -3737,21 +3737,21 @@ mod tests {
         let given = |var: &str, steps: &[Step]| Origin::Given(var.to_owned(), steps.to_vec());
         let lantern = Step::Property("lantern".to_owned());
         for (page, over) in [
-            ("@foreach ($tags as $t)a@endforeach", given("tags", &[])),
+            ("@foreach ($tags as $t)\na\n@endforeach", given("tags", &[])),
             (
-                "@foreach ($tag->lantern as $t)a@endforeach",
+                "@foreach ($tag->lantern as $t)\na\n@endforeach",
                 given("tag", std::slice::from_ref(&lantern)),
             ),
             (
-                "@foreach (['a'] as $t)a@endforeach",
+                "@foreach (['a'] as $t)\na\n@endforeach",
                 Origin::Items(one(Origin::Plain)),
             ),
             (
-                "@php($rows = $tag->lantern)@foreach ($rows as $t)a@endforeach",
+                "@php($rows = $tag->lantern)\n@foreach ($rows as $t)\na\n@endforeach",
                 given("tag", &[lantern]),
             ),
             (
-                "@foreach (auth()->user() as $t)a@endforeach",
+                "@foreach (auth()->user() as $t)\na\n@endforeach",
                 Origin::Object,
             ),
         ] {
@@ -3759,7 +3759,8 @@ mod tests {
             assert!(c.gaps.is_empty(), "{page}: {:?}", c.gaps);
             assert_eq!(c.loops[0].over, one(over), "{page}");
         }
-        let c = convert("@foreach ($tags as $tag)@foreach ($tag as $v)a@endforeach@endforeach");
+        let c =
+            convert("@foreach ($tags as $tag)\n@foreach ($tag as $v)\na\n@endforeach\n@endforeach");
         assert_eq!(c.loops[1].over, one(given("tags", &[Step::Item])));
         assert_eq!(c.given["tag"], one(given("tags", &[Step::Item])));
     }
