@@ -1748,20 +1748,22 @@ fn an_observer_of_a_central_model_writes_on_the_current_connection() {
         (false, WRITES, MOVED),
         // The tenant an observer starts or ends is the request's from there on.
         (true, "tenancy()->end();", MOVED),
+        (true, "Trail::enter($berth);", MOVED),
         (
             true,
             "tenancy()->initialize($berth);",
             "tenancy()->initialize() in a function that doesn't return a response",
         ),
-        (
-            true,
-            "Trail::enter($berth);",
-            "call of a method that starts a tenant",
-        ),
     ];
     for (central, body, why) in refused {
         for (n, out) in observed_berth(central, body).iter().enumerate() {
-            for id in [STORE, DRAFT] {
+            // The save() of a model on()->firstOrNew() gave doesn't name the connection.
+            let ids = if central {
+                &[STORE, DRAFT][..]
+            } else {
+                &[STORE]
+            };
+            for id in ids {
                 let found = gaps(out, id);
                 if !found.iter().any(|g| g.contains(why)) {
                     bad.push(format!(
