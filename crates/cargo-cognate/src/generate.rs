@@ -22,6 +22,9 @@ OPTIONS:
                            (psql or mysql, with DB_HOST, DB_PORT, DB_USERNAME and
                            DB_PASSWORD from the environment)
     --pg-schema <NAME>     A PostgreSQL schema to read; repeat for more [default: public]
+    --tenant-database <NAME>
+                           With mysql:, the database of one tenant (stancl/tenancy): the
+                           tenants' tables are read from it
     --schema <FILE>        Read the schema from a cognate.db-schema/1 file instead
     --out <DIR>            Where to write the crate [default: ./cognate-generated]
     --name <NAME>          The crate's package name [default: <app>-rust]
@@ -48,6 +51,7 @@ pub fn main(args: &[String]) -> ExitCode {
     let mut database: Option<String> = None;
     let mut schema_file = None;
     let mut pg_schemas: Vec<String> = Vec::new();
+    let mut tenant_database: Option<String> = None;
     let mut out = PathBuf::from("cognate-generated");
     let mut name = None;
     let mut cognate_path: Option<String> = None;
@@ -74,6 +78,11 @@ pub fn main(args: &[String]) -> ExitCode {
                 "--database" => database = Some(value(flag)?),
                 "--schema" => schema_file = Some(PathBuf::from(value(flag)?)),
                 "--pg-schema" => pg_schemas.push(value(flag)?),
+                "--tenant-database" => {
+                    if tenant_database.replace(value(flag)?).is_some() {
+                        return Err("give one --tenant-database".to_owned());
+                    }
+                }
                 "--out" => out = PathBuf::from(value(flag)?),
                 "--name" => name = Some(value(flag)?),
                 "--cognate-path" => cognate_path = Some(value(flag)?),
@@ -127,7 +136,10 @@ pub fn main(args: &[String]) -> ExitCode {
                 if !pg_schemas.is_empty() {
                     return usage("--pg-schema is not supported with mysql:");
                 }
-                SchemaSource::MySql(db.to_owned())
+                SchemaSource::MySql {
+                    database: db.to_owned(),
+                    tenant: tenant_database.take(),
+                }
             } else if let Some(db) = url
                 .strip_prefix("pgsql:")
                 .or_else(|| url.strip_prefix("postgres:"))
@@ -146,6 +158,9 @@ pub fn main(args: &[String]) -> ExitCode {
             }
         }
     };
+    if tenant_database.is_some() {
+        return usage("--tenant-database needs --database mysql:<database>");
+    }
     let options = Options {
         app_dir: app_dir.clone(),
         php_facts,

@@ -125,7 +125,7 @@ directory scanning, `docs/structure.md`), views embedded from `resources/views`
 directive and no `import "C"`; SQLite is `modernc.org/sqlite` (`db/sqlite/sqlite.go`), pure Go.
 
 `cargo cognate-go generate` (`crates/cargo-cognate-go`) takes `cargo cognate generate`'s inputs and options
-(`--php-facts --audit --database/--schema/--pg-schema --out --name --decisions --diff`) plus
+(`--php-facts --audit --database/--schema/--pg-schema/--tenant-database --out --name --decisions --diff`) plus
 `--cognate-go-path`. It runs `cognate_gen`'s `load` and `analyze`, renders the analysis with
 `cognate_go_gen::LaravelGo` (a `cognate_gen::target::Target`, id `laravel-go`), adds the target's
 own gaps and review entries to the report (`cognate_go_gen::notes`), and writes with `cognate_gen::write`
