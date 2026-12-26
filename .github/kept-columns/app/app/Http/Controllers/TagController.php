@@ -52,6 +52,21 @@ class TagController extends Controller
         return response()->json(['name' => $tag->crate?->name]);
     }
 
+    public function withHolder()
+    {
+        return Tag::with('holder')->orderBy('id')->get();
+    }
+
+    public function loadHolder(Tag $tag)
+    {
+        return response()->json($tag->load('holder'));
+    }
+
+    public function holder(Tag $tag)
+    {
+        return response()->json(['name' => $tag->holder?->name]);
+    }
+
     public function withShelf()
     {
         return Tag::with('shelf')->orderBy('id')->get();

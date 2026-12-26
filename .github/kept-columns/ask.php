@@ -16,7 +16,7 @@ foreach (['name', 'active', 'spare', 'payload', 'lit_at', 'updated_at'] as $c) {
         $d->exec("CREATE TRIGGER mark_$c AFTER UPDATE OF $c ON lanterns BEGIN INSERT INTO marks VALUES ('$c'); END");
     }
 }
-$seed = function () use ($d, $b) {
+$seed = function () use ($d, $b, $pg) {
     foreach (['tags', 'crates', 'shelves', 'lanterns'] as $t) {
         $d->exec("DELETE FROM $t");
     }
@@ -65,7 +65,7 @@ foreach (['ada', '7'] as $id) {
         $cases[] = ['POST', "keepers/$id/name", ['name' => $name]];
     }
 }
-foreach (['lantern', 'keeper', 'crate', 'shelf'] as $to) {
+foreach (['lantern', 'keeper', 'crate', 'holder', 'shelf'] as $to) {
     $cases[] = ['GET', "tags/$to", null];
     foreach ([1, 2, 3] as $id) {
         $cases[] = ['GET', "tags/$id/$to", null];
