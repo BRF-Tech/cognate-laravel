@@ -62,6 +62,12 @@ impl Cmp {
     pub fn alone(self) -> bool {
         self != Self::Eq
     }
+
+    /// Whether the model shows the value it was given even when the row keeps its own: a time
+    /// without the row's fraction. Eloquent sets the attributes before it looks for changes.
+    pub fn shown(self) -> bool {
+        matches!(self, Self::Time | Self::TimeOpt)
+    }
 }
 
 /// `firstOrCreate()` / `updateOrCreate()`: a block whose value is the model (and whether the call

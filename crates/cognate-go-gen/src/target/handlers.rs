@@ -1549,6 +1549,19 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             self.observers(&u.on_updated, &model, &mv)?;
             self.depth -= 1;
+            if u.compare.iter().any(|c| c.shown()) {
+                self.line(&if saves {
+                    "} else {".to_owned()
+                } else {
+                    format!("}} else if !{cv} {{")
+                });
+                for ((f, _, _, held, _), _) in
+                    written.iter().zip(&u.compare).filter(|(_, c)| c.shown())
+                {
+                    let go_field = model_field(self.model(&model)?, f);
+                    self.line(&format!("\t{mv}.{go_field} = php.FromDB({held})"));
+                }
+            }
             self.line("}");
         }
         if saves {
@@ -1876,6 +1889,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         // How the model takes each value, run where the row was written.
         let mut takes = Vec::new();
+        // The ones it takes when nothing changed too (`Cmp::shown`).
+        let mut shown = Vec::new();
         for (f, v, cmp) in sets {
             let Some(field) = m.fields.iter().find(|x| x.name == *f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
@@ -1961,6 +1976,9 @@ impl<'a, 'c> Gen<'a, 'c> {
             } else {
                 takes.push(format!("{go_field} = {taken}"));
             }
+            if cmp.shown() {
+                shown.extend(takes.last().cloned());
+            }
         }
         self.line(&format!("if {dirty} {{"));
         self.depth += 1;
@@ -2006,6 +2024,12 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.pop_scope();
         self.depth -= 1;
         result?;
+        if !shown.is_empty() {
+            self.line("} else {");
+            for t in &shown {
+                self.line(&format!("\t{t}"));
+            }
+        }
         self.line("}");
         Ok(())
     }

@@ -2711,7 +2711,7 @@ are in [Transactions, jobs and model events](#transactions-jobs-and-model-events
   update runs, a boolean of a number column, an `array`/`json` column and a date column are
   written only if they changed themselves, as PHP writes `getDirty()`: the row may hold the same
   value in another form (2 for `true`, JSON text with other spaces, a time with a fraction),
-  which stays.
+  which stays. The model shows the time it was given either way.
 - **Row locks.** `lockForUpdate()`, `sharedLock()`, `lock()`, `lock(true)`, `lock(false)` and
   `lock('<clause>')` with `for update` or `for share`, each optionally `skip locked` or `nowait` (in
   any letter case), on laravel-rust's builder (`lock_for_update()`, `shared_lock()`,

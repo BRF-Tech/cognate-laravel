@@ -302,6 +302,15 @@ pub fn upsert(u: &Upsert) -> String {
             }
             b.push_str(&calls(&u.on_updated));
             b.push_str("} ");
+            if u.compare.iter().any(|c| c.shown()) {
+                b.push_str("else { ");
+                for (i, ((f, _), c)) in u.values.iter().zip(&u.compare).enumerate() {
+                    if c.shown() {
+                        let _ = write!(b, "{UPSERTED}.{f} = cognate_v{i}; ");
+                    }
+                }
+                b.push_str("} ");
+            }
         }
         b.push_str(&calls(&u.on_saved));
         b.push_str("} ");
@@ -497,6 +506,14 @@ pub fn fill(
     for e in on_updated {
         let _ = writeln!(s, "{ind}        let _ = {};", top(e));
     }
+    if sets.iter().any(|(_, _, c)| c.shown()) {
+        let _ = writeln!(s, "{ind}    }} else {{");
+        for (i, (f, _, c)) in sets.iter().enumerate() {
+            if c.shown() {
+                let _ = writeln!(s, "{ind}        {v}.{f} = cognate_v{i};");
+            }
+        }
+    }
     let _ = writeln!(s, "{ind}    }}");
     let _ = writeln!(s, "{ind}}}");
 }
@@ -592,6 +609,22 @@ pub fn fill_sent(
     }
     for e in on_updated {
         let _ = writeln!(s, "{ind}        let _ = {};", top(e));
+    }
+    if sets.iter().any(|(_, _, c)| c.shown()) {
+        let _ = writeln!(s, "{ind}    }} else {{");
+        for (i, (f, _, c)) in sets.iter().enumerate() {
+            if !c.shown() {
+                continue;
+            }
+            let _ = if sent.iter().any(|(x, _)| x == f) {
+                writeln!(
+                    s,
+                    "{ind}        if let Some(cognate_v) = cognate_v{i} {{ {v}.{f} = cognate_v; }}"
+                )
+            } else {
+                writeln!(s, "{ind}        {v}.{f} = cognate_v{i};")
+            };
+        }
     }
     let _ = writeln!(s, "{ind}    }}");
     let _ = writeln!(s, "{ind}}}");
