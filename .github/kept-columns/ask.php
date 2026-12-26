@@ -67,6 +67,10 @@ foreach (['ada', '7'] as $id) {
         $cases[] = ['POST', "keepers/$id/name", ['name' => $name]];
     }
 }
+// A value of decoded JSON given to a `string` parameter.
+foreach (['a', '5', '', 5, 0, -7, 1.5, 10.0, 1e25, 0.1, true, false, null, ['a'], []] as $name) {
+    foreach (['loose', 'loose/returned', 'loose/returnedOrNull', 'strict', 'strict/returned', 'strict/returnedOrNull'] as $x) { $cases[] = ['POST', $x, ['sent' => json_encode(['name' => $name], JSON_PRESERVE_ZERO_FRACTION)]]; }
+}
 // The last day a date column is given: what an application writes for "never".
 $cases[] = ['GET', 'leases', null];
 foreach ([1, 2, 3] as $id) {
@@ -100,15 +104,6 @@ foreach (['first', 'firstSafe', 'firstAsked'] as $page) {
     $cases[] = ['GET', "page/$page/a", null];
     $cases[] = ['GET', "page/$page/gone", null];
 }
-// The right side of a choice, which PHP comes to only when the left doesn't answer.
-foreach (['inputFinds', 'inputWrites', 'inputCalls', 'queryFinds', 'queryCalls', 'chained', 'assigned', 'keyFinds', 'keyCalls', 'shortFinds', 'shortCalls', 'shortHeader', 'branch', 'either', 'both', 'matched', 'given', 'stopped', 'plain'] as $side) {
-    foreach (['', '?v=0', '?v=x', '?v=', '?w=y'] as $sent) {
-        $cases[] = ['GET', "right/$side$sent", null];
-    }
-}
-foreach ([1, 2, 3, 4] as $id) {
-    $cases[] = ['GET', "lanterns/$id/right", null];
-}
 // Calls with an argument that changes the answer; a header of theirs is part of it.
 foreach ([
     'present', 'absent', 'absentAlone', 'absentFile', 'under', 'nothing', 'item', 'pastItems', 'items', 'branch',
@@ -119,6 +114,15 @@ foreach ([
     'awaySecureResponse', 'toHeadersResponse', 'pageResponse', 'pageMergedResponse',
 ] as $call) {
     $cases[] = ['GET', "arguments/$call", null];
+}
+// The right side of a choice, which PHP comes to only when the left doesn't answer.
+foreach (['inputFinds', 'inputWrites', 'inputCalls', 'queryFinds', 'queryCalls', 'chained', 'assigned', 'keyFinds', 'keyCalls', 'shortFinds', 'shortCalls', 'shortHeader', 'branch', 'either', 'both', 'matched', 'given', 'stopped', 'plain'] as $side) {
+    foreach (['', '?v=0', '?v=x', '?v=', '?w=y'] as $sent) {
+        $cases[] = ['GET', "right/$side$sent", null];
+    }
+}
+foreach ([1, 2, 3, 4] as $id) {
+    $cases[] = ['GET', "lanterns/$id/right", null];
 }
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];

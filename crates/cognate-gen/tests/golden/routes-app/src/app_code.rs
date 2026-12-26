@@ -84,7 +84,7 @@ pub async fn barge_marks(mut cognate_this: Barge) -> laravel::Result<serde_json:
 
 /// PHP: `App\Models\Barge::motto` (app/Models/Barge.php:32).
 pub async fn barge_motto(mut cognate_this: Barge) -> laravel::Result<Option<String>> {
-    return Ok(crate::php::strict_opt_text(if cognate_this.name.clone() == "bare".to_owned() { crate::php::null_json() } else { serde_json::json!(crate::php::json_leaf(&(format!("Sail <{}> & on", cognate_this.name.clone())))?) })?);
+    return Ok(crate::php::loose_opt_text(if cognate_this.name.clone() == "bare".to_owned() { crate::php::null_json() } else { serde_json::json!(crate::php::json_leaf(&(format!("Sail <{}> & on", cognate_this.name.clone())))?) })?);
 }
 
 /// PHP: `App\Models\Barge::sailedAt` (app/Models/Barge.php:83).

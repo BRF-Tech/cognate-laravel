@@ -2509,24 +2509,18 @@ impl T<'_, '_> {
         ))
     }
 
-    /// A value given to a parameter, or returned, whose declared type is `to`. Without
-    /// `strict_types` PHP makes text of a number for a `string` one, which a query on MySQL then
-    /// compares as text.
+    /// A value given to a parameter, or returned, whose declared type is `to`: without
+    /// `strict_types` PHP makes text of a number or a bool for a `string` one.
     fn coerce_declared(&mut self, line: u32, v: E, from: &Ty, to: &Ty) -> Option<E> {
-        let text = *to == Ty::Str || *to == Ty::Opt(Box::new(Ty::Str));
-        let weak = *from == Ty::Json
-            && text
-            && self.app()?.driver == Some(ir::Driver::MySql)
-            && !self.strict_types();
-        let v = if weak {
-            E::App(Box::new(AppE::Php {
-                op: "key_text",
-                args: vec![v],
-            }))
-        } else {
-            v
+        let op = match to {
+            Ty::Str => "loose_text",
+            Ty::Opt(inner) if **inner == Ty::Str => "loose_opt_text",
+            _ => return self.coerce(line, v, from, to),
         };
-        self.coerce(line, v, from, to)
+        if *from != Ty::Json || self.strict_types() {
+            return self.coerce(line, v, from, to);
+        }
+        Some(E::App(Box::new(AppE::Php { op, args: vec![v] })))
     }
 
     /// A value of type `from` where `to` is expected.

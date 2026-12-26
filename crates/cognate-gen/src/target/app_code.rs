@@ -39,6 +39,8 @@ const FALLIBLE: &[&str] = &[
     "input_text_or",
     "strict_text",
     "strict_opt_text",
+    "loose_text",
+    "loose_opt_text",
     "in_array_strict",
     "in_array_loose",
     "json_union",

@@ -23,6 +23,10 @@ foreach ([1, 2, 3, 4] as $id) {
         }
     }
 }
+// A value of decoded JSON given to a `string` parameter.
+foreach (['a', '5', '', 5, 0, -7, 1.5, 10.0, 1e25, 0.1, true, false, null, ['a'], []] as $name) {
+    foreach (['loose', 'loose/returned', 'loose/returnedOrNull', 'strict', 'strict/returned', 'strict/returnedOrNull'] as $x) { $cases[] = ['POST', $x, ['sent' => json_encode(['name' => $name], JSON_PRESERVE_ZERO_FRACTION)]]; }
+}
 foreach (['asked', 'guarded'] as $path) {
     foreach (['', '?dir=', '?dir=asc', '?dir=ASC', '?dir=desc', '?dir=DESC', '?dir=down'] as $dir) {
         $cases[] = ['GET', "sorted/$path$dir", null];

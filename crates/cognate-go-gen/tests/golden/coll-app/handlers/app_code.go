@@ -129,7 +129,7 @@ func AppShelfCaption(r *web.Request, cognate_this models.Shelf, lang string) (st
 	if err != nil {
 		return "", err
 	}
-	cognate_go2, err := php.StrictText(php.JSONOr(cognate_go1, cognate_this.Name))
+	cognate_go2, err := php.LooseText(php.JSONOr(cognate_go1, cognate_this.Name))
 	if err != nil {
 		return "", err
 	}
@@ -142,7 +142,7 @@ func AppShelfNameIn(r *web.Request, cognate_this models.Shelf, locale string) (s
 	if err != nil {
 		return "", err
 	}
-	cognate_go2, err := php.StrictText(php.JSONOr(cognate_go1, cognate_this.Name))
+	cognate_go2, err := php.LooseText(php.JSONOr(cognate_go1, cognate_this.Name))
 	if err != nil {
 		return "", err
 	}
