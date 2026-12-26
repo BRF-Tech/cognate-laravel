@@ -23,6 +23,10 @@ foreach ([1, 2, 3, 4] as $id) {
         }
     }
 }
+// A value of decoded JSON given to a `string` parameter.
+foreach (['a', '5', '', 5, 0, -7, 1.5, 10.0, 1e25, 0.1, true, false, null, ['a'], []] as $name) {
+    foreach (['loose', 'strict'] as $x) { $cases[] = ['POST', $x, ['sent' => json_encode(['name' => $name], JSON_PRESERVE_ZERO_FRACTION)]]; }
+}
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];
 foreach ($cases as [$m, $path, $body]) {
