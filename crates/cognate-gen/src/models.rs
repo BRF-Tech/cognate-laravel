@@ -846,11 +846,7 @@ fn mysql_standard_model(facts: &Facts, p: &Pending) -> bool {
         .as_deref()
         .is_none_or(|c| matches!(c, "mysql" | "sqlite"))
         && outside.is_none()
-<<<<<<< HEAD
-        && standard_query_hooks(&chain, p.model.central)
-=======
-        && standard_query_hooks(&chain, true)
->>>>>>> dac578196bcafbd0f145a630ef231acb18ebb44f
+        && standard_query_hooks(&chain, true, p.model.central)
         && chain.iter().all(|(class, _, file)| {
             file.class(class).is_some_and(|c| {
                 c.property("connection").is_none()
@@ -1038,14 +1034,9 @@ pub(crate) fn analyze_rust(facts: &Facts, schema: &DbSchema, driver: Driver) -> 
 /// before any of our filters run. Check the app's parents and traits too.
 /// Framework implementations are outside this walk (see [`app_lineage`]).
 fn standard_aggregate_query(facts: &Facts, class: &str) -> bool {
-    app_lineage(facts, class).is_ok_and(|lineage| standard_query_hooks(&lineage, false))
+    app_lineage(facts, class).is_ok_and(|lineage| standard_query_hooks(&lineage, false, false))
 }
 
-<<<<<<< HEAD
-fn standard_query_hooks(
-    lineage: &[(String, String, std::rc::Rc<php::File>)],
-    central: bool,
-=======
 /// Whether the boot method `m` of `class` only registers what runs when a row is written: a read
 /// never calls it, and a write of the model checks its events (`tx::observers`, `tx::boot_hooks`).
 fn boots_write_events(class: &str, m: &php::FunctionLike) -> bool {
@@ -1065,7 +1056,7 @@ fn boots_write_events(class: &str, m: &php::FunctionLike) -> bool {
 fn standard_query_hooks(
     lineage: &[(String, String, std::rc::Rc<php::File>)],
     events: bool,
->>>>>>> dac578196bcafbd0f145a630ef231acb18ebb44f
+    central: bool,
 ) -> bool {
     const HOOKS: &[&str] = &[
         "count",
@@ -1109,11 +1100,10 @@ fn standard_query_hooks(
                 && !c.hooked.iter().any(|p| p == "builder")
                 && !HOOKS.iter().any(|hook| {
                     c.method(hook)
-<<<<<<< HEAD
-                        .is_some_and(|m| !(central && *hook == "getConnectionName" && returns_central(m)))
-=======
-                        .is_some_and(|m| !(events && boots_write_events(name, m)))
->>>>>>> dac578196bcafbd0f145a630ef231acb18ebb44f
+                        .is_some_and(|m| {
+                            !(events && boots_write_events(name, m))
+                                && !(central && *hook == "getConnectionName" && returns_central(m))
+                        })
                 })
                 && !c.methods.iter().any(|m| {
                     let quiet = events && boots_write_events(name, m);
@@ -4535,7 +4525,7 @@ mod tests {
             let facts = Facts::load(root, &root.join("php-facts.json"), None).unwrap();
             let class = format!(r"App\Models\{name}");
             let lineage = app_lineage(&facts, &class).unwrap();
-            assert_eq!(standard_query_hooks(&lineage, true), standard, "{name}");
+            assert_eq!(standard_query_hooks(&lineage, true, false), standard, "{name}");
         }
     }
 

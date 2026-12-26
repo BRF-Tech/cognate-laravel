@@ -129,6 +129,7 @@ pub fn renders(stmts: &[S]) -> Renders {
         | Visit::Loads { .. }
         | Visit::Rows(_)
         | Visit::RowsOf { .. }
+        | Visit::OwnConnection(_)
         | Visit::Var(_)
         | Visit::Read(_)
         | Visit::Op { .. }
@@ -174,6 +175,7 @@ pub fn reached(app: &crate::ir::App, body: &[S], stops: &dyn Fn(&str) -> bool) -
             | Visit::Loads { .. }
             | Visit::Rows(_)
             | Visit::RowsOf { .. }
+            | Visit::OwnConnection(_)
             | Visit::Var(_)
             | Visit::Read(_)
             | Visit::Op { .. }

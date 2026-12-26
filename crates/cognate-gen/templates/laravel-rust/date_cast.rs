@@ -18,13 +18,12 @@ where
     let Some(day) = day.into() else {
         return Ok(Value::Null);
     };
-<<<<<<< HEAD
     let tz = crate::clock::timezone();
     match crate::clock::from_db_text_in(&day.to_string(), tz) {
-        Ok(at) => serde::Serialize::serialize(&time_json(at.at()), s),
+        Ok(at) => Ok(time_json(at.at())),
         Err(why) => match last_days_json(day, tz) {
-            Some(text) => s.serialize_str(&text),
-            None => Err(serde::ser::Error::custom(why)),
+            Some(text) => Ok(Value::String(text)),
+            None => Err(why),
         },
     }
 }
@@ -56,8 +55,4 @@ fn the_last_day_of_the_year_9999_is_json() {
         let tz = laravel::time::tz::TimeZone::get(zone).unwrap();
         assert_eq!(last_days_json(day, &tz).as_deref(), want, "{zone}");
     }
-=======
-    let at = crate::clock::from_db_text_in(&day.to_string(), crate::clock::timezone())?;
-    Ok(time_json(at.at()))
->>>>>>> dac578196bcafbd0f145a630ef231acb18ebb44f
 }
