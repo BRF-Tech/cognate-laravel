@@ -143,10 +143,7 @@ names the setting and says what to write.
 | `prefix` | None | Left out or empty |
 | `engine` | The server's, for the tables PHP creates | Left out or `InnoDB` |
 
-On PostgreSQL and SQLite no setting has to be there. The generator reads `sticky` and SQLite's
-journal mode ([Reads after writes](#reads-after-writes)). It doesn't read the others, such as
-`prefix`, `timezone`, `isolation_level`, `search_path`, `synchronous` and `foreign_key_constraints`,
-and doesn't report them: check that yours are Laravel's own.
+PostgreSQL and SQLite have [settings of their own](#sqlite-and-postgresql-connection-settings).
 
 For the generated application set `DB_CONNECTION=mysql`, `DB_DATABASE`, `DB_USERNAME`,
 `DB_PASSWORD`, `DB_HOST` and `DB_PORT`, or use a MySQL `DATABASE_URL` without query options.
@@ -3491,6 +3488,35 @@ translated and refused forms, with PHP's answers on Laravel 12 and 13.
 
 ## Database connections and transaction errors
 
+### SQLite and PostgreSQL connection settings
+
+The generator reads the app's default connection in `config/database.php`, or the one named `sqlite`
+or `pgsql` when the default is of another driver. Other connections aren't checked. Without one in
+the file, it uses Laravel's own, as PHP does. Laravel's own files need no change and add nothing to
+the report. MySQL has [a list of its own](#mysql-connection-settings).
+
+| Setting | In the generated application |
+|---|---|
+| `prefix` | Empty. Another one stops the generation |
+| `options` | Only `PDO::ATTR_PERSISTENT` and `PDO::ATTR_TIMEOUT`, which are reported. Another one stops the generation |
+| `foreign_key_constraints` (SQLite) | Kept, with its `env()`. Without the setting PHP doesn't enforce foreign keys, and neither does the generated application |
+| `journal_mode` (SQLite) | Kept ([Reads after writes](#reads-after-writes)) |
+| `pragmas` (SQLite) | One that only changes speed or durability is reported. Another one stops the generation |
+| `search_path`, `schema` (PostgreSQL) | Kept, with its `env()`. The first schema must be the first `--pg-schema` |
+| `charset` (PostgreSQL) | `utf8`. Another one, or none, stops the generation |
+| `timezone` (PostgreSQL) | `UTC`, or left out. Another one stops the generation |
+| `isolation_level` (PostgreSQL) | Left out. Any level stops the generation |
+| `sslmode` (PostgreSQL) | With `require`, `verify-ca` or `verify-full`, the application stops at startup when DATABASE_URL has a weaker mode |
+| `read`, `write` | Reported: set DB_READ_HOSTS or DB_WRITE_URL. A setting in them other than a server, a login or a database stops the generation |
+| `busy_timeout`, `synchronous`, `transaction_mode`, `synchronous_commit`, `application_name`, `sslcert`, `sslkey`, `sslrootcert`, `pooled`, `direct` and others | Not used, and reported when the file sets a value |
+
+Where `prefix`, `charset`, `timezone` or `isolation_level` is an `env()`, its default is checked when
+the application is generated and the variable when it starts. When the connection isn't written out as
+an array, the report says that these settings weren't compared.
+
+Without `timezone`, PHP's PostgreSQL session is in the server's zone and the generated application's is
+in UTC. A column default such as `CURRENT_TIMESTAMP` differs when the server's zone isn't UTC.
+
 ### Reads after writes
 
 For a split default connection, both generated applications keep reading from
@@ -3509,7 +3535,7 @@ any additional connections you configure in your own code.
 A generated application on SQLite keeps the journal mode of the database file, as
 PHP does. If `config/database.php` names a `journal_mode` for the `sqlite`
 connection, each connection sets it. If the generator can't read that setting, or
-the connection has `pragmas`, set `DB_JOURNAL_MODE` to the mode PHP uses: the
+`pragmas` names the mode, set `DB_JOURNAL_MODE` to the mode PHP uses: the
 application requires it at startup. The Rust target reads the mode from the file
 when it starts, so don't change the file's mode while it runs. If the file's
 header can't be read as SQLite's, the Rust application stops at startup. Unlike
