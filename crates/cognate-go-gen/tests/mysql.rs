@@ -1786,15 +1786,11 @@ fn an_observer_of_a_central_model_writes_on_the_current_connection() {
     ];
     for (central, body, why) in refused {
         for (n, out) in observed_berth(central, body).iter().enumerate() {
-            // The save() of a model on()->firstOrNew() gave doesn't name the connection.
-            let ids = if central {
-                &[STORE, DRAFT][..]
-            } else {
-                &[STORE]
-            };
-            for id in ids {
+            for id in [STORE, DRAFT] {
                 let found = gaps(out, id);
-                if !found.iter().any(|g| g.contains(why)) {
+                // Go may name its own reason first for the save() of a model on() gave.
+                let own = !central && n == 1 && id == DRAFT && !found.is_empty();
+                if !own && !found.iter().any(|g| g.contains(why)) {
                     bad.push(format!(
                         "target {n}: {id}: central {central}: {body} {found:?}"
                     ));
