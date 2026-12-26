@@ -128,7 +128,7 @@ class BargeController {
     public function conflict() { return response()->json(Entry::upsert([['id'=>4,'slug'=>'beta','name'=>'Other']],['id'],['name'])); }
     public function batch() { return response()->json(Entry::upsert([['id'=>1,'name'=>'Other']],['id'],['name'])); }
     public function refusesent() { return response()->json(['passed'=>true]); }
-    public function harbor() { return response()->json(Barge::orderBy('id')->get()); }
+    public function harbor() { return response()->json(Barge::all()); }
     public function refusenamed() { return response()->json(['passed'=>true]); }
     public function lazypage() { return view('entries', ['barges'=>Barge::orderBy('name')->get()]); }
     public function loadedpage() { return view('entries', ['barges'=>Barge::with('entries')->orderBy('id')->get()]); }

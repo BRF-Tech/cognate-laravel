@@ -45,7 +45,7 @@ mod tenants {
     }
 
     async fn write(name: &'static str) -> laravel::Result<()> {
-        laravel::db::default_connection()?.query("INSERT INTO barges (name) VALUES (?)").bind(name).execute().await?;
+        laravel::db::default_connection()?.query("INSERT INTO barges (name) VALUES (?)").bind(name).insert().await?;
         Ok(())
     }
 
@@ -71,7 +71,7 @@ mod tenants {
                     laravel::db::default_connection()?
                         .query("INSERT INTO barges (id, name) VALUES (?, CONCAT('row of ', DATABASE()))")
                         .bind(id)
-                        .execute()
+                        .insert()
                         .await?;
                     pause(3).await;
                     assert_eq!(home().await?, place);
@@ -129,7 +129,7 @@ mod tenants {
             write("n3").await?;
             assert_eq!(names().await?, "tenant_north:n1,n2,n3");
             // So does a statement that fails.
-            assert!(run_in("2", async { Ok(laravel::db::default_connection()?.query("SELECT nothing FROM barges").execute().await?) }).await.is_err());
+            assert!(run_in("2", async { Ok(laravel::db::default_connection()?.query("SELECT nothing FROM barges").select().await?) }).await.is_err());
             assert_eq!(names().await?, "tenant_north:n1,n2,n3");
             Ok(())
         })
@@ -184,7 +184,7 @@ mod tenants {
                     .query("SELECT CONCAT(COUNT(*), ' ', COUNT(DISTINCT name), ' ', MIN(name)) FROM barges WHERE id > 1")
                     .scalar::<String>()
                     .await?;
-                laravel::db::default_connection()?.query("DELETE FROM barges WHERE id > 1").execute().await?;
+                laravel::db::default_connection()?.query("DELETE FROM barges WHERE id > 1").delete().await?;
                 Ok(rows.unwrap())
             })
             .await?;
