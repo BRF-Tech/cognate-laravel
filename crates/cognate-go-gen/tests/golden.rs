@@ -6156,10 +6156,22 @@ fn bridge_with_a_checked_trait(dir: &Path) -> Options {
             "use Acme\\Attachments\\HasAttachments;",
             "use Stancl\\VirtualColumn\\VirtualColumn;",
         )
-        .replace("    use HasAttachments;", "    use VirtualColumn;");
+        .replace(
+            "    use HasAttachments;",
+            "    use VirtualColumn;\n\n    public static function getCustomColumns(): array\n    {\n        return ['id', 'reference', 'created_at', 'updated_at'];\n    }",
+        );
     assert!(!swapped.contains("HasAttachments"), "{swapped}");
     assert!(swapped.contains("    use VirtualColumn;"), "{swapped}");
     std::fs::write(&model, swapped).unwrap();
+    // PHP may show `reference` out of the `data` column: the handler reads the key alone.
+    let controller = app.join("app/Http/Controllers/OrderController.php");
+    let source = std::fs::read_to_string(&controller).unwrap();
+    let keyed = source.replace(
+        "['labelled' => $order->reference]",
+        "['labelled' => $order->id]",
+    );
+    assert_ne!(keyed, source);
+    std::fs::write(&controller, keyed).unwrap();
     let composer = app.join("composer.json");
     let json = std::fs::read_to_string(&composer).unwrap();
     let required = json.replace(

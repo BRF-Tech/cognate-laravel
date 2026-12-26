@@ -78,11 +78,13 @@ func UserControllerPassword(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go7 := cognate_go6
-	cognate_go3["password"] = cognate_go7
-	cognate_go4 = cognate_go4 || cognate_go7 != user.Password
+	if cognate_go7 != user.Password {
+		cognate_go3["password"] = cognate_go7
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go3["updated_at"] = cognate_go8
+		cognate_go3["updated_at"] = php.OptStamp(cognate_go8, user.UpdatedAt)
 		if _, err := model.Query[models.User]().Where("id", "=", user.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
 		}

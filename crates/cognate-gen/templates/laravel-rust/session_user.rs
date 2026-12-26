@@ -8,7 +8,7 @@ pub struct Verified(pub bool);
 /// `AuthenticateSession` runs.
 ///
 /// The touch gives the user's key and this app reads the row. Nothing is taken for a guest unless
-/// the session says so: what it doesn't settle (a remember-me cookie, a row that isn't here, a
+/// the session says so: what it doesn't settle (a row that isn't here, a
 /// guard that isn't Laravel's own) `auth/user` answers, and a user PHP names whose row isn't here
 /// is a `500`.
 #[middleware]
@@ -16,6 +16,9 @@ pub async fn session_user(mut request: Request, next: Next) -> laravel::Result<R
     if request.extension::<Verified>().is_some() {
         // A replay acts as a user of its own (src/replay.rs).
         return Ok(next.run(request).await);
+    }
+    if asks_user(&request) {
+        crate::php::user_asked();
     }
     let replayed = request.extension::<cognate::ReplayActAs>().is_some();
     let starts = request

@@ -44,3 +44,30 @@ func mysqlPluck[T any](ctx context.Context, q *model.Builder[T], column string) 
 
 	return values, nil
 }
+
+// KeyText is the text PHP makes of a scalar: for find() or whereKey() on a model whose key type is
+// string (Builder::whereKey()), and for a string parameter without strict_types. A false is the
+// empty text, nil stays nil. A list answers 501.
+func KeyText(v any) (any, error) {
+	if text, ok := v.(*string); ok {
+		if text == nil {
+			return nil, nil
+		}
+
+		return *text, nil
+	}
+	switch x := v.(type) {
+	case nil:
+		return nil, nil
+	case bool:
+		if !x {
+			return "", nil
+		}
+
+		return "1", nil
+	case string, int, int64, float64:
+		return Str(x), nil
+	}
+
+	return nil, NotTranslatedHere("a list where one text is expected isn't translated")
+}

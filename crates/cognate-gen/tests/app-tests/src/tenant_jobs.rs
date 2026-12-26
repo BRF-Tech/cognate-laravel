@@ -32,7 +32,7 @@ fn redis_port() -> Option<String> {
     std::env::var("COGNATE_TEST_REDIS_PORT").ok()
 }
 
-/// Knows the two tenants.
+/// Knows the two tenants, and those of tenant_connections.rs.
 struct Php;
 
 impl PhpBridge for Php {
@@ -52,7 +52,8 @@ impl PhpBridge for Php {
         by: &'a str,
         value: &'a str,
     ) -> BridgeFuture<'a, Option<PhpContext>> {
-        let known = by == "id" && matches!(value, "north" | "south");
+        let known =
+            by == "id" && (matches!(value, "north" | "south") || value.starts_with("crew"));
         let context = known.then(|| PhpContext {
             name: name.to_owned(),
             id: value.to_owned(),
@@ -65,11 +66,11 @@ impl PhpBridge for Php {
     }
 }
 
-fn admin() -> laravel::Application {
+pub(crate) fn admin() -> laravel::Application {
     driver_app(postgres_url().as_deref().unwrap_or("sqlite::memory:"))
 }
 
-fn tenant_app(url: &str, queue: &str, on: &str) -> laravel::Application {
+pub(crate) fn tenant_app(url: &str, queue: &str, on: &str) -> laravel::Application {
     // laravel-rust sends every job of the testing environment to the default connection. One sent before
     // the commit goes to the connection that writes in the transaction or to its own, as in production.
     let environment = match std::env::var(WITHIN) {

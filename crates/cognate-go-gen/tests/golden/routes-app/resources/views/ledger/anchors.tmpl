@@ -1,2 +1,2 @@
-{{startSlot}}{{range $anchor := (iter (get $ "anchors"))}}<p>{{out (php (get $anchor "name"))}}: {{out (php (get (get $anchor "barge") "name"))}}</p>
+{{startSlot}}{{range $anchor := (iter (get $ "anchors"))}}<p>{{out (php (get $anchor "name"))}}: {{out (php (get (held (get $anchor "barge") "name") "name"))}}</p>
 {{end}}{{endView}}

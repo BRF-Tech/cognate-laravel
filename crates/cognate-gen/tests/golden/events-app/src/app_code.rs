@@ -75,7 +75,7 @@ pub async fn ledger_charge(mut account: &mut Account, mut amount: i64) -> larave
     account.balance = crate::php::column_sub(account.balance, amount)?;
     if account.balance != cognate_was_account_balance {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Account::query().filter(Account::id.eq(account.id)) { balance: account.balance.clone(), updated_at: cognate_now.clone() }).await?;
+        laravel::model::update!(Account::query().filter(Account::id.eq(account.id)) { balance: account.balance.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, account.updated_at) { cognate_now.clone() } else { account.updated_at.clone() } }).await?;
         account.updated_at = cognate_now;
     }
     let payment = laravel::model::create!(Payment { account_id: account.id, amount: amount, created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;

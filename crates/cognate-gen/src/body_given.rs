@@ -24,6 +24,25 @@ pub(super) struct Uses {
     pub other: bool,
 }
 
+/// A column an `update()` set to what the request sent.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Refill {
+    pub column: String,
+    pub value: E,
+    /// Whether the request sent it, where it may leave it out.
+    pub sent: Option<E>,
+}
+
+/// How a statement of the body writes the model whose column is looked at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Made {
+    /// The one `create()` of it.
+    Created,
+    /// The one `update()` of it, with every answer after it.
+    Updated,
+    Other,
+}
+
 /// Who else sees the value a write gives a column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Observed {
@@ -188,18 +207,31 @@ impl T<'_, '_> {
     }
 
     /// What the body does with the column of the model this statement writes.
-    fn shown_after(&self, m: &ir::Model, column: &str) -> Option<(Uses, bool)> {
+    fn shown_after(&self, m: &ir::Model, column: &str) -> Option<(Uses, Made)> {
         let (var, create) = self.write_to.as_ref()?;
         let body = self.php_body.as_ref()?;
         let found = uses(body, var, &|name| Self::plain(m, column, name), &|class| {
             self.resource_without(class, m, column)
         });
-        // A second write of a created model may set the column again.
-        let again = body.iter().any(|s| {
+        let updates = |s: &Stmt| {
             matches!(s, Stmt::Expr(_, Expr::MethodCall { object, method, .. })
                 if method == "update" && matches!(&**object, Expr::Var(v) if v == var))
-        });
-        Some((found, *create && !again))
+        };
+        let mut at = body.iter().enumerate().filter(|(_, s)| updates(s));
+        let made = match (at.next(), at.next()) {
+            // A second write of a created model may set the column again.
+            (None, _) if *create => Made::Created,
+            (Some((at, _)), None)
+                if !create
+                    && !self.created.contains_key(&names::ident(var))
+                    && assignments(&body[at..], var) == 0
+                    && !uses(&body[..at], var, &|_| true, &|_| true).json =>
+            {
+                Made::Updated
+            }
+            _ => Made::Other,
+        };
+        Some((found, made))
     }
 
     /// How the model's observers see the value a write gives `column`, which PHP's model holds as
@@ -277,9 +309,10 @@ impl T<'_, '_> {
     /// The JSON of a validated whole number (or its default) as the request sent it, if the array
     /// it is read from never changes. The write itself answers for a key that isn't there, so here
     /// it is null: an answer made after the write must not fail.
-    fn as_sent(&self, v: &E, ty: &Ty) -> Option<E> {
+    fn as_sent(&self, v: &E, ty: &Ty, any: bool) -> Option<E> {
         let read = match v {
             E::UnwrapOr(l, d) if matches!(**d, E::Int(_)) => &**l,
+            E::UnwrapOr(l, d) if any && matches!(**d, E::Bool(_) | E::Str(_)) => &**l,
             v => v,
         };
         let E::InputField(of, _, t, InputRead::Exact, _) = read else {
@@ -290,7 +323,7 @@ impl T<'_, '_> {
             return None;
         };
         let body = self.php_body.as_ref()?;
-        (whole && assignments(body, from) <= 1)
+        ((any || whole) && assignments(body, from) <= 1)
             .then(|| self.json(v.clone().input_as(InputRead::Exact, true), ty))
     }
 
@@ -319,15 +352,15 @@ impl T<'_, '_> {
             self.observed(m, column, uncast)
         };
         let mut shown = self.shows_write;
-        let mut json = false;
+        let mut json = None;
         if shown
             && uncast
             && !literal
-            && let Some((found, create)) = self.shown_after(m, column)
+            && let Some((found, made)) = self.shown_after(m, column)
             && !found.other
             && !found.raw
         {
-            json = found.json && create;
+            json = found.json.then_some(made).filter(|m| *m != Made::Other);
             shown = found.json;
         }
         let kept = observed != Observed::No;
@@ -335,23 +368,39 @@ impl T<'_, '_> {
         let read = self.expr(line, value);
         self.shows_write = before;
         let (v, ty) = read?;
-        let sent = self.as_sent(&v, &ty);
+        let field = m.fields.iter().find(|f| super::app::column_of(f) == column);
+        let converts = field.is_some_and(|f| self.converts(m, f, &ty));
+        let sent = self.as_sent(&v, &ty, converts);
         let told = !kept || observed == Observed::Raw && sent.is_some() && self.raw_given.is_some();
-        let answered = !(shown && uncast) || json && sent.is_some();
+        let answered = !(shown && uncast) || json.is_some() && sent.is_some();
         if !(told && answered) {
             return Some((v, ty, true));
         }
         if let Some(sent) = sent {
-            if json {
-                self.given.retain(|(c, _)| c != column);
-                self.given.push((column.to_owned(), sent.clone()));
+            match (json, &self.write_to) {
+                (Some(Made::Created), _) => {
+                    self.given.retain(|(c, _)| c != column);
+                    self.given.push((column.to_owned(), sent.clone()));
+                }
+                (Some(_), Some((var, _))) => {
+                    let list = self.refilled.entry(names::ident(var)).or_default();
+                    list.retain(|x| x.column != column);
+                    list.push(Refill {
+                        column: column.to_owned(),
+                        value: sent.clone(),
+                        sent: None,
+                    });
+                }
+                _ => {}
             }
             if kept && let Some(raw) = &mut self.raw_given {
                 raw.retain(|(c, _)| c != column);
                 raw.push((column.to_owned(), sent));
             }
         }
-        Some((v.for_column(), ty, false))
+        // A column with a conversion of its own takes the value as the request sent it.
+        let v = if converts { v } else { v.for_column() };
+        Some((v, ty, false))
     }
 
     /// `$count = $data['count'] ?? 1;`: PHP's variable holds what the request sent. Where the body
@@ -360,7 +409,7 @@ impl T<'_, '_> {
         let Some(body) = &self.php_body else {
             return false;
         };
-        if !body.contains(s) || self.as_sent(v, ty).is_none() {
+        if !body.contains(s) || self.as_sent(v, ty, false).is_none() {
             return false;
         }
         let is = |e: &Expr| matches!(e, Expr::Var(x) if x == name);
@@ -397,6 +446,41 @@ impl T<'_, '_> {
                 self.given_lets.push((given_var(&column), v));
             }
         }
+    }
+
+    /// After an `update()` of `$var`: a key the request may have left out keeps the row's value.
+    /// `false` when whether a column was set isn't known from the request.
+    pub(super) fn refill_sent(&mut self, var: &str, m: &ir::Model, sent: &[(String, E)]) -> bool {
+        for x in self
+            .refilled
+            .get_mut(&names::ident(var))
+            .into_iter()
+            .flatten()
+        {
+            let field = m
+                .fields
+                .iter()
+                .find(|f| super::app::column_of(f) == x.column);
+            let has = field.and_then(|f| sent.iter().find(|(name, _)| *name == f.name));
+            if let Some((_, has)) = has {
+                if super::app::fill_changed(has).is_some() {
+                    return false;
+                }
+                x.sent = Some(has.clone());
+            }
+        }
+        true
+    }
+
+    /// The JSON of a model an `update()` filled.
+    pub(super) fn with_refilled(row: E, refilled: Vec<Refill>) -> E {
+        refilled.into_iter().fold(row, |row, x| match x.sent {
+            None => Self::with_given(row, vec![(x.column, x.value)]),
+            Some(sent) => E::App(Box::new(AppE::Php {
+                op: "json_given_sent",
+                args: vec![row, E::Str(x.column), x.value, sent],
+            })),
+        })
     }
 
     /// The JSON of a created model with the values the request sent for some of its columns.

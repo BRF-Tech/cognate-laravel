@@ -145,6 +145,11 @@ pub(crate) fn find_as_text(e: &mut E) {
     }
 }
 
+/// Whether `e`, of type `t`, is text (or null) in PHP too.
+pub(crate) fn is_text(e: &E, t: &Ty, numbers: &BTreeSet<String>) -> bool {
+    (*t == Ty::Str || *t == Ty::Opt(Box::new(Ty::Str))) && !may_be_number(e, numbers)
+}
+
 /// Whether the text `e` gives may be a number (or a bool) in PHP: the generated code reads it as
 /// the text PHP would convert it to, and MySQL compares the two differently.
 fn may_be_number(e: &E, numbers: &BTreeSet<String>) -> bool {
@@ -210,8 +215,8 @@ fn may_be_number(e: &E, numbers: &BTreeSet<String>) -> bool {
                 *json || held(of, numbers)
             }
             AppE::Php { op, args } => match *op {
-                "strict_text" | "strict_opt_text" | "opt_text_or_empty" | "random_hex"
-                | "format" | "implode" | "none" => false,
+                "key_text" | "strict_text" | "strict_opt_text" | "opt_text_or_empty"
+                | "random_hex" | "format" | "implode" | "none" => false,
                 "sent_text" | "sent_opt_text" => args.last() != Some(&E::Bool(true)),
                 "must_some" | "must" | "or_else" => args.iter().any(again),
                 _ => true,

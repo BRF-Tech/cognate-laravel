@@ -79,9 +79,9 @@ async fn a_written_model_leaves_out_what_phps_json_does(
         // A relation the model hides is loaded on it: the generated app would show it, so the
         // handler answers 501 and writes nothing. What the rules refuse is PHP's answer.
         let hides = path.ends_with("/carry") || path.ends_with("/strap");
-        // The integer sent as text: a created model's JSON has it as sent, and a resource that
-        // leaves it out shows nothing of it. An updated model's JSON, and text the column would
-        // change (`+1`), answer 501 before the write.
+        // The integer sent as text: a created or updated model's JSON has it as sent, and a
+        // resource that leaves it out shows nothing of it. A model with a loaded relation, and
+        // text the column would change (`+1`), answer 501 before the write.
         let sent = case["sent"].as_str().unwrap();
         let text = sent.contains("&depot_id=")
             || sent.contains("\"depot_id\":\"") && !sent.contains("\"depot_id\":\"\"");
@@ -89,6 +89,8 @@ async fn a_written_model_leaves_out_what_phps_json_does(
             "/api/satchels",
             "/api/satchels/open",
             "/api/satchels/wear",
+            "/api/satchels/1",
+            "/api/panniers/1",
             "/api/satchels/tag",
             "/api/satchels/1/tag",
         ];

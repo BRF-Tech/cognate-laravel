@@ -63,8 +63,9 @@ pub struct Guard {
 /// A change of the app's own login or session.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LoginE {
-    /// `$request->user()`: `Option<User>`.
-    User { via: Via, model: String },
+    /// `$request->user()`: `Option<User>`. Not `asks`: read for a view, which asks for itself
+    /// when it gets there (`php_user()`).
+    User { via: Via, model: String, asks: bool },
     /// `$user->createToken($name)->plainTextToken` of a user of Sanctum's.
     IssueToken { user: Box<E>, name: Box<E> },
     /// `$request->user()->currentAccessToken()->delete()`.
@@ -913,6 +914,7 @@ impl T<'_, '_> {
         let user = E::App(Box::new(AppE::Login(LoginE::User {
             via,
             model: model.clone(),
+            asks: true,
         })));
         Some(if required {
             (
@@ -950,6 +952,7 @@ impl T<'_, '_> {
         let user = LoginE::User {
             via: guard.via,
             model: model.clone(),
+            asks: true,
         };
         Some((E::App(Box::new(AppE::Login(user))), Ty::OptModel(model)))
     }

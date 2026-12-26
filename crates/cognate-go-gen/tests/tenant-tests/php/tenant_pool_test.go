@@ -221,3 +221,45 @@ func TestTenantReplayReconnect(t *testing.T) {
 		poolState(t, third.Pool(), 0, 0)
 	})
 }
+
+// TestOnlyRecentTenantsKeepConnections: the server's limit counts every tenant's connections. The
+// path of a new connection may name a schema that isn't there.
+func TestOnlyRecentTenantsKeepConnections(t *testing.T) {
+	url := os.Getenv("COGNATE_TEST_PG_URL")
+	if url == "" {
+		t.Fatal("a direct PostgreSQL test connection is required")
+	}
+	open := bridgeapp.TenantPoolsForTest(t, url)
+	query := func(schema string) *sql.DB {
+		t.Helper()
+		conn, err := open(schema)
+		if err != nil {
+			t.Fatal("open tenant pool")
+		}
+		if err := conn.Pool().PingContext(t.Context()); err != nil {
+			t.Fatal("connect a tenant")
+		}
+		return conn.Pool()
+	}
+	busy := query("tenant_busy")
+	held, err := busy.Conn(t.Context())
+	if err != nil {
+		t.Fatal("hold a connection")
+	}
+	var pools []*sql.DB
+	for _, schema := range []string{"tenant_a", "tenant_b", "tenant_c", "tenant_d", "tenant_e"} {
+		pools = append(pools, query(schema))
+	}
+	for i, idle := range []int{0, 1, 1, 1, 1} {
+		poolState(t, pools[i], idle, 0)
+	}
+	// A connection in use stays, and the tenant opens others when it is asked for again.
+	poolState(t, busy, 0, 1)
+	if err := held.PingContext(t.Context()); err != nil {
+		t.Fatal("the busy tenant lost its connection")
+	}
+	held.Close()
+	query("tenant_a")
+	poolState(t, pools[0], 1, 0)
+	poolState(t, pools[1], 0, 0)
+}

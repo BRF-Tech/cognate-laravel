@@ -26,6 +26,7 @@ mod sail_pages;
 mod skein_values;
 mod stalled_body;
 mod symfony_page;
+mod tenant_connections;
 mod tenant_jobs;
 mod text_keys;
 mod typed_reads;

@@ -3,6 +3,7 @@
 package php
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -61,6 +62,71 @@ func TestMySQLFloats(t *testing.T) {
 	}
 }
 
+func TestMySQLNumbersARequestSent(t *testing.T) {
+	for text, want := range map[string]string{
+		"1": "1.00", "+1.5": "1.50", ".5": "0.50", "5.": "5.00", "01.5": "1.50", "1e2": "100.00",
+		"12.345": "12.35", "12.344": "12.34", "0.005": "0.01", "9.995": "10.00", "-0": "0.00",
+		"-1.5": "-1.50", "1.0E-7": "0.00", "-0.001": "", "x": "", "": "", "1e999": "",
+	} {
+		if got, ok := decimalText(text, 2); got != want || ok != (want != "") {
+			t.Errorf("%q: %q, want %q", text, got, want)
+		}
+	}
+	if got, _ := decimalText("12.5", 0); got != "13" {
+		t.Errorf("12.5: %q", got)
+	}
+	for _, x := range []struct {
+		v     any
+		scale int64
+		exact bool
+		want  string
+	}{{1.5, 2, false, "1.50"}, {json.Number("1.5"), 2, false, "1.50"}, {"1.50", 2, true, "1.50"}, {1.5, 2, true, ""}, {true, 2, false, ""}} {
+		got, err := DecimalSent(x.v, x.scale, x.exact)
+		if got != x.want || (err != nil) != (x.want == "") {
+			t.Errorf("%v: %q, %v", x.v, got, err)
+		}
+	}
+	for _, x := range []struct {
+		v    any
+		kind int64
+		ok   bool
+	}{
+		{int64(1), 2, true}, {"12.3", 2, true}, {0.1, -1, true}, {"1e3", -1, true}, {12.345, -2, true},
+		{12.345, 2, false}, {0.30000000000000004, -1, false}, {math.Copysign(0, -1), -1, false},
+		{1234567.891, -2, false}, {"x", -1, false},
+	} {
+		if _, err := FloatSent(x.v, x.kind, false); (err == nil) != x.ok {
+			t.Errorf("%v into %d: %v", x.v, x.kind, err)
+		}
+	}
+	for _, x := range []struct {
+		v, original any
+		want        bool
+	}{
+		{1.5, "1.50", true}, {"1.50", "1.50", false}, {"5", int64(5), false}, {true, int64(1), true},
+		{int64(1), 1.0, false}, {nil, nil, false}, {nil, int64(0), true},
+	} {
+		if SentChanged(x.v, x.original) != x.want {
+			t.Errorf("%v over %v: want %v", x.v, x.original, x.want)
+		}
+	}
+}
+
+func TestDayChangedWhereTheClocksSkipMidnight(t *testing.T) {
+	defer func(z *time.Location) { Zone = z }(Zone)
+	loc, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	Zone = loc
+	original := FromDBTime(time.Date(2018, 11, 4, 0, 0, 0, 0, time.UTC))
+	for text, changed := range map[string]bool{"2018-11-04": false, "2018-11-04 00:30:00": true, "2018-11-04 01:00:00": false, "2018-11-04 12:00:00": true, "2018-11-03": true} {
+		if got := DayChanged(&text, &original); got != changed {
+			t.Errorf("%s: %v", text, got)
+		}
+	}
+}
+
 func TestDayWithoutAMidnight(t *testing.T) {
 	defer func(z *time.Location) { Zone = z }(Zone)
 	for zone, day := range map[string]string{"America/Sao_Paulo": "2018-11-04", "Asia/Beirut": "2021-03-28", "America/Havana": "2024-03-10", "Europe/Berlin": "2026-03-29"} {
@@ -78,6 +144,19 @@ func TestDayWithoutAMidnight(t *testing.T) {
 			if err != nil || !read.Equal(at) {
 				t.Errorf("%s in %s is held as %v and read as %v, %v", text, zone, at, read, err)
 			}
+		}
+	}
+}
+
+type givenRow struct{}
+
+func (givenRow) PHPArray() Object { return Object{{Key: "id", Value: 1}, {Key: "raw", Value: "2.00"}} }
+
+func TestAModelShowsTheNumberItWasGiven(t *testing.T) {
+	want := `{"id":1,"raw":"2"}`
+	for _, row := range []any{givenRow{}, givenRow{}.PHPArray()} {
+		if got := JSONEncode(JSONGivenSent(row, "raw", "2", true), 0); got != want {
+			t.Errorf("%T: %s", row, got)
 		}
 	}
 }

@@ -1,4 +1,4 @@
-<h1>{{out (php (get (get $ "barge") "name"))}}</h1>
-{{range $anchor := (iter (get (get $ "barge") "anchors"))}}<p>{{out (php (get $anchor "name"))}}</p>
-{{end}}{{range $anchor := (iter (get (get $ "barge") "moorings"))}}<p>{{out (php (get $anchor "name"))}} of {{out (php (get (get $anchor "barge") "name"))}}</p>
+<h1>{{out (php (get (held (get $ "barge") "name") "name"))}}</h1>
+{{range $anchor := (iter (get (held (get $ "barge") "anchors") "anchors"))}}<p>{{out (php (get $anchor "name"))}}</p>
+{{end}}{{range $anchor := (iter (get (held (get $ "barge") "moorings") "moorings"))}}<p>{{out (php (get $anchor "name"))}} of {{out (php (get (held (get $anchor "barge") "name") "name"))}}</p>
 {{end}}

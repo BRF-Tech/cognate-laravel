@@ -110,7 +110,7 @@ pub async fn confirm(Params(order_key): Params<String>) -> laravel::Result<Respo
                 let cognate_v0 = "confirmed".to_owned();
                 if cognate_v0 != order.status {
                     let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-                    laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { status: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+                    laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { status: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, order.updated_at) { cognate_now.clone() } else { order.updated_at.clone() } }).await?;
                     order.status = cognate_v0;
                     order.updated_at = cognate_now;
                 }
@@ -172,7 +172,11 @@ pub async fn revise(Params(order_key): Params<String>) -> laravel::Result<Respon
     order.revision = crate::php::column_add(order.revision, 1_i64)?;
     if order.status != cognate_was_order_status || order.revision != cognate_was_order_revision {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { status: order.status.clone(), revision: order.revision.clone(), updated_at: cognate_now.clone() }).await?;
+        let mut cognate_update = Order::query().filter(Order::id.eq(order.id)).update();
+        if order.status != cognate_was_order_status { cognate_update = cognate_update.status(order.status.clone()); }
+        if order.revision != cognate_was_order_revision { cognate_update = cognate_update.revision(order.revision.clone()); }
+        cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, order.updated_at) { cognate_now.clone() } else { order.updated_at.clone() });
+        cognate_update.await?;
         order.updated_at = cognate_now;
     }
     crate::models::cognate_refresh_order(&mut order).await?;
