@@ -1105,6 +1105,16 @@ fn analyze_with(
             );
             continue;
         };
+        // The facts don't say which of the two databases the model reads.
+        if driver == Driver::MySql && schema.differs(&m.table) {
+            units.push(
+                Unit::new(Kind::Model, unit_id, Status::KeptInPhp).reason(format!(
+                    "its table `{}` has other columns in the tenant's database than in the central one",
+                    m.table
+                )),
+            );
+            continue;
+        }
         let file = m.file.clone().or_else(|| facts.class_file(&m.class));
         let source = file.as_deref().and_then(|f| facts.parse(f));
         let module = names::ident(&name);
@@ -1896,7 +1906,10 @@ fn analyze_with(
                                 },
                                 str::to_owned,
                             );
-                            let Some(pivot_table) = schema.table(&table) else {
+                            let pivot_table = schema
+                                .table(&table)
+                                .filter(|_| driver != Driver::MySql || !schema.differs(&table));
+                            let Some(pivot_table) = pivot_table else {
                                 gaps[i].push(gap(
                                     "relation whose pivot table isn't in the schema",
                                     format!("{at}: `{table}`"),

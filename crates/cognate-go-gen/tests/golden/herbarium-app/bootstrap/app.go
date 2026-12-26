@@ -70,7 +70,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 	php.SetConnector(env.String("TRUSTED_PROXIES", ""), env.String("APP_KEY", ""))
 	bridgeapp.Setup(env)
-	// A tenant's connection is the default one on the tenant's schema.
+	// A tenant's connection is the default one, in the tenant's schema or database.
 	bridgeapp.Database = cfg.Database.Connection
 	// PHP keeps reads on replicas unless the connection enables sticky.
 	if _, set := env.Lookup("DB_STICKY"); !set && len(cfg.Database.ReadHosts) > 0 {

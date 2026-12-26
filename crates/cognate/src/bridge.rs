@@ -342,6 +342,16 @@ impl PhpContext {
             .filter(|schema| is_identifier(schema))
     }
 
+    /// The MySQL database the context's data lives in, when PHP gave one and its name needs no
+    /// escaping (ASCII letters, digits, `_`, `-` and `$`, at most 64).
+    #[must_use]
+    pub fn database(&self) -> Option<&str> {
+        self.data
+            .get("database")
+            .and_then(Value::as_str)
+            .filter(|name| is_database(name))
+    }
+
     /// An item of `data`, decoded into `T`.
     #[must_use]
     pub fn get<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
@@ -358,6 +368,14 @@ pub(crate) fn is_identifier(name: &str) -> bool {
             .next()
             .is_some_and(|first| first.is_ascii_lowercase() || first == b'_')
         && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+}
+
+fn is_database(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'$'))
 }
 
 /// A bridge whose calls and forwarded requests run in PHP contexts, such as a tenant. Generated
@@ -1233,6 +1251,20 @@ mod tests {
             };
             assert_eq!(other.schema(), None, "{schema}");
         }
+        for (database, known) in [
+            ("tenantdemo", true),
+            ("tenant9b1f-4C_$", true),
+            ("a`; DROP", false),
+            ("a.b", false),
+            ("", false),
+        ] {
+            let other = PhpContext {
+                data: Map::from_iter([("database".to_owned(), json!(database))]),
+                ..tenant.clone()
+            };
+            assert_eq!(other.database(), known.then_some(database), "{database}");
+        }
+        assert!(is_database(&"a".repeat(64)) && !is_database(&"a".repeat(65)));
         assert!(is_identifier(&"a".repeat(63)));
         assert!(!is_identifier(&"a".repeat(64)));
     }

@@ -1110,8 +1110,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 return unsupported("a Cache::remember() callback", "");
             }
             tenant => {
-                if self.cx.app.driver != cognate_gen::ir::Driver::Postgres {
-                    return unsupported("a tenant's run() on a database without schemas", "");
+                if self.cx.app.driver == cognate_gen::ir::Driver::Sqlite {
+                    return unsupported("a tenant's run() on SQLite", "");
                 }
                 let (code, ty) = self.expr(tenant)?;
                 let Ty::Model(m) = &ty else {
@@ -3219,10 +3219,10 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             S::NextInto { var, kept, .. } => {
                 self.in_middleware("`$response = $next($request)`")?;
-                if *kept && self.cx.app.driver != cognate_gen::ir::Driver::Postgres {
+                if *kept && self.cx.app.driver == cognate_gen::ir::Driver::Sqlite {
                     return unsupported(
-                        "a tenant kept around `$next` on a database without schemas",
-                        "stancl/tenancy's PostgreSQL schemas only",
+                        "a tenant kept around `$next` on SQLite",
+                        "stancl/tenancy's PostgreSQL schemas and MySQL databases only",
                     );
                 }
                 if *kept {
@@ -3306,10 +3306,10 @@ impl<'a, 'c> Gen<'a, 'c> {
                         "",
                     );
                 }
-                if self.cx.app.driver != cognate_gen::ir::Driver::Postgres {
+                if self.cx.app.driver == cognate_gen::ir::Driver::Sqlite {
                     return unsupported(
-                        "`tenancy()->initialize()` on a database without schemas",
-                        "stancl/tenancy's PostgreSQL schemas only",
+                        "`tenancy()->initialize()` on SQLite",
+                        "stancl/tenancy's PostgreSQL schemas and MySQL databases only",
                     );
                 }
                 let (code, ty) = self.expr(tenant)?;
