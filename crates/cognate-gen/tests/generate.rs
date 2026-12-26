@@ -13472,21 +13472,32 @@ fn a_service_reached_without_middleware_still_has_its_hash_helper() {
 /// the call's to read.
 const DROPPED: &[&str] = &[];
 
-/// Every translated body, by its PHP method: its text, for a body translated in full.
-fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, String> {
+/// Every translated body, by its PHP method: its text, with the rules the method validates by,
+/// and whether the whole of it is translated.
+fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, (String, bool)> {
     use cognate_gen::php_ir::{ClassBody, MethodBody};
-    let mut out: BTreeMap<String, String> = app
+    let mut out: BTreeMap<String, (String, bool)> = app
         .handlers
         .iter()
         .flat_map(|m| &m.handlers)
-        .filter(|h| matches!(h.body, cognate_gen::body::Body::Translated(_)))
-        .map(|h| (h.php.replace('@', "::"), format!("{:?}", h.body)))
+        .filter_map(|h| match &h.body {
+            cognate_gen::body::Body::Translated(t) => Some((
+                h.php.replace('@', "::"),
+                (format!("{t:?}"), t.cut.is_none()),
+            )),
+            cognate_gen::body::Body::Stub(_) => None,
+        })
         .collect();
-    for f in app.app_fns.iter().filter(|f| f.body.is_ok()) {
-        out.insert(
-            f.key.clone(),
-            format!("{:?} {:?} {:?}", f.body, f.cut, f.runtime_gaps),
-        );
+    for f in &app.app_fns {
+        if let Ok(body) = &f.body {
+            out.insert(
+                f.key.clone(),
+                (
+                    format!("{body:?} {:?} {:?}", f.cut, f.runtime_gaps),
+                    f.cut.is_none(),
+                ),
+            );
+        }
     }
     for item in app.services.iter().flat_map(|m| &m.items) {
         let methods = match &item.body {
@@ -13497,8 +13508,13 @@ fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, String> {
         for m in methods {
             if let MethodBody::Translated { block, .. } = &m.body {
                 let key = format!("{}::{}", item.class.fqn, m.member.php);
-                out.insert(key, format!("{block:?}"));
+                out.insert(key, (format!("{block:?}"), true));
             }
+        }
+    }
+    for input in app.inputs.iter().flat_map(|m| &m.inputs) {
+        if let Some((text, _)) = out.get_mut(&input.php.replace('@', "::")) {
+            text.push_str(&format!("{input:?}"));
         }
     }
     out
@@ -13510,6 +13526,8 @@ struct Asked {
     analyses: usize,
     /// The calls changed in a translated body.
     calls: usize,
+    /// The methods those calls are of.
+    names: BTreeSet<String>,
     /// The translated bodies with a changed call, those with calls of a kind asked elsewhere, and
     /// those that aren't a method with a call.
     bodies: BTreeSet<String>,
@@ -13517,6 +13535,9 @@ struct Asked {
     quiet: BTreeSet<String>,
     /// The methods with a call that have no translated body.
     others: BTreeSet<String>,
+    /// The calls of a translated body that aren't in what is translated of it: after the
+    /// statement it stops at, or read by nothing.
+    unread: BTreeSet<String>,
     /// The changes that left a body as it was.
     dropped: BTreeMap<String, BTreeSet<String>>,
 }
@@ -13524,13 +13545,17 @@ struct Asked {
 /// Changes the calls of the files `analyze` reads, one of a method at a time, and compares the
 /// method's body with the one it has without the change. Each kind of call is asked once, `seen`
 /// holds those.
-fn ask(analyze: &dyn Fn() -> BTreeMap<String, String>, seen: &Mutex<BTreeSet<String>>) -> Asked {
+fn ask(
+    analyze: &dyn Fn() -> BTreeMap<String, (String, bool)>,
+    seen: &Mutex<BTreeSet<String>>,
+) -> Asked {
     use cognate_gen::php_args::{Change, Changes, probed};
-    const KINDS: [Change; 5] = [
+    const KINDS: [Change; 6] = [
         Change::Text,
         Change::Number,
         Change::Null,
         Change::False,
+        Change::Array,
         Change::Name,
     ];
     let (plain, called) = probed(Changes::new(), analyze);
@@ -13538,16 +13563,39 @@ fn ask(analyze: &dyn Fn() -> BTreeMap<String, String>, seen: &Mutex<BTreeSet<Str
         analyses: 1,
         ..Asked::default()
     };
+    out.others = called
+        .iter()
+        .filter(|(method, calls)| !calls.is_empty() && !plain.contains_key(*method))
+        .map(|(method, _)| method.clone())
+        .collect();
+    let same = |now: &BTreeMap<String, (String, bool)>, method: &String| {
+        now.get(method) == plain.get(method)
+    };
+    // Which calls of a body that stops early come before that.
+    let mut unread: BTreeSet<(&String, usize)> = BTreeSet::new();
+    let stops: Vec<_> = called
+        .iter()
+        .filter(|(method, _)| plain.get(*method).is_some_and(|(_, whole)| !whole))
+        .collect();
+    for nth in 0..stops.iter().map(|(_, calls)| calls.len()).max().unwrap_or(0) {
+        let here = stops.iter().filter(|(_, calls)| nth < calls.len());
+        let changes = here
+            .clone()
+            .map(|(method, _)| ((*method).clone(), (nth, Change::Other)))
+            .collect();
+        let (now, _) = probed(changes, analyze);
+        out.analyses += 1;
+        unread.extend(
+            here.filter(|(method, _)| same(&now, method))
+                .map(|(method, _)| (*method, nth)),
+        );
+    }
     let mut places: BTreeMap<&String, usize> = BTreeMap::new();
     loop {
         let mut changes = Changes::new();
         let mut asked = Vec::new();
         for (method, calls) in &called {
-            if calls.is_empty() {
-                continue;
-            }
             if !plain.contains_key(method) {
-                out.others.insert(method.clone());
                 continue;
             }
             let place = places.entry(method).or_default();
@@ -13560,13 +13608,14 @@ fn ask(analyze: &dyn Fn() -> BTreeMap<String, String>, seen: &Mutex<BTreeSet<Str
                     _ => call.method.clone(),
                 };
                 let show = format!("{kind:?} {show}/{}", call.args);
-                if (kind == Change::Name && !call.named)
+                if unread.contains(&(method, nth))
+                    || (kind == Change::Name && !call.named)
                     || !seen.lock().unwrap().insert(show.clone())
                 {
                     continue;
                 }
                 changes.insert(method.clone(), (nth, kind));
-                asked.push((method, show));
+                asked.push((method, nth, show));
                 break;
             }
         }
@@ -13575,15 +13624,45 @@ fn ask(analyze: &dyn Fn() -> BTreeMap<String, String>, seen: &Mutex<BTreeSet<Str
         }
         let (now, _) = probed(changes, analyze);
         out.analyses += 1;
-        out.calls += asked.len();
-        for (method, show) in asked {
-            if now.get(method) == plain.get(method) {
-                let at = out.dropped.entry(show).or_default();
-                at.insert(method.clone());
-            }
+        let (kept, read): (Vec<_>, Vec<_>) = asked
+            .into_iter()
+            .partition(|(method, ..)| same(&now, method));
+        // A call that nothing reads keeps the body too when it is another method's.
+        let now = if kept.is_empty() {
+            BTreeMap::new()
+        } else {
+            let changes = kept
+                .iter()
+                .map(|(method, nth, _)| ((*method).clone(), (*nth, Change::Other)))
+                .collect();
+            out.analyses += 1;
+            probed(changes, analyze).0
+        };
+        let (gone, kept): (Vec<_>, Vec<_>) = kept
+            .into_iter()
+            .partition(|(method, ..)| same(&now, method));
+        for (method, nth, show) in gone {
+            // Another body may have the call where it is read.
+            seen.lock().unwrap().remove(&show);
+            unread.insert((method, nth));
+        }
+        for (method, _, show) in &kept {
+            let at = out.dropped.entry(show.clone()).or_default();
+            at.insert((*method).clone());
+        }
+        for (method, nth, _) in read.into_iter().chain(kept) {
+            out.calls += 1;
+            out.names.insert(called[method][nth].method.clone());
             out.bodies.insert(method.clone());
         }
     }
+    out.unread = unread
+        .iter()
+        .map(|(method, nth)| {
+            let call = &called[*method][*nth];
+            format!("{method} {}->{}", call.on, call.method)
+        })
+        .collect();
     for method in plain.into_keys() {
         if called.get(&method).is_none_or(Vec::is_empty) {
             out.quiet.insert(method);
@@ -13618,7 +13697,7 @@ fn a_dropped_argument_is_found() {
                                 }
                             });
                         }
-                        bodies.insert(format!("{}::{}", class.fqn, method.name), body);
+                        bodies.insert(format!("{}::{}", class.fqn, method.name), (body, true));
                     }
                 }
             }
@@ -13631,7 +13710,7 @@ fn a_dropped_argument_is_found() {
         let names: Vec<_> = args.iter().map(|a| &a.name).collect();
         format!("{names:?}")
     });
-    for kind in ["Text", "Number", "Null", "False", "Name"] {
+    for kind in ["Text", "Number", "Null", "False", "Array", "Name"] {
         assert!(
             careless.dropped.keys().any(|call| call.starts_with(kind)),
             "{kind}: {:?}",
@@ -13671,6 +13750,8 @@ fn a_translated_call_reads_all_of_its_arguments() {
             all.bodies.extend(one.bodies.into_iter().map(here));
             all.repeated.extend(one.repeated.into_iter().map(here));
             all.quiet.extend(one.quiet.into_iter().map(here));
+            all.unread.extend(one.unread.into_iter().map(here));
+            all.names.extend(one.names);
             all.others.extend(one.others.into_iter().map(here));
             for (call, methods) in one.dropped {
                 let known = all.dropped.entry(call).or_default();
@@ -13690,17 +13771,21 @@ fn a_translated_call_reads_all_of_its_arguments() {
     all.dropped
         .retain(|call, _| !DROPPED.contains(&call.as_str()));
     let counts = format!(
-        "{} calls of {} translated bodies changed; {} bodies with calls asked elsewhere, {} without a call, {} methods without a translated body; {} analyses in {:?}",
+        "{} calls of {} translated bodies changed; {} bodies with calls asked elsewhere, {} without a call, {} methods without a translated body, {} calls not in what is translated; {} analyses in {:?}",
         all.calls,
         all.bodies.len(),
         all.repeated.len(),
         all.quiet.len(),
         all.others.len(),
+        all.unread.len(),
         all.analyses,
         started.elapsed(),
     );
     // Shown for a test that passes too.
     let _ = writeln!(std::io::stderr(), "{counts}");
+    let names: Vec<_> = all.names.iter().map(String::as_str).collect();
+    let _ = writeln!(std::io::stderr(), "asked methods: {}", names.join(" "));
+    let _ = writeln!(std::io::stderr(), "not read: {:?}", all.unread);
     let list: Vec<String> = all
         .dropped
         .iter()

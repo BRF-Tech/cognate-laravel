@@ -242,8 +242,13 @@ pub enum Change {
     Number,
     Null,
     False,
+    /// A list with a text, as the columns of `get(['id'])`.
+    Array,
     /// Gives the last argument a name PHP's parameters don't have.
     Name,
+    /// Calls a method that PHP doesn't have: the body stays as it was only if the call isn't in
+    /// what is translated of it.
+    Other,
 }
 
 /// A method call of a body.
@@ -338,7 +343,7 @@ fn called(e: &Expr) -> Option<Called> {
 }
 
 fn make(change: Change, e: &mut Expr) {
-    let (Expr::MethodCall { args, .. } | Expr::StaticCall { args, .. }) = e else {
+    let (Expr::MethodCall { method, args, .. } | Expr::StaticCall { method, args, .. }) = e else {
         return;
     };
     let value = match change {
@@ -346,6 +351,15 @@ fn make(change: Change, e: &mut Expr) {
         Change::Number => Expr::Int(7919),
         Change::Null => Expr::Null,
         Change::False => Expr::Bool(false),
+        Change::Array => Expr::Array(vec![crate::php::ArrayItem {
+            key: None,
+            value: Expr::Str("an added argument".to_owned()),
+            spread: false,
+        }]),
+        Change::Other => {
+            *method = "cognateProbe".to_owned();
+            return;
+        }
         Change::Name => {
             if let Some(last) = args.last_mut() {
                 last.name = Some("cognateProbe".to_owned());
