@@ -2258,7 +2258,7 @@ fn query(q: &AppQuery) -> String {
         None => run,
         Some(c) => {
             let conn = match c.strip_prefix("config:") {
-                Some(key) => format!("crate::php::config_text({})?", lit(key)),
+                Some(key) => super::setting_connection(key),
                 None => format!("{}.to_owned()", lit(c)),
             };
             format!(
