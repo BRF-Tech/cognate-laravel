@@ -151,12 +151,13 @@ fn read_at(
         }
     };
     // One pass over a loop's body for what its next round reads, one with that known.
-    let round = |body: &[Stmt], after: &BTreeSet<String>, head: &BTreeSet<String>, out: &mut Filled| {
-        let mut next: BTreeSet<String> = after.union(head).cloned().collect();
-        let first = read_from(body, &next, &next, &mut Filled::new());
-        next.extend(first);
-        read_from(body, &next, &next, out)
-    };
+    let round =
+        |body: &[Stmt], after: &BTreeSet<String>, head: &BTreeSet<String>, out: &mut Filled| {
+            let mut next: BTreeSet<String> = after.union(head).cloned().collect();
+            let first = read_from(body, &next, &next, &mut Filled::new());
+            next.extend(first);
+            read_from(body, &next, &next, out)
+        };
     match s {
         Stmt::Expr(
             _,
