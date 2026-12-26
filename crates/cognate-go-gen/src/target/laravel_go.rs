@@ -408,6 +408,13 @@ impl Target for LaravelGo {
                 let sorted = "\t\tfor _, column := range slices.Sorted(maps.Keys(find)) {\n\t\t\tq = q.Where(column, \"=\", find[column])\n\t\t}\n";
                 assert!(source.contains(sorted), "php/models.go changed");
                 source = source.replace(sorted, "");
+                // The driver's own value of a column isn't the model's.
+                let own = "values, err := q.Pluck[any](ctx, column)\n\tif err != nil {\n\t\treturn values, err\n\t}\n";
+                assert!(source.contains(own), "php/models.go changed");
+                source = source.replace(
+                    own,
+                    &own.replace("q.Pluck[any](ctx, column)", "mysqlPluck(ctx, q, column)"),
+                );
             }
             if *path == "php/validate_dates.go" {
                 source = source.replace(
