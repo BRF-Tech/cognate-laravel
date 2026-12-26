@@ -8,6 +8,7 @@ $tables = [
     'hands' => "(1,1,'ana',2),(2,1,'Ana ',0),(3,2,'bo',5),(4,3,'5th',1)",
     'boats' => "(1,'alpha',3,1,'2024-01-02 03:04:05',1,NULL,NULL,NULL),(2,'Café',7,1,NULL,2,'2024-01-01 00:00:00','2024-01-01 00:00:00',NULL),(3,'5 oars',1,0,'2024-01-02 03:04:06',NULL,NULL,NULL,NULL),(4,'ALPHA ',7,1,NULL,NULL,NULL,NULL,NULL),(5,'gone',3,1,NULL,1,NULL,NULL,'2024-02-02 00:00:00')",
     'quays' => "(1,'north'),(2,'south')",
+    'fares' => "(1,9.99,0.1,'2024-02-29'),(2,10,0.30000000000000004,NULL),(3,0,1e20,'2024-03-01')",
 ];
 $seed = function () use ($d, $tables) {
     foreach (array_keys($tables) as $t) { $d->exec("DELETE FROM `$t`"); }
@@ -18,7 +19,7 @@ $send = function (string $m, string $p, ?array $b = null) use (&$cases) {
     $cases[] = [$m, $p, 'application/json', $b === null ? '' : json_encode($b, JSON_PRESERVE_ZERO_FRACTION)];
     if ($b && count(array_filter($b, 'is_string')) === count($b)) { $cases[] = [$m, $p, 'application/x-www-form-urlencoded', http_build_query($b)]; }
 };
-foreach (['bykey', 'byname', 'last', 'number', 'above', 'active', 'text', 'group', 'either', 'among', 'amongnames', 'outside', 'empty', 'held', 'pattern', 'sailed', 'names', 'totals', 'paged', 'paged?page=2', 'paged?page=9', 'crewed', 'counted', 'part', 'refused/part', 'refused/number'] as $x) { $send('GET', $x); }
+foreach (['bykey', 'byname', 'last', 'number', 'above', 'active', 'text', 'group', 'either', 'among', 'amongnames', 'outside', 'empty', 'held', 'pattern', 'sailed', 'names', 'totals', 'paged', 'paged?page=2', 'paged?page=9', 'crewed', 'counted', 'part', 'fares', 'numbered', 'refused/part'] as $x) { $send('GET', $x); }
 foreach (['1', '01', '1x', '1.0', '5', '9', 'x', '-1', '%201'] as $k) { $send('GET', "find/$k"); $send('GET', "boats/$k"); $send('GET', "hands/$k"); $send('DELETE', "boats/$k"); $send('PUT', "boats/$k", ['name' => 'new', 'berth' => 4]); }
 foreach (['alpha', 'ALPHA', 'alpha%20', 'cafe', 'CAF%C3%89', '5', '5%20oars', 'gone', 'none'] as $k) { $send('GET', "called/$k"); }
 $values = ['alpha', 'ALPHA', 'cafe', 'gone', '5', '5 oars', '0', '', 'none', "a'b", 5, 0, 1.5, true, false, null, ['x']];
@@ -28,13 +29,23 @@ foreach ($values as $v) {
     $send('POST', 'checked', ['name' => $v, 'berth' => 3]);
     $send('POST', 'helped', ['name' => $v, 'grade' => 0]);
     $send('POST', 'dismiss', ['name' => $v]);
-    $send('POST', 'refused/sent/1', ['name' => $v]);
+    $send('POST', 'latesent/1', ['name' => $v]);
 }
 foreach (['3', '03', '3x', ' 3', '3.0', '', 'x', 3, 3.0, 3.5, true, false, null] as $v) { $send('POST', 'berthed', ['berth' => $v]); $send('POST', 'grade/1', ['grade' => $v]); $send('POST', 'boats', ['name' => 'n', 'berth' => $v]); }
 foreach (['called', 'sent', 'berthed'] as $x) { $send('POST', $x, []); }
-foreach (['ana', 'ANA', 'ana ', 'bo', 'ş', '5'] as $n) { foreach ([0, 2, 7] as $g) { $send('POST', 'firsthand/1', ['name' => $n, 'grade' => $g]); $send('POST', 'sethand/1', ['name' => $n, 'grade' => $g]); $send('POST', 'helped', ['name' => $n, 'grade' => $g]); } $send('POST', 'dismiss', ['name' => $n]); }
-foreach ([1, 2, 5, 9] as $id) { foreach (['raise', 'swap', 'refused/late'] as $x) { $send('POST', "$x/$id", []); } foreach ([1, 2, 3] as $q) { $send('POST', "visit/$id", ['quay' => $q]); $send('POST', "skip/$id", ['quay' => $q]); } }
+foreach (['ana', 'ANA', 'ana ', 'bo', 'ş', '5'] as $n) { foreach ([0, 2, 7] as $g) { $send('POST', 'firsthand/1', ['name' => $n, 'grade' => $g]); $send('POST', 'sethand/1', ['name' => $n, 'grade' => $g]); $send('POST', 'helped', ['name' => $n, 'grade' => $g]); } $send('POST', 'dismiss', ['name' => $n]); $send('POST', 'gradelater', ['name' => $n, 'grade' => 8]); }
+foreach ([1, 2, 5, 9] as $id) { foreach (['raise', 'swap', 'late'] as $x) { $send('POST', "$x/$id", []); } foreach ([1, 2, 3] as $q) { $send('POST', "visit/$id", ['quay' => $q]); $send('POST', "skip/$id", ['quay' => $q]); } }
 foreach ([['alpha', 3], ['Alpha', 3], ['alpha', 8], [str_repeat('ş', 40), 1], [str_repeat('a', 41), 1], ['x', 2147483647], ['x', 2147483648], ['x', -5]] as [$n, $b]) { $send('PUT', 'boats/1', ['name' => $n, 'berth' => $b]); $send('POST', 'boats', ['name' => $n, 'berth' => $b]); }
+foreach (['alpha', 'ALPHA', 'Alpha ', 'cafe', 'gone', '5', '5 oars', 'none', "a'b", 5, 0, 7, 1.5, true, false, ['alpha']] as $v) { $send('POST', 'newname', ['name' => $v]); foreach ([1, 4, 5] as $id) { $send('POST', "rename/$id", ['name' => $v]); } }
+foreach (['1', '01', '1x', '3', '', 'x', 1, 3, 1.5, true] as $v) { $send('POST', 'newname', ['name' => 'free', 'quay' => $v]); $send('POST', 'newberth', ['berth' => $v]); }
+foreach (['north', 'NORTH ', 'west', 1, 0] as $v) { $send('POST', 'newberth', ['berth' => 50, 'label' => $v]); }
+foreach ([[], ['alpha'], ['alpha', 'ALPHA'], ['alpha', 'alpha'], ['alpha', 'cafe'], ['alpha', 'west'], [5], [5, 'alpha'], ['gone']] as $v) { $send('POST', 'allnamed', ['names' => $v]); }
+foreach ([[1], [1, 2], [1, 1], ['1', 1], ['2x'], [3], [1, 3]] as $v) { $send('POST', 'allnamed', ['quays' => $v]); }
+foreach ([[], ['alpha', 'cafe'], ['ALPHA'], [5], [0], ['5'], [true], [null, 'alpha'], [1.5], [['a']], 'alpha', null] as $v) { $send('POST', 'listed', ['names' => $v]); }
+foreach (['2024-01-02', '2024-01-02 03:04:06', '2024-01-02T03:04:06Z', 'x', '', 20240102, null] as $v) { $send('POST', 'since', ['from' => $v]); }
+foreach (['9.99', '9.990', 9.99, 10, '10', 'x', 0, null, true] as $v) { $send('POST', 'priced', ['price' => $v, 'rate' => -1, 'day' => '1999-01-01']); }
+foreach (['0.1', 0.1, 0.30000000000000004, 1e20, '1e20', 0.3] as $v) { $send('POST', 'priced', ['price' => -1, 'rate' => $v, 'day' => '1999-01-01']); }
+foreach (['2024-02-29', '2024-02-29 00:00:00', '29.02.2024', 20240229] as $v) { $send('POST', 'priced', ['price' => -1, 'rate' => -1, 'day' => $v]); }
 
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];

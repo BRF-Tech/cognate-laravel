@@ -47,9 +47,18 @@ Route::post('raise/{boat}', [WriteController::class, 'raise']);
 Route::post('swap/{boat}', [WriteController::class, 'swap']);
 Route::post('visit/{boat}', [WriteController::class, 'visit']);
 Route::post('skip/{boat}', [WriteController::class, 'skip']);
+Route::post('newname', [WriteController::class, 'newName']);
+Route::post('newberth', [WriteController::class, 'newBerth']);
+Route::post('rename/{boat}', [WriteController::class, 'rename']);
+Route::post('allnamed', [WriteController::class, 'allNamed']);
+Route::post('gradelater', [WriteController::class, 'gradeLater']);
+Route::get('numbered', [ReadController::class, 'numbered']);
+Route::post('late/{boat}', [WriteController::class, 'late']);
+Route::post('latesent/{boat}', [WriteController::class, 'lateSent']);
+Route::post('listed', [ReadController::class, 'listed']);
+Route::post('since', [ReadController::class, 'since']);
+Route::post('priced', [ReadController::class, 'priced']);
+Route::get('fares', [ReadController::class, 'fares']);
 
-// What the generated applications answer 501 to, before any write.
+// What the generated applications answer 501 to.
 Route::get('refused/part', [ReadController::class, 'loosePart']);
-Route::get('refused/number', [ReadController::class, 'numbered']);
-Route::post('refused/late/{boat}', [WriteController::class, 'late']);
-Route::post('refused/sent/{boat}', [WriteController::class, 'lateSent']);

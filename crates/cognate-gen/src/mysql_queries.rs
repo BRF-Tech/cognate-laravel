@@ -189,7 +189,7 @@ fn may_be_number(e: &E, numbers: &BTreeSet<String>) -> bool {
                     | "route_param"
             ) && (args.is_empty() || args.iter().any(again))
         }
-        E::Service { returns, .. } => ty(returns),
+        E::Service { returns, .. } => *returns != "str",
         E::App(a) => match &**a {
             // Text from the URL, the client's address, and functions PHP declares `: string`.
             AppE::QueryParam(_)
@@ -218,6 +218,33 @@ fn may_be_number(e: &E, numbers: &BTreeSet<String>) -> bool {
             _ => true,
         },
         _ => true,
+    }
+}
+
+/// Whether `e`, a value on its way to a query as PHP has it (`crate::php::int_key` of its JSON), is
+/// a number the generated code holds as text.
+fn disguised(e: &E, numbers: &BTreeSet<String>) -> bool {
+    match e {
+        E::Int(_) | E::Float(_) | E::Bool(_) | E::Null => false,
+        E::ToJson(x) | E::Some(x) => disguised(x, numbers),
+        E::JsonArray(items) => items.iter().any(|x| disguised(x, numbers)),
+        E::Var(_, t) | E::Field(_, _, t) | E::InputField(_, _, t, ..) | E::SelfField(_, t)
+            if !matches!(t, Ty::Str) && *t != Ty::Opt(Box::new(Ty::Str)) =>
+        {
+            false
+        }
+        E::App(a) => match &**a {
+            // The request's own values, a list of a column's and one value of a list.
+            AppE::Php {
+                op: "sent_value" | "sent_or" | "sent_or_int" | "sent_or_list" | "json_get",
+                ..
+            }
+            | AppE::ValidatedJson { .. }
+            | AppE::InputValue(_)
+            | AppE::Query(_) => false,
+            _ => may_be_number(e, numbers),
+        },
+        _ => may_be_number(e, numbers),
     }
 }
 
@@ -440,9 +467,24 @@ impl Look<'_> {
         match op {
             // The relation's key, whose types `T::relation_start` checks. PHP's own `like`.
             "is_null" | "is_not_null" | "eq_raw" | "like" => return Ok(()),
-            "is_in_text" | "is_not_in_text" => return self.texts(value, name),
-            "is_in_i64" | "is_not_in_i64" | "is_in_i32" | "is_not_in_i32" | "is_in_i16"
-            | "is_not_in_i16" => return Ok(()),
+            "is_in_text" | "is_not_in_text" | "is_in_i64" | "is_not_in_i64" | "is_in_i32"
+            | "is_not_in_i32" | "is_in_i16" | "is_not_in_i16" => {
+                // An integer column reads the text of a number as that number.
+                let whole = m.fields.iter().any(|f| {
+                    f.name == field
+                        && matches!(f.ty, FieldType::I16 | FieldType::I32 | FieldType::I64)
+                });
+                return if whole {
+                    Ok(())
+                } else {
+                    self.texts(value, name)
+                };
+            }
+            // Bound as PHP binds it: the server compares the same statement's values.
+            _ if matches!(value, E::App(a) if matches!(&**a, AppE::Php { op: "int_key", args } if args.first().is_some_and(|x| !disguised(x, self.numbers)))) =>
+            {
+                return Ok(());
+            }
             "eq" | "ne" | "lt" | "le" | "gt" | "ge" => {}
             other => {
                 return refuse("MySQL query with this comparison", format!("{}: `{other}`", name()));
@@ -456,14 +498,15 @@ impl Look<'_> {
             | FieldType::I32
             | FieldType::I64
             | FieldType::Bool
+            // Compared as doubles, which PHP's text of a float spells too.
+            | FieldType::F32
+            | FieldType::F64
             | FieldType::Timestamp
             | FieldType::DateTime
             | FieldType::Enum(_) => Ok(()),
             FieldType::Text if !f.json_text => self.text(value, name),
             FieldType::Text
             | FieldType::Uuid
-            | FieldType::F32
-            | FieldType::F64
             | FieldType::Decimal
             | FieldType::Json
             | FieldType::Date
@@ -479,30 +522,15 @@ impl Look<'_> {
         }
     }
 
-    /// `whereIn()` on a text column: each value a text in PHP too.
+    /// `whereIn()`: the list's values as PHP has them, not a number held as text.
     fn texts(&self, list: &E, of: impl Fn() -> String) -> Check {
-        let proven = match list {
-            E::JsonArray(items) => items.iter().all(|x| !may_be_number(x, self.numbers)),
-            E::App(a) => match &**a {
-                AppE::Query(q) => match &q.end {
-                    QEnd::Pluck(f) => self
-                        .model(&q.model)?
-                        .fields
-                        .iter()
-                        .any(|x| x.name == *f && x.ty == FieldType::Text && !x.json_text),
-                    _ => false,
-                },
-                _ => false,
-            },
-            _ => false,
-        };
-        if proven {
-            return Ok(());
+        if disguised(list, self.numbers) {
+            return refuse(
+                "MySQL whereIn() of a text column with values that may be numbers",
+                of(),
+            );
         }
-        refuse(
-            "MySQL whereIn() of a text column with values that may be numbers",
-            of(),
-        )
+        Ok(())
     }
 
     fn query(&self, q: &AppQuery) -> Check {
@@ -579,11 +607,7 @@ impl Look<'_> {
             | QEnd::MySqlUpsert(_)
             | QEnd::Page(..) => Ok(()),
             QEnd::Find(key, _) => self.key(model, &given(key, &[])),
-            QEnd::GetFields(_) => self.fields(
-                m,
-                &mut order.iter().map(|(f, _)| f.as_str()),
-                &mut filters.iter().map(|(f, op, _)| (f.as_str(), *op)),
-            ),
+            QEnd::GetFields(_) => self.fields(m, order, filters),
         }
     }
 
@@ -592,15 +616,16 @@ impl Look<'_> {
     fn fields(
         &self,
         m: &Model,
-        order: &mut dyn Iterator<Item = &str>,
-        filters: &mut dyn Iterator<Item = (&str, &str)>,
+        order: &[(String, bool)],
+        filters: &[(String, &'static str, E)],
     ) -> Check {
-        let key = |name: &str| {
+        let key = |name: &String| {
             m.fields
                 .iter()
-                .any(|f| f.name == name && (f.name == "id" || f.key))
+                .any(|f| f.name == *name && (f.name == "id" || f.key))
         };
-        if order.any(key) || filters.any(|(f, op)| op == "eq" && key(f)) {
+        if order.iter().any(|(f, _)| key(f)) || filters.iter().any(|(f, op, _)| *op == "eq" && key(f))
+        {
             return Ok(());
         }
         refuse(
@@ -651,12 +676,8 @@ impl Look<'_> {
             // The model's own row, by its key, with the columns' own values.
             S::Update { .. } => Ok(()),
             S::InTenant { .. } | S::EndTenant(_) => Ok(()),
-            S::PackageCall {
-                service, method, ..
-            } => refuse(
-                "MySQL write of a package",
-                format!("`{service}::{method}()`"),
-            ),
+            // PHP runs it, through the bridge.
+            S::PackageCall { .. } => Ok(()),
             S::App(a) => match &**a {
                 AppS::Write { .. }
                 | AppS::Save { .. }
@@ -667,10 +688,9 @@ impl Look<'_> {
                 | AppS::LetCreated { .. }
                 | AppS::Transaction { .. }
                 | AppS::InTenant { .. } => Ok(()),
-                AppS::Dispatch { path, .. } => {
-                    refuse("MySQL app that sends a queued job", format!("`{path}`"))
-                }
-                AppS::Throw(_)
+                // The queue's own tables, whose statements the framework writes for MySQL.
+                AppS::Dispatch { .. }
+                | AppS::Throw(_)
                 | AppS::Return(_)
                 | AppS::ReturnResponse(_)
                 | AppS::SetRequestLocale(_)
@@ -764,28 +784,19 @@ impl Look<'_> {
                     | QueryEnd::FirstOrFail
                     | QueryEnd::Count
                     | QueryEnd::Exists => Ok(()),
-                    QueryEnd::GetFields(_) => self.fields(
-                        m,
-                        &mut order.iter().map(|(f, _)| f.as_str()),
-                        &mut filters.iter().map(|(f, op, _)| (f.as_str(), *op)),
-                    ),
+                    QueryEnd::GetFields(_) => self.fields(m, order, filters),
                 }
             }
             E::Load { paths, .. } => paths.iter().try_for_each(|p| self.path(p)),
             E::OnConnection(..) => Ok(()),
             E::App(a) => self.app(a),
             E::Console(c) => match &**c {
-                ConsoleE::CacheRemember { .. } | ConsoleE::CacheForget(_) => refuse(
-                    "MySQL app that keeps its cache in the database",
-                    String::new(),
-                ),
-                ConsoleE::PackageWrite {
-                    service, method, ..
-                } => refuse(
-                    "MySQL write of a package",
-                    format!("`{service}::{method}()`"),
-                ),
-                ConsoleE::PhpJson(_)
+                // PHP's own cache table: a row is matched by its exact key there too. A package's
+                // write runs in PHP.
+                ConsoleE::CacheRemember { .. }
+                | ConsoleE::CacheForget(_)
+                | ConsoleE::PackageWrite { .. }
+                | ConsoleE::PhpJson(_)
                 | ConsoleE::ObjEntries { .. }
                 | ConsoleE::EntryPart(..)
                 | ConsoleE::Random { .. }

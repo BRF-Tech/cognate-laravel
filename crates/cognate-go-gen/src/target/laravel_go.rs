@@ -387,6 +387,21 @@ impl Target for LaravelGo {
         let n = &self.notes;
         for (path, text) in RUNTIME {
             let mut source = (*text).to_owned();
+            if *path == "php/validate_database.go"
+                && app.driver == cognate_gen::ir::Driver::MySql
+            {
+                // MySQL compares a text column with a number as numbers: both are bound as PHP
+                // binds them.
+                source = source
+                    .replace(
+                        "isInt && db.From(v.ctx).Dialect() == db.SQLite {",
+                        "isInt {",
+                    )
+                    .replace(
+                        "\t\t\tq = where(q, idColumn, \"<>\", id)\n",
+                        "\t\t\t// prepareUniqueId(): the text of a whole number is that number.\n\t\t\tvar ignored any = id\n\t\t\tif number, err := strconv.ParseInt(id, 10, 64); err == nil {\n\t\t\t\tignored = number\n\t\t\t}\n\t\t\tq = where(q, idColumn, \"<>\", ignored)\n",
+                    );
+            }
             if *path == "php/validate_dates.go" {
                 source = source.replace(
                     "COGNATE_CALENDAR_PATTERN",
@@ -423,6 +438,22 @@ impl Target for LaravelGo {
                 source.push_str(include_str!(
                     "../../templates/laravel-go/mysql_insert.go.inc"
                 ));
+            }
+            if *path == "php/php_test.go" && app.driver == Driver::MySql {
+                // `intKey` of this app binds the text (above).
+                source = source
+                    .replace(
+                        "{db.MySQL, \"-12\", \"eq\", int64(-12), false},",
+                        "{db.MySQL, \"-12\", \"eq\", \"-12\", false},",
+                    )
+                    .replace(
+                        "{db.MySQL, \"1abc\", \"eq\", nil, true},",
+                        "{db.MySQL, \"1abc\", \"eq\", \"1abc\", false},",
+                    )
+                    .replace(
+                        "{db.MySQL, \"+1\", \"eq\", nil, true},",
+                        "{db.MySQL, \"+1\", \"eq\", \"+1\", false},",
+                    );
             }
             if *path == "php/clock.go" && app.driver == Driver::MySql {
                 source = source.replace(

@@ -9644,6 +9644,32 @@ impl T<'_, '_> {
             if t.real4_gap(line, "query value", m, f) {
                 return None;
             }
+            // On MySQL the value goes to the server as PHP binds it, whatever the column is: a
+            // number as a number, any other as its text.
+            let given = match xt {
+                Ty::Json => true,
+                Ty::Int | Ty::Float | Ty::Bool | Ty::Str => field_ty(&f.ty).as_ref() != Some(xt),
+                Ty::Opt(inner) => {
+                    matches!(**inner, Ty::Int | Ty::Float | Ty::Bool | Ty::Str)
+                        && field_ty(&f.ty).as_ref() != Some(&**inner)
+                }
+                _ => false,
+            };
+            if given
+                && t.app()?.driver == Some(ir::Driver::MySql)
+                && !f.json_text
+                && !matches!(f.ty, FieldType::Json)
+            {
+                let x = if *xt == Ty::Json {
+                    x
+                } else {
+                    E::ToJson(Box::new(x))
+                };
+                return Some(E::App(Box::new(AppE::Php {
+                    op: "int_key",
+                    args: vec![x, E::Int(64), E::Str(op.to_owned())],
+                })));
+            }
             // A `date` column without a date cast: PHP binds the value as given and the column
             // holds the text as stored, which the time table has no rows for.
             if let Some(u) = f.uncast_time.as_ref().filter(|u| u.date) {
@@ -9686,17 +9712,7 @@ impl T<'_, '_> {
                     args: vec![x, E::Int(bits), E::Str(op.to_owned())],
                 })));
             }
-            // PDO binds integers and booleans numerically. Comparing a MySQL text
-            // column to a number can match entirely different rows than its string
-            // spelling. Check the original value before any text conversion.
             let (x, from_opt) = match xt {
-                Ty::Json if want == Ty::Str && t.app()?.driver == Some(ir::Driver::MySql) => (
-                    E::App(Box::new(AppE::Php {
-                        op: "sent_opt_text",
-                        args: vec![x, E::Bool(true)],
-                    })),
-                    true,
-                ),
                 a if *a == want => (x, false),
                 Ty::Opt(inner) if **inner == want => (x, true),
                 // Text on SQLite's one-byte integer column: the integer it spells.
@@ -9767,8 +9783,7 @@ impl T<'_, '_> {
         };
         let filter_value = |t: &mut Self, f: &ir::Field, v: &Expr, op: &str| -> Option<E> {
             let (x, xt) = t.expr(line, v)?;
-            if f.ty == FieldType::Text
-                && t.app()?.driver == Some(ir::Driver::MySql)
+            if t.app()?.driver == Some(ir::Driver::MySql)
                 && let Some(raw) = x.input_raw(true)
             {
                 return to_column(t, f, raw, &Ty::Json, op);
@@ -9901,6 +9916,9 @@ impl T<'_, '_> {
                 let f = field(self, pos(0)?)?;
                 let (v, vt) = self.expr(line, pos(1)?)?;
                 let kind = match f.ty {
+                    FieldType::Json => "",
+                    // On MySQL each value goes to the server as PHP binds it, on any column.
+                    _ if self.app()?.driver == Some(ir::Driver::MySql) && !f.json_text => "i64",
                     FieldType::Text => "text",
                     FieldType::I64 => "i64",
                     FieldType::I32 => "i32",

@@ -86,16 +86,21 @@ A query runs on the server with the statement and the bound values PHP would sen
 with PHP's settings, so the server's case, accent and trailing-space rules and its ordering
 apply. What it would answer otherwise is a named 501, before the action's first write:
 
-- A text column compared with a value that is a number or a boolean in PHP. PHP binds it as a
-  number and MySQL then compares the text as numbers: `where('name', 5)` finds `5 oars`. A value
-  of the request is one when the JSON says so. Where a query compares a variable that was read
-  from the request, a text is compared and a number answers 501.
-- `whereIn()` on a text column, unless every value is known to be a text.
-- A `where()` on a decimal, float, date, JSON or UUID column.
+- A number the generated code holds as a text, compared with a text column. PHP binds it as a
+  number and MySQL then compares the text as numbers: `where('name', 5)` finds `5 oars`. A number
+  in the query itself, one in the code or `$request->input('name')`, is bound as PHP binds it.
+  Where a query compares a variable that was read from the request, a text is compared and a
+  number answers 501.
+- A `where()` on a JSON column, and one that compares a date column with a point in time.
 - `get(['name'])` without an order by the key: PHP selects these columns alone, and an index
   that holds them may decide the order of the rows.
 - A relation that joins an integer column with a text one.
-- A `unique` or `exists` validation rule, a queued job, and a cache that is kept in the database.
+
+Jobs go to the app's own queue tables. The queue keeps its times in UTC: where the PHP
+connection's `timezone` has daylight saving time, MySQL refuses such a time in the hour the
+clocks skip, and sending a job answers 500 then.
+
+`unique` and `exists` rules count the rows with PHP's statement and values too.
 
 `firstOrCreate()` and `updateOrCreate()` read, then write, as PHP's do. When another request
 creates the row between the two, PHP reads it again. In a transaction the action opened before,
