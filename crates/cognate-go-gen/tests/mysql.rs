@@ -1057,3 +1057,15 @@ fn mysql_reads_whole_number_and_boolean_columns() {
         assert_eq!(column_kept("tinyint(1)", "tinyint(1)", cast), None);
     }
 }
+
+#[test]
+fn mysql_reads_times_and_long_text_columns_of_any_name() {
+    for ty in ["timestamp", "timestamp(6)", "datetime", "datetime(6)"] {
+        for cast in [None, Some("datetime")] {
+            assert_eq!(column_kept(ty, ty, cast), None, "{ty} {cast:?}");
+        }
+    }
+    for ty in ["tinytext", "text", "mediumtext", "longtext", "char(36)"] {
+        assert_eq!(column_kept(ty, ty, None), None, "{ty}");
+    }
+}
