@@ -41,11 +41,25 @@ impl T<'_, '_> {
 
     /// The connection `Model::on($name)` reads: for a central model the central one, whatever the
     /// name. `on()` sets the model's connection, and its `getConnectionName()` doesn't read it.
-    pub(super) fn connection_read(&self, class: &str, model: &str, name: &str) -> String {
-        self.central(model)
+    /// Without a name PHP reads the current connection: a gap.
+    pub(super) fn connection_read(
+        &mut self,
+        line: u32,
+        class: &str,
+        model: &str,
+        name: &str,
+    ) -> Option<String> {
+        let read = self
+            .central(model)
             .then(|| self.pinned_connection(class))
             .flatten()
-            .unwrap_or_else(|| name.to_owned())
+            .unwrap_or_else(|| name.to_owned());
+        if read.is_empty() {
+            let what = "Model::on() without a name";
+            self.gap(line, GapClass::NotYet, what, format!("`{class}`"));
+            return None;
+        }
+        Some(read)
     }
 
     /// Whether the body of the app's function shows that it uses no database: it, and each function
