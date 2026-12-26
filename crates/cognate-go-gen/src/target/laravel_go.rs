@@ -1945,7 +1945,37 @@ fn bridge_go(app: &App) -> String {
             f.routes
         );
     }
-    s.push_str("package bridgeapp\n\nimport (\n\t\"context\"\n\n\t\"github.com/brf-tech/cognate-laravel/go/bridge\"\n\t\"go.laravel.com/config\"\n\t\"go.laravel.com/routing\"\n\n\t\"app/php\"\n)\n\n// Client is the bridge's client, nil until Setup ran.\nvar Client *bridge.Client\n\n// appKey is APP_KEY, which also signs this app's answers to the connector (PhpSession's\n// reroute).\nvar appKey string\n\n// Setup builds the client from the environment; a configuration the client refuses stops the\n// app from starting.\nfunc Setup(env *config.Env) {\n\tappKey = env.String(\"APP_KEY\", \"\")\n\tclient, err := bridge.New(bridge.ConfigFrom(env), appKey)\n\tif err != nil {\n\t\tpanic(\"bridge: \" + err.Error())\n\t}\n\tClient = client\n}\n\n// Forward registers the forwarded prefixes (COGNATE_BRIDGE_FORWARD) on the bare router.\nfunc Forward(route *routing.Router) {\n\tif Client != nil {\n\t\tClient.ForwardRoutes(route)\n\t}\n}\n\n// Replay carries a checked replay to PHP on a forwarded path, in the signed envelope\n// (bridge.WithReplay), where PHP's own shim applies it.\nfunc Replay(ctx context.Context, path string, replay php.ForwardedReplay) (context.Context, bool) {\n\tif Client == nil || !Client.Config().Forwards(path) {\n\t\treturn ctx, false\n\t}\n\n\treturn bridge.WithReplay(ctx, &bridge.ForwardReplay{ActAs: replay.ActAs, Config: replay.Config, HTTPFakes: replay.HTTPFakes, Now: replay.Now, Token: replay.Token}), true\n}\n");
+    let mut code = String::from(
+        "package bridgeapp\n\nimport (\n\t\"context\"\n\n\t\"github.com/brf-tech/cognate-laravel/go/bridge\"\n\t\"go.laravel.com/config\"\n\t\"go.laravel.com/routing\"\n\n\t\"app/php\"\n)\n\n// Client is the bridge's client, nil until Setup ran.\nvar Client *bridge.Client\n\n// appKey is APP_KEY, which also signs this app's answers to the connector (PhpSession's\n// reroute).\nvar appKey string\n\n// Setup builds the client from the environment; a configuration the client refuses stops the\n// app from starting.\nfunc Setup(env *config.Env) {\n\tappKey = env.String(\"APP_KEY\", \"\")\n\tclient, err := bridge.New(bridge.ConfigFrom(env), appKey)\n\tif err != nil {\n\t\tpanic(\"bridge: \" + err.Error())\n\t}\n\tClient = client\n}\n\n// Forward registers the forwarded prefixes (COGNATE_BRIDGE_FORWARD) on the bare router.\nfunc Forward(route *routing.Router) {\n\tif Client != nil {\n\t\tClient.ForwardRoutes(route)\n\t}\n}\n\n// Replay carries a checked replay to PHP on a forwarded path, in the signed envelope\n// (bridge.WithReplay), where PHP's own shim applies it.\nfunc Replay(ctx context.Context, path string, replay php.ForwardedReplay) (context.Context, bool) {\n\tif Client == nil || !Client.Config().Forwards(path) {\n\t\treturn ctx, false\n\t}\n\n\treturn bridge.WithReplay(ctx, &bridge.ForwardReplay{ActAs: replay.ActAs, Config: replay.Config, HTTPFakes: replay.HTTPFakes, Now: replay.Now, Token: replay.Token}), true\n}\n",
+    );
+    if forwards(app) {
+        let mut list = String::from(
+            "// forward lists the forwarded prefixes. COGNATE_BRIDGE_FORWARD adds to them.\nvar forward = []string{\n",
+        );
+        for f in &app.bridge.forward {
+            let _ = writeln!(list, "\t{},", quote(&written_prefix(f)));
+        }
+        list.push_str("}\n\n");
+        for (at, with) in [
+            (
+                "// Setup builds the client",
+                format!("{list}// Setup builds the client"),
+            ),
+            (
+                "bridge.New(bridge.ConfigFrom(env), appKey)",
+                "bridge.New(bridge.ConfigFrom(env).Forwarding(appKey, forward...), appKey)"
+                    .to_owned(),
+            ),
+            (
+                "the forwarded prefixes (COGNATE_BRIDGE_FORWARD) on",
+                "the forwarded prefixes (forward, COGNATE_BRIDGE_FORWARD) on".to_owned(),
+            ),
+        ] {
+            assert_eq!(code.matches(at).count(), 1, "bridgeapp/bridge.go: {at}");
+            code = code.replace(at, &with);
+        }
+    }
+    s.push_str(&code);
     s
 }
 
@@ -3222,6 +3252,22 @@ fn env_example(driver: Driver, bridge: &BridgeWiring) -> String {
     )
 }
 
+/// A forwarded prefix as the generated app writes it: Livewire's endpoint prefix (`/livewire-` and
+/// 8 hex digits, from the app key) as `{livewire}`, which both sides expand with the running app's
+/// key.
+fn written_prefix(f: &cognate_gen::ir::ForwardPrefix) -> String {
+    let hashed = f.prefix.strip_prefix("/livewire-").is_some_and(|h| {
+        h.len() == 8
+            && h.bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    });
+    if hashed && f.packages.iter().any(|p| p == "livewire/livewire") {
+        "{livewire}".to_owned()
+    } else {
+        f.prefix.clone()
+    }
+}
+
 /// The bridge's variables (the Go target's go/bridge reads Cognate's COGNATE_BRIDGE_* names), when the
 /// app uses the bridge: the PHP app's address and the forwarded prefixes, Livewire's endpoint
 /// prefix (`/livewire-` and 8 hex digits, from the app key) written as `{livewire}`.
@@ -3229,22 +3275,7 @@ fn bridge_env(bridge: &BridgeWiring) -> String {
     if !bridge.is_used() {
         return String::new();
     }
-    let prefixes: Vec<String> = bridge
-        .forward
-        .iter()
-        .map(|f| {
-            let hashed = f.prefix.strip_prefix("/livewire-").is_some_and(|h| {
-                h.len() == 8
-                    && h.bytes()
-                        .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-            });
-            if hashed && f.packages.iter().any(|p| p == "livewire/livewire") {
-                "{livewire}".to_owned()
-            } else {
-                f.prefix.clone()
-            }
-        })
-        .collect();
+    let prefixes: Vec<String> = bridge.forward.iter().map(written_prefix).collect();
     format!(
         "# The PHP app, for the bridge: a Unix socket (unix:///run/php/app.sock) or loopback HTTP.\nCOGNATE_BRIDGE_URL=http://127.0.0.1:8000\n# The routes a package owns (http_forward); the PHP app's cognate-bridge.forward.prefixes\n# must list them too.\nCOGNATE_BRIDGE_FORWARD={}\n",
         prefixes.join(",")
