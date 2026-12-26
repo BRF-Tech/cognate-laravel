@@ -66,7 +66,7 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
         "int_arithmetic" => "an integer operation whose result may leave the integers",
         "in_array_loose" => "`in_array()` of values of different types",
         "mb_strtolower" | "mb_strtoupper" => "a letter whose case PHP versions change differently",
-        "int_key" | "text_int_key" | "json_get_key" | "json_index" => {
+        "int_key" | "key_text" | "text_int_key" | "json_get_key" | "json_index" => {
             "a key of another type than the code reads"
         }
         "where_opt_text" | "where_opt_int" | "where_opt_int_text" => {

@@ -19,6 +19,7 @@ pub struct Writes {
     /// (`Model::finishSave()`), or whether it does isn't known.
     touches: Option<String>,
     fills: Fills,
+    text_key: Option<bool>,
 }
 
 /// What PHP does with one of a model's two timestamps on a write.
@@ -81,6 +82,13 @@ impl Writes {
     /// Why a write that fires the model's events isn't translated for the parents it touches.
     pub fn touches(&self) -> Option<&str> {
         self.touches.as_deref()
+    }
+
+    /// Whether the model's `getKeyType()` is `string`: `find()` and `whereKey()` then compare the
+    /// key with the text of their value (`Builder::whereKey()`), not with the value. `None`: not
+    /// known.
+    pub fn text_key(&self) -> Option<bool> {
+        self.text_key
     }
 
     /// What `fill()` does with `key` (`GuardsAttributes`; the same on Laravel 12 and 13).
@@ -301,6 +309,7 @@ pub(crate) fn of(facts: &Facts, m: &PhpModel, columns: Vec<String>, app: &AppWid
         unguarded: app.unguarded,
         drops: app.drops.clone(),
     };
+    let text_key = text_key(facts, &m.class);
     let chain = match chain(facts, &m.class) {
         Ok(chain) => chain,
         Err(why) => {
@@ -309,6 +318,7 @@ pub(crate) fn of(facts: &Facts, m: &PhpModel, columns: Vec<String>, app: &AppWid
                 updated: Stamp::Unknown(why.clone()),
                 touches: Some(why.clone()),
                 fills: fills(Err(why)),
+                text_key,
             };
         }
     };
@@ -323,7 +333,102 @@ pub(crate) fn of(facts: &Facts, m: &PhpModel, columns: Vec<String>, app: &AppWid
         updated,
         touches: touches(&chain),
         fills: fills(lists(facts, &chain)),
+        text_key,
     }
+}
+
+/// `getKeyType()` of `class` ([`Writes::text_key`]): `$keyType`, `string` where a framework trait
+/// gives the key, and `string` for stancl/tenancy's tenant when the app has an `id_generator`
+/// (`GeneratesIds`).
+fn text_key(facts: &Facts, class: &str) -> Option<bool> {
+    const TENANT: &str = "Stancl\\Tenancy\\Database\\Models\\Tenant";
+    const GENERATES: &str = "Stancl\\Tenancy\\Database\\Concerns\\GeneratesIds";
+    let mut classes = Vec::new();
+    let mut current = class.trim_start_matches('\\').to_owned();
+    let base = loop {
+        if classes.len() > 32 {
+            return None;
+        }
+        let c = source(facts, &current)?;
+        let (parent, traits) = (c.extends.clone(), c.traits.clone());
+        classes.push(c);
+        for t in &traits {
+            add_trait(facts, t.trim_start_matches('\\'), &mut classes).ok()?;
+        }
+        let parent = parent?.trim_start_matches('\\').to_owned();
+        if parent == TENANT || models::cast_base(&parent) {
+            break parent;
+        }
+        current = parent;
+    };
+    let chain = Chain {
+        classes,
+        pivot: base == models::PIVOT,
+    };
+    let methods = [
+        "getKeyType",
+        "setKeyType",
+        "getKeyName",
+        "setKeyName",
+        "uniqueIds",
+        "usesUniqueIds",
+        "getIncrementing",
+        "shouldGenerateId",
+    ];
+    let props = ["keyType", "usesUniqueIds"];
+    if chain
+        .decided(&methods, &props, &["setKeyType", "setKeyName"])
+        .is_some()
+        || chain.classes.iter().any(|c| {
+            c.attributes
+                .iter()
+                .any(|a| a.name.strip_prefix(models::ELOQUENT_ATTRIBUTES) == Some("Table"))
+        })
+    {
+        return None;
+    }
+    let uses = |name: &str| {
+        chain
+            .classes
+            .iter()
+            .flat_map(|c| &c.traits)
+            .any(|t| t.trim_start_matches('\\') == name)
+    };
+    if [
+        "HasUuids",
+        "HasUlids",
+        "HasVersion4Uuids",
+        "HasVersion7Uuids",
+    ]
+    .iter()
+    .any(|t| uses(&format!("Illuminate\\Database\\Eloquent\\Concerns\\{t}")))
+    {
+        return Some(true);
+    }
+    if base == TENANT || uses(GENERATES) {
+        match id_generator(facts)? {
+            Expr::ClassName(_) => return Some(true),
+            Expr::Null => {}
+            _ => return None,
+        }
+    }
+    match chain.declared("keyType") {
+        None => Some(false),
+        Some(Expr::Str(s)) => Some(s == "string"),
+        Some(_) => None,
+    }
+}
+
+/// `id_generator` as `config/tenancy.php` writes it.
+fn id_generator(facts: &Facts) -> Option<Expr> {
+    let parsed = facts.parse("config/tenancy.php")?;
+    parsed.statements.iter().find_map(|s| match s {
+        php::Stmt::Return(_, Some(Expr::Array(items))) => items
+            .iter()
+            .find(|i| matches!(&i.key, Some(Expr::Str(k)) if k == "id_generator"))
+            .map(|i| i.value.clone()),
+        _ => None,
+    })
 }
 
 /// The classes a model is built from, in the order PHP looks a property or a constant up.

@@ -500,11 +500,6 @@ pub(crate) fn analyze_with_tables(
     // The app-level rules: the app's own methods a handler calls, its models, and the request
     // attributes its translated middleware set (every app middleware is translated first, so a
     // handler reached by several routes knows them all).
-    // A checked action shares the application's translated helpers, request
-    // inputs and feature flags. Keep unrelated workers out of the model pool.
-    let mysql = driver == Some(ir::Driver::MySql);
-    let empty = BTreeMap::new();
-    let worker_structs = if mysql { &empty } else { structs };
     let mut app = body::AppCtx::new(facts, structs, models, &route_names, services);
     app.failing_jobs.clone_from(failing_jobs);
     app.kept_models = kept.clone();
@@ -1392,19 +1387,7 @@ pub(crate) fn analyze_with_tables(
 
     // Jobs and commands call the app's functions and services as handlers do: those are
     // translated into the same `src/app_code.rs`.
-    let classes = if mysql {
-        let mut worker = body::AppCtx::new(facts, worker_structs, &[], &route_names, services);
-        worker.driver = driver;
-        worker.kept_models = kept.clone();
-        worker.failing_jobs.clone_from(failing_jobs);
-        let out = classes(&worker, &ctx_fields, &relations);
-        app.sent_jobs
-            .borrow_mut()
-            .append(&mut worker.sent_jobs.borrow_mut());
-        out
-    } else {
-        classes(&app, &ctx_fields, &relations)
-    };
+    let classes = classes(&app, &ctx_fields, &relations);
     let sent = app.sent_jobs.borrow();
     let failing_jobs = (classes.jobs.iter())
         .filter(|j| j.body.is_none() && sent.contains(&j.php_class))
@@ -3100,18 +3083,6 @@ fn translate_middleware(
     };
     let (mut result, counts, uses) = body::translate_middleware(&ctx, handle);
     let mut stopped = Vec::new();
-    if let Some(app) = mctx.app
-        && app.driver == Some(ir::Driver::MySql)
-        && let Some(reason) = crate::mysql::middleware_query(handle, app)
-    {
-        stopped.push(Gap {
-            class: GapClass::NotYet,
-            construct: "unverified MySQL middleware query".to_owned(),
-            location: Some(format!("{file}:{}", handle.line)),
-            evidence: format!("`{class}`: {reason}"),
-            bridge: None,
-        });
-    }
     if let Some((location, evidence)) = terminates(facts, class) {
         stopped.push(Gap {
             class: GapClass::NotYet,
@@ -3920,37 +3891,9 @@ impl Builder {
                     form_request::read_fields(&mut f, uri_params);
                     form_request::read_input(&mut f, uri_params);
                     app.guard.replace(guard);
+                    // A request class that isn't read may ask the database.
+                    let unverified = unknown_form.then(|| "FormRequest".to_owned());
                     // Inputs for every validate() in the body.
-                    let checked = mysql.filter(|ctx| {
-                        r.bindings.iter().flatten().all(|b| {
-                            b.field.as_deref() == Some("id")
-                                || (f.body.len() == 1
-                                    && b.field_from == "route"
-                                    && ctx
-                                        .structs
-                                        .get(&b.class)
-                                        .and_then(|name| ctx.models.get(name))
-                                        .is_some_and(|m| {
-                                            m.fields.iter().any(|field| {
-                                                Some(field.name.as_str()) == b.field.as_deref()
-                                                    && field.column.is_none()
-                                                    && !field.nullable
-                                                    && !field.json_text
-                                                    && field.ty == ir::FieldType::Text
-                                            })
-                                        }))
-                        }) && (crate::mysql::verified_action(&f, ctx)
-                            || crate::mysql::controller(&class, &f, ctx))
-                    });
-                    // A successfully opened FormRequest already includes the
-                    // authorization and validation code in the checked action.
-                    let mut unverified = if unknown_form {
-                        Some("FormRequest".to_owned())
-                    } else {
-                        mysql
-                            .filter(|_| checked.is_none())
-                            .map(|ctx| crate::mysql::unmeasured(&f, ctx))
-                    };
                     let calls = inputs::validate_calls(&f.body);
                     let routes = reach.get(&r.action).cloned().unwrap_or_default();
                     let mut first_input: Option<(String, String, ir::Input)> = None;
@@ -3992,12 +3935,6 @@ impl Builder {
                             facts,
                         ) {
                             Ok(input) => {
-                                if mysql.is_some()
-                                    && let Some(reason) =
-                                        crate::mysql::validation_query(&input.rules, app)
-                                {
-                                    unverified = Some(reason.to_owned());
-                                }
                                 // Where it stands, for a `validate()` that isn't the first
                                 // statement (`body_app.rs`).
                                 app.inputs.borrow_mut().insert(

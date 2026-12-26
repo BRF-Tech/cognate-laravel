@@ -87,14 +87,39 @@ more than the fourteen PHP binds. `true` written to a number column answers one 
 `update()` in a variable, the model's JSON shows a column without a cast as the request sent it
 (`"7"`, `true`), on every database.
 
-`orderBy()` on an integer column and a `where()` that compares one with a whole number in the
-code run on the server, as `increment()` and `decrement()` do. Text key lookups, ordering and `LIKE` run on the server
-so its case, accent and trailing-space rules apply. Supported actions include form writes,
-single-key updates that return the number of changed rows, shared and exclusive locking
-reads, and literal batches for `upsert`. A batch needs complete rows, explicit positive
-IDs, one text column to update and no automatic timestamps. MySQL checks every unique
-index for conflicts, even when the second argument names only `id`. An unsupported query
-in a controller action can produce a named 501 before the write.
+A query runs on the server with the statement and the bound values PHP would send in a session
+with PHP's settings, so the server's case, accent and trailing-space rules and its ordering
+apply. What it would answer otherwise is a named 501, before the action's first write:
+
+- A number the generated code holds as a text, compared with a text column. PHP binds it as a
+  number and MySQL then compares the text as numbers: `where('name', 5)` finds `5 oars`. A number
+  in the query itself, one in the code or `$request->input('name')`, is bound as PHP binds it.
+  Where a query compares a variable that was read from the request, a text is compared and a
+  number answers 501.
+- `where()` of a text column with a value a service gave, such as a field of decoded JSON, itself or
+  through an array given to a method. `find()` with such a value is translated: PHP makes text of it
+  where the model's key type is `string`.
+- A `where()` on a JSON column.
+- `get(['notes'])` of a JSON or enum column, or of a model with a connection of its own, without
+  an order by the key: PHP selects these columns alone, and an index that holds them may decide
+  the order of the rows.
+- A write that a package makes.
+- A relation that joins an integer column with a text one.
+
+Jobs go to the app's own queue tables. The queue keeps its times in UTC: where the PHP
+connection's `timezone` has daylight saving time, MySQL refuses such a time in the hour the
+clocks skip, and sending a job answers 500 then.
+
+`unique` and `exists` rules count the rows with PHP's statement and values too.
+
+`firstOrCreate()` and `updateOrCreate()` read, then write, as PHP's do. When another request
+creates the row between the two, PHP reads it again. In a transaction the action opened before,
+that second read sees the older snapshot in PHP and may miss the row, and there the generated app
+may answer otherwise.
+
+Literal batches for `upsert` need complete rows, explicit positive IDs, one text column to update
+and no automatic timestamps. MySQL checks every unique index for conflicts, even when the second
+argument names only `id`.
 
 For the generated application set `DB_CONNECTION=mysql`, `DB_DATABASE`, `DB_USERNAME`,
 `DB_PASSWORD`, `DB_HOST` and `DB_PORT`, or use a MySQL `DATABASE_URL` without query options.
@@ -105,9 +130,7 @@ retains its own time zone. Laravel Rust 0.5.0 sets UTC in `db/driver/mysql.rs:78
 The generated connection restores the PHP setting through `ConnectionConfig::initialize`
 on each new connection (`db/pools.rs:345–350`).
 
-A middleware may ask the database for a text column with a value that is text in PHP: a string
-in the code, a header or a `hash()`. Any other query in a middleware answers 501, a number the
-request sent among them, because MySQL compares a number with a text column as numbers.
+The same rule holds in a middleware, which reads parameters and headers as text.
 
 A view that reads a relation joined on text needs that relation loaded with `with()` or `load()`;
 otherwise the page answers 501. PHP looks up each row by the column's collation there, and the
@@ -402,8 +425,9 @@ One `#[model]` struct per PHP model:
   model exactly on the column's type (`object`, `collection`, Eloquent's `AsArrayObject` and
   `AsCollection`, a date cast with a format, `json:unicode`, an integer-backed enum, a custom cast class, `string` on an integer column, ...) leaves the
   column out, the gap naming the cast and the column type; the column never keeps its bare type
-  under a cast PHP applies. `encrypted` casts are kept as stored text and left out of JSON
-  (decrypting them isn't generated yet). A `json`/`jsonb` column without a cast is the text the
+  under a cast PHP applies. `encrypted` casts are kept as stored text and left out of JSON:
+  a statement that writes the model as JSON, or one with a relation to it, answers 501 unless
+  `$hidden` keeps the column out of PHP's JSON too. A `json`/`jsonb` column without a cast is the text the
   database returns, as in PHP; writing anything but text or null to it answers 501.
 - **Casts model:show didn't confirm.** `model:show` lists no attributes for a table it can't
   read (a tenant's), and may miss a column. A column it didn't list takes the cast the model's
@@ -4965,8 +4989,8 @@ differential test covers behaviour, on the same requests.
   the model takes from a trait or a parent class included; for a column model:show didn't list,
   the one the provable cast set gives it). The model's own `casts()` or `$casts` only guards it:
   a source that declares another cast, or one where model:show reported none, is a gap naming
-  both. A model passed to a view carries the stored (encrypted) value: a view that prints an
-  encrypted column isn't checked yet.
+  both. A view that reads an encrypted or a `$hidden` column of a model is a gap: its data has
+  neither.
 - Tenant schemas (stancl/tenancy) aren't created by the base migration; tenant models are typed
   from the schema given after the default one.
 - Served disks: PHP asks libmagic for a file's type; the generated handler knows the signatures of
