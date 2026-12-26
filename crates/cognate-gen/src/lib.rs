@@ -365,7 +365,11 @@ fn analyze_with_models(
         );
     }
 
-    let c = config::analyze(&facts);
+    let mut c = config::analyze(&facts);
+    let (connection, notes) = config::connection_settings(&facts, driver, &db.schemas)?;
+    if let Some(unit) = c.units.iter_mut().find(|u| u.id == "config:database") {
+        unit.reasons.extend(notes);
+    }
     units.extend(c.units);
 
     // Application services: every class under app/** and Modules/** the generators above don't
@@ -770,6 +774,7 @@ fn analyze_with_models(
         driver,
         requires_db_sticky: c.requires_db_sticky,
         journal_mode: c.journal_mode,
+        connection,
         models: m.models,
         enums: m.enums,
         morphs: m.morphs,

@@ -16,6 +16,7 @@ pub struct App {
     /// Read replicas need an explicit setting when PHP may override its default.
     pub requires_db_sticky: bool,
     pub journal_mode: JournalMode,
+    pub connection: ConnectionSettings,
     /// `config('app.timezone')`: the zone of the generated clock (`src/clock.rs`).
     pub timezone: LangSetting,
     /// The app's own methods handlers call, translated (`src/app_code.rs`).
@@ -1517,6 +1518,51 @@ pub struct Lang {
     pub json: Vec<(String, Vec<(String, String)>)>,
     /// `lang/<locale>/<group>.php` merged over the lang paths, and package overrides.
     pub groups: Vec<LangGroup>,
+}
+
+/// What PHP's SQLite or PostgreSQL connection sets on each session that may change an answer
+/// (config/database.php). The default is a connection that sets nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ConnectionSettings {
+    /// SQLite's `foreign_key_constraints`: off when the connection doesn't name it.
+    pub foreign_keys: Toggle,
+    /// PostgreSQL's `search_path`; `None` leaves the server's.
+    pub search_path: Option<LangSetting>,
+    /// PostgreSQL's `sslmode`, when it is one of [`SSL_MODES`] or a variable.
+    pub sslmode: Option<LangSetting>,
+    /// Variables a setting reads that the generated application supports only with some values.
+    pub checks: Vec<EnvCheck>,
+}
+
+/// The modes that refuse a connection without TLS, the weakest first.
+pub const SSL_MODES: [&str; 3] = ["require", "verify-ca", "verify-full"];
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Toggle {
+    pub env: Option<String>,
+    pub default: bool,
+}
+
+/// `accepted` is in lower case; the variable may also have no value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnvCheck {
+    pub env: String,
+    pub key: &'static str,
+    pub accepted: &'static [&'static str],
+}
+
+impl EnvCheck {
+    /// What the generated application says when it stops.
+    pub fn refusal(&self) -> String {
+        let only = match self.accepted.first() {
+            Some(value) => format!("only as {value}"),
+            None => "only without a value".to_owned(),
+        };
+        format!(
+            "config/database.php reads the connection's {} from {}, which this application supports {only}",
+            self.key, self.env
+        )
+    }
 }
 
 /// The journal mode of PHP's SQLite connection (`journal_mode` in config/database.php).

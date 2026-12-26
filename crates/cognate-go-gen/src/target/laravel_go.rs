@@ -3058,6 +3058,87 @@ fn connection_name_test_go(mut test: String, driver: Driver) -> String {
     test
 }
 
+/// The session PHP's SQLite or PostgreSQL connection opens (config/database.php).
+fn connection_settings(app: &App) -> String {
+    let settings = &app.connection;
+    let mut s = String::new();
+    for check in &settings.checks {
+        let accepted: Vec<String> = std::iter::once("")
+            .chain(check.accepted.iter().copied())
+            .map(quote)
+            .collect();
+        let _ = write!(
+            s,
+            "\tswitch strings.ToLower(env.String({})) {{\n\tcase {}:\n\tdefault:\n\t\tpanic({})\n\t}}\n",
+            quote(&check.env),
+            accepted.join(", "),
+            quote(&check.refusal())
+        );
+    }
+    match app.driver {
+        Driver::Sqlite => {
+            const OFF: &str =
+                "cfg.Database.Init = append(cfg.Database.Init, \"PRAGMA foreign_keys = OFF\")";
+            let keys = &settings.foreign_keys;
+            if let Some(name) = &keys.env {
+                let default = if keys.default { "true" } else { "false" };
+                let _ = write!(
+                    s,
+                    "\tswitch strings.ToLower(env.String({}, {})) {{\n\tcase \"0\", \"false\", \"(false)\":\n\t\t{OFF}\n\t}}\n",
+                    quote(name),
+                    quote(default)
+                );
+            } else if !keys.default {
+                let _ = writeln!(s, "\t{OFF}");
+            }
+        }
+        Driver::Postgres => {
+            if let Some(path) = &settings.search_path {
+                if let Some(name) = &path.env {
+                    let _ = write!(
+                        s,
+                        "\tschemas := strings.FieldsFunc(env.String({}, {}), func(c rune) bool {{ return strings.ContainsRune(\" \\t\\r\\n\\v\\f,\\\"'\", c) }})\n\tif len(schemas) > 0 {{\n\t\tcfg.Database.Init = append(cfg.Database.Init, \"SET search_path TO \\\"\"+strings.Join(schemas, \"\\\", \\\"\")+\"\\\"\")\n\t}}\n",
+                        quote(name),
+                        quote(&path.default)
+                    );
+                } else if let Some(sql) = cognate_gen::config::set_search_path(&path.default) {
+                    let _ = writeln!(
+                        s,
+                        "\tcfg.Database.Init = append(cfg.Database.Init, {})",
+                        quote(&sql)
+                    );
+                }
+            }
+            if let Some(mode) = &settings.sslmode {
+                let asked = ssl_mode(mode);
+                let modes: Vec<String> = cognate_gen::ir::SSL_MODES
+                    .iter()
+                    .enumerate()
+                    .map(|(at, mode)| format!("{}: {}", quote(mode), at + 1))
+                    .collect();
+                let _ = write!(
+                    s,
+                    "\tsslModes := map[string]int{{{}}}\n\tused := \"\"\n\tif u, err := url.Parse(cfg.Database.URL); err == nil {{\n\t\tused = u.Query().Get(\"sslmode\")\n\t}}\n\tif asked := {asked}; sslModes[used] < sslModes[asked] {{\n\t\tpanic(\"config/database.php asks for sslmode=\" + asked + \": add it to DATABASE_URL\")\n\t}}\n",
+                    modes.join(", ")
+                );
+            }
+        }
+        Driver::MySql => {}
+    }
+    if s.is_empty() {
+        return s;
+    }
+    format!("\t// The session PHP's connection opens (config/database.php).\n{s}")
+}
+
+/// The `sslmode` PHP's PostgreSQL connection asks for.
+fn ssl_mode(mode: &cognate_gen::ir::LangSetting) -> String {
+    match &mode.env {
+        Some(name) => format!("env.String({}, {})", quote(name), quote(&mode.default)),
+        None => quote(&mode.default),
+    }
+}
+
 /// The name of PHP's default database connection where `DB_CONNECTION` isn't set.
 fn default_connection(driver: Driver) -> &'static str {
     match driver {
@@ -3288,6 +3369,9 @@ fn bootstrap(
         Driver::Postgres => "go.laravel.com/db/postgres",
     };
     imports.insert(driver.to_owned());
+    if connection_settings(app).contains("strings.") {
+        imports.insert("strings".to_owned());
+    }
     if app.queue.is_some() {
         imports.insert("go.laravel.com/queue".to_owned());
     }
@@ -3468,6 +3552,24 @@ fn bootstrap(
     if uses_bridge(app) {
         s.push_str("\tbridgeapp.Setup(env)\n");
     }
+    if let Some(mysql) = &app.migration.mysql {
+        let setting = |item: &Option<cognate_gen::ir::LangSetting>, fallback: &str| {
+            let Some(item) = item else {
+                return quote(fallback);
+            };
+            match &item.env {
+                Some(key) => format!("env.String({}, {})", quote(key), quote(&item.default)),
+                None => quote(&item.default),
+            }
+        };
+        let zone = setting(&mysql.settings.timezone, "");
+        let collation = setting(&mysql.settings.collation, "utf8mb4_unicode_ci");
+        let _ = writeln!(
+            s,
+            "\tcfg.Database.Init = append(cfg.Database.Init, mysqlSession({zone}, {collation}))"
+        );
+    }
+    s.push_str(&connection_settings(app));
     if tenancy(app) && app.driver != Driver::Sqlite {
         s.push_str("\t// A tenant's connection is the default one, in the tenant's schema or database.\n\tbridgeapp.Database = cfg.Database.Connection\n");
     }
@@ -3529,23 +3631,6 @@ fn bootstrap(
             .collect();
         let _ = writeln!(s, "\tphp.DontFlash = []string{{{}}}", names.join(", "));
     }
-    if let Some(mysql) = &app.migration.mysql {
-        let setting = |item: &Option<cognate_gen::ir::LangSetting>, fallback: &str| {
-            let Some(item) = item else {
-                return quote(fallback);
-            };
-            match &item.env {
-                Some(key) => format!("env.String({}, {})", quote(key), quote(&item.default)),
-                None => quote(&item.default),
-            }
-        };
-        let zone = setting(&mysql.settings.timezone, "");
-        let collation = setting(&mysql.settings.collation, "utf8mb4_unicode_ci");
-        let _ = writeln!(
-            s,
-            "\tcfg.Database.Init = append(cfg.Database.Init, mysqlSession({zone}, {collation}))"
-        );
-    }
     if app.driver == Driver::Sqlite {
         s.push_str(
             "\t// The diff harness copies a snapshot over the file between requests, and one connection\n\t// rereads it.\n\tcfg.Database.MaxConnections = 1\n",
@@ -3589,8 +3674,12 @@ fn bootstrap(
     } else {
         let _ = write!(
             s,
-            "// databaseURL is the URL of PHP's default connection (config/database.php's defaults). Another\n// connection's name keeps the app from starting: it isn't taken for SQLite.\nfunc databaseURL(env *config.Env) string {{\n\tconnection := env.Value(\"DB_CONNECTION\", {}, func(name string) (string, error) {{\n\t\tif name == \"sqlite\" || name == \"pgsql\" {{\n\t\t\treturn name, nil\n\t\t}}\n\n\t\treturn \"\", fmt.Errorf(\"the app reaches the connections sqlite and pgsql, not %q (set DATABASE_URL for one of another name)\", name)\n\t}})\n\tif connection == \"pgsql\" {{\n\t\tu := url.URL{{\n\t\t\tScheme: \"postgres\",\n\t\t\tUser:   url.UserPassword(env.String(\"DB_USERNAME\", \"root\"), env.String(\"DB_PASSWORD\", \"\")),\n\t\t\tHost:   env.String(\"DB_HOST\", \"127.0.0.1\") + \":\" + env.String(\"DB_PORT\", \"5432\"),\n\t\t\tPath:   \"/\" + env.String(\"DB_DATABASE\", \"laravel\"),\n\t\t}}\n\t\tquery := url.Values{{}}\n\t\tquery.Set(\"sslmode\", env.String(\"DB_SSLMODE\", \"prefer\"))\n\t\tu.RawQuery = query.Encode()\n\n\t\treturn u.String()\n\t}}\n\n\treturn \"sqlite:\" + env.String(\"DB_DATABASE\", \"database/database.sqlite\")\n}}\n\n",
-            quote(default_connection)
+            "// databaseURL is the URL of PHP's default connection (config/database.php's defaults). Another\n// connection's name keeps the app from starting: it isn't taken for SQLite.\nfunc databaseURL(env *config.Env) string {{\n\tconnection := env.Value(\"DB_CONNECTION\", {}, func(name string) (string, error) {{\n\t\tif name == \"sqlite\" || name == \"pgsql\" {{\n\t\t\treturn name, nil\n\t\t}}\n\n\t\treturn \"\", fmt.Errorf(\"the app reaches the connections sqlite and pgsql, not %q (set DATABASE_URL for one of another name)\", name)\n\t}})\n\tif connection == \"pgsql\" {{\n\t\tu := url.URL{{\n\t\t\tScheme: \"postgres\",\n\t\t\tUser:   url.UserPassword(env.String(\"DB_USERNAME\", \"root\"), env.String(\"DB_PASSWORD\", \"\")),\n\t\t\tHost:   env.String(\"DB_HOST\", \"127.0.0.1\") + \":\" + env.String(\"DB_PORT\", \"5432\"),\n\t\t\tPath:   \"/\" + env.String(\"DB_DATABASE\", \"laravel\"),\n\t\t}}\n\t\tquery := url.Values{{}}\n\t\tquery.Set(\"sslmode\", {sslmode})\n\t\tu.RawQuery = query.Encode()\n\n\t\treturn u.String()\n\t}}\n\n\treturn \"sqlite:\" + env.String(\"DB_DATABASE\", \"database/database.sqlite\")\n}}\n\n",
+            quote(default_connection),
+            sslmode = app.connection.sslmode.as_ref().map_or_else(
+                || "env.String(\"DB_SSLMODE\", \"prefer\")".to_owned(),
+                ssl_mode
+            )
         );
     }
 
