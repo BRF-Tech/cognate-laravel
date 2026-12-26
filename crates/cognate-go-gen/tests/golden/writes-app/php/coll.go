@@ -6,7 +6,6 @@ package php
 import (
 	"encoding/json"
 	"strconv"
-	"strings"
 )
 
 // Laravel's collections of array values: PHP's array functions
@@ -193,97 +192,29 @@ func CollUnique(v any) (any, error) {
 	return KeyedArray(kept), nil
 }
 
-// numericText is PHP 8's numeric string: optional surrounding whitespace, a sign, digits with
-// an optional fraction, an optional exponent.
-func numericText(s string) (float64, bool) {
-	t := strings.Trim(s, " \t\n\r\x0b\x0c")
-	if t == "" {
-		return 0, false
-	}
-	body := strings.TrimLeft(t[:1], "+-") + t[1:]
-	i, digits := 0, false
-	for i < len(body) && body[i] >= '0' && body[i] <= '9' {
-		i++
-		digits = true
-	}
-	if i < len(body) && body[i] == '.' {
-		i++
-		for i < len(body) && body[i] >= '0' && body[i] <= '9' {
-			i++
-			digits = true
-		}
-	}
-	if !digits {
-		return 0, false
-	}
-	if i < len(body) && (body[i] == 'e' || body[i] == 'E') {
-		i++
-		if i < len(body) && (body[i] == '+' || body[i] == '-') {
-			i++
-		}
-		exp := false
-		for i < len(body) && body[i] >= '0' && body[i] <= '9' {
-			i++
-			exp = true
-		}
-		if !exp {
-			return 0, false
-		}
-	}
-	if i != len(body) {
-		return 0, false
-	}
-	f, err := strconv.ParseFloat(t, 64)
-
-	return f, err == nil
-}
-
-// asNumber is a decoded number as a float.
-func asNumber(v any) (float64, bool) {
+// textOrNumber is a decoded text or number as PHP holds it, ok false for any other value.
+func textOrNumber(v any) (any, bool) {
 	switch v := v.(type) {
-	case int64:
-		return float64(v), true
-	case float64:
+	case string, int64, float64:
 		return v, true
 	case json.Number:
-		f, err := v.Float64()
-		return f, err == nil
+		return number(v), true
 	}
 
-	return 0, false
+	return nil, false
 }
 
-// looseScalarEqual is PHP 8's == between two scalars, as array_unique(.., SORT_REGULAR)
-// compares them: numeric strings as numbers, an int and a numeric string too, other strings
-// byte by byte.
+// looseScalarEqual is PHP 8's == between two texts or numbers (phpCompare), as array_unique(..,
+// SORT_REGULAR) compares them.
 func looseScalarEqual(a, b any) (bool, error) {
-	as, aText := a.(string)
-	bs, bText := b.(string)
-	an, aNum := asNumber(a)
-	bn, bNum := asNumber(b)
-	switch {
-	case aText && bText:
-		p, pok := numericText(as)
-		q, qok := numericText(bs)
-		if pok && qok {
-			return p == q, nil
-		}
-		return as == bs, nil
-	case aNum && bNum:
-		return an == bn, nil
-	case aNum && bText:
-		if q, ok := numericText(bs); ok {
-			return an == q, nil
-		}
-		return Str(a) == bs, nil
-	case aText && bNum:
-		if p, ok := numericText(as); ok {
-			return p == bn, nil
-		}
-		return as == Str(b), nil
+	x, xOK := textOrNumber(a)
+	y, yOK := textOrNumber(b)
+	if !xOK || !yOK {
+		return false, NotTranslatedHere("unique() of arrays, booleans or null isn't translated")
 	}
+	c, _ := phpCompare(x, y)
 
-	return false, NotTranslatedHere("unique() of arrays, booleans or null isn't translated")
+	return c == 0, nil
 }
 
 // FirstOf is first() of a list of models: nil when it is empty.

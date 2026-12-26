@@ -515,12 +515,7 @@ func Compare(a, b Value) int {
 	case isNumber(a) && isNumber(b):
 		return cmpNum(a, b)
 	case aStr && bStr:
-		n, nok := NumericStr(as)
-		m, mok := NumericStr(bs)
-		if nok && mok {
-			return cmpNum(n, m)
-		}
-		return sign(strings.Compare(as, bs))
+		return php.CompareTexts(as, bs)
 	case isNaN(a) && bStr, aStr && isNaN(b):
 		// NAN and a string are uncomparable, whichever comes first.
 		return 1
