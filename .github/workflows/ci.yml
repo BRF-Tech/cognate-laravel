@@ -204,7 +204,9 @@ jobs:
         run: bash .github/scripts/test-kept-columns.sh
       - name: What the applications logged
         if: failure()
-        run: find "$RUNNER_TEMP" -maxdepth 4 -name '*.log' -path '*/answers/*' -exec tail -n 5 {} +
+        run: |
+          find "$RUNNER_TEMP" -maxdepth 4 -name '*.log' -path '*/answers/*' -exec tail -n 5 {} +
+          find "$RUNNER_TEMP" -maxdepth 4 -name '*.log' -path '*/answers/*' -exec grep -h ERROR {} + | grep -v 'Not Implemented' | head -n 60 || true
 
   php:
     runs-on: ubuntu-latest
