@@ -5112,7 +5112,7 @@ impl T<'_, '_> {
         if method == "pluck" {
             return Some(self.app_query(line, cur));
         }
-        if method != "map" || args.len() != 1 {
+        if method != "map" || args.len() != 1 || !args[0].plain() {
             return None;
         }
         let Expr::Closure(f) = &args[0].value else {

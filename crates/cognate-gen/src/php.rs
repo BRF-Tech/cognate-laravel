@@ -766,7 +766,8 @@ pub fn visit_expr(e: &Expr, f: &mut dyn FnMut(&Expr)) {
     for_each_child(e, &mut |c| visit_expr(c, f));
 }
 
-static NAMED: std::sync::LazyLock<Expr> = std::sync::LazyLock::new(|| {
+/// What stands for a named or spread argument.
+pub(crate) static NAMED: std::sync::LazyLock<Expr> = std::sync::LazyLock::new(|| {
     Expr::Unsupported("a call with named or spread arguments".to_owned())
 });
 
