@@ -10939,14 +10939,21 @@ fn a_tenants_columns_are_not_its_attributes() {
         copy_app(&opts.app_dir, &app);
         let path = app.join("app/Http/Controllers/NoteController.php");
         let source = std::fs::read_to_string(&path).unwrap();
-        let start = source.find("        $found = Tenant::find($tenant);").unwrap();
+        let start = source
+            .find("        $found = Tenant::find($tenant);")
+            .unwrap();
         let end = start + source[start..].find("\n    }").unwrap();
         let changed = format!("{}        {body}{}", &source[..start], &source[end..]);
         std::fs::write(&path, changed).unwrap();
         opts.app_dir = app;
         let report = serde_json::to_value(cognate_gen::generate(&opts).unwrap().report).unwrap();
         let id = "handler:App\\Http\\Controllers\\NoteController@board";
-        let unit = report["units"].as_array().unwrap().iter().find(|u| u["id"] == id).unwrap();
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap();
         if unit["status"] == "generated" {
             bad.push(body);
         }
@@ -10964,7 +10971,12 @@ fn a_tenants_key_is_enough_to_run_in_it() {
         let report = serde_json::to_value(cognate_gen::generate(&options(fixture)).unwrap().report);
         let report = report.unwrap();
         let id = format!("handler:App\\Http\\Controllers\\{handler}");
-        let unit = report["units"].as_array().unwrap().iter().find(|u| u["id"] == id).unwrap();
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap();
         assert_eq!(unit["status"], "generated", "{id}: {}", unit["gaps"]);
     }
 }

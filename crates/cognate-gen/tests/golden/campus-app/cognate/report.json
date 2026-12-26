@@ -74,7 +74,7 @@
       "file": "src/models/campus.rs",
       "source": "app/Models/Campus.php",
       "details": {
-        "fields": 4,
+        "fields": 1,
         "relations": 0
       }
     },

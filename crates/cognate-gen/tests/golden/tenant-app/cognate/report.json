@@ -1304,7 +1304,7 @@
       "file": "src/models/tenant.rs",
       "source": "app/Models/Tenant.php",
       "details": {
-        "fields": 4,
+        "fields": 1,
         "relations": 0
       }
     },
