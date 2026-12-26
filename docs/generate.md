@@ -3950,7 +3950,7 @@ rules, with the views it includes and extends:
   `isset`/`empty`, `url()`, `asset()`, `route('name')` of a route without parameters (its URL),
   `csrf_token()`, `old()`, `count()`, `config('app.name')`,
   `app()->version()` (the Laravel release php-facts records; a development branch is a gap),
-  Carbon's `toIso8601String()`, `str_replace()` with text (`php_str_replace`).
+  Carbon's `toIso8601String()` (in the app's time zone), `str_replace()` with text (`php_str_replace`).
 - Translations and the locale: `__()`/`trans()` → `php_trans(key, {..}, locale)`,
   `trans_choice()` → `php_trans_choice(..)`, `@lang(..)` and `@choice(..)` unescaped, as Blade
   echoes them, `app()->getLocale()` and `config('app.locale')` → `php_locale()`. The handler

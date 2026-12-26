@@ -91,6 +91,7 @@ foreach ([1, 2, 3] as $id) {
         $cases[] = ['GET', "lanterns/$id/page/$page", null];
     }
     $cases[] = ['GET', "lanterns/$id/read", null];
+    $cases[] = ['GET', "lanterns/$id/iso", null];
 }
 foreach (['each', 'eachSafe', 'eachShelf'] as $page) {
     $cases[] = ['GET', "page/$page", null];
