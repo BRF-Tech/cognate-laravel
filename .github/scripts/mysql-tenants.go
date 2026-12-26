@@ -367,4 +367,50 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 			t.Errorf("%s for %q answered %d %v; want %d %v", want.route, want.harbor, res.Code, got, want.status, want.names)
 		}
 	}
+
+	// A write of a model on the central connection is made there, and stays when the tenant's
+	// transaction is undone. One this app doesn't translate writes nowhere. Without a tenant both
+	// are one connection, so its transaction takes both back.
+	unchanged, tenant := "north,south,gone", "tenant_north:n1,n2,n3"
+	for _, want := range []struct {
+		route   string
+		status  int
+		central string
+	}{
+		{"quayset", 200, "north,set,gone"},
+		{"quaydrop", 200, "north,gone"},
+		{"quayfirst", 204, "north,south,gone,first"},
+		{"quayupsert", 204, "north,renamed,gone"},
+		{"quaygone", 204, "north,gone"},
+		{"quayundone", 500, "north,kept,gone,too"},
+		{"centralundone", 500, unchanged},
+		{"quaymade", 501, unchanged},
+		{"quayfilled", 501, unchanged},
+		{"quaysaved", 501, unchanged},
+		{"quayforced", 501, unchanged},
+		{"quaydraft", 501, unchanged},
+		{"quayread", 501, unchanged},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/api/check/"+want.route, strings.NewReader(""))
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("X-Harbor", "north")
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		here, err := names(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		there, err := bridgeapp.RunIn(r, "1", names)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Code != want.status || here != os.Getenv("DB_DATABASE")+":"+want.central || there != tenant {
+			t.Errorf("%s answered %d, with %q and %q; want %d, %q and %q", want.route, res.Code, here, there, want.status, want.central, tenant)
+		}
+		for _, query := range []string{"DELETE FROM barges", "INSERT INTO barges (id, name) VALUES (1, 'north'), (2, 'south'), (3, 'gone')"} {
+			if _, err := db.Exec(r, query); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 }

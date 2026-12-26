@@ -300,6 +300,45 @@ mod tenants {
                     assert_eq!(got, names, "{route} {header:?}");
                 }
             }
+            // A write of a model on the central connection is made there, and stays when the
+            // tenant's transaction is undone. One this app doesn't translate writes nowhere.
+            // Without a tenant both are one connection, so its transaction takes both back.
+            let (all, tenant) = ("north,south,gone", "tenant_north:n1,n2,n3");
+            let mut wrong = Vec::new();
+            for (route, status, central) in [
+                ("quayset", 200, "north,set,gone"),
+                ("quaydrop", 200, "north,gone"),
+                ("quayfirst", 204, "north,south,gone,first"),
+                ("quayupsert", 204, "north,renamed,gone"),
+                ("quaygone", 204, "north,gone"),
+                ("quayundone", 500, "north,kept,gone,too"),
+                ("centralundone", 500, all),
+                ("quaymade", 501, all),
+                ("quayfilled", 501, all),
+                ("quaysaved", 501, all),
+                ("quayforced", 501, all),
+                ("quaydraft", 204, "north,south,gone,draft"),
+                ("quayread", 501, all),
+            ] {
+                let request = app.request(Method::POST, &format!("/api/check/{route}")).header("host", "localhost").header("accept", "application/json").header("x-harbor", "north");
+                let answered = request.await.status().as_u16();
+                let (here, there) = app
+                    .scope(async || -> laravel::Result<_> {
+                        let rows = (names().await?, run_in("1", names()).await?);
+                        let db = laravel::db::default_connection()?;
+                        db.query("DELETE FROM barges").delete().await?;
+                        db.query("INSERT INTO barges (id, name) VALUES (1, 'north'), (2, 'south'), (3, 'gone')").insert().await?;
+                        Ok(rows)
+                    })
+                    .await
+                    .unwrap();
+                let home = std::env::var("DB_DATABASE").unwrap();
+                let (got, want) = ((answered, here, there.as_str()), (status, format!("{home}:{central}"), tenant));
+                if got != want {
+                    wrong.push(format!("{route} read {got:?}; want {want:?}"));
+                }
+            }
+            assert!(wrong.is_empty(), "{}", wrong.join("\n"));
         });
     }
 }
