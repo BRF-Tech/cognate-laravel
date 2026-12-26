@@ -3740,7 +3740,7 @@ mod tests {
             ("@foreach ($tags as $t)a@endforeach", given("tags", &[])),
             (
                 "@foreach ($tag->lantern as $t)a@endforeach",
-                given("tag", &[lantern.clone()]),
+                given("tag", std::slice::from_ref(&lantern)),
             ),
             (
                 "@foreach (['a'] as $t)a@endforeach",

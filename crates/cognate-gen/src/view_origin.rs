@@ -115,11 +115,17 @@ mod tests {
     fn a_variable_a_view_gets_is_read_where_it_comes_from() {
         let lantern = Step::Property("lantern".to_owned());
         let known = BTreeMap::from([
-            ("rows".to_owned(), one(given("tag", &[lantern.clone()]))),
+            (
+                "rows".to_owned(),
+                one(given("tag", std::slice::from_ref(&lantern))),
+            ),
             ("list".to_owned(), one(Origin::Items(one(Origin::Plain)))),
         ]);
         for (from, to) in [
-            (given("rows", &[]), given("tag", &[lantern.clone()])),
+            (
+                given("rows", &[]),
+                given("tag", std::slice::from_ref(&lantern)),
+            ),
             (
                 given("rows", &[Step::Item]),
                 given("tag", &[lantern, Step::Item]),
