@@ -7083,7 +7083,9 @@ impl T<'_, '_> {
             } if class == "Illuminate\\Support\\Str"
                 && method == "random"
                 && args.len() <= 1
-                && args.iter().all(php::Arg::plain) =>
+                && args
+                    .iter()
+                    .all(|a| !a.spread && a.name.as_deref().is_none_or(|n| n == "length")) =>
             {
                 self.random_text(line, e)
             }
@@ -7632,7 +7634,7 @@ impl T<'_, '_> {
         let Expr::StaticCall { args, .. } = e else {
             return None;
         };
-        let n = match Expr::positional(args, 0) {
+        let n = match args.first().map(|a| &a.value) {
             Some(x) => {
                 let (v, ty) = self.expr(line, x)?;
                 if ty != Ty::Int {
