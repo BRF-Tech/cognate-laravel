@@ -451,7 +451,12 @@ impl T<'_, '_> {
     /// After an `update()` of `$var`: a key the request may have left out keeps the row's value.
     /// `false` when whether a column was set isn't known from the request.
     pub(super) fn refill_sent(&mut self, var: &str, m: &ir::Model, sent: &[(String, E)]) -> bool {
-        for x in self.refilled.get_mut(&names::ident(var)).into_iter().flatten() {
+        for x in self
+            .refilled
+            .get_mut(&names::ident(var))
+            .into_iter()
+            .flatten()
+        {
             let field = m
                 .fields
                 .iter()

@@ -8486,17 +8486,13 @@ impl T<'_, '_> {
                 })),
                 false,
             ),
-            Ty::Opt(inner)
-                if **inner == Ty::Bool && want == Ty::Int && f.nullable && !shown =>
-            {
-                (
-                    E::App(Box::new(AppE::Php {
-                        op: "bind_opt_int",
-                        args: vec![self.to_json(v, &ty)],
-                    })),
-                    true,
-                )
-            }
+            Ty::Opt(inner) if **inner == Ty::Bool && want == Ty::Int && f.nullable && !shown => (
+                E::App(Box::new(AppE::Php {
+                    op: "bind_opt_int",
+                    args: vec![self.to_json(v, &ty)],
+                })),
+                true,
+            ),
             // Text no rule says is a number (`exists:categories,id` alone) into an integer
             // column: the number it spells (`crate::php::int_from_text`).
             Ty::Str if want == Ty::Int && !shown => (int_from_text(v, "int_from_text"), false),

@@ -12,6 +12,8 @@ pub mod app;
 pub mod carbon;
 #[path = "body_cases.rs"]
 mod cases;
+#[path = "body_central.rs"]
+mod central;
 #[path = "body_changes.rs"]
 pub mod changes;
 #[path = "body_coll.rs"]
@@ -84,8 +86,6 @@ pub mod walk;
 mod when;
 #[path = "body_worker.rs"]
 pub mod worker;
-#[path = "body_central.rs"]
-mod central;
 #[path = "body_writes.rs"]
 pub mod writes;
 

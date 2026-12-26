@@ -537,9 +537,7 @@ pub fn fill(
     let dirty: Vec<String> = sets
         .iter()
         .enumerate()
-        .map(|(i, (f, e, c))| {
-            fill_differs(e, &format!("cognate_v{i}"), &format!("{v}.{f}"), *c)
-        })
+        .map(|(i, (f, e, c))| fill_differs(e, &format!("cognate_v{i}"), &format!("{v}.{f}"), *c))
         .collect();
     let dirty = match changes {
         Some(_) => dirty_flags(s, &dirty, &format!("{ind}    ")),
@@ -651,7 +649,10 @@ pub fn fill_sent(
         if sent.iter().any(|(x, _)| x == f) {
             let check = if others {
                 let original = format!("{v}.{f}");
-                format!(" && {}", fill_differs(e, "cognate_v.clone()", &original, *c))
+                format!(
+                    " && {}",
+                    fill_differs(e, "cognate_v.clone()", &original, *c)
+                )
             } else {
                 String::new()
             };
