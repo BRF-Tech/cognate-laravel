@@ -22,6 +22,7 @@ use std::fmt::Write as _;
 use crate::enums::ViewEnum;
 use crate::php::{self, BinOp, Expr, Stmt, UnOp};
 use crate::report::GapClass;
+use crate::view_origin::{self, Loop, Origin, Origins, Step, one};
 
 /// A converted view.
 #[derive(Debug, Clone, Default)]
@@ -86,10 +87,15 @@ pub struct Converted {
     pub slots: Vec<(String, bool)>,
     /// The variables it reads somewhere without asking whether they are set.
     bare: BTreeSet<String>,
+    /// Its loops, with what each goes over.
+    pub loops: Vec<Loop>,
+    /// Where the variables of [`Self::sets`] come from; the views it uses read them too.
+    pub given: BTreeMap<String, Origins>,
+    /// What its tags give each component, by [`component_view`].
+    pub tags: BTreeMap<String, BTreeMap<String, Origins>>,
+    /// A component's defaults for its props.
+    pub defaults: BTreeMap<String, Origins>,
 }
-
-/// The end of a path in [`Converted::paths`] that a loop runs over.
-pub const ALL: &str = "*";
 
 /// An expression a view leaves to its handler.
 #[derive(Debug, Clone, PartialEq)]
@@ -222,6 +228,8 @@ struct Tag {
     component: Option<Component>,
     /// The macro's arguments.
     args: Vec<(String, String)>,
+    /// Where each argument comes from.
+    from: BTreeMap<String, Origins>,
     /// The blocks open around it.
     blocks: usize,
     /// Its named slots: (name, content).
@@ -673,6 +681,8 @@ fn convert_full(
         props: None,
         scoped: Vec::new(),
         loops: Vec::new(),
+        items: Vec::new(),
+        php_from: BTreeMap::new(),
         pages: if mode.component || mode.error_view {
             BTreeSet::new()
         } else {
@@ -743,6 +753,10 @@ struct Conv<'s> {
     /// What each loop runs over, when that is a variable of the view's data, or what a relation
     /// of one gives: the variable and the relations.
     loops: Vec<Option<(String, String)>>,
+    /// Where each loop's items come from.
+    items: Vec<Origins>,
+    /// Where the variables of `php_vars` come from.
+    php_from: BTreeMap<String, Origins>,
     /// The variables that are paginators.
     pages: BTreeSet<String>,
     /// The variables each `isset()` open here found set (`@isset($x)`); empty for another value.
@@ -913,6 +927,9 @@ impl Conv<'_> {
             });
         }
         self.result.sets.extend(self.php_vars.iter().cloned());
+        for (name, from) in std::mem::take(&mut self.php_from) {
+            self.gives(&name, from);
+        }
     }
 
     /// `<x-name ..>`, `<x-name ../>`, `</x-name>` and the same for a named slot (`<x-slot:name>`),
@@ -984,21 +1001,26 @@ impl Conv<'_> {
             }
         };
         let mut args: Vec<(String, String)> = Vec::new();
+        let mut sources = BTreeMap::new();
         for (key, value) in attributes {
             let param = camel(key);
             let known = component
                 .as_ref()
                 .is_some_and(|c| c.params.iter().any(|(p, _)| *p == param));
-            let value = match value {
-                Attribute::Text(t) => Some(jinja_str(t)),
-                Attribute::Flag => Some("true".to_owned()),
-                Attribute::Php(e) => self.expr_source(e),
+            let (value, from) = match value {
+                Attribute::Text(t) => (Some(jinja_str(t)), one(Origin::Plain)),
+                Attribute::Flag => (Some("true".to_owned()), one(Origin::Plain)),
+                Attribute::Php(e) => match self.parse_expr(e) {
+                    Some(e) => (self.jinja(&e), self.origins(&e)),
+                    None => (None, Origins::new()),
+                },
             };
             // Another attribute only reaches `$attributes`, which the component doesn't read.
             if let Some(value) = value
                 && known
                 && !args.iter().any(|(n, _)| *n == param)
             {
+                sources.insert(param.clone(), from);
                 args.push((param, value));
             }
         }
@@ -1008,6 +1030,7 @@ impl Conv<'_> {
             name: name.to_owned(),
             component,
             args,
+            from: sources,
             blocks: self.stack.len(),
             slots: Vec::new(),
             slot: None,
@@ -1041,6 +1064,7 @@ impl Conv<'_> {
             tag.args.retain(|(n, _)| n != slot);
             let mut takes = component.params.iter().chain(&component.slots);
             if takes.any(|(p, _)| p == slot) {
+                tag.from.insert(slot.clone(), one(Origin::Object));
                 tag.args
                     .push((slot.clone(), format!("php_slot(x_slot_{slot})")));
             }
@@ -1056,7 +1080,12 @@ impl Conv<'_> {
         }
         let function = component_macro(&component.view);
         let args: Vec<String> = tag.args.iter().map(|(n, v)| format!("{n}={v}")).collect();
-        self.result.views.push(component_view(&component.view));
+        let view = component_view(&component.view);
+        let given = self.result.tags.entry(view.clone()).or_default();
+        for (param, from) in tag.from {
+            given.entry(param).or_default().extend(from);
+        }
+        self.result.views.push(view);
         let _ = write!(
             self.out,
             "{sets}{{% from {} import {function} %}}{{% call {function}({}) %}}{slot}{{% endcall %}}",
@@ -1146,9 +1175,11 @@ impl Conv<'_> {
                 );
                 return String::new();
             }
-            if let Some(default) = default
-                && let Some(default) = self.jinja(default)
+            if let Some(value) = default
+                && let Some(default) = self.jinja(value)
             {
+                let from = self.origins(value);
+                self.result.defaults.insert(name.clone(), from);
                 let _ = write!(
                     out,
                     "{{% set {name} = ({name} if ({name} is defined and {name} is not none) else {default}) %}}"
@@ -1315,6 +1346,7 @@ impl Conv<'_> {
                 self.stack.pop();
                 self.loop_vars.pop();
                 self.loops.pop();
+                self.items.pop();
                 "{% endfor %}".to_owned()
             }
             "csrf" => "{{ csrf_field() }}".to_owned(),
@@ -1673,6 +1705,8 @@ impl Conv<'_> {
                 return String::new();
             };
             let _ = write!(out, "{{% set {name} = {v} %}}");
+            let from = self.origins(value);
+            self.php_from.entry(name.clone()).or_default().extend(from);
             self.php_vars.insert(name.clone());
             self.php_line.get_or_insert(line);
         }
@@ -1685,13 +1719,19 @@ impl Conv<'_> {
             self.gap(GapClass::NotYet, "@foreach", format!("`{a}`"));
             return "{% for _ in [] %}".to_owned();
         };
-        let parsed = self.parse_expr(subject.trim());
+        let written = subject.trim().to_owned();
+        let parsed = self.parse_expr(&written);
         let over = parsed.as_ref().and_then(|e| self.path_of(e));
-        if let Some((var, path)) = &over {
-            let dot = if path.is_empty() { "" } else { "." };
-            let all = format!("{path}{dot}{ALL}");
-            self.result.paths.insert((var.clone(), all));
-        }
+        let from = match &parsed {
+            Some(e) => self.origins(e),
+            None => Origins::new(),
+        };
+        let items = view_origin::read(&from, &Step::Item);
+        self.result.loops.push(Loop {
+            line: self.line(),
+            written,
+            over: from,
+        });
         let subject = match &parsed {
             Some(Expr::Var(v)) if self.is_page(v) => Some(self.page_read(v, "items")),
             Some(e) => self.jinja(e),
@@ -1706,9 +1746,12 @@ impl Conv<'_> {
         let var = |s: &str| s.trim_start_matches('$').to_owned();
         let value = var(value);
         self.loop_vars.push(value.clone());
+        self.items.push(items.clone());
         self.result.sets.insert(value.clone());
+        self.gives(&value, items);
         if let Some(k) = key {
             self.result.sets.insert(var(k));
+            self.gives(&var(k), one(Origin::Plain));
             self.scoped.push(var(k));
         }
         let Some(subject) = subject else {
@@ -1755,6 +1798,8 @@ impl Conv<'_> {
                 return String::new();
             };
             self.result.sets.insert(k.clone());
+            let from = self.origins(&e.value);
+            self.gives(k, from);
             match self.jinja(&e.value) {
                 Some(v) => sets.push(format!("{k} = {v}")),
                 None => return String::new(),
@@ -2458,6 +2503,107 @@ impl Conv<'_> {
         }
     }
 
+    /// Notes where a variable the view sets comes from.
+    fn gives(&mut self, name: &str, from: Origins) {
+        let given = self.result.given.entry(name.to_owned()).or_default();
+        given.extend(from);
+    }
+
+    /// Where the value of `e` comes from.
+    fn origins(&self, e: &Expr) -> Origins {
+        match e {
+            Expr::Str(_)
+            | Expr::Int(_)
+            | Expr::Float(_)
+            | Expr::Bool(_)
+            | Expr::Null
+            | Expr::Interp(_)
+            | Expr::Isset(_)
+            | Expr::Empty(_)
+            | Expr::Unary(..) => one(Origin::Plain),
+            Expr::Var(v) => {
+                if let Some(at) = self.loop_vars.iter().rposition(|l| l == v) {
+                    return self.items.get(at).cloned().unwrap_or_default();
+                }
+                if self.scoped.contains(v) {
+                    return one(Origin::Plain);
+                }
+                if let Some(from) = self.php_from.get(v) {
+                    return from.clone();
+                }
+                let own = ["slot", "attributes", "component", "errors"].contains(&v.as_str());
+                one(if self.mode.component && own {
+                    Origin::Object
+                } else {
+                    Origin::Given(v.clone(), Vec::new())
+                })
+            }
+            Expr::Prop { object, name, .. } => {
+                view_origin::read(&self.origins(object), &Step::Property(name.clone()))
+            }
+            Expr::Index(of, key) => {
+                let step = match key.as_deref() {
+                    Some(Expr::Str(key)) => Step::Key(key.clone()),
+                    _ => Step::Item,
+                };
+                view_origin::read(&self.origins(of), &step)
+            }
+            Expr::Array(items) => {
+                let mut held = Origins::new();
+                for i in items {
+                    let from = self.origins(&i.value);
+                    held.extend(if i.spread {
+                        view_origin::read(&from, &Step::Item)
+                    } else {
+                        from
+                    });
+                }
+                one(Origin::Items(held))
+            }
+            Expr::Binary(BinOp::Coalesce, l, r) => {
+                let mut from = self.origins(l);
+                from.extend(self.origins(r));
+                from
+            }
+            Expr::Binary(..) => one(Origin::Plain),
+            Expr::Ternary {
+                cond,
+                then,
+                otherwise,
+            } => {
+                let mut from = self.origins(then.as_deref().unwrap_or(cond));
+                from.extend(self.origins(otherwise));
+                from
+            }
+            // `old($key, $default)`.
+            Expr::Call(name, args) if name == "old" => {
+                let mut from = one(Origin::Plain);
+                if let Some(default) = args.get(1) {
+                    from.extend(self.origins(&default.value));
+                }
+                from
+            }
+            Expr::MethodCall { object, method, .. }
+                if method == "user"
+                    && matches!(&**object, Expr::Call(f, a) if f == "auth" && a.is_empty()) =>
+            {
+                one(Origin::Object)
+            }
+            Expr::StaticCall { class, method, .. }
+                if method == "user" && crate::names::basename(class) == "Auth" =>
+            {
+                one(Origin::Object)
+            }
+            // The other calls a view makes give text, a number or a list: a model's method that
+            // gives a model is a gap of its own.
+            Expr::Call(..) | Expr::MethodCall { .. } | Expr::StaticCall { .. } => {
+                one(Origin::Plain)
+            }
+            // `jinja()` names what it is as a gap.
+            _ => Origins::new(),
+        }
+    }
+
     /// Whether `$name` is a paginator here.
     fn is_page(&self, name: &str) -> bool {
         let own = [&self.loop_vars, &self.scoped]
@@ -2493,6 +2639,7 @@ impl Conv<'_> {
         let elements = self.page_read(v, "elements");
         for own in ["paginator", "elements"] {
             self.result.sets.insert(own.to_owned());
+            self.gives(own, one(Origin::Plain));
         }
         let mut parts = Vec::new();
         for view in ["tailwind", "simple-tailwind"] {
@@ -3586,6 +3733,38 @@ mod tests {
     }
 
     #[test]
+    fn a_loop_notes_where_what_it_goes_over_comes_from() {
+        let given = |var: &str, steps: &[Step]| Origin::Given(var.to_owned(), steps.to_vec());
+        let lantern = Step::Property("lantern".to_owned());
+        for (page, over) in [
+            ("@foreach ($tags as $t)a@endforeach", given("tags", &[])),
+            (
+                "@foreach ($tag->lantern as $t)a@endforeach",
+                given("tag", &[lantern.clone()]),
+            ),
+            (
+                "@foreach (['a'] as $t)a@endforeach",
+                Origin::Items(one(Origin::Plain)),
+            ),
+            (
+                "@php($rows = $tag->lantern)@foreach ($rows as $t)a@endforeach",
+                given("tag", &[lantern]),
+            ),
+            (
+                "@foreach (auth()->user() as $t)a@endforeach",
+                Origin::Object,
+            ),
+        ] {
+            let c = convert(page);
+            assert!(c.gaps.is_empty(), "{page}: {:?}", c.gaps);
+            assert_eq!(c.loops[0].over, one(over), "{page}");
+        }
+        let c = convert("@foreach ($tags as $tag)@foreach ($tag as $v)a@endforeach@endforeach");
+        assert_eq!(c.loops[1].over, one(given("tags", &[Step::Item])));
+        assert_eq!(c.given["tag"], one(given("tags", &[Step::Item])));
+    }
+
+    #[test]
     fn a_component_is_a_macro_and_its_tag_a_call() {
         let find = |tag: &str| match tag {
             "card" => Ok(Component {
@@ -3614,6 +3793,8 @@ mod tests {
         assert!(c.gaps.is_empty(), "{:?}", c.gaps);
         assert!(c.template.contains("x_card("), "{}", c.template);
         assert!(c.views.contains(&component_view("components.card")));
+        let given = &c.tags[&component_view("components.card")];
+        assert_eq!(given["title"], one(Origin::Plain));
         // A slot the component reads without a prop of its name: a tag may leave out the one it
         // asks for first.
         for (body, optional) in [

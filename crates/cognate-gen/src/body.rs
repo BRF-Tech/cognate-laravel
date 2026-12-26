@@ -5505,6 +5505,7 @@ impl T<'_, '_> {
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
+                    ok &= self.view_loops(line, k, &i.value, &ty, &entry.loops);
                     let deep = match self.view_paths(
                         line,
                         k,
@@ -5693,6 +5694,87 @@ impl T<'_, '_> {
         wrong.is_empty()
     }
 
+    /// Whether no loop of a view goes over a model in the data `key`: PHP goes over the public
+    /// properties of the object.
+    fn view_loops(
+        &mut self,
+        line: u32,
+        key: &str,
+        value: &Expr,
+        ty: &Ty,
+        loops: &std::collections::BTreeSet<crate::view_origin::GivenLoop>,
+    ) -> bool {
+        let wrong: Vec<String> = loops
+            .iter()
+            .filter(|l| l.var == key && self.is_model_at(value, ty, &l.steps))
+            .map(|l| format!("{}, of `${key}`", l.place))
+            .collect();
+        for l in &wrong {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "@foreach over a model",
+                format!("{l}: PHP goes over the public properties of the object"),
+            );
+        }
+        wrong.is_empty()
+    }
+
+    /// Whether what `steps` read of `value` is one model.
+    fn is_model_at(&self, value: &Expr, ty: &Ty, steps: &[crate::view_origin::Step]) -> bool {
+        use crate::ir::RelationKind::{BelongsTo, HasOne, MorphOne, MorphTo};
+        use crate::view_origin::Step;
+        let (model, mut lists) = match (ty, value) {
+            (Ty::Opt(ty), _) => return self.is_model_at(value, ty, steps),
+            (Ty::Model(m) | Ty::OptModel(m), _) => (m, 0),
+            (Ty::Models(m) | Ty::KeyedModels(m) | Ty::Page(m), _) => (m, 1),
+            (Ty::Groups(m), _) => (m, 2),
+            // An array the handler writes, by the variables in it.
+            (Ty::Json, Expr::Array(items)) => {
+                let Some((first, rest)) = steps.split_first() else {
+                    return false;
+                };
+                return items.iter().any(|i| {
+                    let read = match (first, &i.key) {
+                        (Step::Key(k), Some(Expr::Str(key))) => k == key,
+                        (Step::Key(_) | Step::Item, _) => true,
+                        (Step::Property(_), _) => false,
+                    };
+                    read && match &i.value {
+                        Expr::Var(v) => self
+                            .vars
+                            .get(v)
+                            .is_some_and(|ty| self.is_model_at(&i.value, ty, rest)),
+                        value => self.is_model_at(value, &Ty::Json, rest),
+                    }
+                });
+            }
+            _ => return false,
+        };
+        let mut model = model.clone();
+        for step in steps {
+            match step {
+                Step::Item | Step::Key(_) if lists > 0 => lists -= 1,
+                // An item of a model: the loop that reads it is one over a model itself.
+                Step::Item => return false,
+                Step::Property(name) | Step::Key(name) if lists == 0 => {
+                    let relation = self
+                        .ctx
+                        .app
+                        .and_then(|app| app.model(&model))
+                        .and_then(|m| m.relations.iter().find(|r| r.php_name == *name));
+                    let Some(r) = relation else {
+                        return false;
+                    };
+                    lists = u8::from(!matches!(r.kind, BelongsTo | HasOne | MorphOne | MorphTo));
+                    model = r.target.clone();
+                }
+                Step::Property(_) | Step::Key(_) => return false,
+            }
+        }
+        lists == 0
+    }
+
     /// The relation paths a view reads on the data `key` that the handler didn't load, for
     /// [`view_load`]: PHP loads each where the view reads it. Empty when all are loaded, and for
     /// a model whose first level is all there is (`view()` loads that itself). `None` with a gap:
@@ -5720,23 +5802,11 @@ impl T<'_, '_> {
         for (_, path) in paths.iter().filter(|(v, _)| v == key) {
             let mut cur = root.clone();
             let mut done: Vec<&str> = Vec::new();
-            let mut single = one;
             for seg in path.split('.') {
-                if seg == crate::blade::ALL {
-                    if single {
-                        wrong.push((
-                            "@foreach over a model",
-                            format!("`${key}`: `{path}` in {source}: PHP goes over the public properties of the object"),
-                        ));
-                    }
-                    break;
-                }
                 let Some(m) = app.model(&cur) else {
                     break;
                 };
                 if let Some(r) = m.relations.iter().find(|r| r.php_name == seg) {
-                    use crate::ir::RelationKind::{BelongsTo, HasOne, MorphOne, MorphTo};
-                    single = matches!(r.kind, BelongsTo | HasOne | MorphOne | MorphTo);
                     done.push(seg);
                     cur = r.target.clone();
                     continue;
@@ -6349,6 +6419,7 @@ impl T<'_, '_> {
         let mut uses_user = false;
         let mut paths = std::collections::BTreeSet::new();
         let mut untraced = std::collections::BTreeSet::new();
+        let mut loops = std::collections::BTreeSet::new();
         let mut written = std::collections::BTreeSet::new();
         let mut asks = std::collections::BTreeMap::new();
         let mut cases = std::collections::BTreeSet::new();
@@ -6377,6 +6448,7 @@ impl T<'_, '_> {
                     uses_user |= entry.uses_user;
                     paths.extend(entry.paths);
                     untraced.extend(entry.untraced);
+                    loops.extend(entry.loops);
                     written.extend(entry.written);
                     asks.extend(entry.asks);
                     cases.extend(entry.cases);
@@ -6436,6 +6508,7 @@ impl T<'_, '_> {
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
+                    ok &= self.view_loops(line, k, &i.value, &ty, &loops);
                     let given = (&i.value, &v);
                     let deep = match self.view_paths(line, k, given, &ty, &paths, "its views") {
                         Some(d) => d,

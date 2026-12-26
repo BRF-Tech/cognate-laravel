@@ -4007,7 +4007,9 @@ rules, with the views it includes and extends:
   same goes for `->format()` and the other date methods. `isset()`, `empty()`, `@isset`, `@empty`
   and the left side of `??` read through a null, and a null before a `?->` ends the whole chain, as
   in PHP. The variable of a `@foreach` may be null too. A `@foreach` over one model (`$tag`,
-  `$tag->lantern`) is a gap: PHP goes over the public properties of the object.
+  `$tag->lantern`) is a gap: PHP goes over the public properties of the object. What a component,
+  an `@include`, `@php` or another loop hands on is followed to where it comes from, and a loop over
+  a value that may be an object is a gap too.
 - `<`, `<=`, `>` and `>=` → `php_compare("<", a, b)`: PHP 8's comparison of null, bools, numbers
   and text (`'10' > '9'` is a comparison of numbers, `null < 1` one of truthiness), where
   MiniJinja's own operators order values by their type first.

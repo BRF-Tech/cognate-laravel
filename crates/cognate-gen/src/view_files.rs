@@ -8,6 +8,7 @@ use crate::blade::{self, Compared, Component, Converted, RouteUrl, ViewCall};
 use crate::enums::{self, ViewEnum};
 use crate::facts::Facts;
 use crate::report::{Gap, GapClass};
+use crate::view_origin::{self, GivenLoop, Origin, Origins};
 
 #[derive(Debug, Clone)]
 pub struct ViewEntry {
@@ -53,6 +54,9 @@ pub struct ViewEntry {
     /// they count.
     pub pages: BTreeSet<String>,
     pub counted_pages: BTreeSet<String>,
+    /// Their loops over what the handler gives them, also through a component or a variable of
+    /// a view.
+    pub loops: BTreeSet<GivenLoop>,
 }
 
 pub struct Views<'f> {
@@ -433,8 +437,7 @@ impl<'f> Views<'f> {
                     }));
                     for (v, path) in &c.paths {
                         if set.contains(v) {
-                            let read = path.split('.').filter(|p| *p != crate::blade::ALL);
-                            untraced.extend(read.map(str::to_owned));
+                            untraced.extend(path.split('.').map(str::to_owned));
                         } else {
                             paths.insert((v.clone(), path.clone()));
                         }
@@ -528,9 +531,11 @@ impl<'f> Views<'f> {
                 });
             }
         }
+        let loops = self.loops(name, &mut gaps);
         Ok(ViewEntry {
             source,
             gaps,
+            loops,
             reads,
             props,
             compares,
@@ -549,6 +554,100 @@ impl<'f> Views<'f> {
             untraced,
             written,
         })
+    }
+
+    /// The loops of a view and the views it uses over what the handler gives, each variable a view
+    /// sets followed to where it comes from. One over an object, or over a value that may be one,
+    /// is a gap.
+    fn loops(&self, name: &str, gaps: &mut Vec<Gap>) -> BTreeSet<GivenLoop> {
+        // What each view's variables are; one that isn't here is the handler's.
+        let mut known: BTreeMap<String, BTreeMap<String, Origins>> = BTreeMap::new();
+        known.insert(name.to_owned(), BTreeMap::new());
+        let mut todo = vec![name.to_owned()];
+        // A view that includes itself reads deeper each time.
+        let mut times: BTreeMap<String, u32> = BTreeMap::new();
+        while let Some(n) = todo.pop() {
+            let time = times.entry(n.clone()).or_default();
+            *time += 1;
+            if *time > 8 {
+                continue;
+            }
+            let (Some((_, c)), Some(here)) = (self.convert(&n), known.get(&n).cloned()) else {
+                continue;
+            };
+            for v in &c.views {
+                let mut inner: BTreeMap<String, Origins> = BTreeMap::new();
+                if let Some(given) = c.tags.get(v) {
+                    let Some((_, component)) = self.convert(v) else {
+                        continue;
+                    };
+                    for (param, _) in component.params.iter().chain(&component.slots) {
+                        let from = match given.get(param) {
+                            Some(from) => view_origin::resolve(from, &here),
+                            None => view_origin::one(Origin::Plain),
+                        };
+                        let of = inner.entry(param.clone()).or_default();
+                        of.extend(from);
+                        of.extend(component.defaults.get(param).into_iter().flatten().cloned());
+                    }
+                } else {
+                    inner.clone_from(&here);
+                    for (var, from) in &c.given {
+                        // Outside the loop that sets it, it is what it was.
+                        let before = Origin::Given(var.clone(), Vec::new());
+                        let of = inner
+                            .entry(var.clone())
+                            .or_insert_with(|| view_origin::one(before));
+                        of.extend(view_origin::resolve(from, &here));
+                    }
+                }
+                let first = !known.contains_key(v);
+                let there = known.entry(v.clone()).or_default();
+                let before = there.clone();
+                for (var, from) in inner {
+                    there.entry(var).or_default().extend(from);
+                }
+                if first || *there != before {
+                    todo.push(v.clone());
+                }
+            }
+        }
+        let mut out = BTreeSet::new();
+        for (n, here) in &known {
+            let Some((rel, c)) = self.convert(n) else {
+                continue;
+            };
+            for l in &c.loops {
+                let place = format!("`{}` in {rel}:{}", l.written, l.line);
+                for origin in view_origin::resolve(&l.over, here) {
+                    let construct = match origin {
+                        Origin::Given(var, steps) => {
+                            out.insert(GivenLoop {
+                                var,
+                                steps,
+                                place: place.clone(),
+                            });
+                            continue;
+                        }
+                        Origin::Object => "@foreach over an object",
+                        Origin::Unknown => "@foreach over a value that may be an object",
+                        // A relation of this name is a gap of its own (`untraced`).
+                        Origin::Property(_) | Origin::Items(_) | Origin::Plain => continue,
+                    };
+                    gaps.push(Gap {
+                        class: GapClass::NotYet,
+                        construct: construct.to_owned(),
+                        location: Some(format!("{rel}:{}", l.line)),
+                        evidence: format!(
+                            "`{}`: PHP goes over the public properties of an object",
+                            l.written
+                        ),
+                        bridge: None,
+                    });
+                }
+            }
+        }
+        out
     }
 
     /// The converted template of one of the app's views (`layouts.app`), if the app has it.
