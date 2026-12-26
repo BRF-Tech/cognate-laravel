@@ -17,7 +17,7 @@ use crate::php::Json;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upsert_created_at() -> laravel::Result<Response> {
-    let chronlet = { let cognate_f0 = "made".to_owned(); let cognate_v0 = Some(crate::clock::db_time(crate::clock::now())); let (mut cognate_upserted, cognate_created) = match Chronlet::first_or_create(Chronlet::label.eq(cognate_f0.clone()), laravel::model::create!(Chronlet { created_at: cognate_v0.clone(), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if crate::php::time_changed_opt(cognate_v0, cognate_upserted.created_at) { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(cognate_upserted.id)) { created_at: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.created_at = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
+    let chronlet = { let cognate_f0 = "made".to_owned(); let cognate_v0 = Some(crate::clock::db_time(crate::clock::now())); let (mut cognate_upserted, cognate_created) = match Chronlet::first_or_create(Chronlet::label.eq(cognate_f0.clone()), laravel::model::create!(Chronlet { created_at: cognate_v0.clone(), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if crate::php::time_changed_opt(cognate_v0, cognate_upserted.created_at) { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(cognate_upserted.id)).update(); if crate::php::time_changed_opt(cognate_v0, cognate_upserted.created_at) { cognate_update = cognate_update.created_at(cognate_v0.clone()); } cognate_update = cognate_update.updated_at(cognate_now.clone()); cognate_update.await?; cognate_upserted.created_at = cognate_v0; cognate_upserted.updated_at = cognate_now; } else { cognate_upserted.created_at = cognate_v0; } } cognate_upserted };
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())
 }
 
@@ -40,7 +40,7 @@ pub async fn upsert_fstamp() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upsert_jstamp() -> laravel::Result<Response> {
-    let chronlet = { let cognate_f0 = "made".to_owned(); let cognate_v0 = Some(crate::clock::db_time(crate::clock::now())); let (mut cognate_upserted, cognate_created) = match Chronlet::first_or_create(Chronlet::label.eq(cognate_f0.clone()), laravel::model::create!(Chronlet { jstamp: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if crate::php::time_changed_opt(cognate_v0, cognate_upserted.jstamp) { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(cognate_upserted.id)) { jstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.jstamp = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
+    let chronlet = { let cognate_f0 = "made".to_owned(); let cognate_v0 = Some(crate::clock::db_time(crate::clock::now())); let (mut cognate_upserted, cognate_created) = match Chronlet::first_or_create(Chronlet::label.eq(cognate_f0.clone()), laravel::model::create!(Chronlet { jstamp: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if crate::php::time_changed_opt(cognate_v0, cognate_upserted.jstamp) { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(cognate_upserted.id)).update(); if crate::php::time_changed_opt(cognate_v0, cognate_upserted.jstamp) { cognate_update = cognate_update.jstamp(cognate_v0.clone()); } cognate_update = cognate_update.updated_at(cognate_now.clone()); cognate_update.await?; cognate_upserted.jstamp = cognate_v0; cognate_upserted.updated_at = cognate_now; } else { cognate_upserted.jstamp = cognate_v0; } } cognate_upserted };
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())
 }
 
@@ -50,7 +50,7 @@ pub async fn upsert_jstamp() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn upsert_kstamp() -> laravel::Result<Response> {
-    let chronlet = { let cognate_f0 = "made".to_owned(); let cognate_v0 = crate::clock::db_time(crate::clock::now()); let (mut cognate_upserted, cognate_created) = match Chronlet::first_or_create(Chronlet::label.eq(cognate_f0.clone()), laravel::model::create!(Chronlet { kstamp: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if crate::php::time_changed(cognate_v0, cognate_upserted.kstamp) { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(cognate_upserted.id)) { kstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.kstamp = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
+    let chronlet = { let cognate_f0 = "made".to_owned(); let cognate_v0 = crate::clock::db_time(crate::clock::now()); let (mut cognate_upserted, cognate_created) = match Chronlet::first_or_create(Chronlet::label.eq(cognate_f0.clone()), laravel::model::create!(Chronlet { kstamp: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if crate::php::time_changed(cognate_v0, cognate_upserted.kstamp) { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(cognate_upserted.id)).update(); if crate::php::time_changed(cognate_v0, cognate_upserted.kstamp) { cognate_update = cognate_update.kstamp(cognate_v0.clone()); } cognate_update = cognate_update.updated_at(cognate_now.clone()); cognate_update.await?; cognate_upserted.kstamp = cognate_v0; cognate_upserted.updated_at = cognate_now; } else { cognate_upserted.kstamp = cognate_v0; } } cognate_upserted };
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())
 }
 
@@ -146,7 +146,10 @@ pub async fn save_created_at(Params(chronlet_key): Params<String>) -> laravel::R
     chronlet.created_at = Some(crate::clock::db_time(crate::clock::now()));
     if crate::php::time_changed_opt(chronlet.created_at, cognate_was_chronlet_created_at) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { created_at: chronlet.created_at.clone(), updated_at: cognate_now.clone() }).await?;
+        let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(chronlet.id)).update();
+        if crate::php::time_changed_opt(chronlet.created_at, cognate_was_chronlet_created_at) { cognate_update = cognate_update.created_at(chronlet.created_at.clone()); }
+        cognate_update = cognate_update.updated_at(cognate_now.clone());
+        cognate_update.await?;
         chronlet.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())
@@ -182,7 +185,10 @@ pub async fn save_jstamp(Params(chronlet_key): Params<String>) -> laravel::Resul
     chronlet.jstamp = Some(crate::clock::db_time(crate::clock::now()));
     if crate::php::time_changed_opt(chronlet.jstamp, cognate_was_chronlet_jstamp) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: chronlet.jstamp.clone(), updated_at: cognate_now.clone() }).await?;
+        let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(chronlet.id)).update();
+        if crate::php::time_changed_opt(chronlet.jstamp, cognate_was_chronlet_jstamp) { cognate_update = cognate_update.jstamp(chronlet.jstamp.clone()); }
+        cognate_update = cognate_update.updated_at(cognate_now.clone());
+        cognate_update.await?;
         chronlet.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())
@@ -202,7 +208,10 @@ pub async fn save_jstamp_text(Params(chronlet_key): Params<String>, mut request:
     chronlet.jstamp = crate::php::opt_date_from_text(crate::http::middleware::input_text(&mut request, "at").await?)?.map(crate::clock::db_time);
     if crate::php::time_changed_opt(chronlet.jstamp, cognate_was_chronlet_jstamp) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: chronlet.jstamp.clone(), updated_at: cognate_now.clone() }).await?;
+        let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(chronlet.id)).update();
+        if crate::php::time_changed_opt(chronlet.jstamp, cognate_was_chronlet_jstamp) { cognate_update = cognate_update.jstamp(chronlet.jstamp.clone()); }
+        cognate_update = cognate_update.updated_at(cognate_now.clone());
+        cognate_update.await?;
         chronlet.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())
@@ -222,7 +231,10 @@ pub async fn save_kstamp(Params(chronlet_key): Params<String>) -> laravel::Resul
     chronlet.kstamp = crate::clock::db_time(crate::clock::now());
     if crate::php::time_changed(chronlet.kstamp, cognate_was_chronlet_kstamp) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { kstamp: chronlet.kstamp.clone(), updated_at: cognate_now.clone() }).await?;
+        let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(chronlet.id)).update();
+        if crate::php::time_changed(chronlet.kstamp, cognate_was_chronlet_kstamp) { cognate_update = cognate_update.kstamp(chronlet.kstamp.clone()); }
+        cognate_update = cognate_update.updated_at(cognate_now.clone());
+        cognate_update.await?;
         chronlet.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())
@@ -338,9 +350,14 @@ pub async fn update_created_at(Params(chronlet_key): Params<String>) -> laravel:
         let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
         if crate::php::time_changed_opt(cognate_v0, chronlet.created_at) {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { created_at: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(chronlet.id)).update();
+            if crate::php::time_changed_opt(cognate_v0, chronlet.created_at) { cognate_update = cognate_update.created_at(cognate_v0.clone()); }
+            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update.await?;
             chronlet.created_at = cognate_v0;
             chronlet.updated_at = cognate_now;
+        } else {
+            chronlet.created_at = cognate_v0;
         }
     }
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())
@@ -377,9 +394,14 @@ pub async fn update_jstamp(Params(chronlet_key): Params<String>) -> laravel::Res
         let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
         if crate::php::time_changed_opt(cognate_v0, chronlet.jstamp) {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(chronlet.id)).update();
+            if crate::php::time_changed_opt(cognate_v0, chronlet.jstamp) { cognate_update = cognate_update.jstamp(cognate_v0.clone()); }
+            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update.await?;
             chronlet.jstamp = cognate_v0;
             chronlet.updated_at = cognate_now;
+        } else {
+            chronlet.jstamp = cognate_v0;
         }
     }
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())
@@ -399,9 +421,14 @@ pub async fn update_jstamp_null(Params(chronlet_key): Params<String>) -> laravel
         let cognate_v0 = crate::php::none::<crate::clock::DbTime>();
         if crate::php::time_changed_opt(cognate_v0, chronlet.jstamp) {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(chronlet.id)).update();
+            if crate::php::time_changed_opt(cognate_v0, chronlet.jstamp) { cognate_update = cognate_update.jstamp(cognate_v0.clone()); }
+            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update.await?;
             chronlet.jstamp = cognate_v0;
             chronlet.updated_at = cognate_now;
+        } else {
+            chronlet.jstamp = cognate_v0;
         }
     }
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())
@@ -421,9 +448,14 @@ pub async fn update_jstamp_text(Params(chronlet_key): Params<String>, mut reques
         let cognate_v0 = crate::php::opt_date_from_text(crate::http::middleware::input_text(&mut request, "at").await?)?.map(crate::clock::db_time);
         if crate::php::time_changed_opt(cognate_v0, chronlet.jstamp) {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { jstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(chronlet.id)).update();
+            if crate::php::time_changed_opt(cognate_v0, chronlet.jstamp) { cognate_update = cognate_update.jstamp(cognate_v0.clone()); }
+            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update.await?;
             chronlet.jstamp = cognate_v0;
             chronlet.updated_at = cognate_now;
+        } else {
+            chronlet.jstamp = cognate_v0;
         }
     }
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())
@@ -443,9 +475,14 @@ pub async fn update_kstamp(Params(chronlet_key): Params<String>) -> laravel::Res
         let cognate_v0 = crate::clock::db_time(crate::clock::now());
         if crate::php::time_changed(cognate_v0, chronlet.kstamp) {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { kstamp: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(chronlet.id)).update();
+            if crate::php::time_changed(cognate_v0, chronlet.kstamp) { cognate_update = cognate_update.kstamp(cognate_v0.clone()); }
+            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update.await?;
             chronlet.kstamp = cognate_v0;
             chronlet.updated_at = cognate_now;
+        } else {
+            chronlet.kstamp = cognate_v0;
         }
     }
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())
@@ -466,10 +503,16 @@ pub async fn update_label_jstamp(Params(chronlet_key): Params<String>) -> larave
         let cognate_v1 = Some(crate::clock::db_time(crate::clock::now()));
         if cognate_v0 != chronlet.label || crate::php::time_changed_opt(cognate_v1, chronlet.jstamp) {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Chronlet::query().filter(Chronlet::id.eq(chronlet.id)) { label: cognate_v0.clone(), jstamp: cognate_v1.clone(), updated_at: cognate_now.clone() }).await?;
+            let mut cognate_update = Chronlet::query().filter(Chronlet::id.eq(chronlet.id)).update();
+            cognate_update = cognate_update.label(cognate_v0.clone());
+            if crate::php::time_changed_opt(cognate_v1, chronlet.jstamp) { cognate_update = cognate_update.jstamp(cognate_v1.clone()); }
+            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update.await?;
             chronlet.label = cognate_v0;
             chronlet.jstamp = cognate_v1;
             chronlet.updated_at = cognate_now;
+        } else {
+            chronlet.jstamp = cognate_v1;
         }
     }
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(chronlet.id))?) })).checked()?.into_response())

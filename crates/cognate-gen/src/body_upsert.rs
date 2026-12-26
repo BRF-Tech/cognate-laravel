@@ -39,8 +39,10 @@ pub const UPSERTED: &str = "cognate_upserted";
 /// `originalIsEquivalent`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cmp {
-    /// Integers, text, and booleans PHP casts (or reads from PostgreSQL as booleans): `===`.
+    /// Integers, text, and booleans PHP reads from PostgreSQL: `===`.
     Eq,
+    /// A `boolean` cast on a column of numbers: `(bool)` of both, so the row may hold 2 for `true`.
+    Bool,
     /// An `array`/`json` cast: `fromJson($attribute) === fromJson($original)`, the decoded arrays
     /// with their keys in order (`crate::php::json_identical`).
     Json,
@@ -51,6 +53,21 @@ pub enum Cmp {
     Time,
     /// The same on a nullable column (`Option<Timestamp>`): null equals only null.
     TimeOpt,
+}
+
+impl Cmp {
+    /// Whether the row may hold an equal value written in another way: 2 for `true`, JSON text
+    /// with other spaces, a time with a fraction. Eloquent writes the attributes that changed, so
+    /// such a column keeps what it holds when another one is written.
+    pub fn alone(self) -> bool {
+        self != Self::Eq
+    }
+
+    /// Whether the model shows the value it was given even when the row keeps its own: a time
+    /// without the row's fraction. Eloquent sets the attributes before it looks for changes.
+    pub fn shown(self) -> bool {
+        matches!(self, Self::Time | Self::TimeOpt)
+    }
 }
 
 /// `firstOrCreate()` / `updateOrCreate()`: a block whose value is the model (and whether the call
@@ -245,8 +262,10 @@ impl T<'_, '_> {
                         .iter()
                         .any(|x| x.class == m.class && x.connection.as_deref() == Some("pgsql"))
                 });
-                if matches!(cast.as_deref(), Some("bool" | "boolean")) || pg {
+                if pg {
                     Ok(Cmp::Eq)
+                } else if matches!(cast.as_deref(), Some("bool" | "boolean")) {
+                    Ok(Cmp::Bool)
                 } else {
                     Err(format!(
                         "`{}::{col}` has no `boolean` cast: PHP compares the raw value the driver returned with the boolean the code set (`HasAttributes::originalIsEquivalent`)",
@@ -623,7 +642,10 @@ impl T<'_, '_> {
                 );
                 return None;
             }
-            let (f, v) = self.column_value(line, m, k, &item.value)?;
+            let (f, mut v) = self.column_value(line, m, k, &item.value)?;
+            if self.app()?.driver == Some(crate::ir::Driver::MySql) {
+                crate::mysql_queries::find_as_text(&mut v);
+            }
             // PHP's `where($col, null)` is `whereNull`; laravel-rust's `eq` takes the value.
             if matches!(&v, E::App(a) if matches!(&**a, AppE::Column { col: ColTy { from_opt: true, .. }, .. }))
             {

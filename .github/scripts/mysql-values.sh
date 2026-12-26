@@ -264,8 +264,10 @@ SQL
     check POST check/change 200 1
     check POST check/change 200 0
     check POST check/batch 501
-    check POST check/unsafeWrite 501
     [[ $(sql "$schema" -e 'SELECT name FROM entries WHERE id=1') == New ]]
+    check POST check/unsafeWrite 200 "[$row,{\"id\":2,\"name\":\"Beta\",\"created_at\":null,\"updated_at\":null}]"
+    [[ $(sql "$schema" -e 'SELECT COUNT(*) FROM entries WHERE id=1') == 0 ]]
+    sql "$schema" -e "INSERT INTO entries VALUES (1,'New','cafe')"
     check POST check/pair 200 3
     check POST check/pair 200 0
     check POST check/insertRow 200 1

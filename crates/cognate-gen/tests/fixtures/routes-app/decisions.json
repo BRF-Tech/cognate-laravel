@@ -374,7 +374,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/SatchelController.php",
-          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+          "sha256": "f6ad38e0f8c979f46963b9a99ea5ec98f236b40a0d96ac01dd2821dde6830df7"
         }
       },
       "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
@@ -388,7 +388,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/SatchelController.php",
-          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+          "sha256": "f6ad38e0f8c979f46963b9a99ea5ec98f236b40a0d96ac01dd2821dde6830df7"
         }
       },
       "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
@@ -402,7 +402,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/SatchelController.php",
-          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+          "sha256": "f6ad38e0f8c979f46963b9a99ea5ec98f236b40a0d96ac01dd2821dde6830df7"
         }
       },
       "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
@@ -416,7 +416,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/SatchelController.php",
-          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+          "sha256": "f6ad38e0f8c979f46963b9a99ea5ec98f236b40a0d96ac01dd2821dde6830df7"
         }
       },
       "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
@@ -430,7 +430,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/SatchelController.php",
-          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+          "sha256": "f6ad38e0f8c979f46963b9a99ea5ec98f236b40a0d96ac01dd2821dde6830df7"
         }
       },
       "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
@@ -444,7 +444,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/SatchelController.php",
-          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+          "sha256": "f6ad38e0f8c979f46963b9a99ea5ec98f236b40a0d96ac01dd2821dde6830df7"
         }
       },
       "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
@@ -458,7 +458,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/SatchelController.php",
-          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+          "sha256": "f6ad38e0f8c979f46963b9a99ea5ec98f236b40a0d96ac01dd2821dde6830df7"
         }
       },
       "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
@@ -472,7 +472,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/SatchelController.php",
-          "sha256": "967c55b59266c519c4ab25d13126096457c797e3a7333e0eb84ecf7cbeb5483e"
+          "sha256": "f6ad38e0f8c979f46963b9a99ea5ec98f236b40a0d96ac01dd2821dde6830df7"
         }
       },
       "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
@@ -640,7 +640,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/CouponController.php",
-          "sha256": "5e9e97cfef316e8a46d962e9631d1e9420b413314fe499aeb866cd70516f31dd"
+          "sha256": "56bb112a298937f57eb6f006bec034068909190757244c517a69bc2072e3fb55"
         }
       },
       "note": "synthetic: a test fixture's answer for the coupons routes (loops in a service, a row lock), so the route takes requests from anyone"
@@ -654,7 +654,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/CouponController.php",
-          "sha256": "5e9e97cfef316e8a46d962e9631d1e9420b413314fe499aeb866cd70516f31dd"
+          "sha256": "56bb112a298937f57eb6f006bec034068909190757244c517a69bc2072e3fb55"
         }
       },
       "note": "synthetic: a test fixture's answer for the coupons routes (loops in a service, a row lock), so the route takes requests from anyone"
@@ -668,7 +668,7 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/CouponController.php",
-          "sha256": "5e9e97cfef316e8a46d962e9631d1e9420b413314fe499aeb866cd70516f31dd"
+          "sha256": "56bb112a298937f57eb6f006bec034068909190757244c517a69bc2072e3fb55"
         }
       },
       "note": "synthetic: a test fixture's answer for the coupons routes (loops in a service, a row lock), so the route takes requests from anyone"
@@ -682,10 +682,52 @@
       "binds": {
         "input": {
           "file": "app/Http/Controllers/CouponController.php",
-          "sha256": "5e9e97cfef316e8a46d962e9631d1e9420b413314fe499aeb866cd70516f31dd"
+          "sha256": "56bb112a298937f57eb6f006bec034068909190757244c517a69bc2072e3fb55"
         }
       },
       "note": "synthetic: a test fixture's answer for the coupons routes (loops in a service, a row lock), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-51",
+      "unit": "input:CouponResizeInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-25",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/CouponController.php",
+          "sha256": "56bb112a298937f57eb6f006bec034068909190757244c517a69bc2072e3fb55"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the coupons routes (loops in a service, a row lock), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-52",
+      "unit": "input:SatchelTagInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SatchelController.php",
+          "sha256": "f6ad38e0f8c979f46963b9a99ea5ec98f236b40a0d96ac01dd2821dde6830df7"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-53",
+      "unit": "input:SatchelRetagInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-24",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/SatchelController.php",
+          "sha256": "f6ad38e0f8c979f46963b9a99ea5ec98f236b40a0d96ac01dd2821dde6830df7"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
     }
   ]
 }

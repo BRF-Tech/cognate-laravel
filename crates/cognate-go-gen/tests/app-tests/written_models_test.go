@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -96,14 +97,21 @@ func writtenCases(t *testing.T, stem string, count int, right func(c writtenCase
 }
 
 func TestAWrittenModelLeavesOutWhatPHPsJSONDoes(t *testing.T) {
-	writtenCases(t, "written-models", 56, func(c writtenCase, status int, body, before, after string) bool {
+	writtenCases(t, "written-models", 170, func(c writtenCase, status int, body, before, after string) bool {
 		right := status == c.Status && body == c.Body && after == c.Rows
 		// A relation the model hides is loaded on it: the generated app would show it, so the
 		// handler answers 501 and writes nothing. What the rules refuse may be PHP's answer.
 		hides := strings.HasSuffix(c.Path, "/carry") || strings.HasSuffix(c.Path, "/strap")
-		// PHP's JSON keeps the text a form sent for the integer column: the generated model holds a
-		// number, so the handler answers 501 before it writes.
-		kept := strings.Contains(c.Sent, "&depot_id=") && c.Status != 422
+		// The integer sent as text: a created model's JSON has it as sent, and a resource that
+		// leaves it out shows nothing of it. An updated model's JSON, and text the column would
+		// change (`+1`), answer 501 before the write.
+		text := strings.Contains(c.Sent, "&depot_id=") ||
+			strings.Contains(c.Sent, `"depot_id":"`) && !strings.Contains(c.Sent, `"depot_id":""`)
+		told := slices.Contains([]string{
+			"/api/satchels", "/api/satchels/open", "/api/satchels/wear", "/api/satchels/tag", "/api/satchels/1/tag",
+		}, c.Path)
+		changed := strings.Contains(c.Sent, `"+1"`) || strings.Contains(c.Sent, `"-0"`)
+		kept := text && (!told || changed) && c.Status != 422
 		if kept || hides && (c.Status != 422 || !right) {
 			right = status == 501 && after == before
 		}

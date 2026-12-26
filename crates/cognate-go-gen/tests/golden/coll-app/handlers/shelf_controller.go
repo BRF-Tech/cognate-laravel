@@ -101,7 +101,7 @@ func ShelfControllerStore(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = data
-	_ = php.InputColumnPtr[string](data, "name", true)
+	_ = php.InputExactPtr[string](data, "name", true)
 	_ = php.InputColumnPtr[string](data, "opens_at", true)
 	_ = php.InputExactPtr[int64](data, "count", true)
 	cognate_go1, err := php.OptDateFromText(php.InputColumnPtr[string](data, "opens_at", true))
@@ -109,7 +109,7 @@ func ShelfControllerStore(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = cognate_go1
-	cognate_go2 := php.InputColumn[string](data, "name", false)
+	cognate_go2 := php.InputExact[string](data, "name", false)
 	cognate_go3, err := php.OptDateFromText(php.InputColumnPtr[string](data, "opens_at", true))
 	if err != nil {
 		return web.Fail(err)
@@ -189,11 +189,15 @@ func ShelfControllerRelabel(r *web.Request, params []string) *web.Response {
 	shelf.Labels = cognate_go3
 	if php.JSONChangedPtr(shelf.Labels, cognate_go2) {
 		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Shelf]().Where("id", "=", shelf.ID).Update(r, db.Values{"labels": shelf.Labels, "updated_at": cognate_go4})
+		cognate_go5 := db.Values{"updated_at": cognate_go4}
+		if php.JSONChangedPtr(shelf.Labels, cognate_go2) {
+			cognate_go5["labels"] = shelf.Labels
+		}
+		cognate_go6, err := model.Query[models.Shelf]().Where("id", "=", shelf.ID).Update(r, cognate_go5)
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go5
+		_ = cognate_go6
 		shelf.UpdatedAt = php.FromDB(cognate_go4)
 	}
 	return php.JSONResponse(php.Object{{Key: "labels", Value: php.JSONColumnPtr(shelf.Labels)}}, 200)

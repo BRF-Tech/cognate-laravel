@@ -156,7 +156,7 @@ fn returned_mut(e: &mut Expr) -> &mut Expr {
 }
 
 /// Whether a class is one of the app's resources by its declaration.
-fn is_resource(ctx: &super::Ctx<'_>, class: &str) -> bool {
+pub(super) fn is_resource(ctx: &super::Ctx<'_>, class: &str) -> bool {
     let Some(app) = ctx.app else {
         return false;
     };

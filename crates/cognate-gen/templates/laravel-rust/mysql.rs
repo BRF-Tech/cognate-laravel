@@ -86,6 +86,28 @@ pub(crate) fn configure(
     );
 }
 
+/// PHP binds a number with a fraction and text as text, and MySQL converts it to the column's
+/// type: `2.5` is stored as 3 and `1e3` as 1000. Take what spells a whole number a signed 64-bit
+/// integer holds; the column's own range is the server's to check.
+pub(crate) fn whole_number(v: &serde_json::Value) -> laravel::Result<()> {
+    let whole = match v {
+        serde_json::Value::Number(n) => n.is_i64(),
+        serde_json::Value::String(s) => {
+            let text = s.trim_matches(' ');
+            let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+            digits.bytes().all(|b| b.is_ascii_digit()) && text.parse::<i64>().is_ok()
+        }
+        _ => true,
+    };
+    if whole {
+        Ok(())
+    } else {
+        Err(crate::php::not_translated(
+            "a value MySQL converts to a whole number, written to an integer column",
+        ))
+    }
+}
+
 /// The driver boxes the original failure when it constructs ColumnDecode.
 /// Compare diagnostics produced by the same integer and calendar decoders,
 /// never a substring of an application exception or a SQL statement.
@@ -98,6 +120,10 @@ pub(crate) fn column_decode(message: &str) -> Option<laravel::Error> {
     if message == laravel::time::civil::DateTime::new(0, 0, 0, 0, 0, 0, 0).unwrap_err().to_string() {
         return Some(crate::php::not_translated("MySQL zero date"));
     }
+    let far = crate::clock::out_of_range();
+    if message == far.to_string() {
+        return Some(far);
+    }
     None
 }
 
@@ -107,10 +133,12 @@ mod tests {
 
     #[test]
     fn unsupported_column_values_stop_before_rendering() {
-        let cases: [laravel::Error; 2] = [
+        let cases: [laravel::Error; 3] = [
             i64::try_from(u64::MAX).unwrap_err().into(),
             laravel::time::civil::DateTime::new(0, 0, 0, 0, 0, 0, 0).unwrap_err().into(),
+            crate::clock::out_of_range(),
         ];
+        assert_eq!(crate::clock::out_of_range().to_string(), crate::php::DATE_RANGE_GAP);
         for source in cases {
             assert!(crate::php::numeric_decode(&source).is_none());
             let error = laravel::Error::new(500, laravel::db::DatabaseError::ColumnDecode {
@@ -118,6 +146,17 @@ mod tests {
                 source: source.into(),
             });
             assert_eq!(crate::php::numeric_decode(&error).unwrap().status().as_u16(), 501);
+        }
+    }
+
+    #[test]
+    fn only_whole_numbers_are_bound_to_an_integer_column() {
+        use serde_json::json;
+        for v in [json!(null), json!(true), json!(-7), json!("7"), json!(" +7 "), json!("007")] {
+            assert!(super::whole_number(&v).is_ok(), "{v}");
+        }
+        for v in [json!(2.0), json!(2.5), json!(u64::MAX), json!(""), json!("2.5"), json!("1e3"), json!("7x"), json!("9223372036854775808")] {
+            assert_eq!(super::whole_number(&v).unwrap_err().status().as_u16(), 501, "{v}");
         }
     }
 

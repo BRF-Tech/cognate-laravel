@@ -54,19 +54,57 @@ The migration preserves integer signedness, AUTO_INCREMENT, nullability, text le
 supported utf8mb4 collations, timestamp precision and referential actions. It omits Laravel's
 migration history. Use a fresh database. MySQL can commit DDL even when a later statement fails.
 Generated columns, mixed column collations, expression or prefix indexes, and unsupported
-types such as FLOAT and ENUM stop generation with a diagnostic.
+types such as ENUM and `FLOAT(7,3)` stop generation with a diagnostic. A JSON default is kept
+when it is a literal, as in `DEFAULT ('{}')`.
 A view is read but not created: MySQL keeps its text with the name of its own database, so
 the schema file has the view without its text. The report names every view that was left out, and a model on a view isn't
 generated.
 
-Model queries require an auto-incrementing unsigned BIGINT `id`, a complete supported row
-layout and `utf8mb4_unicode_ci`. Text key lookups, ordering and `LIKE` run on the server
-so its case, accent and trailing-space rules apply. Supported actions include form writes,
-single-key updates that return the number of changed rows, shared and exclusive locking
-reads, and literal batches for `upsert`. A batch needs complete rows, explicit positive
-IDs, one text column to update and no automatic timestamps. MySQL checks every unique
-index for conflicts, even when the second argument names only `id`. An unsupported query
-in a controller action can produce a named 501 before the write.
+Model queries require an `id`, an auto-incrementing integer or text, a complete supported row layout
+and `utf8mb4_unicode_ci`. The other columns may be integers of any width, signed or not, with
+or without an `integer` cast. An integer column with a `boolean` cast reads as PHP's `(bool)`;
+without the cast it stays a number, `tinyint(1)` included. A number with a fraction, or text
+that isn't a whole number a signed 64-bit integer holds, answers a named 501 before it is
+written to an integer column: MySQL would round or convert it. So does a row whose BIGINT
+UNSIGNED is above the signed range. A timestamp or datetime column of any name reads and
+writes through its `datetime` cast, with 0 or 6 fractional digits. Without the cast PHP shows
+the stored text, so each use of that column answers a named 501 and the rest of the model
+works. TINYTEXT, TEXT, MEDIUMTEXT and LONGTEXT read alike, CHAR too, and text
+that ends with a space answers a named 501 before it is written to a CHAR column. A text key is
+looked up by the column's collation and joined by its exact text, as Eloquent does. A DATE column
+with a `date` cast shows the start of its day in the application's zone; without the cast its
+uses answer a named 501, as a timestamp's do.
+
+A DECIMAL column without a cast, or with `decimal:n` where n is the column's scale, reads as
+its text, trailing zeros included, and never passes through a float. Writing one answers a
+named 501, as on the other databases. With a `float` cast it is the number that text spells. A
+number with more digits than the column keeps answers a named 501 before the write: PHP's model
+shows it as given while MySQL rounds the row. A FLOAT reads as the double its six digits spell,
+as PHP's MySQL driver reads it.
+
+A query runs on the server with the statement and the bound values PHP would send in a session
+with PHP's settings, so the server's case, accent and trailing-space rules and its ordering
+apply. What it would answer otherwise is a named 501, before the action's first write:
+
+- A text column compared with a value that is a number or a boolean in PHP. PHP binds it as a
+  number and MySQL then compares the text as numbers: `where('name', 5)` finds `5 oars`. A value
+  of the request is one when the JSON says so. Where a query compares a variable that was read
+  from the request, a text is compared and a number answers 501.
+- `whereIn()` on a text column, unless every value is known to be a text.
+- A `where()` on a decimal, float, date, JSON or UUID column.
+- `get(['name'])` without an order by the key: PHP selects these columns alone, and an index
+  that holds them may decide the order of the rows.
+- A relation that joins an integer column with a text one.
+- A `unique` or `exists` validation rule, a queued job, and a cache that is kept in the database.
+
+`firstOrCreate()` and `updateOrCreate()` read, then write, as PHP's do. When another request
+creates the row between the two, PHP reads it again. In a transaction the action opened before,
+that second read sees the older snapshot in PHP and may miss the row, and there the generated app
+may answer otherwise.
+
+Literal batches for `upsert` need complete rows, explicit positive IDs, one text column to update
+and no automatic timestamps. MySQL checks every unique index for conflicts, even when the second
+argument names only `id`.
 
 For the generated application set `DB_CONNECTION=mysql`, `DB_DATABASE`, `DB_USERNAME`,
 `DB_PASSWORD`, `DB_HOST` and `DB_PORT`, or use a MySQL `DATABASE_URL` without query options.
@@ -77,9 +115,7 @@ retains its own time zone. Laravel Rust 0.5.0 sets UTC in `db/driver/mysql.rs:78
 The generated connection restores the PHP setting through `ConnectionConfig::initialize`
 on each new connection (`db/pools.rs:345–350`).
 
-A middleware may ask the database for a text column with a value that is text in PHP: a string
-in the code, a header or a `hash()`. Any other query in a middleware answers 501, a number the
-request sent among them, because MySQL compares a number with a text column as numbers.
+The same rule holds in a middleware, which reads parameters and headers as text.
 
 A view that reads a relation joined on text needs that relation loaded with `with()` or `load()`;
 otherwise the page answers 501. PHP looks up each row by the column's collation there, and the
@@ -90,7 +126,10 @@ CI for each target. It needs a MySQL 8.4 installation at `MYSQL_BASEDIR` and a s
 `MYSQL_TEST_ROOT` path. [install-mysql.sh](../.github/scripts/install-mysql.sh) puts MySQL's own
 8.4.13 archive, checked by its checksum, in a directory. `MYSQL_TEST_TARGETS=rust` or `go` tests one
 target; the default is both.
-It starts its own server, builds both generated applications, runs migrations twice and
+[test-mysql-types.sh](../.github/scripts/test-mysql-types.sh) runs in CI too. It installs Laravel,
+sends the same requests to PHP and to each target over the applications in
+[.github/mysql-types](../.github/mysql-types), and compares the answers and the rows.
+test-mysql.sh starts its own server, builds both generated applications, runs migrations twice and
 compares catalog records. It also checks simultaneous and replacement connections,
 HTTP responses, affected-row counts and stored values.
 
@@ -2343,7 +2382,12 @@ them as Laravel's validator does:
 
 A validated value the translated code uses as a number, a text or a boolean must have that PHP type,
 or the request answers `501`. On its way to a column of whole numbers, or into a query on one, the
-text of a whole number is taken too, as the database takes it. When the code may
+text of a whole number is taken too, as the database takes it. PHP's model still holds that text until
+the row is read again, so a handler that shows it is followed: the JSON of a model it created has the
+number as the request sent it, and so has what a `created` observer reads with `getAttributes()`. A
+resource that doesn't read the column shows nothing of it. Where the text could be seen another way (the
+JSON of an updated model, `getChanges()`, a service the model is given to), and for text the column would
+change (`+1`), the request answers `501` before anything is written. When the code may
 write a row before it reads the value, the type is checked right after the validation, so that this
 `501` leaves nothing written. So are, before the first write, the conversions of a request's value
 that have a `501` of their own: text for an integer, date or enum column, a password over 72 bytes and
@@ -2677,7 +2721,11 @@ are in [Transactions, jobs and model events](#transactions-jobs-and-model-events
   the keys `0..n`, `"7"` is the key 7, an integer isn't a float). Other types, a value written in
   another type than its column's (an array bound into an integer column, date text) and an
   `encrypted` column are gaps. `$model->update([...])` with such a value is written as before
-  (every value and `updated_at`), unless an `updated` observer depends on the check.
+  (every value and `updated_at`), unless an `updated` observer depends on the check. When the
+  update runs, a boolean of a number column, an `array`/`json` column and a date column are
+  written only if they changed themselves, as PHP writes `getDirty()`: the row may hold the same
+  value in another form (2 for `true`, JSON text with other spaces, a time with a fraction),
+  which stays. The model shows the time it was given either way.
 - **Row locks.** `lockForUpdate()`, `sharedLock()`, `lock()`, `lock(true)`, `lock(false)` and
   `lock('<clause>')` with `for update` or `for share`, each optionally `skip locked` or `nowait` (in
   any letter case), on laravel-rust's builder (`lock_for_update()`, `shared_lock()`,

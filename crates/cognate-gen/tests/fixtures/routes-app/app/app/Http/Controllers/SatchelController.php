@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\SatchelTagResource;
 use App\Models\Pannier;
 use App\Models\Satchel;
 use Illuminate\Http\JsonResponse;
@@ -71,5 +72,19 @@ class SatchelController
         $pannier->update($data);
 
         return response()->json($pannier->load('depot'));
+    }
+
+    public function tag(Request $request): SatchelTagResource
+    {
+        $satchel = Satchel::create($request->validate(['label' => 'required|string', 'note' => 'nullable|string', 'depot_id' => 'nullable|integer', 'clasp' => 'required|string']));
+
+        return new SatchelTagResource($satchel);
+    }
+
+    public function retag(Request $request, Satchel $satchel): SatchelTagResource
+    {
+        $satchel->update($request->validate(['label' => 'required|string', 'note' => 'nullable|string', 'depot_id' => 'nullable|integer', 'clasp' => 'required|string']));
+
+        return new SatchelTagResource($satchel);
     }
 }

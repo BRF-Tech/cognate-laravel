@@ -1,0 +1,52 @@
+<?php
+// ask.php <port> <dsn> <out>: every request over the same rows; the answers and what the tables hold after each.
+// Names that differ only in case, accents or spaces, and ones that start with a number.
+[$_, $port, $dsn, $out] = $argv;
+$d = new PDO($dsn, getenv('ASK_USER'), getenv('ASK_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 10]);
+$tables = [
+    'boat_quay' => '(1,1,1),(2,1,2),(3,2,2)',
+    'hands' => "(1,1,'ana',2),(2,1,'Ana ',0),(3,2,'bo',5),(4,3,'5th',1)",
+    'boats' => "(1,'alpha',3,1,'2024-01-02 03:04:05',1,NULL,NULL,NULL),(2,'Café',7,1,NULL,2,'2024-01-01 00:00:00','2024-01-01 00:00:00',NULL),(3,'5 oars',1,0,'2024-01-02 03:04:06',NULL,NULL,NULL,NULL),(4,'ALPHA ',7,1,NULL,NULL,NULL,NULL,NULL),(5,'gone',3,1,NULL,1,NULL,NULL,'2024-02-02 00:00:00')",
+    'quays' => "(1,'north'),(2,'south')",
+];
+$seed = function () use ($d, $tables) {
+    foreach (array_keys($tables) as $t) { $d->exec("DELETE FROM `$t`"); }
+    foreach (array_reverse($tables) as $t => $rows) { $d->exec("ALTER TABLE `$t` AUTO_INCREMENT = 1"); $d->exec("INSERT INTO `$t` VALUES $rows"); }
+};
+$cases = [];
+$send = function (string $m, string $p, ?array $b = null) use (&$cases) {
+    $cases[] = [$m, $p, 'application/json', $b === null ? '' : json_encode($b, JSON_PRESERVE_ZERO_FRACTION)];
+    if ($b && count(array_filter($b, 'is_string')) === count($b)) { $cases[] = [$m, $p, 'application/x-www-form-urlencoded', http_build_query($b)]; }
+};
+foreach (['bykey', 'byname', 'last', 'number', 'above', 'active', 'text', 'group', 'either', 'among', 'amongnames', 'outside', 'empty', 'held', 'pattern', 'sailed', 'names', 'totals', 'paged', 'paged?page=2', 'paged?page=9', 'crewed', 'counted', 'part', 'refused/part', 'refused/number'] as $x) { $send('GET', $x); }
+foreach (['1', '01', '1x', '1.0', '5', '9', 'x', '-1', '%201'] as $k) { $send('GET', "find/$k"); $send('GET', "boats/$k"); $send('GET', "hands/$k"); $send('DELETE', "boats/$k"); $send('PUT', "boats/$k", ['name' => 'new', 'berth' => 4]); }
+foreach (['alpha', 'ALPHA', 'alpha%20', 'cafe', 'CAF%C3%89', '5', '5%20oars', 'gone', 'none'] as $k) { $send('GET', "called/$k"); }
+$values = ['alpha', 'ALPHA', 'cafe', 'gone', '5', '5 oars', '0', '', 'none', "a'b", 5, 0, 1.5, true, false, null, ['x']];
+foreach ($values as $v) {
+    $send('POST', 'called', ['name' => $v]);
+    $send('POST', 'sent', ['name' => $v]);
+    $send('POST', 'checked', ['name' => $v, 'berth' => 3]);
+    $send('POST', 'helped', ['name' => $v, 'grade' => 0]);
+    $send('POST', 'dismiss', ['name' => $v]);
+    $send('POST', 'refused/sent/1', ['name' => $v]);
+}
+foreach (['3', '03', '3x', ' 3', '3.0', '', 'x', 3, 3.0, 3.5, true, false, null] as $v) { $send('POST', 'berthed', ['berth' => $v]); $send('POST', 'grade/1', ['grade' => $v]); $send('POST', 'boats', ['name' => 'n', 'berth' => $v]); }
+foreach (['called', 'sent', 'berthed'] as $x) { $send('POST', $x, []); }
+foreach (['ana', 'ANA', 'ana ', 'bo', 'ş', '5'] as $n) { foreach ([0, 2, 7] as $g) { $send('POST', 'firsthand/1', ['name' => $n, 'grade' => $g]); $send('POST', 'sethand/1', ['name' => $n, 'grade' => $g]); $send('POST', 'helped', ['name' => $n, 'grade' => $g]); } $send('POST', 'dismiss', ['name' => $n]); }
+foreach ([1, 2, 5, 9] as $id) { foreach (['raise', 'swap', 'refused/late'] as $x) { $send('POST', "$x/$id", []); } foreach ([1, 2, 3] as $q) { $send('POST', "visit/$id", ['quay' => $q]); $send('POST', "skip/$id", ['quay' => $q]); } }
+foreach ([['alpha', 3], ['Alpha', 3], ['alpha', 8], [str_repeat('ş', 40), 1], [str_repeat('a', 41), 1], ['x', 2147483647], ['x', 2147483648], ['x', -5]] as [$n, $b]) { $send('PUT', 'boats/1', ['name' => $n, 'berth' => $b]); $send('POST', 'boats', ['name' => $n, 'berth' => $b]); }
+
+$clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
+$r = [];
+foreach ($cases as [$m, $path, $type, $b]) {
+    $seed();
+    $c = curl_init("http://127.0.0.1:$port/api/$path");
+    curl_setopt_array($c, [CURLOPT_CUSTOMREQUEST => $m, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_PROXY => '', CURLOPT_HTTPHEADER => ['Accept: application/json', "Content-Type: $type", 'Expect:', 'Host: localhost']] + ($m === 'GET' ? [] : [CURLOPT_POSTFIELDS => $b]));
+    $a = (string) curl_exec($c);
+    $code = curl_getinfo($c, CURLINFO_RESPONSE_CODE);
+    $rows = [];
+    foreach (array_keys($tables) as $t) { $rows[$t] = array_map(fn ($x) => json_encode($x, JSON_UNESCAPED_UNICODE), $d->query("SELECT * FROM `$t` ORDER BY id")->fetchAll(PDO::FETCH_NUM)); }
+    $r[] = ['case' => "$m $path $b", 'code' => $code, 'body' => $clean($a), 'rows' => $clean(json_encode($rows, JSON_UNESCAPED_UNICODE))];
+}
+file_put_contents($out, json_encode($r, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+echo count($r), " cases\n";

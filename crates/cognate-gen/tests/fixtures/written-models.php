@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 
 $root = getcwd();
 require $root.'/vendor/autoload.php';
-foreach (['Models/Depot', 'Models/Satchel', 'Models/Pannier', 'Http/Controllers/SatchelController'] as $class) {
+foreach (['Models/Depot', 'Models/Satchel', 'Models/Pannier', 'Http/Resources/SatchelTagResource', 'Http/Controllers/SatchelController'] as $class) {
     require __DIR__.'/routes-app/app/app/'.$class.'.php';
 }
 
@@ -41,6 +41,8 @@ Route::middleware('api')->controller(SatchelController::class)->group(function (
     Route::post('api/satchels/send', 'send');
     Route::post('api/satchels/carry', 'carry');
     Route::put('api/panniers/{pannier}/strap', 'strap');
+    Route::post('api/satchels/tag', 'tag');
+    Route::put('api/satchels/{satchel}/tag', 'retag');
 });
 $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 
@@ -56,6 +58,8 @@ foreach ([
     ['POST', '/api/satchels/send'],
     ['POST', '/api/satchels/carry'],
     ['PUT', '/api/panniers/1/strap'],
+    ['POST', '/api/satchels/tag'],
+    ['PUT', '/api/satchels/1/tag'],
 ] as [$method, $path]) {
     foreach ([
         [FORM, 'label=new&note=n&clasp=steel&depot_id=1'],
@@ -65,6 +69,17 @@ foreach ([
         [JSON, '{"label":"new","note":"n","clasp":"steel","depot_id":1}'],
         [JSON, '{"label":"new","note":null,"clasp":"steel","depot_id":null}'],
         [JSON, '{"clasp":"steel","label":"new"}'],
+        // Whole numbers sent as text, and what isn't one.
+        [JSON, '{"label":"new","clasp":"steel","depot_id":"1"}'],
+        [JSON, '{"label":"new","clasp":"steel","depot_id":"-7"}'],
+        [JSON, '{"label":"new","clasp":"steel","depot_id":" 1 "}'],
+        [JSON, '{"label":"new","clasp":"steel","depot_id":""}'],
+        [JSON, '{"label":"new","clasp":"steel","depot_id":"+1"}'],
+        [JSON, '{"label":"new","clasp":"steel","depot_id":"-0"}'],
+        [JSON, '{"label":"new","clasp":"steel","depot_id":"01"}'],
+        [JSON, '{"label":"new","clasp":"steel","depot_id":"1.0"}'],
+        [JSON, '{"label":"new","clasp":"steel","depot_id":"1e3"}'],
+        [JSON, '{"label":"new","clasp":"steel","depot_id":"99999999999999999999"}'],
     ] as [$type, $sent]) {
         foreach ($setup['reset'] as $sql) {
             DB::statement($sql);

@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Boat;
+use App\Models\Hand;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class WriteController extends Controller
+{
+    public function store(Request $request)
+    {
+        $data = $request->validate(['name' => 'required|string|max:40', 'berth' => 'required|integer']);
+        $boat = Boat::create($data);
+
+        return response()->json($boat, 201);
+    }
+
+    public function update(Request $request, Boat $boat)
+    {
+        $data = $request->validate(['name' => 'required|string|max:40', 'berth' => 'required|integer']);
+        $boat->update($data);
+
+        return response()->json($boat);
+    }
+
+    public function destroy(Boat $boat)
+    {
+        $boat->delete();
+
+        return response()->noContent();
+    }
+
+    public function firstHand(Request $request, Boat $boat)
+    {
+        $data = $request->validate(['name' => 'required|string|max:40', 'grade' => 'required|integer']);
+        $hand = Hand::firstOrCreate(['boat_id' => $boat->id, 'name' => $data['name']], ['grade' => $data['grade']]);
+
+        return response()->json($hand);
+    }
+
+    public function setHand(Request $request, Boat $boat)
+    {
+        $data = $request->validate(['name' => 'required|string|max:40', 'grade' => 'required|integer']);
+        $hand = Hand::updateOrCreate(['boat_id' => $boat->id, 'name' => $data['name']], ['grade' => $data['grade']]);
+
+        return response()->json($hand);
+    }
+
+    public function grade(Request $request, Boat $boat)
+    {
+        $data = $request->validate(['grade' => 'required|integer']);
+        $changed = Hand::where('boat_id', $boat->id)->update(['grade' => $data['grade']]);
+
+        return response()->json(['changed' => $changed]);
+    }
+
+    public function dismiss(Request $request)
+    {
+        $data = $request->validate(['name' => 'required|string']);
+        $gone = Hand::where('name', $data['name'])->delete();
+
+        return response()->json(['gone' => $gone]);
+    }
+
+    public function raise(Boat $boat)
+    {
+        $boat->increment('berth');
+
+        return response()->json(['berth' => $boat->berth]);
+    }
+
+    public function swap(Boat $boat)
+    {
+        DB::transaction(function () use ($boat) {
+            $held = Boat::where('id', $boat->id)->lockForUpdate()->firstOrFail();
+            Hand::where('boat_id', $held->id)->delete();
+            if ($held->berth > 5) {
+                abort(409, 'taken');
+            }
+            $held->update(['berth' => 9]);
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function visit(Request $request, Boat $boat)
+    {
+        $data = $request->validate(['quay' => 'required|integer']);
+        $boat->routes()->syncWithoutDetaching([$data['quay']]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function skip(Request $request, Boat $boat)
+    {
+        $data = $request->validate(['quay' => 'required|integer']);
+        $boat->routes()->detach($data['quay']);
+
+        return response()->json(['ok' => true]);
+    }
+
+    // The query after the write can't be asked as PHP asks it: the write must not run either.
+    public function late(Boat $boat)
+    {
+        $boat->delete();
+
+        return response()->json(['left' => Boat::where('name', 5)->count()]);
+    }
+
+    public function lateSent(Request $request, Boat $boat)
+    {
+        $boat->delete();
+        $name = $request->input('name');
+
+        return response()->json(['left' => Boat::where('name', $name)->count()]);
+    }
+}
