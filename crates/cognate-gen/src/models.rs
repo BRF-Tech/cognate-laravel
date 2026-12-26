@@ -741,11 +741,19 @@ struct CastLeftOut {
     why: String,
 }
 
-/// Whether the model is stancl/tenancy's tenant. Its `VirtualColumn` spreads the `data` column
-/// over the attributes it reads: any but `id` may differ from the column of its name, the times
-/// too once the tenant was updated.
+/// Whether the model is stancl/tenancy's tenant, or uses the traits it keeps its attributes with.
+/// `VirtualColumn` spreads the `data` column over the attributes the model reads: any but `id` may
+/// differ from the column of its name, the times too once the row was updated. The package's
+/// source isn't read: each class that brings the trait is named here.
 fn tenant_model(facts: &Facts, class: &str) -> bool {
-    crate::hooks::lineage(facts, class).contains("Stancl\\Tenancy\\Database\\Models\\Tenant")
+    let names = crate::hooks::lineage(facts, class);
+    [
+        "Stancl\\Tenancy\\Database\\Models\\Tenant",
+        "Stancl\\Tenancy\\Database\\Concerns\\HasDataColumn",
+        "Stancl\\VirtualColumn\\VirtualColumn",
+    ]
+    .iter()
+    .any(|n| names.contains(*n))
 }
 
 struct Pending {
