@@ -44,7 +44,8 @@ PHP
     cat > "$work/app/app/Models/Berth.php" <<'PHP'
 <?php
 namespace App\Models;
-#[\Illuminate\Database\Eloquent\Attributes\ObservedBy(\App\Observers\BerthObserver::class)]
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+#[ObservedBy(\App\Observers\BerthObserver::class)]
 class Berth extends \Illuminate\Database\Eloquent\Model {
     protected $table = 'barges';
     protected $fillable = ['name'];

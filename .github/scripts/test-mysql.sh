@@ -126,6 +126,18 @@ for target in rust go; do
     if grep -rl source_schema "$work/$target"; then exit 1; fi
     grep -q 'post_counts` left out: a view' "$work/$target/cognate/report.json"
 done
+# What stops a route whose model has observers, by its name: a request only shows its 501.
+for target in rust go; do
+    jq -r '[.units[] | select(.id | test("^handler:.*@(berth|home)[a-z]*$"))]
+        | if length == 15 then .[] else error("\(length) routes with observers") end
+        | (.id | sub(".*@"; "")) as $route | .gaps[] | "\($route): \(.construct): \(.evidence)"' \
+        "$work/$target/cognate/report.json" > "$work/$target.observers"
+    echo "Routes with observers that aren't translated for $target:"
+    cat "$work/$target.observers"
+done
+# The Go target has no save() of a model firstOrNew() gave.
+[[ ! -s $work/rust.observers ]]
+[[ $(cut -d: -f1 "$work/go.observers" | sort -u | paste -sd ' ') == 'berthnew berthsaved homesaved' ]]
 # More tenants than --max-connections.
 for name in tenant_many_{101..160}; do
     printf "CREATE TABLE %s.barges (id INT PRIMARY KEY, name VARCHAR(255) NOT NULL); INSERT INTO %s.barges VALUES (1, 'm%s');\n" "$name" "$name" "${name##*_}"

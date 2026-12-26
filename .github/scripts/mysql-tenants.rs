@@ -386,7 +386,8 @@ mod tenants {
                 if let Some(name) = harbor {
                     request = request.header("x-harbor", name);
                 }
-                let answered = request.await.status().as_u16();
+                let response = request.await;
+                let answered = response.status().as_u16();
                 let (here, there) = app
                     .scope(async || -> laravel::Result<_> {
                         let rows = (names().await?, run_in("1", names()).await?);
@@ -405,7 +406,7 @@ mod tenants {
                 let home = std::env::var("DB_DATABASE").unwrap();
                 let (got, want) = ((answered, here, there), (status, format!("{home}:{central}"), format!("{tenant}{own}")));
                 if got != want {
-                    wrong.push(format!("{route} read {got:?}; want {want:?}"));
+                    wrong.push(format!("{route} read {got:?}; want {want:?}: {}", response.text()));
                 }
             }
             assert!(wrong.is_empty(), "{}", wrong.join("\n"));

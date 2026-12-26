@@ -436,7 +436,7 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 	// The observer of such a model writes a row that names no connection: it is in the database that
 	// was current, the tenant's here, and its transaction is the tenant's. Without a tenant, and in
 	// central(), both are one database.
-	observed := func(ctx context.Context, route, harbor string) int {
+	observed := func(ctx context.Context, route, harbor string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/api/check/"+route, strings.NewReader("")).WithContext(ctx)
 		req.Header.Set("Accept", "application/json")
 		if harbor != "" {
@@ -445,9 +445,9 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		res := httptest.NewRecorder()
 		app.ServeHTTP(res, req)
 
-		return res.Code
+		return res
 	}
-	landed := func(route string, code, status int, central, own string) {
+	landed := func(route string, res *httptest.ResponseRecorder, status int, central, own string) {
 		t.Helper()
 		here, err := names(r)
 		if err != nil {
@@ -457,8 +457,8 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if code != status || here != os.Getenv("DB_DATABASE")+":"+central || there != tenant+own {
-			t.Errorf("%s answered %d, with %q and %q; want %d, %q and %q", route, code, here, there, status, central, tenant+own)
+		if res.Code != status || here != os.Getenv("DB_DATABASE")+":"+central || there != tenant+own {
+			t.Errorf("%s answered %d, with %q and %q; want %d, %q and %q: %s", route, res.Code, here, there, status, central, tenant+own, res.Body)
 		}
 		_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
 			_, err := db.Exec(r, "DELETE FROM barges WHERE name NOT IN ('n1', 'n2', 'n3')")
@@ -524,15 +524,15 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		{"berthdouble", 204, ",opened double"},
 		{"berthclash", 500, ""},
 	} {
-		var code int
+		var res *httptest.ResponseRecorder
 		if err := php.Transaction(r, func(ctx context.Context) error {
-			code = observed(ctx, want.route, "north")
+			res = observed(ctx, want.route, "north")
 
 			return stop
 		}); !errors.Is(err, stop) {
 			t.Errorf("%s: the central transaction's error is %v", want.route, err)
 		}
-		landed(want.route+" in a central transaction", code, want.status, unchanged, want.own)
+		landed(want.route+" in a central transaction", res, want.status, unchanged, want.own)
 	}
 	unique("ALTER TABLE barges DROP INDEX barges_name")
 
