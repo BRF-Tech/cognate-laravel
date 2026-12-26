@@ -130,7 +130,7 @@ done
 for target in rust go; do
     jq -r '[.units[] | select(.id | test("^handler:.*@(berth|home)[a-z]*$"))]
         | if length == 15 then .[] else error("\(length) routes with observers") end
-        | (.id | sub(".*@"; "")) as $route | .gaps[] | "\($route): \(.construct): \(.evidence)"' \
+        | (.id | sub(".*@"; "")) as $route | (.gaps // [])[] | "\($route): \(.construct): \(.evidence)"' \
         "$work/$target/cognate/report.json" > "$work/$target.observers"
     echo "Routes with observers that aren't translated for $target:"
     cat "$work/$target.observers"

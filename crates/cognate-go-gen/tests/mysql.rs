@@ -1484,9 +1484,10 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// A controller's `store` (updateOrCreate) and `draft` (firstOrNew and save) of a model on this
-/// connection whose observer has `created` and `updated` with this body.
-fn observed_berth(connection: &str, body: &str) -> [Generated; 2] {
+/// A controller's `store` (updateOrCreate) and `draft` (firstOrNew and save) of a model whose
+/// observer has `created` and `updated` with this body. The model is a central one, or the
+/// controller names its connection with `on()`.
+fn observed_berth(central: bool, body: &str) -> [Generated; 2] {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
     let dir = tempfile::tempdir().unwrap();
@@ -1503,8 +1504,16 @@ fn observed_berth(connection: &str, body: &str) -> [Generated; 2] {
     );
     write(
         "config/tenancy.php",
-        "<?php return ['database' => ['central_connection' => env('DB_CONNECTION', 'mysql')]];",
+        "<?php return ['bootstrappers' => [], 'database' => ['central_connection' => env('DB_CONNECTION', 'mysql')]];",
     );
+    let (connection, berth) = if central {
+        (
+            "public function getConnectionName(): ?string { return config('tenancy.database.central_connection'); }",
+            "Berth::query()",
+        )
+    } else {
+        ("", "Berth::on('mysql')")
+    };
     write(
         "config/queue.php",
         "<?php return ['default' => 'sync', 'connections' => ['sync' => ['driver' => 'sync']]];",
@@ -1519,7 +1528,7 @@ use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 class Berth extends \Illuminate\Database\Eloquent\Model {{
     protected $table = 'barges';
     protected $fillable = ['name'];
-    public function getConnectionName(): ?string {{ return {connection}; }}
+    {connection}
 }}
 "
         ),
@@ -1596,14 +1605,15 @@ class BerthObserver {{
     );
     write(
         "app/Http/Controllers/BerthController.php",
-        r"<?php
+        &r"<?php
 namespace App\Http\Controllers;
 use App\Models\Berth;
 class BerthController {
-    public function store() { Berth::query()->updateOrCreate(['name' => 'a'], ['name' => 'b']); return response()->noContent(); }
-    public function draft() { $berth = Berth::query()->firstOrNew(['name' => 'a']); $berth->name = 'b'; $berth->save(); return response()->noContent(); }
+    public function store() { BERTH->updateOrCreate(['name' => 'a'], ['name' => 'b']); return response()->noContent(); }
+    public function draft() { $berth = BERTH->firstOrNew(['name' => 'a']); $berth->name = 'b'; $berth->save(); return response()->noContent(); }
 }
-",
+"
+        .replace("BERTH", berth),
     );
     let mut facts: serde_json::Value =
         serde_json::from_slice(&std::fs::read(fixture.join("php-facts.json")).unwrap()).unwrap();
@@ -1693,10 +1703,9 @@ fn an_observer_of_a_central_model_writes_on_the_current_connection() {
     const STORE: &str = r"handler:App\Http\Controllers\BerthController@store";
     const DRAFT: &str = r"handler:App\Http\Controllers\BerthController@draft";
     const MOVED: &str = "query inside one on a named connection";
-    const CENTRAL: &str = "config('tenancy.database.central_connection')";
     const WRITES: &str = "Mark::query()->create(['name' => $berth->name]);";
     let mut bad = Vec::new();
-    let made = observed_berth(CENTRAL, WRITES);
+    let made = observed_berth(true, WRITES);
     for (n, out) in made.iter().enumerate() {
         let found = gaps(out, STORE);
         let back = [
@@ -1720,7 +1729,7 @@ fn an_observer_of_a_central_model_writes_on_the_current_connection() {
         }
     }
     // The array a method of the app's services computes is a value like any other.
-    for (n, out) in observed_berth(CENTRAL, "Trail::log($berth);")
+    for (n, out) in observed_berth(true, "Trail::log($berth);")
         .iter()
         .enumerate()
     {
@@ -1731,32 +1740,33 @@ fn an_observer_of_a_central_model_writes_on_the_current_connection() {
     }
     // PHP's job waits for whichever transaction is open, the central one's too. A model on another
     // connection than the central one takes it along: a save() or a relation of it in the observer
-    // would leave it. A call of an interface's method
-    // may run any class's. None is translated.
+    // would leave it. A call of an interface's method may run any class's. None is translated.
     let refused = [
-        (CENTRAL, r"\App\Jobs\Report::dispatch();", MOVED),
-        (CENTRAL, "Trail::report($berth);", MOVED),
-        (CENTRAL, "Trail::named($berth);", MOVED),
-        ("'mysql'", WRITES, MOVED),
+        (true, r"\App\Jobs\Report::dispatch();", MOVED),
+        (true, "Trail::report($berth);", MOVED),
+        (true, "Trail::named($berth);", MOVED),
+        (false, WRITES, MOVED),
         // The tenant an observer starts or ends is the request's from there on.
-        (CENTRAL, "tenancy()->end();", MOVED),
+        (true, "tenancy()->end();", MOVED),
         (
-            CENTRAL,
+            true,
             "tenancy()->initialize($berth);",
             "tenancy()->initialize() in a function that doesn't return a response",
         ),
         (
-            CENTRAL,
+            true,
             "Trail::enter($berth);",
             "call of a method that starts a tenant",
         ),
     ];
-    for (connection, body, why) in refused {
-        for (n, out) in observed_berth(connection, body).iter().enumerate() {
+    for (central, body, why) in refused {
+        for (n, out) in observed_berth(central, body).iter().enumerate() {
             for id in [STORE, DRAFT] {
                 let found = gaps(out, id);
                 if !found.iter().any(|g| g.contains(why)) {
-                    bad.push(format!("target {n}: {id}: {connection}: {body} {found:?}"));
+                    bad.push(format!(
+                        "target {n}: {id}: central {central}: {body} {found:?}"
+                    ));
                 }
             }
         }
