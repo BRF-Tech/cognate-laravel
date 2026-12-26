@@ -22,5 +22,23 @@ return new class extends Migration
             $table->string('name', 20);
             $table->timestamps();
         });
+        Schema::create('crates', function (Blueprint $table) {
+            $table->id();
+            $table->string('name', 20);
+            $table->softDeletes();
+        });
+        Schema::create('shelves', function (Blueprint $table) {
+            $table->id();
+            $table->string('name', 20);
+            $table->boolean('open');
+        });
+        // Two columns without a constraint, and two whose constraint finds a row PHP may not show.
+        Schema::create('tags', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('lantern_id');
+            $table->string('keeper_id', 20);
+            $table->foreignId('crate_id')->constrained();
+            $table->foreignId('shelf_id')->constrained();
+        });
     }
 };

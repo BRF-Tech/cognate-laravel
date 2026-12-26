@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\KeeperController;
 use App\Http\Controllers\LanternController;
+use App\Http\Controllers\TagController;
 use Illuminate\Support\Facades\Route;
 
 Route::put('keepers/{keeper}', [KeeperController::class, 'update']);
@@ -15,3 +16,15 @@ Route::post('lanterns/{lantern}/active', [LanternController::class, 'active']);
 Route::put('lanterns/{lantern}', [LanternController::class, 'update']);
 Route::put('lanterns/{lantern}/whole', [LanternController::class, 'whole']);
 Route::post('lanterns/{lantern}/set', [LanternController::class, 'set']);
+Route::get('tags/lantern', [TagController::class, 'withLantern']);
+Route::get('tags/{tag}/lantern/loaded', [TagController::class, 'loadLantern']);
+Route::get('tags/{tag}/lantern', [TagController::class, 'lantern']);
+Route::get('tags/keeper', [TagController::class, 'withKeeper']);
+Route::get('tags/{tag}/keeper/loaded', [TagController::class, 'loadKeeper']);
+Route::get('tags/{tag}/keeper', [TagController::class, 'keeper']);
+Route::get('tags/crate', [TagController::class, 'withCrate']);
+Route::get('tags/{tag}/crate/loaded', [TagController::class, 'loadCrate']);
+Route::get('tags/{tag}/crate', [TagController::class, 'crate']);
+Route::get('tags/shelf', [TagController::class, 'withShelf']);
+Route::get('tags/{tag}/shelf/loaded', [TagController::class, 'loadShelf']);
+Route::get('tags/{tag}/shelf', [TagController::class, 'shelf']);
