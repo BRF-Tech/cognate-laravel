@@ -1651,6 +1651,8 @@ struct T<'c, 'a> {
     tenant_calls: usize,
     /// Translating the rest of the body's own `tenancy()->initialize()` (`tenant_rest`).
     in_tenant_rest: bool,
+    /// The variables the body's loops and lists fill, by line: whether PHP reads one after it.
+    filled: BTreeMap<(u32, String), bool>,
 }
 
 /// Whether a statement's translation has a call of a method that may start a tenant as its whole
@@ -1854,6 +1856,7 @@ pub fn translate(
     t.touched = loads::touched(&f.body);
     t.load_uses = loads::uses(&f.body);
     t.foldable = foldable_vars(&f.body);
+    t.filled = loops::filled(&f.body);
     t.originals = stmt_addresses(&f.body);
     t.compared = crate::mysql_queries::compared(&f.body);
     for s in &f.body {
@@ -2597,6 +2600,7 @@ fn translate_unit_with(
     t.touched = loads::touched(&f.body);
     t.load_uses = loads::uses(&f.body);
     t.foldable = foldable_vars(&f.body);
+    t.filled = loops::filled(&f.body);
     t.originals = stmt_addresses(&f.body);
     t.compared = crate::mysql_queries::compared(&f.body);
     for s in &f.body {
@@ -2689,6 +2693,7 @@ pub fn translate_middleware(
 ) -> (Result<Vec<S>, Vec<Gap>>, Counts, MiddlewareUses) {
     let mut t = T::new(ctx, BTreeMap::new());
     t.foldable = foldable_vars(&f.body);
+    t.filled = loops::filled(&f.body);
     t.originals = stmt_addresses(&f.body);
     t.compared = crate::mysql_queries::compared(&f.body);
     for s in &f.body {
@@ -3536,6 +3541,7 @@ impl<'c, 'a> T<'c, 'a> {
             starts_tenant: false,
             tenant_calls: 0,
             in_tenant_rest: false,
+            filled: BTreeMap::new(),
         }
     }
 
@@ -4341,6 +4347,9 @@ impl T<'_, '_> {
     }
 
     fn stmt_rules(&mut self, s: &Stmt) -> Option<Vec<S>> {
+        if self.loop_fills(s) {
+            return None;
+        }
         // `break;` / `continue;` of a loop rendered as a Rust loop (v0.12): the same jump.
         if self.jump_ok && matches!(s, Stmt::Break(_) | Stmt::Continue(_)) {
             let w = if matches!(s, Stmt::Break(_)) {

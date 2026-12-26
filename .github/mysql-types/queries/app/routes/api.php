@@ -82,6 +82,9 @@ Route::post('since', [ReadController::class, 'since']);
 Route::post('priced', [ReadController::class, 'priced']);
 Route::get('fares', [ReadController::class, 'fares']);
 
+Route::post('kept/unpacked', [ReadController::class, 'unpacked']);
+Route::post('kept/last', [ReadController::class, 'lastOf']);
+Route::post('kept/again', [ReadController::class, 'again']);
 Route::post('moored/find', [MooringController::class, 'find']);
 Route::post('moored/claimed', [MooringController::class, 'claimed']);
 Route::post('moored/here', [MooringController::class, 'claimedHere']);

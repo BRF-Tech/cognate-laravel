@@ -401,6 +401,9 @@ impl T<'_, '_> {
 
     /// `e` translated as an island, when the body rules left it as a gap.
     pub(super) fn island_expr(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {
+        if self.fills_read_later(&Stmt::Expr(line, e.clone())) {
+            return None;
+        }
         let world = self.island_world()?;
         let mut ops = Operands::default();
         self.island_operands(line, e, &BTreeSet::new(), &world, &mut ops)?;
@@ -453,25 +456,8 @@ impl T<'_, '_> {
         if leaves(std::slice::from_ref(s), 0) {
             return None;
         }
-        // A variable of the body that a list or a loop fills would keep its old value: the island
-        // hands back only what it assigns by name.
-        let mut filled = BTreeSet::new();
-        php::visit_stmt(s, &mut |e| {
-            if let Expr::Assign { target, .. } = e
-                && matches!(**target, Expr::Array(_))
-            {
-                fills(target, &mut filled);
-            }
-        });
-        walk_stmts(std::slice::from_ref(s), &mut |s| {
-            if let Stmt::Foreach { key, value, .. } = s {
-                fills(value, &mut filled);
-                if let Some(key) = key {
-                    fills(key, &mut filled);
-                }
-            }
-        });
-        if filled.iter().any(|n| self.vars.contains_key(n)) {
+        // The island hands back only what it assigns by name.
+        if self.fills_read_later(s) {
             return None;
         }
         let world = self.island_world()?;
@@ -681,18 +667,6 @@ fn reads_only(e: &Expr) -> bool {
     pure
 }
 
-/// The variables a list or a loop gives a value, an element of one included.
-fn fills(target: &Expr, out: &mut BTreeSet<String>) {
-    match target {
-        Expr::Var(n) => {
-            out.insert(n.clone());
-        }
-        Expr::Index(base, _) => fills(base, out),
-        Expr::Array(items) => items.iter().for_each(|i| fills(&i.value, out)),
-        _ => {}
-    }
-}
-
 /// Whether a statement leaves the code it sits in: a `return`, or a `break` / `continue` of a
 /// loop outside it (`depth`: the loops of the statements around it, inside the island).
 fn leaves(stmts: &[Stmt], depth: usize) -> bool {
@@ -722,7 +696,7 @@ fn leaves(stmts: &[Stmt], depth: usize) -> bool {
     })
 }
 
-fn walk_stmts(stmts: &[Stmt], f: &mut dyn FnMut(&Stmt)) {
+pub(super) fn walk_stmts(stmts: &[Stmt], f: &mut dyn FnMut(&Stmt)) {
     for s in stmts {
         f(s);
         match s {
@@ -803,14 +777,15 @@ mod service_json_tests {
                 let (ty, _) = t.island_back(world, &P::Opt(Box::new(ty))).unwrap();
                 t.vars.insert(name.to_owned(), ty);
             }
-            let php = if expr.starts_with("$list = ") || expr.starts_with('[') {
+            let php = if expr.starts_with("$list = ") || expr.starts_with(['[', 'f']) {
                 format!("<?php {expr};")
             } else {
                 format!("<?php return response()->json(['value' => {expr}]);")
             };
             let file = php::parse(php.as_bytes());
             assert_eq!(file.parse_errors, 0);
-            let result = t.stmt(&file.statements[0]);
+            t.filled = super::super::loops::filled(&file.statements);
+            let result = t.block(&file.statements);
             if let Some(reason) = reason {
                 assert!(result.is_none(), "{expr} reached the native JSON writer");
                 assert!(
@@ -832,9 +807,14 @@ mod service_json_tests {
     fn a_list_does_not_fill_a_variable_the_body_has() {
         check(&[
             (
-                "[$data] = [5]",
+                "[$data] = [5]; return response()->json($data)",
                 Some("assignment to a property or array element"),
             ),
+            (
+                "foreach ([[1], [2]] as $data) { $other = $data; } return response()->json($data)",
+                Some("a loop over a variable that is read after it"),
+            ),
+            ("[$data] = [5]", None),
             ("[$other] = [5]", None),
         ]);
     }

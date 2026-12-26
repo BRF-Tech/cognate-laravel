@@ -201,7 +201,7 @@ one_app() {
             grep '^BY' "$out/$target.txt"
             grep '^SCORE' "$out/$target.txt" || failed=1
             # `kept`: a value that may be a number, held in a variable, is refused by name, and so is
-            # a write of a model with an event of its own.
+            # a write of a model with an event of its own, and a variable a loop or a list leaves a value in.
             # An `orWhere()` outside of a group and `pluck()` on the model's class aren't translated
             # for any database.
             except='(kept/|either |priced |guests/list )'

@@ -5979,6 +5979,7 @@ impl T<'_, '_> {
         t.touched = super::loads::touched(&m.body);
         t.load_uses = super::loads::uses(&m.body);
         t.foldable = super::foldable_vars(&m.body);
+        t.filled = super::loops::filled(&m.body);
         t.request_var = request_var;
         t.originals = super::stmt_addresses(&m.body);
         t.compared = crate::mysql_queries::compared(&m.body);

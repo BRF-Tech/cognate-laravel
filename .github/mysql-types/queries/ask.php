@@ -75,6 +75,8 @@ foreach (['not json', '5', 'null'] as $token) { $send('POST', 'moored/claimed', 
 foreach (['0', '1', '01', 'x'] as $id) { $send('GET', "moored/number/$id"); $send('GET', "moored/asked?key=$id"); }
 $send('GET', 'moored/asked');
 
+foreach (['unpacked', 'last', 'again'] as $x) { foreach (['ana', '5'] as $v) { $send('POST', "kept/$x", ['name' => $v]); } }
+
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];
 foreach ($cases as [$m, $path, $type, $b]) {
