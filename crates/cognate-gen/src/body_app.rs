@@ -6864,6 +6864,14 @@ impl T<'_, '_> {
         };
         let app = self.app()?;
         let m = app.model(&model)?.clone();
+        if !args.iter().all(php::Arg::plain) {
+            self.app_gap(
+                line,
+                &format!("{method}() with named or spread arguments"),
+                String::new(),
+            );
+            return Some(None);
+        }
         // Inside the write the model is there (`AppS::MustSome` unwraps it).
         if optional {
             self.vars.insert(var.clone(), Ty::Model(model.clone()));
@@ -10218,6 +10226,15 @@ impl T<'_, '_> {
                 other => other,
             }
         };
+        // The model may have a scope of its own by that name, whose parameters are named.
+        if !args.iter().all(php::Arg::plain) && self.local_scope(&m.class, meth).is_err() {
+            self.app_gap(
+                line,
+                &format!("{meth}() with named or spread arguments"),
+                String::new(),
+            );
+            return None;
+        }
         match (meth, args.len()) {
             // `where(fn ($q) => $q->where(A)->orWhere(B)->orWhereNull(C))`: `(A OR B OR C)`.
             ("where", 1) if matches!(pos(0), Some(Expr::Closure(_))) => {
@@ -10420,10 +10437,6 @@ impl T<'_, '_> {
             // every segment is a relation of the model before it. A constrained load (a closure)
             // changes what the relation returns: a gap.
             ("with", _) => {
-                if !args.iter().all(php::Arg::plain) {
-                    self.app_gap(line, "with() with named or spread arguments", String::new());
-                    return None;
-                }
                 let paths = args.iter().flat_map(|a| match &a.value {
                     Expr::Array(items) if items.iter().all(|i| i.key.is_none() && !i.spread) => {
                         items.iter().map(|i| &i.value).collect()

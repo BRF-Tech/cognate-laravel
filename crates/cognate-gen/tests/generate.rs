@@ -13527,6 +13527,11 @@ const DROPPED: &[(&str, &str, &str)] = &[
     ),
     (
         "Null",
+        "get/1",
+        "PendingRequest::get(string $url, $query = null)",
+    ),
+    (
+        "Null",
         "head/1",
         "PendingRequest::head(string $url, $query = null)",
     ),

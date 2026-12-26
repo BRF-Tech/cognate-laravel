@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Lantern;
 use App\Models\Tag;
 use App\Services\Letters;
 use Illuminate\Support\Str;
@@ -103,5 +104,23 @@ class GivenController extends Controller
     public function takeOther()
     {
         return response()->json(['value' => Tag::query()->orderBy('id')->get()->take(count: -1)->first()->id]);
+    }
+
+    public function getNamed()
+    {
+        return response()->json(['value' => Tag::query()->orderBy('id')->get(fields: ['*'])->count()]);
+    }
+
+    public function nullNamed()
+    {
+        return response()->json(['value' => Tag::query()->where('type', 'none')->orWhereNull(field: 'type')->count()]);
+    }
+
+    public function updateNamed()
+    {
+        $lantern = Lantern::findOrFail(1);
+        $lantern->update(values: ['active' => true]);
+
+        return response()->json(['value' => $lantern->id]);
     }
 }

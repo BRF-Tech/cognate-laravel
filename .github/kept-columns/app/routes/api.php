@@ -193,3 +193,6 @@ Route::get('given/mapNamed', [GivenController::class, 'mapNamed']);
 Route::get('given/take', [GivenController::class, 'take']);
 Route::get('given/takeNamed', [GivenController::class, 'takeNamed']);
 Route::get('given/takeOther', [GivenController::class, 'takeOther']);
+Route::get('given/getNamed', [GivenController::class, 'getNamed']);
+Route::get('given/nullNamed', [GivenController::class, 'nullNamed']);
+Route::get('given/updateNamed', [GivenController::class, 'updateNamed']);

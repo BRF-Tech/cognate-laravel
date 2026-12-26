@@ -1429,6 +1429,17 @@ impl Ty {
     }
 }
 
+/// The parameters of framework methods that a rule reads by their names.
+const NAMED_PARAMETERS: &[(&str, &str)] = &[
+    ("make", "get"),
+    ("make", "set"),
+    ("random", "length"),
+    ("retry", "sleepMilliseconds"),
+    ("retry", "throw"),
+    ("retry", "times"),
+    ("retry", "when"),
+];
+
 struct T<'c, 'a> {
     ctx: &'c Ctx<'a>,
     vars: BTreeMap<String, Ty>,
@@ -4268,9 +4279,57 @@ impl T<'_, '_> {
         }
     }
 
+    /// Refuses a statement that names or spreads an argument of a method that isn't the app's
+    /// own: the rules read a framework method's arguments by their places. A block's statements
+    /// are asked where they are translated.
+    fn argument_names(&mut self, s: &Stmt) -> Option<()> {
+        let Some(app) = self.ctx.app else {
+            return Some(());
+        };
+        let facts = app.facts;
+        let mut found: Option<String> = None;
+        let mut read = |e: &Expr| {
+            let (Expr::MethodCall { method, args, .. } | Expr::StaticCall { method, args, .. }) = e
+            else {
+                return;
+            };
+            let known = |a: &php::Arg| {
+                let name = a.name.as_deref();
+                a.plain()
+                    || name.is_some_and(|n| NAMED_PARAMETERS.contains(&(method.as_str(), n)))
+                    || facts.own_parameter(method, name)
+            };
+            if found.is_none() && !args.iter().all(known) {
+                found = Some(method.clone());
+            }
+        };
+        match s {
+            Stmt::If { branches, .. } => {
+                for (cond, _) in branches {
+                    php::visit_expr(cond, &mut read);
+                }
+            }
+            Stmt::Foreach { subject, .. } => php::visit_expr(subject, &mut read),
+            Stmt::While { cond, .. } => php::visit_expr(cond, &mut read),
+            Stmt::Try { .. } => {}
+            _ => php::visit_stmt(s, &mut read),
+        }
+        let Some(method) = found else {
+            return Some(());
+        };
+        self.gap(
+            s.line(),
+            GapClass::NotYet,
+            &format!("{method}() with named or spread arguments"),
+            String::new(),
+        );
+        None
+    }
+
     /// A statement. One with a call of a method that may start a tenant has it as its
     /// whole value, so the targets can run the statements after it in the tenant.
     fn stmt(&mut self, s: &Stmt) -> Option<Vec<S>> {
+        self.argument_names(s)?;
         let calls = self.tenant_calls;
         let shows = std::mem::replace(
             &mut self.shows_write,

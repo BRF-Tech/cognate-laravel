@@ -275,6 +275,9 @@ pub struct Facts {
     /// The names the app gives macros of Eloquent's builder, read once on first use; `None`
     /// among them: one it computes.
     query_macros: std::cell::OnceCell<BTreeSet<Option<String>>>,
+    /// The parameters of the app's own methods, by the method's name in lower case, read once on
+    /// first use.
+    own_params: std::cell::OnceCell<BTreeMap<String, BTreeSet<String>>>,
     /// The Blade directives the booted app and its packages registered (`laravel.blade_directives`,
     /// php-facts' blade-directives.php). `None` with older php-facts.
     pub blade_directives: Option<BTreeSet<String>>,
@@ -537,6 +540,7 @@ impl Facts {
                 .collect(),
             model_event_sites: std::cell::OnceCell::new(),
             query_macros: std::cell::OnceCell::new(),
+            own_params: std::cell::OnceCell::new(),
             mass_assignment: mass_assignment(&facts["laravel"]["mass_assignment"]),
             http_middleware: HttpMiddleware::of(&facts).map(|http| http.read_sources(app_dir)),
             http_settings: crate::ir::HttpSettings::default(),
@@ -603,6 +607,31 @@ impl Facts {
             out
         });
         macros.contains(&None) || macros.contains(&Some(name.to_owned()))
+    }
+
+    /// Whether a method of the app may be the one a call names an argument of: a method (or a
+    /// model's scope) of that name has the parameter. `dispatch()` gives its arguments to the
+    /// constructor. `None`: a spread argument, which any method of that name may take.
+    pub fn own_parameter(&self, method: &str, name: Option<&str>) -> bool {
+        let own = self.own_params.get_or_init(|| {
+            let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+            for file in self.app_php_files().iter().filter_map(|f| self.parse(f)) {
+                for m in file.classes.iter().flat_map(|c| &c.methods) {
+                    out.entry(m.name.to_ascii_lowercase())
+                        .or_default()
+                        .extend(m.params.iter().map(|p| p.name.clone()));
+                }
+            }
+            out
+        });
+        let method = method.to_ascii_lowercase();
+        let scope = format!("scope{method}");
+        let made = method.starts_with("dispatch").then_some("__construct");
+        [method.as_str(), scope.as_str()]
+            .into_iter()
+            .chain(made)
+            .filter_map(|m| own.get(m))
+            .any(|params| name.is_none_or(|n| params.contains(n)))
     }
 
     /// The file a class lives in, by the app's PSR-4 map (relative to the app).
