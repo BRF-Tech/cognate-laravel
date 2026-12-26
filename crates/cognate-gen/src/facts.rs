@@ -625,7 +625,6 @@ impl Facts {
             let unparsed = crate::unparsed::read(self, &mut parsed);
             let mut cache = self.cache.borrow_mut();
             for (rel, mut file) in parsed {
-                crate::php_args::probe(&mut file);
                 if unparsed.outside.contains(&rel) {
                     crate::unparsed::empty(&mut file);
                 } else if let Some(why) = unparsed.replacement(&rel) {
@@ -665,7 +664,6 @@ impl Facts {
         }
         let source = std::fs::read(&path).ok()?;
         let mut file = php::parse(&source);
-        crate::php_args::probe(&mut file);
         if !crate::unparsed::is_blade(rel)
             && let Some(b) = crate::unparsed::broken(&file)
         {

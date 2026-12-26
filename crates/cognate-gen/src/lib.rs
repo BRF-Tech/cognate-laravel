@@ -55,8 +55,7 @@ pub mod names;
 #[doc(hidden)]
 pub mod own_stack;
 pub mod php;
-#[doc(hidden)]
-pub mod php_args;
+mod php_args;
 /// The generated crate's list of the characters PHP's versions change the case of differently,
 /// compiled here too, as its translator is ([`lang`]).
 #[path = "../templates/laravel-rust/php_case.rs"]
