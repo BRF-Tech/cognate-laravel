@@ -1547,12 +1547,45 @@ class Report implements ShouldQueue {
 ",
     );
     write(
+        "app/Support/Named.php",
+        r"<?php
+namespace App\Support;
+interface Named { public function name(): string; }
+",
+    );
+    write(
+        "app/Support/Plain.php",
+        r"<?php
+namespace App\Support;
+class Plain implements Named { public function name(): string { return 'plain'; } }
+",
+    );
+    write(
+        "app/Support/Trail.php",
+        r"<?php
+namespace App\Support;
+use App\Models\Berth;
+use App\Models\Mark;
+final class Trail {
+    private const HIDDEN = ['secret'];
+    public static function log(Berth $berth): void { self::write(['name' => $berth->name, 'secret' => 'x']); }
+    public static function named(Berth $berth): void { Mark::query()->create(['name' => self::of(new Plain)]); }
+    public static function report(Berth $berth): void { \App\Jobs\Report::dispatch(); }
+    private static function write(array $row): void { Mark::query()->create(['name' => self::label($row)]); }
+    private static function label(array $row): string { return implode(' ', self::clean($row)); }
+    private static function clean(array $row): array { return array_diff_key($row, array_flip(self::HIDDEN)); }
+    private static function of(Named $named): string { return $named->name(); }
+}
+",
+    );
+    write(
         "app/Observers/BerthObserver.php",
         &format!(
             r"<?php
 namespace App\Observers;
 use App\Models\Berth;
 use App\Models\Mark;
+use App\Support\Trail;
 class BerthObserver {{
     public function created(Berth $berth): void {{ {body} }}
     public function updated(Berth $berth): void {{ {body} }}
@@ -1685,11 +1718,24 @@ fn an_observer_of_a_central_model_writes_on_the_current_connection() {
             bad.push(format!("target {n}: save(): {found:?}"));
         }
     }
+    // The array a method of the app's services computes is a value like any other.
+    for (n, out) in observed_berth(CENTRAL, "Trail::log($berth);")
+        .iter()
+        .enumerate()
+    {
+        let found = gaps(out, STORE);
+        if !found.is_empty() {
+            bad.push(format!("target {n}: a service's array: {found:?}"));
+        }
+    }
     // PHP's job waits for whichever transaction is open, the central one's too. A model on another
     // connection than the central one takes it along: a save() or a relation of it in the observer
-    // would leave it. Neither is translated.
+    // would leave it. A call of an interface's method
+    // may run any class's. None is translated.
     let refused = [
         (CENTRAL, r"\App\Jobs\Report::dispatch();"),
+        (CENTRAL, "Trail::report($berth);"),
+        (CENTRAL, "Trail::named($berth);"),
         ("'mysql'", WRITES),
     ];
     for (connection, body) in refused {

@@ -66,29 +66,29 @@ impl T<'_, '_> {
     /// Whether the body of the app's function shows that it uses no database: it has only what
     /// [`computes`].
     fn reads_no_rows(&self, function: &str) -> bool {
-        self.has_only(function, computes)
+        self.has_only(function, &computes)
     }
 
     /// Whether an observer of `model`, written on a named connection, does on the current one what
     /// PHP does: not one that starts a tenant, nor one that sends a job, which waits for the
-    /// transaction of either connection, nor one of a service, which may do both. A model that
-    /// isn't a central one keeps the connection `on()` gave it, and its `save()` and relations in
+    /// transaction of either connection, nor one that runs a method of a service whose whole code
+    /// isn't known (`World::only_computes`), which may do both. A model that isn't a central one keeps the connection `on()` gave it, and its `save()` and relations in
     /// an observer use that one: only an observer without a query is known then.
     fn runs_on_current(&self, model: &str, function: &str) -> bool {
         if !self.central(model) {
             return self.reads_no_rows(function);
         }
-        self.has_only(function, |v| {
-            !matches!(
-                v,
-                Visit::Dispatch(_) | Visit::Service(_) | Visit::Call { tenant: true, .. }
-            )
+        let world = self.ctx.services.and_then(|c| c.world.as_ref());
+        self.has_only(function, &|v| match v {
+            Visit::Dispatch(_) | Visit::Call { tenant: true, .. } => false,
+            Visit::Service(member) => world.is_some_and(|w| w.only_computes(member)),
+            _ => true,
         })
     }
 
     /// Whether the app's function, and each function it calls, is translated and has only what
-    /// `fits`.
-    fn has_only(&self, function: &str, fits: fn(Visit<'_>) -> bool) -> bool {
+    /// `fits`, and leaves no tenant initialized.
+    fn has_only(&self, function: &str, fits: &dyn Fn(Visit<'_>) -> bool) -> bool {
         let Some(app) = self.ctx.app else {
             return false;
         };
@@ -98,6 +98,9 @@ impl T<'_, '_> {
             let Some(body) = app.body_of(&name) else {
                 return false;
             };
+            if app.starts_tenant(&name) {
+                return false;
+            }
             let mut plain = true;
             each_call_in_stmts(&body, &mut |v| {
                 plain &= fits(v);
