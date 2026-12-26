@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ArgumentController;
+use App\Http\Controllers\GivenController;
 use App\Http\Controllers\KeeperController;
 use App\Http\Controllers\LanternController;
 use App\Http\Controllers\LeaseController;
@@ -170,3 +171,18 @@ Route::get('right/given', [RightSideController::class, 'given']);
 Route::get('right/stopped', [RightSideController::class, 'stopped']);
 Route::get('right/plain', [RightSideController::class, 'plain']);
 Route::get('lanterns/{lantern}/right', [RightSideController::class, 'payload']);
+Route::get('given/letter', [GivenController::class, 'letter']);
+Route::get('given/letterMore', [GivenController::class, 'letterMore']);
+Route::get('given/letterNamed', [GivenController::class, 'letterNamed']);
+Route::get('given/random', [GivenController::class, 'random']);
+Route::get('given/randomNamed', [GivenController::class, 'randomNamed']);
+Route::get('given/load', [GivenController::class, 'load']);
+Route::get('given/loadUnknown', [GivenController::class, 'loadUnknown']);
+Route::get('given/loadNamed', [GivenController::class, 'loadNamed']);
+Route::get('given/withNamed', [GivenController::class, 'withNamed']);
+Route::get('given/attribute', [GivenController::class, 'attribute']);
+Route::get('given/attributeNamed', [GivenController::class, 'attributeNamed']);
+Route::get('given/map', [GivenController::class, 'map']);
+Route::get('given/mapNamed', [GivenController::class, 'mapNamed']);
+Route::get('given/takeNamed', [GivenController::class, 'takeNamed']);
+Route::get('given/takeOther', [GivenController::class, 'takeOther']);

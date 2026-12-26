@@ -159,6 +159,8 @@ use cognate_gen::{Options, SchemaSource};
 
 #[path = "common/api_tokens.rs"]
 mod api_tokens;
+#[path = "common/asked_calls.rs"]
+mod asked_calls;
 #[path = "common/enum_json.rs"]
 mod enum_json;
 #[path = "common/form_requests.rs"]
@@ -13468,14 +13470,102 @@ fn a_service_reached_without_middleware_still_has_its_hash_helper() {
     assert!(files["src/http/middleware/mod.rs"].contains("pub fn sha256_hex("));
 }
 
-/// Calls whose extra or misnamed argument may be dropped: PHP drops it too, or no argument is
-/// the call's to read.
-const DROPPED: &[&str] = &[];
+/// Laravel's methods that don't read an argument, or for which it is what they have without it:
+/// the change (`*`: any value), the call with its number of arguments, and the method in Laravel 13.
+/// A name that isn't a parameter's is an `Error` in PHP, so none of those is here.
+const DROPPED: &[(&str, &str, &str)] = &[
+    ("*", "create/1", "Builder::create(array $attributes = [])"),
+    ("*", "enum/1", "Rule::enum($type)"),
+    ("*", "exists/2", "Rule::exists($table, $column = 'NULL')"),
+    (
+        "*",
+        "firstOrNew/2",
+        "Builder::firstOrNew(array $attributes = [], array $values = [])",
+    ),
+    ("*", "guard/1", "AuthManager::guard($name = null)"),
+    ("*", "on/1", "Model::on($connection = null)"),
+    ("*", "query/0", "Model::query()"),
+    (
+        "False",
+        "boolean/1",
+        "InteractsWithData::boolean($key = null, $default = false)",
+    ),
+    ("False", "regenerate/0", "Store::regenerate($destroy = false)"),
+    (
+        "Null",
+        "detach/0",
+        "InteractsWithPivotTable::detach($ids = null, $touch = true)",
+    ),
+];
+
+/// `show`: `Text Rule->enum/1`, `Null enum/1`.
+fn dropped_as_php_does(show: &str) -> bool {
+    let (change, call) = show.split_once(' ').unwrap();
+    let call = call.rsplit("->").next().unwrap();
+    DROPPED
+        .iter()
+        .any(|(any, known, _)| *known == call && (*any == change || *any == "*" && change != "Name"))
+}
+
+/// The methods an app's classes declare, with whether each may read an argument it has no
+/// parameter for.
+struct Declared {
+    methods: BTreeMap<String, Vec<(String, bool)>>,
+}
+
+impl Declared {
+    fn of(facts: &cognate_gen::facts::Facts) -> Self {
+        use cognate_gen::php::{Expr, visit_stmt};
+        let mut methods: BTreeMap<String, Vec<(String, bool)>> = BTreeMap::new();
+        for path in facts.app_php_files() {
+            let Some(file) = facts.parse(&path) else {
+                continue;
+            };
+            for class in &file.classes {
+                for method in &class.methods {
+                    let mut all = method.params.iter().any(|p| p.variadic);
+                    for s in &method.body {
+                        visit_stmt(s, &mut |e| {
+                            all |= matches!(e, Expr::Call(f, _) if f.starts_with("func_"));
+                        });
+                    }
+                    let known = methods.entry(method.name.to_ascii_lowercase());
+                    known.or_default().push((class.fqn.clone(), all));
+                }
+            }
+        }
+        Self { methods }
+    }
+
+    /// Whether `call` in a method of `caller` is one of the app's own methods, which PHP gives an
+    /// argument it has no parameter for without a word: `Class::method()` of the class that
+    /// declares it, or the method of an object of a class that isn't a controller.
+    fn ignores(&self, caller: &str, call: &cognate_gen::php_args::Called) -> bool {
+        let Some(known) = self.methods.get(&call.method.to_ascii_lowercase()) else {
+            return false;
+        };
+        let class = match call.on.as_str() {
+            "$this" | "self" | "static" => Some(caller),
+            on if on.contains('\\') => Some(on),
+            _ => None,
+        };
+        let mut own = known
+            .iter()
+            .filter(|(c, _)| match class {
+                Some(class) => c == class,
+                None => !c.contains("\\Controllers\\"),
+            })
+            .peekable();
+        own.peek().is_some() && own.all(|(_, all)| !all)
+    }
+}
 
 /// Every translated body, by its PHP method: its text, with the rules the method validates by,
 /// and whether the whole of it is translated.
 fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, (String, bool)> {
     use cognate_gen::php_ir::{ClassBody, MethodBody};
+    // Only where: what the rest has isn't translated.
+    let stops = |cut: &Option<cognate_gen::body::Cut>| cut.as_ref().map(|c| c.location.clone());
     let mut out: BTreeMap<String, (String, bool)> = app
         .handlers
         .iter()
@@ -13483,7 +13573,16 @@ fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, (String, bool)> {
         .filter_map(|h| match &h.body {
             cognate_gen::body::Body::Translated(t) => Some((
                 h.php.replace('@', "::"),
-                (format!("{t:?}"), t.cut.is_none()),
+                (
+                    format!(
+                        "{:?} {:?} {:?} {:?}",
+                        t.params,
+                        t.stmts,
+                        stops(&t.cut),
+                        t.runtime_gaps
+                    ),
+                    t.cut.is_none(),
+                ),
             )),
             cognate_gen::body::Body::Stub(_) => None,
         })
@@ -13493,7 +13592,7 @@ fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, (String, bool)> {
             out.insert(
                 f.key.clone(),
                 (
-                    format!("{body:?} {:?} {:?}", f.cut, f.runtime_gaps),
+                    format!("{body:?} {:?} {:?}", stops(&f.cut), f.runtime_gaps),
                     f.cut.is_none(),
                 ),
             );
@@ -13511,6 +13610,30 @@ fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, (String, bool)> {
                 out.insert(key, (format!("{block:?}"), true));
             }
         }
+    }
+    let mut add = |key: String, text: String| {
+        out.insert(key, (text, true));
+    };
+    for job in app.jobs.iter().filter(|j| j.body.is_some()) {
+        let text = format!("{:?} {:?}", job.body, job.runtime_gaps);
+        add(format!("{}::handle", job.php_class), text);
+        if let Some(failed) = &job.failed {
+            add(format!("{}::failed", job.php_class), format!("{failed:?}"));
+        }
+    }
+    for command in app.commands.iter().filter(|c| c.body.is_some()) {
+        let text = format!("{:?} {:?}", command.body, command.runtime_gaps);
+        add(format!("{}::handle", command.php_class), text);
+    }
+    for policy in &app.policies {
+        for m in policy.methods.iter().filter(|m| m.body.is_some()) {
+            let text = format!("{:?}", m.body);
+            add(format!("{}::{}", policy.php_class, m.php), text);
+        }
+    }
+    for stub in app.middleware.iter().filter(|m| m.body.is_some()) {
+        let text = format!("{:?}", stub.body);
+        add(format!("{}::handle", stub.php_class), text);
     }
     for input in app.inputs.iter().flat_map(|m| &m.inputs) {
         if let Some((text, _)) = out.get_mut(&input.php.replace('@', "::")) {
@@ -13548,6 +13671,7 @@ struct Asked {
 fn ask(
     analyze: &dyn Fn() -> BTreeMap<String, (String, bool)>,
     seen: &Mutex<BTreeSet<String>>,
+    declared: &Declared,
 ) -> Asked {
     use cognate_gen::php_args::{Change, Changes, probed};
     const KINDS: [Change; 6] = [
@@ -13646,7 +13770,13 @@ fn ask(
             seen.lock().unwrap().remove(&show);
             unread.insert((method, nth));
         }
-        for (method, _, show) in &kept {
+        for (method, nth, show) in &kept {
+            let caller = method.split_once("::").map_or("", |(class, _)| class);
+            if !show.starts_with("Name ") && declared.ignores(caller, &called[*method][*nth]) {
+                // Laravel's method of the same name is another one.
+                seen.lock().unwrap().remove(show);
+                continue;
+            }
             let at = out.dropped.entry(show.clone()).or_default();
             at.insert((*method).clone());
         }
@@ -13703,7 +13833,10 @@ fn a_dropped_argument_is_found() {
             }
             bodies
         };
-        ask(&analyze, &Mutex::default())
+        let declared = Declared {
+            methods: BTreeMap::new(),
+        };
+        ask(&analyze, &Mutex::default(), &declared)
     };
     let careless = ask_reader(|args| args.len().min(1).to_string());
     let careful = ask_reader(|args| {
@@ -13734,15 +13867,24 @@ fn a_translated_call_reads_all_of_its_arguments() {
     let work = || {
         loop {
             let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let Some(fixture) = FIXTURES.get(at) else {
-                return;
+            let dir;
+            let (fixture, opts) = match FIXTURES.get(at) {
+                Some(fixture) => (*fixture, options(fixture)),
+                None if at == FIXTURES.len() => {
+                    let mut opts = options("diff-app");
+                    dir = tempfile::tempdir().unwrap();
+                    (opts.app_dir, opts.php_facts) =
+                        asked_calls::write(&opts.app_dir, &opts.php_facts, dir.path());
+                    ("asked-calls", opts)
+                }
+                None => return,
             };
-            let opts = options(fixture);
             let analyze = || {
                 let (facts, db) = cognate_gen::load(&opts).unwrap();
                 translated(&cognate_gen::analyze(&opts, facts, db).unwrap().app)
             };
-            let one = ask(&analyze, &seen);
+            let declared = Declared::of(&cognate_gen::load(&opts).unwrap().0);
+            let one = ask(&analyze, &seen, &declared);
             let here = |method: String| format!("{fixture} {method}");
             let mut all = all.lock().unwrap();
             all.analyses += one.analyses;
@@ -13769,7 +13911,7 @@ fn a_translated_call_reads_all_of_its_arguments() {
     });
     let mut all = all.into_inner().unwrap();
     all.dropped
-        .retain(|call, _| !DROPPED.contains(&call.as_str()));
+        .retain(|show, _| !dropped_as_php_does(show));
     let counts = format!(
         "{} calls of {} translated bodies changed; {} bodies with calls asked elsewhere, {} without a call, {} methods without a translated body, {} calls not in what is translated; {} analyses in {:?}",
         all.calls,
@@ -13786,6 +13928,8 @@ fn a_translated_call_reads_all_of_its_arguments() {
     let names: Vec<_> = all.names.iter().map(String::as_str).collect();
     let _ = writeln!(std::io::stderr(), "asked methods: {}", names.join(" "));
     let _ = writeln!(std::io::stderr(), "not read: {:?}", all.unread);
+    let others: Vec<_> = all.others.iter().collect();
+    let _ = writeln!(std::io::stderr(), "not translated: {others:?}");
     let list: Vec<String> = all
         .dropped
         .iter()
