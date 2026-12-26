@@ -433,6 +433,79 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		}
 	}
 
+	// The observer of such a model writes a row that names no connection: it is in the database that
+	// was current, the tenant's here, and its transaction is the tenant's. Without a tenant, and in
+	// central(), both are one database.
+	observed := func(ctx context.Context, route, harbor string) int {
+		req := httptest.NewRequest(http.MethodPost, "/api/check/"+route, strings.NewReader("")).WithContext(ctx)
+		req.Header.Set("Accept", "application/json")
+		if harbor != "" {
+			req.Header.Set("X-Harbor", harbor)
+		}
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+
+		return res.Code
+	}
+	landed := func(route string, code, status int, central, own string) {
+		t.Helper()
+		here, err := names(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		there, err := bridgeapp.RunIn(r, "1", names)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if code != status || here != os.Getenv("DB_DATABASE")+":"+central || there != tenant+own {
+			t.Errorf("%s answered %d, with %q and %q; want %d, %q and %q", route, code, here, there, status, central, tenant+own)
+		}
+		_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
+			_, err := db.Exec(r, "DELETE FROM barges WHERE name NOT IN ('n1', 'n2', 'n3')")
+
+			return struct{}{}, err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, query := range []string{"DELETE FROM barges", "INSERT INTO barges (id, name) VALUES (1, 'north'), (2, 'south'), (3, 'gone')"} {
+			if _, err := db.Exec(r, query); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, want := range []struct {
+		route, harbor string
+		status        int
+		// central is what the central database has, own what the tenant's has more.
+		central, own string
+	}{
+		{"berthmade", "north", 204, unchanged + ",made", ",opened made"},
+		{"berthchanged", "north", 204, "north,renamed,gone", ",changed renamed"},
+		{"berthrefused", "north", 500, unchanged + ",refused", ""},
+		{"berthundone", "north", 500, unchanged + ",kept", ""},
+		{"berthcentral", "north", 500, unchanged, ""},
+		// This target has no save() of a model firstOrNew() gave.
+		{"berthnew", "north", 501, unchanged, ""},
+		{"berthsaved", "north", 501, unchanged, ""},
+		{"homemade", "", 204, unchanged + ",made,opened made", ""},
+		{"homechanged", "", 204, "north,renamed,gone,changed renamed", ""},
+		{"homeundone", "", 500, unchanged, ""},
+		{"homesaved", "", 501, unchanged, ""},
+	} {
+		landed(want.route, observed(t.Context(), want.route, want.harbor), want.status, want.central, want.own)
+	}
+	// The central database's transaction takes back the model's row and not the tenant's.
+	var code int
+	if err := php.Transaction(r, func(ctx context.Context) error {
+		code = observed(ctx, "berthmade", "north")
+
+		return stop
+	}); !errors.Is(err, stop) {
+		t.Errorf("the central transaction's error is %v", err)
+	}
+	landed("berthmade in a central transaction", code, 204, unchanged, ",opened made")
+
 	// One worker: a tenant's job that fails, a central one, then another tenant's.
 	for _, send := range []struct{ path, harbor string }{{"movefirst", "north"}, {"movethird", ""}, {"movesecond", "south"}} {
 		req := httptest.NewRequest(http.MethodPost, "/api/check/"+send.path, strings.NewReader(""))

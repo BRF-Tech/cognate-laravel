@@ -38,6 +38,50 @@ class Quay extends \Illuminate\Database\Eloquent\Model {
     }
 }
 PHP
+    # Another model of those rows, whose observer writes a row that names no connection: PHP writes
+    # that one to the database current at the time.
+    mkdir -p "$work/app/app/Observers" "$work/app/app/Support"
+    cat > "$work/app/app/Models/Berth.php" <<'PHP'
+<?php
+namespace App\Models;
+#[\Illuminate\Database\Eloquent\Attributes\ObservedBy(\App\Observers\BerthObserver::class)]
+class Berth extends \Illuminate\Database\Eloquent\Model {
+    protected $table = 'barges';
+    protected $fillable = ['name'];
+    public function getConnectionName(): ?string {
+        return config('tenancy.database.central_connection');
+    }
+}
+PHP
+    cat > "$work/app/app/Models/Mark.php" <<'PHP'
+<?php
+namespace App\Models;
+class Mark extends \Illuminate\Database\Eloquent\Model {
+    protected $table = 'barges';
+    protected $fillable = ['name'];
+}
+PHP
+    cat > "$work/app/app/Observers/BerthObserver.php" <<'PHP'
+<?php
+namespace App\Observers;
+use App\Models\Berth;
+use App\Support\Logbook;
+class BerthObserver {
+    public function created(Berth $berth): void {
+        if ($berth->name === 'refused') { throw new \RuntimeException('refused'); }
+        Logbook::note('opened '.$berth->name);
+    }
+    public function updated(Berth $berth): void { Logbook::note('changed '.$berth->name); }
+}
+PHP
+    cat > "$work/app/app/Support/Logbook.php" <<'PHP'
+<?php
+namespace App\Support;
+use App\Models\Mark;
+class Logbook {
+    public static function note(string $text): void { Mark::query()->create(['name' => $text]); }
+}
+PHP
     cat > "$work/app/config/tenancy.php" <<'PHP'
 <?php
 return [
@@ -163,6 +207,7 @@ PHP
 <?php
 namespace App\Http\Controllers;
 use App\Models\Barge;
+use App\Models\Berth;
 use App\Models\Entry;
 use App\Models\Quay;
 use Illuminate\Http\Request;
@@ -230,6 +275,37 @@ class BargeController {
     public function quayforced() { $quay = Quay::where('id', 2)->firstOrFail(); $quay->forceFill(['name'=>'forced'])->save(); return response()->noContent(); }
     public function quaydraft() { $quay = Quay::firstOrNew(['name'=>'draft']); $quay->save(); return response()->noContent(); }
     public function quayread() { $quay = Quay::where('id', 2)->firstOrFail(); $quay->refresh(); return response()->json([$quay]); }
+    public function berthmade() { Berth::query()->updateOrCreate(['name'=>'made'], ['name'=>'made']); return response()->noContent(); }
+    public function berthchanged() { Berth::query()->updateOrCreate(['name'=>'south'], ['name'=>'renamed']); return response()->noContent(); }
+    public function berthrefused() { Berth::query()->updateOrCreate(['name'=>'refused'], ['name'=>'refused']); return response()->noContent(); }
+    public function berthundone() {
+        DB::transaction(function () {
+            Berth::query()->updateOrCreate(['name'=>'kept'], ['name'=>'kept']);
+            throw new \RuntimeException('undone');
+        });
+        return response()->noContent();
+    }
+    public function berthcentral() {
+        tenancy()->central(function () {
+            DB::transaction(function () {
+                Berth::query()->updateOrCreate(['name'=>'lost'], ['name'=>'lost']);
+                throw new \RuntimeException('undone');
+            });
+        });
+        return response()->noContent();
+    }
+    public function berthnew() { $berth = Berth::query()->firstOrNew(['name'=>'new']); $berth->save(); return response()->noContent(); }
+    public function berthsaved() { $berth = Berth::query()->firstOrNew(['name'=>'south']); $berth->name = 'saved'; $berth->save(); return response()->noContent(); }
+    public function homemade() { Berth::query()->updateOrCreate(['name'=>'made'], ['name'=>'made']); return response()->noContent(); }
+    public function homechanged() { Berth::query()->updateOrCreate(['name'=>'south'], ['name'=>'renamed']); return response()->noContent(); }
+    public function homeundone() {
+        DB::transaction(function () {
+            Berth::query()->updateOrCreate(['name'=>'lost'], ['name'=>'lost']);
+            throw new \RuntimeException('undone');
+        });
+        return response()->noContent();
+    }
+    public function homesaved() { $berth = Berth::query()->firstOrNew(['name'=>'south']); $berth->name = 'saved'; $berth->save(); return response()->noContent(); }
     public function movefirst() { \App\Jobs\MoveBarge::dispatch(1); return response()->noContent(); }
     public function movesecond() { \App\Jobs\MoveBarge::dispatch(2); return response()->noContent(); }
     public function movethird() { \App\Jobs\MoveBarge::dispatch(3); return response()->noContent(); }
@@ -261,15 +337,18 @@ PHP
            | .raw.attributes |= map(if .name=="name" then .name="payload" | .type="text" | .nullable=true
              | .cast=(if $type=="Decoded" then "array" else null end) else . end)),
         ($barge | .class="App\\Models\\Quay" | .raw.class=.class | .raw.relations=[]),
+        ($barge | .class="App\\Models\\Mark" | .raw.class=.class | .raw.relations=[]),
+        ($barge | .class="App\\Models\\Berth" | .raw.class=.class | .raw.relations=[]
+           | .raw.observers=(["created","updated"] | map({event:., observer:["App\\Observers\\BerthObserver@"+.]}))),
         ($barge | .class="App\\Models\\Entry" | .raw.class=.class | .raw.table="entries"
            | .raw.relations=[] | .raw.attributes |= (map(select(.name=="name" or .name=="id")) + [(.[]|select(.name=="name")|.name="slug"|.unique=true)]))
       ] |
-      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","quays","ornull","ornotnull","quayon","quayonwhere","quaycount","quaygiven","quaynamed","quayset","quaydrop","quayfirst","quayupsert","quaygone","quayundone","quaymade","quayfilled","quaysaved","quayforced","quaydraft","quayread","centralundone","movefirst","movesecond","movethird"]
+      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","quays","ornull","ornotnull","quayon","quayonwhere","quaycount","quaygiven","quaynamed","quayset","quaydrop","quayfirst","quayupsert","quaygone","quayundone","quaymade","quayfilled","quaysaved","quayforced","quaydraft","quayread","centralundone","movefirst","movesecond","movethird","berthmade","berthchanged","berthrefused","berthundone","berthcentral","berthnew","berthsaved","homemade","homechanged","homeundone","homesaved"]
         | to_entries | map(.key as $i | .value as $act | $route |
           .order=$i | .action=("App\\Http\\Controllers\\BargeController@"+$act) |
           (if $act=="refusesent" then .middleware+=["App\\Http\\Middleware\\RefuseSent"]
            elif $act=="refusenamed" then .middleware+=["App\\Http\\Middleware\\RefuseNamed"]
-           elif $act=="harbor" or $act=="movefirst" or $act=="movesecond" or ($act | startswith("quay")) then .middleware+=["App\\Http\\Middleware\\EnterHarbor"] else . end) |
+           elif $act=="harbor" or $act=="movefirst" or $act=="movesecond" or ($act | startswith("quay") or startswith("berth")) then .middleware+=["App\\Http\\Middleware\\EnterHarbor"] else . end) |
           .method=(if $i==1 then "DELETE" elif ($i>=6 and $i<=16) or $i>=20 then "POST" else "GET|HEAD" end) |
           if $act=="byName" then .bindings[0].field="name" | .bindings[0].field_from="route" | .uri="api/key/{barge}"
           elif $i>1 then .bindings=[] | .uri=("api/check/"+$act) else . end))

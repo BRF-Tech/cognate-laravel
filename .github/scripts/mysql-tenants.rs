@@ -346,6 +346,49 @@ mod tenants {
                 }
             }
             assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+            // The observer of such a model writes a row that names no connection: it is in the
+            // database that was current, the tenant's here, and its transaction is the tenant's.
+            // Without a tenant, and in central(), both are one database.
+            for (route, harbor, status, central, own) in [
+                ("berthmade", Some("north"), 204, "north,south,gone,made", ",opened made"),
+                ("berthchanged", Some("north"), 204, "north,renamed,gone", ",changed renamed"),
+                ("berthrefused", Some("north"), 500, "north,south,gone,refused", ""),
+                ("berthundone", Some("north"), 500, "north,south,gone,kept", ""),
+                ("berthcentral", Some("north"), 500, all, ""),
+                ("berthnew", Some("north"), 204, "north,south,gone,new", ",opened new"),
+                ("berthsaved", Some("north"), 204, "north,saved,gone", ",changed saved"),
+                ("homemade", None, 204, "north,south,gone,made,opened made", ""),
+                ("homechanged", None, 204, "north,renamed,gone,changed renamed", ""),
+                ("homeundone", None, 500, all, ""),
+                ("homesaved", None, 204, "north,saved,gone,changed saved", ""),
+            ] {
+                let mut request = app.request(Method::POST, &format!("/api/check/{route}")).header("host", "localhost").header("accept", "application/json");
+                if let Some(name) = harbor {
+                    request = request.header("x-harbor", name);
+                }
+                let answered = request.await.status().as_u16();
+                let (here, there) = app
+                    .scope(async || -> laravel::Result<_> {
+                        let rows = (names().await?, run_in("1", names()).await?);
+                        run_in("1", async {
+                            laravel::db::default_connection()?.query("DELETE FROM barges WHERE name NOT IN ('n1', 'n2', 'n3')").delete().await?;
+                            Ok(())
+                        })
+                        .await?;
+                        let db = laravel::db::default_connection()?;
+                        db.query("DELETE FROM barges").delete().await?;
+                        db.query("INSERT INTO barges (id, name) VALUES (1, 'north'), (2, 'south'), (3, 'gone')").insert().await?;
+                        Ok(rows)
+                    })
+                    .await
+                    .unwrap();
+                let home = std::env::var("DB_DATABASE").unwrap();
+                let (got, want) = ((answered, here, there), (status, format!("{home}:{central}"), format!("{tenant}{own}")));
+                if got != want {
+                    wrong.push(format!("{route} read {got:?}; want {want:?}"));
+                }
+            }
+            assert!(wrong.is_empty(), "{}", wrong.join("\n"));
             // One worker: a tenant's job that fails, a central one, then another tenant's.
             for (path, harbor) in [("movefirst", Some("north")), ("movethird", None), ("movesecond", Some("south"))] {
                 let mut request = app.request(Method::POST, format!("/api/check/{path}")).header("host", "localhost").header("accept", "application/json");
