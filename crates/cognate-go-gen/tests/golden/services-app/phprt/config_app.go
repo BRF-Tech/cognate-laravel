@@ -11,7 +11,7 @@ func init() {
 // config/*.php sets it.
 func buildAppConfig() *Array {
 	c := NewArray()
-	c = c.Put("app", NewArray().Put("key", nil))
+	c = c.Put("app", NewArray().Put("key", "\x00unread"))
 
 	return c
 }

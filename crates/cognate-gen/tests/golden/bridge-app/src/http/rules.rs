@@ -855,8 +855,13 @@ impl Checker<'_> {
                     _ => false,
                 }
             }
-            // On a plain key the values to compare are the field itself.
-            "distinct" => true,
+            "distinct" => {
+                let strict = !args.is_empty();
+                if args.iter().any(|a| a != "strict") {
+                    return Err(gap("this argument"));
+                }
+                self.distinct(key, value, strict)?
+            }
             "timezone" if args.is_empty() => match value {
                 Value::String(s) if ZONES.contains(&s.as_str()) => true,
                 Value::String(s) if ZONES_UNSETTLED.contains(&s.as_str()) => return Err(gap("this zone")),
@@ -988,6 +993,27 @@ impl Checker<'_> {
             _ => return Err(not_translated(format!("a validation rule that isn't translated: {name}"))),
         };
         Ok((!pass).then_some(numeric))
+    }
+
+    /// `validateDistinct`: whether no other key of the same `*` has the value. A plain key has no
+    /// other.
+    fn distinct(&self, key: &str, value: &Value, strict: bool) -> laravel::Result<bool> {
+        let Some(star) = self.star(key) else { return Ok(true) };
+        for other in open(star, self.data)? {
+            // `Arr::dot` leaves out an array that holds something.
+            let Some(sent) = self.get(&other).filter(|v| other != key && items(v).is_empty()) else {
+                continue;
+            };
+            let equal = if strict {
+                identical(value, sent)
+            } else {
+                loosely(value, sent).ok_or_else(|| not_translated("the rule distinct of these numbers"))?
+            };
+            if equal {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// `parseDependentRuleParameters` and `in_array`: whether the other field's value is listed.
@@ -1312,6 +1338,7 @@ fn default_line(name: &str, kind: &str) -> Option<&'static str> {
         ("different", _) => "The :attribute field and :other must be different.",
         ("digits", _) => "The :attribute field must be :digits digits.",
         ("digits_between", _) => "The :attribute field must be between :min and :max digits.",
+        ("distinct", _) => "The :attribute field has a duplicate value.",
         ("dimensions", _) => "The :attribute field has invalid image dimensions.",
         ("doesnt_end_with", _) => "The :attribute field must not end with one of the following: :values.",
         ("doesnt_start_with", _) => "The :attribute field must not start with one of the following: :values.",
@@ -1541,6 +1568,17 @@ fn loose_text(a: &str, b: &str) -> Option<bool> {
         return decimal_cmp(a, b).map(Ordering::is_eq);
     }
     None
+}
+
+/// PHP's `==` of a value and one that is no filled array; `None` as [`loose_text`].
+fn loosely(a: &Value, b: &Value) -> Option<bool> {
+    match (a, b) {
+        (Value::Null, Value::String(s)) | (Value::String(s), Value::Null) => Some(s.is_empty()),
+        (Value::Null | Value::Bool(_), _) | (_, Value::Null | Value::Bool(_)) => Some(truthy(a) == truthy(b)),
+        (Value::Number(a), Value::Number(b)) if !(whole(a) && whole(b)) => Some(a.as_f64() == b.as_f64()),
+        (Value::Array(_) | Value::Object(_), _) | (_, Value::Array(_) | Value::Object(_)) => Some(identical(a, b)),
+        _ => loose_text(&scalar(a).ok()??, &scalar(b).ok()??),
+    }
 }
 
 /// Whether `a` is a multiple of `b`; two zeros aren't.

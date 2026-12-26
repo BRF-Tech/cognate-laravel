@@ -30,11 +30,11 @@ pub use weaving_patterns::*;
 pub fn php_config() -> php_rt::Value {
     #[allow(unused_mut)]
     let mut tree: Vec<(String, ConfigNode)> = Vec::new();
-    push(&mut tree, &["weaving", "knots", "book"], crate::php_rt::Value::Str(crate::php_rt::Str::from("App\\Weaving\\PatternBook")));
     push(&mut tree, &["weaving", "knots", "flat"], crate::php_rt::Value::Str(crate::php_rt::Str::from("App\\Weaving\\Knots\\FlatKnot")));
+    push(&mut tree, &["weaving", "knots", "reef"], crate::php_rt::Value::Str(crate::php_rt::Str::from("\\App\\Weaving\\Knots\\ReefKnot")));
+    push(&mut tree, &["weaving", "knots", "book"], crate::php_rt::Value::Str(crate::php_rt::Str::from("App\\Weaving\\PatternBook")));
     push(&mut tree, &["weaving", "knots", "gone"], crate::php_rt::Value::Str(crate::php_rt::Str::from("App\\Weaving\\Knots\\GoneKnot")));
     push(&mut tree, &["weaving", "knots", "none"], crate::php_rt::Value::Str(crate::php_rt::Str::from("")));
-    push(&mut tree, &["weaving", "knots", "reef"], crate::php_rt::Value::Str(crate::php_rt::Str::from("\\App\\Weaving\\Knots\\ReefKnot")));
     config_array(tree)
 }
 

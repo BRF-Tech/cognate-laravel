@@ -6067,6 +6067,13 @@ impl<'w> Tr<'w> {
                 name.to_owned(),
             );
         }
+        if let Some(why) = crate::php_args::refused(args) {
+            return self.not_yet(why, String::new());
+        }
+        // A function's parameters are listed before it is translated.
+        if !crate::php_args::listed(name) {
+            return self.unknown_function(name);
+        }
         let arg = |i: usize| args.get(i).map(|a| &a.value);
         let w = self.world;
         macro_rules! a {
@@ -6473,48 +6480,46 @@ impl<'w> Tr<'w> {
                 };
                 rt(RtFn::Config, vec![a!(0, T::Str), default], T::Value)
             }
-            other => {
-                let (class, construct) = if matches!(
-                    other,
-                    "app"
-                        | "resolve"
-                        | "event"
-                        | "dispatch"
-                        | "cache"
-                        | "session"
-                        | "request"
-                        | "auth"
-                        | "logger"
-                        | "info"
-                        | "report"
-                        | "view"
-                        | "route"
-                        | "url"
-                        | "now"
-                        | "today"
-                        | "collect"
-                        | "data_get"
-                        | "trans"
-                        | "__"
-                ) {
-                    (GapClass::NotYet, "Laravel helper in a service")
-                } else if matches!(
-                    other,
-                    "call_user_func"
-                        | "call_user_func_array"
-                        | "func_get_args"
-                        | "compact"
-                        | "extract"
-                ) {
-                    (GapClass::Dynamic, "dynamic PHP function")
-                } else {
-                    (GapClass::NotYet, "PHP function")
-                };
-                let line = self.line;
-                self.gap(line, class, construct, format!("`{other}()`"));
-                None
-            }
+            other => self.unknown_function(other),
         }
+    }
+
+    fn unknown_function(&mut self, name: &str) -> Option<X> {
+        let (class, construct) = if matches!(
+            name,
+            "app"
+                | "resolve"
+                | "event"
+                | "dispatch"
+                | "cache"
+                | "session"
+                | "request"
+                | "auth"
+                | "logger"
+                | "info"
+                | "report"
+                | "view"
+                | "route"
+                | "url"
+                | "now"
+                | "today"
+                | "collect"
+                | "data_get"
+                | "trans"
+                | "__"
+        ) {
+            (GapClass::NotYet, "Laravel helper in a service")
+        } else if matches!(
+            name,
+            "call_user_func" | "call_user_func_array" | "func_get_args" | "compact" | "extract"
+        ) {
+            (GapClass::Dynamic, "dynamic PHP function")
+        } else {
+            (GapClass::NotYet, "PHP function")
+        };
+        let line = self.line;
+        self.gap(line, class, construct, format!("`{name}()`"));
+        None
     }
 }
 

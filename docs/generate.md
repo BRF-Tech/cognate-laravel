@@ -2652,7 +2652,20 @@ rules instead (`src/body_island.rs`, an **island**):
   method on every class that implements it.
 - **`config()` with a computed key** (`config($key.'.ttl', 1800)`) reads what PHP reads: when the
   app has services, `crate::services::php_config()` carries every setting of the app's own config
-  files (lists included), so a whole file or a branch of one comes back as PHP's array.
+  files (lists included), so a whole file or a branch of one comes back as PHP's array, in the
+  file's order.
+- **`config()`'s default** is the answer for a key the config files don't have, one under a text or
+  past a list's end included; a key whose value is `null` answers `null`. A setting PHP computes
+  (`strtoupper('made')`), and an array that holds one, answers 501. A computed key that leads into
+  one of Laravel's or a package's config files gives the default when nothing in the app names it.
+- **A PHP or Laravel function's arguments.** Named arguments take their places
+  (`env(default: 'x', key: 'Y')`). An argument nobody reads (`count($a, 1)`, a depth or flags for
+  `json_decode()`, a depth for `json_encode()`, headers for `response()`), a named one after a gap
+  and a spread one answer 501 (`count() with an argument that isn't read`); PHP's own default written
+  out (`json_decode($s, true, 512, 0)`) is accepted. The parameters each translated function reads
+  are listed in `crates/cognate-gen/src/php_args.rs`: a function without an entry isn't translated.
+- **The validation rule `distinct`** compares the items its `*` stands for, as PHP's `==` or, with
+  `distinct:strict`, `===`. `distinct:ignore_case` answers 501.
 - **The app's value objects in handlers.** An object of one of the app's classes whose methods
   never change it (`readonly` value objects, the services translator's structs) is a value a
   handler or an app function keeps (`Ty::Obj`): returned by a function (`: PriceTag`),

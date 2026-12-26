@@ -5201,6 +5201,7 @@ impl T<'_, '_> {
     }
 
     fn response_rules(&mut self, line: u32, e: &Expr) -> Option<E> {
+        self.unread_argument(line, e)?;
         if let Expr::Var(name) = e
             && let Some(Ty::Page(_)) = self.vars.get(name)
         {
@@ -7841,6 +7842,17 @@ impl T<'_, '_> {
                 None
             }
         }
+    }
+
+    /// Refuses a call with an argument nobody reads (`php_args`).
+    fn unread_argument(&mut self, line: u32, e: &Expr) -> Option<()> {
+        if let Expr::Call(_, args) = e
+            && let Some(why) = crate::php_args::refused(args)
+        {
+            self.gap(line, GapClass::NotYet, why, String::new());
+            return None;
+        }
+        Some(())
     }
 
     fn string_function(&mut self, line: u32, e: &Expr) -> Option<(E, Ty)> {

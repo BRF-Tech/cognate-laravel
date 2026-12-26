@@ -3536,7 +3536,8 @@ pub fn set_config(tree: Value) {
 }
 
 /// `config($key, $default)`: dotted keys into the installed tree. Before `set_config` it stops:
-/// a key never reads as empty because nobody installed it.
+/// a key never reads as empty because nobody installed it. It stops too at a value the generator
+/// didn't read from the config files (`UNREAD`).
 pub fn config(key: &Str, default: Value) -> Result<Value> {
     CONFIG.with(|c| {
         let c = c.borrow();
@@ -3544,6 +3545,12 @@ pub fn config(key: &Str, default: Value) -> Result<Value> {
             return Err(Throwable::stop(
                 "config() was read before php_rt::set_config installed the configuration",
             ));
+        };
+        let stop = || {
+            Throwable::stop(format!(
+                "config({}) of a setting PHP computes",
+                key.to_string_lossy()
+            ))
         };
         let mut cur = tree.clone();
         for part in key.as_bytes().split(|b| *b == b'.') {
@@ -3553,11 +3560,29 @@ pub fn config(key: &Str, default: Value) -> Result<Value> {
             };
             match found {
                 Some(v) => cur = v,
+                None if unread_setting(&cur, false) => return Err(stop()),
                 None => return Ok(default),
             }
         }
+        if unread_setting(&cur, true) {
+            return Err(stop());
+        }
         Ok(cur)
     })
+}
+
+/// What stands for a value the generator didn't read from the config files, and is a key of an
+/// array that has such keys.
+const UNREAD: &str = "\0unread";
+
+/// Whether a setting is one that isn't read, or an array with such a key; `deep`: at any depth.
+fn unread_setting(value: &Value, deep: bool) -> bool {
+    match value {
+        Value::Str(s) => s.as_bytes() == UNREAD.as_bytes(),
+        Value::Array(a) if deep => a.iter().any(|(_, v)| unread_setting(v, true)),
+        Value::Array(a) => a.get(&Key::from_str(&Str::from(UNREAD))).is_some(),
+        _ => false,
+    }
 }
 
 /// Fixes the clock (`Carbon::setTestNow`) for the equivalence driver; `None` restores it.

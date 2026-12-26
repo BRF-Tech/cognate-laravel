@@ -774,8 +774,12 @@ impl Expr {
         }
     }
 
-    /// Positional argument `i` of a call, if it isn't named or spread.
+    /// Positional argument `i` of a call, if it isn't named or spread. Every argument of a call
+    /// with one nobody reads is the mark `php_args` put on it, which isn't translated.
     pub fn positional(args: &[Arg], i: usize) -> Option<&Expr> {
+        if crate::php_args::refused(args).is_some() {
+            return args.first().map(|a| &a.value);
+        }
         if args.iter().any(|a| a.name.is_some() || a.spread) {
             return None;
         }
@@ -1999,6 +2003,7 @@ impl Converter {
                     Expression::Identifier(id) => {
                         let raw = text(id.value());
                         let name = raw.rsplit('\\').next().unwrap_or(&raw).to_ascii_lowercase();
+                        let args = crate::php_args::placed(&name, args);
                         Expr::Call(name, args)
                     }
                     Expression::Variable(Variable::Direct(v)) => {
