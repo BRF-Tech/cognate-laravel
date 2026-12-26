@@ -57,6 +57,15 @@ mod tenants {
         Ok(id.unwrap())
     }
 
+    /// A query of each of these tenants, one after another.
+    async fn others(keys: std::ops::RangeInclusive<u32>) -> laravel::Result<()> {
+        for key in keys {
+            let key = key.to_string();
+            assert_eq!(run_in(&key, names()).await?, format!("tenant_many_{key}:m{key}"));
+        }
+        Ok(())
+    }
+
     /// Requests of one tenant while those of others start and end: queries with a pause between
     /// them, a transaction that commits, and one that rolls back.
     async fn requests(key: &'static str, worker: i64) -> laravel::Result<()> {
@@ -155,27 +164,22 @@ mod tenants {
             assert_eq!(run_in(key, names()).await?, want);
         }
 
-        // More tenants, one after another, than the server takes connections. The one they run in
-        // keeps its own: a tenant in use is never closed.
+        // A tenant in use is never closed, however many others come and go: between two queries,
+        // in a transaction and after it.
         run_in("1", async {
             let own = backend().await?;
-            for key in 101..=160 {
-                let key = key.to_string();
-                assert_eq!(run_in(&key, names()).await?, format!("tenant_many_{key}:m{key}"));
-            }
+            others(101..=110).await?;
             assert_eq!(backend().await?, own);
-            // In a transaction too, and after it.
             laravel::db::transaction(async |_tx| -> laravel::Result<()> {
                 assert_eq!(backend().await?, own);
-                for key in 101..=110 {
-                    let key = key.to_string();
-                    assert_eq!(run_in(&key, names()).await?, format!("tenant_many_{key}:m{key}"));
-                }
+                others(101..=110).await?;
                 assert_eq!(backend().await?, own);
                 Ok(())
             })
             .await?;
             assert_eq!(backend().await?, own);
+            // More of them than the server takes connections.
+            others(101..=160).await?;
             assert_eq!(names().await?, "tenant_north:n1,n2,n3");
             Ok(())
         })

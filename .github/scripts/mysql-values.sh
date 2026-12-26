@@ -11,6 +11,9 @@ class Barge extends \Illuminate\Database\Eloquent\Model {
     public function entries(): \Illuminate\Database\Eloquent\Relations\HasMany {
         return $this->hasMany(Entry::class, 'name', 'name');
     }
+    public function scopePublished($query) {
+        return $query->where(fn ($q) => $q->where('name', 'Missing')->orWhereNull('updated_at'));
+    }
 }
 PHP
     cat > "$work/app/app/Models/Badge.php" <<'PHP'
@@ -43,7 +46,11 @@ PHP
     cat > "$work/app/app/Models/Sample.php" <<'PHP'
 <?php
 namespace App\Models;
-class Sample extends \Illuminate\Database\Eloquent\Model {}
+class Sample extends \Illuminate\Database\Eloquent\Model {
+    public function scopePublished($query) {
+        return $query->where(fn ($q) => $q->where('id', 9)->orWhereNotNull('payload'));
+    }
+}
 PHP
     cat > "$work/app/app/Models/Decoded.php" <<'PHP'
 <?php
@@ -150,6 +157,8 @@ class BargeController {
         $made = \App\Models\Decoded::create($data);
         return response()->json(['payload'=>$made->payload]);
     }
+    public function ornull() { return response()->json(Barge::published()->get()); }
+    public function ornotnull() { return response()->json(\App\Models\Sample::published()->get()); }
     public function unsafeWrite() { Entry::where('id',1)->delete(); return Barge::all(); }
 }
 PHP
@@ -171,7 +180,7 @@ PHP
         ($barge | .class="App\\Models\\Entry" | .raw.class=.class | .raw.table="entries"
            | .raw.relations=[] | .raw.attributes |= (map(select(.name=="name" or .name=="id")) + [(.[]|select(.name=="name")|.name="slug"|.unique=true)]))
       ] |
-      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","relation","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","quays"]
+      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","relation","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","quays","ornull","ornotnull"]
         | to_entries | map(.key as $i | .value as $act | $route |
           .order=$i | .action=("App\\Http\\Controllers\\BargeController@"+$act) |
           (if $act=="refusesent" then .middleware+=["App\\Http\\Middleware\\RefuseSent"]
@@ -273,6 +282,9 @@ SQL
     [[ $(sql "$schema" -e 'SELECT COUNT(*) FROM entries') == 2 ]]
     for action in pattern shared exclusive; do check GET "check/$action" 200 "[$row]"; done
     check GET check/raw 200 '[{"id":1,"payload":"{\"a\": 1, \"long\": 2}","created_at":null,"updated_at":null},{"id":2,"payload":"{}","created_at":null,"updated_at":null},{"id":3,"payload":null,"created_at":null,"updated_at":null}]'
+    # MySQL reads a column name in double quotes as text, which is never null.
+    check POST check/ornull 200 '[{"id":2,"name":"Beta","created_at":null,"updated_at":null}]'
+    check POST check/ornotnull 200 '[{"id":1,"payload":"{\"a\": 1, \"long\": 2}","created_at":null,"updated_at":null},{"id":2,"payload":"{}","created_at":null,"updated_at":null}]'
     check GET check/decoded 200 '[{"id":1,"payload":{"a":1,"long":2},"created_at":null,"updated_at":null},{"id":2,"payload":[],"created_at":null,"updated_at":null},{"id":3,"payload":null,"created_at":null,"updated_at":null}]'
     check POST check/same 200 0
     check POST check/change 200 1
