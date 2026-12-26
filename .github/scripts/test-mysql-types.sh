@@ -165,6 +165,11 @@ for app in "${apps[@]}"; do
             "${command[@]}" --out "$made" --decisions "$out/decisions.json"
             jq -r --arg at "$app-$zone-$target" '.units[] | select(.kind == "handler") | .id as $id | .gaps[]? | "GAP \($at) \($id): \(.construct)"' \
                 "$made/cognate/report.json" | sort | uniq -c
+            if [[ $app == changes ]]; then
+                # A redirect whose status the code computes goes to PHP, and only that route.
+                jq -e '[.units[] | select(.kind == "route" and .status == "forwarded") | .id] | length == 1 and (.[0] | endswith("moved/computed"))' \
+                    "$made/cognate/report.json"
+            fi
             if [[ $target == rust ]]; then
                 (cd "$made" && cargo build --bin types-rust)
                 serve rust 18502 "$made" "$CARGO_TARGET_DIR/debug/types-rust"

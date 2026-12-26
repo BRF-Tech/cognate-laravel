@@ -909,8 +909,8 @@ registered with `route.any` on the source URI with the route's middleware, in it
   `Route::redirect('/start', 'notes/create')` answers `Location: notes/create` and an absolute
   destination (`https://example.com/docs?x=1`) is sent as written; a destination starting with
   `//` keeps one `/`;
-- the status is the route's, a number written in the route file (`302` by default; the route
-  answers 501 for a computed one); Symfony accepts `201`, `301`, `302`, `303`, `307`
+- the status is the route's, a number written in the route file (`302` by default; PHP
+  answers the route, `forwarded`, for a computed one); Symfony accepts `201`, `301`, `302`, `303`, `307`
   and `308`, anything else and an empty `Location` are `InvalidArgumentException` (a `500`);
 - the headers and body are what Symfony sends: `Content-Type: text/html; charset=utf-8`,
   `Cache-Control: no-cache, private` (none for a `301`, whose constructor removes it), and the

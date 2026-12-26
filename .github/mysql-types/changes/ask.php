@@ -44,7 +44,8 @@ foreach (['', '0', '00', '-0', '1', '10', '010', '1e1', '1.0e1', '10x', '2.5', '
 }
 $cases[] = ['GET', 'listed/mixed', null];
 $cases[] = ['GET', 'listed/once', null];
-foreach (['computed', 'written', 'plain'] as $path) {
+// PHP answers moved/computed itself (test-mysql-types.sh reads the report): no PHP runs behind a target.
+foreach (['written', 'plain'] as $path) {
     $cases[] = ['GET', "moved/$path", null];
 }
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
