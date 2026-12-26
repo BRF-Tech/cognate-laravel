@@ -50,6 +50,8 @@ pub enum Visit<'a> {
     Rows(&'a str),
     /// The relations of a model an expression loads (`a.b`), with the condition.
     RowsOf { model: &'a str, path: &'a str },
+    /// A read or a write of a model's rows that names no connection: it uses the current one.
+    OwnConnection(&'a str),
     /// A variable read as a whole, not for one column of it.
     Var(&'a Ty),
     /// The body logs in or out of the app's own guard (`body_login.rs`).
@@ -274,8 +276,13 @@ pub fn each_call_in_stmt(s: &S, f: &mut OnCall<'_>) {
             var: _,
             fields,
             quietly: _,
-            model: _,
-        } => each_call_in_pairs(fields, f),
+            model,
+        } => {
+            if let Some(model) = model {
+                f(Visit::OwnConnection(model));
+            }
+            each_call_in_pairs(fields, f);
+        }
         S::NotTranslated(_) => {}
         S::SessionWrite(w) => {
             let SessionWrite {
@@ -360,10 +367,12 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             key,
         } => {
             f(Visit::Reads(model));
+            f(Visit::OwnConnection(model));
             each_call(key, f);
         }
         E::Find { model, key } => {
             f(Visit::Reads(model));
+            f(Visit::OwnConnection(model));
             each_call(key, f);
         }
         E::Bind {
@@ -376,9 +385,13 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             soft,
         } => {
             f(rows(model, *soft));
+            f(Visit::OwnConnection(model));
             each_call(key, f);
         }
-        E::All { model } => f(Visit::Reads(model)),
+        E::All { model } => {
+            f(Visit::Reads(model));
+            f(Visit::OwnConnection(model));
+        }
         E::Query {
             model,
             class: _,
@@ -388,6 +401,7 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             terminal,
         } => {
             f(Visit::Reads(model));
+            f(Visit::OwnConnection(model));
             each_call_in_filters(filters, f);
             match terminal {
                 QueryEnd::Get => {}
@@ -529,6 +543,7 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         } => each_call(value, f),
         E::FindJson { model, key, int: _ } => {
             f(Visit::Reads(model));
+            f(Visit::OwnConnection(model));
             each_call(key, f);
         }
         E::Service {
@@ -768,6 +783,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             soft,
         } => {
             f(rows(target, *soft));
+            f(Visit::OwnConnection(target));
             each_call(of, f);
         }
         AppE::OptField {
@@ -797,11 +813,12 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
             wrap: _,
         } => each_call(of, f),
         AppE::Create {
-            model: _,
+            model,
             fields,
             held: _,
             sent,
         } => {
+            f(Visit::OwnConnection(model));
             each_call_in_pairs(fields, f);
             each_call_in_pairs(sent, f);
         }
@@ -862,6 +879,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
         AppE::Fresh { model, of } => {
             each_call(of, f);
             f(Visit::Rows(model));
+            f(Visit::OwnConnection(model));
         }
         AppE::PreferredLanguage(x) => each_call(x, f),
         AppE::OptChain { of, body } => {
@@ -886,7 +904,7 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
     let AppQuery {
         model,
         class: _,
-        connection: _,
+        connection,
         filters,
         groups,
         whens,
@@ -903,6 +921,9 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
         find_key,
     } = q;
     f(rows(model, *soft));
+    if connection.is_none() {
+        f(Visit::OwnConnection(model));
+    }
     for path in with {
         f(rows_of(model, path, soft_with.is_some()));
     }
@@ -944,7 +965,7 @@ fn each_call_in_upsert(u: &Upsert, f: &mut OnCall<'_>) {
         update: _,
         live_only,
         model,
-        connection: _,
+        connection,
         find,
         values,
         compare: _,
@@ -962,6 +983,9 @@ fn each_call_in_upsert(u: &Upsert, f: &mut OnCall<'_>) {
         draft_defaults: _,
     } = u;
     f(rows(model, *live_only));
+    if connection.is_none() {
+        f(Visit::OwnConnection(model));
+    }
     each_call_in_pairs(find, f);
     each_call_in_pairs(values, f);
     each_call_in_pairs(stamps, f);
@@ -1349,21 +1373,22 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         AppS::Snapshot { var: _, field: _ } => {}
         AppS::Save {
             var: _,
-            model: _,
+            model,
             fields: _,
             touch,
             on_updated,
             changes,
         } => {
+            f(Visit::OwnConnection(model));
             each_call_in_opt(touch, f);
             each_call_in_list(on_updated, f);
             each_call_in_opt(changes, f);
         }
         AppS::Refresh {
             var: _,
-            model: _,
+            model,
             class: _,
-        } => {}
+        } => f(Visit::OwnConnection(model)),
         AppS::LetCreated {
             name: _,
             value,

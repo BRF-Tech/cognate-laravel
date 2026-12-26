@@ -752,13 +752,74 @@ struct Pending {
     gaps: Vec<Gap>,
 }
 
+const SANCTUM_TOKENS: &str = "Laravel\\Sanctum\\HasApiTokens";
+/// The model of a stancl/tenancy tenant, and the trait it takes its connection from.
+const TENANT: &str = "Stancl\\Tenancy\\Database\\Models\\Tenant";
+const CENTRAL_CONNECTION: &str = "Stancl\\Tenancy\\Database\\Concerns\\CentralConnection";
+/// `config()`'s key of the connection stancl/tenancy's own models use.
+pub(crate) const CENTRAL_KEY: &str = "tenancy.database.central_connection";
+
+/// The package classes a model read on MySQL may take: none changes how its rows are queried or
+/// decoded but `TENANT` (`tenant_model`) and `CENTRAL_CONNECTION` (`central_model`).
+const MYSQL_PACKAGES: &[&str] = &[
+    SANCTUM_TOKENS,
+    TENANT,
+    CENTRAL_CONNECTION,
+    "Stancl\\Tenancy\\Database\\Concerns\\HasDatabase",
+    "Stancl\\Tenancy\\Database\\Concerns\\HasDomains",
+];
+
+/// Whether the model is stancl/tenancy's tenant. Its `VirtualColumn` keeps every attribute but
+/// `id` in the `data` column, `created_at` and `updated_at` among them.
+fn tenant_model(facts: &Facts, class: &str) -> bool {
+    crate::hooks::lineage(facts, class).contains(TENANT)
+}
+
+/// `return config('tenancy.database.central_connection');`
+fn returns_central(m: &php::FunctionLike) -> bool {
+    let [php::Stmt::Return(_, Some(Expr::Call(name, args)))] = m.body.as_slice() else {
+        return false;
+    };
+    name.trim_start_matches('\\') == "config"
+        && args.len() == 1
+        && matches!(Expr::positional(args, 0), Some(Expr::Str(key)) if key == CENTRAL_KEY)
+}
+
+/// Whether the model's `getConnectionName()` answers the central connection, in a tenant too:
+/// its own or its app parent's does, else the package's.
+fn central_model(facts: &Facts, class: &str) -> bool {
+    use crate::hooks::{self, Found, Member};
+    const NAME: &str = "getConnectionName";
+    match hooks::find(facts, class, Member::Method(NAME), hooks::MODEL) {
+        Found::Absent => false,
+        Found::Own(place) => {
+            hooks::method_at(facts, &place, NAME).is_some_and(|m| returns_central(&m))
+        }
+        Found::Elsewhere(places) => {
+            places.len() == 1
+                && hooks::method_at(facts, &places[0], NAME).is_some_and(|m| returns_central(&m))
+        }
+        Found::Unknown(_) => {
+            let names = hooks::lineage(facts, class);
+            [TENANT, CENTRAL_CONNECTION]
+                .iter()
+                .any(|n| names.contains(*n))
+                && !names.iter().any(|n| {
+                    facts
+                        .class(n)
+                        .is_some_and(|(_, f)| f.class(n).is_some_and(|c| c.method(NAME).is_some()))
+                })
+        }
+    }
+}
+
 /// Require the ordinary Eloquent lookup, encoding and deletion paths.
 /// The isolated facts workspace boots on SQLite. A connection explicitly
 /// pinned by the model, including SQLite, cannot use the default pool.
 fn mysql_standard_model(facts: &Facts, p: &Pending) -> bool {
     // Sanctum adds token operations, not query hooks. Continue the walk so an
     // unknown trait alongside it still disqualifies the model.
-    let (sources, outside) = app_classes_for_query(facts, &p.php.class, true);
+    let (sources, outside) = app_classes_for_query(facts, &p.php.class, MYSQL_PACKAGES);
     let chain: Lineage = sources
         .into_iter()
         .map(|(path, name, file)| (name, path, file))
@@ -784,7 +845,7 @@ fn mysql_standard_model(facts: &Facts, p: &Pending) -> bool {
         .as_deref()
         .is_none_or(|c| matches!(c, "mysql" | "sqlite"))
         && outside.is_none()
-        && standard_query_hooks(&chain)
+        && standard_query_hooks(&chain, p.model.central)
         && chain.iter().all(|(class, _, file)| {
             file.class(class).is_some_and(|c| {
                 c.property("connection").is_none()
@@ -803,6 +864,17 @@ fn mysql_unread(facts: &Facts, p: &Pending) -> Option<String> {
         "a collation other than utf8mb4_unicode_ci".to_owned()
     } else if !mysql_standard_model(facts, p) {
         "a model with query methods of its own".to_owned()
+    } else if tenant_model(facts, &p.php.class) {
+        let text = p.model.fields.iter().any(|f| {
+            f.name == "id"
+                && matches!(f.cast.as_deref(), None | Some("string"))
+                && f.ty == FieldType::Text
+                && !f.hidden
+        });
+        if text {
+            return None;
+        }
+        "a tenant whose `id` isn't text".to_owned()
     } else if let Some(gap) = p.gaps.iter().find(|g| {
         // The model holds the column's text and leaves it out of its JSON, on every database.
         !matches!(
@@ -935,10 +1007,13 @@ pub(crate) fn analyze_rust(facts: &Facts, schema: &DbSchema, driver: Driver) -> 
 /// before any of our filters run. Check the app's parents and traits too.
 /// Framework implementations are outside this walk (see [`app_lineage`]).
 fn standard_aggregate_query(facts: &Facts, class: &str) -> bool {
-    app_lineage(facts, class).is_ok_and(|lineage| standard_query_hooks(&lineage))
+    app_lineage(facts, class).is_ok_and(|lineage| standard_query_hooks(&lineage, false))
 }
 
-fn standard_query_hooks(lineage: &[(String, String, std::rc::Rc<php::File>)]) -> bool {
+fn standard_query_hooks(
+    lineage: &[(String, String, std::rc::Rc<php::File>)],
+    central: bool,
+) -> bool {
     const HOOKS: &[&str] = &[
         "count",
         "exists",
@@ -979,7 +1054,10 @@ fn standard_query_hooks(lineage: &[(String, String, std::rc::Rc<php::File>)]) ->
             };
             c.property("builder").is_none()
                 && !c.hooked.iter().any(|p| p == "builder")
-                && !HOOKS.iter().any(|hook| c.method(hook).is_some())
+                && !HOOKS.iter().any(|hook| {
+                    c.method(hook)
+                        .is_some_and(|m| !(central && *hook == "getConnectionName" && returns_central(m)))
+                })
                 && !c.methods.iter().any(|m| {
                     let name = m.name.to_ascii_lowercase();
                     c.kind == php::ClassKind::Trait
@@ -1159,6 +1237,7 @@ fn analyze_with(
                 left_out: Vec::new(),
                 writes: Box::new(writes),
                 soft: false,
+                central: false,
             },
             gaps: Vec::new(),
         });
@@ -1588,6 +1667,23 @@ fn analyze_with(
                     && f.uncast_time.is_none()
                     && matches!(f.ty, FieldType::Timestamp | FieldType::DateTime)
             });
+        if driver == Driver::MySql {
+            p.model.central = central_model(facts, &p.php.class);
+            if tenant_model(facts, &p.php.class) {
+                let columns = std::mem::take(&mut p.model.fields);
+                for f in columns {
+                    if f.name == "id" {
+                        p.model.fields.push(f);
+                    } else {
+                        p.model.left_out.push((
+                            f.name,
+                            "stancl/tenancy reads a tenant's attributes from its `data` column"
+                                .to_owned(),
+                        ));
+                    }
+                }
+            }
+        }
     }
     pending.retain(|p| {
         match kept_by_attributes(facts, &p.php.class, &p.table.name)
@@ -1662,6 +1758,18 @@ fn analyze_with(
                 evidence,
                 bridge: None,
             };
+            // PHP reads both sides on the central connection when the owner is there, and the
+            // related models there when they are: the generated relation names no connection.
+            let central = by_class
+                .get(&rel.related)
+                .is_some_and(|r| pending[*r].model.central);
+            if p.model.central || central {
+                gaps[i].push(gap(
+                    "relation of a model on the central connection",
+                    format!("`{}::{}()`", names::basename(&p.php.class), rel.name),
+                ));
+                continue;
+            }
             // A key column the model `pi` leaves out: the relation would name a field the
             // generated model hasn't got, so it isn't modelled (`left_out_key`).
             let left_key = |pi: usize, column: &str| {
@@ -3572,13 +3680,13 @@ pub(crate) type SourceChain = Vec<(String, String, std::rc::Rc<php::File>)>;
 /// as (the file, relative to the app, the class, the parsed file), and the first class on the way
 /// whose source isn't the app's, which ends that branch.
 fn app_classes(facts: &Facts, class: &str) -> (SourceChain, Option<String>) {
-    app_classes_for_query(facts, class, false)
+    app_classes_for_query(facts, class, &[])
 }
 
 fn app_classes_for_query(
     facts: &Facts,
     class: &str,
-    allow_sanctum: bool,
+    allow: &[&str],
 ) -> (SourceChain, Option<String>) {
     let mut out = Vec::new();
     let mut outside = None;
@@ -3586,7 +3694,10 @@ fn app_classes_for_query(
     let mut seen = BTreeSet::new();
     while let Some(c) = todo.pop() {
         let c = c.trim_start_matches('\\').to_owned();
-        if !seen.insert(c.clone()) || c.starts_with("Illuminate\\") {
+        if !seen.insert(c.clone())
+            || c.starts_with("Illuminate\\")
+            || allow.contains(&c.as_str())
+        {
             continue;
         }
         let Some((rel, file)) = facts.class(&c) else {
@@ -3597,15 +3708,7 @@ fn app_classes_for_query(
         };
         if let Some(k) = file.class(&c) {
             todo.extend(k.extends.iter().cloned());
-            todo.extend(
-                k.traits
-                    .iter()
-                    .filter(|t| {
-                        !allow_sanctum
-                            || t.trim_start_matches('\\') != "Laravel\\Sanctum\\HasApiTokens"
-                    })
-                    .cloned(),
-            );
+            todo.extend(k.traits.iter().cloned());
         }
         out.push((rel, c, file));
     }
@@ -4478,6 +4581,22 @@ mod tests {
                 "use Pkg\\Model;\n\nclass Reef extends Model { use Stamps; }",
             ),
             (
+                "Port",
+                "class Port extends \\Stancl\\Tenancy\\Database\\Models\\Tenant { use \\Stancl\\Tenancy\\Database\\Concerns\\HasDatabase; }",
+            ),
+            (
+                "Moved",
+                "class Moved extends Port { public function getConnectionName() { return 'other'; } }",
+            ),
+            (
+                "Quay",
+                "class Quay extends Base { public function getConnectionName(): ?string { return config('tenancy.database.central_connection'); } }",
+            ),
+            (
+                "Computed",
+                "class Computed extends Base { public function getConnectionName() { return $this->x ?? config('tenancy.database.central_connection'); } }",
+            ),
+            (
                 "Shoal",
                 "use Pkg\\Sluggable;\n\nclass Shoal extends Base { use Sluggable; }",
             ),
@@ -4492,11 +4611,25 @@ mod tests {
             );
         }
         let facts = Facts::load(app, &app.join("php-facts.json"), None).expect("facts");
+        for (model, central, tenant) in [
+            ("Port", true, true),
+            ("Moved", false, true),
+            ("Quay", true, false),
+            ("Computed", false, false),
+            ("Tokens", false, false),
+            ("Tide", false, false),
+        ] {
+            let class = format!("App\\Models\\{model}");
+            assert_eq!(central_model(&facts, &class), central, "{model}");
+            assert_eq!(tenant_model(&facts, &class), tenant, "{model}");
+        }
+        let port = app_classes_for_query(&facts, r"App\Models\Port", MYSQL_PACKAGES);
+        assert_eq!((port.0.len(), port.1), (1, None));
         let tokens = r"App\Models\Tokens";
         assert!(app_lineage(&facts, tokens).is_err());
-        assert!(app_classes_for_query(&facts, tokens, true).1.is_none());
+        assert!(app_classes_for_query(&facts, tokens, &[SANCTUM_TOKENS]).1.is_none());
         assert_eq!(
-            app_classes_for_query(&facts, r"App\Models\MixedTraits", true)
+            app_classes_for_query(&facts, r"App\Models\MixedTraits", &[SANCTUM_TOKENS])
                 .1
                 .as_deref(),
             Some(r"Pkg\Sluggable")

@@ -84,6 +84,8 @@ pub mod walk;
 mod when;
 #[path = "body_worker.rs"]
 pub mod worker;
+#[path = "body_central.rs"]
+mod central;
 #[path = "body_writes.rs"]
 pub mod writes;
 
@@ -4216,7 +4218,7 @@ impl T<'_, '_> {
         let dates = std::mem::take(&mut *self.json_sqlite_dates.borrow_mut());
         let tiny = std::mem::take(&mut *self.sqlite_tiny_reads.borrow_mut());
         let out = out?;
-        if self.reads_deleted(s.line(), &out) {
+        if self.reads_deleted(s.line(), &out) || self.leaves_central(s.line(), &out) {
             return None;
         }
         for column in dates {
@@ -7585,6 +7587,9 @@ impl T<'_, '_> {
             return None;
         };
         if let Some(model) = self.ctx.structs.get(class).cloned() {
+            if self.central(&model) && matches!(method.as_str(), "find" | "findOrFail" | "all") {
+                return self.expr(line, &central::query(class, method, args));
+            }
             return match (method.as_str(), args.len()) {
                 ("findOrFail", 1) => {
                     let (k, _) = self.expr(line, &args[0].value)?;
