@@ -150,8 +150,9 @@
 //!   caught exception thrown again, another thrown from the catch, `abort()` caught as an
 //!   HttpException, the database's error and any Throwable.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
@@ -13465,4 +13466,252 @@ fn a_service_reached_without_middleware_still_has_its_hash_helper() {
             .is_some_and(|code| code.contains("middleware::sha256_hex("))
     );
     assert!(files["src/http/middleware/mod.rs"].contains("pub fn sha256_hex("));
+}
+
+/// Calls whose extra or misnamed argument may be dropped: PHP drops it too, or no argument is
+/// the call's to read.
+const DROPPED: &[&str] = &[];
+
+/// Every translated body, by its PHP method: its text, for a body translated in full.
+fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, String> {
+    use cognate_gen::php_ir::{ClassBody, MethodBody};
+    let mut out: BTreeMap<String, String> = app
+        .handlers
+        .iter()
+        .flat_map(|m| &m.handlers)
+        .filter(|h| matches!(h.body, cognate_gen::body::Body::Translated(_)))
+        .map(|h| (h.php.replace('@', "::"), format!("{:?}", h.body)))
+        .collect();
+    for f in app.app_fns.iter().filter(|f| f.body.is_ok()) {
+        out.insert(
+            f.key.clone(),
+            format!("{:?} {:?} {:?}", f.body, f.cut, f.runtime_gaps),
+        );
+    }
+    for item in app.services.iter().flat_map(|m| &m.items) {
+        let methods = match &item.body {
+            ClassBody::Struct(s) => &s.methods,
+            ClassBody::Enum(e) => &e.methods,
+            ClassBody::Trait(_) => continue,
+        };
+        for m in methods {
+            if let MethodBody::Translated { block, .. } = &m.body {
+                let key = format!("{}::{}", item.class.fqn, m.member.php);
+                out.insert(key, format!("{block:?}"));
+            }
+        }
+    }
+    out
+}
+
+/// What changing the calls of an app showed.
+#[derive(Default)]
+struct Asked {
+    analyses: usize,
+    /// The calls changed in a translated body.
+    calls: usize,
+    /// The translated bodies with a changed call, those with calls of a kind asked elsewhere, and
+    /// those that aren't a method with a call.
+    bodies: BTreeSet<String>,
+    repeated: BTreeSet<String>,
+    quiet: BTreeSet<String>,
+    /// The methods with a call that have no translated body.
+    others: BTreeSet<String>,
+    /// The changes that left a body as it was.
+    dropped: BTreeMap<String, BTreeSet<String>>,
+}
+
+/// Changes the calls of the files `analyze` reads, one of a method at a time, and compares the
+/// method's body with the one it has without the change. Each kind of call is asked once, `seen`
+/// holds those.
+fn ask(analyze: &dyn Fn() -> BTreeMap<String, String>, seen: &Mutex<BTreeSet<String>>) -> Asked {
+    use cognate_gen::php_args::{Change, Changes, probed};
+    const KINDS: [Change; 5] = [
+        Change::Text,
+        Change::Number,
+        Change::Null,
+        Change::False,
+        Change::Name,
+    ];
+    let (plain, called) = probed(Changes::new(), analyze);
+    let mut out = Asked {
+        analyses: 1,
+        ..Asked::default()
+    };
+    let mut places: BTreeMap<&String, usize> = BTreeMap::new();
+    loop {
+        let mut changes = Changes::new();
+        let mut asked = Vec::new();
+        for (method, calls) in &called {
+            if calls.is_empty() {
+                continue;
+            }
+            if !plain.contains_key(method) {
+                out.others.insert(method.clone());
+                continue;
+            }
+            let place = places.entry(method).or_default();
+            while *place < calls.len() * KINDS.len() {
+                let (nth, kind) = (*place / KINDS.len(), KINDS[*place % KINDS.len()]);
+                *place += 1;
+                let call = &calls[nth];
+                let show = match kind {
+                    Change::Text => format!("{}->{}", call.on, call.method),
+                    _ => call.method.clone(),
+                };
+                let show = format!("{kind:?} {show}/{}", call.args);
+                if (kind == Change::Name && !call.named)
+                    || !seen.lock().unwrap().insert(show.clone())
+                {
+                    continue;
+                }
+                changes.insert(method.clone(), (nth, kind));
+                asked.push((method, show));
+                break;
+            }
+        }
+        if asked.is_empty() {
+            break;
+        }
+        let (now, _) = probed(changes, analyze);
+        out.analyses += 1;
+        out.calls += asked.len();
+        for (method, show) in asked {
+            if now.get(method) == plain.get(method) {
+                let at = out.dropped.entry(show).or_default();
+                at.insert(method.clone());
+            }
+            out.bodies.insert(method.clone());
+        }
+    }
+    for method in plain.into_keys() {
+        if called.get(&method).is_none_or(Vec::is_empty) {
+            out.quiet.insert(method);
+        } else if !out.bodies.contains(&method) {
+            out.repeated.insert(method);
+        }
+    }
+    out
+}
+
+/// A translation that doesn't look at the arguments after the first, nor at their names, is found
+/// for each change; one that does isn't.
+#[test]
+fn a_dropped_argument_is_found() {
+    use cognate_gen::php::{Arg, Expr, visit_stmt};
+    let opts = options("routes-app");
+    let ask_reader = |reads: fn(&[Arg]) -> String| {
+        let analyze = || {
+            let (facts, _) = cognate_gen::load(&opts).unwrap();
+            let mut bodies = BTreeMap::new();
+            for path in facts.php_files_in("app/Http/Controllers") {
+                let file = facts.parse(&path).unwrap();
+                for class in &file.classes {
+                    for method in &class.methods {
+                        let mut body = String::new();
+                        for s in &method.body {
+                            visit_stmt(s, &mut |e| {
+                                if let Expr::MethodCall { method, args, .. }
+                                | Expr::StaticCall { method, args, .. } = e
+                                {
+                                    body.push_str(&format!("{method}({}) ", reads(args)));
+                                }
+                            });
+                        }
+                        bodies.insert(format!("{}::{}", class.fqn, method.name), body);
+                    }
+                }
+            }
+            bodies
+        };
+        ask(&analyze, &Mutex::default())
+    };
+    let careless = ask_reader(|args| args.len().min(1).to_string());
+    let careful = ask_reader(|args| {
+        let names: Vec<_> = args.iter().map(|a| &a.name).collect();
+        format!("{names:?}")
+    });
+    for kind in ["Text", "Number", "Null", "False", "Name"] {
+        assert!(
+            careless.dropped.keys().any(|call| call.starts_with(kind)),
+            "{kind}: {:?}",
+            careless.dropped
+        );
+    }
+    assert!(careful.dropped.is_empty(), "{:?}", careful.dropped);
+    assert_eq!(careless.calls, careful.calls);
+    assert!(careful.calls > 50, "{}", careful.calls);
+}
+
+/// An argument added to a call, or one with a name PHP's parameters don't have, is never dropped:
+/// the body around the call isn't translated as it was.
+#[test]
+fn a_translated_call_reads_all_of_its_arguments() {
+    use std::io::Write as _;
+    let started = std::time::Instant::now();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let all = Mutex::new(Asked::default());
+    let seen = Mutex::default();
+    let work = || {
+        loop {
+            let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some(fixture) = FIXTURES.get(at) else {
+                return;
+            };
+            let opts = options(fixture);
+            let analyze = || {
+                let (facts, db) = cognate_gen::load(&opts).unwrap();
+                translated(&cognate_gen::analyze(&opts, facts, db).unwrap().app)
+            };
+            let one = ask(&analyze, &seen);
+            let here = |method: String| format!("{fixture} {method}");
+            let mut all = all.lock().unwrap();
+            all.analyses += one.analyses;
+            all.calls += one.calls;
+            all.bodies.extend(one.bodies.into_iter().map(here));
+            all.repeated.extend(one.repeated.into_iter().map(here));
+            all.quiet.extend(one.quiet.into_iter().map(here));
+            all.others.extend(one.others.into_iter().map(here));
+            for (call, methods) in one.dropped {
+                let known = all.dropped.entry(call).or_default();
+                known.extend(methods.into_iter().map(here));
+            }
+        }
+    };
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            std::thread::Builder::new()
+                .stack_size(256 << 20)
+                .spawn_scoped(scope, work)
+                .unwrap();
+        }
+    });
+    let mut all = all.into_inner().unwrap();
+    all.dropped
+        .retain(|call, _| !DROPPED.contains(&call.as_str()));
+    let counts = format!(
+        "{} calls of {} translated bodies changed; {} bodies with calls asked elsewhere, {} without a call, {} methods without a translated body; {} analyses in {:?}",
+        all.calls,
+        all.bodies.len(),
+        all.repeated.len(),
+        all.quiet.len(),
+        all.others.len(),
+        all.analyses,
+        started.elapsed(),
+    );
+    // Shown for a test that passes too.
+    let _ = writeln!(std::io::stderr(), "{counts}");
+    let list: Vec<String> = all
+        .dropped
+        .iter()
+        .map(|(call, at)| format!("{call} x{}: {}", at.len(), at.first().unwrap()))
+        .collect();
+    assert!(
+        list.is_empty(),
+        "{} calls drop an argument ({counts}):\n{}\nbodies without a call: {:?}",
+        list.len(),
+        list.join("\n"),
+        all.quiet,
+    );
+    assert!(all.calls > 500 && all.bodies.len() > 100, "{counts}");
 }
