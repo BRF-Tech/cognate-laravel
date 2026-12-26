@@ -1711,6 +1711,15 @@ fn analyze_with(
             let field = names::unique(names::ident(&rel.name), &mut rel_names);
             let kind = rel.kind.as_str();
             let at = format!("`{}::{}()`", names::basename(&p.php.class), rel.name);
+            // Laravel Rust writes a loaded relation into the JSON under its field's name and
+            // takes no other: `crate_` where PHP shows `crate`.
+            if own_cells && field != relation_keys::php_snake(&rel.name) {
+                gaps[i].push(gap(
+                    "relation whose name can't be a Rust field",
+                    format!("{at}: Laravel Rust would show it as `{field}`"),
+                ));
+                continue;
+            }
             let keys = match relation_keys::bind(kind, &call.args) {
                 Ok(keys) => keys,
                 Err(why) => {
