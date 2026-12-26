@@ -11,6 +11,7 @@ $seed = function () use ($d, $long) {
 };
 $cases = [];
 $send = function (string $m, string $p, ?array $b = null) use (&$cases) { $cases[] = [$m, $p, 'application/json', $b === null ? '' : json_encode($b)]; if ($b !== null && count(array_filter($b, 'is_string')) === count($b)) { $cases[] = [$m, $p, 'application/x-www-form-urlencoded', http_build_query($b)]; } };
+foreach (['stamp'] as $x) { foreach (['part', 'each', 'one', 'first'] as $y) { $send('GET', "some/$x/$y"); } }
 foreach (['stamps', 'stamps/1', 'stamps/2', 'stamps/3', 'stamps/4', 'stamps/9', 'raws', 'raws/1', 'quiets'] as $x) { $send('GET', $x); }
 foreach (['expires_at', 'needed_at', 'starts_on', 'exact_at', 'exact_on'] as $c) {
     foreach (['2026-05-06 07:08:09', '2026-05-06', '2026-05-06T07:08:09Z', '2026-05-06T07:08:09+03:00', '2026-05-06 07:08:09.654321', '2026-01-02 03:04:05', '1970-01-01 00:00:01', '1969-12-31 23:59:59', '2038-01-19 03:14:08', '2026-03-29 02:30:00', '2026-10-25 02:30:00', '0000-00-00 00:00:00', null, '', 'x'] as $v) {

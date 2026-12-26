@@ -3,6 +3,7 @@
 use App\Http\Controllers\FlagController;
 use App\Http\Controllers\GaugeController;
 use App\Http\Controllers\MeterController;
+use App\Http\Controllers\PartController;
 use App\Http\Controllers\SmallController;
 use Illuminate\Support\Facades\Route;
 
@@ -48,3 +49,19 @@ Route::put('flags/{flag}', [FlagController::class, 'update']);
 Route::get('smalls/{small}', [SmallController::class, 'show']);
 Route::post('smalls', [SmallController::class, 'store']);
 Route::delete('smalls/{small}', [SmallController::class, 'destroy']);
+Route::get('some/flag/part', [PartController::class, 'flagPart']);
+Route::get('some/flag/each', [PartController::class, 'flagEach']);
+Route::get('some/flag/one', [PartController::class, 'flagOne']);
+Route::get('some/flag/first', [PartController::class, 'flagFirst']);
+Route::get('some/gauge/part', [PartController::class, 'gaugePart']);
+Route::get('some/gauge/each', [PartController::class, 'gaugeEach']);
+Route::get('some/gauge/one', [PartController::class, 'gaugeOne']);
+Route::get('some/gauge/first', [PartController::class, 'gaugeFirst']);
+Route::get('some/meter/part', [PartController::class, 'meterPart']);
+Route::get('some/meter/each', [PartController::class, 'meterEach']);
+Route::get('some/meter/one', [PartController::class, 'meterOne']);
+Route::get('some/meter/first', [PartController::class, 'meterFirst']);
+Route::get('some/small/part', [PartController::class, 'smallPart']);
+Route::get('some/small/each', [PartController::class, 'smallEach']);
+Route::get('some/small/one', [PartController::class, 'smallOne']);
+Route::get('some/small/first', [PartController::class, 'smallFirst']);
