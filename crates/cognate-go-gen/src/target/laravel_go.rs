@@ -437,7 +437,7 @@ impl Target for LaravelGo {
                 );
                 source.push_str(include_str!("../../templates/laravel-go/mysql_scan.go.inc"));
             }
-            if *path == "php/replay.go" && tenancy(app) && app.driver == Driver::Postgres {
+            if *path == "php/replay.go" && tenancy(app) && app.driver != Driver::Sqlite {
                 add_tenant_reconnect(&mut source);
             }
             add(path, source);
@@ -1166,13 +1166,25 @@ impl Target for LaravelGo {
                 include_str!("../../templates/laravel-go/bridgeapp/session_test.go").to_owned(),
             );
         }
-        if tenancy(app) && app.driver == Driver::Postgres {
+        if tenancy(app) && app.driver != Driver::Sqlite {
             // See tenant and in_tenant in the Rust target's src/bridge.rs and
-            // cognate::context_connection for the corresponding schema selection.
+            // cognate::context_connection for the corresponding choice of the connection.
             add(
                 "bridgeapp/tenancy.go",
                 include_str!("../../templates/laravel-go/bridgeapp/tenancy.go").to_owned(),
             );
+            if app.driver == Driver::MySql {
+                add(
+                    "bridgeapp/tenant_mysql.go",
+                    include_str!("../../templates/laravel-go/bridgeapp/tenant_mysql.go").to_owned(),
+                );
+            } else {
+                add(
+                    "bridgeapp/tenant_postgres.go",
+                    include_str!("../../templates/laravel-go/bridgeapp/tenant_postgres.go")
+                        .to_owned(),
+                );
+            }
         } else if app.bridge.end_tenant && !tenancy(app) {
             // `tenancy()->end()` in an app whose translated code starts no tenant.
             add(
@@ -3351,8 +3363,8 @@ fn bootstrap(
     if uses_bridge(app) {
         s.push_str("\tbridgeapp.Setup(env)\n");
     }
-    if tenancy(app) && app.driver == Driver::Postgres {
-        s.push_str("\t// A tenant's connection is the default one on the tenant's schema.\n\tbridgeapp.Database = cfg.Database.Connection\n");
+    if tenancy(app) && app.driver != Driver::Sqlite {
+        s.push_str("\t// A tenant's connection is the default one, in the tenant's schema or database.\n\tbridgeapp.Database = cfg.Database.Connection\n");
     }
     if let Some(name) = app.own_session_cookie() {
         let _ = writeln!(
@@ -3484,7 +3496,7 @@ fn bootstrap(
     if forwards(app) {
         replay.push("Forward: bridgeapp.Replay".to_owned());
     }
-    if tenancy(app) && app.driver == Driver::Postgres {
+    if tenancy(app) && app.driver != Driver::Sqlite {
         replay.push("ReconnectTenants: bridgeapp.ReconnectTenants".to_owned());
     }
     replay.push("IdleConnections: 2".to_owned());

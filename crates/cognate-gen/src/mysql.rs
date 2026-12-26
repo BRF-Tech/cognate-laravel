@@ -53,8 +53,31 @@ enum Entry {
     },
 }
 
+/// The schema of a tenant's tables in what was read. The name of the tenant's database stays out
+/// of the output: every tenant's gives the same files.
+pub(crate) const TENANT: &str = "tenant";
+
+/// The schemas when a tenant's database was read. A central table carries none, as in a database
+/// alone.
+pub(crate) const SIDES: [&str; 2] = ["central", TENANT];
+
+/// Read the application's database and, with stancl/tenancy, the one of a tenant.
+pub fn read(database: &str, tenant: Option<&str>) -> Result<DbSchema> {
+    let mut schema = read_one(database)?;
+    if let Some(tenant) = tenant {
+        if tenant == database {
+            return Err(Error::new(
+                "--tenant-database names the application's own database".into(),
+            ));
+        }
+        schema.add_tenant(read_one(tenant)?);
+        ddl(&schema)?;
+    }
+    Ok(schema)
+}
+
 /// Read a single database. Keep credentials out of argv, errors and schema files.
-pub fn read(database: &str) -> Result<DbSchema> {
+fn read_one(database: &str) -> Result<DbSchema> {
     if database.is_empty()
         || !database
             .bytes()
@@ -412,17 +435,33 @@ fn column_sql(table: &Table, column: &Column) -> Result<String> {
 }
 
 /// Emit keys with each table, then foreign keys after all the referenced tables exist. Views stay
-/// out: MySQL stores a view's text with the name of its own database in it.
+/// out: MySQL stores a view's text with the name of its own database in it. A tenant's tables are
+/// checked alike, and stay out too: stancl/tenancy creates them in each tenant's database.
 pub(crate) fn ddl(schema: &DbSchema) -> Result<Vec<String>> {
-    if !schema.schemas.is_empty() {
+    let both = schema.schemas == SIDES;
+    if !both && !schema.schemas.is_empty() {
         return Err(unsupported("database", "multiple schemas"));
     }
+    let (tenant, central): (Vec<_>, Vec<_>) =
+        schema.tables.iter().partition(|t| t.schema.is_some());
+    if let Some(table) = tenant
+        .iter()
+        .find(|t| !both || t.schema.as_deref() != Some(TENANT))
+    {
+        return Err(unsupported(&table.name, "qualified table"));
+    }
+    statements(&tenant)?;
+    statements(&central)
+}
+
+/// The statements that create one database's tables.
+fn statements(tables: &[&Table]) -> Result<Vec<String>> {
     let mut create = Vec::new();
     let mut after = Vec::new();
-    for table in &schema.tables {
+    for table in tables {
         let name = &table.name;
-        if table.schema.is_some() || table.columns.is_empty() {
-            return Err(unsupported(name, "qualified or empty table"));
+        if table.columns.is_empty() {
+            return Err(unsupported(name, "empty table"));
         }
         let collation = table
             .mysql_collation
@@ -463,7 +502,10 @@ pub(crate) fn ddl(schema: &DbSchema) -> Result<Vec<String>> {
         ));
         for fk in &table.foreign_keys {
             let bad = || unsupported(name, &format!("foreign key {}", fk.name));
-            let target = schema.table(&fk.foreign_table).ok_or_else(bad)?;
+            let target = tables
+                .iter()
+                .find(|t| t.name == fk.foreign_table)
+                .ok_or_else(bad)?;
             if fk.foreign_schema.is_some()
                 || target.name == "migrations"
                 || fk.columns.len() != fk.foreign_columns.len()
@@ -1901,6 +1943,44 @@ class Lookup {
     }
 
     #[test]
+    fn a_tenants_tables_stay_apart_from_the_central_ones() {
+        let mut schema = catalog(SAMPLE).unwrap();
+        let alone = ddl(&schema).unwrap();
+        let mut tenant = catalog(&SAMPLE.replace("posts", "drafts")).unwrap();
+        tenant.tables.insert(0, schema.tables[0].clone());
+        schema.add_tenant(tenant);
+        let saved = serde_json::to_vec(&schema).unwrap();
+        let mut schema: DbSchema = serde_json::from_slice(&saved).unwrap();
+        let sides: Vec<_> = schema
+            .tables
+            .iter()
+            .map(|t| (t.schema.as_deref(), t.name.as_str()))
+            .collect();
+        assert_eq!(
+            sides,
+            [
+                (None, "posts"),
+                (Some("tenant"), "drafts"),
+                (Some("tenant"), "posts")
+            ]
+        );
+        // The base migration creates the central tables alone.
+        assert_eq!(ddl(&schema).unwrap(), alone);
+        assert!(!schema.differs("posts") && !schema.differs("drafts"));
+
+        // The same name in both, with other columns: neither can stand for the other.
+        schema.tables[2].columns[1].nullable = true;
+        assert!(schema.differs("posts"));
+
+        // A tenant's table is checked as strictly as a central one.
+        schema.tables[1].columns[1].ty = "enum('x','y')".into();
+        assert!(ddl(&schema).unwrap_err().to_string().contains("drafts"));
+        schema.tables.truncate(1);
+        schema.tables[0].schema = Some("other".into());
+        assert!(ddl(&schema).is_err());
+    }
+
+    #[test]
     fn mysql_foreign_keys_follow_tables_and_keep_the_column_order() {
         let mut schema = catalog(SAMPLE).unwrap();
         let mut link = schema.tables[0].clone();
@@ -1955,6 +2035,6 @@ class Lookup {
         let mut saved = catalog(SAMPLE).unwrap();
         saved.tables[0].columns[1].ty = "varchar(2) not null, extra int".into();
         assert!(ddl(&saved).is_err());
-        assert!(read("//host/database").is_err());
+        assert!(read("//host/database", None).is_err());
     }
 }

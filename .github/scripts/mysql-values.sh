@@ -71,6 +71,24 @@ class RefuseNamed {
     }
 }
 PHP
+    # A tenancy as stancl/tenancy's: the generated app asks PHP where the tenant's database is.
+    cat > "$work/app/app/Http/Middleware/EnterHarbor.php" <<'PHP'
+<?php
+namespace App\Http\Middleware;
+use App\Models\Barge;
+use Closure;
+use Illuminate\Http\Request;
+class EnterHarbor {
+    public function handle(Request $request, Closure $next) {
+        $name = $request->header('X-Harbor');
+        if (! $name) { abort(401); }
+        $harbor = Barge::where('name', $name)->first();
+        if (! $harbor) { abort(404); }
+        tenancy()->initialize($harbor);
+        return $next($request);
+    }
+}
+PHP
     printf '%s\n' '@foreach ($barges as $barge)' '@foreach ($barge->entries as $entry)' '<p>{{ $barge->id }} {{ $entry->id }}</p>' '@endforeach' '@endforeach' > "$work/app/resources/views/entries.blade.php"
     cat > "$work/app/app/Http/Controllers/BargeController.php" <<'PHP'
 <?php
@@ -110,6 +128,7 @@ class BargeController {
     public function conflict() { return response()->json(Entry::upsert([['id'=>4,'slug'=>'beta','name'=>'Other']],['id'],['name'])); }
     public function batch() { return response()->json(Entry::upsert([['id'=>1,'name'=>'Other']],['id'],['name'])); }
     public function refusesent() { return response()->json(['passed'=>true]); }
+    public function harbor() { return response()->json(Barge::all()); }
     public function refusenamed() { return response()->json(['passed'=>true]); }
     public function lazypage() { return view('entries', ['barges'=>Barge::orderBy('name')->get()]); }
     public function loadedpage() { return view('entries', ['barges'=>Barge::with('entries')->orderBy('id')->get()]); }
@@ -138,11 +157,12 @@ PHP
         ($barge | .class="App\\Models\\Entry" | .raw.class=.class | .raw.table="entries"
            | .raw.relations=[] | .raw.attributes |= (map(select(.name=="name" or .name=="id")) + [(.[]|select(.name=="name")|.name="slug"|.unique=true)]))
       ] |
-      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","relation","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners"]
+      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","relation","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor"]
         | to_entries | map(.key as $i | .value as $act | $route |
           .order=$i | .action=("App\\Http\\Controllers\\BargeController@"+$act) |
           (if $act=="refusesent" then .middleware+=["App\\Http\\Middleware\\RefuseSent"]
-           elif $act=="refusenamed" then .middleware+=["App\\Http\\Middleware\\RefuseNamed"] else . end) |
+           elif $act=="refusenamed" then .middleware+=["App\\Http\\Middleware\\RefuseNamed"]
+           elif $act=="harbor" then .middleware+=["App\\Http\\Middleware\\EnterHarbor"] else . end) |
           .method=(if $i==1 then "DELETE" elif ($i>=6 and $i<=16) or $i>=20 then "POST" else "GET|HEAD" end) |
           if $act=="byName" then .bindings[0].field="name" | .bindings[0].field_from="route" | .uri="api/key/{barge}"
           elif $i>1 then .bindings=[] | .uri=("api/check/"+$act) else . end))

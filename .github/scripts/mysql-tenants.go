@@ -1,0 +1,309 @@
+package bootstrap
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/brf-tech/cognate-laravel/go/bridge"
+	laravel "go.laravel.com"
+	"go.laravel.com/db"
+	"go.laravel.com/web"
+
+	"app/bridgeapp"
+	"app/php"
+)
+
+// harborBridge stands in for PHP, which says where a tenant's data is.
+func harborBridge(t *testing.T) string {
+	key, err := bridge.DeriveKey(os.Getenv("APP_KEY"))
+	if err != nil {
+		t.Fatal("deriving the bridge's key")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var asked map[string]string
+		body, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(body, &asked)
+		id := asked["value"]
+		data := `"database":"tenant_many_` + id + `","own_connection":false`
+		switch id {
+		case "1":
+			data = `"database":"tenant_north","own_connection":false`
+		case "2":
+			data = `"database":"tenant-South1","own_connection":false`
+		case "3":
+			data = `"database":"tenant_gone","own_connection":false`
+		case "4":
+			data = `"database":"tenant_north","own_connection":true`
+		case "5": // An older PHP package.
+			data = `"database":"tenant_north"`
+		}
+		answer := `{"ok":true,"result":{"context":{"name":"tenant","id":"` + id + `","data":{"driver":"mysql","connection":"mysql",` + data + `}}}}`
+		w.Header().Set(bridge.HeaderSignature, key.Sign(bridge.ResponsePayload(r.Header.Get(bridge.HeaderNonce), http.StatusOK, []byte(answer))))
+		_, _ = io.WriteString(w, answer)
+	}))
+	t.Cleanup(server.Close)
+
+	return server.URL
+}
+
+// TestATenantsQueriesStayInItsDatabase has two tenants with a database each beside the central one,
+// on a real server. Every database has barges with its own names, so a query in the wrong one shows.
+func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
+	t.Setenv("COGNATE_BRIDGE_URL", harborBridge(t))
+	t.Setenv("APP_BASE_PATH", t.TempDir())
+	app, err := laravel.New(Options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+	names := func(r *web.Request) (string, error) {
+		return db.SelectOne[string](r, "SELECT CONCAT(DATABASE(), ':', GROUP_CONCAT(name ORDER BY id)) FROM barges")
+	}
+	backend := func(r *web.Request) (string, error) {
+		return db.SelectOne[string](r, "SELECT CAST(CONNECTION_ID() AS CHAR)")
+	}
+	reads := func(r *web.Request, want string) {
+		t.Helper()
+		if got, err := names(r); err != nil || got != want {
+			t.Errorf("read %q, %v; want %q", got, err, want)
+		}
+	}
+	write := func(name string) func(*web.Request) (struct{}, error) {
+		return func(r *web.Request) (struct{}, error) {
+			_, err := db.Exec(r, "INSERT INTO barges (name) VALUES (?)", name)
+
+			return struct{}{}, err
+		}
+	}
+	r := web.NewRequest(httptest.NewRequest(http.MethodPost, "/", nil)).WithContext(app.Context(t.Context()))
+	before := os.Getenv("DB_DATABASE") + ":north,south,gone"
+	reads(r, before)
+	stop := errors.New("stop")
+	_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
+		reads(r, "tenant_north:n1")
+		_, err := bridgeapp.RunIn(r, "2", func(r *web.Request) (struct{}, error) {
+			reads(r, "tenant-South1:s1")
+			_, err := write("s2")(r)
+			if central, e := php.OnCentral(r, names); e != nil || central != before {
+				t.Errorf("central() read %q, %v", central, e)
+			}
+			reads(r, "tenant-South1:s1,s2")
+
+			return struct{}{}, err
+		})
+		if err != nil {
+			return struct{}{}, err
+		}
+		if _, err := write("n2")(r); err != nil {
+			return struct{}{}, err
+		}
+		reads(r, "tenant_north:n1,n2")
+		// The inner tenant fails and the outer one goes on.
+		_, err = bridgeapp.RunIn(r, "2", func(r *web.Request) (struct{}, error) {
+			if _, err := write("s3")(r); err != nil {
+				return struct{}{}, err
+			}
+
+			return struct{}{}, stop
+		})
+		if err != stop {
+			t.Errorf("the inner tenant's error is %v", err)
+		}
+		if _, err := write("n3")(r); err != nil {
+			return struct{}{}, err
+		}
+		reads(r, "tenant_north:n1,n2,n3")
+		// So does a statement that fails.
+		if _, err := bridgeapp.RunIn(r, "2", func(r *web.Request) (string, error) {
+			return db.SelectOne[string](r, "SELECT nothing FROM barges")
+		}); err == nil {
+			t.Error("a statement on a missing column ran")
+		}
+		reads(r, "tenant_north:n1,n2,n3")
+
+		return struct{}{}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reads(r, before)
+
+	// A database that isn't there: the write fails, and isn't made in the central one.
+	for _, key := range []string{"3", "4", "5"} {
+		_, err := bridgeapp.RunIn(r, key, write("lost"))
+		if err == nil || key != "3" && !strings.Contains(err.Error(), "own_connection") {
+			t.Errorf("tenant %s was written, or refused for another reason: %v", key, err)
+		}
+	}
+	reads(r, before)
+
+	// New physical connections go to the same places.
+	where := map[string]string{"1": "tenant_north:n1,n2,n3", "2": "tenant-South1:s1,s2,s3"}
+	old := map[string]string{}
+	for key := range where {
+		if old[key], err = bridgeapp.RunIn(r, key, backend); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bridgeapp.ReconnectTenants()
+	for key, want := range where {
+		if id, err := bridgeapp.RunIn(r, key, backend); err != nil || id == old[key] {
+			t.Errorf("tenant %s has the connection %q again, %v", key, id, err)
+		}
+		if got, err := bridgeapp.RunIn(r, key, names); err != nil || got != want {
+			t.Errorf("tenant %s read %q, %v", key, got, err)
+		}
+	}
+
+	// More tenants, one after another, than the server takes connections.
+	_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
+		for id := 101; id <= 160; id++ {
+			key := strconv.Itoa(id)
+			if got, err := bridgeapp.RunIn(r, key, names); err != nil || got != "tenant_many_"+key+":m"+key {
+				return struct{}{}, fmt.Errorf("tenant %s read %q: %w", key, got, err)
+			}
+		}
+		reads(r, "tenant_north:n1,n2,n3")
+
+		return struct{}{}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Twice as many tenants at once as keep unused connections: queries with a pause between them,
+	// a transaction that commits, and one that rolls back.
+	var all sync.WaitGroup
+	for id := 151; id <= 158; id++ {
+		key := strconv.Itoa(id)
+		place := "tenant_many_" + key + ":m" + key
+		home := func(r *web.Request) error {
+			got, err := db.SelectOne[string](r, "SELECT CONCAT(DATABASE(), ':', name) FROM barges WHERE id = 1")
+			if err == nil && got != place {
+				err = errors.New("read " + got)
+			}
+
+			return err
+		}
+		request := func(worker, round int) error {
+			_, err := bridgeapp.RunIn(r, key, func(r *web.Request) (struct{}, error) {
+				if err := home(r); err != nil {
+					return struct{}{}, err
+				}
+				time.Sleep(time.Duration(round%4) * time.Millisecond)
+				_, err := php.TransactionValue(r, func(ctx context.Context) (struct{}, error) {
+					r := r.WithContext(ctx)
+					if _, err := db.Exec(r, "INSERT INTO barges (id, name) VALUES (?, CONCAT('row of ', DATABASE()))", 10+worker*1000+round); err != nil {
+						return struct{}{}, err
+					}
+					time.Sleep(3 * time.Millisecond)
+					if err := home(r); err != nil {
+						return struct{}{}, err
+					}
+					if round%2 == 1 {
+						return struct{}{}, stop
+					}
+
+					return struct{}{}, nil
+				})
+				if err != nil && (round%2 == 0 || !errors.Is(err, stop)) {
+					return struct{}{}, err
+				}
+				time.Sleep(time.Millisecond)
+
+				return struct{}{}, home(r)
+			})
+
+			return err
+		}
+		for worker := range 2 {
+			all.Go(func() {
+				for round := range 20 {
+					if err := request(worker, round); err != nil {
+						t.Errorf("tenant %s: %v", key, err)
+					}
+				}
+			})
+		}
+	}
+	all.Wait()
+	for id := 151; id <= 158; id++ {
+		key := strconv.Itoa(id)
+		rows, err := bridgeapp.RunIn(r, key, func(r *web.Request) (string, error) {
+			rows, err := db.SelectOne[string](r, "SELECT CONCAT(COUNT(*), ' ', COUNT(DISTINCT name), ' ', MIN(name)) FROM barges WHERE id > 1")
+			if err == nil {
+				_, err = db.Exec(r, "DELETE FROM barges WHERE id > 1")
+			}
+
+			return rows, err
+		})
+		if want := "20 1 row of tenant_many_" + key; err != nil || rows != want {
+			t.Errorf("tenant %s has %q, %v; want %q", key, rows, err, want)
+		}
+	}
+
+	// Both tenants and the central database at once.
+	for _, key := range []string{"1", "2", "", "2", "1"} {
+		all.Go(func() {
+			for range 40 {
+				got, err := names(r)
+				want := before
+				if key != "" {
+					got, err = bridgeapp.RunIn(r, key, names)
+					want = where[key]
+				}
+				if err != nil || got != want {
+					t.Errorf("tenant %q read %q, %v", key, got, err)
+				}
+			}
+		})
+	}
+	all.Wait()
+
+	// A middleware's tenant holds for its request alone.
+	for _, want := range []struct {
+		harbor string
+		status int
+		names  []string
+	}{
+		{"north", 200, []string{"n1", "n2", "n3"}},
+		{"gone", 500, nil},
+		{"south", 200, []string{"s1", "s2", "s3"}},
+		{"nobody", 404, nil},
+		{"", 401, nil},
+		{"north", 200, []string{"n1", "n2", "n3"}},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/api/check/harbor", strings.NewReader(""))
+		req.Header.Set("Accept", "application/json")
+		if want.harbor != "" {
+			req.Header.Set("X-Harbor", want.harbor)
+		}
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		var rows []struct{ Name string }
+		if res.Code == http.StatusOK {
+			if err := json.Unmarshal(res.Body.Bytes(), &rows); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var got []string
+		for _, row := range rows {
+			got = append(got, row.Name)
+		}
+		if res.Code != want.status || !slices.Equal(got, want.names) {
+			t.Errorf("%q answered %d %v; want %d %v", want.harbor, res.Code, got, want.status, want.names)
+		}
+	}
+}

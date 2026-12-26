@@ -62,9 +62,9 @@ start_server --skip-networking
 admin=$(openssl rand -hex 24)
 {
     printf "CREATE USER 'schema_writer'@'127.0.0.1' IDENTIFIED BY '%s';\n" "$DB_PASSWORD"
-    for name in source_schema rust_schema go_schema; do
-        printf 'CREATE DATABASE %s CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\n' "$name"
-        printf "GRANT ALL ON %s.* TO 'schema_writer'@'127.0.0.1';\n" "$name"
+    for name in source_schema rust_schema go_schema tenant_schema tenant_north tenant-South1 tenant_many_{101..160}; do
+        printf 'CREATE DATABASE `%s` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\n' "$name"
+        printf "GRANT ALL ON \`%s\`.* TO 'schema_writer'@'127.0.0.1';\n" "$name"
     done
     printf "ALTER USER 'root'@'localhost' IDENTIFIED BY '%s';\n" "$admin"
 } | "$client" --no-defaults --no-login-paths --socket="$server/mysql.sock" --protocol=socket -uroot 2>/dev/null
@@ -72,12 +72,13 @@ admin=$(openssl rand -hex 24)
 mysql_tzinfo_to_sql /usr/share/zoneinfo/Europe/Berlin Europe/Berlin |
     MYSQL_PWD=$admin "$client" --no-defaults --no-login-paths --socket="$server/mysql.sock" --protocol=socket -uroot mysql
 stop_server
-MYSQL_PWD=$admin start_server --bind-address=127.0.0.1 --port="$DB_PORT" --skip-name-resolve
+MYSQL_PWD=$admin start_server --bind-address=127.0.0.1 --port="$DB_PORT" --skip-name-resolve --max-connections=40
 unset admin
 sql() {
     MYSQL_PWD=$DB_PASSWORD "$client" --no-defaults --no-login-paths --default-character-set=utf8mb4 --protocol=TCP -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" -BNr "$@"
 }
 sql source_schema < .github/scripts/mysql-schema.sql
+sql tenant_schema -e 'CREATE TABLE logbook (id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, note TEXT NOT NULL); CREATE VIEW notes AS SELECT note FROM logbook'
 export APP_ENV=local APP_DEBUG=false SESSION_DRIVER=file CACHE_STORE=memory QUEUE_CONNECTION=sync
 APP_KEY="base64:$(openssl rand -base64 32)"
 export APP_KEY
@@ -110,12 +111,35 @@ jq '.decisions | .decisions |= map(if .unit | startswith("input:") then .answer 
 "${rust[@]}" --out "$work/rust" --decisions "$work/decisions.json"
 "$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${inputs[@]}" --name clock-go --out "$work/go" --cognate-go-path "$repo/go"
 cmp "$work/rust/cognate/schema.json" "$work/go/cognate/schema.json"
+# A tenant's database is read beside the central one, and its name stays out of the output.
+inputs+=(--tenant-database tenant_schema --decisions "$work/decisions.json")
+"$CARGO_TARGET_DIR/debug/cargo-cognate" "${inputs[@]}" --name clock-rust --cognate-path "$repo/crates/cognate" --out "$work/tenant-rust"
+"$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${inputs[@]}" --name clock-go --out "$work/tenant-go" --cognate-go-path "$repo/go"
+for target in rust go; do
+    jq -e '[(.tables, .views)[] | select(.schema == "tenant").name] == ["logbook", "notes"]' "$work/tenant-$target/cognate/schema.json" > /dev/null
+    grep -q '`tenant.logbook` left out' "$work/tenant-$target/cognate/report.json"
+    if grep -rq tenant_schema "$work/tenant-$target"; then exit 1; fi
+done
 for target in rust go; do
     jq -e '[.views[].name] == ["post_counts"]' "$work/$target/cognate/schema.json" > /dev/null
     # Not even a view's text names the database that was read.
     if grep -rl source_schema "$work/$target"; then exit 1; fi
     grep -q 'post_counts` left out: a view' "$work/$target/cognate/report.json"
 done
+# More tenants than --max-connections.
+for name in tenant_many_{101..160}; do
+    printf "CREATE TABLE %s.barges (id INT PRIMARY KEY, name VARCHAR(255) NOT NULL); INSERT INTO %s.barges VALUES (1, 'm%s');\n" "$name" "$name" "${name##*_}"
+done | sql source_schema
+# The tenants' tests need a clean set of rows for each target.
+tenant_rows() {
+    local name
+    for name in tenant_north tenant-South1; do
+        sql "$name" -e 'DROP TABLE IF EXISTS barges; CREATE TABLE barges (id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, name VARCHAR(255) NOT NULL, created_at TIMESTAMP(6) NULL, updated_at TIMESTAMP(6) NULL)'
+    done
+    sql tenant_north -e "INSERT INTO barges (name) VALUES ('n1')"
+    sql tenant-South1 -e "INSERT INTO barges (name) VALUES ('s1')"
+    sql "$1" -e "INSERT INTO barges (name) VALUES ('north'),('south'),('gone')"
+}
 snapshot() {
     sql "$1" < crates/cognate-gen/src/mysql.sql | jq -cS 'select(.table != "migrations" and .kind != "view")'
 }
@@ -127,8 +151,10 @@ test_rust() (
     echo 'Building the Rust application'
     cargo build --bin clock-rust
     for pass in 1 2; do timeout 60 "$CARGO_TARGET_DIR/debug/clock-rust" migrate; done
-    cat "$repo/.github/scripts/mysql-pool.rs" >> src/mysql.rs
+    cat "$repo/.github/scripts/mysql-pool.rs" "$repo/.github/scripts/mysql-tenants.rs" >> src/mysql.rs
+    tenant_rows rust_schema
     cargo test --lib mysql:: -- --nocapture
+    sql rust_schema -e 'TRUNCATE barges'
 )
 test_go() (
     cd "$work/go"
@@ -137,7 +163,10 @@ test_go() (
     go build -o "$work/clock-go" .
     for pass in 1 2; do timeout 60 "$work/clock-go" migrate; done
     cp "$repo/.github/scripts/mysql-pool.go" bootstrap/mysql_pool_test.go
+    cp "$repo/.github/scripts/mysql-tenants.go" bootstrap/mysql_tenants_test.go
+    tenant_rows go_schema
     go test -count=1 -v ./bootstrap
+    sql go_schema -e 'TRUNCATE barges'
     go test -count=1 -v ./php -run '^TestMySQLColumnValues$'
 )
 for target in "${targets[@]}"; do

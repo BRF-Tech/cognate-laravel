@@ -17,7 +17,8 @@ pub struct DbSchema {
     pub schema: String,
     /// `sqlite`, `pgsql` or `mysql`.
     pub driver: String,
-    /// PostgreSQL schemas read, in order (the first is the default one).
+    /// PostgreSQL schemas read, in order (the first is the default one). MySQL: `central` and
+    /// `tenant` when a tenant's database was read too; the central tables carry no schema.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub schemas: Vec<String>,
     pub tables: Vec<Table>,
@@ -116,6 +117,35 @@ impl DbSchema {
     pub fn table(&self, name: &str) -> Option<&Table> {
         // A table in the first schema wins over the same name in a later one.
         self.tables.iter().find(|t| t.name == name)
+    }
+
+    /// Adds the tables and views of a tenant's MySQL database.
+    pub(crate) fn add_tenant(&mut self, tenant: DbSchema) {
+        let side = Some(crate::mysql::TENANT.to_owned());
+        self.schemas = crate::mysql::SIDES.map(str::to_owned).to_vec();
+        for mut table in tenant.tables {
+            table.schema.clone_from(&side);
+            self.tables.push(table);
+        }
+        for mut view in tenant.views {
+            view.schema.clone_from(&side);
+            self.views.push(view);
+        }
+        self.normalize();
+    }
+
+    /// Whether two of the schemas read have a table of this name with other columns or another
+    /// key: one model's row can't be read from both.
+    pub(crate) fn differs(&self, name: &str) -> bool {
+        let mut same = self.tables.iter().filter(|t| t.name == name);
+        let Some(first) = same.next() else {
+            return false;
+        };
+        same.any(|t| {
+            t.columns != first.columns
+                || t.primary_key != first.primary_key
+                || t.mysql_collation != first.mysql_collation
+        })
     }
 
     /// Sorts everything into a stable order, so the same database gives the same file.
