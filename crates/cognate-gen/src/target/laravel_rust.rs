@@ -7109,7 +7109,10 @@ fn expr(e: &E) -> String {
         E::Now => "crate::clock::now()".to_owned(),
         E::OnConnection(connection, inner) => format!(
             "laravel::db::using_connection({}, async {{ Ok::<_, laravel::Error>({}) }}).await?",
-            lit(connection),
+            match connection.strip_prefix("config:") {
+                Some(key) => format!("crate::php::config_text({})?", lit(key)),
+                None => lit(connection),
+            },
             expr(inner)
         ),
         E::Trans {

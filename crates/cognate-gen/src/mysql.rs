@@ -750,6 +750,44 @@ mod tests {
     }
 
     #[test]
+    fn a_tenants_tables_stay_apart_from_the_central_ones() {
+        let mut schema = catalog(SAMPLE).unwrap();
+        let alone = ddl(&schema).unwrap();
+        let mut tenant = catalog(&SAMPLE.replace("posts", "drafts")).unwrap();
+        tenant.tables.insert(0, schema.tables[0].clone());
+        schema.add_tenant(tenant);
+        let saved = serde_json::to_vec(&schema).unwrap();
+        let mut schema: DbSchema = serde_json::from_slice(&saved).unwrap();
+        let sides: Vec<_> = schema
+            .tables
+            .iter()
+            .map(|t| (t.schema.as_deref(), t.name.as_str()))
+            .collect();
+        assert_eq!(
+            sides,
+            [
+                (None, "posts"),
+                (Some("tenant"), "drafts"),
+                (Some("tenant"), "posts")
+            ]
+        );
+        // The base migration creates the central tables alone.
+        assert_eq!(ddl(&schema).unwrap(), alone);
+        assert!(!schema.differs("posts") && !schema.differs("drafts"));
+
+        // The same name in both, with other columns: neither can stand for the other.
+        schema.tables[2].columns[1].nullable = true;
+        assert!(schema.differs("posts"));
+
+        // A tenant's table is checked as strictly as a central one.
+        schema.tables[1].columns[1].ty = "enum('x','y')".into();
+        assert!(ddl(&schema).unwrap_err().to_string().contains("drafts"));
+        schema.tables.truncate(1);
+        schema.tables[0].schema = Some("other".into());
+        assert!(ddl(&schema).is_err());
+    }
+
+    #[test]
     fn mysql_number_date_and_json_columns_keep_their_type_and_default() {
         let table = |ty: &str, default: &str| {
             let mut schema = catalog(SAMPLE).unwrap();
@@ -786,44 +824,6 @@ mod tests {
         for value in [r"_utf8mb4\'a\\'b\'", "json_object()", r"_latin1\'{}\'"] {
             assert!(table("json", value).is_err(), "{value}");
         }
-    }
-
-    #[test]
-    fn a_tenants_tables_stay_apart_from_the_central_ones() {
-        let mut schema = catalog(SAMPLE).unwrap();
-        let alone = ddl(&schema).unwrap();
-        let mut tenant = catalog(&SAMPLE.replace("posts", "drafts")).unwrap();
-        tenant.tables.insert(0, schema.tables[0].clone());
-        schema.add_tenant(tenant);
-        let saved = serde_json::to_vec(&schema).unwrap();
-        let mut schema: DbSchema = serde_json::from_slice(&saved).unwrap();
-        let sides: Vec<_> = schema
-            .tables
-            .iter()
-            .map(|t| (t.schema.as_deref(), t.name.as_str()))
-            .collect();
-        assert_eq!(
-            sides,
-            [
-                (None, "posts"),
-                (Some("tenant"), "drafts"),
-                (Some("tenant"), "posts")
-            ]
-        );
-        // The base migration creates the central tables alone.
-        assert_eq!(ddl(&schema).unwrap(), alone);
-        assert!(!schema.differs("posts") && !schema.differs("drafts"));
-
-        // The same name in both, with other columns: neither can stand for the other.
-        schema.tables[2].columns[1].nullable = true;
-        assert!(schema.differs("posts"));
-
-        // A tenant's table is checked as strictly as a central one.
-        schema.tables[1].columns[1].ty = "enum('x','y')".into();
-        assert!(ddl(&schema).unwrap_err().to_string().contains("drafts"));
-        schema.tables.truncate(1);
-        schema.tables[0].schema = Some("other".into());
-        assert!(ddl(&schema).is_err());
     }
 
     #[test]
