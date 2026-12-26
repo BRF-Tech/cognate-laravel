@@ -186,7 +186,7 @@ SQL
         if [[ -n ${6:-} ]]; then body+=(-H "$6"); fi
         code=$(curl -sS --max-time 10 -H 'Accept: application/json' "${body[@]}" -X "$1" -o "$file" -w '%{http_code}' "$base/$2")
         if [[ $code != "$3" ]] || { [[ $# == 4 || -n ${4:-} ]] && ! printf '%s' "$4" | cmp -s - "$file"; }; then
-            echo "MySQL $target $1 $2: got $code, expected $3 and the PHP response: $(head -c 300 "$file")" >&2
+            echo "MySQL $target $1 $2: got $code, expected $3 and the PHP response" >&2
             exit 1
         fi
     }

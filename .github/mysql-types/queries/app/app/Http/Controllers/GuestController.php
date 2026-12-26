@@ -43,36 +43,6 @@ class GuestController extends Controller
         return response()->json($this->drop($request->input('tag')));
     }
 
-    // The value in a variable of its own, and from a method.
-    public function leaveKept(Request $request)
-    {
-        $tag = $request->input('tag');
-
-        return response()->json($this->drop($tag));
-    }
-
-    private function tagOf(Request $request): mixed
-    {
-        $tag = $request->input('tag');
-
-        return $tag;
-    }
-
-    private function sentTag(Request $request): mixed
-    {
-        return $request->input('tag');
-    }
-
-    public function leaveGiven(Request $request)
-    {
-        return response()->json(Guest::where('tag', $this->tagOf($request))->delete());
-    }
-
-    public function leaveSent(Request $request)
-    {
-        return response()->json(Guest::where('tag', $this->sentTag($request))->delete());
-    }
-
     public function seat(Request $request)
     {
         $data = $request->validate(['tag' => 'required|string', 'kind' => 'required|string']);

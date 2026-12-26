@@ -12,35 +12,11 @@ func GetColumns[T any](ctx context.Context, q *model.Builder[T], columns ...stri
 			if !slices.Contains(columns, f.Column) {
 				continue
 			}
-			value := row.FieldByIndex(f.Index)
-			if row.Type().FieldByIndex(f.Index).Tag.Get("cognate") == "mysql_float" {
-				mysqlSixDigits(reflect.Indirect(value))
-			}
-			if err := fromDB(value, true); err != nil {
+			if err := fromDB(row.FieldByIndex(f.Index), true); err != nil {
 				return rows, err
 			}
 		}
 	}
 
 	return rows, nil
-}
-
-// mysqlPluck reads a column's values as the model's field holds them: a FLOAT's six digits, a
-// DECIMAL's text, a boolean cast's true.
-func mysqlPluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]any, error) {
-	rows, err := GetColumns(ctx, q, column)
-	if err != nil {
-		return nil, err
-	}
-	values := make([]any, 0, len(rows))
-	for _, f := range db.Fields(reflect.TypeFor[T]()) {
-		if f.Column != column {
-			continue
-		}
-		for i := range rows {
-			values = append(values, plain(reflect.ValueOf(&rows[i]).Elem().FieldByIndex(f.Index).Interface()))
-		}
-	}
-
-	return values, nil
 }

@@ -453,31 +453,6 @@ impl Look<'_> {
         Ok(())
     }
 
-    /// What a function or a job takes, or a function gives, as PHP has it: a query on the other side
-    /// may compare a column with it.
-    fn handed<'e>(&self, args: impl Iterator<Item = &'e E>) -> Check {
-        for arg in args {
-            let text = match arg {
-                E::ToJson(x) if !matches!(**x, E::InputField(..)) => Some(&**x),
-                E::App(a) => match &**a {
-                    AppE::Php {
-                        op: "opt_text_json",
-                        args,
-                    } => args.first(),
-                    _ => None,
-                },
-                _ => None,
-            };
-            if text.is_some_and(|x| disguised(x, self.numbers)) {
-                return refuse(
-                    "MySQL call with a value that may be a number, held as text",
-                    "PHP hands the number on, and a query may compare it".to_owned(),
-                );
-            }
-        }
-        Ok(())
-    }
-
     /// The key a model is found by.
     fn key(&self, model: &str, key: &E) -> Check {
         let m = self.model(model)?;
@@ -733,9 +708,9 @@ impl Look<'_> {
                 | AppS::Transaction { .. }
                 | AppS::InTenant { .. } => Ok(()),
                 // The queue's own tables, whose statements the framework writes for MySQL.
-                AppS::Dispatch { fields, .. } => self.handed(pairs(fields)),
-                AppS::Return(value) => self.handed(std::iter::once(value)),
-                AppS::Throw(_)
+                AppS::Dispatch { .. }
+                | AppS::Throw(_)
+                | AppS::Return(_)
                 | AppS::ReturnResponse(_)
                 | AppS::SetRequestLocale(_)
                 | AppS::MergeInput(_)
@@ -995,10 +970,10 @@ impl Look<'_> {
             AppE::GuardUser { .. } | AppE::GuardUserGet { .. } | AppE::PhpGuard { .. } => Ok(()),
             // A many-to-many relation's ids are integers on both targets (`pivot_*`).
             AppE::Php { .. } => Ok(()),
-            AppE::Call { args, .. } => self.handed(args.iter()),
             AppE::ModelColl(_)
             | AppE::RawAttributes { .. }
             | AppE::MatchSome { .. }
+            | AppE::Call { .. }
             | AppE::Attribute { .. }
             | AppE::HasAttribute(_)
             | AppE::QueryParam(_)
