@@ -1,6 +1,7 @@
 package bridgetests
 
 import (
+	"cmp"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -26,6 +27,8 @@ const (
 	ownPage  = "http://localhost/notes/new"
 	listPage = "http://localhost/notes/list"
 	phpsPage = "http://localhost/panel/notes"
+	// The page PHP's session saw last.
+	before = "http://localhost/panel/before"
 )
 
 var token = strings.Repeat("t", 40)
@@ -59,13 +62,14 @@ func php(t *testing.T, asked *[]string) string {
 			body = `{"ok":true,"result":{"cookie":null,"id":"` + strings.Repeat("i", 40) + `","token":"` + token + `"}}`
 		case "/_cognate-bridge/session/touch":
 			var touch struct {
-				Hold bool `json:"hold"`
+				Hold     bool `json:"hold"`
+				Previous bool `json:"read_previous"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&touch); err != nil {
 				t.Error(err)
 			}
 			*asked = append(*asked, map[bool]string{true: "held", false: "touched"}[touch.Hold])
-			body = `{"ok":true,"result":{"id":"` + strings.Repeat("i", 40) + `","token":"` + token + `","started":false,"config":{"cookie":"php_session","lifetime":120,"expire_on_close":false,"path":"/","domain":null,"secure":null,"http_only":true,"same_site":"lax","partitioned":false},"xsrf":true,"flash_seen":["status"]}}`
+			body = `{"ok":true,"result":{"id":"` + strings.Repeat("i", 40) + `","token":"` + token + `","started":false,"config":{"cookie":"php_session","lifetime":120,"expire_on_close":false,"path":"/","domain":null,"secure":null,"http_only":true,"same_site":"lax","partitioned":false},"xsrf":true,"flash_seen":["status"]` + map[bool]string{true: `,"previous_url":"` + before + `"`}[touch.Previous] + `}}`
 		default:
 			http.NotFound(w, r)
 
@@ -167,11 +171,6 @@ func TestARefusedFormLeavesItsMessagesInPHPsSession(t *testing.T) {
 	if !slices.Equal(asked, []string{"touched", "touched"}) {
 		t.Errorf("the pages asked %q", asked)
 	}
-	directive, signature, err := bridge.FlashRerouteDirective(appKey, bridge.AudienceGo, nonce)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	const (
 		bare = iota
 		// By the connector, which holds the body or doesn't.
@@ -189,12 +188,10 @@ func TestARefusedFormLeavesItsMessagesInPHPsSession(t *testing.T) {
 		{"/notes", "title=too+long", phpsPage, bare, 302},
 		{"/notes", "title=too+long", phpsPage, held, 302},
 		// PHP's session names the page before it.
-		{"/notes", "title=too+long", "", bare, 501},
-		{"/notes", "title=too+long", "", streamed, 501},
-		{"/notes", "title=too+long", "", held, 409},
-		{"/notes/stages", "title=", "", held, 409},
-		// The first validation passed: what ran after it may have written something.
-		{"/notes/stages", "title=x", "", held, 501},
+		{"/notes", "title=too+long", "", bare, 302},
+		{"/notes", "title=too+long", "", streamed, 302},
+		{"/notes", "title=too+long", "", held, 302},
+		{"/notes/stages", "title=x", "", held, 302},
 		{"/notes/stages", "title=x", phpsPage, held, 302},
 		{"/notes/stages", "title=x", ownPage, held, 302},
 		// Into the error bag the form names.
@@ -217,16 +214,13 @@ func TestARefusedFormLeavesItsMessagesInPHPsSession(t *testing.T) {
 
 			continue
 		}
-		wantDirective, wantSignature := "", ""
-		if c.want == http.StatusConflict {
-			wantDirective, wantSignature = directive, signature
-		}
-		if res.Header.Get(bridge.HeaderCognateDirective) != wantDirective || res.Header.Get(bridge.HeaderCognateDirectiveSignature) != wantSignature {
-			t.Errorf("%+v: directive %q", c, res.Header.Get(bridge.HeaderCognateDirective))
+		// This app answers it, behind the connector too.
+		if directive := res.Header.Get(bridge.HeaderCognateDirective); directive != "" {
+			t.Errorf("%+v: directive %q", c, directive)
 		}
 		if c.want != http.StatusFound {
-			// Saved once, after an error too, or not at all where PHP answers instead.
-			if want := []string{"held", "[]"}; c.want == http.StatusConflict && !slices.Equal(asked, want[:1]) || c.want != http.StatusConflict && !slices.Equal(asked, want) {
+			// Saved once.
+			if !slices.Equal(asked, []string{"held", "[]"}) {
 				t.Errorf("%+v asked %q", c, asked)
 			}
 
@@ -242,7 +236,7 @@ func TestARefusedFormLeavesItsMessagesInPHPsSession(t *testing.T) {
 			bag, more = "note", `,"_error_bag":"note"`
 		}
 		want := []string{"held", `[{"op":"input","refused":["current_password","password","password_confirmation"],"values":{"title":"` + title + `"` + more + `}},{"op":"errors","values":{"` + field + `":["` + message + `"]},"bag":"` + bag + `"}]`}
-		if res.Header.Get("Location") != c.referer || !sameJSON(asked, want) {
+		if res.Header.Get("Location") != cmp.Or(c.referer, before) || !sameJSON(asked, want) {
 			t.Errorf("%+v: to %q with %q, want %q", c, res.Header.Get("Location"), asked, want)
 		}
 		// None of it is kept here.

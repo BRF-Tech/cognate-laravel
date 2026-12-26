@@ -689,11 +689,18 @@ impl HttpBridge {
         if let Some(visitor) = client {
             body["client"] = json!(visitor);
         }
+        let mut asked = (false, false);
         if let Some(ask) = ask {
             if let Some(guard) = ask.guard {
                 body["user"] = json!(guard);
             }
-            for (name, set) in [("end", ask.end), ("hold", ask.hold)] {
+            asked = (ask.read_previous, ask.read_intended);
+            for (name, set) in [
+                ("end", ask.end),
+                ("hold", ask.hold),
+                ("read_previous", ask.read_previous),
+                ("read_intended", ask.read_intended),
+            ] {
                 if set {
                     body[name] = json!(true);
                 }
@@ -724,6 +731,14 @@ impl HttpBridge {
             BridgeError::invalid(format!("the session touch's answer isn't valid: {error}"))
         })?;
         touched.check(&session_cookie)?;
+        if touched.config.is_some()
+            && (asked.0 && touched.previous_url.is_none()
+                || asked.1 && touched.intended_url.is_none())
+        {
+            return Err(BridgeError::invalid(
+                "session/touch didn't answer for the session's pages: update brf-tech/cognate-laravel in the PHP app",
+            ));
+        }
 
         Ok(touched)
     }

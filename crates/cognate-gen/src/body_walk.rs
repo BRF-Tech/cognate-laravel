@@ -437,7 +437,9 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             for value in flash.iter().flat_map(super::redirect::Flash::values) {
                 each_call(value, f);
             }
-            if !flash.is_empty() {
+            // `intended()` takes the page out of the session.
+            let pulls = matches!(&**to, E::Func(name, _) if name == super::redirect::INTENDED);
+            if pulls || !flash.is_empty() {
                 f(Visit::Leaves(flash));
             }
         }

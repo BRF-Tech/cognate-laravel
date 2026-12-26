@@ -603,7 +603,7 @@ fn analyze_with_models(
     let likes = r.likes;
     let request_properties = r.request_properties.clone();
     let (pivot_writes, pivots) = (r.pivot_writes, r.pivots);
-    let redirect_session = r.redirect_session;
+    let (redirect_session, pulls_intended) = (r.redirect_session, r.pulls_intended);
     let reads = |class| {
         let http = facts.http_middleware.as_ref();
         http.is_some_and(|http| http.reads(class))
@@ -818,6 +818,7 @@ fn analyze_with_models(
         pivot_writes,
         pivots,
         redirect_session,
+        pulls_intended,
         filament_notifications,
         inertia_redirects,
         laravel_major: csrf::laravel_major(&facts),

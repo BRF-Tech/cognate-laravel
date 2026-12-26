@@ -49,12 +49,21 @@ type SessionTouched struct {
 	// FlashSeen is the names of what a held session was flashed for this request, for
 	// [Client.SessionClose]: another request may flash something before it.
 	FlashSeen []string `json:"flash_seen"`
+	// PreviousURL is the last page the session saw before this request, and IntendedURL the page a
+	// guest was sent to the login from (`url.intended`), when the touch asked (SessionAsk.ReadPrevious,
+	// SessionAsk.ReadIntended); empty for none, nil when it didn't ask.
+	PreviousURL *string `json:"previous_url"`
+	IntendedURL *string `json:"intended_url"`
+	// IntendedKept says SessionAsk.Intended is in the session.
+	IntendedKept bool `json:"intended_kept"`
 }
 
 // SessionAsk is what a touch asks of the session. Guard is the guard whose user it names. Hold
 // opens the session without saving it: [Client.SessionClose] saves it once at the end. Flash is
-// the flash keys the page reads. Intended is the page a visitor whose session is ended here asked
-// for (`url.intended`). End says the user's password isn't the
+// the flash keys the page reads. Intended is the page asked for, which a visitor that is certainly a
+// guest, or whose session is ended here, comes back to after the login (`url.intended`).
+// ReadPrevious and ReadIntended say a redirect may go to the session's previous page, or to the
+// intended one. End says the user's password isn't the
 // one the session was made with: PHP looks for itself and ends the session (SessionUser.Ended) as
 // AuthenticateSession does. Writes and Flashes are the keys the request may put or forget, and
 // flash: PHP refuses one that isn't listed (`cognate-bridge.session.keys`, `.flash`) here, before
@@ -67,6 +76,9 @@ type SessionAsk struct {
 	Writes   []string
 	Flashes  []string
 	Intended string
+
+	ReadPrevious bool
+	ReadIntended bool
 }
 
 // SessionUser is the user a PHP session names, without the user's row
@@ -169,6 +181,9 @@ type sessionTouchBody struct {
 	Writes    []string          `json:"writes,omitempty"`
 	Flashes   []string          `json:"flashes,omitempty"`
 	Intended  string            `json:"intended,omitempty"`
+
+	ReadPrevious bool `json:"read_previous,omitempty"`
+	ReadIntended bool `json:"read_intended,omitempty"`
 }
 
 // SessionTouch starts and saves the PHP session the browser's cookies name (POST
@@ -209,6 +224,9 @@ func (c *Client) SessionTouchUser(ctx context.Context, cookies []*http.Cookie, p
 		Writes:    ask.Writes,
 		Flashes:   ask.Flashes,
 		Intended:  ask.Intended,
+
+		ReadPrevious: ask.ReadPrevious,
+		ReadIntended: ask.ReadIntended,
 	})
 	if err != nil {
 		return nil, &ConfigError{Reason: "couldn't encode the session touch: " + err.Error()}
@@ -248,6 +266,8 @@ func (c *Client) SessionTouchUser(ctx context.Context, cookies []*http.Cookie, p
 		return nil, &InvalidResponseError{Reason: "the session touch's answer has no CSRF token"}
 	case touched.Config.Lifetime < 0:
 		return nil, &InvalidResponseError{Reason: "the session touch's answer has a negative lifetime"}
+	case ask.ReadPrevious && touched.PreviousURL == nil, ask.ReadIntended && touched.IntendedURL == nil:
+		return nil, &InvalidResponseError{Reason: "session/touch didn't answer for the session's pages: update brf-tech/cognate-laravel in the PHP app"}
 	}
 
 	return &touched, nil

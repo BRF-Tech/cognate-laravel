@@ -2163,9 +2163,15 @@ fn flash_routes(app: &App) -> String {
         .filter(|id| !id.is_empty())
         .collect();
     let writers = writers.iter().map(|id| quote(id)).collect::<Vec<_>>();
+    let guests: BTreeSet<String> = cognate_gen::flash::guest_pages(app)
+        .map(|r| route_php_id(app, r))
+        .filter(|id| !id.is_empty())
+        .collect();
+    let guests = guests.iter().map(|id| quote(id)).collect::<Vec<_>>();
     let writers = format!(
-        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n",
-        writers.join(", ")
+        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n\n// GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address\n// for a guest (php.GuestPage).\nvar GuestPages = []string{{{}}}\n",
+        writers.join(", "),
+        guests.join(", ")
     );
     let first = format!(
         "{writers}\n// ValidatesFirst is this app's web routes that validate the request before anything else: when\n// that refuses it, nothing has been written yet, and PHP can answer it instead.\nvar ValidatesFirst = []string{{{}}}\n",
@@ -3170,6 +3176,15 @@ fn bootstrap(
     if php_sessions(app) {
         s.push_str("\tphp.FlashReaders = routes.FlashReaders\n");
         s.push_str("\tphp.SessionWriters = routes.SessionWriters\n");
+        s.push_str("\tphp.GuestPages = routes.GuestPages\n");
+        for (name, set) in [
+            ("GoesBack", app.redirect_session),
+            ("PullsIntended", app.pulls_intended),
+        ] {
+            if set {
+                let _ = writeln!(s, "\tphp.{name} = true");
+            }
+        }
         s.push_str("\tphp.ValidatesFirst = routes.ValidatesFirst\n");
         let put: Vec<String> = app
             .bridge

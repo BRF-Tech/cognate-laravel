@@ -149,7 +149,7 @@ impl T<'_, '_> {
                         );
                     }
                 };
-                self.redirect_session(line, "back()")?;
+                self.redirect_leaves(line, "back()")?;
                 Some((E::Func(BACK.to_owned(), Vec::new()), status))
             }
             "intended" => {
@@ -168,7 +168,10 @@ impl T<'_, '_> {
                     Some(a) => self.status(line, Some(&a.value))?,
                     None => 302,
                 };
-                self.redirect_session(line, "redirect()->intended()")?;
+                self.redirect_leaves(line, "redirect()->intended()")?;
+                if let Some(app) = self.ctx.app {
+                    app.pulls_intended.set(true);
+                }
                 Some((E::Func(INTENDED.to_owned(), vec![fallback]), status))
             }
             other => self.redirect_gap(line, &format!("redirect()->{other}()"), String::new()),
@@ -215,20 +218,7 @@ impl T<'_, '_> {
         }
     }
 
-    /// Marks a redirect that reads the session, which must be the generated app's own.
-    fn redirect_session(&mut self, line: u32, what: &str) -> Option<()> {
-        self.redirect_leaves(line, what)?;
-        if self.ctx.app.is_some_and(|app| app.php_session) {
-            return self.redirect_gap(
-                line,
-                &format!("{what} with the PHP app's session"),
-                "the web routes keep PHP's session through the bridge".to_owned(),
-            );
-        }
-        Some(())
-    }
-
-    /// Marks a redirect that leaves something in the session.
+    /// Marks a redirect that reads the session or leaves something in it.
     fn redirect_leaves(&mut self, line: u32, what: &str) -> Option<()> {
         if self.ctx.mode != Mode::Handler {
             return self.redirect_gap(

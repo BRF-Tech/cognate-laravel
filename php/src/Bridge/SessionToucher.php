@@ -16,9 +16,10 @@ use Throwable;
  * request of the `web` group, for a request the Rust app answers (php-session-csrf, docs/bridge.md).
  *
  * Input: `{"cookies": {name: value}, "previous": null | {"url", "route"}, "peek_flash"?: bool,
- * "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...], "flashes"?: [key, ...], "intended"?: url}`.
+ * "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...], "flashes"?: [key, ...], "intended"?: url,
+ * "read_previous"?: bool, "read_intended"?: bool}`.
  * The answer: `{"id", "token", "started", "config", "xsrf", "flash_consumed", "flash_pending"}`,
- * with `user` and `flash` when they are asked for, and nothing else of the session.
+ * with `user`, `flash`, `previous_url` and `intended_url` when they are asked for, and nothing else of the session.
  *
  * - **Which session.** The one the browser's session cookie names (decrypted with the app's own
  *   EncryptCookies when it arrives encrypted), never an ID from the body; without a valid one, a
@@ -55,7 +56,13 @@ use Throwable;
  *   of a touch and `auth/user`. With `end: true` a session whose password hash is no longer its
  *   user's is ended first (`user.ended`), and keeps `intended`, the page the visitor asked for, as
  *   `redirect()->guest()` does; `user.forget` then names the remember-me cookie PHP deletes with it, when the browser sent one.
+ *   Without `end`, `intended` is kept in the same way for a visitor who is certainly a guest (`user.id`
+ *   null and `user.ask` false), and `intended_kept` says so: the page needs a login, and its answer is
+ *   that redirect. A held session keeps nothing here.
  *   Without `user` nothing of this is read or answered.
+ * - **Where a redirect goes** (`read_previous`, `read_intended`): the answer has `previous_url`, the last page the
+ *   session saw before this request (`url()->previous()` without a `Referer`), and `intended_url`, the page a
+ *   guest was sent to the login from. An empty text where the session has none.
  * - **The flash itself** (`flash`: the keys the page reads, SessionFlash): the answer has `flash`, those of
  *   them this request was flashed. An object, or a value kept without a flash, can't leave PHP: then
  *   nothing is told, and the answer is the one of a pending or consumed flash the page can't show.
@@ -94,7 +101,7 @@ final class SessionToucher
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{flash_seen?: list<string>, user?: array{id: int|string|null, ask: bool, password: array{hash: string, mac: bool}|null, ended?: bool, forget?: string|null}, flash?: object, id: string|null, token: string|null, started: bool, config: array<string, mixed>|null, xsrf: bool, flash_consumed: bool, flash_pending: bool}
+     * @return array{flash_seen?: list<string>, previous_url?: string, intended_url?: string, intended_kept?: bool, user?: array{id: int|string|null, ask: bool, password: array{hash: string, mac: bool}|null, ended?: bool, forget?: string|null}, flash?: object, id: string|null, token: string|null, started: bool, config: array<string, mixed>|null, xsrf: bool, flash_consumed: bool, flash_pending: bool}
      */
     public function touch(array $input): array
     {
@@ -108,6 +115,11 @@ final class SessionToucher
         $hold = $input['hold'] ?? false;
         if (! is_bool($hold)) {
             throw BridgeException::badRequest('`hold` must be true or false.');
+        }
+        foreach (['read_previous', 'read_intended'] as $read) {
+            if (! is_bool($input[$read] ?? false)) {
+                throw BridgeException::badRequest("`{$read}` must be true or false.");
+            }
         }
         $intended = $input['intended'] ?? null;
         if ($intended !== null && (! is_string($intended) || strlen($intended) > 8192)) {
@@ -181,9 +193,24 @@ final class SessionToucher
             ];
         }
 
+        // Before this request's own URL is kept, and before the session is ended.
+        $urls = [];
+        if ($input['read_previous'] ?? false) {
+            $urls['previous_url'] = is_string($url = $store->previousUrl()) ? $url : '';
+        }
+        if ($input['read_intended'] ?? false) {
+            $urls['intended_url'] = is_string($url = $store->get('url.intended')) ? $url : '';
+        }
+
         $lottery = $session['lottery'] ?? [2, 100];
         if (is_array($lottery) && count($lottery) === 2 && random_int(1, max(1, (int) $lottery[1])) <= (int) $lottery[0]) {
             $store->getHandler()->gc(((int) ($session['lifetime'] ?? 0)) * 60);
+            if ($fresh) {
+                // The database handler takes the expired row it read for one it can update, and that row is
+                // gone now: the save looks again. Not for a session that was read: when its row is gone, it
+                // was logged out meanwhile, and mustn't come back.
+                $store->setExists(false);
+            }
         }
         $user = null;
         if ($asked) {
@@ -191,9 +218,13 @@ final class SessionToucher
             $user = $login->read($store, (string) $input['user'], $guard, $cookies);
             if ($ended) {
                 $user = ['ended' => true, 'forget' => $guard !== null && isset($cookies[$guard->getRecallerName()]) ? $guard->getRecallerName() : null] + $user;
-                if ($intended !== null) {
+            }
+            if ($intended !== null) {
+                $guest = ! $end && ! $hold && $user['id'] === null && ! $user['ask'];
+                if ($ended || $guest) {
                     $store->put('url.intended', $intended);
                 }
+                $urls['intended_kept'] = $ended || $guest;
             }
         }
         if (! $hold || $fresh || ($user['ended'] ?? false)) {
@@ -205,7 +236,7 @@ final class SessionToucher
 
         $seen = $hold ? ['flash_seen' => array_values(array_filter((array) $flash, 'is_string'))] : [];
 
-        return $seen + ($user === null ? [] : ['user' => $user]) + ($told === null ? [] : ['flash' => (object) $told]) + [
+        return $seen + $urls + ($user === null ? [] : ['user' => $user]) + ($told === null ? [] : ['flash' => (object) $told]) + [
             'id' => $store->getId(),
             'token' => is_string($store->token()) ? $store->token() : null,
             'started' => $store->getId() !== $id,

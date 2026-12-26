@@ -22,6 +22,8 @@ use Throwable;
  * Input: `{"cookies": {name: value}, "ops": [op, ...]}`, each op one of
  * `{"op": "put", "key", "value"}`, `{"op": "forget", "keys": [..]}`,
  * `{"op": "regenerate", "destroy": bool}`, `{"op": "migrate", "destroy": bool}`,
+ * `{"op": "intended", "url"}` and `{"op": "pull_intended"}` (what `redirect()->guest()` keeps and
+ * `redirect()->intended()` takes: `url.intended`, the framework's own key),
  * `{"op": "flash", "values": {key: value}}`, `{"op": "input", "values": {..}}` and
  * `{"op": "errors", "bag": name, "values": {field: [text]}}` (SessionFlash; an `input` with `"refused":
  * [name]` is a refused form's: those names are left out of it already, and the exception handler's others
@@ -111,6 +113,8 @@ final class SessionWriter
                 'forget' => $store->forget($op['keys']),
                 'regenerate' => $store->regenerate($op['destroy']),
                 'migrate' => $store->migrate($op['destroy']),
+                'intended' => $store->put('url.intended', $op['url']),
+                'pull_intended' => $store->forget('url.intended'),
                 default => $flash->write($store, $op),
             };
         }
@@ -130,7 +134,7 @@ final class SessionWriter
     /**
      * The ops, checked against the allow list and the value rules before anything is written.
      *
-     * @return list<array{op: string, key?: string, value?: mixed, keys?: list<string>, destroy?: bool, values?: array<array-key, mixed>, bag?: string}>
+     * @return list<array{op: string, url?: string, key?: string, value?: mixed, keys?: list<string>, destroy?: bool, values?: array<array-key, mixed>, bag?: string}>
      */
     private function ops(mixed $ops, SessionFlash $flash, bool $close): array
     {
@@ -179,8 +183,17 @@ final class SessionWriter
                     }
                     $out[] = ['op' => $op['op'], 'destroy' => (bool) ($op['destroy'] ?? false)];
                     break;
+                case 'intended':
+                    if (! is_string($op['url'] ?? null) || $op['url'] === '') {
+                        throw BridgeException::badRequest("`ops[{$i}]`: an intended takes `url`, text.");
+                    }
+                    $out[] = ['op' => 'intended', 'url' => $op['url']];
+                    break;
+                case 'pull_intended':
+                    $out[] = ['op' => 'pull_intended'];
+                    break;
                 default:
-                    throw BridgeException::badRequest("`ops[{$i}].op` must be put, forget, regenerate, migrate, flash, input or errors.");
+                    throw BridgeException::badRequest("`ops[{$i}].op` must be put, forget, regenerate, migrate, intended, pull_intended, flash, input or errors.");
             }
         }
 

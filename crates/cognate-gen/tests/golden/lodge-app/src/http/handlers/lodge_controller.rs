@@ -20,7 +20,16 @@ pub async fn hall(request: laravel::http::Request) -> laravel::Result<Response> 
     Ok(laravel::view::view("hall", serde_json::json!({ "cognate::user": (crate::php::view_float(&(request.user::<crate::models::User>().await?))?) })).into_response())
 }
 
-/// PHP: `App\Http\Controllers\LodgeController@desk` (app/Http/Controllers/LodgeController.php:15).
+/// PHP: `App\Http\Controllers\LodgeController@back` (app/Http/Controllers/LodgeController.php:15).
+///
+/// Routes: `GET|HEAD back`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn back(request: laravel::http::Request) -> laravel::Result<Response> {
+    Ok(crate::php::redirect_response(crate::http::flash::previous(&request), 302)?)
+}
+
+/// PHP: `App\Http\Controllers\LodgeController@desk` (app/Http/Controllers/LodgeController.php:25).
 ///
 /// Routes: `GET|HEAD desk`.
 ///
@@ -30,7 +39,7 @@ pub async fn desk(request: laravel::http::Request) -> laravel::Result<Response> 
     Ok(laravel::view::view("desk", serde_json::json!({ "name": (crate::php::view_float(&(auth_user.name.clone()))?), "number": (crate::php::view_float(&(auth_user.id))?) })).into_response())
 }
 
-/// PHP: `App\Http\Controllers\LodgeController@keys` (app/Http/Controllers/LodgeController.php:30).
+/// PHP: `App\Http\Controllers\LodgeController@keys` (app/Http/Controllers/LodgeController.php:40).
 ///
 /// Routes: `GET|HEAD keys`.
 ///
@@ -40,7 +49,7 @@ pub async fn keys(request: laravel::http::Request) -> laravel::Result<Response> 
     Ok(laravel::view::view("keys", serde_json::json!({ "name": (crate::php::view_float(&(auth_user.name.clone()))?) })).into_response())
 }
 
-/// PHP: `App\Http\Controllers\LodgeController@me` (app/Http/Controllers/LodgeController.php:20).
+/// PHP: `App\Http\Controllers\LodgeController@me` (app/Http/Controllers/LodgeController.php:30).
 ///
 /// Routes: `GET|HEAD me`.
 ///
@@ -50,7 +59,16 @@ pub async fn me(request: laravel::http::Request) -> laravel::Result<Response> {
     Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(auth_user.id))?), "name": (crate::php::json_finite(&(auth_user.name.clone()))?), "in": (true) })).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\LodgeController@verify` (app/Http/Controllers/LodgeController.php:25).
+/// PHP: `App\Http\Controllers\LodgeController@resume` (app/Http/Controllers/LodgeController.php:20).
+///
+/// Routes: `GET|HEAD resume`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn resume(request: laravel::http::Request) -> laravel::Result<Response> {
+    Ok(crate::php::redirect_response(crate::http::flash::intended(&request, "/desk")?, 302)?)
+}
+
+/// PHP: `App\Http\Controllers\LodgeController@verify` (app/Http/Controllers/LodgeController.php:35).
 ///
 /// Routes: `GET|HEAD verify`.
 ///

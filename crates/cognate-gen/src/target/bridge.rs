@@ -274,6 +274,26 @@ pub fn php_session_module(app: &App) -> String {
         s.push('\n');
     }
     s.push_str("];\n");
+    s.push_str("\n/// The `web` pages whose first middleware is `auth`: the touch keeps their address for a guest\n/// (`url.intended`).\nconst GUEST_PAGES: &[(&[&str], &str, Option<&str>)] = &[");
+    let mut any = false;
+    for r in crate::flash::guest_pages(app) {
+        any = true;
+        let _ = write!(
+            s,
+            "\n    (&[{}], {}, {}),",
+            strings(&r.methods),
+            lit(&r.uri),
+            option(r.domain.as_deref())
+        );
+    }
+    if any {
+        s.push('\n');
+    }
+    let _ = writeln!(
+        s,
+        "];\n\n/// A handler's redirect may go back, or to the page a guest was sent to the login from.\nconst GOES_BACK: bool = {};\nconst PULLS_INTENDED: bool = {};",
+        app.redirect_session, app.pulls_intended
+    );
     let history = crate::flash::needs_form_history(app);
     let _ = writeln!(s, "\nconst KEEP_FORM_HISTORY: bool = {history};");
     let never: Vec<String> = crate::ir::DONT_FLASH

@@ -13120,6 +13120,38 @@ fn a_page_reads_the_user_of_phps_session() {
     .check(&|| options("diff-app"));
 }
 
+/// The touch keeps a guest's page only where nothing but `auth` decides the answer.
+#[test]
+fn the_touch_keeps_a_guests_page_only_where_auth_answers_first() {
+    let opts = options("lodge-app");
+    let (facts, db) = cognate_gen::load(&opts).unwrap();
+    let app = cognate_gen::analyze(&opts, facts, db).unwrap().app;
+    let pages = |change: &dyn Fn(&mut cognate_gen::ir::App)| {
+        let mut app = app.clone();
+        change(&mut app);
+        let mut pages: Vec<String> = cognate_gen::flash::guest_pages(&app)
+            .map(|r| r.uri.clone())
+            .collect();
+        pages.sort();
+        pages
+    };
+    assert_eq!(
+        pages(&|_| {}),
+        ["/board", "/desk", "/keys", "/me", "/verify"]
+    );
+    // Something of the app's runs before it.
+    let first = pages(&|app| {
+        let mut web = app.routes.web.iter_mut();
+        let desk = web.find(|r| r.uri == "/desk").unwrap();
+        let own = cognate_gen::ir::MiddlewareRef::Stub("own::own".to_owned());
+        desk.middleware.insert(0, own);
+    });
+    assert_eq!(first, ["/board", "/keys", "/me", "/verify"]);
+    // Without a `login` route the guest gets an error, and the app's own callbacks may answer it.
+    assert!(pages(&|app| app.http.login = None).is_empty());
+    assert!(pages(&|app| app.error_json = None).is_empty());
+}
+
 #[test]
 fn a_service_reached_without_middleware_still_has_its_hash_helper() {
     // PermitDesk::admit hashes a stamp in app_code, without a middleware

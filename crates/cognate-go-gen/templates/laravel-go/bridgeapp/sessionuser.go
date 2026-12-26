@@ -57,6 +57,9 @@ var Verified = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Respo
 		return web.Fail(&php.Exception{Classes: php.RouteNotFoundClasses, Message: "Route [verification.notice] not defined."})
 	}
 
+	// Redirect::guest().
+	php.RememberIntended(r)
+
 	return php.Redirect(r, VerificationNotice, http.StatusFound)
 })
 
@@ -94,7 +97,7 @@ func (m SessionUser) Handle(r *web.Request, next web.Next) *web.Response {
 			}
 			if after.User != nil && after.User.Ended {
 				if c := closingOf(r); c != nil {
-					c.ended, c.forget = true, after.User.Forget
+					c.ended, c.forget, c.endedAs = true, after.User.Forget, after
 				}
 				// AuthenticateSession::logout() throws it on every page, a public one too.
 				return web.Fail(php.Unauthenticated())
