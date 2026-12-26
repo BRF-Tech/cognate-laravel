@@ -187,6 +187,8 @@ func TestARefusedFormLeavesItsMessagesInPHPsSession(t *testing.T) {
 		{"/notes", "title=too+long", listPage, bare, 302},
 		{"/notes", "title=too+long", phpsPage, bare, 302},
 		{"/notes", "title=too+long", phpsPage, held, 302},
+		// Another site, too.
+		{"/notes", "title=too+long", "https://outside.example.test/form?via=other", bare, 302},
 		// PHP's session names the page before it.
 		{"/notes", "title=too+long", "", bare, 302},
 		{"/notes", "title=too+long", "", streamed, 302},

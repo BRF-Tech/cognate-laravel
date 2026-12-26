@@ -814,11 +814,11 @@ pub fn refused_form(mut response: Response, error: &laravel::Error, request: &Re
     {
         let messages = serde_json::to_value(invalid.errors()).unwrap_or_default();
         if holds(request) {
-            if referer(request).is_none()
-                && let Ok(back) =
-                    crate::php::redirect_response(previous(request), response.status().as_u16())
+            // Laravel Rust goes back to a page of this site or the one its own session names; PHP to
+            // the `Referer`, wherever it leads, or the page PHP's session names.
+            if let Ok(back) =
+                crate::php::redirect_response(previous(request), response.status().as_u16())
             {
-                // Laravel Rust went back to the page its own session names.
                 response = back;
             }
             // The redirect was made for this error just now: its flash is all it carries, in a type

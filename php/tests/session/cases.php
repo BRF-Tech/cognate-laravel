@@ -360,6 +360,7 @@ $forms = [
     ['without a Referer', '/board', ['title' => ''], '', 302, 'The title field is required.'],
     ['refused by the handler', '/board/full', ['title' => 'Wood'], $board, 302, 'The board is full.'],
     ['sent from another page', '/board', ['title' => ''], 'http://localhost/desk', 302, 'The title field is required.'],
+    ['sent from another site', '/board', ['title' => ''], 'https://elsewhere.example/page?b=2&a=1', 302, 'The title field is required.'],
     ['into its own error bag', '/board', ['title' => '', '_error_bag' => 'note'], $board, 302, null],
     ['with input the app never flashes', '/board', ['title' => '', 'pin' => '1234', 'password' => 'secret', 'card' => ['name' => 'Ada', 'cvc' => '999']], $board, 302, 'The title field is required.'],
     ['without a token', '/board', ['title' => 'Wood', '_token' => 'wrong'], $board, 419, null],
