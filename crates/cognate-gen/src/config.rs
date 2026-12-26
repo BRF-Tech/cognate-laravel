@@ -131,33 +131,119 @@ fn journal_mode(facts: &Facts) -> JournalMode {
 /// Read the PHP connection without booting the application or reading a deployment's .env.
 pub(crate) fn mysql_settings(facts: &Facts) -> crate::Result<ir::MySqlSettings> {
     const FILE: &str = "config/database.php";
+    let merged = merges_laravels_config(facts);
     match facts.parse(FILE) {
-        Some(file) if file.parse_errors == 0 => mysql_connection(file.returned()),
-        None if !facts.app_dir.join(FILE).exists() => mysql_connection(None),
+        Some(file) if file.parse_errors == 0 && file.returned().is_some() => {
+            mysql_connection(file.returned(), merged)
+        }
+        None if !facts.app_dir.join(FILE).exists() => mysql_connection(None, merged),
         _ => Err(crate::Error::new(
             "cannot read the MySQL connection in config/database.php".into(),
         )),
     }
 }
 
-fn mysql_connection(root: Option<&Expr>) -> crate::Result<ir::MySqlSettings> {
+/// Whether Laravel's own config files are under the app's, as they are unless it says otherwise.
+fn merges_laravels_config(facts: &Facts) -> bool {
+    let mut merged = true;
+    if let Some(file) = facts.parse(crate::middleware_calls::BOOTSTRAP) {
+        for s in &file.statements {
+            crate::php::visit_stmt(s, &mut |e| {
+                merged &= !matches!(e, Expr::MethodCall { method, .. }
+                    if method.eq_ignore_ascii_case("dontMergeFrameworkConfiguration"));
+            });
+        }
+    }
+    merged
+}
+
+/// The sql_mode of `'strict' => true` (`MySqlConnector::getSqlMode()`, MySQL 8.0.11 and later).
+const STRICT_MODES: [&str; 6] = [
+    "ERROR_FOR_DIVISION_BY_ZERO",
+    "NO_ENGINE_SUBSTITUTION",
+    "NO_ZERO_DATE",
+    "NO_ZERO_IN_DATE",
+    "ONLY_FULL_GROUP_BY",
+    "STRICT_TRANS_TABLES",
+];
+
+/// What to do about a setting of the connection that isn't supported.
+fn mysql_advice(key: &str) -> &'static str {
+    match key {
+        "strict" => {
+            "The generated application has the sql_mode of `'strict' => true`. PHP has it only where \
+             the connection says so: without the setting the server's own sql_mode decides. Write \
+             `'strict' => true` in the connection, and compare the PHP application with it"
+        }
+        "modes" => {
+            "Remove it and write `'strict' => true`, or list the six modes that `strict` sets"
+        }
+        "charset" => {
+            "Without it PHP leaves the connection's character set to its driver and the server. \
+             Write `'charset' => 'utf8mb4'`, or `env('DB_CHARSET', 'utf8mb4')`"
+        }
+        "collation" => {
+            "Without it the server decides how the connection compares text. Write \
+             `'collation' => 'utf8mb4_unicode_ci'`, which Laravel's own file has, or \
+             utf8mb4_0900_ai_ci, utf8mb4_general_ci or utf8mb4_bin, as a text or the default of an \
+             `env()`"
+        }
+        "prefix" => "Table names with a prefix aren't translated. Use an empty prefix",
+        "engine" => "The generated migration creates InnoDB tables. Remove it or write `'InnoDB'`",
+        "isolation_level" => "Remove it: the generated application uses the server's",
+        "timezone" => "Write the zone as a text, or as the default of an `env()`",
+        _ => {
+            "The generator can't read it, or the generated application has no such setting: see \
+             docs/generate.md, MySQL connection settings"
+        }
+    }
+}
+
+/// The `mysql` connection of the file's array. Where the app's file has none, Laravel's own is
+/// used (`LoadConfiguration` merges the names of `connections`) unless `merged` is false. One the
+/// app has replaces Laravel's as a whole, so what it leaves out isn't set.
+fn mysql_connection(root: Option<&Expr>, merged: bool) -> crate::Result<ir::MySqlSettings> {
     let bad = |key: &str| {
         crate::Error::new(format!(
-            "unsupported config/database.php setting: connections.mysql.{key}"
+            "unsupported config/database.php setting: connections.mysql.{key}. {}.",
+            mysql_advice(key)
         ))
     };
+    // vendor/laravel/framework/config/database.php, the same in Laravel 11.44 to 13.
+    let laravels = || {
+        if !merged {
+            return Err(bad("strict"));
+        }
+        Ok(ir::MySqlSettings {
+            timezone: None,
+            collation: Some(ir::LangSetting {
+                env: Some("DB_COLLATION".to_owned()),
+                default: "utf8mb4_unicode_ci".to_owned(),
+            }),
+        })
+    };
     let mut settings = ir::MySqlSettings::default();
-    let mut strict = false;
-    let mut value = root.ok_or_else(|| bad("strict"))?;
+    let (mut strict, mut modes, mut charset) = (false, false, false);
+    let Some(mut value) = root else {
+        return laravels();
+    };
+    let unread = || {
+        crate::Error::new(
+            "unsupported config/database.php: the `mysql` connection isn't written out. Write the \
+             file, its `connections` and the connection as arrays with their keys."
+                .into(),
+        )
+    };
     for key in ["connections", "mysql"] {
-        let entries = fields(value).ok_or_else(|| bad(key))?;
-        value = entries
-            .filter(|(name, _)| *name == key)
-            .last()
-            .ok_or_else(|| bad(key))?
-            .1;
+        let entries = fields(value).ok_or_else(unread)?;
+        match entries.filter(|(name, _)| *name == key).last() {
+            Some((_, found)) => value = found,
+            None => return laravels(),
+        }
     }
-    for (key, v) in fields(value).ok_or_else(|| bad("options"))? {
+    // The last of two with one name, as PHP has it.
+    let entries: BTreeMap<&str, &Expr> = fields(value).ok_or_else(unread)?.collect();
+    for (key, v) in entries {
         let setting = || match v {
             Expr::Str(s) => Some(ir::LangSetting {
                 env: None,
@@ -180,7 +266,9 @@ fn mysql_connection(root: Option<&Expr>) -> crate::Result<ir::MySqlSettings> {
             _ => None,
         };
         match (key, v) {
-            ("timezone", Expr::Null) => {}
+            // `isset()` in PHP: as if it weren't there.
+            ("timezone" | "modes" | "isolation_level" | "charset" | "collation", Expr::Null) => {}
+            ("url" | "unix_socket" | "prefix" | "options", Expr::Null) => {}
             ("timezone", _) => {
                 let zone = setting().ok_or_else(|| bad(key))?;
                 if (zone.default.is_empty() && zone.env.is_none())
@@ -202,12 +290,31 @@ fn mysql_connection(root: Option<&Expr>) -> crate::Result<ir::MySqlSettings> {
             }
             ("driver", Expr::Str(s)) if s == "mysql" => {}
             ("strict", Expr::Bool(true)) => strict = true,
+            // `modes` is read before it.
+            ("strict", Expr::Bool(false) | Expr::Null) => {}
+            ("modes", Expr::Array(items)) => {
+                let mut named: Vec<&str> = items
+                    .iter()
+                    .filter(|i| i.key.is_none() && !i.spread)
+                    .filter_map(|i| i.value.as_str())
+                    .collect();
+                named.sort_unstable();
+                if items.len() != named.len() || named != STRICT_MODES {
+                    return Err(bad(key));
+                }
+                modes = true;
+            }
             ("prefix_indexes", _) | ("engine", Expr::Null) => {}
+            // Only a table that is created reads it.
+            ("engine", Expr::Str(s)) if s.eq_ignore_ascii_case("innodb") => {}
             ("prefix", Expr::Str(s)) if s.is_empty() => {}
             ("charset", _)
                 if setting().is_some_and(|s| {
                     s.default == "utf8mb4" && s.env.as_deref().is_none_or(|k| k == "DB_CHARSET")
-                }) => {}
+                }) =>
+            {
+                charset = true;
+            }
             ("options", Expr::Array(items)) if items.is_empty() => {}
             ("options", _) if standard_mysql_options(v) => {}
             ("url" | "unix_socket" | "host" | "port" | "username" | "database" | "password", _) => {
@@ -224,8 +331,14 @@ fn mysql_connection(root: Option<&Expr>) -> crate::Result<ir::MySqlSettings> {
             _ => return Err(bad(key)),
         }
     }
-    if !strict {
+    if !strict && !modes {
         return Err(bad("strict"));
+    }
+    if !charset {
+        return Err(bad("charset"));
+    }
+    if settings.collation.is_none() {
+        return Err(bad("collation"));
     }
     Ok(settings)
 }
@@ -988,11 +1101,13 @@ mod mysql_tests {
     use super::*;
 
     fn settings(options: &str) -> crate::Result<ir::MySqlSettings> {
-        connection(&format!("'strict'=>true, {options}"))
+        connection(&format!(
+            "'strict'=>true, 'charset'=>'utf8mb4', 'collation'=>'utf8mb4_unicode_ci', {options}"
+        ))
     }
 
     #[test]
-    fn mysql_requires_explicit_strict_mode() {
+    fn a_connection_of_the_apps_own_names_its_strict_mode() {
         for config in [
             "",
             "'strict'=>false",
@@ -1007,7 +1122,7 @@ mod mysql_tests {
     fn connection(options: &str) -> crate::Result<ir::MySqlSettings> {
         let source = format!("<?php return ['connections'=>['mysql'=>[{options}]]];");
         let file = crate::php::parse(source.as_bytes());
-        mysql_connection(file.returned())
+        mysql_connection(file.returned(), true)
     }
 
     #[test]
