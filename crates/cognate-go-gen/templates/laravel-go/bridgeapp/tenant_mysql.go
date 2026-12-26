@@ -5,7 +5,6 @@ package bridgeapp
 
 import (
 	"encoding/json"
-	"time"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 	"go.laravel.com/db/mysql"
@@ -18,14 +17,6 @@ var DefaultConnection = "mysql"
 
 // tenantDriver opens a tenant's pool.
 var tenantDriver = mysql.Driver
-
-// openTenants is how many tenants keep their unused connections, for tenantIdle at most. The
-// server has one limit for all of them (max_connections, 151 by default), and PHP closes a tenant's
-// connection with its request.
-const (
-	openTenants = 4
-	tenantIdle  = 10 * time.Second
-)
 
 // tenantPlace is the tenant's MySQL database, and the statement that takes a new connection to it.
 func tenantPlace(tenant *bridge.PhpContext) (string, string, error) {

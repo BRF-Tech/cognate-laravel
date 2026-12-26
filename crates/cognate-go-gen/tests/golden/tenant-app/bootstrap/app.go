@@ -82,6 +82,17 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 	// The services read env() as PHP does: the process environment, with .env's values.
 	_ = env.Export()
+	// PHP's default database connection has no name in Laravel Go, which would refuse to start.
+	unnamed := func(connection *string) {
+		if *connection == env.String("DB_CONNECTION", "pgsql") {
+			*connection = ""
+		}
+	}
+	unnamed(&cfg.Cache.Connection)
+	unnamed(&cfg.Cache.LockConnection)
+	if cfg.Session.Driver == "database" {
+		unnamed(&cfg.Session.Connection)
+	}
 	php.QueueConfigured(cfg, env, "pgsql")
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	php.LaravelMajor = 13
