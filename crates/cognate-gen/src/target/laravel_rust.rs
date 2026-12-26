@@ -60,7 +60,7 @@ impl Target for LaravelRust {
                 contents,
             })
         };
-        super::upsert::set_cloned_keys(&app.models);
+        upsert::set_cloned_keys(&app.models);
         add("Cargo.toml", cargo_toml(app));
         add(
             "build.rs",
@@ -6215,7 +6215,7 @@ fn keyed_update(
         let _ = writeln!(
             s,
             "{ind}    laravel::model::update!({} {{ {} }}).await?;",
-            super::upsert::row_of(model, var),
+            upsert::row_of(model, var),
             sets.join(", ")
         );
     }
@@ -6231,7 +6231,7 @@ fn keyed_update(
         let _ = writeln!(
             s,
             "{ind}    {}.update_values(laravel::db::Values::new().set({model}::{f}.name(), laravel::db::col({model}::{f}.name()) {sign} cognate_a{i})).await?;",
-            super::upsert::row_of(model, var)
+            upsert::row_of(model, var)
         );
     }
     for (i, (f, _)) in values.iter().enumerate() {
