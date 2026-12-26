@@ -24,6 +24,16 @@ class Tag extends Model
         return $this->belongsTo(Crate::class);
     }
 
+    public function match(): BelongsTo
+    {
+        return $this->belongsTo(Lantern::class, 'lantern_id');
+    }
+
+    public function parentID(): BelongsTo
+    {
+        return $this->belongsTo(Keeper::class, 'keeper_id');
+    }
+
     public function holder(): BelongsTo
     {
         return $this->belongsTo(Crate::class, 'crate_id');

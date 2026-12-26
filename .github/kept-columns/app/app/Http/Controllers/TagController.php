@@ -52,6 +52,36 @@ class TagController extends Controller
         return response()->json(['name' => $tag->crate?->name]);
     }
 
+    public function withMatch()
+    {
+        return Tag::with('match')->orderBy('id')->get();
+    }
+
+    public function loadMatch(Tag $tag)
+    {
+        return response()->json($tag->load('match'));
+    }
+
+    public function match(Tag $tag)
+    {
+        return response()->json(['name' => $tag->match?->name]);
+    }
+
+    public function withParent()
+    {
+        return Tag::with('parentID')->orderBy('id')->get();
+    }
+
+    public function loadParent(Tag $tag)
+    {
+        return response()->json($tag->load('parentID'));
+    }
+
+    public function parent(Tag $tag)
+    {
+        return response()->json(['name' => $tag->parentID?->name]);
+    }
+
     public function withHolder()
     {
         return Tag::with('holder')->orderBy('id')->get();

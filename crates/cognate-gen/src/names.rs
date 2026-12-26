@@ -80,6 +80,16 @@ pub fn ident(name: &str) -> String {
     s
 }
 
+/// `key` as a Rust field that Laravel Rust shows as `key`: a keyword is a raw identifier
+/// (`r#type`), except the four Rust takes no raw identifier for.
+pub(crate) fn shown_ident(key: &str) -> String {
+    if KEYWORDS.contains(&key) && !matches!(key, "crate" | "self" | "Self" | "super") {
+        format!("r#{key}")
+    } else {
+        ident(key)
+    }
+}
+
 /// A PascalCase type name for `name`; a leading digit gets a leading `T`.
 pub fn type_name(name: &str) -> String {
     let mut s: String = pascal(name)
@@ -152,6 +162,9 @@ mod tests {
         assert_eq!(pascal("pantry-of-spices"), "PantryOfSpices");
         assert_eq!(ident("type"), "type_");
         assert_eq!(ident("2fa"), "_2fa");
+        assert_eq!(shown_ident("type"), "r#type");
+        assert_eq!(shown_ident("crate"), "crate_");
+        assert_eq!(shown_ident("parent_i_d"), "parent_i_d");
         assert_eq!(type_name("2fa_codes"), "T2faCodes");
         assert_eq!(raw_string_literal(r#"a"b"#), r##"r#"a"b"#"##);
     }
