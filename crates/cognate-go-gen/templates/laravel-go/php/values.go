@@ -211,8 +211,8 @@ func StrictOptText(v any) (*string, error) {
 // LooseText is a value given to a string parameter without strict_types: PHP makes text of a
 // number or a bool, anything else is a TypeError.
 func LooseText(v any) (string, error) {
-	switch v.(type) {
-	case bool, int, int64, float64:
+	switch TypeName(v) {
+	case "bool", "int", "float":
 		return JSONText(v), nil
 	}
 
