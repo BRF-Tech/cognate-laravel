@@ -52,8 +52,11 @@ Both targets create InnoDB tables, their primary and secondary keys, then their 
 The migration preserves integer signedness, AUTO_INCREMENT, nullability, text lengths,
 supported utf8mb4 collations, timestamp precision and referential actions. It omits Laravel's
 migration history. Use a fresh database. MySQL can commit DDL even when a later statement fails.
-Views, generated columns, mixed column collations, expression or prefix indexes, and unsupported
+Generated columns, mixed column collations, expression or prefix indexes, and unsupported
 types such as FLOAT and ENUM stop generation with a diagnostic.
+A view is read but not created: MySQL keeps its text with the name of its own database, so
+the schema file has the view without its text. The report names every view that was left out, and a model on a view isn't
+generated.
 
 Model queries require an auto-incrementing unsigned BIGINT `id`, a complete supported row
 layout and `utf8mb4_unicode_ci`. Text key lookups, ordering and `LIKE` run on the server
@@ -81,8 +84,11 @@ A view that reads a relation joined on text needs that relation loaded with `wit
 otherwise the page answers 501. PHP looks up each row by the column's collation there, and the
 generated app would match the rows by their exact text.
 
-The isolated [.github/scripts/test-mysql.sh](../.github/scripts/test-mysql.sh) test needs
-a MySQL 8.4 installation at `MYSQL_BASEDIR` and a short, writable `MYSQL_TEST_ROOT` path.
+The isolated [.github/scripts/test-mysql.sh](../.github/scripts/test-mysql.sh) test runs in
+CI for each target. It needs a MySQL 8.4 installation at `MYSQL_BASEDIR` and a short, writable
+`MYSQL_TEST_ROOT` path. [install-mysql.sh](../.github/scripts/install-mysql.sh) puts MySQL's own
+8.4.13 archive, checked by its checksum, in a directory. `MYSQL_TEST_TARGETS=rust` or `go` tests one
+target; the default is both.
 It starts its own server, builds both generated applications, runs migrations twice and
 compares catalog records. It also checks simultaneous and replacement connections,
 HTTP responses, affected-row counts and stored values.
