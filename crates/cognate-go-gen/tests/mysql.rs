@@ -1321,18 +1321,26 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
             }
         }
     }
-    for (parent, version, body) in [
-        (PACKAGE, "v3.9.0", find),
-        (r"Harbour\Tenancy\BaseTenant", "v3.10.1", find),
+    // Refused, and for the package: another reason would hide that nothing asks about it.
+    for (parent, version, body, why) in [
+        (PACKAGE, "v3.9.0", find, "v3.9.0"),
+        (
+            r"Harbour\Tenancy\BaseTenant",
+            "v3.10.1",
+            find,
+            r"`Harbour\Tenancy\BaseTenant`, whose source isn't read",
+        ),
         (
             PACKAGE,
             "v3.10.1",
             "Tenant::findOrFail($tenant)->delete(); return response()->noContent();",
+            "the package",
         ),
     ] {
         for (n, out) in tenant_board(parent, version, body).iter().enumerate() {
-            if gaps(out, BOARD).is_empty() {
-                bad.push(format!("target {n}: {parent} {version}: {body}"));
+            let found = gaps(out, BOARD);
+            if !found.iter().any(|g| g.contains(why)) {
+                bad.push(format!("target {n}: {parent} {version}: {body}: {found:?}"));
             }
         }
     }
