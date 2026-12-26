@@ -385,9 +385,14 @@ pub enum PhpConfigValue {
     Env { name: String, default: PhpLiteral },
     /// A literal (which may itself read `env()` under a cast).
     Literal(PhpLiteral),
-    /// Not found in the app's config files nor Laravel's: `null`.
+    /// The config files set it to something that isn't read, or may set it: `config()` stops there
+    /// (`UNREAD_SETTING`). A key they don't have isn't in the list, and `config()` gives its
+    /// default.
     Missing,
 }
+
+/// The value, and in an array with computed keys also the key, `config()` stops at.
+pub const UNREAD_SETTING: &str = "\0unread";
 
 /// A PHP value a config file writes out, as PHP evaluates it: the target renders it in its own
 /// language (`php_rt::Value` in Rust).

@@ -58,6 +58,7 @@ pub mod php;
 /// compiled here too, as its translator is ([`lang`]).
 #[path = "../templates/laravel-rust/php_case.rs"]
 #[allow(dead_code)]
+mod php_args;
 mod php_case;
 pub mod php_ir;
 pub mod php_range;
@@ -809,7 +810,7 @@ fn analyze_with_models(
                 .chain(if !has_services {
                     std::collections::BTreeSet::new()
                 } else {
-                    config::app_leaf_keys(&facts)
+                    config::app_files(&facts)
                 })
                 .collect(),
         ),
