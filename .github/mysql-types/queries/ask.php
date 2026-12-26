@@ -8,7 +8,8 @@ $tables = [
     'hands' => "(1,1,'ana',2),(2,1,'Ana ',0),(3,2,'bo',5),(4,3,'5th',1)",
     'boats' => "(1,'alpha',3,1,'2024-01-02 03:04:05',1,NULL,NULL,NULL),(2,'Café',7,1,NULL,2,'2024-01-01 00:00:00','2024-01-01 00:00:00',NULL),(3,'5 oars',1,0,'2024-01-02 03:04:06',NULL,NULL,NULL,NULL),(4,'ALPHA ',7,1,NULL,NULL,NULL,NULL,NULL),(5,'gone',3,1,NULL,1,NULL,NULL,'2024-02-02 00:00:00')",
     'quays' => "(1,'north'),(2,'south')",
-    'fares' => "(1,9.99,0.1,'2024-02-29'),(2,10,0.30000000000000004,NULL),(3,0,1e20,'2024-03-01')",
+    'fares' => "(1,9.99,0.1,'2024-02-29'),(2,10,0.30000000000000004,NULL),(3,0,1e20,'2024-03-01'),(4,1,1,CURDATE()),(5,1,1,CURDATE() + INTERVAL 40 DAY)",
+    'guests' => "(1,'x','sail',9,NULL),(2,'x','sail',3,NULL),(3,'x','row',1,NULL),(4,'y','sail',0,NULL),(5,'x','sail',2,'2024-01-01 00:00:00'),(6,'z','sail',3,NULL),(7,'x','row',0,NULL)",
 ];
 $seed = function () use ($d, $tables) {
     foreach (array_keys($tables) as $t) { $d->exec("DELETE FROM `$t`"); }
@@ -19,7 +20,7 @@ $send = function (string $m, string $p, ?array $b = null) use (&$cases) {
     $cases[] = [$m, $p, 'application/json', $b === null ? '' : json_encode($b, JSON_PRESERVE_ZERO_FRACTION)];
     if ($b && count(array_filter($b, 'is_string')) === count($b)) { $cases[] = [$m, $p, 'application/x-www-form-urlencoded', http_build_query($b)]; }
 };
-foreach (['bykey', 'byname', 'last', 'number', 'above', 'active', 'text', 'group', 'either', 'among', 'amongnames', 'outside', 'empty', 'held', 'pattern', 'sailed', 'names', 'totals', 'paged', 'paged?page=2', 'paged?page=9', 'crewed', 'counted', 'part', 'fares', 'numbered', 'refused/part'] as $x) { $send('GET', $x); }
+foreach (['bykey', 'byname', 'last', 'number', 'above', 'active', 'text', 'group', 'either', 'among', 'amongnames', 'outside', 'empty', 'held', 'pattern', 'sailed', 'names', 'totals', 'paged', 'paged?page=2', 'paged?page=9', 'crewed', 'counted', 'part', 'fares', 'numbered', 'loosepart', 'days', 'guests/list'] as $x) { $send('GET', $x); }
 foreach (['1', '01', '1x', '1.0', '5', '9', 'x', '-1', '%201'] as $k) { $send('GET', "find/$k"); $send('GET', "boats/$k"); $send('GET', "hands/$k"); $send('DELETE', "boats/$k"); $send('PUT', "boats/$k", ['name' => 'new', 'berth' => 4]); }
 foreach (['alpha', 'ALPHA', 'alpha%20', 'cafe', 'CAF%C3%89', '5', '5%20oars', 'gone', 'none'] as $k) { $send('GET', "called/$k"); }
 $values = ['alpha', 'ALPHA', 'cafe', 'gone', '5', '5 oars', '0', '', 'none', "a'b", 5, 0, 1.5, true, false, null, ['x']];
@@ -46,6 +47,9 @@ foreach (['2024-01-02', '2024-01-02 03:04:06', '2024-01-02T03:04:06Z', 'x', '', 
 foreach (['9.99', '9.990', 9.99, 10, '10', 'x', 0, null, true] as $v) { $send('POST', 'priced', ['price' => $v, 'rate' => -1, 'day' => '1999-01-01']); }
 foreach (['0.1', 0.1, 0.30000000000000004, 1e20, '1e20', 0.3] as $v) { $send('POST', 'priced', ['price' => -1, 'rate' => $v, 'day' => '1999-01-01']); }
 foreach (['2024-02-29', '2024-02-29 00:00:00', '29.02.2024', 20240229] as $v) { $send('POST', 'priced', ['price' => -1, 'rate' => -1, 'day' => $v]); }
+foreach (['first', 'one', 'all', 'some', 'names', 'kinds'] as $way) { foreach (['x', 'X ', 'y', 'none'] as $tag) { $send('GET', "guests/$way/".rawurlencode($tag)); } }
+foreach (['seat', 'move'] as $x) { foreach (['x', 'X', 'y', 'new'] as $tag) { foreach (['sail', 'row'] as $kind) { $send('POST', "guests/$x", ['tag' => $tag, 'kind' => $kind]); } } }
+foreach (['x', 'X ', 'none', '0', 0, 5, 1.5, true, false, null] as $tag) { $send('POST', 'guests/leave', ['tag' => $tag]); }
 
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];

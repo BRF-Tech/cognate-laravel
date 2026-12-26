@@ -34,6 +34,15 @@ return new class extends Migration
             $table->double('rate');
             $table->date('day')->nullable();
         });
+        Schema::create('guests', function (Blueprint $table) {
+            $table->id();
+            $table->string('tag', 20);
+            $table->string('kind', 20);
+            $table->integer('score');
+            $table->softDeletes();
+            $table->index(['tag', 'score']);
+            $table->index(['kind', 'score']);
+        });
         Schema::create('boat_quay', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('boat_id');

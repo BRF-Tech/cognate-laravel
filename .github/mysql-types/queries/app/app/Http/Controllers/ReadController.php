@@ -198,6 +198,15 @@ class ReadController extends Controller
         return Fare::where('price', $request->input('price'))->orWhere('rate', $request->input('rate'))->orWhere('day', $request->input('day'))->orderBy('id')->get();
     }
 
+    public function days()
+    {
+        return response()->json([
+            'past' => Fare::where('day', '<', now())->orderBy('id')->pluck('id'),
+            'today' => Fare::where('day', now())->orderBy('id')->pluck('id'),
+            'month' => Fare::where('day', '>', now()->addMonth())->orderBy('id')->pluck('id'),
+        ]);
+    }
+
     public function fares()
     {
         return response()->json([

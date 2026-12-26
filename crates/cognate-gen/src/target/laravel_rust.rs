@@ -1444,6 +1444,9 @@ fn php_rs(app: &App) -> String {
             "pub fn bind_opt_int(v: Value) -> laravel::Result<Option<i64>> {\n",
             "pub fn bind_opt_int(v: Value) -> laravel::Result<Option<i64>> {\n    crate::mysql::whole_number(&v)?;\n",
         );
+        s.push_str(include_str!(
+            "../../templates/laravel-rust/mysql_columns.rs"
+        ));
         s.push_str("\n/// PHP binds route parameters as text. Let MySQL perform the comparison.\npub fn mysql_int_key(text: String) -> IntKey {\n    IntKey(laravel::db::Value::Text(Some(text.into())))\n}\n");
     }
     let except: Vec<String> = crate::ir::TRIM_EXCEPT

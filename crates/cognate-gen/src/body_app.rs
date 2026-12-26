@@ -1203,8 +1203,9 @@ pub enum QEnd {
     /// `"hash"` (`hashed`).
     PluckCast(String, &'static str),
     /// `get(['id', 'title'])`: only those fields, as JSON objects: each field and its column, the
-    /// JSON's key.
-    GetFields(Vec<(String, String)>),
+    /// JSON's key. `true`: the statement selects these columns alone, as PHP's does (MySQL, where
+    /// an index that holds them may give the rows another order).
+    GetFields(Vec<(String, String)>, bool),
     /// `delete()` on a query: the rows it matches deleted, how many (v0.11).
     Delete,
     /// `update([...])` on a query: `(field, value)` written to every row it matches, `updated_at`
@@ -9704,7 +9705,18 @@ impl T<'_, '_> {
                 return None;
             }
             // On MySQL the value goes to the server as PHP binds it, whatever the column is: a
-            // number as a number, any other as its text.
+            // number as a number, any other as its text. A date column is compared with the text
+            // of a point in time (`Connection::prepareBindings`: `Y-m-d H:i:s`).
+            let mysql = t.app()?.driver == Some(ir::Driver::MySql);
+            let (x, xt) = if mysql && f.ty == FieldType::Date && *xt == Ty::Time {
+                let text = AppE::Clock {
+                    op: "format",
+                    args: vec![x, E::Str("Y-m-d H:i:s".to_owned())],
+                };
+                (E::App(Box::new(text)), &Ty::Str)
+            } else {
+                (x, xt)
+            };
             let given = match xt {
                 Ty::Json => true,
                 Ty::Int | Ty::Float | Ty::Bool | Ty::Str => field_ty(&f.ty).as_ref() != Some(xt),
@@ -9715,7 +9727,7 @@ impl T<'_, '_> {
                 _ => false,
             };
             if given
-                && t.app()?.driver == Some(ir::Driver::MySql)
+                && mysql
                 && !f.json_text
                 && !matches!(f.ty, FieldType::Json)
             {
@@ -10131,8 +10143,24 @@ impl T<'_, '_> {
                     return None;
                 };
                 let mut cols = Vec::new();
+                let mut alone = self.app()?.driver == Some(ir::Driver::MySql);
                 for item in items {
                     let f = field(self, &item.value)?;
+                    alone &= !f.json_text
+                        && matches!(
+                            f.ty,
+                            FieldType::I16
+                                | FieldType::I32
+                                | FieldType::I64
+                                | FieldType::F32
+                                | FieldType::F64
+                                | FieldType::Bool
+                                | FieldType::Text
+                                | FieldType::Decimal
+                                | FieldType::Date
+                                | FieldType::Timestamp
+                                | FieldType::DateTime
+                        );
                     // The models' JSON leaves a hidden column out (`$hidden`), or shows its
                     // cast's value (a security cast), not the column as it's stored.
                     if f.hidden {
@@ -10156,7 +10184,9 @@ impl T<'_, '_> {
                     let column = column_of(&f).to_owned();
                     cols.push((f.name, column));
                 }
-                q.end = QEnd::GetFields(cols);
+                // A row of laravel-rust's is a tuple of at most 16 columns.
+                alone &= (1..=16).contains(&cols.len());
+                q.end = QEnd::GetFields(cols, alone);
                 *ty = Ty::Json;
                 *ended = true;
             }

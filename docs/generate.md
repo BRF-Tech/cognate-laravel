@@ -96,9 +96,11 @@ apply. What it would answer otherwise is a named 501, before the action's first 
   in the query itself, one in the code or `$request->input('name')`, is bound as PHP binds it.
   Where a query compares a variable that was read from the request, a text is compared and a
   number answers 501.
-- A `where()` on a JSON column, and one that compares a date column with a point in time.
-- `get(['name'])` without an order by the key: PHP selects these columns alone, and an index
-  that holds them may decide the order of the rows.
+- A `where()` on a JSON column.
+- `get(['notes'])` of a JSON or enum column, or of a model with a connection of its own, without
+  an order by the key: PHP selects these columns alone, and an index that holds them may decide
+  the order of the rows.
+- A write that a package makes.
 - A relation that joins an integer column with a text one.
 
 Jobs go to the app's own queue tables. The queue keeps its times in UTC: where the PHP

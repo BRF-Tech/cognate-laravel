@@ -962,7 +962,7 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
         QEnd::Exists => {}
         QEnd::Find(x, _) => each_call(x, f),
         QEnd::Pluck(_) | QEnd::PluckCast(..) => {}
-        QEnd::GetFields(_) => {}
+        QEnd::GetFields(..) => {}
         QEnd::Delete | QEnd::MySqlUpsert(_) => {}
         QEnd::Update(sets) => each_call_in_pairs(sets, f),
         QEnd::PluckList(_) => {}

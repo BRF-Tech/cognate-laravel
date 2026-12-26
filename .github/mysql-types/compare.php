@@ -21,7 +21,7 @@ foreach ($a as $i => $x) {
     $k = "$m[1] ".preg_replace('#^(\w+)/\d+\w*#', '$1/N', $m[2]);
     $by[$k] ??= ['same' => 0, '501' => 0, 'wrong' => 0];
     if ($y['code'] === 501) {
-        $kind = $y['rows'] === $seed || str_contains($x['case'], '(huge)') ? '501' : 'wrong';
+        $kind = $y['rows'] === ($y['seed'] ?? $seed) || str_contains($x['case'], '(huge)') ? '501' : 'wrong';
         echo "501 $x[case] php=$x[code] ".preg_replace('/\s+/', ' ', substr($y['body'], 0, 170))."\n";
     } elseif ($x === $y || $x['code'] === 500 && $y['code'] === 500 && $x['rows'] === $y['rows']) {
         $kind = 'same';
@@ -32,10 +32,12 @@ foreach ($a as $i => $x) {
     $by[$k][$kind]++;
     if ($kind === 'wrong') {
         echo "WRONG $name $x[case]\n";
-        foreach (['body', 'rows'] as $part) {
+        foreach (array_diff(array_keys($x + $y), ['case', 'code', 'seed']) as $part) {
+            $x[$part] ??= '-';
+            $y[$part] ??= '-';
             if ($x[$part] !== $y[$part]) {
                 $from = max(0, strspn($x[$part] ^ $y[$part], "\0") - 60);
-                echo "   PHP    $x[code] ".substr($x[$part], $from, 260)."\n   target $y[code] ".substr($y[$part], $from, 260)."\n";
+                echo "   PHP    $x[code] $part ".substr($x[$part], $from, 260)."\n   target $y[code] ".substr($y[$part], $from, 260)."\n";
             }
         }
     }

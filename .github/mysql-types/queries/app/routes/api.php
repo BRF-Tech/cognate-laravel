@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\GuestController;
 use App\Http\Controllers\ReadController;
 use App\Http\Controllers\WriteController;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +27,15 @@ Route::get('paged', [ReadController::class, 'paged']);
 Route::get('crewed', [ReadController::class, 'crewed']);
 Route::get('counted', [ReadController::class, 'counted']);
 Route::get('part', [ReadController::class, 'part']);
+Route::get('loosepart', [ReadController::class, 'loosePart']);
+Route::get('days', [ReadController::class, 'days']);
+
+// Queries without an order, whose rows come in the order of an index.
+Route::get('guests/{way}/{tag}', [GuestController::class, 'ask']);
+Route::get('guests/list', [GuestController::class, 'list']);
+Route::post('guests/leave', [GuestController::class, 'leave']);
+Route::post('guests/seat', [GuestController::class, 'seat']);
+Route::post('guests/move', [GuestController::class, 'move']);
 Route::get('find/{id}', [ReadController::class, 'find']);
 Route::get('boats/{boat}', [ReadController::class, 'show']);
 Route::get('called/{boat:name}', [ReadController::class, 'show']);
@@ -59,6 +69,3 @@ Route::post('listed', [ReadController::class, 'listed']);
 Route::post('since', [ReadController::class, 'since']);
 Route::post('priced', [ReadController::class, 'priced']);
 Route::get('fares', [ReadController::class, 'fares']);
-
-// What the generated applications answer 501 to.
-Route::get('refused/part', [ReadController::class, 'loosePart']);

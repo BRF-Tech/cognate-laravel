@@ -387,9 +387,7 @@ impl Target for LaravelGo {
         let n = &self.notes;
         for (path, text) in RUNTIME {
             let mut source = (*text).to_owned();
-            if *path == "php/validate_database.go"
-                && app.driver == cognate_gen::ir::Driver::MySql
-            {
+            if *path == "php/validate_database.go" && app.driver == cognate_gen::ir::Driver::MySql {
                 // MySQL compares a text column with a number as numbers: both are bound as PHP
                 // binds them.
                 source = source
@@ -401,6 +399,15 @@ impl Target for LaravelGo {
                         "\t\t\tq = where(q, idColumn, \"<>\", id)\n",
                         "\t\t\t// prepareUniqueId(): the text of a whole number is that number.\n\t\t\tvar ignored any = id\n\t\t\tif number, err := strconv.ParseInt(id, 10, 64); err == nil {\n\t\t\t\tignored = number\n\t\t\t}\n\t\t\tq = where(q, idColumn, \"<>\", ignored)\n",
                     );
+            }
+            if *path == "php/models.go" && app.driver == cognate_gen::ir::Driver::MySql {
+                source.push_str(include_str!(
+                    "../../templates/laravel-go/mysql_columns.go.inc"
+                ));
+                // The scopes hold the clauses, in the order the app wrote them.
+                let sorted = "\t\tfor _, column := range slices.Sorted(maps.Keys(find)) {\n\t\t\tq = q.Where(column, \"=\", find[column])\n\t\t}\n";
+                assert!(source.contains(sorted), "php/models.go changed");
+                source = source.replace(sorted, "");
             }
             if *path == "php/validate_dates.go" {
                 source = source.replace(
