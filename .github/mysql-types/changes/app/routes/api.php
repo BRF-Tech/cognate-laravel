@@ -23,6 +23,8 @@ Route::get('listed/asked', [SortedController::class, 'listed']);
 Route::get('listed/one', [SortedController::class, 'listedOne']);
 Route::get('listed/strict', [SortedController::class, 'listedStrict']);
 Route::get('listed/loose', [SortedController::class, 'listedLoose']);
+Route::get('listed/mixed', [SortedController::class, 'listedMixed']);
+Route::get('listed/once', [SortedController::class, 'listedOnce']);
 Route::get('listed/guarded', [SortedController::class, 'passed'])->middleware(ListedCode::class);
 
 $status = 308;

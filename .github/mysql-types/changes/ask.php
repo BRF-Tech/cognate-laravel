@@ -38,6 +38,12 @@ foreach (['asked', 'one', 'strict', 'loose', 'guarded'] as $path) {
         }
     }
 }
+foreach (['', '0', '00', '-0', '1', '10', '010', '1e1', '1.0e1', '10x', '2.5', '2.50', 'abc', 'ABC', 'null', '9223372036854775807', '9223372036854775808', '9223372036854775809'] as $code) {
+    $cases[] = ['GET', "listed/mixed?code=$code", null];
+    $cases[] = ['GET', "listed/loose?code=$code", null];
+}
+$cases[] = ['GET', 'listed/mixed', null];
+$cases[] = ['GET', 'listed/once', null];
 foreach (['computed', 'written', 'plain'] as $path) {
     $cases[] = ['GET', "moved/$path", null];
 }

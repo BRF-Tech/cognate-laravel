@@ -32,6 +32,9 @@ foreach ($a as $i => $x) {
     $by[$k][$kind]++;
     if ($kind === 'wrong') {
         echo "WRONG $name $x[case]\n";
+        if ($x['code'] !== $y['code']) {
+            echo "   PHP answers $x[code], the target $y[code]\n";
+        }
         foreach (['body', 'rows'] as $part) {
             if ($x[$part] !== $y[$part]) {
                 $from = max(0, strspn($x[$part] ^ $y[$part], "\0") - 60);
