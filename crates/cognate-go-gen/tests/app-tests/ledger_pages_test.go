@@ -70,8 +70,8 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 	if err := json.Unmarshal(text, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 32 {
-		t.Fatalf("%d cases, want 32", len(cases))
+	if len(cases) != 33 {
+		t.Fatalf("%d cases, want 33", len(cases))
 	}
 	app := routesApp(t)
 	cookies := map[string]string{}
@@ -118,14 +118,6 @@ func TestPagesWithComponentsAnswerAsPHP(t *testing.T) {
 		if res.Code != c.Status || ours != php {
 			t.Errorf("%s %s: %d\n%s\nPHP: %d\n%s", c.Method, c.Path, res.Code, ours, c.Status, php)
 		}
-	}
-	// A related row PHP leaves out as deleted, on a key that can't be null: no answer.
-	req := httptest.NewRequest("GET", "http://localhost/ledger-givers", nil)
-	req.Header.Set("Accept", "text/html")
-	res := httptest.NewRecorder()
-	app.ServeHTTP(res, req)
-	if res.Code != 501 {
-		t.Errorf("ledger-givers: %d, want 501", res.Code)
 	}
 }
 
