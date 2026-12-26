@@ -593,8 +593,8 @@ isn't opened: a query for a tenant never runs in the central database. Its name 
 letters, digits, `_`, `-` and `$`. MySQL has no fallback like `public`, so a table that only the
 central database has isn't found in a tenant, as in PHP.
 
-MySQL counts the connections of every tenant against one limit (`max_connections`, 151 by default),
-and PHP closes a tenant's with its request. So on MySQL only a few tenants keep
+The server counts the connections of every tenant against one limit (`max_connections`: 100 by
+default on PostgreSQL, 151 on MySQL), and PHP closes a tenant's with its request. So only a few tenants keep
 unused connections, and those close after ten seconds: the four asked for last in Go, and the last
 four that `cognate::using_context_connection` is done with in Rust. The limit still has to fit the requests that
 run at the same time: each uses one connection to the central database and one to its tenant's.

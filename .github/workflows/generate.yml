@@ -170,6 +170,7 @@ jobs:
             text_keys::text_on_an_integer_column_of_postgres_answers_as_php
             parcel_forms::a_forms_text_is_written_to_postgres_as_php
             tenant_jobs::queued_jobs_run_in_their_tenant_on_postgres
+            tenant_connections::only_recent_tenants_keep_connections_on_postgres
           )
           bash .github/scripts/rust-tests.sh "${required[*]}" \
             cargo test --locked --manifest-path crates/cognate-gen/tests/app-tests/Cargo.toml
