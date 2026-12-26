@@ -2141,7 +2141,9 @@ fn analyze_with(
             // PHP answers `null` for a missing row. Laravel Rust fails to load it, unless the
             // relation and the field of its foreign key are both an `Option`.
             r.optional |= r.kind == RelationKind::BelongsTo
-                && r.keys.as_ref().is_some_and(|(fk, _)| unowned[i].contains(fk));
+                && r.keys
+                    .as_ref()
+                    .is_some_and(|(fk, _)| unowned[i].contains(fk));
         }
         for f in &mut p.model.fields {
             f.nullable |= unowned[i].contains(f.column.as_deref().unwrap_or(&f.name));
