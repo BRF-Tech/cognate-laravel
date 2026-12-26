@@ -754,6 +754,9 @@ struct Gen<'a, 'c> {
     /// The variable of the request a write went to the central database from: its observers run on
     /// that one's connection (`php.InCurrent`).
     current: Option<String>,
+    /// The variable outside the closure of a write on the central database that says whether an
+    /// upsert in it created its row.
+    made: Option<String>,
     tmp: usize,
     scopes: Vec<BTreeMap<String, Ty>>,
     /// The Go name of a variable narrowed under another one (`let Some(x) = x`: Go can't
@@ -806,6 +809,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             depth: 1,
             only_stops: false,
             current: None,
+            made: None,
             tmp: 0,
             scopes: vec![BTreeMap::new()],
             aliases: vec![BTreeMap::new()],
@@ -944,6 +948,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         g.snapshots = self.snapshots.clone();
         g.job = self.job;
         g.current.clone_from(&self.current);
+        g.made.clone_from(&self.made);
         g
     }
 
@@ -1357,28 +1362,28 @@ impl<'a, 'c> Gen<'a, 'c> {
                     format!("{} ({c})", u.model),
                 );
             }
-            if central_key || observed {
-                if u.with_created {
-                    return unsupported(
-                        "wasRecentlyCreated of an upsert on the central connection",
-                        u.model.clone(),
-                    );
-                }
-                let mut central = u.clone();
-                central.connection = None;
-                let current = observed.then(|| self.hold("r".to_owned()));
-                if let Some(current) = &current {
-                    self.line(&format!("_ = {current}"));
-                }
-                let outer = std::mem::replace(&mut self.current, current);
-                let written = self.central(
-                    &E::App(Box::new(AppE::Upsert(Box::new(central)))),
-                    central_key.then_some(CENTRAL_KEY),
-                );
-                self.current = outer;
-                return Ok((written?.0, "false".to_owned()));
+            let mut central = u.clone();
+            central.connection = None;
+            let current = observed.then(|| self.hold("r".to_owned()));
+            if let Some(current) = &current {
+                self.line(&format!("_ = {current}"));
             }
+            let made = u.with_created.then(|| self.temp());
+            if let Some(made) = &made {
+                self.line(&format!("var {made} bool"));
+                self.line(&format!("_ = {made}"));
+            }
+            let outer = std::mem::replace(&mut self.current, current);
+            let around = std::mem::replace(&mut self.made, made.clone());
+            let written = self.central(
+                &E::App(Box::new(AppE::Upsert(Box::new(central)))),
+                central_key.then_some(CENTRAL_KEY),
+            );
+            self.current = outer;
+            self.made = around;
+            return Ok((written?.0, made.unwrap_or_else(|| "false".to_owned())));
         }
+        let made = self.made.take();
         if u.changes.is_some() {
             return unsupported(
                 "an upsert whose observers read the changes",
@@ -1502,6 +1507,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.depth -= 1;
         self.line("}");
         self.line(&format!("_ = {cv}"));
+        if let Some(made) = made {
+            self.line(&format!("{made} = {cv}"));
+        }
         // The observers after the insert see the text too: `upsert_hooks` gave it to them.
         if !json.is_empty() && u.on_created.is_empty() && u.on_saved.is_empty() {
             self.line(&format!("if {cv} {{"));
