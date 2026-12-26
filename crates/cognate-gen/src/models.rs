@@ -878,13 +878,7 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
 /// Eloquent finds it: a constraint, to a model that doesn't hide deleted rows. By a collation
 /// MySQL's constraint also accepts a text that differs in case, and PHP matches the loaded rows
 /// by their exact text: only whole numbers are sure there.
-fn always_owned(
-    driver: Driver,
-    table: &Table,
-    col: &Column,
-    owner: &Pending,
-    key: &str,
-) -> bool {
+fn always_owned(driver: Driver, table: &Table, col: &Column, owner: &Pending, key: &str) -> bool {
     (driver != Driver::MySql || crate::mysql::integer(&col.ty))
         && !owner.model.soft
         && table.foreign_keys.iter().any(|f| {
