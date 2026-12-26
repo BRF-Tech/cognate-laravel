@@ -421,6 +421,34 @@ fn postgres() -> laravel::Application {
     }
 }
 
+fn without_foreign_keys() -> laravel::Application {
+    crate::routes_app(&[
+        ("DB_CONNECTION", "sqlite"),
+        ("DATABASE_URL", "sqlite::memory:"),
+        ("DB_FOREIGN_KEYS", "false"),
+    ])
+}
+
+async fn foreign_keys() -> laravel::Result<Option<i64>> {
+    db::default_connection()?
+        .query("PRAGMA foreign_keys")
+        .scalar::<i64>()
+        .await
+}
+
+/// `foreign_key_constraints` of Laravel's own config/database.php.
+#[laravel::test(app = without_foreign_keys)]
+async fn foreign_keys_are_off_where_php_turns_them_off() -> laravel::Result<()> {
+    assert_eq!(foreign_keys().await?, Some(0));
+    Ok(())
+}
+
+#[laravel::test(app = sqlite)]
+async fn foreign_keys_are_on_without_the_variable() -> laravel::Result<()> {
+    assert_eq!(foreign_keys().await?, Some(1));
+    Ok(())
+}
+
 #[laravel::test(app = sqlite)]
 async fn values_on_sqlite() -> laravel::Result<()> {
     check("sqlite").await

@@ -6,6 +6,8 @@
 # keeps its cache and its jobs in the database: PHP's table for the cache, and the jobs that
 # each side's own worker runs after the request.
 # An answer is PHP's (status, body, rows), or a 501 that changed no row.
+# After `secrets`, the generator reads config/database.php with one setting left out or changed: it
+# writes an application where PHP's session is the one Laravel's own file opens, and stops elsewhere.
 # MYSQL_BASEDIR is a MySQL 8.4 installation, MYSQL_TEST_ROOT a short and empty parent directory,
 # MYSQL_TEST_TARGETS the targets ("rust go"), MYSQL_TYPE_APPS the applications (all of them) and
 # LARAVEL_SKELETON an installed laravel/laravel to use instead of a new one.
@@ -112,6 +114,34 @@ queue_tables() {
     (use empty && cd "$2" && CACHE_STORE=memory timeout 120 "$3" migrate --force)
     local t
     for t in jobs failed_jobs job_batches job_batch_jobs; do root -e "CREATE TABLE IF NOT EXISTS types_$1.cognate_$t LIKE types_empty.cognate_$t"; done
+}
+# settings <command..>: PHP's session for each config/database.php of settings.php, and what the
+# generator makes of the same file. The server's own sql_mode is an empty one meanwhile.
+settings() {
+    local name read rest at=$out/settings key
+    root -e "SET GLOBAL sql_mode = ''"
+    (use php && php "$here/settings.php" "$laravel" "$at") > "$out/settings.txt"
+    root -e 'SET GLOBAL sql_mode = DEFAULT'
+    cat "$out/settings.txt"
+    [[ $(grep -c '^SETTING [^ ]* same ' "$out/settings.txt") == 13 && $(wc -l < "$out/settings.txt") == 24 ]] || failed=1
+    cp "$laravel/config/database.php" "$out/database.php"
+    while read -r _ name read rest; do
+        rm -f "$laravel/config/database.php"
+        cp "$here/bootstrap.php" "$laravel/bootstrap/app.php"
+        [[ ! -f $at/$name/database.php ]] || cp "$at/$name/database.php" "$laravel/config/"
+        [[ $name != unmerged ]] || sed -i 's/->create();/->create()->dontMergeFrameworkConfiguration();/' "$laravel/bootstrap/app.php"
+        key=${name%%-*}
+        [[ $name != unmerged ]] || key=strict
+        if (use php && "$@" --out "$at/$name/made") > "$at/$name.log" 2>&1 < /dev/null; then
+            [[ $read == same ]] || { echo "WRONG setting $name: generated, and PHP's session is another"; failed=1; }
+        elif [[ $read == same ]] || ! grep -qE "config/database.php setting: connections\.mysql\.$key[a-z_]*\. .+" "$at/$name.log"; then
+            echo "WRONG setting $name: PHP's session is the $read one"
+            tail -n 3 "$at/$name.log"
+            failed=1
+        fi
+    done < "$out/settings.txt"
+    cp "$out/database.php" "$laravel/config/database.php"
+    cp "$here/bootstrap.php" "$laravel/bootstrap/app.php"
 }
 one_app() {
     # The application's zone and the one its MySQL session has.
@@ -223,6 +253,7 @@ one_app() {
                 echo "moored/name, moored/listed or helpedrows is refused by another name on $target"
                 failed=1
             fi
+            [[ $app != secrets ]] || settings "${command[@]}"
             if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -vE " $except"; then
                 grep '^501' "$out/$target.txt" | cut -c1-330 | sort -u -k3,3 | head -40
                 failed=1

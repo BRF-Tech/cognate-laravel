@@ -8,6 +8,7 @@ package bootstrap
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	"app/bridgeapp"
@@ -69,6 +70,11 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 	php.SetConnector(env.String("TRUSTED_PROXIES", ""), env.String("APP_KEY", ""))
 	bridgeapp.Setup(env)
+	// The session PHP's connection opens (config/database.php).
+	switch strings.ToLower(env.String("DB_FOREIGN_KEYS", "true")) {
+	case "0", "false", "(false)":
+		cfg.Database.Init = append(cfg.Database.Init, "PRAGMA foreign_keys = OFF")
+	}
 	// PHP keeps reads on replicas unless the connection enables sticky.
 	if _, set := env.Lookup("DB_STICKY"); !set && len(cfg.Database.ReadHosts) > 0 {
 		cfg.Database.Sticky = config.NeverSticky

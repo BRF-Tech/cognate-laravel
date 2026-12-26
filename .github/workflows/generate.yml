@@ -171,6 +171,8 @@ jobs:
             parcel_forms::a_forms_text_is_written_to_postgres_as_php
             tenant_jobs::queued_jobs_run_in_their_tenant_on_postgres
             tenant_connections::only_recent_tenants_keep_connections_on_postgres
+            server_zone::another_zone_of_the_server_stops_the_app_on_postgres
+            server_zone::a_server_that_is_away_does_not_stop_the_start
           )
           bash .github/scripts/rust-tests.sh "${required[*]}" \
             cargo test --locked --manifest-path crates/cognate-gen/tests/app-tests/Cargo.toml

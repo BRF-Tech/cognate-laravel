@@ -31,6 +31,16 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
+        // The session PHP's connection opens (config/database.php).
+        .with_config(|config, env| {
+            let database = &mut config.database;
+            if let Some(connection) = database.connections.get_mut(&database.default) {
+                let off = |v: String| matches!(v.to_ascii_lowercase().as_str(), "0" | "false" | "(false)");
+                if env.get::<String>("DB_FOREIGN_KEYS").is_some_and(off) {
+                    *connection = connection.clone().initialize("PRAGMA foreign_keys = OFF");
+                }
+            }
+        })
         // The SQLite file keeps the journal mode PHP gives it (src/sqlite.rs).
         .with_config(|config, _| {
             let mode: Option<String> = None;

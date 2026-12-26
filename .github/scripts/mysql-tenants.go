@@ -91,6 +91,17 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 	r := web.NewRequest(httptest.NewRequest(http.MethodPost, "/", nil)).WithContext(app.Context(t.Context()))
 	before := os.Getenv("DB_DATABASE") + ":north,south,gone"
 	reads(r, before)
+	// A tenant's connection has the central one's session, which isn't the framework's own.
+	session := func(r *web.Request) (string, error) {
+		return db.SelectOne[string](r, "SELECT CONCAT_WS(' ', @@SESSION.sql_mode, @@SESSION.collation_connection, @@SESSION.time_zone)")
+	}
+	central, err := session(r)
+	if err != nil || !strings.HasSuffix(central, " utf8mb4_unicode_ci +03:00") || !strings.Contains(central, "STRICT_TRANS_TABLES") {
+		t.Errorf("the central session is %q, %v", central, err)
+	}
+	if tenant, err := bridgeapp.RunIn(r, "1", session); err != nil || tenant != central {
+		t.Errorf("a tenant's session is %q, %v; want %q", tenant, err, central)
+	}
 	stop := errors.New("stop")
 	_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
 		reads(r, "tenant_north:n1")

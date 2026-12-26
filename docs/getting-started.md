@@ -14,7 +14,7 @@ Cognate has two uses. Pick one:
 | For | You need |
 |---|---|
 | The command-line tools | Rust 1.99 or newer |
-| Reading your own app | PHP 8.3 or newer and Composer; `psql` when the app uses PostgreSQL |
+| Reading your own app | PHP 8.3 or newer and Composer; `psql` when the app uses PostgreSQL, the MySQL 8.4 client when it uses MySQL |
 | Building a generated Go app | Go 1.27 |
 
 The app must be on Laravel 11.44.2+, 12.4.1+ or 13 for type facts. CI tests Laravel 12 and 13.
@@ -105,8 +105,10 @@ cargo cognate generate /path/to/app \
   --out ../app-rust
 ```
 
-For PostgreSQL, use `--database pgsql:<name>` and set `DB_HOST`, `DB_PORT`, `DB_USERNAME` and
-`DB_PASSWORD` in the environment.
+For PostgreSQL, use `--database pgsql:<name>`, and for MySQL 8.4 `--database mysql:<name>`. Set
+`DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` in the environment. MySQL has
+[limits of its own](generate.md#mysql-84-base-migrations), and some
+[connection settings](generate.md#mysql-connection-settings) must be written out.
 
 For Laravel Go, run step 3 with `cargo cognate-go generate`. The options are the same, except that
 `--cognate-go-path <path to go/>` replaces `--cognate-path`, and `--all-gaps` lists every gap of a
@@ -129,6 +131,9 @@ Without a candidate, the second command compares PHP with itself and shows what 
 between two runs. To judge a generated app, start it as a
 [replay candidate](generate.md#replay-the-generated-app-as-a-diff-candidate) and pass its address with
 `--candidate-url`. [Differential testing](diff.md) explains the whole run.
+
+The comparison restores SQLite and PostgreSQL databases. It
+[can't restore a MySQL one](diff.md#limits) yet.
 
 ## Connect an app
 
