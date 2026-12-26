@@ -6,6 +6,7 @@ use App\Models\Berth;
 use App\Models\Jetty;
 use App\Models\Pier;
 use App\Models\Slip;
+use App\Models\Wharf;
 
 // Models whose connection a setting names, and the setting has no name.
 class BerthController extends Controller
@@ -28,5 +29,10 @@ class BerthController extends Controller
     public function missing()
     {
         return response()->json(['name' => Slip::where('id', 1)->first()?->name]);
+    }
+
+    public function blank()
+    {
+        return response()->json(['name' => Wharf::where('id', 1)->first()?->name]);
     }
 }

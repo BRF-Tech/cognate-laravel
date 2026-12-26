@@ -35,6 +35,7 @@ Route::get('berths/absent', [BerthController::class, 'absent']);
 Route::get('berths/nothing', [BerthController::class, 'nothing']);
 Route::get('berths/empty', [BerthController::class, 'empty']);
 Route::get('berths/missing', [BerthController::class, 'missing']);
+Route::get('berths/blank', [BerthController::class, 'blank']);
 Route::get('tags/lantern', [TagController::class, 'withLantern']);
 Route::get('tags/{tag}/lantern/loaded', [TagController::class, 'loadLantern']);
 Route::get('tags/{tag}/lantern', [TagController::class, 'lantern']);

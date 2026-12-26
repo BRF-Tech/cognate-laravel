@@ -6,6 +6,7 @@ use App\Models\Berth;
 use App\Models\Jetty;
 use App\Models\Pier;
 use App\Models\Slip;
+use App\Models\Wharf;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 
@@ -15,7 +16,7 @@ $app->make(Kernel::class)->bootstrap();
 config(['database.connections.tenant' => ['driver' => 'sqlite', 'database' => ':memory:']]);
 DB::setDefaultConnection('tenant');
 $other = 0;
-foreach ([Berth::class, Jetty::class, Pier::class, Slip::class] as $class) {
+foreach ([Berth::class, Jetty::class, Pier::class, Slip::class, Wharf::class] as $class) {
     $model = new $class;
     $read = $model->getConnection()->getName();
     echo 'NAME ', json_encode($model->getConnectionName()), " reads $read\n";
