@@ -1483,3 +1483,223 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
     }
     assert!(bad.is_empty(), "{bad:#?}");
 }
+
+/// A controller's `store` (updateOrCreate) and `draft` (firstOrNew and save) of a model on this
+/// connection whose observer has `created` and `updated` with this body.
+fn observed_berth(connection: &str, body: &str) -> [Generated; 2] {
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path();
+    strict(app);
+    let write = |path: &str, text: &str| {
+        let path = app.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write(
+        "composer.json",
+        r#"{"autoload":{"psr-4":{"App\\":"app/"}}}"#,
+    );
+    write(
+        "config/tenancy.php",
+        "<?php return ['database' => ['central_connection' => env('DB_CONNECTION', 'mysql')]];",
+    );
+    write(
+        "config/queue.php",
+        "<?php return ['default' => 'sync', 'connections' => ['sync' => ['driver' => 'sync']]];",
+    );
+    write(
+        "app/Models/Berth.php",
+        &format!(
+            r"<?php
+namespace App\Models;
+#[\Illuminate\Database\Eloquent\Attributes\ObservedBy(\App\Observers\BerthObserver::class)]
+class Berth extends \Illuminate\Database\Eloquent\Model {{
+    protected $table = 'barges';
+    protected $fillable = ['name'];
+    public function getConnectionName(): ?string {{ return {connection}; }}
+}}
+"
+        ),
+    );
+    write(
+        "app/Models/Mark.php",
+        r"<?php
+namespace App\Models;
+class Mark extends \Illuminate\Database\Eloquent\Model {
+    protected $table = 'barges';
+    protected $fillable = ['name'];
+}
+",
+    );
+    write(
+        "app/Jobs/Report.php",
+        r"<?php
+namespace App\Jobs;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+class Report implements ShouldQueue {
+    use Dispatchable;
+    public function handle(): void { \App\Models\Mark::query()->create(['name' => 'reported']); }
+}
+",
+    );
+    write(
+        "app/Observers/BerthObserver.php",
+        &format!(
+            r"<?php
+namespace App\Observers;
+use App\Models\Berth;
+use App\Models\Mark;
+class BerthObserver {{
+    public function created(Berth $berth): void {{ {body} }}
+    public function updated(Berth $berth): void {{ {body} }}
+}}
+"
+        ),
+    );
+    write(
+        "app/Http/Controllers/BerthController.php",
+        r"<?php
+namespace App\Http\Controllers;
+use App\Models\Berth;
+class BerthController {
+    public function store() { Berth::query()->updateOrCreate(['name' => 'a'], ['name' => 'b']); return response()->noContent(); }
+    public function draft() { $berth = Berth::query()->firstOrNew(['name' => 'a']); $berth->name = 'b'; $berth->save(); return response()->noContent(); }
+}
+",
+    );
+    let mut facts: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture.join("php-facts.json")).unwrap()).unwrap();
+    let route = facts["laravel"]["routes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["action"] == r"App\Http\Controllers\BargeController@rename")
+        .unwrap()
+        .clone();
+    let routes: Vec<_> = ["store", "draft"]
+        .iter()
+        .enumerate()
+        .map(|(n, action)| {
+            let mut item = route.clone();
+            item["order"] = n.into();
+            item["action"] = format!(r"App\Http\Controllers\BerthController@{action}").into();
+            item["method"] = "POST".into();
+            item["uri"] = format!("api/{action}").into();
+            item["bindings"] = serde_json::json!([]);
+            item
+        })
+        .collect();
+    facts["laravel"]["routes"] = routes.into();
+    let barge = facts["laravel"]["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["class"] == r"App\Models\Barge")
+        .unwrap()
+        .clone();
+    let models = ["Berth", "Mark"].map(|name| {
+        let mut model = barge.clone();
+        let class = format!(r"App\Models\{name}");
+        model["class"] = class.clone().into();
+        model["raw"]["class"] = class.into();
+        model["raw"]["relations"] = serde_json::json!([]);
+        if name == "Berth" {
+            model["raw"]["observers"] = serde_json::json!([
+                {"event": "created", "observer": [r"App\Observers\BerthObserver@created"]},
+                {"event": "updated", "observer": [r"App\Observers\BerthObserver@updated"]},
+            ]);
+        }
+        model
+    });
+    facts["laravel"]["models"] = serde_json::json!(models);
+    let path = app.join("facts.json");
+    std::fs::write(&path, serde_json::to_vec(&facts).unwrap()).unwrap();
+    let schema = app.join("schema.json");
+    let tables = serde_json::json!({
+        "schema": "cognate.db-schema/1",
+        "driver": "mysql",
+        "tables": [{
+            "name": "barges",
+            "mysql_collation": "utf8mb4_unicode_ci",
+            "columns": [
+                {"name": "id", "type": "bigint unsigned", "nullable": false, "auto_increment": true},
+                {"name": "name", "type": "varchar(255)", "nullable": false},
+                {"name": "created_at", "type": "timestamp", "nullable": true},
+                {"name": "updated_at", "type": "timestamp", "nullable": true},
+            ],
+            "primary_key": ["id"],
+        }],
+    });
+    std::fs::write(&schema, serde_json::to_vec(&tables).unwrap()).unwrap();
+    let options = Options {
+        app_dir: app.to_owned(),
+        php_facts: path,
+        schema: SchemaSource::File(schema),
+        audit: None,
+        package: Some("observed-berth".into()),
+        cognate: Default::default(),
+        decisions: None,
+        php_session: false,
+        diff: None,
+    };
+    let rust = cognate_gen::generate(&options).unwrap();
+    let (facts, db) = cognate_gen::load(&options).unwrap();
+    let ir = cognate_gen::analyze(&options, facts, db).unwrap();
+    [rust, cognate_go_gen::render(ir, &LaravelGo::new(None))]
+}
+
+/// PHP runs an observer on the connection that was current before the write went to the model's own:
+/// inside a tenant the row it writes is the tenant's (mysql-tenants.go and .rs ask a real server).
+#[test]
+fn an_observer_of_a_central_model_writes_on_the_current_connection() {
+    const STORE: &str = r"handler:App\Http\Controllers\BerthController@store";
+    const DRAFT: &str = r"handler:App\Http\Controllers\BerthController@draft";
+    const MOVED: &str = "query inside one on a named connection";
+    const CENTRAL: &str = "config('tenancy.database.central_connection')";
+    const WRITES: &str = "Mark::query()->create(['name' => $berth->name]);";
+    let mut bad = Vec::new();
+    let made = observed_berth(CENTRAL, WRITES);
+    for (n, out) in made.iter().enumerate() {
+        let found = gaps(out, STORE);
+        let back = [
+            "laravel::db::using_connection(cognate_current.clone(), ",
+            "php.InCurrent(r, ",
+        ][n];
+        // One for the row that was created and one for the row that was found.
+        let times = out
+            .files
+            .iter()
+            .filter(|f| f.path.contains("berth_controller"))
+            .map(|f| f.contents.matches(back).count())
+            .sum::<usize>();
+        // Go has no save() of a model firstOrNew() gave.
+        if !found.is_empty() || times != [4, 2][n] {
+            bad.push(format!("target {n}: {found:?}, {times} times"));
+        }
+        let found = gaps(out, DRAFT);
+        if found.is_empty() != (n == 0) || found.iter().any(|g| g.contains(MOVED)) {
+            bad.push(format!("target {n}: save(): {found:?}"));
+        }
+    }
+    // PHP's job waits for whichever transaction is open, the central one's too. A model on another
+    // connection than the central one takes it along: a save() or a relation of it in the observer
+    // would leave it. Neither is translated.
+    let refused = [
+        (CENTRAL, r"\App\Jobs\Report::dispatch();"),
+        ("'mysql'", WRITES),
+    ];
+    for (connection, body) in refused {
+        for (n, out) in observed_berth(connection, body).iter().enumerate() {
+            for id in [STORE, DRAFT] {
+                let found = gaps(out, id);
+                if !found.iter().any(|g| g.contains(MOVED)) {
+                    bad.push(format!("target {n}: {id}: {connection}: {found:?}"));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
