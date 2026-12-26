@@ -446,6 +446,7 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             paths: _,
             soft,
         } => {
+            f(Visit::OwnConnection(model));
             for path in relations {
                 f(rows_of(model, path, soft.is_some()));
             }
@@ -562,7 +563,11 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
         E::Now => {}
         E::OnConnection(_, x) => {
             // The query's own visit comes before those of its key and its conditions.
-            let mut own = matches!(**x, E::Find { .. } | E::FindJson { .. } | E::Query { .. });
+            let mut own = match &**x {
+                E::Find { .. } | E::FindJson { .. } | E::Query { .. } => true,
+                E::App(a) => matches!(**a, AppE::Related { .. }),
+                _ => false,
+            };
             on_named(true, f, |f| {
                 each_call(x, &mut |v| {
                     if !(matches!(v, Visit::OwnConnection(_)) && std::mem::take(&mut own)) {
@@ -901,6 +906,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
                 for (n, (model, field)) in path.iter().enumerate() {
                     let soft = clauses.iter().any(|(p, _)| p == &path[..=n]);
                     f(rows_of(model, field, soft));
+                    f(Visit::OwnConnection(model));
                 }
             }
             each_call(value, f);

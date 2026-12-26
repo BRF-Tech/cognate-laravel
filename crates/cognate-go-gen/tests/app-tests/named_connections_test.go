@@ -35,7 +35,7 @@ func TestAModelOfAnotherConnectionIsRefused(t *testing.T) {
 	read("named-connections-rows.json", &setup)
 	var cases []struct{ Method, Path, Sent string }
 	read("named-connections.json", &cases)
-	if len(cases) != 58 {
+	if len(cases) != 64 {
 		t.Fatalf("%d cases", len(cases))
 	}
 	file := filepath.Join(t.TempDir(), "named.sqlite")

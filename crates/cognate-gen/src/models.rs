@@ -953,6 +953,19 @@ pub(crate) fn pinned(facts: &Facts, class: &str) -> bool {
     }
 }
 
+/// Whether both models have a connection of their own, and it is the same one: PHP then reads a
+/// relation between them there, whatever the current one is.
+fn on_one_connection(facts: &Facts, a: &str, b: &str) -> bool {
+    use OwnConnection::{Method, Property};
+    match (own_connection(facts, a), own_connection(facts, b)) {
+        (Some(Method(Err(a))), Some(Method(Err(b)))) => a == b,
+        (Some(Method(Ok(a)) | Property(a)), Some(Method(Ok(b)) | Property(b))) => {
+            a == b && !a.is_empty()
+        }
+        _ => false,
+    }
+}
+
 /// The isolated facts workspace boots on SQLite.
 fn on_default_connection(p: &Pending) -> bool {
     p.php
@@ -1953,9 +1966,14 @@ fn analyze_with(
                 bridge: None,
             };
             // PHP reads both sides on the owner's own connection when it has one, and the related
-            // models on theirs when they have: the generated relation names no connection.
+            // models on theirs when they have. The generated relation names no connection: it is
+            // modelled where both have the same, and each query of it names that
+            // (`body_central.rs`).
             let related = by_class.get(&rel.related).map(|r| &pending[*r].model);
-            if p.model.pinned || related.is_some_and(|m| m.pinned) {
+            let plain = matches!(rel.kind.as_str(), "BelongsTo" | "HasOne" | "HasMany");
+            if (p.model.pinned || related.is_some_and(|m| m.pinned))
+                && !(plain && on_one_connection(facts, &p.php.class, &rel.related))
+            {
                 gaps[i].push(gap(
                     if p.model.central || related.is_some_and(|m| m.central) {
                         "relation of a model on the central connection"

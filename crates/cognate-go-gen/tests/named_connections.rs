@@ -187,3 +187,38 @@ fn a_model_on_a_connection_of_its_own() {
         );
     }
 }
+
+/// A relation between two models of one connection is asked there. One that starts from a model
+/// `on()` took to another place isn't: the related model keeps the name of its own class.
+#[test]
+fn a_relation_between_models_of_one_connection() {
+    let first = "$book = Logbook::query()->firstOrFail();";
+    let mut bad = Vec::new();
+    for body in [
+        format!("{first} return response()->json(['a' => $book->above?->name]);"),
+        format!("{first} return response()->json(['n' => $book->below()->count()]);"),
+        "return response()->json(Logbook::with('above')->orderBy('id')->get());".to_owned(),
+    ] {
+        let [rust, go] = gaps(SQLITE, &body);
+        if !rust.is_empty() {
+            bad.push(format!("{body}\n  {rust:?}"));
+        }
+        if !go
+            .iter()
+            .any(|g| g.contains("a connection other than the app's default"))
+        {
+            bad.push(format!("Go: {body}\n  {go:?}"));
+        }
+    }
+    let moved =
+        "return response()->json(Logbook::on('other')->with('above')->orderBy('id')->get());";
+    for (n, found) in gaps(SQLITE, moved).iter().enumerate() {
+        if !found
+            .iter()
+            .any(|g| g.contains("with a connection of its own") && g.contains("`Logbook`"))
+        {
+            bad.push(format!("target {n}: {moved}\n  {found:?}"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}

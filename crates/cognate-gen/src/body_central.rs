@@ -99,6 +99,11 @@ impl T<'_, '_> {
         true
     }
 
+    /// Whether a query names another connection than the one the model's `$connection` gives.
+    fn moved_from_its_own(&self, q: &super::app::AppQuery) -> bool {
+        self.pinned(&q.model) && q.connection != self.pinned_connection(&q.class)
+    }
+
     /// Whether a translated statement reads or writes a model with a connection of its own on the
     /// current one, or another query inside one that names its connection: a gap then.
     pub(super) fn leaves_central(&mut self, line: u32, stmts: &[S]) -> bool {
@@ -109,6 +114,12 @@ impl T<'_, '_> {
             Visit::OwnConnection(model) if self.pinned(model) => {
                 central &= self.central(model);
                 found.insert(format!("`{model}`"));
+            }
+            // `on()` takes the place of `$connection` for the model, not for the ones it is related
+            // to: they have their own.
+            Visit::Query(q) if !q.with.is_empty() && self.moved_from_its_own(q) => {
+                central = false;
+                found.insert(format!("`{}`", q.model));
             }
             Visit::Moved(what) => {
                 moved.insert(format!("`{what}`"));

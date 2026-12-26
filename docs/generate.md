@@ -570,7 +570,8 @@ One `#[model]` struct per PHP model:
   a named connection`, before the action writes. A model with a connection of its own (`protected
   $connection = 'reporting'`, `getConnectionName()`, stancl/tenancy's central models, with or
   without a tenant) is the same: its queries name the connection, `on()` changes it only where
-  `$connection` gives it, and its relations, its `create()` and `save()`, a route binding, a login,
+  `$connection` gives it, and a `belongsTo`, `hasOne` or `hasMany` between two models of the same
+  connection is read there. Its other relations, its `create()` and `save()`, a route binding, a login,
   a job property and an `exists` or `unique` rule of it answer 501. Where `config/database.php`
   names that connection as the default without `env()` and the app has no tenants, it is the
   default one, and nothing changes. The Go target has the app's default connection alone: a query

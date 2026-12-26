@@ -3,11 +3,11 @@
     "reset": {
         "app": [
             "DELETE FROM buoys",
-            "INSERT INTO buoys (id, name, depth) VALUES (1, 'north', 3), (2, 'east', 5), (3, 'west', 5)"
+            "INSERT INTO buoys (id, name, depth, barge_id) VALUES (1, 'north', 3, 3), (2, 'east', 5, 3), (3, 'west', 5, 2)"
         ],
         "reporting": [
             "DELETE FROM buoys",
-            "INSERT INTO buoys (id, name, depth) VALUES (1, 'north', 5), (2, 'south', 6)"
+            "INSERT INTO buoys (id, name, depth, barge_id) VALUES (1, 'north', 5, NULL), (2, 'south', 6, 1)"
         ]
     },
     "rows": "SELECT coalesce(group_concat(id || '|' || name || '|' || coalesce(depth, '-') || '|' || (updated_at IS NOT NULL), ';'), '') FROM (SELECT * FROM buoys ORDER BY id)"

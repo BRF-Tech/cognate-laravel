@@ -176,6 +176,12 @@
         "file": "app/Models/Coupon.php",
         "line": 7,
         "abstract": false
+      },
+      {
+        "class": "App\\Models\\Logbook",
+        "file": "app/Models/Logbook.php",
+        "line": 10,
+        "abstract": false
       }
     ]
   },
@@ -6652,6 +6658,69 @@
         ],
         "explicit_bindings": [],
         "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/logbook/above/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@above",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:175",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 268,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/logbook/below/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@below",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:185",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 269,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/logbook/pairs",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@pairs",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:195",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 270,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [
@@ -9068,7 +9137,18 @@
               "cast": "datetime"
             }
           ],
-          "relations": [],
+          "relations": [
+            {
+              "name": "above",
+              "type": "BelongsTo",
+              "related": "App\\Models\\Logbook"
+            },
+            {
+              "name": "below",
+              "type": "HasMany",
+              "related": "App\\Models\\Logbook"
+            }
+          ],
           "events": [],
           "observers": []
         }

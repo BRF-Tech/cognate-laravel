@@ -57,7 +57,7 @@ const REFUSED: [&str; 10] = [
 async fn a_model_stays_on_its_connection(app: laravel::Application) -> laravel::Result<()> {
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/named-connections.json")).unwrap();
-    assert_eq!(cases.len(), 58);
+    assert_eq!(cases.len(), 64);
     let setup: Value =
         serde_json::from_str(include_str!("../../fixtures/named-connections-rows.json")).unwrap();
     let rows = async || -> laravel::Result<Value> {

@@ -30,6 +30,7 @@ mod stalled_body;
 mod symfony_page;
 mod tenant_connections;
 mod tenant_jobs;
+mod tenant_relations;
 mod text_keys;
 mod typed_reads;
 mod validate_order;

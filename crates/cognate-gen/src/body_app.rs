@@ -5035,6 +5035,18 @@ impl T<'_, '_> {
         };
         let target = rel.target.clone();
         let target_model = app.model(&target).cloned()?;
+        if self
+            .connection_is_known(line, &target_model.class)
+            .is_none()
+        {
+            return Some(None);
+        }
+        // Models of a connection of their own are related on that one.
+        let connection = self.pinned_connection(&target_model.class);
+        let on = |related: AppE| match connection {
+            Some(name) => E::OnConnection(name, Box::new(E::App(Box::new(related)))),
+            None => E::App(Box::new(related)),
+        };
         match rel.kind {
             RelationKind::BelongsTo => {
                 let fk = m.fields.iter().find(|f| column_of(f) == fk_col)?;
@@ -5043,7 +5055,7 @@ impl T<'_, '_> {
                     .iter()
                     .find(|f| column_of(f) == other_col)?;
                 Some(Some((
-                    E::App(Box::new(AppE::Related {
+                    on(AppE::Related {
                         of: Box::new(o),
                         of_optional: optional,
                         target: target.clone(),
@@ -5052,7 +5064,7 @@ impl T<'_, '_> {
                         fk_nullable: fk.nullable,
                         other: owner.name.clone(),
                         soft: target_model.soft,
-                    })),
+                    }),
                     Ty::OptModel(target),
                 )))
             }
@@ -5063,7 +5075,7 @@ impl T<'_, '_> {
                     .find(|f| column_of(f) == fk_col)?;
                 let local = m.fields.iter().find(|f| column_of(f) == other_col)?;
                 Some(Some((
-                    E::App(Box::new(AppE::Related {
+                    on(AppE::Related {
                         of: Box::new(o),
                         of_optional: optional,
                         target: target.clone(),
@@ -5072,7 +5084,7 @@ impl T<'_, '_> {
                         fk_nullable: fk.nullable,
                         other: local.name.clone(),
                         soft: target_model.soft,
-                    })),
+                    }),
                     Ty::OptModel(target),
                 )))
             }

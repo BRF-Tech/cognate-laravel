@@ -171,4 +171,31 @@ class LogbookController
 
         return response()->json(['depth' => $book->depth]);
     }
+
+    public function above(int $id): JsonResponse
+    {
+        $book = Logbook::find($id);
+        if (! $book) {
+            abort(404);
+        }
+
+        return response()->json(['above' => $book->above?->name]);
+    }
+
+    public function below(int $id): JsonResponse
+    {
+        $book = Logbook::find($id);
+        if (! $book) {
+            abort(404);
+        }
+
+        return response()->json(['below' => $book->below()->count()]);
+    }
+
+    public function pairs(): JsonResponse
+    {
+        $books = Logbook::with('above')->orderBy('id')->get();
+
+        return response()->json(['pairs' => $books->map(fn (Logbook $b): array => ['name' => $b->name, 'above' => $b->above?->name])]);
+    }
 }

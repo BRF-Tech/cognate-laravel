@@ -373,4 +373,7 @@ Route::middleware('api')->controller(\App\Http\Controllers\LogbookController::cl
     Route::get('api/logbook/count', 'count');
     Route::post('api/logbook/write', 'write');
     Route::post('api/logbook/add', 'add');
+    Route::get('api/logbook/above/{id}', 'above');
+    Route::get('api/logbook/below/{id}', 'below');
+    Route::get('api/logbook/pairs', 'pairs');
 });

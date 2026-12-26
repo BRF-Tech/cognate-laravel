@@ -350,6 +350,12 @@
                 "file": "app/Models/Fathomdeck.php",
                 "line": 11,
                 "abstract": false
+            },
+            {
+                "class": "App\\Models\\KeyOwner",
+                "file": "app/Models/KeyOwner.php",
+                "line": 11,
+                "abstract": false
             }
         ]
     },
@@ -3205,6 +3211,75 @@
                     "App\\Http\\Middleware\\TenantFromAccessKey"
                 ],
                 "path": "app/Http/Controllers/NoteController.php:66"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/key-owners/{id}/tenant",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyOwnerController@tenant",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/KeyOwnerController.php:11"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/key-owners/{id}/keys",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyOwnerController@keys",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/KeyOwnerController.php:19"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/key-owners",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyOwnerController@index",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/KeyOwnerController.php:27"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/central/key-owners/{id}/tenant",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyOwnerController@tenant",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/KeyOwnerController.php:11"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/central/key-owners/{id}/keys",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyOwnerController@keys",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/KeyOwnerController.php:19"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/central/key-owners",
+                "name": null,
+                "action": "App\\Http\\Controllers\\KeyOwnerController@index",
+                "middleware": [
+                    "api"
+                ],
+                "path": "app/Http/Controllers/KeyOwnerController.php:27"
             }
         ],
         "models": [
@@ -5395,6 +5470,90 @@
                     "table": "fathomdecks",
                     "attributes": [],
                     "relations": [],
+                    "events": [],
+                    "observers": []
+                }
+            },
+            {
+                "class": "App\\Models\\KeyOwner",
+                "raw": {
+                    "class": "App\\Models\\KeyOwner",
+                    "database": "pgsql",
+                    "table": "key_index",
+                    "attributes": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "increments": true,
+                            "nullable": false,
+                            "default": null,
+                            "unique": true,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "int"
+                        },
+                        {
+                            "name": "digest",
+                            "type": "character varying(64)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "tenant_id",
+                            "type": "character varying(255)",
+                            "increments": false,
+                            "nullable": false,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": null
+                        },
+                        {
+                            "name": "created_at",
+                            "type": "timestamp(0) without time zone",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        },
+                        {
+                            "name": "updated_at",
+                            "type": "timestamp(0) without time zone",
+                            "increments": false,
+                            "nullable": true,
+                            "default": null,
+                            "unique": false,
+                            "fillable": false,
+                            "hidden": false,
+                            "appended": null,
+                            "cast": "datetime"
+                        }
+                    ],
+                    "relations": [
+                        {
+                            "name": "tenant",
+                            "type": "BelongsTo",
+                            "related": "App\\Models\\Tenant"
+                        },
+                        {
+                            "name": "keys",
+                            "type": "HasMany",
+                            "related": "App\\Models\\KeyOwner"
+                        }
+                    ],
                     "events": [],
                     "observers": []
                 }
