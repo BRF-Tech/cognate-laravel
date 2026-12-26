@@ -874,6 +874,19 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
             })
 }
 
+/// Whether the database keeps a row in `owner` for every value of the foreign key `col`, and
+/// Eloquent finds it: a constraint on whole numbers. By a collation MySQL's constraint also
+/// accepts a text that differs in case, and PHP matches the loaded rows by their exact text.
+fn always_owned(table: &Table, col: &Column, owner: &Pending, key: &str) -> bool {
+    crate::mysql::integer(&col.ty)
+        && !owner.model.soft
+        && table.foreign_keys.iter().any(|f| {
+            f.columns == [col.name.as_str()]
+                && f.foreign_table == owner.table.name
+                && f.foreign_columns == [key]
+        })
+}
+
 pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
     analyze_with(facts, schema, driver, false, |_| None)
 }
@@ -1601,6 +1614,8 @@ fn analyze_with(
     let mut morph_methods: BTreeMap<(usize, String), String> = BTreeMap::new();
     let mut relations: Vec<Vec<ir::Relation>> = vec![Vec::new(); pending.len()];
     let mut gaps: Vec<Vec<Gap>> = vec![Vec::new(); pending.len()];
+    // The foreign key columns that hold a value and whose row may be missing all the same.
+    let mut unowned: Vec<BTreeSet<String>> = vec![BTreeSet::new(); pending.len()];
     for (i, p) in pending.iter().enumerate() {
         let mut rel_names = p
             .model
@@ -1795,6 +1810,14 @@ fn analyze_with(
                                 continue;
                             }
                             optional = col.nullable;
+                            if own_cells
+                                && driver == Driver::MySql
+                                && !col.nullable
+                                && !p.table.primary_key.contains(&fk)
+                                && !always_owned(&p.table, col, &pending[ri], &owner)
+                            {
+                                unowned[i].insert(fk.clone());
+                            }
                             if fk != format!("{field}_id") {
                                 args.push(("foreign_key".to_owned(), field_of(&p.model, &fk)));
                             }
@@ -2093,6 +2116,13 @@ fn analyze_with(
         p.model.relations = std::mem::take(&mut relations[i]);
         for r in &mut p.model.relations {
             r.counted = counted.contains(&r.php_name);
+            // PHP answers `null` for a missing row. Laravel Rust fails to load it, unless the
+            // relation and the field of its foreign key are both an `Option`.
+            r.optional |= r.kind == RelationKind::BelongsTo
+                && r.keys.as_ref().is_some_and(|(fk, _)| unowned[i].contains(fk));
+        }
+        for f in &mut p.model.fields {
+            f.nullable |= unowned[i].contains(f.column.as_deref().unwrap_or(&f.name));
         }
         p.gaps.extend(std::mem::take(&mut gaps[i]));
         // The user model of config/auth.php's provider: Laravel Rust's session guard needs it to
