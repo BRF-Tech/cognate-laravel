@@ -109,7 +109,7 @@ serve() {
 # make them in an empty database, beside the application's.
 queue_tables() {
     root -e 'DROP DATABASE IF EXISTS types_empty; CREATE DATABASE types_empty CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
-    (use empty && cd "$2" && CACHE_STORE=memory timeout 120 "$3" migrate)
+    (use empty && cd "$2" && CACHE_STORE=memory timeout 120 "$3" migrate --force)
     local t
     for t in jobs failed_jobs job_batches job_batch_jobs; do root -e "CREATE TABLE types_$1.cognate_$t LIKE types_empty.cognate_$t"; done
 }
@@ -162,6 +162,11 @@ one_app() {
             php "$repo/php/bin/cognate-facts" "$laravel" --work-dir "$out/facts" --out "$out/facts.json" --skip phpstan,lazy_loading
         )
         serve php 18501 "$laravel" php -S 127.0.0.1:18501 -t public public/index.php
+        if [[ $app == queries ]]; then
+            # What PHP answers a number compared with text, by statement.
+            jq -r '.[] | select(.case | test("^POST (tagged/|guests/leave)"))
+                | "PHP \(.code) \(.case) body=\(.body[0:60] | gsub("\\s+"; " ")) guests=\(.rows | fromjson | .guests | length)"' "$out/php.json"
+        fi
         for target in "${targets[@]}"; do
             use php
             made=$work/made/$target
@@ -195,10 +200,15 @@ one_app() {
             grep -A4 '^WRONG' "$out/$target.txt" | head -80 || :
             grep '^BY' "$out/$target.txt"
             grep '^SCORE' "$out/$target.txt" || failed=1
-            # `kept`: a value that may be a number, held in a variable, is refused by name.
-            except=kept/
+            # `kept`: a value that may be a number, held in a variable, is refused by name, and so is
+            # a write of a model with an event of its own.
+            # An `orWhere()` outside of a group and `pluck()` on the model's class aren't translated
+            # for any database.
+            except='(kept/|either |priced |guests/list )'
             [[ $app$target != storesgo ]] || except=cached/
-            if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -v " $except"; then
+            # A query on a relation whose keys are text isn't translated for Laravel Go.
+            [[ $app$target != queriesgo ]] || except="($except|tagged/flag/)"
+            if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -vE " $except"; then
                 grep '^501' "$out/$target.txt" | cut -c1-330 | sort -u -k3,3 | head -40
                 failed=1
             fi

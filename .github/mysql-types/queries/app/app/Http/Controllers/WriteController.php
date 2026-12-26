@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\GradeHands;
 use App\Models\Boat;
+use App\Models\Fare;
 use App\Models\Hand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,7 @@ class WriteController extends Controller
         $data = $request->validate(['name' => 'required|string|max:40', 'grade' => 'required|integer']);
         $hand = Hand::firstOrCreate(['boat_id' => $boat->id, 'name' => $data['name']], ['grade' => $data['grade']]);
 
-        return response()->json($hand);
+        return response()->json(['id' => $hand->id]);
     }
 
     public function setHand(Request $request, Boat $boat)
@@ -47,7 +48,7 @@ class WriteController extends Controller
         $data = $request->validate(['name' => 'required|string|max:40', 'grade' => 'required|integer']);
         $hand = Hand::updateOrCreate(['boat_id' => $boat->id, 'name' => $data['name']], ['grade' => $data['grade']]);
 
-        return response()->json($hand);
+        return response()->json(['id' => $hand->id]);
     }
 
     public function grade(Request $request, Boat $boat)
@@ -64,6 +65,11 @@ class WriteController extends Controller
         $gone = Hand::where('name', $data['name'])->delete();
 
         return response()->json(['gone' => $gone]);
+    }
+
+    public function dismissFrom(Request $request, Boat $boat)
+    {
+        return response()->json($boat->hands()->where('name', $request->input('name'))->delete());
     }
 
     public function raise(Boat $boat)
@@ -145,6 +151,16 @@ class WriteController extends Controller
         $boat->delete();
 
         return response()->json(['left' => Boat::where('name', 5)->count()]);
+    }
+
+    public function fare(Request $request)
+    {
+        $data = $request->validate(['rate' => 'required|numeric']);
+        $fare = new Fare;
+        $fare->rate = $data['rate'];
+        $fare->save();
+
+        return response()->json(['id' => $fare->id]);
     }
 
     public function lateSent(Request $request, Boat $boat)

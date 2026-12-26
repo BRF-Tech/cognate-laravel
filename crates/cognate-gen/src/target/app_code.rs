@@ -2002,6 +2002,15 @@ fn conditional(m: &str, when: &When) -> String {
     )
 }
 
+/// A column of a row in the JSON PHP shows for it.
+fn leaf(field: &str, dated: bool) -> String {
+    if dated {
+        format!("crate::php::date_cast_value(row.{field})?")
+    } else {
+        format!("crate::php::json_leaf(&row.{field})?")
+    }
+}
+
 /// A query's conditions and order, as calls on its builder.
 fn clauses(q: &AppQuery) -> String {
     let m = &q.model;
@@ -2141,6 +2150,11 @@ fn query(q: &AppQuery) -> String {
         QEnd::PluckCast(f, "decrypt") => {
             format!("serde_json::json!(crate::php::decrypt_each({s}.pluck({m}::{f}).await?)?)")
         }
+        QEnd::PluckCast(f, "date") => {
+            format!(
+                "serde_json::Value::Array({s}.pluck({m}::{f}).await?.into_iter().map(crate::php::date_cast_value).collect::<laravel::Result<Vec<_>>>()?)"
+            )
+        }
         QEnd::PluckCast(f, _) => {
             format!("serde_json::json!(crate::php::hash_texts({s}.pluck({m}::{f}).await?))")
         }
@@ -2171,11 +2185,11 @@ fn query(q: &AppQuery) -> String {
             format!("i64::try_from({s}.update_values({values}).await?).unwrap_or(i64::MAX)")
         }
         QEnd::GetFields(fields, true) => {
-            let columns: Vec<String> = fields.iter().map(|(f, _)| format!("{m}::{f}")).collect();
+            let columns: Vec<String> = fields.iter().map(|(f, ..)| format!("{m}::{f}")).collect();
             let parts: Vec<String> = fields
                 .iter()
                 .enumerate()
-                .map(|(i, (_, c))| format!("{}: (crate::php::json_leaf(&row.{i})?)", lit(c)))
+                .map(|(i, (_, c, dated))| format!("{}: ({})", lit(c), leaf(&i.to_string(), *dated)))
                 .collect();
             format!(
                 "serde_json::Value::Array(crate::php::columns({s}.select_column({}), ({},)).await?.into_iter().map(|row| Ok(serde_json::json!({{ {} }}))).collect::<laravel::Result<Vec<_>>>()?)",
@@ -2189,7 +2203,7 @@ fn query(q: &AppQuery) -> String {
             // Outside a request, propagate the first failure out of the iterator.
             let parts: Vec<String> = fields
                 .iter()
-                .map(|(f, c)| format!("{}: (crate::php::json_leaf(&row.{f})?)", lit(c)))
+                .map(|(f, c, dated)| format!("{}: ({})", lit(c), leaf(f, *dated)))
                 .collect();
             format!(
                 "serde_json::Value::Array({s}.get().await?.into_iter().map(|row| Ok(serde_json::json!({{ {} }}))).collect::<laravel::Result<Vec<_>>>()?)",
@@ -2332,8 +2346,8 @@ mod tests {
         let fields = query(&packets(
             QEnd::GetFields(
                 vec![
-                    ("weight".into(), "weight".into()),
-                    ("cost".into(), "cost".into()),
+                    ("weight".into(), "weight".into(), false),
+                    ("cost".into(), "cost".into(), false),
                 ],
                 false,
             ),

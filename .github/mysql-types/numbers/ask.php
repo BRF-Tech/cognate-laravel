@@ -11,6 +11,7 @@ $cases = [];
 $send = function (string $m, string $p, ?array $b = null) use (&$cases) { $cases[] = [$m, $p, 'application/json', $b === null ? '' : json_encode($b, JSON_PRESERVE_ZERO_FRACTION)]; if ($b && count(array_filter($b, 'is_string')) === count($b)) { $cases[] = [$m, $p, 'application/x-www-form-urlencoded', http_build_query($b)]; } };
 
 foreach (['sounding', 'price', 'birth'] as $x) { foreach (['part', 'each', 'one', 'first'] as $y) { $send('GET', "some/$x/$y"); } }
+foreach (['sounding', 'birth'] as $x) { foreach (['bound', 'list'] as $y) { $send('GET', "some/$x/$y"); } }
 foreach (['prices', 'soundings', 'births'] as $p) { foreach (['', '/1', '/2', '/3', '/4', '/5', '/9'] as $x) { $send('GET', $p.$x); } }
 foreach (['days', 'days/1', 'days/2', 'soundings/1/twice', 'soundings/2/twice', 'soundings/3/twice', 'soundings/4/twice', 'soundings/5/twice'] as $x) { $send('GET', $x); }
 foreach ([1, 2, 3, 4] as $n) { $send('PUT', "prices/$n/name", ['name' => 'new']); }

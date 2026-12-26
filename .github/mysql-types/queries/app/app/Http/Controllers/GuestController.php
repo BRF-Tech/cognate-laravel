@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Flag;
 use App\Models\Guest;
 use Illuminate\Http\Request;
 
@@ -41,6 +42,35 @@ class GuestController extends Controller
     public function leave(Request $request)
     {
         return response()->json($this->drop($request->input('tag')));
+    }
+
+    // The same comparison in each statement: a strict session refuses in a write what a read only
+    // warns about.
+    public function tagged(Request $request)
+    {
+        return response()->json(Guest::where('tag', $request->input('tag'))->orderBy('id')->pluck('id'));
+    }
+
+    public function untag(Request $request)
+    {
+        return response()->json(Guest::where('tag', $request->input('tag'))->delete());
+    }
+
+    // MySQL reads the one row a unique key names before it checks the rest, and then a number
+    // compared with text is no error.
+    public function unflag(Request $request, Guest $guest)
+    {
+        return response()->json($guest->flags()->where('note', $request->input('note'))->delete());
+    }
+
+    public function unflagOne(Request $request, int $id)
+    {
+        return response()->json(Flag::where('id', $id)->where('note', $request->input('note'))->delete());
+    }
+
+    public function retag(Request $request)
+    {
+        return response()->json(Guest::where('tag', $request->input('tag'))->update(['score' => 8]));
     }
 
     // The value in a variable of its own, and from a method.

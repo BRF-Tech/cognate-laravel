@@ -6,9 +6,19 @@ where
     D: Copy + Into<Option<laravel::time::civil::Date>>,
     S: serde::Serializer,
 {
-    let Some(day) = (*day).into() else {
-        return s.serialize_none();
+    let shown = date_cast_value(*day).map_err(serde::ser::Error::custom)?;
+    serde::Serialize::serialize(&shown, s)
+}
+
+/// [`date_cast_json`] of a value on its own: a column a query picks.
+pub fn date_cast_value<D>(day: D) -> laravel::Result<Value>
+where
+    D: Copy + Into<Option<laravel::time::civil::Date>>,
+{
+    let Some(day) = day.into() else {
+        return Ok(Value::Null);
     };
+<<<<<<< HEAD
     let tz = crate::clock::timezone();
     match crate::clock::from_db_text_in(&day.to_string(), tz) {
         Ok(at) => serde::Serialize::serialize(&time_json(at.at()), s),
@@ -46,4 +56,8 @@ fn the_last_day_of_the_year_9999_is_json() {
         let tz = laravel::time::tz::TimeZone::get(zone).unwrap();
         assert_eq!(last_days_json(day, &tz).as_deref(), want, "{zone}");
     }
+=======
+    let at = crate::clock::from_db_text_in(&day.to_string(), crate::clock::timezone())?;
+    Ok(time_json(at.at()))
+>>>>>>> dac578196bcafbd0f145a630ef231acb18ebb44f
 }

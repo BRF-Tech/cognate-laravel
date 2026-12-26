@@ -15,5 +15,7 @@ Route::get('quiets', [StampController::class, 'quiets']);
 Route::put('quiets/{quiet}', [StampController::class, 'rename']);
 Route::get('some/stamp/part', [PartController::class, 'stampPart']);
 Route::get('some/stamp/each', [PartController::class, 'stampEach']);
+Route::get('some/stamp/bound', [PartController::class, 'stampBound']);
+Route::get('some/stamp/list', [PartController::class, 'stampList']);
 Route::get('some/stamp/one', [PartController::class, 'stampOne']);
 Route::get('some/stamp/first', [PartController::class, 'stampFirst']);

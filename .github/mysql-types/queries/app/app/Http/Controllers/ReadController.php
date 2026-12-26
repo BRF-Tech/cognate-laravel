@@ -165,16 +165,16 @@ class ReadController extends Controller
         return Boat::where('name', $data['name'])->where('berth', '>=', $data['berth'])->orderBy('id')->get();
     }
 
-    private function graded(string $name, int $grade)
+    private function graded(string $name, int $grade): int
     {
-        return Hand::where('name', $name)->where('grade', $grade)->orderBy('id')->get();
+        return Hand::where('name', $name)->where('grade', $grade)->count();
     }
 
     public function helped(Request $request)
     {
         $data = $request->validate(['name' => 'required|string', 'grade' => 'required|integer']);
 
-        return $this->graded($data['name'], $data['grade']);
+        return response()->json($this->graded($data['name'], $data['grade']));
     }
 
     // PHP's rows may come in the order of the index on the name.
@@ -203,7 +203,7 @@ class ReadController extends Controller
         return response()->json([
             'past' => Fare::where('day', '<', now())->orderBy('id')->pluck('id'),
             'today' => Fare::where('day', now())->orderBy('id')->pluck('id'),
-            'month' => Fare::where('day', '>', now()->addMonth())->orderBy('id')->pluck('id'),
+            'month' => Fare::where('day', '>', now()->addMonths(1))->orderBy('id')->pluck('id'),
         ]);
     }
 

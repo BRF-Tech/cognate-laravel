@@ -1431,6 +1431,15 @@ fn php_rs(app: &App) -> String {
             "Driver::Sqlite => Ok(IntKey(Bound::Text(Some(text.into())))),",
             "Driver::Sqlite | Driver::MySql => Ok(IntKey(Bound::Text(Some(text.into())))),",
         );
+        // laravel-rust keeps a statement for the next values, and the server settles a parameter's
+        // type with the first: only a date reads the same in a kept one.
+        let start = "    use laravel::db::{Driver, Value as Bound};\n    let postgres = matches!(driver, Driver::Postgres);\n    let int = |n: i64|";
+        assert!(s.contains(start), "int_key() changed");
+        s = s.replace(
+            start,
+            &format!("    if bits == 0 && !a_date(&v) {{\n        return Err(not_translated(\"a value that is no date, compared with a column of dates\"));\n    }}\n{start}"),
+        );
+        s.push_str(include_str!("../../templates/laravel-rust/mysql_dates.rs"));
         // A value of another type than its column, of any type, is bound the same way.
         s = s.replace(
             "impl laravel::model::ComparableTo<i64> for IntKey {}\nimpl laravel::model::ComparableTo<Option<i64>> for IntKey {}\nimpl laravel::model::ComparableTo<i32> for IntKey {}\nimpl laravel::model::ComparableTo<Option<i32>> for IntKey {}\nimpl laravel::model::ComparableTo<i16> for IntKey {}\nimpl laravel::model::ComparableTo<Option<i16>> for IntKey {}\n",
@@ -1514,6 +1523,16 @@ fn php_rs(app: &App) -> String {
         "../../templates/laravel-rust/php_json_float.rs"
     ));
     s.push_str("\n/// The values of a `whereIn($col, $list)` / `whereNotIn()` list, each bound on its own as PHP binds\n/// it (`Query\\Builder::whereIn()`, Laravel 13.45 `Query/Builder.php:1479-1513`: no value is\n/// dropped, so a `not in` list that holds a null matches no row). A list in the list is PHP's\n/// `InvalidArgumentException` when a one-level flatten changes the count (`:1503-1505`), otherwise\n/// the error of binding an array.\nfn where_in_items(v: Value) -> laravel::Result<Vec<Value>> {\n    let items: Vec<Value> = match v {\n        Value::Array(a) => a,\n        Value::Object(o) => o.into_iter().map(|(_, v)| v).collect(),\n        other => return Err(type_error(format!(\"whereIn() expects an array, {} given\", php_type(&other)))),\n    };\n    let flattened: usize = items\n        .iter()\n        .map(|item| match item {\n            Value::Array(a) => a.len(),\n            Value::Object(o) => o.len(),\n            _ => 1,\n        })\n        .sum();\n    if flattened != items.len() {\n        return Err(error(\n            &[\"InvalidArgumentException\", \"LogicException\", \"Exception\", \"Throwable\"],\n            \"Nested arrays may not be passed to whereIn method.\".to_owned(),\n        ));\n    }\n    Ok(items)\n}\n\n/// `whereIn($col, $list)` / `whereNotIn()` on an integer column of `bits` bits: each value as\n/// [`int_key`] binds it. A list in the list is the error of binding an array.\npub fn int_list(v: Value, bits: i64) -> laravel::Result<Vec<IntKey>> {\n    let driver = laravel::db::default_connection()?.driver();\n    int_list_on(driver, v, bits)\n}\n\nfn int_list_on(driver: laravel::db::Driver, v: Value, bits: i64) -> laravel::Result<Vec<IntKey>> {\n    let bind = |item: Value| match item {\n        Value::Array(_) | Value::Object(_) => Err(bind_opt_int(item).err().unwrap_or_else(|| not_translated(\"an array in a whereIn() list\"))),\n        item => int_key_on(driver, item, bits, \"eq\"),\n    };\n    where_in_items(v)?.into_iter().map(bind).collect()\n}\n\n/// `whereIn($col, $list)` / `whereNotIn()` on a text column: each value as [`bind_opt_text`] binds\n/// it (`null` as SQL's `NULL`, a bool as 1 or 0, a number as its `(string)`).\npub fn text_list(v: Value) -> laravel::Result<Vec<Option<String>>> {\n    where_in_items(v)?.into_iter().map(bind_opt_text).collect()\n}\n");
+    if app.driver == Driver::MySql {
+        // `Query\Builder::getBindings()` flattens the list all the way: `[[1]]` binds 1.
+        let item = "        Value::Array(_) | Value::Object(_) => Err(bind_opt_int(item).err().unwrap_or_else(|| not_translated(\"an array in a whereIn() list\"))),\n";
+        assert!(s.contains(item), "the list of whereIn() changed");
+        s = s.replace(
+            item,
+            "        Value::Array(_) | Value::Object(_) => int_key_on(driver, only_value(item)?, bits, \"eq\"),\n",
+        );
+        s.push_str("\n/// The one value of an array that holds a single one, however deep.\nfn only_value(v: Value) -> laravel::Result<Value> {\n    let mut items: Vec<Value> = match v {\n        Value::Array(a) => a,\n        Value::Object(o) => o.into_iter().map(|(_, v)| v).collect(),\n        v => return Ok(v),\n    };\n    match (items.pop(), items.is_empty()) {\n        (Some(v), true) => only_value(v),\n        _ => Err(not_translated(\"an array in a whereIn() list\")),\n    }\n}\n");
+    }
     if !app.services.is_empty() {
         s.push_str(PHP_CONFIG);
     }
@@ -3708,8 +3727,8 @@ const ROWS: &str = r#"                let mut found = 0;
                 }
                 if name == "exists" { found == texts.len() } else { found == 0 }
 "#;
-const MYSQL_ROWS: &str = r#"                if texts.iter().any(|v| !v.is_string() && v.as_i64().is_none()) {
-                    return Err(gap("a value that is no text or whole number"));
+const MYSQL_ROWS: &str = r#"                if texts.iter().any(|v| !v.is_string() && !v.is_number() && !v.is_boolean()) {
+                    return Err(gap("a value that is no text, number or bool"));
                 }
                 let list = matches!(value, Value::Array(_)) && name == "exists";
                 let (found, needed) = rows_found(&args[0], column, &texts, list, skip).await?;
@@ -3759,7 +3778,42 @@ fn rules_rs(app: &App) -> String {
     let database = if asked.is_empty() {
         "\n/// No rule of the app asks for a row.\nasync fn row_exists(_table: &str, _column: &str, _value: &Value, _skip: Option<(&str, &str)>) -> laravel::Result<bool> {\n    Err(not_translated(\"a row in a validation rule\"))\n}\n".to_owned()
     } else if mysql {
-        "\n".to_owned() + include_str!("../../templates/laravel-rust/rules_database_mysql.rs")
+        let bound = match app.migration.mysql.as_ref().map(|m| m.rule_values) {
+            Some(RuleValues::AsText) => {
+                "match value {\n            Value::Bool(b) => text(if *b { \"1\" } else { \"0\" }),\n            _ => text(&shown),\n        }"
+            }
+            Some(RuleValues::AsSent) => {
+                "match value {\n            Value::Bool(b) => Bound::BigInteger(Some(i64::from(*b))),\n            _ => value.as_i64().map_or_else(|| text(&shown), |n| Bound::BigInteger(Some(n))),\n        }"
+            }
+            Some(RuleValues::Unknown) | None => {
+                "match value {\n            Value::String(_) => text(&shown),\n            _ => return Err(not_translated(\"a number or a bool in a rule that asks the database: Laravel's version says how it is compared\")),\n        }"
+            }
+        };
+        asked.sort();
+        asked.dedup();
+        // A column no model has may hold dates.
+        let dates: Vec<String> = asked
+            .iter()
+            .filter(|(table, column)| {
+                app.models
+                    .iter()
+                    .filter(|m| m.table == *table)
+                    .flat_map(|m| &m.fields)
+                    .find(|f| f.column.as_deref().unwrap_or(&f.name) == column)
+                    .is_none_or(|f| {
+                        matches!(
+                            f.ty,
+                            FieldType::Date | FieldType::Timestamp | FieldType::DateTime
+                        )
+                    })
+            })
+            .map(|(table, column)| format!("({}, {})", lit(table), lit(column)))
+            .collect();
+        format!(
+            "\n/// The columns the app's `exists` and `unique` rules ask that may hold dates.\nconst DATES: &[(&str, &str)] = &[{}];\n\n",
+            dates.join(", ")
+        ) + &include_str!("../../templates/laravel-rust/rules_database_mysql.rs")
+            .replace("COGNATE_RULE_VALUE", bound)
     } else {
         asked.sort();
         asked.dedup();

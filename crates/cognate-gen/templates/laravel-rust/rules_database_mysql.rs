@@ -1,7 +1,7 @@
 /// The rows Laravel's `DatabasePresenceVerifier` counts for a rule's values (`getCount()`, and
 /// `getMultiCount()` for an array's), but for the one whose column `skip` names holds the value
-/// beside it, and how many `exists` needs. The statement and the bound values are PHP's, a number
-/// as a number and a text as a text, so the server converts and collates them as it does there.
+/// beside it, and how many `exists` needs. The statement and the bound values are PHP's, so the
+/// server converts and collates them as it does there.
 async fn rows_found(table: &str, column: &str, values: &[&Value], list: bool, skip: Option<(&str, &str)>) -> laravel::Result<(i64, i64)> {
     use laravel::db::Value as Bound;
     let name = |name: &str| {
@@ -11,17 +11,17 @@ async fn rows_found(table: &str, column: &str, values: &[&Value], list: bool, sk
         }
         Ok(format!("`{name}`"))
     };
+    if DATES.contains(&(table, column)) && !values.iter().all(|v| crate::php::a_date(v)) {
+        return Err(not_translated("a value that is no date, looked up in a column that may hold dates"));
+    }
     let text = |text: &str| Bound::Text(Some(text.to_owned().into()));
     let (table, column) = (name(table)?, name(column)?);
     let mut bound: Vec<Bound<'static>> = Vec::new();
     let mut texts: Vec<String> = Vec::new();
     for value in values {
-        bound.push(match value.as_i64() {
-            Some(n) => Bound::BigInteger(Some(n)),
-            None => text(value.as_str().unwrap_or_default()),
-        });
         // `array_unique()` compares the values as texts.
         let shown = scalar(value)?.unwrap_or_default();
+        bound.push(COGNATE_RULE_VALUE);
         if !texts.contains(&shown) {
             texts.push(shown);
         }

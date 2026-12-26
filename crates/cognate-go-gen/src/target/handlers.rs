@@ -8007,7 +8007,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 (self.fallible(format!("php.Count(r, {b})")), Ty::Int)
             }
             QEnd::Exists => (self.fallible(format!("{b}.Exists(r)")), Ty::Bool),
-            QEnd::Pluck(col) => {
+            // The type of a `date` column shows it as PHP does.
+            QEnd::Pluck(col) | QEnd::PluckCast(col, "date") => {
                 let _ = self.tiny_slot(m, col);
                 let Some(f) = m.fields.iter().find(|f| &f.name == col) else {
                     return unsupported("pluck() of a column the model doesn't have", col.clone());
@@ -8043,7 +8044,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             QEnd::GetFields(fields, alone) => {
                 let rows = if *alone {
-                    let columns: Vec<String> = fields.iter().map(|(_, c)| quote(c)).collect();
+                    let columns: Vec<String> = fields.iter().map(|(_, c, _)| quote(c)).collect();
                     self.fallible(format!("php.GetColumns(r, {b}, {})", columns.join(", ")))
                 } else {
                     self.fallible(format!("php.Get(r, {b})"))
@@ -8051,7 +8052,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 let t = self.temp();
                 let mut parts = Vec::new();
-                for (f, column) in fields {
+                for (f, column, _) in fields {
                     let Some(x) = m.fields.iter().find(|x| &x.name == f) else {
                         return unsupported("get() of a column the model doesn't have", f.clone());
                     };

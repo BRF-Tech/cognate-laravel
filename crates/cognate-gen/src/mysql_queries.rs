@@ -199,6 +199,7 @@ fn may_be_number(e: &E, numbers: &BTreeSet<String>) -> bool {
             | AppE::Url(_)
             | AppE::PreferredLanguage(_)
             | AppE::Call { .. } => false,
+            AppE::Clock { op: "format", .. } => false,
             AppE::Column { value, .. } => again(value),
             AppE::MatchSome { some, none, .. } => again(some) || again(none),
             AppE::OptChain { of, body } | AppE::OptThen { of, body } => {

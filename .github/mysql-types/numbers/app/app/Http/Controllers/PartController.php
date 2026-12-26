@@ -27,6 +27,17 @@ class PartController extends Controller
         ]);
     }
 
+    // A statement with a bound value gives a float as its bits, one without as its text.
+    public function soundingBound()
+    {
+        return response()->json(Sounding::where('id', '>', 0)->orderBy('id')->get(['id', 'four', 'fourcast']));
+    }
+
+    public function soundingList()
+    {
+        return response()->json(Sounding::where('id', '>', 0)->orderBy('id')->pluck('four'));
+    }
+
     public function soundingOne()
     {
         return response()->json(['dbl' => Sounding::where('id', '!=', 'x')->value('dbl'), 'four' => Sounding::where('id', '!=', 'x')->value('four'), 'fourcast' => Sounding::where('id', '!=', 'x')->value('fourcast')]);
@@ -76,6 +87,16 @@ class PartController extends Controller
             'day' => Birth::pluck('day'),
             'born' => Birth::pluck('born'),
         ]);
+    }
+
+    public function birthBound()
+    {
+        return response()->json(Birth::where('id', '>', 0)->orderBy('id')->get(['born']));
+    }
+
+    public function birthList()
+    {
+        return response()->json(Birth::orderBy('id')->pluck('born'));
     }
 
     public function birthOne()
