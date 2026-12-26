@@ -3955,22 +3955,23 @@ fn an_encrypted_column_of_a_related_model_is_a_named_501() {
     let anchors = "\\App\\Models\\Anchor::with('barge')->orderBy('id')->get()";
     let was = format!("return view('ledger.anchors', ['anchors' => {anchors}]);");
     assert_eq!(text.matches(&was).count(), 1);
-    for (what, hidden, named, now) in [
+    for (what, class, hidden, named, now) in [
         (
             "JSON",
+            "Barge",
             false,
             "`Barge::name` (cast `encrypted`)",
             format!("return response()->json({anchors});"),
         ),
         // A page may read what `$hidden` keeps out of JSON.
-        ("a view", true, "name`", was.clone()),
+        ("a view", "Anchor", true, "`Anchor::name`", was.clone()),
     ] {
-        let facts = confirmed("routes-app", "Barge", hidden);
+        let facts = confirmed("routes-app", class, hidden);
         std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
         std::fs::write(&controller, text.replace(&was, &now)).unwrap();
         std::fs::write(
             app.join("resources/views/ledger/anchors.blade.php"),
-            "@foreach ($anchors as $anchor)\n@php($barge = $anchor->barge)\n<p>{{ $barge->name }}</p>\n@endforeach\n",
+            "@php($first = $anchors[0])\n<p>{{ $first->name }}</p>\n",
         )
         .unwrap();
         let unit = unit(&outputs_of(&opts, true), "LedgerController@anchors");
