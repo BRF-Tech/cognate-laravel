@@ -50,11 +50,18 @@ pub async fn permit_desk_admit(mut holder: String, mut code: String, mut note: O
             let cognate_v2 = Some(crate::clock::db_time(crate::clock::now()));
             if cognate_v0 != permit.holder_id || cognate_v1 != permit.state || crate::php::time_changed_opt(cognate_v2, permit.held_at) {
                 let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-                laravel::model::update!(Permit::query().filter(Permit::id.eq(permit.id)) { holder_id: cognate_v0.clone(), state: cognate_v1.clone(), held_at: cognate_v2.clone(), updated_at: cognate_now.clone() }).await?;
+                let mut cognate_update = Permit::query().filter(Permit::id.eq(permit.id)).update();
+                cognate_update = cognate_update.holder_id(cognate_v0.clone());
+                cognate_update = cognate_update.state(cognate_v1.clone());
+                if crate::php::time_changed_opt(cognate_v2, permit.held_at) { cognate_update = cognate_update.held_at(cognate_v2.clone()); }
+                cognate_update = cognate_update.updated_at(cognate_now.clone());
+                cognate_update.await?;
                 permit.holder_id = cognate_v0;
                 permit.state = cognate_v1;
                 permit.held_at = cognate_v2;
                 permit.updated_at = cognate_now;
+            } else {
+                permit.held_at = cognate_v2;
             }
         }
     } else if permit.holder_id.clone() != Some(owner.id) {
