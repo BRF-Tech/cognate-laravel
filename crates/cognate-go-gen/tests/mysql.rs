@@ -1641,6 +1641,77 @@ fn what_reads_the_tenant_after_a_caught_error_of_another_tenants_callback_is_a_g
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
+/// The same in an application without a tenant model: whatever may throw in the callback, and
+/// whatever the `catch` writes then on the current connection.
+#[test]
+fn a_write_after_a_caught_error_of_central_is_a_gap_without_a_tenant_model() {
+    const STORE: &str = r"handler:App\Http\Controllers\BerthController@store";
+    const GAP: &str = "code after a caught error of $tenant->run() or tenancy()->central()";
+    const ABORT: &str = "if (Berth::query()->where('id', 2)->exists()) { abort(409); }";
+    const UPDATE: &str = "Mark::query()->where('id', 1)->update(['name' => 'lost']);";
+    let mut bad = Vec::new();
+    // Each of these may throw; the last three may have a gap of their own.
+    let sources = [
+        ("abort()", ABORT, false),
+        ("findOrFail()", "Berth::query()->findOrFail(2);", false),
+        (
+            "a query",
+            "Berth::query()->where('id', 2)->update(['name' => 'b']);",
+            false,
+        ),
+        ("throw", "if (Berth::query()->where('id', 2)->exists()) { throw new \\RuntimeException('lost'); }", false),
+        ("a method", "$this->leave();", true),
+        (
+            "validate()",
+            "request()->validate(['name' => 'required']);",
+            true,
+        ),
+        (
+            "authorize()",
+            "\\Illuminate\\Support\\Facades\\Gate::authorize('moor');",
+            true,
+        ),
+    ]
+    .map(|(name, inside, own)| (name, inside, UPDATE, Some(own)));
+    let writes = [
+        ("delete()", "Mark::query()->where('id', 1)->delete();"),
+        ("create()", "Mark::query()->create(['name' => 'lost']);"),
+        (
+            "updateOrCreate()",
+            "Mark::query()->updateOrCreate(['name' => 'lost'], ['name' => 'lost']);",
+        ),
+        (
+            "save()",
+            "$mark = Mark::query()->where('id', 1)->firstOrFail(); $mark->name = 'lost'; $mark->save();",
+        ),
+    ]
+    .map(|(name, write)| (name, ABORT, write, Some(false)));
+    // The central database is the same one either way.
+    let central = [(
+        "a central model",
+        ABORT,
+        "Berth::query()->where('id', 1)->update(['name' => 'kept']);",
+        None,
+    )];
+    for (name, inside, write, gap) in sources.into_iter().chain(writes).chain(central) {
+        let store = format!(
+            "try {{ tenancy()->central(function () {{ {inside} }}); }} catch (\\Throwable $e) {{ {write} return response()->noContent(); }} return response()->noContent();"
+        );
+        for (n, out) in berth_app("mysql", true, "", &store).iter().enumerate() {
+            let found = gaps(out, STORE);
+            let named = found.iter().any(|g| g.starts_with(GAP));
+            let ok = match gap {
+                Some(own) => named || (own && !found.is_empty()),
+                None => found.is_empty(),
+            };
+            if !ok {
+                bad.push(format!("target {n}: {name}: {found:?}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
 /// A controller's `store` (updateOrCreate) and `draft` (firstOrNew and save) of a model whose
 /// observer has `created` and `updated` with this body. The model is a central one, or the
 /// controller names its connection with `on()`.
@@ -1649,6 +1720,16 @@ fn observed_berth(central: bool, body: &str) -> [Generated; 2] {
 }
 
 fn observed_berth_on(driver: &str, central: bool, body: &str) -> [Generated; 2] {
+    berth_app(
+        driver,
+        central,
+        body,
+        "BERTH->updateOrCreate(['name' => 'a'], ['name' => 'b']); return response()->noContent();",
+    )
+}
+
+/// The same with this body of `store`.
+fn berth_app(driver: &str, central: bool, body: &str, store: &str) -> [Generated; 2] {
     let (id, text, time) = if driver == "mysql" {
         ("bigint unsigned", "varchar(255)", "timestamp")
     } else {
@@ -1780,11 +1861,14 @@ class BerthObserver {{
         &r"<?php
 namespace App\Http\Controllers;
 use App\Models\Berth;
+use App\Models\Mark;
 class BerthController {
-    public function store() { BERTH->updateOrCreate(['name' => 'a'], ['name' => 'b']); return response()->noContent(); }
+    public function store() { STORE }
+    private function leave(): void { abort(409); }
     public function draft() { $berth = BERTH->firstOrNew(['name' => 'a']); $berth->name = 'b'; $berth->save(); return response()->noContent(); }
 }
 "
+        .replace("STORE", store)
         .replace("BERTH", berth),
     );
     let mut facts: serde_json::Value =

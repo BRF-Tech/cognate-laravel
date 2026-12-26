@@ -315,6 +315,36 @@ class BargeController {
         }
         return response()->noContent();
     }
+    public function quaylostnew() {
+        try {
+            tenancy()->central(function () { Quay::where('id', 9)->firstOrFail(); });
+        } catch (\Throwable $e) {
+            Mark::query()->create(['name'=>'lost']);
+            return response()->noContent();
+        }
+        return response()->noContent();
+    }
+    public function quaylostsave() {
+        try {
+            tenancy()->central(function () { if (Quay::where('id', 2)->exists()) { throw new \RuntimeException('lost'); } });
+        } catch (\Throwable $e) {
+            $barge = Barge::where('id', 1)->firstOrFail();
+            $barge->name = 'lost';
+            $barge->save();
+            return response()->noContent();
+        }
+        return response()->noContent();
+    }
+    public function quaylostdrop() {
+        try {
+            tenancy()->central(function () { $this->leave(); });
+        } catch (\Throwable $e) {
+            Barge::where('id', 1)->delete();
+            return response()->noContent();
+        }
+        return response()->noContent();
+    }
+    private function leave(): void { if (Quay::where('id', 2)->exists()) { abort(409); } }
     public function quaycaught() {
         try {
             tenancy()->central(function () { if (Quay::where('id', 2)->exists()) { abort(409); } });
@@ -398,7 +428,7 @@ PHP
         ($barge | .class="App\\Models\\Entry" | .raw.class=.class | .raw.table="entries"
            | .raw.relations=[] | .raw.attributes |= (map(select(.name=="name" or .name=="id")) + [(.[]|select(.name=="name")|.name="slug"|.unique=true)]))
       ] |
-      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","quays","ornull","ornotnull","quayon","quayonwhere","quaycount","quaygiven","quaynamed","quayset","quaydrop","quayfirst","quayupsert","quaygone","quayundone","quaymade","quayfilled","quaysaved","quayforced","quaydraft","quayread","centralundone","movefirst","movesecond","movethird","berthmade","berthchanged","berthdouble","berthclash","berthrefused","berthundone","berthcentral","berthnew","berthsaved","homemade","homechanged","homeundone","homeclash","homeclashed","homesaved","quaybarge","quaybargenew","quaybargeold","quayoutside","quaymove","quaylost","quaycaught"]
+      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","quays","ornull","ornotnull","quayon","quayonwhere","quaycount","quaygiven","quaynamed","quayset","quaydrop","quayfirst","quayupsert","quaygone","quayundone","quaymade","quayfilled","quaysaved","quayforced","quaydraft","quayread","centralundone","movefirst","movesecond","movethird","berthmade","berthchanged","berthdouble","berthclash","berthrefused","berthundone","berthcentral","berthnew","berthsaved","homemade","homechanged","homeundone","homeclash","homeclashed","homesaved","quaybarge","quaybargenew","quaybargeold","quayoutside","quaymove","quaylost","quaylostnew","quaylostsave","quaylostdrop","quaycaught"]
         | to_entries | map(.key as $i | .value as $act | $route |
           .order=$i | .action=("App\\Http\\Controllers\\BargeController@"+$act) |
           (if $act=="refusesent" then .middleware+=["App\\Http\\Middleware\\RefuseSent"]

@@ -170,7 +170,7 @@ namespace {
         },
         "a job's failed()" => function () {
             try {
-                Failing::dispatchSync();
+                Failing::dispatch();
             } catch (RuntimeException) {
             }
         },
@@ -180,6 +180,13 @@ namespace {
 
     $kernel = $app->make(Kernel::class);
     $kernel->bootstrap();
+    Route::aliasMiddleware('in-one', function ($request, $next) {
+        tenancy()->initialize('one');
+        $response = $next($request);
+        Said::at('middleware');
+
+        return $response;
+    });
     $answers = [];
     $n = 0;
     foreach ($cases as $name => $case) {
@@ -189,13 +196,7 @@ namespace {
             Said::at('after');
 
             return 'done';
-        })->middleware([function ($request, $next) {
-            tenancy()->initialize('one');
-            $response = $next($request);
-            Said::at('middleware');
-
-            return $response;
-        }]);
+        })->middleware('in-one');
         Said::$steps = [];
         $response = $kernel->handle(Request::create($uri));
         $answers[$name] = ['status' => $response->getStatusCode(), 'at' => Said::$steps];
