@@ -14,6 +14,7 @@ mod in_rule;
 mod json_flags;
 mod ledger_pages;
 mod loom_values;
+mod named_connections;
 mod null_answers;
 mod observed_writes;
 mod parcel_counts;

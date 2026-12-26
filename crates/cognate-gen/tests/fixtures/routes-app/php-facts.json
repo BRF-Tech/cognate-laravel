@@ -6274,6 +6274,384 @@
         ],
         "explicit_bindings": [],
         "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/open",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@open",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:13",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 250,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/reopen",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@reopen",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:24",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 251,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/keep",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@keep",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:36",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 252,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/renew",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@renew",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:44",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 253,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/make",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@make",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:52",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 254,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/show",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@show",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:60",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 255,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/logbook/list",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@list",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:71",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 256,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/sink",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@sink",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:78",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 257,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/deepen",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@deepen",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:86",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 258,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/change",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@change",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:96",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 259,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/lower",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@lower",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:105",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 260,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/drop",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@drop",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:114",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 261,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/reread",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@reread",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:123",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 262,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/each",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@each",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:132",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 263,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/logbook/read/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@read",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:142",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 264,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/logbook/count",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@count",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:152",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 265,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/write",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@write",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:157",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 266,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/add",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@add",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:167",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 267,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [
@@ -8543,6 +8921,127 @@
               "hidden": false,
               "appended": null,
               "cast": "datetime"
+            },
+            {
+              "name": "created_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            },
+            {
+              "name": "updated_at",
+              "type": "datetime",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "datetime"
+            }
+          ],
+          "relations": [],
+          "events": [],
+          "observers": []
+        }
+      },
+      {
+        "class": "App\\Models\\Logbook",
+        "raw": {
+          "class": "App\\Models\\Logbook",
+          "database": "reporting",
+          "table": "buoys",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "integer",
+              "increments": true,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": "int"
+            },
+            {
+              "name": "name",
+              "type": "varchar",
+              "increments": false,
+              "nullable": false,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "slot",
+              "type": "varchar",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": true,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "depth",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "lit",
+              "type": "tinyint(1)",
+              "increments": false,
+              "nullable": false,
+              "default": "0",
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "marks",
+              "type": "text",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
+            },
+            {
+              "name": "barge_id",
+              "type": "integer",
+              "increments": false,
+              "nullable": true,
+              "default": null,
+              "unique": false,
+              "fillable": true,
+              "hidden": false,
+              "appended": null,
+              "cast": null
             },
             {
               "name": "created_at",

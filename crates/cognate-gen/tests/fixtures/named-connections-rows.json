@@ -1,0 +1,14 @@
+{
+    "create": "CREATE TABLE buoys (id INTEGER PRIMARY KEY, name VARCHAR(20) NOT NULL UNIQUE, slot VARCHAR(20) UNIQUE, depth INTEGER, lit TINYINT(1) NOT NULL DEFAULT 0, marks TEXT, barge_id INTEGER, created_at DATETIME, updated_at DATETIME)",
+    "reset": {
+        "app": [
+            "DELETE FROM buoys",
+            "INSERT INTO buoys (id, name, depth) VALUES (1, 'north', 3), (2, 'east', 5), (3, 'west', 5)"
+        ],
+        "reporting": [
+            "DELETE FROM buoys",
+            "INSERT INTO buoys (id, name, depth) VALUES (1, 'north', 5), (2, 'south', 6)"
+        ]
+    },
+    "rows": "SELECT coalesce(group_concat(id || '|' || name || '|' || coalesce(depth, '-') || '|' || (updated_at IS NOT NULL), ';'), '') FROM (SELECT * FROM buoys ORDER BY id)"
+}
