@@ -17,13 +17,18 @@ foreach (['name', 'active', 'spare', 'payload', 'lit_at', 'updated_at'] as $c) {
     }
 }
 $seed = function () use ($d, $b) {
-    $d->exec('DELETE FROM lanterns');
+    foreach (['tags', 'crates', 'shelves', 'lanterns'] as $t) {
+        $d->exec("DELETE FROM $t");
+    }
     $d->exec('DELETE FROM marks');
     $d->exec('DELETE FROM keepers');
     $d->exec('DELETE FROM leases');
     $d->exec("INSERT INTO leases (id, name, until) VALUES (1, 'a', '9999-12-31'), (2, 'b', '2026-03-29'), (3, 'c', NULL)");
     $d->exec("INSERT INTO keepers (id, name) VALUES ('ada', 'a'), ('7', 'b')");
     $d->exec("INSERT INTO lanterns (id, name, active, spare, payload, lit_at) VALUES (1,'a',{$b(1)},{$b(0)},'{\"a\":1,\"b\":[]}','2026-01-02 03:04:05'),(2,'b',{$b(2)},{$b(5)},'{ \"a\" : 1, \"b\" : [ ] }','2026-01-02 03:04:05.500000'),(3,'c',{$b(-1)},{$b(null)},NULL,NULL),(4,'d',{$b(0)},{$b(-3)},'[1,  2]','2026-01-02 03:04:05.000001')");
+    $d->exec("INSERT INTO crates (id, name, deleted_at) VALUES (1, 'a', NULL), (2, 'b', '2026-01-02 03:04:05')");
+    $d->exec("INSERT INTO shelves (id, name, open) VALUES (1, 'a', {$b(1)}), (2, 'b', {$b(0)})");
+    $d->exec("INSERT INTO tags (id, lantern_id, keeper_id, crate_id, shelf_id) VALUES (1, 1, 'ada', 1, 1), (2, 9, 'Ada', 2, 2), (3, 4, 'gone', 1, 1)");
     if ($pg) {
         $d->query("SELECT setval('lanterns_id_seq', 4)")->fetchAll();
     }
@@ -67,6 +72,13 @@ $cases[] = ['GET', 'leases', null];
 foreach ([1, 2, 3] as $id) {
     foreach (['9999-12-31', '9999-12-30', '2026-03-29', '2026-03-29 12:00:00', null] as $until) {
         $cases[] = ['PUT', "leases/$id", ['name' => 'a', 'until' => $until]];
+    }
+}
+foreach (['lantern', 'keeper', 'crate', 'shelf'] as $to) {
+    $cases[] = ['GET', "tags/$to", null];
+    foreach ([1, 2, 3] as $id) {
+        $cases[] = ['GET', "tags/$id/$to", null];
+        $cases[] = ['GET', "tags/$id/$to/loaded", null];
     }
 }
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);

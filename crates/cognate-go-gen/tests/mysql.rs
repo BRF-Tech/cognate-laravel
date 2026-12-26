@@ -343,6 +343,17 @@ fn reports(
     actions: &[(&str, &str)],
     views: &[(&str, &str)],
 ) -> [Generated; 2] {
+    reports_of(driver, middleware, actions, views, None)
+}
+
+/// `required`: `entries.barge_id` holds a value in every row, with a constraint or without one.
+fn reports_of(
+    driver: &str,
+    middleware: &[(&str, &str)],
+    actions: &[(&str, &str)],
+    views: &[(&str, &str)],
+    required: Option<bool>,
+) -> [Generated; 2] {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
     let dir = tempfile::tempdir().unwrap();
@@ -543,11 +554,22 @@ class {class} {{
         }
         table
     };
+    let mut entries = table("entries", &[("barge_id", key), ("payload", json)]);
+    if let Some(constraint) = required {
+        entries["columns"][2]["nullable"] = false.into();
+        if constraint {
+            entries["foreign_keys"] = serde_json::json!([{
+                "name": "entries_barge_id_foreign", "columns": ["barge_id"],
+                "foreign_table": "barges", "foreign_columns": ["id"],
+                "on_delete": "cascade", "on_update": "no action",
+            }]);
+        }
+    }
     let schema = app.join("schema.json");
     let tables = serde_json::json!({
         "schema": "cognate.db-schema/1",
         "driver": driver,
-        "tables": [table("barges", &[]), table("entries", &[("barge_id", key), ("payload", json)])],
+        "tables": [table("barges", &[]), entries],
     });
     std::fs::write(&schema, serde_json::to_vec(&tables).unwrap()).unwrap();
     let options = Options {
@@ -1043,6 +1065,40 @@ fn named_column_kept(name: &str, ty: &str, shown: &str, cast: Option<&str>) -> O
     });
     assert_eq!(rust.is_some(), go.is_some(), "{name} {ty} {cast:?}");
     rust
+}
+
+// PHP answers `null` for the related row that isn't there. Laravel Rust fails to load it, unless
+// the relation is an `Option`: only a constraint rules it out, and on MySQL one on whole numbers.
+#[test]
+fn a_required_foreign_key_without_a_constraint_may_have_no_row() {
+    let action = (
+        "loaded",
+        "public function loaded() { return Entry::with('barge')->with('named')->orderBy('id')->get(); }\n",
+    );
+    for (driver, constraint, barge) in [
+        ("mysql", false, "BelongsTo<Option<Barge>>"),
+        ("mysql", true, "BelongsTo<Barge>"),
+        ("sqlite", false, "BelongsTo<Option<Barge>>"),
+        ("sqlite", true, "BelongsTo<Barge>"),
+    ] {
+        let [rust, go] = reports_of(driver, &[], &[action], &[], Some(constraint));
+        for out in [&rust, &go] {
+            let found = gaps(out, r"handler:App\Http\Controllers\BargeController@loaded");
+            assert!(found.is_empty(), "{driver} {constraint}: {found:?}");
+        }
+        let code: String = rust
+            .files
+            .iter()
+            .filter(|f| f.path.ends_with(".rs"))
+            .map(|f| f.contents.as_str())
+            .collect();
+        for line in [
+            format!("pub barge: {barge},"),
+            "pub named: BelongsTo<Option<Barge>>,".to_owned(),
+        ] {
+            assert!(code.contains(&line), "{driver} {constraint}: {line}");
+        }
+    }
 }
 
 #[test]

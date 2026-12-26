@@ -480,7 +480,10 @@ One `#[model]` struct per PHP model:
   never taken for a package's method.
 - **Relations** from `model:show`, with their arguments read from the relation method's
   `return $this->belongsTo(...)`: `belongs_to`, `has_one` (always `Option`), `has_many`,
-  `belongs_to_many`, `morph_to`, `morph_many`, `morph_one`. Key arguments are written only when
+  `belongs_to_many`, `morph_to`, `morph_many`, `morph_one`. A `belongs_to` is an `Option`, and so
+  is the field of its key column, unless the column is NOT NULL and a foreign key of the
+  database guarantees the row: PHP answers `null` for a row that isn't there. A model with
+  `SoftDeletes` and, on MySQL, a key that isn't a whole number have no such guarantee. Key arguments are written only when
   they differ from Laravel Rust's conventions, and they name Rust fields. The arguments
   are bound to Eloquent's parameters by place or by name, and a key that isn't given is
   Eloquent's default, from the models' own `$primaryKey`. A relation is checked against the
