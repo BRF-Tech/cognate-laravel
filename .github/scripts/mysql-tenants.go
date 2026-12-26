@@ -251,6 +251,38 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// In central() a transaction holds the central connection, and another tenant's code in it uses
+	// that one for a central model.
+	_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
+		return php.OnCentral(r, func(r *web.Request) (struct{}, error) {
+			return php.TransactionValue(r, func(ctx context.Context) (struct{}, error) {
+				if _, err := write("open")(r.WithContext(ctx)); err != nil {
+					return struct{}{}, err
+				}
+				_, err := bridgeapp.RunIn(r.WithContext(ctx), "2", func(r *web.Request) (struct{}, error) {
+					if got, err := php.OnCentral(r, names); err != nil || got != before+",open" {
+						t.Errorf("another tenant in a central transaction read %q, %v; want %q", got, err, before+",open")
+					}
+					reads(r, "tenant-South1:s1,s2,s3")
+
+					return php.OnCentral(r, write("lost"))
+				})
+				if err == nil {
+					err = stop
+				}
+
+				return struct{}{}, err
+			})
+		})
+	})
+	if !errors.Is(err, stop) {
+		t.Errorf("the central transaction's error is %v", err)
+	}
+	reads(r, before)
+	if _, err := db.Exec(r, "DELETE FROM barges WHERE name = 'lost'"); err != nil {
+		t.Fatal(err)
+	}
+
 	// Twice as many tenants at once as keep unused connections: queries with a pause between them,
 	// a transaction that commits, and one that rolls back.
 	var all sync.WaitGroup
@@ -409,6 +441,12 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		{"quayforced", 501, unchanged},
 		{"quaydraft", 501, unchanged},
 		{"quayread", 501, unchanged},
+		// A write that names the central connection for a model that has none of its own.
+		{"quaybarge", 204, unchanged + ",named"},
+		{"quaybargenew", 204, unchanged + ",named"},
+		{"quaybargeold", 204, unchanged},
+		// No tenant is current in central().
+		{"quayoutside", 204, unchanged},
 	} {
 		req := httptest.NewRequest(http.MethodPost, "/api/check/"+want.route, strings.NewReader(""))
 		req.Header.Set("Accept", "application/json")

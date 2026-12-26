@@ -214,6 +214,26 @@ mod tenants {
         })
         .await?;
 
+        // In central() a transaction holds the central connection, and another tenant's code in it
+        // uses that one for a central model.
+        let sent = run_in("1", central(async {
+            laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                write("open").await?;
+                run_in("2", async {
+                    let read = laravel::db::using_connection("mysql", names()).await?;
+                    assert_eq!(read, format!("{before},open"));
+                    assert_eq!(names().await?, "tenant-South1:s1,s2,s3");
+                    laravel::db::using_connection("mysql", write("lost")).await
+                })
+                .await?;
+                Err(laravel::abort(418))
+            })
+            .await
+        }))
+        .await;
+        assert_eq!(sent.unwrap_err().status().as_u16(), 418);
+        assert_eq!(names().await?, before);
+
         // Twice as many tenants at once as keep unused connections.
         let two = |key| async move {
             let (first, second) = tokio::join!(requests(key, 0), requests(key, 1));
@@ -326,6 +346,12 @@ mod tenants {
                 ("quayforced", 501, all),
                 ("quaydraft", 204, "north,south,gone,draft"),
                 ("quayread", 501, all),
+                // A write that names the central connection for a model that has none of its own.
+                ("quaybarge", 204, "north,south,gone,named"),
+                ("quaybargenew", 204, "north,south,gone,named"),
+                ("quaybargeold", 204, all),
+                // No tenant is current in central().
+                ("quayoutside", 204, all),
             ] {
                 let request = app.request(Method::POST, &format!("/api/check/{route}")).header("host", "localhost").header("accept", "application/json").header("x-harbor", "north");
                 let answered = request.await.status().as_u16();
