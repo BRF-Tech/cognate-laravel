@@ -59,7 +59,7 @@ A view is read but not created: MySQL keeps its text with the name of its own da
 the schema file has the view without its text. The report names every view that was left out, and a model on a view isn't
 generated.
 
-Model queries require an auto-incrementing integer `id`, a complete supported row layout
+Model queries require an `id`, an auto-incrementing integer or text, a complete supported row layout
 and `utf8mb4_unicode_ci`. The other columns may be integers of any width, signed or not, with
 or without an `integer` cast. An integer column with a `boolean` cast reads as PHP's `(bool)`;
 without the cast it stays a number, `tinyint(1)` included. A number with a fraction, or text
@@ -68,7 +68,9 @@ written to an integer column: MySQL would round or convert it. So does a row who
 UNSIGNED is above the signed range. A timestamp or datetime column of any name reads and
 writes through its `datetime` cast, with 0 or 6 fractional digits. Without the cast PHP shows
 the stored text, so each use of that column answers a named 501 and the rest of the model
-works. TINYTEXT, TEXT, MEDIUMTEXT and LONGTEXT read alike. A DATE column
+works. TINYTEXT, TEXT, MEDIUMTEXT and LONGTEXT read alike, CHAR too, and text
+that ends with a space answers a named 501 before it is written to a CHAR column. A text key is
+looked up by the column's collation and joined by its exact text, as Eloquent does. A DATE column
 with a `date` cast shows the start of its day in the application's zone; without the cast its
 uses answer a named 501, as a timestamp's do.
 

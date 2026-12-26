@@ -810,10 +810,8 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                 (!field.hidden || matches!(col.name.as_str(), "remember_token" | "password"))
                     && field.name == col.name
                     && match col.name.as_str() {
-                        "id" => {
-                            crate::mysql::integer(&col.ty)
-                                && col.auto_increment
-                                && field.ty == FieldType::I64
+                        "id" if crate::mysql::integer(&col.ty) => {
+                            col.auto_increment && field.ty == FieldType::I64
                         }
                         // Without a date cast PHP holds the text as stored: every use of the
                         // column answers 501 by its name, the other columns of the row don't.
@@ -834,7 +832,6 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                                 _ => false,
                             }
                         }
-                        _ if col.name.ends_with("_id") => false,
                         _ if col.ty == "date" => {
                             field.ty == FieldType::Date
                                 && field.uncast_time.as_ref().is_none_or(|u| u.unknown.is_none())
@@ -856,6 +853,7 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                             field.cast.is_none()
                                 && field.ty == FieldType::Text
                                 && (col.ty.starts_with("varchar(")
+                                    || field.mysql_char
                                     || matches!(
                                         col.ty.as_str(),
                                         "text" | "tinytext" | "mediumtext" | "longtext"
@@ -1409,6 +1407,7 @@ fn analyze_with(
             if four && ty == FieldType::F32 {
                 ty = FieldType::F64;
             }
+            let mysql_char = driver == Driver::MySql && column.ty.starts_with("char(");
             let mysql_float = own_cells && (four || scale.is_some());
             let sqlite_tiny = own_cells
                 && driver == Driver::Sqlite
@@ -1430,6 +1429,7 @@ fn analyze_with(
                 real4,
                 sqlite_tiny,
                 mysql_float,
+                mysql_char,
                 scale,
                 json_text,
                 name,

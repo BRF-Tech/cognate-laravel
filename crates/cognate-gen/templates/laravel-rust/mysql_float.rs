@@ -104,9 +104,28 @@ pub fn opt_fits_decimal(value: Option<f64>, scale: i64) -> laravel::Result<Optio
     value.map(|v| fits_decimal(v, scale)).transpose()
 }
 
+/// Text a CHAR column gives back as it was written: MySQL drops the spaces it ends with, and
+/// PHP's model keeps them until the row is read again.
+pub fn fits_char(value: String) -> laravel::Result<String> {
+    if value.ends_with(' ') {
+        return Err(not_translated("text that ends with a space, written to a CHAR column"));
+    }
+    Ok(value)
+}
+
+pub fn opt_fits_char(value: Option<String>) -> laravel::Result<Option<String>> {
+    value.map(fits_char).transpose()
+}
+
 #[cfg(test)]
 mod mysql_float_tests {
-    use super::{fits_decimal, six_digits};
+    use super::{fits_char, fits_decimal, six_digits};
+
+    #[test]
+    fn a_char_column_keeps_text_without_a_space_at_its_end() {
+        assert_eq!(fits_char(" a b".into()).unwrap(), " a b");
+        assert_eq!(fits_char("a ".into()).unwrap_err().status().as_u16(), 501);
+    }
 
     #[test]
     fn a_float_reads_as_its_six_digits() {

@@ -869,6 +869,8 @@ pub struct Field {
     /// A MySQL FLOAT column, or a DECIMAL one with a float cast: Rust reads its text as PHP
     /// does and holds the number in a type of its own (`crate::php::MysqlFloat`).
     pub mysql_float: bool,
+    /// A MySQL CHAR column, which gives its text back without the spaces it ends with.
+    pub mysql_char: bool,
     /// The scale of a MySQL DECIMAL column with a float cast. PHP's model keeps the number it
     /// was given, the row the rounded one.
     pub scale: Option<u32>,

@@ -8129,6 +8129,14 @@ impl T<'_, '_> {
                 },
                 args: vec![v, E::Int(i64::from(scale))],
             })),
+            None if f.mysql_char => E::App(Box::new(AppE::Php {
+                op: if optional {
+                    "opt_fits_char"
+                } else {
+                    "fits_char"
+                },
+                args: vec![v],
+            })),
             None => v,
         };
         if !f.sqlite_tiny && !f.mysql_float {

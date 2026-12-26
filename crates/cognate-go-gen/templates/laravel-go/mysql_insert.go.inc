@@ -1,8 +1,17 @@
 
-// MySQL 8.4 does not support INSERT RETURNING. The model check requires
-// an auto-increment id and a single pool. Read by the id from this exact
-// statement, on the caller's transaction when there is one.
+// MySQL 8.4 does not support INSERT RETURNING. The model check requires an
+// auto-increment or a text id and a single pool. Read by the text id given, or
+// by the id from this exact statement, on the caller's transaction when there
+// is one.
 func mysqlInsert[T any](ctx context.Context, table string, values db.Values) (T, error) {
+	if id, ok := values["id"].(string); ok {
+		if err := db.Table(table).Insert(ctx, values); err != nil {
+			var zero T
+			return zero, err
+		}
+
+		return db.Table(table).Where("id", "=", id).First[T](ctx)
+	}
 	id, err := db.Table(table).InsertGetID(ctx, values)
 	if err != nil {
 		var zero T
@@ -94,4 +103,24 @@ func OptDayFromText(text *string) (*time.Time, error) {
 	}
 
 	return &t, nil
+}
+
+// FitsChar is text a CHAR column gives back as it was written: MySQL drops the spaces it ends
+// with, and PHP's model keeps them until the row is read again.
+func FitsChar(text string) (string, error) {
+	if strings.HasSuffix(text, " ") {
+		return "", NotTranslatedHere("text that ends with a space, written to a CHAR column")
+	}
+
+	return text, nil
+}
+
+// OptFitsChar is FitsChar of text that may be null (null stays null).
+func OptFitsChar(text *string) (*string, error) {
+	if text == nil {
+		return nil, nil
+	}
+	_, err := FitsChar(*text)
+
+	return text, err
 }

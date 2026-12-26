@@ -5113,6 +5113,16 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.OptRouteInt({}, {})", code(0), code(1)));
                 (t, Ty::Opt(Box::new(Ty::Int)))
             }
+            ("fits_char", [Ty::Str]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.FitsChar({})", code(0)));
+                (t, Ty::Str)
+            }
+            ("opt_fits_char", [Ty::Opt(x)]) if **x == Ty::Str => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptFitsChar({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Str)))
+            }
             ("fits_decimal", [Ty::Float, Ty::Int]) => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.FitsDecimal({}, {})", code(0), code(1)));

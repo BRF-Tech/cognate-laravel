@@ -17,6 +17,8 @@ const FALLIBLE: &[&str] = &[
     "opt_tiny_read",
     "fits_decimal",
     "opt_fits_decimal",
+    "fits_char",
+    "opt_fits_char",
     "config_json",
     "int_from_text",
     "opt_int_from_text",
