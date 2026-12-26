@@ -349,10 +349,27 @@ mod tenants {
             // The observer of such a model writes a row that names no connection: it is in the
             // database that was current, the tenant's here, and its transaction is the tenant's.
             // Without a tenant, and in central(), both are one database.
+            // With a unique name the observer's own insert can fail as createOrFirst() expects its
+            // model's to: PHP reads the model's row again, and has it unless a transaction took it back.
+            let unique = async |query: &'static str| {
+                app.scope(async || -> laravel::Result<_> {
+                    run_in("1", async {
+                        laravel::db::default_connection()?.query(query).statement().await?;
+                        Ok(())
+                    })
+                    .await?;
+                    laravel::db::default_connection()?.query(query).statement().await?;
+                    Ok(())
+                })
+                .await
+                .unwrap();
+            };
+            unique("ALTER TABLE barges ADD UNIQUE barges_name (name)").await;
             for (route, harbor, status, central, own) in [
                 ("berthmade", Some("north"), 204, "north,south,gone,made", ",opened made"),
                 ("berthchanged", Some("north"), 204, "north,renamed,gone", ",changed renamed"),
                 ("berthdouble", Some("north"), 204, "north,south,gone,double,beside", ",opened double"),
+                ("berthclash", Some("north"), 204, "north,south,gone,clash", ""),
                 ("berthrefused", Some("north"), 500, "north,south,gone,refused", ""),
                 ("berthundone", Some("north"), 500, "north,south,gone,kept", ""),
                 ("berthcentral", Some("north"), 500, all, ""),
@@ -361,6 +378,8 @@ mod tenants {
                 ("homemade", None, 204, "north,south,gone,made,opened made", ""),
                 ("homechanged", None, 204, "north,renamed,gone,changed renamed", ""),
                 ("homeundone", None, 500, all, ""),
+                ("homeclash", None, 204, "north,south,gone,homeclash", ""),
+                ("homeclashed", None, 500, all, ""),
                 ("homesaved", None, 204, "north,saved,gone,changed saved", ""),
             ] {
                 let mut request = app.request(Method::POST, &format!("/api/check/{route}")).header("host", "localhost").header("accept", "application/json");
@@ -390,6 +409,7 @@ mod tenants {
                 }
             }
             assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+            unique("ALTER TABLE barges DROP INDEX barges_name").await;
             // One worker: a tenant's job that fails, a central one, then another tenant's.
             for (path, harbor) in [("movefirst", Some("north")), ("movethird", None), ("movesecond", Some("south"))] {
                 let mut request = app.request(Method::POST, format!("/api/check/{path}")).header("host", "localhost").header("accept", "application/json");

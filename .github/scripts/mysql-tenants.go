@@ -474,6 +474,21 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 			}
 		}
 	}
+	// With a unique name the observer's own insert can fail as createOrFirst() expects its model's to:
+	// PHP reads the model's row again, and has it unless a transaction took it back.
+	unique := func(query string) {
+		t.Helper()
+		exec := func(r *web.Request) (struct{}, error) {
+			_, err := db.Exec(r, query)
+
+			return struct{}{}, err
+		}
+		_, own := bridgeapp.RunIn(r, "1", exec)
+		if _, err := exec(r); err != nil || own != nil {
+			t.Fatal(err, own)
+		}
+	}
+	unique("ALTER TABLE barges ADD UNIQUE barges_name (name)")
 	for _, want := range []struct {
 		route, harbor string
 		status        int
@@ -483,6 +498,7 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		{"berthmade", "north", 204, unchanged + ",made", ",opened made"},
 		{"berthchanged", "north", 204, "north,renamed,gone", ",changed renamed"},
 		{"berthdouble", "north", 204, unchanged + ",double,beside", ",opened double"},
+		{"berthclash", "north", 204, unchanged + ",clash", ""},
 		{"berthrefused", "north", 500, unchanged + ",refused", ""},
 		{"berthundone", "north", 500, unchanged + ",kept", ""},
 		{"berthcentral", "north", 500, unchanged, ""},
@@ -492,22 +508,33 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		{"homemade", "", 204, unchanged + ",made,opened made", ""},
 		{"homechanged", "", 204, "north,renamed,gone,changed renamed", ""},
 		{"homeundone", "", 500, unchanged, ""},
+		{"homeclash", "", 204, unchanged + ",homeclash", ""},
+		{"homeclashed", "", 500, unchanged, ""},
 		{"homesaved", "", 501, unchanged, ""},
 	} {
 		landed(want.route, observed(t.Context(), want.route, want.harbor), want.status, want.central, want.own)
 	}
 	// The central database's transaction takes back the model's row and not the tenant's.
-	for route, own := range map[string]string{"berthmade": ",opened made", "berthdouble": ",opened double"} {
+	for _, want := range []struct {
+		route  string
+		status int
+		own    string
+	}{
+		{"berthmade", 204, ",opened made"},
+		{"berthdouble", 204, ",opened double"},
+		{"berthclash", 500, ""},
+	} {
 		var code int
 		if err := php.Transaction(r, func(ctx context.Context) error {
-			code = observed(ctx, route, "north")
+			code = observed(ctx, want.route, "north")
 
 			return stop
 		}); !errors.Is(err, stop) {
-			t.Errorf("%s: the central transaction's error is %v", route, err)
+			t.Errorf("%s: the central transaction's error is %v", want.route, err)
 		}
-		landed(route+" in a central transaction", code, 204, unchanged, own)
+		landed(want.route+" in a central transaction", code, want.status, unchanged, want.own)
 	}
+	unique("ALTER TABLE barges DROP INDEX barges_name")
 
 	// One worker: a tenant's job that fails, a central one, then another tenant's.
 	for _, send := range []struct{ path, harbor string }{{"movefirst", "north"}, {"movethird", ""}, {"movesecond", "south"}} {

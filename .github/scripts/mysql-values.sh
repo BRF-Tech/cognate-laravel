@@ -71,6 +71,9 @@ class BerthObserver {
     public function created(Berth $berth): void {
         if ($berth->name === 'refused') { throw new \RuntimeException('refused'); }
         if ($berth->name === 'double') { Quay::query()->updateOrCreate(['name' => 'beside'], ['name' => 'beside']); }
+        // Names those databases have: the first a tenant's, the second the application's own.
+        if ($berth->name === 'clash') { Logbook::note('n1'); }
+        if ($berth->name === 'homeclash') { Logbook::note('north'); }
         Logbook::note('opened '.$berth->name);
     }
     public function updated(Berth $berth): void { Logbook::note('changed '.$berth->name); }
@@ -280,6 +283,7 @@ class BargeController {
     public function berthmade() { Berth::query()->updateOrCreate(['name'=>'made'], ['name'=>'made']); return response()->noContent(); }
     public function berthchanged() { Berth::query()->updateOrCreate(['name'=>'south'], ['name'=>'renamed']); return response()->noContent(); }
     public function berthdouble() { Berth::query()->updateOrCreate(['name'=>'double'], ['name'=>'double']); return response()->noContent(); }
+    public function berthclash() { Berth::query()->updateOrCreate(['name'=>'clash'], ['name'=>'clash']); return response()->noContent(); }
     public function berthrefused() { Berth::query()->updateOrCreate(['name'=>'refused'], ['name'=>'refused']); return response()->noContent(); }
     public function berthundone() {
         DB::transaction(function () {
@@ -306,6 +310,11 @@ class BargeController {
             Berth::query()->updateOrCreate(['name'=>'lost'], ['name'=>'lost']);
             throw new \RuntimeException('undone');
         });
+        return response()->noContent();
+    }
+    public function homeclash() { Berth::query()->updateOrCreate(['name'=>'homeclash'], ['name'=>'homeclash']); return response()->noContent(); }
+    public function homeclashed() {
+        DB::transaction(function () { Berth::query()->updateOrCreate(['name'=>'homeclash'], ['name'=>'homeclash']); });
         return response()->noContent();
     }
     public function homesaved() { $berth = Berth::query()->firstOrNew(['name'=>'south']); $berth->name = 'saved'; $berth->save(); return response()->noContent(); }
@@ -346,7 +355,7 @@ PHP
         ($barge | .class="App\\Models\\Entry" | .raw.class=.class | .raw.table="entries"
            | .raw.relations=[] | .raw.attributes |= (map(select(.name=="name" or .name=="id")) + [(.[]|select(.name=="name")|.name="slug"|.unique=true)]))
       ] |
-      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","quays","ornull","ornotnull","quayon","quayonwhere","quaycount","quaygiven","quaynamed","quayset","quaydrop","quayfirst","quayupsert","quaygone","quayundone","quaymade","quayfilled","quaysaved","quayforced","quaydraft","quayread","centralundone","movefirst","movesecond","movethird","berthmade","berthchanged","berthdouble","berthrefused","berthundone","berthcentral","berthnew","berthsaved","homemade","homechanged","homeundone","homesaved"]
+      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","quays","ornull","ornotnull","quayon","quayonwhere","quaycount","quaygiven","quaynamed","quayset","quaydrop","quayfirst","quayupsert","quaygone","quayundone","quaymade","quayfilled","quaysaved","quayforced","quaydraft","quayread","centralundone","movefirst","movesecond","movethird","berthmade","berthchanged","berthdouble","berthclash","berthrefused","berthundone","berthcentral","berthnew","berthsaved","homemade","homechanged","homeundone","homeclash","homeclashed","homesaved"]
         | to_entries | map(.key as $i | .value as $act | $route |
           .order=$i | .action=("App\\Http\\Controllers\\BargeController@"+$act) |
           (if $act=="refusesent" then .middleware+=["App\\Http\\Middleware\\RefuseSent"]
