@@ -15,6 +15,8 @@ APP_KEY="base64:$(openssl rand -base64 32)"
 COGNATE_BRIDGE_SECRET=$(openssl rand -hex 32)
 export APP_KEY COGNATE_BRIDGE_SECRET COGNATE_BRIDGE_URL=http://127.0.0.1:9 COGNATE_BRIDGE_BOOT_CHECK=false
 export APP_DEBUG=false APP_NAME=Laravel APP_URL=http://localhost QUEUE_CONNECTION=sync LOG_CHANNEL=null SESSION_DRIVER=file
+# The connection a setting names (kept-columns/app/config/tenancy.php), without a name.
+export KEPT_BLANK=
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$work/target}"
 laravel=$work/laravel
 composer create-project --no-interaction --no-progress --no-scripts --prefer-dist laravel/laravel "$laravel" '^13.0'
@@ -23,6 +25,7 @@ cp -a "$here/app/." "$laravel/"
 cp "$here/bootstrap.php" "$laravel/bootstrap/app.php"
 mkdir -p "$laravel"/storage/framework/{sessions,views,cache/data} "$laravel/storage/logs" "$laravel/bootstrap/cache"
 (cd "$laravel" && composer dump-autoload --quiet --no-scripts)
+DB_CONNECTION=sqlite DB_DATABASE=:memory: php "$here/connections.php" "$laravel"
 (cd "$ci_root" && cargo build --locked -p cargo-cognate -p cargo-cognate-go)
 # use <who>: the database of PHP or of a target in this round.
 use() {

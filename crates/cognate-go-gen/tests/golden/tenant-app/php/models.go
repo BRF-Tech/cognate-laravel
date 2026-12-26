@@ -8,6 +8,7 @@ import (
 	"errors"
 	"maps"
 	"math"
+	"os"
 	"reflect"
 	"slices"
 	"strconv"
@@ -44,6 +45,22 @@ func OnCentral[T any](r *web.Request, fn func(r *web.Request) (T, error)) (T, er
 	}
 
 	return fn(r.WithContext(central.Context(r.Context())))
+}
+
+// OnNamed is OnCentral for a model whose connection a setting names (its getConnectionName()), read
+// from the environment variable env. PHP reads the current connection where that gives an empty
+// name; fn doesn't run then.
+func OnNamed[T any](r *web.Request, setting, env string, fn func(r *web.Request) (T, error)) (T, error) {
+	if raw, set := os.LookupEnv(env); set {
+		switch strings.ToLower(raw) {
+		case "", `""`, "empty", "(empty)", "null", "(null)", "false", "(false)":
+			var none T
+
+			return none, NotTranslatedHere("a model whose connection has no name: config(" + setting + ") is empty")
+		}
+	}
+
+	return OnCentral(r, fn)
 }
 
 // QueryException are the classes of a database error PHP's PDO raises.

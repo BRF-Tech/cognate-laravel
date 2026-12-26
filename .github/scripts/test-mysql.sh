@@ -180,4 +180,45 @@ for target in "${targets[@]}"; do
     go) mysql_values go "$work/clock-go" 18102 go_schema ;;
     esac
 done
+# The same application without a setting that names the central connection, and with one whose
+# environment variable is empty when the application runs.
+unnamed_app() {
+    cp -a "$work/app" "$work/$1"
+    printf '%s\n' '<?php' "$2" > "$work/$1/config/tenancy.php"
+}
+unnamed_app unnamed 'return [];'
+unnamed_app blank "return ['database' => ['central_connection' => env('CENTRAL_DB', 'mysql')]];"
+unnamed=(--php-facts "$work/mysql-facts.json" --database mysql:source_schema --decisions "$work/decisions.json")
+unnamed_rust() (
+    set -e
+    "$CARGO_TARGET_DIR/debug/cargo-cognate" generate "$work/$1" "${unnamed[@]}" --name clock-rust --cognate-path "$repo/crates/cognate" --out "$work/$1-rust"
+    cd "$work/$1-rust"
+    cat "$repo/.github/scripts/mysql-pool.rs" "$repo/.github/scripts/mysql-tenants.rs" >> src/mysql.rs
+    cargo test --lib mysql::tenants::a_connection_without_a_name_is_the_tenants -- --ignored --nocapture
+)
+unnamed_go() (
+    set -e
+    "$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go generate "$work/$1" "${unnamed[@]}" --name clock-go --out "$work/$1-go" --cognate-go-path "$repo/go"
+    cd "$work/$1-go"
+    cp "$repo/.github/scripts/mysql-pool.go" bootstrap/mysql_pool_test.go
+    cp "$repo/.github/scripts/mysql-tenants.go" bootstrap/mysql_tenants_test.go
+    CLOCK_UNNAMED=1 go test -count=1 -v ./bootstrap -run '^TestAConnectionWithoutANameIsTheTenants$'
+)
+wrong=()
+for target in "${targets[@]}"; do
+    for app in unnamed blank; do
+        export DB_DATABASE=${target}_schema APP_DEBUG=true CENTRAL_DB=
+        sql "$DB_DATABASE" -e 'TRUNCATE barges'
+        tenant_rows "$DB_DATABASE"
+        # Behind `||` the function would go on past a command that fails.
+        set +e
+        "unnamed_$target" "$app"
+        [[ $? == 0 ]] || wrong+=("$app-$target")
+        set -e
+    done
+done
+if [[ ${#wrong[@]} != 0 ]]; then
+    echo "A connection without a name: ${wrong[*]} isn't PHP's."
+    exit 1
+fi
 echo "MySQL catalog, migrations, connection pools and values agree: ${targets[*]}."

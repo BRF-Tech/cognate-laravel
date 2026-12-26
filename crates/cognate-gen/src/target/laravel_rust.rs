@@ -1644,6 +1644,12 @@ const PHP_ERRORS: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// The name of the connection the setting `key` gives a model, checked when the query runs.
+pub(super) fn setting_connection(key: &str) -> String {
+    let key = lit(key);
+    format!("crate::php::connection_name(crate::php::config_text({key})?, {key})?")
+}
+
 /// The generated app's one error for where its code stops because it doesn't do what PHP does
 /// (`php.rs`'s `not_translated`): a 501 no PHP `catch` takes, whose reason is `why`.
 pub(super) fn not_translated(why: &str) -> String {
@@ -7110,7 +7116,7 @@ fn expr(e: &E) -> String {
         E::OnConnection(connection, inner) => format!(
             "laravel::db::using_connection({}, async {{ Ok::<_, laravel::Error>({}) }}).await?",
             match connection.strip_prefix("config:") {
-                Some(key) => format!("crate::php::config_text({})?", lit(key)),
+                Some(key) => setting_connection(key),
                 None => lit(connection),
             },
             expr(inner)
