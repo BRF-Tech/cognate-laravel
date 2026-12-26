@@ -751,6 +751,9 @@ struct Gen<'a, 'c> {
     depth: usize,
     /// The expression runs before the app's first write, for its 501 alone.
     only_stops: bool,
+    /// The variable of the request a write went to the central database from: its observers run on
+    /// that one's connection (`php.InCurrent`).
+    current: Option<String>,
     tmp: usize,
     scopes: Vec<BTreeMap<String, Ty>>,
     /// The Go name of a variable narrowed under another one (`let Some(x) = x`: Go can't
@@ -802,6 +805,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             out: String::new(),
             depth: 1,
             only_stops: false,
+            current: None,
             tmp: 0,
             scopes: vec![BTreeMap::new()],
             aliases: vec![BTreeMap::new()],
@@ -939,6 +943,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         g.all_gaps = self.all_gaps;
         g.snapshots = self.snapshots.clone();
         g.job = self.job;
+        g.current.clone_from(&self.current);
         g
     }
 
@@ -1343,13 +1348,16 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn upsert(&mut self, u: &Upsert) -> R<(String, String)> {
         if let Some(c) = &u.connection {
             let central_key = c == "config:tenancy.database.central_connection";
+            let observed = [&u.before, &u.on_created, &u.on_updated, &u.on_saved]
+                .iter()
+                .any(|calls| !calls.is_empty());
             if c != self.default_connection() && !central_key {
                 return unsupported(
                     "an upsert on a connection other than the app's default",
                     format!("{} ({c})", u.model),
                 );
             }
-            if central_key {
+            if central_key || observed {
                 if u.with_created {
                     return unsupported(
                         "wasRecentlyCreated of an upsert on the central connection",
@@ -1358,11 +1366,17 @@ impl<'a, 'c> Gen<'a, 'c> {
                 }
                 let mut central = u.clone();
                 central.connection = None;
-                let (m, _) = self.central(
+                let current = observed.then(|| self.hold("r".to_owned()));
+                if let Some(current) = &current {
+                    self.line(&format!("_ = {current}"));
+                }
+                let outer = std::mem::replace(&mut self.current, current);
+                let written = self.central(
                     &E::App(Box::new(AppE::Upsert(Box::new(central)))),
-                    Some(CENTRAL_KEY),
-                )?;
-                return Ok((m, "false".to_owned()));
+                    central_key.then_some(CENTRAL_KEY),
+                );
+                self.current = outer;
+                return Ok((written?.0, "false".to_owned()));
             }
         }
         if u.changes.is_some() {
@@ -1624,9 +1638,31 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn observers(&mut self, calls: &[E], model: &str, held: &str) -> R<()> {
         self.push_scope(BTreeMap::new());
         self.narrow(UPSERTED, Ty::Model(model.to_owned()), held.to_owned());
+        let back = !calls.is_empty() && self.current.is_some();
+        if back {
+            self.line("{");
+            self.depth += 1;
+            self.in_current("r := r");
+        }
         let done = self.calls(calls);
+        if back {
+            self.depth -= 1;
+            self.line("}");
+        }
         self.pop_scope();
         done
+    }
+
+    /// Goes back to the connection that was current before a write on the central one, if this is
+    /// in one: `own` first gives the block a request of its own.
+    fn in_current(&mut self, own: &str) {
+        if let Some(current) = self.current.clone() {
+            self.uses("app/php");
+            if !own.is_empty() {
+                self.line(own);
+            }
+            self.line(&format!("r = php.InCurrent(r, {current})"));
+        }
     }
 
     /// Observer calls, each a statement: a call lifts its own statement and leaves `nil`, so only
@@ -1719,6 +1755,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         sub.uses("go.laravel.com/web");
         sub.line("r := r.WithContext(ctx)");
         sub.line("_ = r");
+        sub.in_current("");
         sub.push_scope(BTreeMap::new());
         body(&mut sub)?;
         match value {

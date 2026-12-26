@@ -1,4 +1,4 @@
-{% filter php_ltrim %}{% for barge in (barges)|php_values %}<h2>{{ (barge.name)|php }}</h2>
-{% for anchor in (barge.anchors)|php_values %}<p>{{ (loop.index)|php }}. {{ (anchor.name)|php }} of {{ (php_held(anchor.barge, "name").name)|php }}</p>
+{% filter php_ltrim %}{% for barge in (barges)|php_values %}<h2>{{ (php_held(barge, "name").name)|php }}</h2>
+{% for anchor in (php_held(barge, "anchors").anchors)|php_values %}<p>{{ (loop.index)|php }}. {{ (php_held(anchor, "name").name)|php }} of {{ (php_held(php_held(anchor, "barge").barge, "name").name)|php }}</p>
 {% else %}<p>none</p>
 {% endfor %}{% endfor %}{% endfilter %}

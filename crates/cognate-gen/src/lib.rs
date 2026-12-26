@@ -44,6 +44,7 @@ pub mod inputs;
 pub mod ir;
 pub mod lang;
 pub mod late;
+pub mod macros;
 pub mod middleware_calls;
 pub mod model_events;
 pub mod model_writes;
@@ -83,6 +84,7 @@ pub mod unparsed;
 pub mod uri;
 pub mod view_files;
 pub mod view_ns;
+pub mod view_origin;
 mod written_list;
 
 use std::collections::BTreeMap;
@@ -365,7 +367,11 @@ fn analyze_with_models(
         );
     }
 
-    let c = config::analyze(&facts);
+    let mut c = config::analyze(&facts);
+    let (connection, notes) = config::connection_settings(&facts, driver, &db.schemas)?;
+    if let Some(unit) = c.units.iter_mut().find(|u| u.id == "config:database") {
+        unit.reasons.extend(notes);
+    }
     units.extend(c.units);
 
     // Application services: every class under app/** and Modules/** the generators above don't
@@ -764,12 +770,14 @@ fn analyze_with_models(
         .clone()
         .unwrap_or_else(|| package_name(&facts.app_name()));
     let has_services = !svc.modules.is_empty();
+    let config_used = config::used(&facts);
     let mut app = ir::App {
         package,
         php_app: facts.app_name(),
         driver,
         requires_db_sticky: c.requires_db_sticky,
         journal_mode: c.journal_mode,
+        connection,
         models: m.models,
         enums: m.enums,
         morphs: m.morphs,
@@ -813,9 +821,12 @@ fn analyze_with_models(
                 .chain(if !has_services {
                     std::collections::BTreeSet::new()
                 } else {
-                    config::app_files(&facts)
+                    let mut files = config::app_files(&facts);
+                    files.extend(config_used.read.iter().cloned());
+                    files
                 })
                 .collect(),
+            &config_used.set,
         ),
         timezone: lang::app_setting(&facts, "timezone", "APP_TIMEZONE", "UTC", &mut Vec::new()),
         app_fns: r

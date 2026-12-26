@@ -528,7 +528,7 @@ if (is_array($facts)) {
     $http = $facts['laravel']['http_middleware'] ?? [];
     $check(in_array('Illuminate\\Foundation\\Http\\Middleware\\TrimStrings', $http['global'] ?? [], true) && ($http['aliases']['auth'] ?? null) === 'Illuminate\\Auth\\Middleware\\Authenticate', "golden: the booted app's global middleware and aliases");
     $check(($http['groups']['api'] ?? null) === ['throttle:api', 'Illuminate\\Routing\\Middleware\\SubstituteBindings', 'Illuminate\\Http\\Middleware\\SetCacheHeaders'] && isset($http['aliases']['fixture.cache']), "golden: a group's members as bootstrap/app.php and then a service provider set them");
-    $check(($facts['laravel']['mass_assignment'] ?? null) === ['unguarded' => false, 'prevents_silent_discards' => false], "golden: the booted app's mass assignment switches");
+    $check(($facts['laravel']['mass_assignment'] ?? null) === ['unguarded' => false, 'prevents_silent_discards' => false, 'snake_attributes' => true], "golden: the booted app's mass assignment switches");
 
     // Route model binding, read from the router: a `{x:col}` field (route:list prints it in a
     // required parameter only), a route key from the model or a trait, scoped bindings, and the

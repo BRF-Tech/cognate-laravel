@@ -290,7 +290,7 @@ belong in PHP's session unless this app served the browser the form's page (`php
 `routes.ValidatesFirst`; [the rule](connector.md#a-form-the-generated-app-refuses)). A form this app
 serves has the token of PHP's session (`php.WithPageToken`), so either app accepts it. Tests: `templates/php/php_test.go`
 (`TestOnlyAHeldRequestOnAFlashReaderBehindTheConnectorPeeks`, `TestAFlashNeverRendersSilently`,
-`TestAFlashReaderIsItsPHPRoute`), `tests/bridge-tests` (a refused form, and the token its page has), go/bridge's `TestSessionTouch` and
+`TestAFlashReaderIsItsPHPRoute`), `tests/bridge-tests` (a refused form, and the token its page has), `tests/forward-tests` (the forwarded routes), go/bridge's `TestSessionTouch` and
 `TestFlashRerouteDirectiveMatchesTheVectors`.
 
 ## What Laravel Go doesn't have
@@ -337,6 +337,7 @@ application does when the difference affects a response or a database write.
 | one application clock, only tests can stop it (`internal/scope/clock.go`) | Carbon::setTestNow per replayed request | `php.WithNow` / `php.Now(ctx)`; the services read their own request's, an explicit `phprt.Rt` (`templates/phprt/config.go`); Laravel Go's own clock (sessions, signed URLs) stays real |
 | `DATABASE_URL` only; `DB_CONNECTION` names an entry of `Connections` (`config/database.go`, `laravel.go`) | `DB_CONNECTION`, `DB_HOST`, `DB_DATABASE`, ... | `bootstrap.configure` builds the URL from PHP's names when DATABASE_URL is empty, clears `Default` |
 | `DB_TIME_PRECISION` defaults to microseconds (`config/database.go`) | `Y-m-d H:i:s` | `TimePrecision = time.Second` |
+| PostgreSQL session is in UTC (`db/postgres/postgres.go`) | Without `timezone` in `config/database.php`, the session keeps the server's zone | `php.Postgres` (`templates/php/postgres.go`) asks the server first, and [another zone than UTC stops the application](generate.md#sqlite-and-postgresql-connection-settings) |
 | SQLite driver turns WAL on (`db/sqlite/sqlite.go`) | PHP sets a journal mode only where `config/database.php` names one, so the file keeps its own. The differential test restores the database file from a snapshot between requests. | `php.SQLite` (`templates/php/sqlite.go`) opens the file as the framework's driver does, without the journal mode; a configured `journal_mode` is set on each connection; one connection |
 | X-Forwarded-* of an untrusted peer deleted before middleware (`web/proxy.go`) | the replay guard refuses a request with a forwarding header | a replay copy trusts loopback proxies, the shim refuses |
 | `auth.Check` panics on a route without a guard (`auth/auth.go`) | `auth` on an API route answers 401 | `php.Authenticate` uses `auth.ID` |
@@ -346,7 +347,7 @@ application does when the difference affects a response or a database write.
 | `Options()` runs before `.env` is read (`command.go`, `laravel.go`) | `config/*.php` read `env()` at boot | env-dependent settings are read in `Configure` |
 | configuration is a fixed, typed struct read from the environment (`config/config.go`, `FromEnv` `config/config.go`) | `config('section.key')` of the app's own `config/*.php` | `phprt/config_app.go` from the IR's `php_config` (the app's values, `env()` kept as `phprt.Env`), read by `phprt.Config` (`templates/phprt/config.go`); a replay's X-Cognate-Replay-Config overrides per request |
 | request attributes: none; a `web.Request` carries a context (`web/request.go`) | `$request->attributes->set/get/has` | `php.SetAttribute` returns the request with them in its context; the middleware passes it to `next` |
-| connections are configured once (`config/database.go`) | stancl/tenancy switches the default connection to the tenant's schema at run time | `bridgeapp.InTenant` (`templates/bridgeapp/tenancy.go`): a pool per schema of the default connection with `Init: SET search_path TO "<schema>", public`, bound with `(*db.DB).Context`; the rest of the request is the request it returns (an app function returns it to its caller); `$tenant->run()` is `bridgeapp.RunIn`, `tenancy()->central()` and the central connection `php.OnCentral` (`templates/php/models.go`) |
+| connections are configured once (`config/database.go`) | stancl/tenancy switches the default connection to the tenant's schema at run time | `bridgeapp.InTenant` (`templates/bridgeapp/tenancy.go`): a pool per schema of the default connection with `Init: SET search_path TO "<schema>", public`, bound with `(*db.DB).Context`; the rest of the request is the request it returns (an app function returns it to its caller); `$tenant->run()` is `bridgeapp.RunIn`, `tenancy()->central()` and the central connection `php.OnCentral`, whose model's observers go back with `php.InCurrent` (`templates/php/models.go`) |
 | `r.BearerToken()` takes the text after a leading `Bearer` scheme, any case (`web/request.go`) | Laravel 13: the text after the last `Bearer ` anywhere in the header, any case (`strripos`), up to a comma | `php.BearerToken` |
 | a transaction rolls back on an error and on a panic, then re-panics (`db/tx.go`) | `DB::transaction()` rolls back on any throwable and rethrows it | a PHP throwable inside the callback is the callback's error at the boundary ([below](#the-services-and-the-islands-in-go)) |
 | On PostgreSQL, a statement failure can abort a transaction even when the closure catches the error and returns. The driver reports the rollback at commit. | `DB::transaction()` returns the closure's value and runs after-commit callbacks. Nothing is stored. | The generated app returns 500, stores nothing and skips the callbacks. See [which catches the report flags](generate.md#postgresql-errors-caught-inside-a-transaction). Catching the error outside a nested transaction (a savepoint) or outside the whole transaction gives PHP's result. |
@@ -469,8 +470,9 @@ Golden: `golden/errors-app/php/error_callbacks.go`.
 ### The bridge and tenants in the generated app
 
 An app that forwards prefixes to PHP (`http_forward`) gets `bridgeapp/bridge.go`:
-`bridge.New(bridge.ConfigFrom(env), APP_KEY)` in `Configure`, `Client.ForwardRoutes` on the
-bare router, and `bridge.WithReplay` carrying a checked replay to PHP on a forwarded path
+`bridge.New(bridge.ConfigFrom(env).Forwarding(APP_KEY, forward...), APP_KEY)` in `Configure`, where
+`forward` is the app's list of prefixes (COGNATE_BRIDGE_FORWARD adds to it), `Client.ForwardRoutes` on
+the bare router, and `bridge.WithReplay` carrying a checked replay to PHP on a forwarded path
 (`php.Replay.Forward`). go.mod requires `github.com/brf-tech/cognate-laravel/go` with a `replace` from
 `--cognate-go-path`. `.env.example` carries COGNATE_BRIDGE_URL and COGNATE_BRIDGE_FORWARD (Livewire's
 endpoint prefix as `{livewire}`). An act-as on a guard only PHP logs users in to is passed on

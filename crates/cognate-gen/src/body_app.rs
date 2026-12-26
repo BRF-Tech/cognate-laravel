@@ -4546,7 +4546,9 @@ impl T<'_, '_> {
         };
         self.needs_request = true;
         match method {
-            "has" => Some((E::App(Box::new(AppE::HasAttribute(name.clone()))), Ty::Bool)),
+            "has" if args.len() == 1 => {
+                Some((E::App(Box::new(AppE::HasAttribute(name.clone()))), Ty::Bool))
+            }
             "get" if args.len() == 1 => {
                 let ty = self.app()?.attributes.borrow().get(name).cloned();
                 let Some(Some(ty)) = ty else {
@@ -9228,6 +9230,12 @@ impl T<'_, '_> {
         };
         let facts = app.facts;
         let mut out = Vec::new();
+        if let Some(why) = crate::models::own_json_names(facts, &m.class) {
+            out.push((
+                JSON_OWN_NAMES,
+                format!("`{}`: `$snakeAttributes` isn't true: {why}", m.name),
+            ));
+        }
         if let Some(php) = facts.models.iter().find(|p| p.class == m.class) {
             for a in crate::models::appended(facts, php) {
                 out.push((
@@ -10242,6 +10250,9 @@ impl T<'_, '_> {
                 other => other,
             }
         };
+        if self.macro_before(line, meth) {
+            return None;
+        }
         // The model may have a scope of its own by that name, whose parameters are named.
         if !args.iter().all(php::Arg::plain) && self.local_scope(&m.class, meth).is_err() {
             self.app_gap(
@@ -10951,6 +10962,9 @@ type Place = Option<(usize, String)>;
 
 /// The gap of a JSON of a model with an attribute PHP appends to it (`$appends`).
 const JSON_APPENDED: &str = "JSON of a model with an appended attribute";
+
+/// The gap of a JSON of a model whose relations keep the names of their methods.
+const JSON_OWN_NAMES: &str = "JSON of a model that keeps the names of its relations";
 
 /// The gap of a JSON of a model with a column PHP fetches by PHP version
 /// ([`ir::Field::version_read`]).
