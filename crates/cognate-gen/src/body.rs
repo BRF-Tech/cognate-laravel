@@ -2479,7 +2479,11 @@ pub(crate) fn translate_policy(
     let mut t = T::new(ctx, vars.into_iter().collect());
     if let Some(app) = app {
         for model in app.models.values() {
-            for field in model.fields.iter().filter(|f| f.sqlite_tiny || f.mysql_float) {
+            for field in model
+                .fields
+                .iter()
+                .filter(|f| f.sqlite_tiny || f.mysql_float)
+            {
                 t.policy_tiny
                     .insert((model.name.clone(), field.name.clone()));
             }

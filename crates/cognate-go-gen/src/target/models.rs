@@ -208,8 +208,7 @@ fn four_bytes(app: &App, m: &Model, column: &str) -> bool {
 /// MySQL that is a `boolean` cast of an integer column: database/sql takes no 2 for a bool.
 pub(super) fn tiny_slot(app: &App, m: &Model, f: &Field) -> Option<String> {
     let mysql = app.driver == Driver::MySql && f.ty == FieldType::Bool;
-    let sqlite =
-        app.driver == Driver::Sqlite && matches!(f.ty, FieldType::I64 | FieldType::Bool);
+    let sqlite = app.driver == Driver::Sqlite && matches!(f.ty, FieldType::I64 | FieldType::Bool);
     if f.key || !(mysql || sqlite) {
         return None;
     }

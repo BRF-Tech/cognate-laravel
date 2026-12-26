@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Every column type a model can have on MySQL 8.4, beside Laravel PHP: the small applications of
 # .github/mysql-types answer the same requests over the same rows as PHP and as each target.
+# `changes` asks about the columns an update leaves alone, on SQLite too.
 # An answer is PHP's (status, body, rows), or a 501 that changed no row.
 # MYSQL_BASEDIR is a MySQL 8.4 installation, MYSQL_TEST_ROOT a short and empty parent directory,
 # MYSQL_TEST_TARGETS the targets ("rust go"), MYSQL_TYPE_APPS the applications (all of them) and
@@ -11,7 +12,7 @@ repo=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
 : "${MYSQL_TEST_ROOT:?set an empty test parent on the build volume}" "${MYSQL_BASEDIR:?set the MySQL 8.4 installation prefix}"
 here=$repo/.github/mysql-types
 read -ra targets <<< "${MYSQL_TEST_TARGETS:-rust go}"
-read -ra apps <<< "${MYSQL_TYPE_APPS:-integers times numbers keys}"
+read -ra apps <<< "${MYSQL_TYPE_APPS:-changes integers times numbers keys}"
 for target in "${targets[@]}"; do [[ $target == rust || $target == go ]]; done
 for app in "${apps[@]}"; do [[ -d $here/$app/app ]]; done
 unset MYSQL_PWD MYSQL_HOST MYSQL_TCP_PORT MYSQL_UNIX_PORT DATABASE_URL DB_URL DB_SOCKET DB_READ_HOSTS DB_WRITE_URL DB_TIMEZONE
@@ -50,14 +51,23 @@ APP_KEY="base64:$(openssl rand -base64 32)"
 COGNATE_BRIDGE_SECRET=$(openssl rand -hex 32)
 export DB_PASSWORD APP_KEY COGNATE_BRIDGE_SECRET COGNATE_BRIDGE_URL=http://127.0.0.1:9 COGNATE_BRIDGE_BOOT_CHECK=false
 export APP_DEBUG=false APP_NAME=Laravel APP_URL=http://localhost QUEUE_CONNECTION=sync LOG_CHANNEL=null SESSION_DRIVER=file
-export ASK_USER=$DB_USERNAME ASK_PASSWORD=$DB_PASSWORD
 root <<< "CREATE USER 'types'@'%' IDENTIFIED BY '$DB_PASSWORD'; GRANT ALL ON \`types\\_%\`.* TO 'types'@'%';"
 databases() {
     for who in php rust go; do
         echo "DROP DATABASE IF EXISTS types_$who; CREATE DATABASE types_$who CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
     done | root
 }
-use() { export DB_DATABASE=types_$1 DB_PORT=33307 DSN="mysql:host=127.0.0.1;port=33307;dbname=types_$1;charset=utf8mb4"; }
+# use <who>: the database of PHP or of a target, on the server or in a SQLite file.
+use() {
+    if [[ $on == sqlite ]]; then
+        export DB_CONNECTION=sqlite DB_DATABASE=$out/$1.sqlite DATABASE_URL=sqlite:$out/$1.sqlite DSN=sqlite:$out/$1.sqlite
+        unset DB_PORT ASK_USER ASK_PASSWORD
+        return
+    fi
+    unset DATABASE_URL
+    export DB_CONNECTION=mysql ASK_USER=$DB_USERNAME ASK_PASSWORD=$DB_PASSWORD
+    export DB_DATABASE=types_$1 DB_PORT=33307 DSN="mysql:host=127.0.0.1;port=33307;dbname=types_$1;charset=utf8mb4"
+}
 skeleton=${LARAVEL_SKELETON:-}
 if [[ -z $skeleton ]]; then
     skeleton=$work/skeleton
@@ -90,8 +100,9 @@ serve() {
 failed=0
 for app in "${apps[@]}"; do
     # The application's zone and the one its MySQL session has.
+    # One round is one of these, or the application on SQLite.
     zones=(utc)
-    case $app in times) zones=(utc berlin session) ;; numbers) zones=(utc berlin) ;; esac
+    case $app in times) zones=(utc berlin session) ;; numbers) zones=(utc berlin) ;; changes) zones=(utc sqlite sqlite-berlin) ;; esac
     laravel=$work/$app
     cp -a "$skeleton" "$laravel"
     rm -f "$laravel/.env"
@@ -100,16 +111,27 @@ for app in "${apps[@]}"; do
     mkdir -p "$laravel"/storage/framework/{sessions,views,cache/data} "$laravel/storage/logs" "$laravel/bootstrap/cache"
     (cd "$laravel" && composer dump-autoload --quiet --no-scripts)
     databases
+    on=mysql
     for who in php "${targets[@]}"; do (use "$who" && cd "$laravel" && php artisan migrate --force --quiet); done
     for zone in "${zones[@]}"; do
         case $zone in
-        berlin) sed -i "s#'timezone' => 'UTC'#'timezone' => 'Europe/Berlin'#" "$laravel/config/app.php" ;;
+        berlin | sqlite-berlin) sed -i "s#'timezone' => 'UTC'#'timezone' => 'Europe/Berlin'#" "$laravel/config/app.php" ;;
         session) sed -i "0,/'driver' => 'mysql',/s##'driver' => 'mysql', 'timezone' => '+00:00',#" "$laravel/config/database.php" ;;
         esac
-        [[ $zone == utc ]] || grep -q "'Europe/Berlin'" "$laravel/config/app.php"
+        [[ $zone != *berlin ]] || grep -q "'Europe/Berlin'" "$laravel/config/app.php"
         [[ $zone != session ]] || grep -q "'timezone' => '+00:00'" "$laravel/config/database.php"
         out=$work/answers/$app-$zone
         mkdir "$out"
+        on=mysql
+        source=mysql:types_php
+        if [[ $zone == sqlite* ]]; then
+            on=sqlite
+            source=sqlite:$out/php.sqlite
+            for who in php "${targets[@]}"; do
+                : > "$out/$who.sqlite"
+                (use "$who" && cd "$laravel" && php artisan migrate --force --quiet)
+            done
+        fi
         sqlite=$out/facts.sqlite
         : > "$sqlite"
         (
@@ -132,7 +154,7 @@ for app in "${apps[@]}"; do
                 command=("$bin/cargo-cognate-go" cognate-go generate)
                 more=(--name types-go --cognate-go-path "$repo/go")
             fi
-            command+=("$laravel" --php-facts "$out/facts.json" --database mysql:types_php "${more[@]}")
+            command+=("$laravel" --php-facts "$out/facts.json" --database "$source" "${more[@]}")
             "${command[@]}" --out "$made-review"
             # No route has a login: a person decides that anyone may send its input.
             jq '.decisions | .decisions |= map(if .unit | startswith("input:") then .answer = "anyone" | del(.middleware, .binds.middleware) else . end)' \

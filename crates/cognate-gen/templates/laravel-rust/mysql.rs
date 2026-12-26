@@ -120,6 +120,10 @@ pub(crate) fn column_decode(message: &str) -> Option<laravel::Error> {
     if message == laravel::time::civil::DateTime::new(0, 0, 0, 0, 0, 0, 0).unwrap_err().to_string() {
         return Some(crate::php::not_translated("MySQL zero date"));
     }
+    let far = crate::clock::out_of_range();
+    if message == far.to_string() {
+        return Some(far);
+    }
     None
 }
 
@@ -129,10 +133,12 @@ mod tests {
 
     #[test]
     fn unsupported_column_values_stop_before_rendering() {
-        let cases: [laravel::Error; 2] = [
+        let cases: [laravel::Error; 3] = [
             i64::try_from(u64::MAX).unwrap_err().into(),
             laravel::time::civil::DateTime::new(0, 0, 0, 0, 0, 0, 0).unwrap_err().into(),
+            crate::clock::out_of_range(),
         ];
+        assert_eq!(crate::clock::out_of_range().to_string(), crate::php::DATE_RANGE_GAP);
         for source in cases {
             assert!(crate::php::numeric_decode(&source).is_none());
             let error = laravel::Error::new(500, laravel::db::DatabaseError::ColumnDecode {
