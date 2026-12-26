@@ -150,7 +150,7 @@
 //!   caught exception thrown again, another thrown from the catch, `abort()` caught as an
 //!   HttpException, the database's error and any Throwable.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use cognate_gen::report::GapClass;
@@ -13389,4 +13389,112 @@ fn a_service_reached_without_middleware_still_has_its_hash_helper() {
             .is_some_and(|code| code.contains("middleware::sha256_hex("))
     );
     assert!(files["src/http/middleware/mod.rs"].contains("pub fn sha256_hex("));
+}
+
+/// Calls whose extra or misnamed argument may be dropped: PHP drops it too, or no argument is
+/// the call's to read.
+const DROPPED: &[&str] = &[];
+
+/// Every translated body, by its PHP method: its text, for a body translated in full.
+fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, String> {
+    use cognate_gen::php_ir::{ClassBody, MethodBody};
+    let mut out: BTreeMap<String, String> = app
+        .handlers
+        .iter()
+        .flat_map(|m| &m.handlers)
+        .filter(|h| matches!(h.body, cognate_gen::body::Body::Translated(_)))
+        .map(|h| (h.php.replace('@', "::"), format!("{:?}", h.body)))
+        .collect();
+    for f in app.app_fns.iter().filter(|f| f.body.is_ok()) {
+        out.insert(
+            f.key.clone(),
+            format!("{:?} {:?} {:?}", f.body, f.cut, f.runtime_gaps),
+        );
+    }
+    for item in app.services.iter().flat_map(|m| &m.items) {
+        let methods = match &item.body {
+            ClassBody::Struct(s) => &s.methods,
+            ClassBody::Enum(e) => &e.methods,
+            ClassBody::Trait(_) => continue,
+        };
+        for m in methods {
+            if let MethodBody::Translated { block, .. } = &m.body {
+                let key = format!("{}::{}", item.class.fqn, m.member.php);
+                out.insert(key, format!("{block:?}"));
+            }
+        }
+    }
+    out
+}
+
+/// An argument added to a call, or one with a name PHP's parameters don't have, is never dropped:
+/// the body around the call isn't translated as it was.
+#[test]
+fn a_translated_call_reads_all_of_its_arguments() {
+    use cognate_gen::php_args::{Probe, probed};
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let dropped = std::sync::Mutex::new(BTreeMap::<String, BTreeSet<String>>::new());
+    let runs = std::sync::atomic::AtomicUsize::new(0);
+    let work = || {
+        loop {
+            let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some(fixture) = FIXTURES.get(at) else {
+                return;
+            };
+            let opts = options(fixture);
+            let analyze = || {
+                let (facts, db) = cognate_gen::load(&opts).unwrap();
+                translated(&cognate_gen::analyze(&opts, facts, db).unwrap().app)
+            };
+            let plain = analyze();
+            for change in [Probe::Added as fn(usize) -> Probe, Probe::Named] {
+                for nth in 0.. {
+                    let (now, calls) = probed(change(nth), analyze);
+                    runs.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if calls.is_empty() {
+                        break;
+                    }
+                    for (method, call) in calls {
+                        if call.is_empty() {
+                            continue;
+                        }
+                        if plain.get(&method).is_some_and(|p| now.get(&method) == Some(p)) {
+                            let kind = if change(0) == Probe::Added(0) {
+                                "added"
+                            } else {
+                                "named"
+                            };
+                            let mut all = dropped.lock().unwrap();
+                            all.entry(format!("{kind} {call}"))
+                                .or_default()
+                                .insert(format!("{fixture} {method}"));
+                        }
+                    }
+                }
+            }
+        }
+    };
+    let started = std::time::Instant::now();
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            std::thread::Builder::new()
+                .stack_size(256 << 20)
+                .spawn_scoped(scope, work)
+                .unwrap();
+        }
+    });
+    let mut dropped = dropped.into_inner().unwrap();
+    dropped.retain(|call, _| !DROPPED.contains(&call.as_str()));
+    let list: Vec<String> = dropped
+        .iter()
+        .map(|(call, at)| format!("{call} x{}: {}", at.len(), at.first().unwrap()))
+        .collect();
+    assert!(
+        list.is_empty(),
+        "{} calls drop an argument ({} analyses, {:?}):\n{}",
+        list.len(),
+        runs.into_inner(),
+        started.elapsed(),
+        list.join("\n")
+    );
 }

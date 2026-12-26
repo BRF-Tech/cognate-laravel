@@ -619,6 +619,7 @@ impl Facts {
         }
         let source = std::fs::read(&path).ok()?;
         let mut file = php::parse(&source);
+        crate::php_args::probe(&mut file);
         if !crate::unparsed::is_blade(rel)
             && let Some(b) = crate::unparsed::broken(&file)
         {

@@ -5,9 +5,33 @@ use App\Http\Controllers\KeeperController;
 use App\Http\Controllers\LanternController;
 use App\Http\Controllers\LeaseController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\PosterController;
 use App\Http\Controllers\TagController;
 use Illuminate\Support\Facades\Route;
 
+Route::put('posters/{poster}/key', [PosterController::class, 'byKey']);
+Route::put('posters/{poster}/keyNamed', [PosterController::class, 'byKeyNamed']);
+Route::put('posters/{poster}/code', [PosterController::class, 'byCode']);
+Route::put('posters/{poster}/value', [PosterController::class, 'byValue']);
+Route::put('badges/{badge}', [PosterController::class, 'badge']);
+Route::post('words', [PosterController::class, 'word']);
+Route::post('words/listed', [PosterController::class, 'listed']);
+Route::get('posters/active', [PosterController::class, 'active']);
+Route::get('posters/coded', [PosterController::class, 'coded']);
+Route::get('posters/{id}/shown', [PosterController::class, 'shown']);
+Route::get('posters/{id}/cast', [PosterController::class, 'cast']);
+Route::get('posters/{id}/fromTrait', [PosterController::class, 'fromTrait']);
+Route::get('posters/{id}/shownRow', [PosterController::class, 'shownRow']);
+Route::get('items/overwritten', [PosterController::class, 'overwritten']);
+Route::get('items/continued', [PosterController::class, 'continued']);
+Route::get('items/twice', [PosterController::class, 'twice']);
+Route::get('items/numbered', [PosterController::class, 'numbered']);
+Route::prefix('moved')->group(function () {
+    Route::redirect('from/here', '/one');
+});
+Route::prefix('moved/from')->group(function () {
+    Route::redirect('here', '/two');
+});
 Route::put('keepers/{keeper}', [KeeperController::class, 'update']);
 Route::post('keepers/{keeper}/name', [KeeperController::class, 'name']);
 Route::get('leases', [LeaseController::class, 'index']);

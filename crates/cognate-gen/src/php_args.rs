@@ -228,6 +228,76 @@ fn is_default(value: &Expr, default: &str) -> bool {
     }
 }
 
+/// What [`probe`] does to one call of each method of the app's classes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Probe {
+    /// Adds an argument no translation has.
+    Added(usize),
+    /// Gives the last argument a name PHP's parameters don't have.
+    Named(usize),
+}
+
+thread_local! {
+    static PROBE: std::cell::Cell<Option<Probe>> = const { std::cell::Cell::new(None) };
+    static PROBED: std::cell::RefCell<Vec<(String, String)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Runs `work` with the calls of the files it reads changed, and gives the changed ones: the
+/// method (`App\Models\Post::publish`) and the call in it, empty for one that stays as it is. A
+/// body that is translated as it was dropped the argument. For the tests only.
+pub fn probed<R>(change: Probe, work: impl FnOnce() -> R) -> (R, Vec<(String, String)>) {
+    PROBE.set(Some(change));
+    let out = work();
+    PROBE.set(None);
+    (out, PROBED.take())
+}
+
+pub(crate) fn probe(file: &mut crate::php::File) {
+    let Some(change) = PROBE.get() else {
+        return;
+    };
+    let (Probe::Added(nth) | Probe::Named(nth)) = change;
+    for class in &mut file.classes {
+        for method in &mut class.methods {
+            let mut seen = 0;
+            for s in &mut method.body {
+                crate::php::rewrite_stmt(s, &mut |e| {
+                    let (mut shown, args) = match e {
+                        Expr::MethodCall { method, args, .. } => (format!("->{method}()"), args),
+                        Expr::StaticCall {
+                            class,
+                            method,
+                            args,
+                        } => (format!("{class}::{method}()"), args),
+                        _ => return,
+                    };
+                    seen += 1;
+                    if seen != nth + 1 {
+                        return;
+                    }
+                    match change {
+                        Probe::Added(_) => args.push(Arg {
+                            name: None,
+                            value: Expr::Unsupported("an added argument".to_owned()),
+                            spread: false,
+                        }),
+                        Probe::Named(_) => match args.last_mut() {
+                            Some(last) if last.name.is_none() && !last.spread => {
+                                last.name = Some("cognateProbe".to_owned());
+                            }
+                            _ => shown.clear(),
+                        },
+                    }
+                    PROBED.with_borrow_mut(|all| {
+                        all.push((format!("{}::{}", class.fqn, method.name), shown));
+                    });
+                });
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
