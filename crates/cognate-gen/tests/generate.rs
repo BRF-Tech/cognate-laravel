@@ -13511,6 +13511,7 @@ fn a_translated_call_reads_all_of_its_arguments() {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let dropped = std::sync::Mutex::new(BTreeMap::<String, BTreeSet<String>>::new());
     let runs = std::sync::atomic::AtomicUsize::new(0);
+    let asked = std::sync::atomic::AtomicUsize::new(0);
     let work = || {
         loop {
             let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -13534,10 +13535,11 @@ fn a_translated_call_reads_all_of_its_arguments() {
                         if call.is_empty() {
                             continue;
                         }
-                        if plain
-                            .get(&method)
-                            .is_some_and(|p| now.get(&method) == Some(p))
-                        {
+                        let Some(before) = plain.get(&method) else {
+                            continue;
+                        };
+                        asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if now.get(&method) == Some(before) {
                             let kind = if change(0) == Probe::Added(0) {
                                 "added"
                             } else {
@@ -13564,16 +13566,18 @@ fn a_translated_call_reads_all_of_its_arguments() {
     });
     let mut dropped = dropped.into_inner().unwrap();
     dropped.retain(|call, _| !DROPPED.contains(&call.as_str()));
+    let asked = asked.into_inner();
     let list: Vec<String> = dropped
         .iter()
         .map(|(call, at)| format!("{call} x{}: {}", at.len(), at.first().unwrap()))
         .collect();
     assert!(
         list.is_empty(),
-        "{} calls drop an argument ({} analyses, {:?}):\n{}",
+        "{} calls drop an argument ({asked} asked, {} analyses, {:?}):\n{}",
         list.len(),
         runs.into_inner(),
         started.elapsed(),
         list.join("\n")
     );
+    assert!(asked > 500, "only {asked} calls of translated bodies asked");
 }

@@ -234,7 +234,7 @@ fn is_default(value: &Expr, default: &str) -> bool {
 /// What [`probe`] does to one call of each method of the app's classes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Probe {
-    /// Adds an argument no translation has.
+    /// Adds a text argument, which every translation has: only one that reads it can refuse it.
     Added(usize),
     /// Gives the last argument a name PHP's parameters don't have.
     Named(usize),
@@ -282,7 +282,7 @@ pub(crate) fn probe(file: &mut crate::php::File) {
                     match change {
                         Probe::Added(_) => args.push(Arg {
                             name: None,
-                            value: Expr::Unsupported("an added argument".to_owned()),
+                            value: Expr::Str("an added argument".to_owned()),
                             spread: false,
                         }),
                         Probe::Named(_) => match args.last_mut() {
