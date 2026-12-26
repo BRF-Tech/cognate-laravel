@@ -57,6 +57,52 @@ mod tenants {
         Ok(id.unwrap())
     }
 
+    /// Requests of one tenant while those of others start and end: queries with a pause between
+    /// them, a transaction that commits, and one that rolls back.
+    async fn requests(key: &'static str, worker: i64) -> laravel::Result<()> {
+        let place = format!("tenant_many_{key}:m{key}");
+        for round in 0..20 {
+            run_in(key, async {
+                assert_eq!(home().await?, place);
+                pause(round % 4).await;
+                assert_eq!(home().await?, place);
+                let id = 10 + worker * 1000 + round;
+                let sent = laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                    laravel::db::default_connection()?
+                        .query("INSERT INTO barges (id, name) VALUES (?, CONCAT('row of ', DATABASE()))")
+                        .bind(id)
+                        .execute()
+                        .await?;
+                    pause(3).await;
+                    assert_eq!(home().await?, place);
+                    if round % 2 == 1 { Err(laravel::abort(418)) } else { Ok(()) }
+                })
+                .await;
+                match sent {
+                    Err(error) if round % 2 == 1 && error.status().as_u16() == 418 => {}
+                    sent => sent?,
+                }
+                pause(1).await;
+                assert_eq!(home().await?, place);
+                Ok(())
+            })
+            .await?;
+        }
+        Ok(())
+    }
+
+    async fn home() -> laravel::Result<String> {
+        let home = laravel::db::default_connection()?
+            .query("SELECT CONCAT(DATABASE(), ':', name) FROM barges WHERE id = 1")
+            .scalar::<String>()
+            .await?;
+        Ok(home.unwrap())
+    }
+
+    async fn pause(milliseconds: i64) {
+        tokio::time::sleep(std::time::Duration::from_millis(milliseconds.unsigned_abs())).await;
+    }
+
     async fn scenario() -> laravel::Result<()> {
         let home = std::env::var("DB_DATABASE").unwrap();
         let before = format!("{home}:north,south,gone");
@@ -120,6 +166,30 @@ mod tenants {
         })
         .await?;
         assert_eq!(run_in("101", names()).await?, "tenant_many_101:m101");
+
+        // Twice as many tenants at once as keep unused connections.
+        let two = |key| async move {
+            let (first, second) = tokio::join!(requests(key, 0), requests(key, 1));
+            first.and(second)
+        };
+        let all = tokio::join!(
+            two("151"), two("152"), two("153"), two("154"), two("155"), two("156"), two("157"), two("158"),
+        );
+        for done in [all.0, all.1, all.2, all.3, all.4, all.5, all.6, all.7] {
+            done?;
+        }
+        for key in 151..=158 {
+            let rows = run_in(&key.to_string(), async {
+                let rows = laravel::db::default_connection()?
+                    .query("SELECT CONCAT(COUNT(*), ' ', COUNT(DISTINCT name), ' ', MIN(name)) FROM barges WHERE id > 1")
+                    .scalar::<String>()
+                    .await?;
+                laravel::db::default_connection()?.query("DELETE FROM barges WHERE id > 1").execute().await?;
+                Ok(rows.unwrap())
+            })
+            .await?;
+            assert_eq!(rows, format!("20 1 row of tenant_many_{key}"));
+        }
 
         // Both tenants and the central database at once.
         let read = |key: Option<&'static str>, want: String| async move {

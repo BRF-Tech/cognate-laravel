@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 	laravel "go.laravel.com"
@@ -181,8 +183,78 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Both tenants and the central database at once.
+	// Twice as many tenants at once as keep unused connections: queries with a pause between them,
+	// a transaction that commits, and one that rolls back.
 	var all sync.WaitGroup
+	for id := 151; id <= 158; id++ {
+		key := strconv.Itoa(id)
+		place := "tenant_many_" + key + ":m" + key
+		home := func(r *web.Request) error {
+			got, err := db.SelectOne[string](r, "SELECT CONCAT(DATABASE(), ':', name) FROM barges WHERE id = 1")
+			if err == nil && got != place {
+				err = errors.New("read " + got)
+			}
+
+			return err
+		}
+		request := func(worker, round int) error {
+			_, err := bridgeapp.RunIn(r, key, func(r *web.Request) (struct{}, error) {
+				if err := home(r); err != nil {
+					return struct{}{}, err
+				}
+				time.Sleep(time.Duration(round%4) * time.Millisecond)
+				_, err := php.TransactionValue(r, func(ctx context.Context) (struct{}, error) {
+					r := r.WithContext(ctx)
+					if _, err := db.Exec(r, "INSERT INTO barges (id, name) VALUES (?, CONCAT('row of ', DATABASE()))", 10+worker*1000+round); err != nil {
+						return struct{}{}, err
+					}
+					time.Sleep(3 * time.Millisecond)
+					if err := home(r); err != nil {
+						return struct{}{}, err
+					}
+					if round%2 == 1 {
+						return struct{}{}, stop
+					}
+
+					return struct{}{}, nil
+				})
+				if err != nil && (round%2 == 0 || !errors.Is(err, stop)) {
+					return struct{}{}, err
+				}
+				time.Sleep(time.Millisecond)
+
+				return struct{}{}, home(r)
+			})
+
+			return err
+		}
+		for worker := range 2 {
+			all.Go(func() {
+				for round := range 20 {
+					if err := request(worker, round); err != nil {
+						t.Errorf("tenant %s: %v", key, err)
+					}
+				}
+			})
+		}
+	}
+	all.Wait()
+	for id := 151; id <= 158; id++ {
+		key := strconv.Itoa(id)
+		rows, err := bridgeapp.RunIn(r, key, func(r *web.Request) (string, error) {
+			rows, err := db.SelectOne[string](r, "SELECT CONCAT(COUNT(*), ' ', COUNT(DISTINCT name), ' ', MIN(name)) FROM barges WHERE id > 1")
+			if err == nil {
+				_, err = db.Exec(r, "DELETE FROM barges WHERE id > 1")
+			}
+
+			return rows, err
+		})
+		if want := "20 1 row of tenant_many_" + key; err != nil || rows != want {
+			t.Errorf("tenant %s has %q, %v; want %q", key, rows, err, want)
+		}
+	}
+
+	// Both tenants and the central database at once.
 	for _, key := range []string{"1", "2", "", "2", "1"} {
 		all.Go(func() {
 			for range 40 {

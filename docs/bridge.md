@@ -574,7 +574,7 @@ and `mysql`) puts them together:
 
 ```rust
 let connection = cognate::context_connection(&tenant, "pgsql")?;   // "pgsql@tenant_acme", once
-let open = laravel::db::using_connection(connection, async {
+let open = cognate::using_context_connection(connection, async {
     Invoice::query().filter(col("paid").eq(false)).count().await
 })
 .await?;
@@ -594,8 +594,9 @@ letters, digits, `_`, `-` and `$`. MySQL has no fallback like `public`, so a tab
 central database has isn't found in a tenant, as in PHP.
 
 MySQL counts the connections of every tenant against one limit (`max_connections`, 151 by default),
-and PHP closes a tenant's with its request. So on MySQL only the four tenants asked for last keep
-unused connections, and those close after ten seconds. The limit still has to fit the requests that
+and PHP closes a tenant's with its request. So on MySQL only a few tenants keep
+unused connections, and those close after ten seconds: the four asked for last in Go, and the last
+four that `cognate::using_context_connection` is done with in Rust. The limit still has to fit the requests that
 run at the same time: each uses one connection to the central database and one to its tenant's.
 
 ## Calls as the PHP user: `acting_as`

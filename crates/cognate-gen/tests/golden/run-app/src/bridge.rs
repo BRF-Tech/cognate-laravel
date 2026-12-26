@@ -79,7 +79,7 @@ where
         let (context, connection) = resolve.await?;
         let scoped = cognate::with_context(
             context,
-            laravel::db::using_connection(connection, callback),
+            cognate::using_context_connection(connection, callback),
         );
         let (out, _) = keep_tenant(scoped).await;
         out
@@ -204,7 +204,11 @@ where
             let _ = COGNATE_KEPT_TENANT.try_with(|outer| {
                 *outer.borrow_mut() = Some((context.clone(), connection.clone()));
             });
-            cognate::with_context(context, laravel::db::using_connection(connection, future)).await
+            cognate::with_context(
+                context,
+                cognate::using_context_connection(connection, future),
+            )
+            .await
         }
         None => future.await,
     }
