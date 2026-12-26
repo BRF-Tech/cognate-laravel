@@ -2565,8 +2565,11 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn tiny_slot(&mut self, m: &Model, field: &str) -> Option<String> {
         let f = m.fields.iter().find(|f| f.name == field)?;
         let slot = super::models::tiny_slot(self.cx.app, m, f)?;
-        self.tiny
-            .get_or_insert_with(|| format!("{}.{}", m.table, model_column(m, field)));
+        // MySQL holds a whole number in the column, whatever it is: every one reads.
+        if self.cx.app.driver == cognate_gen::ir::Driver::Sqlite {
+            self.tiny
+                .get_or_insert_with(|| format!("{}.{}", m.table, model_column(m, field)));
+        }
         Some(slot)
     }
 
@@ -5180,6 +5183,26 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.OptRouteInt({}, {})", code(0), code(1)));
                 (t, Ty::Opt(Box::new(Ty::Int)))
             }
+            ("fits_char", [Ty::Str]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.FitsChar({})", code(0)));
+                (t, Ty::Str)
+            }
+            ("opt_fits_char", [Ty::Opt(x)]) if **x == Ty::Str => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptFitsChar({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Str)))
+            }
+            ("fits_decimal", [Ty::Float, Ty::Int]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.FitsDecimal({}, {})", code(0), code(1)));
+                (t, Ty::Float)
+            }
+            ("opt_fits_decimal", [Ty::Opt(x), Ty::Int]) if **x == Ty::Float => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptFitsDecimal({}, {})", code(0), code(1)));
+                (t, Ty::Opt(Box::new(Ty::Float)))
+            }
             ("opt_float_text", [Ty::Opt(x)]) if **x == Ty::Float => {
                 self.uses("app/php");
                 (format!("php.Str(php.OptJSON({}))", code(0)), Ty::Str)
@@ -5401,6 +5424,21 @@ impl<'a, 'c> Gen<'a, 'c> {
             ("opt_uncast_time_text", [Ty::Opt(v), Ty::Str]) if **v == Ty::Str => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.OptUncastTimeText({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Time)))
+            }
+            // A MySQL DATE column keeps the day of the text Eloquent stores.
+            ("date_cast_from_text", [Ty::Str])
+                if self.cx.app.driver == cognate_gen::ir::Driver::MySql =>
+            {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.DayFromText({})", code(0)));
+                (t, Ty::Time)
+            }
+            ("opt_date_cast_from_text", [Ty::Opt(v)])
+                if **v == Ty::Str && self.cx.app.driver == cognate_gen::ir::Driver::MySql =>
+            {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptDayFromText({})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Time)))
             }
             ("int_from_text", [Ty::Str]) => {

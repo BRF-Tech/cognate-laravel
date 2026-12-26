@@ -5,6 +5,8 @@ package php
 import (
 	"errors"
 	"fmt"
+	"math"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -23,5 +25,59 @@ func TestMySQLColumnValues(t *testing.T) {
 	}
 	if _, err := ReadDB(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestMySQLWholeNumbers(t *testing.T) {
+	for _, v := range []any{nil, true, int64(-7), "7", " +7 ", "007"} {
+		if !mysqlWholeNumber(v) {
+			t.Errorf("%v is a whole number", v)
+		}
+	}
+	for _, v := range []any{2.0, 2.5, "", "2.5", "1e3", "7x", "9223372036854775808"} {
+		if _, err := BindOptInt(v); err == nil || !Of(nil, err).InstanceOf(NotTranslatedClass) {
+			t.Errorf("%v: expected a named refusal, got %v", v, err)
+		}
+	}
+}
+
+func TestMySQLFloats(t *testing.T) {
+	for x, want := range map[float32]float64{0.1: 0.1, 16777216: 16777200, 1.2345679: 1.23457, -3.4028235e38: -3.40282e38, 0: 0} {
+		held := struct{ F float64 }{float64(x)}
+		mysqlSixDigits(reflect.ValueOf(&held).Elem().Field(0))
+		if held.F != want {
+			t.Errorf("%v reads as %v, PHP %v", x, held.F, want)
+		}
+	}
+	for _, f := range []float64{0, 1.5, -12.34, 999999.99, 0.1} {
+		if got, err := FitsDecimal(f, 2); err != nil || got != f {
+			t.Errorf("%v: %v, %v", f, got, err)
+		}
+	}
+	for _, f := range []float64{math.Copysign(0, -1), 1.005, 12.345, 0.001, math.NaN(), math.Inf(1), 1234567890123.45} {
+		if _, err := FitsDecimal(f, 2); err == nil || !Of(nil, err).InstanceOf(NotTranslatedClass) {
+			t.Errorf("%v: expected a named refusal, got %v", f, err)
+		}
+	}
+}
+
+func TestDayWithoutAMidnight(t *testing.T) {
+	defer func(z *time.Location) { Zone = z }(Zone)
+	for zone, day := range map[string]string{"America/Sao_Paulo": "2018-11-04", "Asia/Beirut": "2021-03-28", "America/Havana": "2024-03-10", "Europe/Berlin": "2026-03-29"} {
+		loc, err := time.LoadLocation(zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		Zone = loc
+		for _, text := range []string{day, day + " 00:30:00", day + " 12:00:00", day + " 23:59:59"} {
+			at, err := DayFromText(text)
+			if err != nil || DBTime(at).Format("2006-01-02") != day {
+				t.Errorf("%s in %s is written as %v, %v", text, zone, DBTime(at), err)
+			}
+			read, err := readDBTime(time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, time.UTC))
+			if err != nil || !read.Equal(at) {
+				t.Errorf("%s in %s is held as %v and read as %v, %v", text, zone, at, read, err)
+			}
+		}
 	}
 }

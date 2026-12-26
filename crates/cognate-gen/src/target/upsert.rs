@@ -5,12 +5,45 @@
 //! `#[model]` macro's `__connection` field, src/model-macros model.rs:190-194, inserted with
 //! `M::create()`'s setters, model.rs:331-336), and Eloquent's change check before an update.
 
+use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use super::top;
 use crate::body::E;
 use crate::body::upsert::{Cmp, DraftNew, DraftSave, UPSERTED, Upsert, exists_flag, set_flag, was};
+use crate::ir::{FieldType, Model};
 use crate::names::{self, string_literal as lit};
+
+thread_local! {
+    /// The models of the app being written whose `id` isn't `Copy` (text): a query takes a copy of
+    /// it, for the handler goes on using the model.
+    static CLONED_KEYS: RefCell<BTreeSet<String>> = const { RefCell::new(BTreeSet::new()) };
+}
+
+pub fn set_cloned_keys(models: &[Model]) {
+    let cloned = models
+        .iter()
+        .filter(|m| {
+            m.fields.iter().any(|f| {
+                f.name == "id"
+                    && !matches!(
+                        f.ty,
+                        FieldType::I16 | FieldType::I32 | FieldType::I64 | FieldType::Uuid
+                    )
+            })
+        })
+        .map(|m| m.name.clone())
+        .collect();
+    CLONED_KEYS.with(|keys| *keys.borrow_mut() = cloned);
+}
+
+/// The query of the row the model `v` was read from.
+pub fn row_of(model: &str, v: &str) -> String {
+    let cloned = CLONED_KEYS.with(|keys| keys.borrow().contains(model));
+    let clone = if cloned { ".clone()" } else { "" };
+    format!("{model}::query().filter({model}::id.eq({v}.id{clone}))")
+}
 
 /// `value != original` as Eloquent's `originalIsEquivalent` decides it.
 pub fn differs(value: &str, original: &str, cmp: Cmp) -> String {
@@ -28,7 +61,7 @@ pub fn differs(value: &str, original: &str, cmp: Cmp) -> String {
 /// The update of the row with the model `v`'s id: `sets` are the columns with their values, each
 /// with the check of a column that is written only when it changed ([`Cmp::alone`]).
 pub fn write_row(model: &str, v: &str, sets: &[(String, String, Option<String>)]) -> Vec<String> {
-    let rows = format!("{model}::query().filter({model}::id.eq({v}.id))");
+    let rows = row_of(model, v);
     if sets.iter().all(|(_, _, check)| check.is_none()) {
         let sets: Vec<String> = sets.iter().map(|(f, e, _)| format!("{f}: {e}")).collect();
         return vec![format!(
@@ -563,7 +596,8 @@ pub fn fill_sent(
     let _ = writeln!(s, "{ind}    if {} {{", dirty.join(" || "));
     let _ = writeln!(
         s,
-        "{ind}        let mut cognate_update = {model}::query().filter({model}::id.eq({v}.id)).update();"
+        "{ind}        let mut cognate_update = {}.update();",
+        row_of(model, &v)
     );
     for (i, (f, _, c)) in sets.iter().enumerate() {
         if sent.iter().any(|(x, _)| x == f) {
