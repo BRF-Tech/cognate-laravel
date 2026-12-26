@@ -149,6 +149,15 @@ impl Target for LaravelRust {
                 ),
             );
         }
+        if app.connection.server_zone != ServerZone::Unused {
+            add(
+                "src/postgres.rs",
+                format!(
+                    "{HEADER}\n{}",
+                    include_str!("../../templates/laravel-rust/postgres.rs")
+                ),
+            );
+        }
         add("src/route_check.rs", cognate_rs(app));
         if let Some(cors) = cors_module(&app.http.cors) {
             add("src/cors.rs", cors);
@@ -895,6 +904,9 @@ fn lib_rs(app: &App) -> String {
     }
     if app.driver == Driver::MySql {
         s.push_str("mod mysql;\n");
+    }
+    if app.connection.server_zone != ServerZone::Unused {
+        s.push_str("mod postgres;\n");
     }
     s.push_str("pub mod http;\n");
     if app.http_client {
@@ -1916,6 +1928,121 @@ fn guest(app: &App) -> (String, String) {
     }
 }
 
+/// The session PHP's SQLite or PostgreSQL connection opens (config/database.php).
+fn connection_settings(app: &App) -> String {
+    let settings = &app.connection;
+    let mut body = String::new();
+    let mut env = false;
+    for check in &settings.checks {
+        env = true;
+        let mut accepted = vec![lit("")];
+        accepted.extend(check.accepted.iter().map(|v| lit(v)));
+        let _ = write!(
+            body,
+            "            let value = env.get::<String>({}).unwrap_or_default().to_ascii_lowercase();\n            assert!(\n                [{}].contains(&value.as_str()),\n                {}\n            );\n",
+            lit(&check.env),
+            accepted.join(", "),
+            lit(&check.refusal())
+        );
+    }
+    let mut session = String::new();
+    match app.driver {
+        Driver::Sqlite => {
+            const OFF: &str =
+                "*connection = connection.clone().initialize(\"PRAGMA foreign_keys = OFF\");";
+            let keys = &settings.foreign_keys;
+            if let Some(name) = &keys.env {
+                env = true;
+                let unset = if keys.default {
+                    "is_some_and"
+                } else {
+                    "is_none_or"
+                };
+                let _ = write!(
+                    session,
+                    "                let off = |v: String| matches!(v.to_ascii_lowercase().as_str(), \"0\" | \"false\" | \"(false)\");\n                if env.get::<String>({}).{unset}(off) {{\n                    {OFF}\n                }}\n",
+                    lit(name)
+                );
+            } else if !keys.default {
+                let _ = writeln!(session, "                {OFF}");
+            }
+        }
+        Driver::Postgres => {
+            const ASK: &str =
+                "*connection = connection.clone().initialize(crate::postgres::SERVER_ZONE);";
+            match &settings.server_zone {
+                ServerZone::Unused => {}
+                ServerZone::Kept => {
+                    let _ = writeln!(session, "                {ASK}");
+                }
+                ServerZone::KeptWithout(name) => {
+                    env = true;
+                    let _ = write!(
+                        session,
+                        "                if env.get::<String>({}).unwrap_or_default().is_empty() {{\n                    {ASK}\n                }}\n",
+                        lit(name)
+                    );
+                }
+            }
+            if let Some(path) = &settings.search_path {
+                if let Some(name) = &path.env {
+                    env = true;
+                    let _ = write!(
+                        session,
+                        "                let path = env.get::<String>({}).unwrap_or_else(|| {}.to_owned());\n                let names: Vec<String> = path\n                    .split(|c: char| c.is_whitespace() || \",\\\"'\".contains(c))\n                    .filter(|name| !name.is_empty())\n                    .map(|name| format!(\"\\\"{{name}}\\\"\"))\n                    .collect();\n                if !names.is_empty() {{\n                    let sql = format!(\"SET search_path TO {{}}\", names.join(\", \"));\n                    *connection = connection.clone().initialize(laravel::db::AssertSqlSafe(sql));\n                }}\n",
+                        lit(name),
+                        lit(&path.default)
+                    );
+                } else if let Some(sql) = crate::config::set_search_path(&path.default) {
+                    let _ = writeln!(
+                        session,
+                        "                *connection = connection.clone().initialize({});",
+                        lit(&sql)
+                    );
+                }
+            }
+            if let Some(mode) = &settings.sslmode {
+                let asked = match &mode.env {
+                    Some(name) => {
+                        env = true;
+                        format!(
+                            "env.get::<String>({}).unwrap_or_else(|| {}.to_owned())",
+                            lit(name),
+                            lit(&mode.default)
+                        )
+                    }
+                    None => format!("{}.to_owned()", lit(&mode.default)),
+                };
+                let modes = crate::ir::SSL_MODES.map(lit).join(", ");
+                let _ = write!(
+                    session,
+                    "                let asked: String = {asked};\n                let rank = |mode: &str| [{modes}].iter().position(|m| *m == mode).map_or(0, |at| at + 1);\n                if let laravel::config::database::Source::Url(url) = &connection.source {{\n                    let used = url.split(['?', '&']).filter_map(|part| part.strip_prefix(\"sslmode=\")).last();\n                    assert!(\n                        rank(used.unwrap_or_default()) >= rank(&asked),\n                        \"config/database.php asks for sslmode={{asked}}: add it to DATABASE_URL\"\n                    );\n                }}\n"
+                );
+            }
+        }
+        Driver::MySql => {}
+    }
+    if !session.is_empty() {
+        let _ = write!(
+            body,
+            "            let database = &mut config.database;\n            if let Some(connection) = database.connections.get_mut(&database.default) {{\n{session}            }}\n"
+        );
+    }
+    if body.is_empty() {
+        return body;
+    }
+    let config = if session.is_empty() { "_" } else { "config" };
+    let env = if env { "env" } else { "_" };
+    let asked = if settings.server_zone == ServerZone::Unused {
+        ""
+    } else {
+        "\n        // PHP's session is in the PostgreSQL server's zone (src/postgres.rs).\n        .booted(|_| crate::postgres::server_zone())"
+    };
+    format!(
+        "\n        // The session PHP's connection opens (config/database.php).\n        .with_config(|{config}, {env}| {{\n{body}        }}){asked}"
+    )
+}
+
 fn app_rs(app: &App) -> String {
     // Replace the framework's automatic API fallback with a typed router miss.
     // The bridge and then the application's own fallbacks take precedence.
@@ -1978,6 +2105,7 @@ fn app_rs(app: &App) -> String {
             }}
         }})"#,
     );
+    s.push_str(&connection_settings(app));
     if own_queue(app) {
         // PHP reads DB_QUEUE_CONNECTION only where config/queue.php does.
         let named = app

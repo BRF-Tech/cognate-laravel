@@ -121,7 +121,12 @@ fn journal_mode(facts: &Facts) -> JournalMode {
         None => return JournalMode::Unknown,
     };
     // `pragmas` may name the mode too.
-    if !matches!(at(&options, "pragmas"), Some(None | Some(Expr::Null))) {
+    let named = match at(&options, "pragmas") {
+        Some(None | Some(Expr::Null)) => false,
+        Some(Some(pragmas)) => !matches!(at(&pragmas, "journal_mode"), Some(None)),
+        None => true,
+    };
+    if named {
         return JournalMode::Unknown;
     }
     match at(&options, "journal_mode") {
@@ -147,36 +152,550 @@ fn journal_mode(facts: &Facts) -> JournalMode {
     }
 }
 
+/// The settings of the PHP connection the app's queries use, and what the report says of the ones
+/// that don't change an answer. The keys are those of `Connector`, `SQLiteConnector`,
+/// `PostgresConnector` and `ConfiguresPooledConnections` in Laravel 11 to 13; [`mysql_settings`]
+/// reads MySQL's. `schemas`: the PostgreSQL schemas read, the default one first.
+pub(crate) fn connection_settings(
+    facts: &Facts,
+    driver: ir::Driver,
+    schemas: &[String],
+) -> crate::Result<(ir::ConnectionSettings, Vec<String>)> {
+    const FILE: &str = "config/database.php";
+    let name = match driver {
+        ir::Driver::Sqlite => "sqlite",
+        ir::Driver::Postgres => "pgsql",
+        ir::Driver::MySql => return Ok(Default::default()),
+    };
+    let file = facts.parse(FILE);
+    let found = match &file {
+        Some(file) => php_connection(file.returned(), name),
+        None if facts.app_dir.join(FILE).exists() => Connection::Unread,
+        None => Connection::Laravels,
+    };
+    match found {
+        Connection::Own(name, entries) => own_connection(name, driver, &entries, schemas),
+        Connection::Laravels if merges_laravels_config(facts) => {
+            Ok((laravels_connection(driver), Vec::new()))
+        }
+        Connection::Laravels => Err(crate::Error::new(format!(
+            "unsupported config/database.php: it has no `{name}` connection, and the application \
+             doesn't merge Laravel's. Write the connection there."
+        ))),
+        Connection::Unread => Ok((
+            laravels_connection(driver),
+            vec![format!(
+                "The generator can't read the `{name}` connection, so the generated application has the \
+                 session of Laravel's own file. Compare its prefix, time zone, isolation level, options \
+                 and search path or foreign keys, or write the connection out as an array."
+            )],
+        )),
+    }
+}
+
+enum Connection<'a> {
+    /// The app's own, which replaces Laravel's as a whole.
+    Own(&'a str, BTreeMap<&'a str, &'a Expr>),
+    /// The app's file has none: `LoadConfiguration` adds Laravel's.
+    Laravels,
+    Unread,
+}
+
+/// The default connection when it is one of this driver, else the one Laravel names after it.
+fn php_connection<'a>(root: Option<&'a Expr>, driver: &'a str) -> Connection<'a> {
+    let Some(root) = root.and_then(fields) else {
+        return Connection::Unread;
+    };
+    let root: BTreeMap<&str, &Expr> = root.collect();
+    let Some(connections) = root.get("connections").copied() else {
+        return Connection::Laravels;
+    };
+    let Some(connections) = fields(connections) else {
+        return Connection::Unread;
+    };
+    let connections: BTreeMap<&str, &Expr> = connections.collect();
+    let default = root
+        .get("default")
+        .copied()
+        .and_then(php_setting)
+        .and_then(|s| s.default)
+        .and_then(|name| connections.get_key_value(name.as_str()))
+        .filter(|(_, v)| {
+            fields(v).is_some_and(|mut all| {
+                all.any(|(key, v)| key == "driver" && v.as_str() == Some(driver))
+            })
+        });
+    let Some((&name, &value)) = default.or_else(|| connections.get_key_value(driver)) else {
+        return Connection::Laravels;
+    };
+    match fields(value) {
+        Some(entries) => Connection::Own(name, entries.collect()),
+        None => Connection::Unread,
+    }
+}
+
+/// vendor/laravel/framework/config/database.php.
+fn laravels_connection(driver: ir::Driver) -> ir::ConnectionSettings {
+    let mut settings = ir::ConnectionSettings::default();
+    if driver == ir::Driver::Sqlite {
+        settings.foreign_keys = ir::Toggle {
+            env: Some("DB_FOREIGN_KEYS".to_owned()),
+            default: true,
+        };
+    } else {
+        settings.checks.push(ir::EnvCheck {
+            env: "DB_CHARSET".to_owned(),
+            key: "charset",
+            accepted: UTF8,
+        });
+        settings.server_zone = ir::ServerZone::Kept;
+        settings.search_path = Some(ir::LangSetting {
+            env: None,
+            default: "public".to_owned(),
+        });
+    }
+    settings
+}
+
+const UTF8: &[&str] = &["utf8", "utf-8", "unicode"];
+const UTC: &[&str] = &["utc", "etc/utc", "+00:00"];
+
+/// A scalar or an `env()` with a scalar default. `null` and no default are `None`.
+struct PhpSetting {
+    env: Option<String>,
+    default: Option<String>,
+}
+
+fn php_setting(v: &Expr) -> Option<PhpSetting> {
+    let constant = |v: &Expr| match v {
+        Expr::Null => Some(None),
+        Expr::Str(s) => Some(Some(s.clone())),
+        Expr::Int(n) => Some(Some(n.to_string())),
+        Expr::Bool(b) => Some(Some(b.to_string())),
+        _ => None,
+    };
+    if let Expr::Call(name, args) = v
+        && name == "env"
+        && matches!(args.len(), 1 | 2)
+    {
+        let Some(Expr::Str(env)) = Expr::positional(args, 0) else {
+            return None;
+        };
+        return Some(PhpSetting {
+            env: Some(env.clone()),
+            default: Expr::positional(args, 1).map_or(Some(None), constant)?,
+        });
+    }
+    constant(v).map(|default| PhpSetting { env: None, default })
+}
+
+/// The schemas of a `search_path` (`ParsesSearchPath`).
+pub fn search_path(text: &str) -> Vec<&str> {
+    text.split(|c: char| c.is_whitespace() || ",\"'".contains(c))
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// The statement PHP sets that path with; none for one without a schema.
+pub fn set_search_path(text: &str) -> Option<String> {
+    let names: Vec<String> = search_path(text)
+        .into_iter()
+        .map(|name| format!("\"{name}\""))
+        .collect();
+    (!names.is_empty()).then(|| format!("SET search_path TO {}", names.join(", ")))
+}
+
+fn connection_advice(key: &str) -> &'static str {
+    match key {
+        "prefix" => "Table names with a prefix aren't translated. Use an empty prefix",
+        "timezone" => {
+            "The generated application's session is in UTC, and PHP's would read and write \
+             `timestamp with time zone` in another zone. Write `'UTC'`"
+        }
+        "isolation_level" => "Remove it: the generated application uses the server's",
+        "charset" => {
+            "The generated application talks UTF-8, and without the setting the server decides PHP's \
+             encoding. Write `'charset' => 'utf8'`, or `env('DB_CHARSET', 'utf8')`"
+        }
+        "search_path" | "schema" => {
+            "Write the schemas as a text, or as the default of an `env()`, and give the first one to \
+             `--pg-schema` first"
+        }
+        "sslmode" => "Write the mode as a text, or as the default of an `env()`",
+        "foreign_key_constraints" => "Write true or false, or an `env()` with one of them",
+        "pragmas" => {
+            "The generator doesn't know what the pragma does to an answer. Foreign keys have the \
+             setting `foreign_key_constraints`. Remove the others from the connection"
+        }
+        "options" => {
+            "A PDO option can change the values a query gives. Only `PDO::ATTR_PERSISTENT` and \
+             `PDO::ATTR_TIMEOUT` don't. Remove the others"
+        }
+        _ => {
+            "Only a server, a login and a database may differ between reads and writes. Write each \
+             `read` and `write` out as an array of them"
+        }
+    }
+}
+
+fn own_connection(
+    name: &str,
+    driver: ir::Driver,
+    entries: &BTreeMap<&str, &Expr>,
+    schemas: &[String],
+) -> crate::Result<(ir::ConnectionSettings, Vec<String>)> {
+    let bad = |key: &str| {
+        crate::Error::new(format!(
+            "unsupported config/database.php setting: connections.{name}.{key}. {}.",
+            connection_advice(key)
+        ))
+    };
+    let sqlite = driver == ir::Driver::Sqlite;
+    let mut settings = ir::ConnectionSettings::default();
+    let mut notes = Vec::new();
+    // `isset()`: a null is a setting that isn't there.
+    let set = |key: &str| {
+        entries
+            .get(key)
+            .copied()
+            .filter(|v| !matches!(v, Expr::Null))
+    };
+    // The variable's value isn't known here, so the generated application checks it at startup.
+    let mut check = |key: &'static str, accepted: &'static [&'static str]| -> crate::Result<bool> {
+        let Some(v) = set(key) else {
+            return Ok(false);
+        };
+        let PhpSetting { env, default } = php_setting(v).ok_or_else(|| bad(key))?;
+        let known = |s: &String| {
+            (accepted.is_empty() && s.is_empty())
+                || accepted.contains(&s.to_ascii_lowercase().as_str())
+        };
+        if !default.as_ref().is_none_or(known) {
+            return Err(bad(key));
+        }
+        if let Some(env) = env {
+            settings.checks.push(ir::EnvCheck { env, key, accepted });
+        }
+        Ok(default.is_some())
+    };
+    check("prefix", &[])?;
+    if !sqlite {
+        if !check("timezone", UTC)? {
+            let env = set("timezone").and_then(php_setting).and_then(|v| v.env);
+            settings.server_zone = env.map_or(ir::ServerZone::Kept, ir::ServerZone::KeptWithout);
+        }
+        check("isolation_level", &[])?;
+        if !check("charset", UTF8)? {
+            return Err(bad("charset"));
+        }
+        let key = if set("search_path").is_some() {
+            "search_path"
+        } else {
+            "schema"
+        };
+        if let Some(v) = set(key) {
+            let path = match v {
+                Expr::Array(items) => {
+                    let names: Option<Vec<&str>> = items
+                        .iter()
+                        .map(|i| i.value.as_str().filter(|_| !i.spread))
+                        .collect();
+                    ir::LangSetting {
+                        env: None,
+                        default: names.ok_or_else(|| bad(key))?.join(","),
+                    }
+                }
+                _ => {
+                    let read = php_setting(v).ok_or_else(|| bad(key))?;
+                    ir::LangSetting {
+                        env: read.env,
+                        default: read.default.unwrap_or_default(),
+                    }
+                }
+            };
+            let first = search_path(&path.default)
+                .into_iter()
+                .find(|s| *s != "$user");
+            if first.is_some_and(|s| schemas.first().is_some_and(|read| read != s)) {
+                return Err(bad(key));
+            }
+            settings.search_path = Some(path);
+        }
+        if let Some(v) = set("sslmode") {
+            let read = php_setting(v).ok_or_else(|| bad("sslmode"))?;
+            let mode = ir::LangSetting {
+                env: read.env,
+                default: read.default.unwrap_or_else(|| "prefer".to_owned()),
+            };
+            let strict = ir::SSL_MODES.contains(&mode.default.as_str());
+            if strict {
+                notes.push(format!(
+                    "PHP connects with `sslmode={}`. The generated application stops at startup when \
+                     DATABASE_URL has a weaker one.",
+                    mode.default
+                ));
+            }
+            if strict || mode.env.is_some() {
+                settings.sslmode = Some(mode);
+            }
+        }
+    } else {
+        if let Some(v) = set("foreign_key_constraints") {
+            let default = match v {
+                Expr::Bool(_) | Expr::Int(_) => Some(v),
+                Expr::Call(_, args) => Expr::positional(args, 1),
+                _ => return Err(bad("foreign_key_constraints")),
+            };
+            let default = match default {
+                Some(Expr::Bool(on)) => *on,
+                Some(Expr::Int(n)) => *n != 0,
+                None | Some(Expr::Null) => false,
+                _ => return Err(bad("foreign_key_constraints")),
+            };
+            settings.foreign_keys = ir::Toggle {
+                env: php_setting(v)
+                    .ok_or_else(|| bad("foreign_key_constraints"))?
+                    .env,
+                default,
+            };
+        }
+        // One that names a journal mode, or that can't be read, has DB_JOURNAL_MODE.
+        for (pragma, _) in set("pragmas").and_then(fields).into_iter().flatten() {
+            match pragma.to_ascii_lowercase().as_str() {
+                "journal_mode" => {}
+                "foreign_keys" if set("foreign_key_constraints").is_some() => {}
+                "busy_timeout" | "cache_size" | "cache_spill" | "journal_size_limit"
+                | "mmap_size" | "synchronous" | "temp_store" | "threads" | "wal_autocheckpoint" => {
+                    notes.push(unused(name, &format!("pragmas.{pragma}")));
+                }
+                _ => return Err(bad("pragmas")),
+            }
+        }
+    }
+    match set("options") {
+        Some(Expr::Array(items)) => {
+            for item in items {
+                match &item.key {
+                    Some(Expr::ClassConst(_, option))
+                        if !item.spread
+                            && matches!(option.as_str(), "ATTR_PERSISTENT" | "ATTR_TIMEOUT") =>
+                    {
+                        notes.push(unused(name, &format!("options.{option}")));
+                    }
+                    _ => return Err(bad("options")),
+                }
+            }
+        }
+        Some(_) => return Err(bad("options")),
+        None => {}
+    }
+    for key in ["read", "write"] {
+        if let Some(v) = set(key) {
+            if !endpoints(v) {
+                return Err(bad(key));
+            }
+            notes.push(format!(
+                "`connections.{name}.{key}` names servers of its own. Give them to the generated \
+                 application with DB_READ_HOSTS or DB_WRITE_URL."
+            ));
+        }
+    }
+    for (&key, v) in entries {
+        let stock = match php_setting(v) {
+            Some(read) => match read.default.as_deref() {
+                None => true,
+                Some(value) => match key {
+                    "transaction_mode" => value.eq_ignore_ascii_case("deferred"),
+                    "pooled" => matches!(value, "false" | "0" | ""),
+                    _ => false,
+                },
+            },
+            // Laravel 13's file has `array_filter([... env() ...])`.
+            None => {
+                key == "direct"
+                    && match v {
+                        Expr::Array(items) => items.is_empty(),
+                        Expr::Call(f, _) => f == "array_filter",
+                        _ => false,
+                    }
+            }
+        };
+        match key {
+            "driver"
+            | "url"
+            | "host"
+            | "port"
+            | "database"
+            | "username"
+            | "password"
+            | "name"
+            | "prefix"
+            | "prefix_indexes"
+            | "options"
+            | "read"
+            | "write"
+            | "sticky"
+            | "charset"
+            | "collation"
+            | "timezone"
+            | "isolation_level"
+            | "search_path"
+            | "schema"
+            | "sslmode"
+            | "foreign_key_constraints"
+            | "pragmas"
+            | "journal_mode"
+            | "strict"
+            | "engine"
+            | "dump"
+            | "dont_drop"
+            | "use_native_json"
+            | "use_native_jsonb" => {}
+            _ if stock => {}
+            _ => notes.push(unused(name, key)),
+        }
+    }
+    Ok((settings, notes))
+}
+
+/// A setting of the connection's speed, durability or safety, or one Laravel doesn't read.
+fn unused(name: &str, key: &str) -> String {
+    format!(
+        "The generated application doesn't use `connections.{name}.{key}`. The generator knows no \
+         answer it changes: set the counterpart in DATABASE_URL or on the server if you need it."
+    )
+}
+
+/// A `read` or `write` that names only servers, logins and databases, or a list of such.
+fn endpoints(v: &Expr) -> bool {
+    match fields(v) {
+        Some(mut entries) => entries.all(|(key, _)| {
+            matches!(
+                key,
+                "url" | "host" | "port" | "username" | "password" | "database"
+            )
+        }),
+        None => matches!(v, Expr::Array(items)
+            if items.iter().all(|i| i.key.is_none() && !i.spread && fields(&i.value).is_some() && endpoints(&i.value))),
+    }
+}
+
 /// Read the PHP connection without booting the application or reading a deployment's .env.
 pub(crate) fn mysql_settings(facts: &Facts) -> crate::Result<ir::MySqlSettings> {
     const FILE: &str = "config/database.php";
+    let merged = merges_laravels_config(facts);
     match facts.parse(FILE) {
-        Some(file) if file.parse_errors == 0 => mysql_connection(file.returned()),
-        None if !facts.app_dir.join(FILE).exists() => mysql_connection(None),
+        Some(file) if file.parse_errors == 0 && file.returned().is_some() => {
+            mysql_connection(file.returned(), merged)
+        }
+        None if !facts.app_dir.join(FILE).exists() => mysql_connection(None, merged),
         _ => Err(crate::Error::new(
             "cannot read the MySQL connection in config/database.php".into(),
         )),
     }
 }
 
-fn mysql_connection(root: Option<&Expr>) -> crate::Result<ir::MySqlSettings> {
+/// Whether Laravel's own config files are under the app's, as they are unless it says otherwise.
+fn merges_laravels_config(facts: &Facts) -> bool {
+    let mut merged = true;
+    if let Some(file) = facts.parse(crate::middleware_calls::BOOTSTRAP) {
+        for s in &file.statements {
+            crate::php::visit_stmt(s, &mut |e| {
+                merged &= !matches!(e, Expr::MethodCall { method, .. }
+                    if method.eq_ignore_ascii_case("dontMergeFrameworkConfiguration"));
+            });
+        }
+    }
+    merged
+}
+
+/// The sql_mode of `'strict' => true` (`MySqlConnector::getSqlMode()`, MySQL 8.0.11 and later).
+const STRICT_MODES: [&str; 6] = [
+    "ERROR_FOR_DIVISION_BY_ZERO",
+    "NO_ENGINE_SUBSTITUTION",
+    "NO_ZERO_DATE",
+    "NO_ZERO_IN_DATE",
+    "ONLY_FULL_GROUP_BY",
+    "STRICT_TRANS_TABLES",
+];
+
+/// What to do about a setting of the connection that isn't supported.
+fn mysql_advice(key: &str) -> &'static str {
+    match key {
+        "strict" => {
+            "The generated application has the sql_mode of `'strict' => true`. PHP has it only where \
+             the connection says so: without the setting the server's own sql_mode decides. Write \
+             `'strict' => true` in the connection, and compare the PHP application with it"
+        }
+        "modes" => {
+            "Remove it and write `'strict' => true`, or list the six modes that `strict` sets"
+        }
+        "charset" => {
+            "Without it PHP leaves the connection's character set to its driver and the server. \
+             Write `'charset' => 'utf8mb4'`, or `env('DB_CHARSET', 'utf8mb4')`"
+        }
+        "collation" => {
+            "Without it the server decides how the connection compares text. Write \
+             `'collation' => 'utf8mb4_unicode_ci'`, which Laravel's own file has, or \
+             utf8mb4_0900_ai_ci, utf8mb4_general_ci or utf8mb4_bin, as a text or the default of an \
+             `env()`"
+        }
+        "prefix" => "Table names with a prefix aren't translated. Use an empty prefix",
+        "engine" => "The generated migration creates InnoDB tables. Remove it or write `'InnoDB'`",
+        "isolation_level" => "Remove it: the generated application uses the server's",
+        "timezone" => "Write the zone as a text, or as the default of an `env()`",
+        _ => {
+            "The generator can't read it, or the generated application has no such setting: see \
+             docs/generate.md, MySQL connection settings"
+        }
+    }
+}
+
+/// The `mysql` connection of the file's array. Where the app's file has none, Laravel's own is
+/// used (`LoadConfiguration` merges the names of `connections`) unless `merged` is false. One the
+/// app has replaces Laravel's as a whole, so what it leaves out isn't set.
+fn mysql_connection(root: Option<&Expr>, merged: bool) -> crate::Result<ir::MySqlSettings> {
     let bad = |key: &str| {
         crate::Error::new(format!(
-            "unsupported config/database.php setting: connections.mysql.{key}"
+            "unsupported config/database.php setting: connections.mysql.{key}. {}.",
+            mysql_advice(key)
         ))
     };
+    // vendor/laravel/framework/config/database.php, the same in Laravel 11.44 to 13.
+    let laravels = || {
+        if !merged {
+            return Err(bad("strict"));
+        }
+        Ok(ir::MySqlSettings {
+            timezone: None,
+            collation: Some(ir::LangSetting {
+                env: Some("DB_COLLATION".to_owned()),
+                default: "utf8mb4_unicode_ci".to_owned(),
+            }),
+        })
+    };
     let mut settings = ir::MySqlSettings::default();
-    let mut strict = false;
-    let mut value = root.ok_or_else(|| bad("strict"))?;
+    let (mut strict, mut modes, mut charset) = (false, false, false);
+    let Some(mut value) = root else {
+        return laravels();
+    };
+    let unread = || {
+        crate::Error::new(
+            "unsupported config/database.php: the `mysql` connection isn't written out. Write the \
+             file, its `connections` and the connection as arrays with their keys."
+                .into(),
+        )
+    };
     for key in ["connections", "mysql"] {
-        let entries = fields(value).ok_or_else(|| bad(key))?;
-        value = entries
-            .filter(|(name, _)| *name == key)
-            .last()
-            .ok_or_else(|| bad(key))?
-            .1;
+        let entries = fields(value).ok_or_else(unread)?;
+        match entries.filter(|(name, _)| *name == key).last() {
+            Some((_, found)) => value = found,
+            None => return laravels(),
+        }
     }
-    for (key, v) in fields(value).ok_or_else(|| bad("options"))? {
+    // The last of two with one name, as PHP has it.
+    let entries: BTreeMap<&str, &Expr> = fields(value).ok_or_else(unread)?.collect();
+    for (key, v) in entries {
         let setting = || match v {
             Expr::Str(s) => Some(ir::LangSetting {
                 env: None,
@@ -199,7 +718,9 @@ fn mysql_connection(root: Option<&Expr>) -> crate::Result<ir::MySqlSettings> {
             _ => None,
         };
         match (key, v) {
-            ("timezone", Expr::Null) => {}
+            // `isset()` in PHP: as if it weren't there.
+            ("timezone" | "modes" | "isolation_level" | "charset" | "collation", Expr::Null) => {}
+            ("url" | "unix_socket" | "prefix" | "options", Expr::Null) => {}
             ("timezone", _) => {
                 let zone = setting().ok_or_else(|| bad(key))?;
                 if (zone.default.is_empty() && zone.env.is_none())
@@ -221,12 +742,31 @@ fn mysql_connection(root: Option<&Expr>) -> crate::Result<ir::MySqlSettings> {
             }
             ("driver", Expr::Str(s)) if s == "mysql" => {}
             ("strict", Expr::Bool(true)) => strict = true,
+            // `modes` is read before it.
+            ("strict", Expr::Bool(false) | Expr::Null) => {}
+            ("modes", Expr::Array(items)) => {
+                let mut named: Vec<&str> = items
+                    .iter()
+                    .filter(|i| i.key.is_none() && !i.spread)
+                    .filter_map(|i| i.value.as_str())
+                    .collect();
+                named.sort_unstable();
+                if items.len() != named.len() || named != STRICT_MODES {
+                    return Err(bad(key));
+                }
+                modes = true;
+            }
             ("prefix_indexes", _) | ("engine", Expr::Null) => {}
+            // Only a table that is created reads it.
+            ("engine", Expr::Str(s)) if s.eq_ignore_ascii_case("innodb") => {}
             ("prefix", Expr::Str(s)) if s.is_empty() => {}
             ("charset", _)
                 if setting().is_some_and(|s| {
                     s.default == "utf8mb4" && s.env.as_deref().is_none_or(|k| k == "DB_CHARSET")
-                }) => {}
+                }) =>
+            {
+                charset = true;
+            }
             ("options", Expr::Array(items)) if items.is_empty() => {}
             ("options", _) if standard_mysql_options(v) => {}
             ("url" | "unix_socket" | "host" | "port" | "username" | "database" | "password", _) => {
@@ -243,8 +783,14 @@ fn mysql_connection(root: Option<&Expr>) -> crate::Result<ir::MySqlSettings> {
             _ => return Err(bad(key)),
         }
     }
-    if !strict {
+    if !strict && !modes {
         return Err(bad("strict"));
+    }
+    if !charset {
+        return Err(bad("charset"));
+    }
+    if settings.collation.is_none() {
+        return Err(bad("collation"));
     }
     Ok(settings)
 }
@@ -1264,15 +1810,151 @@ fn php_value_in(e: &Expr, facts: Option<&Facts>) -> Option<ir::PhpLiteral> {
 }
 
 #[cfg(test)]
+mod connection_tests {
+    use super::*;
+
+    fn read(
+        driver: ir::Driver,
+        options: &str,
+    ) -> crate::Result<(ir::ConnectionSettings, Vec<String>)> {
+        let name = if driver == ir::Driver::Sqlite {
+            "sqlite"
+        } else {
+            "pgsql"
+        };
+        let charset = if driver == ir::Driver::Sqlite {
+            ""
+        } else {
+            "'charset'=>'utf8',"
+        };
+        let source = format!(
+            "<?php return ['connections'=>['{name}'=>['driver'=>'{name}', {charset} {options}]]];"
+        );
+        let file = crate::php::parse(source.as_bytes());
+        let Connection::Own(name, entries) = php_connection(file.returned(), name) else {
+            panic!("{source}");
+        };
+        own_connection(name, driver, &entries, &["public".to_owned()])
+    }
+
+    /// Laravel 11.45, 12.68 and 13.20, and the settings those files spell as a null.
+    #[test]
+    fn laravels_own_files_say_nothing() {
+        for options in [
+            "'url'=>env('DB_URL'), 'database'=>env('DB_DATABASE', database_path('database.sqlite')), 'prefix'=>'', 'foreign_key_constraints'=>env('DB_FOREIGN_KEYS', true), 'busy_timeout'=>null, 'journal_mode'=>null, 'synchronous'=>null",
+            "'prefix'=>'', 'prefix_indexes'=>null, 'foreign_key_constraints'=>env('DB_FOREIGN_KEYS', true), 'transaction_mode'=>'DEFERRED', 'pragmas'=>[]",
+        ] {
+            let (settings, notes) = read(ir::Driver::Sqlite, options).unwrap();
+            assert_eq!(
+                settings,
+                laravels_connection(ir::Driver::Sqlite),
+                "{options}"
+            );
+            assert!(notes.is_empty(), "{notes:?}");
+        }
+        for options in [
+            "'charset'=>env('DB_CHARSET', 'utf8'), 'prefix'=>'', 'prefix_indexes'=>true, 'search_path'=>'public', 'sslmode'=>'prefer'",
+            "'charset'=>env('DB_CHARSET', 'utf8'), 'search_path'=>'public', 'sslmode'=>'prefer', 'pooled'=>env('DB_POOLED', false), 'direct'=>array_filter(['host'=>env('DB_DIRECT_HOST')])",
+        ] {
+            let (settings, notes) = read(ir::Driver::Postgres, options).unwrap();
+            assert_eq!(
+                settings,
+                laravels_connection(ir::Driver::Postgres),
+                "{options}"
+            );
+            assert!(notes.is_empty(), "{notes:?}");
+        }
+    }
+
+    #[test]
+    fn a_setting_that_changes_answers_is_kept_or_named() {
+        let (settings, _) = read(ir::Driver::Sqlite, "").unwrap();
+        assert_eq!(settings.foreign_keys, ir::Toggle::default());
+        let (settings, _) =
+            read(ir::Driver::Postgres, "'search_path'=>['public', 'shared']").unwrap();
+        assert_eq!(settings.search_path.unwrap().default, "public,shared");
+        let (settings, notes) = read(ir::Driver::Postgres, "'sslmode'=>'verify-full'").unwrap();
+        assert_eq!(settings.sslmode.unwrap().default, "verify-full");
+        assert_eq!(notes.len(), 1);
+        let (settings, _) = read(ir::Driver::Postgres, "'timezone'=>env('DB_ZONE')").unwrap();
+        assert_eq!(settings.checks.last().unwrap().env, "DB_ZONE");
+        let kept = ir::ServerZone::KeptWithout("DB_ZONE".to_owned());
+        assert_eq!(settings.server_zone, kept);
+        for zone in ["'UTC'", "env('DB_ZONE', 'UTC')"] {
+            let (settings, _) = read(ir::Driver::Postgres, &format!("'timezone'=>{zone}")).unwrap();
+            assert_eq!(settings.server_zone, ir::ServerZone::Unused, "{zone}");
+        }
+        for (driver, options) in [
+            (ir::Driver::Sqlite, "'prefix'=>'app_'"),
+            (ir::Driver::Sqlite, "'prefix'=>prefix()"),
+            (ir::Driver::Sqlite, "'pragmas'=>['case_sensitive_like'=>1]"),
+            (ir::Driver::Sqlite, "'pragmas'=>['foreign_keys'=>1]"),
+            (ir::Driver::Sqlite, "'foreign_key_constraints'=>keys()"),
+            (
+                ir::Driver::Sqlite,
+                "'options'=>[\\PDO::ATTR_STRINGIFY_FETCHES=>true]",
+            ),
+            (ir::Driver::Postgres, "'charset'=>null"),
+            (ir::Driver::Postgres, "'charset'=>'latin1'"),
+            (ir::Driver::Postgres, "'timezone'=>'Europe/Istanbul'"),
+            (ir::Driver::Postgres, "'isolation_level'=>'serializable'"),
+            (ir::Driver::Postgres, "'search_path'=>'shared'"),
+            (ir::Driver::Postgres, "'sslmode'=>mode()"),
+            (ir::Driver::Postgres, "'read'=>['prefix'=>'r_']"),
+        ] {
+            let key = options.split('\'').nth(1).unwrap();
+            let error = read(driver, options).unwrap_err().to_string();
+            assert!(error.contains(&format!(".{key}. ")), "{options}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_setting_of_speed_or_safety_is_reported() {
+        for (driver, options) in [
+            (ir::Driver::Sqlite, "'busy_timeout'=>5000"),
+            (ir::Driver::Sqlite, "'synchronous'=>'NORMAL'"),
+            (ir::Driver::Sqlite, "'transaction_mode'=>'IMMEDIATE'"),
+            (ir::Driver::Sqlite, "'pragmas'=>['cache_size'=>-2000]"),
+            (ir::Driver::Postgres, "'synchronous_commit'=>'off'"),
+            (ir::Driver::Postgres, "'sslrootcert'=>'/ca.pem'"),
+            (ir::Driver::Postgres, "'pooled'=>true"),
+            (
+                ir::Driver::Postgres,
+                "'options'=>[\\PDO::ATTR_PERSISTENT=>true]",
+            ),
+            (ir::Driver::Postgres, "'read'=>['host'=>['a', 'b']]"),
+        ] {
+            assert_eq!(read(driver, options).unwrap().1.len(), 1, "{options}");
+        }
+    }
+
+    #[test]
+    fn the_default_connection_is_the_one_read() {
+        let source = "<?php return ['default'=>env('DB_CONNECTION', 'main'), 'connections'=>['main'=>['driver'=>'pgsql'], 'pgsql'=>['driver'=>'pgsql']]];";
+        let file = crate::php::parse(source.as_bytes());
+        assert!(matches!(
+            php_connection(file.returned(), "pgsql"),
+            Connection::Own("main", _)
+        ));
+        assert!(matches!(
+            php_connection(file.returned(), "sqlite"),
+            Connection::Laravels
+        ));
+    }
+}
+
+#[cfg(test)]
 mod mysql_tests {
     use super::*;
 
     fn settings(options: &str) -> crate::Result<ir::MySqlSettings> {
-        connection(&format!("'strict'=>true, {options}"))
+        connection(&format!(
+            "'strict'=>true, 'charset'=>'utf8mb4', 'collation'=>'utf8mb4_unicode_ci', {options}"
+        ))
     }
 
     #[test]
-    fn mysql_requires_explicit_strict_mode() {
+    fn a_connection_of_the_apps_own_names_its_strict_mode() {
         for config in [
             "",
             "'strict'=>false",
@@ -1287,7 +1969,7 @@ mod mysql_tests {
     fn connection(options: &str) -> crate::Result<ir::MySqlSettings> {
         let source = format!("<?php return ['connections'=>['mysql'=>[{options}]]];");
         let file = crate::php::parse(source.as_bytes());
-        mysql_connection(file.returned())
+        mysql_connection(file.returned(), true)
     }
 
     #[test]
