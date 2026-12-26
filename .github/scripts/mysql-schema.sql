@@ -105,3 +105,5 @@ CREATE TABLE failed_jobs (
   payload LONGTEXT NOT NULL,
   failed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE VIEW post_counts AS
+  SELECT user_id, COUNT(*) AS posts, AVG(category_id) + 0e0 AS mean FROM posts GROUP BY user_id;

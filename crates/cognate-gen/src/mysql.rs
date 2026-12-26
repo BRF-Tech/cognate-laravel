@@ -6,7 +6,7 @@ use std::process::Command;
 use serde::Deserialize;
 
 use crate::ir::FieldType;
-use crate::schema::{Column, DbSchema, ForeignKey, Index, SCHEMA, Table};
+use crate::schema::{Column, DbSchema, ForeignKey, Index, SCHEMA, Table, View};
 use crate::{Error, Result};
 
 #[derive(Deserialize)]
@@ -43,6 +43,10 @@ enum Entry {
         delete_rule: String,
         update_rule: String,
         local: u8,
+    },
+    View {
+        view: String,
+        definition: String,
     },
     Unsupported {
         table: String,
@@ -114,6 +118,7 @@ fn unsupported(table: &str, item: &str) -> Error {
 
 fn catalog(text: &str) -> Result<DbSchema> {
     let mut tables = BTreeMap::<String, Table>::new();
+    let mut views = Vec::new();
     let mut checked = false;
     for (line, raw) in text.lines().enumerate() {
         let entry: Entry = serde_json::from_str(raw)
@@ -233,6 +238,12 @@ fn catalog(text: &str) -> Result<DbSchema> {
                     });
                 }
             }
+            Entry::View { view, definition } => views.push(View {
+                schema: None,
+                name: view,
+                definition,
+                materialized: false,
+            }),
             Entry::Unsupported { table, feature } => return Err(unsupported(&table, &feature)),
         }
     }
@@ -244,7 +255,7 @@ fn catalog(text: &str) -> Result<DbSchema> {
         driver: "mysql".into(),
         schemas: Vec::new(),
         tables: tables.into_values().collect(),
-        views: Vec::new(),
+        views,
     };
     schema.normalize();
     ddl(&schema)?;
@@ -360,10 +371,11 @@ fn column_sql(table: &Table, column: &Column) -> Result<String> {
     Ok(sql)
 }
 
-/// Emit keys with each table, then foreign keys after all the referenced tables exist.
+/// Emit keys with each table, then foreign keys after all the referenced tables exist. Views stay
+/// out: MySQL stores a view's text with the name of its own database in it.
 pub(crate) fn ddl(schema: &DbSchema) -> Result<Vec<String>> {
-    if !schema.views.is_empty() || !schema.schemas.is_empty() {
-        return Err(unsupported("database", "views or multiple schemas"));
+    if !schema.schemas.is_empty() {
+        return Err(unsupported("database", "multiple schemas"));
     }
     let mut create = Vec::new();
     let mut after = Vec::new();
@@ -1733,6 +1745,20 @@ class Lookup {
         ] {
             assert!(sql[0].contains(part), "{part}: {sql:?}");
         }
+    }
+
+    #[test]
+    fn a_mysql_view_does_not_stop_the_catalog() {
+        let row = r#"{"kind":"view","view":"drafts","definition":"select 1 AS `n`"}"#;
+        let schema = catalog(&format!("{SAMPLE}\n{row}")).unwrap();
+        assert_eq!(schema.views.len(), 1);
+        assert_eq!(schema.views[0].name, "drafts");
+        // Its columns are unknown: a model on it has no table to read.
+        assert!(schema.table("drafts").is_none());
+        assert_eq!(
+            ddl(&schema).unwrap(),
+            ddl(&catalog(SAMPLE).unwrap()).unwrap()
+        );
     }
 
     #[test]

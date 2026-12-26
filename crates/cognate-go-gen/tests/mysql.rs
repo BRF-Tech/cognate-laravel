@@ -50,7 +50,8 @@ fn mysql_schema_and_connection_are_shared_by_both_targets() {
             ],
             "primary_key": ["id"],
             "indexes": [{"name":"name_unique","columns":["name"],"unique":true,"primary":false}]
-        }]
+        }],
+        "views": [{"name": "chests", "definition": "select 1 AS `id` from `app`.`barges`"}]
     });
     std::fs::write(&path, serde_json::to_vec(&schema).unwrap()).unwrap();
     let app_dir = dir.path().join("app");
@@ -103,6 +104,27 @@ fn mysql_schema_and_connection_are_shared_by_both_targets() {
     }
 
     for generated in [&rust, &go] {
+        // A view stops neither the reading nor the migration: only the model on it has no code.
+        let unit = |id: &str| generated.report.units.iter().find(|u| u.id == id).unwrap();
+        let migration = unit("migration:base");
+        assert_eq!(migration.status, cognate_gen::report::Status::Partial);
+        assert!(
+            migration
+                .reasons
+                .iter()
+                .any(|r| r.contains("`chests` left out: a view")),
+            "{:?}",
+            migration.reasons
+        );
+        let model = unit(r"model:App\Models\Chest");
+        assert!(
+            model
+                .reasons
+                .iter()
+                .any(|r| r.contains("its table `chests`")),
+            "{:?}",
+            model.reasons
+        );
         for (action, reason) in [
             ("BargeController@rename", "route model binding"),
             ("ChestController@store", "unique validation"),

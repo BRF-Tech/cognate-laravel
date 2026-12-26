@@ -106,8 +106,12 @@ jq '.decisions | .decisions |= map(if .unit | startswith("input:") then .answer 
 "${rust[@]}" --out "$work/rust" --decisions "$work/decisions.json"
 "$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${inputs[@]}" --name clock-go --out "$work/go" --cognate-go-path "$repo/go"
 cmp "$work/rust/cognate/schema.json" "$work/go/cognate/schema.json"
+for target in rust go; do
+    jq -e '[.views[].name] == ["post_counts"]' "$work/$target/cognate/schema.json" > /dev/null
+    grep -q 'post_counts` left out: a view' "$work/$target/cognate/report.json"
+done
 snapshot() {
-    sql "$1" < crates/cognate-gen/src/mysql.sql | jq -cS 'select(.table != "migrations")'
+    sql "$1" < crates/cognate-gen/src/mysql.sql | jq -cS 'select(.table != "migrations" and .kind != "view")'
 }
 snapshot source_schema > "$work/expected"
 grep -q '"table":"posts"' "$work/expected"
