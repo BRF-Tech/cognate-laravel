@@ -1035,7 +1035,8 @@ class BridgeSessionTouchTest extends TestCase
         [$cookies, $id] = $this->remembered($logins);
         config(['cognate-bridge.session.keys' => ['desk'], 'cognate-bridge.session.flash' => ['status']]);
         $login = $this->closing($cookies);
-        User::query()->update(['password' => bcrypt('another one')]);
+        // Another token, which every version of Laravel's guard compares: as after a logout elsewhere.
+        User::query()->update(['remember_token' => str_repeat('n', 60)]);
 
         // What the handler wrote and flashed stays, in the session without a login.
         $wrote = [...$login['ops'], ['op' => 'put', 'key' => 'desk', 'value' => 7], ['op' => 'flash', 'values' => ['status' => 'Saved.']]];
@@ -1323,6 +1324,8 @@ class BridgeSessionTouchTest extends TestCase
     private function flashStatus(array $cookies, string $value): void
     {
         $store = clone app('session')->driver();
+        // The driver is shared in a test: only what the session keeps counts, not what an earlier request left in it.
+        $store->flush();
         $store->setId($this->decryptCookie($cookies['example_php_session']));
         $store->start();
         $store->flash('status', $value);
