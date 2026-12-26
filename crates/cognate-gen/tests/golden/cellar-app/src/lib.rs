@@ -5,6 +5,7 @@
 //! See `cognate/report.json` for what was generated, stubbed and left to decide.
 
 pub mod cors;
+mod postgres;
 pub mod http;
 pub mod models;
 pub mod clock;

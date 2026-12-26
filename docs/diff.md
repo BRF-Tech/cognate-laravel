@@ -797,10 +797,13 @@ Both must be on `PATH`, and must be at least as new as the server.
   guard whose users live in a tenant's schema has no first user in the central database, so
   smoke requests don't act as one.
 - **Not yet supported:** generated columns (inserting into them fails), and multi-column
-  foreign keys for id mapping. MySQL is planned and not supported.
+  foreign keys for id mapping.
 
 ## Limits
 
+- **No MySQL snapshots.** The recorder marks a MySQL database as unsupported and its requests replay
+  without a database reset, so a comparison there doesn't show that a route answers as PHP. The
+  generators do write apps for [MySQL 8.4](generate.md#mysql-84-base-migrations).
 - **Only HTTP requests are recorded.** Livewire component tests (`Livewire::test`), console
   commands, jobs dispatched directly and model tests that never go through the HTTP kernel
   are not replayed. Filament pages tested through Livewire are not replayed either.

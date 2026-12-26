@@ -1,3 +1,3 @@
 <ul>
-{{range $bevor := (iter (get $ "bevors"))}}    <li>{{out (php (get $bevor "label"))}}</li>
+{{range $bevor := (iter (get $ "bevors"))}}    <li>{{out (php (get (held $bevor "label") "label"))}}</li>
 {{end}}</ul>

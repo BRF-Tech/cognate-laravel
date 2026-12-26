@@ -25,9 +25,139 @@ fn strict(app: &Path) {
     std::fs::create_dir_all(app.join("config")).unwrap();
     std::fs::write(
         app.join("config/database.php"),
-        "<?php return ['connections'=>['mysql'=>['strict'=>true]]];",
+        "<?php return ['connections'=>['mysql'=>['charset'=>'utf8mb4','collation'=>'utf8mb4_unicode_ci','strict'=>true]]];",
     )
     .unwrap();
+}
+
+/// Laravel gives the connection its own settings where the app's file has none of that name, and
+/// none of them where it has: a setting that is left out there is the server's to decide.
+#[test]
+fn mysql_settings_the_app_leaves_out_are_laravels_or_named() {
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
+    let dir = tempfile::tempdir().unwrap();
+    let schema = dir.path().join("schema.json");
+    let tables = serde_json::json!({
+        "schema": "cognate.db-schema/1",
+        "driver": "mysql",
+        "tables": [{
+            "name": "barges",
+            "mysql_collation": "utf8mb4_unicode_ci",
+            "columns": [
+                {"name":"id","type":"bigint unsigned","nullable":false,"auto_increment":true}
+            ],
+            "primary_key": ["id"],
+            "indexes": []
+        }],
+        "views": []
+    });
+    std::fs::write(&schema, serde_json::to_vec(&tables).unwrap()).unwrap();
+    let app_dir = dir.path().join("app");
+    copy_app(&fixture.join("app"), &app_dir);
+    std::fs::create_dir_all(app_dir.join("config")).unwrap();
+    let options = Options {
+        app_dir: app_dir.clone(),
+        php_facts: fixture.join("php-facts.json"),
+        audit: None,
+        schema: SchemaSource::File(schema),
+        package: Some("mysql-fixture".to_owned()),
+        cognate: Default::default(),
+        decisions: None,
+        php_session: false,
+        diff: None,
+    };
+    let config = app_dir.join("config/database.php");
+    let generate = || -> Result<[String; 2], String> {
+        let rust = cognate_gen::generate(&options).map_err(|e| e.to_string())?;
+        let (facts, db) = cognate_gen::load(&options).unwrap();
+        let ir = cognate_gen::analyze(&options, facts, db).unwrap();
+        let go = cognate_go_gen::render(ir, &LaravelGo::new(None));
+        Ok([
+            file(&rust, "src/app.rs").to_owned(),
+            file(&go, "bootstrap/app.go").to_owned(),
+        ])
+    };
+    let laravels = |made: Result<[String; 2], String>, of: &str| {
+        let [rust, go] = made.unwrap_or_else(|e| panic!("{of}: {e}"));
+        let read =
+            r#""", env.get::<String>("DB_COLLATION").as_deref().unwrap_or("utf8mb4_unicode_ci"));"#;
+        assert!(rust.contains(read), "{of}: {rust}");
+        let read = r#"mysqlSession("", env.String("DB_COLLATION", "utf8mb4_unicode_ci"))"#;
+        assert!(go.contains(read), "{of}: {go}");
+    };
+    laravels(generate(), "no file");
+    for text in [
+        "['default' => 'mysql']",
+        "['connections' => []]",
+        "['connections' => ['other' => ['driver' => 'sqlite']]]",
+    ] {
+        std::fs::write(&config, format!("<?php return {text};")).unwrap();
+        laravels(generate(), text);
+    }
+    // Laravel's own files aren't merged into the app's.
+    let boot = app_dir.join("bootstrap/app.php");
+    let text = std::fs::read_to_string(&boot).unwrap();
+    assert!(text.contains("->create();"));
+    let alone = text.replace(
+        "->create();",
+        "->create()->dontMergeFrameworkConfiguration();",
+    );
+    std::fs::write(&boot, alone).unwrap();
+    let e = generate().unwrap_err();
+    assert!(e.contains("connections.mysql.strict. "), "{e}");
+    std::fs::write(&boot, text).unwrap();
+
+    const REST: &str = "'charset'=>'utf8mb4', 'collation'=>'utf8mb4_unicode_ci'";
+    const MODES: &str = "'modes'=>['NO_ENGINE_SUBSTITUTION', 'ONLY_FULL_GROUP_BY', \
+                         'STRICT_TRANS_TABLES', 'NO_ZERO_IN_DATE', 'NO_ZERO_DATE', \
+                         'ERROR_FOR_DIVISION_BY_ZERO']";
+    const STRICT: &str = "'strict' => true";
+    const CHARSET: &str = "'charset' => 'utf8mb4'";
+    const COLLATION: &str = "'collation' => 'utf8mb4_unicode_ci'";
+    let whole = format!("{REST}, 'strict'=>true");
+    let own = |settings: &str| {
+        let text = format!("<?php return ['connections'=>['mysql'=>[{settings}]]];");
+        std::fs::write(&config, text).unwrap();
+        generate()
+    };
+    for settings in [
+        whole.clone(),
+        format!("{REST}, {MODES}"),
+        format!("{REST}, 'strict'=>false, {MODES}"),
+        format!("{whole}, 'modes'=>null, 'isolation_level'=>null, 'timezone'=>null"),
+        format!("{whole}, 'prefix'=>null, 'engine'=>'InnoDB', 'options'=>null"),
+        format!("{whole}, 'url'=>null, 'unix_socket'=>null"),
+    ] {
+        own(&settings).unwrap_or_else(|e| panic!("{settings}: {e}"));
+    }
+    let strict = |rest: &str| format!("'strict'=>true, {rest}");
+    let unicode = "'collation'=>'utf8mb4_unicode_ci'";
+    for (settings, key, todo) in [
+        (REST.to_owned(), "strict", STRICT),
+        (format!("{REST}, 'strict'=>null"), "strict", STRICT),
+        (format!("{REST}, 'strict'=>false"), "strict", STRICT),
+        (format!("{whole}, 'modes'=>[]"), "modes", STRICT),
+        (strict(unicode), "charset", CHARSET),
+        (
+            strict(&format!("'charset'=>null, {unicode}")),
+            "charset",
+            CHARSET,
+        ),
+        (strict("'charset'=>'utf8mb4'"), "collation", COLLATION),
+        (
+            strict("'charset'=>'utf8mb4', 'collation'=>null"),
+            "collation",
+            COLLATION,
+        ),
+        (format!("{whole}, 'prefix'=>'p_'"), "prefix", "prefix"),
+        (format!("{whole}, 'engine'=>'MyISAM'"), "engine", "InnoDB"),
+    ] {
+        let e = own(&settings).unwrap_err();
+        let named = format!("unsupported config/database.php setting: connections.mysql.{key}. ");
+        let told = e.split_once(&named).map(|(_, told)| told);
+        assert!(told.is_some_and(|t| t.contains(todo)), "{settings}: {e}");
+    }
 }
 
 #[test]

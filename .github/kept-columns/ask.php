@@ -158,10 +158,62 @@ foreach (['inputFinds', 'inputWrites', 'inputCalls', 'queryFinds', 'queryCalls',
 foreach ([1, 2, 3, 4] as $id) {
     $cases[] = ['GET', "lanterns/$id/right", null];
 }
+// What nothing in the action says: a setting of the model, a key put together, a macro.
+foreach (['ownNames', 'ownNamesToo', 'snakeNames', 'given', 'givenOr', 'givenAbsent', 'givenName', 'givenDriver', 'givenMerged', 'givenNothing', 'givenFile', 'driver', 'booted', 'kept', 'joined', 'part', 'file', 'under', 'underAbsent', 'queryMacro', 'staticMacro', 'ownMethod', 'eachHeld', 'eachHeldSafe'] as $call) {
+    $cases[] = ['GET', "silent/$call", null];
+}
+// A loop over null, a text or a row: PHP fails, or walks what the object shows.
+foreach ([1, 3] as $id) {
+    foreach (['eachNothing', 'eachKeyed', 'eachElse', 'eachText', 'eachInCode'] as $call) {
+        $cases[] = ['GET', "lanterns/$id/silent/$call", null];
+    }
+}
+foreach ([1, 2] as $id) {
+    foreach (['eachRow', 'givenRow', 'givenModel', 'givenThrough', 'givenPart', 'givenCode'] as $call) {
+        $cases[] = ['GET', "tags/$id/silent/$call", null];
+    }
+}
+foreach (['givenItem', 'givenItemHere', 'givenList', 'givenListThrough', 'givenListPart'] as $call) {
+    $cases[] = ['GET', "silent/$call", null];
+}
+foreach ([1, 3] as $id) {
+    $cases[] = ['GET', "lanterns/$id/silent/givenColumn", null];
+}
+// A time past the last one of year 9999 in every zone: read, shown, kept and sent.
+$late = "UPDATE lanterns SET lit_at = '9999-12-31 23:59:59' WHERE id = 1";
+foreach (['lanterns', 'lanterns/1/page/lit', 'lanterns/1/page/litIso', 'lanterns/1/read', 'lanterns/1/iso'] as $path) {
+    $cases[] = ['GET', $path, null, $late];
+}
+$cases[] = ['PUT', 'lanterns/1/name', ['name' => 'new'], $late];
+foreach (['9999-12-31 23:59:59', '9999-12-31 21:59:59', '9999-12-30 21:59:59', '9999-12-30 22:00:01', '9999-12-30 23:00:01'] as $at) {
+    $cases[] = ['PUT', 'lanterns/1', ['name' => 'a', 'lit_at' => $at]];
+}
+// Written a moment ago: the time of the update may be the one the row has.
+foreach (['ada', '7'] as $id) {
+    foreach (['new', 'a', 'b'] as $name) {
+        $cases[] = ['POST', "keepers/$id/name", ['name' => $name], fn () => "UPDATE keepers SET created_at = '2026-01-02 03:04:05', updated_at = '".gmdate('Y-m-d H:i:s')."'"];
+    }
+}
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];
-foreach ($cases as [$m, $path, $body]) {
+$rows = function () use ($d) {
+    $rows = array_map(fn ($x) => json_encode(array_map(fn ($v, $i) => $v === null ? null : ($i === 0 && $v > 4 ? 'next' : (is_bool($v) ? (int) $v : (string) $v)), $x, array_keys($x))), $d->query('SELECT * FROM lanterns ORDER BY id')->fetchAll(PDO::FETCH_NUM));
+    foreach (['keepers', 'leases'] as $table) {
+        foreach ($d->query("SELECT * FROM $table ORDER BY id")->fetchAll(PDO::FETCH_NUM) as $x) {
+            $rows[] = json_encode($x);
+        }
+    }
+
+    return $rows;
+};
+foreach ($cases as $case) {
+    [$m, $path, $body] = $case;
     $seed();
+    if ($first = $case[3] ?? null) {
+        $d->exec(is_string($first) ? $first : $first());
+        $d->exec('DELETE FROM marks');
+    }
+    $held = $rows();
     $text = $body === null ? '' : json_encode($body);
     $c = curl_init("http://127.0.0.1:$port/api/$path");
     curl_setopt_array($c, [CURLOPT_CUSTOMREQUEST => $m, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_PROXY => '', CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json', 'Expect:']] + ($m === 'GET' ? [] : [CURLOPT_POSTFIELDS => $text]));
@@ -178,17 +230,12 @@ foreach ($cases as [$m, $path, $body]) {
     $code = curl_getinfo($c, CURLINFO_RESPONSE_CODE);
     // A row made by the request has the next id, whatever the requests before it made.
     $a = preg_replace('/"id":([5-9]|\d\d+)/', '"id":"next"', $a);
-    $rows = array_map(fn ($x) => json_encode(array_map(fn ($v, $i) => $v === null ? null : ($i === 0 && $v > 4 ? 'next' : (is_bool($v) ? (int) $v : (string) $v)), $x, array_keys($x))), $d->query('SELECT * FROM lanterns ORDER BY id')->fetchAll(PDO::FETCH_NUM));
-    foreach (['keepers', 'leases'] as $table) {
-        foreach ($d->query("SELECT * FROM $table ORDER BY id")->fetchAll(PDO::FETCH_NUM) as $x) {
-            $rows[] = json_encode($x);
-        }
-    }
+    $after = $rows();
     $marks = $d->query('SELECT written FROM marks ORDER BY written')->fetchAll(PDO::FETCH_COLUMN);
     if ($marks) {
-        $rows[] = 'written: '.implode(', ', $marks);
+        $after[] = 'written: '.implode(', ', $marks);
     }
-    $r[] = ['case' => "$m $path $text", 'code' => $code, 'body' => $clean($a), 'rows' => $clean(json_encode($rows))];
+    $r[] = ['case' => "$m $path $text", 'code' => $code, 'body' => $clean($a), 'rows' => $clean(json_encode($after)), 'held' => $clean(json_encode($held))];
 }
 file_put_contents($out, json_encode($r, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 echo count($r), " cases\n";
