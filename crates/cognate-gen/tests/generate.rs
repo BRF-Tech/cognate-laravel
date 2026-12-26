@@ -13491,6 +13491,11 @@ const DROPPED: &[(&str, &str, &str)] = &[
     ("*", "exists/2", "Rule::exists($table, $column = 'NULL')"),
     (
         "*",
+        "firstOrCreate/2",
+        "Builder::firstOrCreate(array $attributes = [], $values = [])",
+    ),
+    (
+        "*",
         "firstOrNew/2",
         "Builder::firstOrNew(array $attributes = [], array $values = [])",
     ),
@@ -13500,6 +13505,11 @@ const DROPPED: &[(&str, &str, &str)] = &[
     ("*", "option/1", "InteractsWithIO::option($key = null)"),
     ("*", "query/0", "Model::query()"),
     ("*", "remove/1", "Store::remove($key)"),
+    (
+        "*",
+        "updateOrCreate/2",
+        "Builder::updateOrCreate(array $attributes, $values = [])",
+    ),
     (
         "False",
         "boolean/1",
@@ -13984,32 +13994,32 @@ fn a_dropped_argument_is_found() {
 fn a_translated_call_reads_all_of_its_arguments() {
     use std::io::Write as _;
     let started = std::time::Instant::now();
-    let next = std::sync::atomic::AtomicUsize::new(0);
     let all = Mutex::new(Asked::default());
-    let seen = Mutex::default();
+    // Each thread has the same applications in every run, and asks a kind of call once.
+    let seen: [Mutex<BTreeSet<String>>; 4] = Default::default();
     // The second round changes what the first had no call of, in what other bodies run: resources,
     // requests, models.
-    let work = |round: usize| {
-        loop {
-            let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let work = |thread: usize, known: Option<&BTreeSet<String>>| {
+        let seen = &seen[thread];
+        let mut known = known.cloned();
+        for at in (thread..=FIXTURES.len()).step_by(4) {
             let dir;
             let (fixture, opts) = match FIXTURES.get(at) {
                 Some(fixture) => (*fixture, options(fixture)),
-                None if at == FIXTURES.len() => {
+                None => {
                     let mut opts = options("diff-app");
                     dir = tempfile::tempdir().unwrap();
                     (opts.app_dir, opts.php_facts) =
                         asked_calls::write(&opts.app_dir, &opts.php_facts, dir.path());
                     ("asked-calls", opts)
                 }
-                None => return,
             };
             let analyze = || {
                 let (facts, db) = cognate_gen::load(&opts).unwrap();
                 translated(&cognate_gen::analyze(&opts, facts, db).unwrap().app)
             };
             let declared = Declared::of(&cognate_gen::load(&opts).unwrap().0);
-            if round == 1 {
+            if let Some(known) = &mut known {
                 let run = |class: &str| {
                     ["\\Resources\\", "\\Requests\\", "\\Models\\"]
                         .iter()
@@ -14018,11 +14028,8 @@ fn a_translated_call_reads_all_of_its_arguments() {
                 let (bodies, called) =
                     cognate_gen::php_args::probed(cognate_gen::php_args::Changes::new(), analyze);
                 for (method, calls) in &called {
-                    let asked = || {
-                        let all = all.lock().unwrap();
-                        calls.iter().all(|call| all.names.contains(&call.method))
-                    };
-                    if !run(method) || bodies.contains_key(method) || asked() {
+                    let asked = calls.iter().all(|call| known.contains(&call.method));
+                    if !run(method) || bodies.contains_key(method) || asked {
                         continue;
                     }
                     let whole = || {
@@ -14040,7 +14047,8 @@ fn a_translated_call_reads_all_of_its_arguments() {
                         };
                         BTreeMap::from([(method.clone(), shown)])
                     };
-                    let one = ask(&whole, &seen, &declared);
+                    let one = ask(&whole, seen, &declared);
+                    known.extend(one.names.iter().cloned());
                     let mut all = all.lock().unwrap();
                     all.analyses += one.analyses;
                     all.calls += one.calls;
@@ -14056,7 +14064,7 @@ fn a_translated_call_reads_all_of_its_arguments() {
                 }
                 continue;
             }
-            let one = ask(&analyze, &seen, &declared);
+            let one = ask(&analyze, seen, &declared);
             let here = |method: String| format!("{fixture} {method}");
             let mut all = all.lock().unwrap();
             all.analyses += one.analyses;
@@ -14073,17 +14081,20 @@ fn a_translated_call_reads_all_of_its_arguments() {
             }
         }
     };
-    for round in 0..2 {
-        next.store(0, std::sync::atomic::Ordering::Relaxed);
+    let round = |known: Option<&BTreeSet<String>>| {
+        let work = &work;
         std::thread::scope(|scope| {
-            for _ in 0..4 {
+            for thread in 0..4 {
                 std::thread::Builder::new()
                     .stack_size(256 << 20)
-                    .spawn_scoped(scope, || work(round))
+                    .spawn_scoped(scope, move || work(thread, known))
                     .unwrap();
             }
         });
-    }
+    };
+    round(None);
+    let known = all.lock().unwrap().names.clone();
+    round(Some(&known));
     let mut all = all.into_inner().unwrap();
     all.dropped.retain(|show, _| !dropped_as_php_does(show));
     let counts = format!(
