@@ -561,6 +561,20 @@ One `#[model]` struct per PHP model:
   first, and the generated query would read them on the named one. So is a call of one of the app's
   functions there, unless its body shows that it uses no database. Read the value into a variable
   before the query, and it is translated.
+- **A model of another connection** keeps it in PHP: what `Quay::on('reporting')` finds or makes is
+  saved, deleted, read again and followed to its relations there, whatever the current connection
+  is. The generated model has no connection, so the query runs on the named one, and so does the
+  `save()` of what its `firstOrNew()` gave; the columns can be read and answered. `create()` there
+  and every other use (`save()`, `update()`, `delete()`, `increment()`, `refresh()`, a relation, the
+  model given to a function, a job, an event, a view or a resource) is a gap, `use of a model read on
+  a named connection`, before the action writes. A model with a connection of its own (`protected
+  $connection = 'reporting'`, `getConnectionName()`, stancl/tenancy's central models, with or
+  without a tenant) is the same: its queries name the connection, `on()` changes it only where
+  `$connection` gives it, and its relations, its `create()` and `save()`, a route binding, a login,
+  a job property and an `exists` or `unique` rule of it answer 501. Where `config/database.php`
+  names that connection as the default without `env()` and the app has no tenants, it is the
+  default one, and nothing changes. The Go target has the app's default connection alone: a query
+  on another one answers 501.
 - **A tenant's attributes** (stancl/tenancy's tenant model, or an app model with its
   `VirtualColumn` or `HasDataColumn`): PHP spreads the row's `data` column over the attributes, so
   the generated model keeps only `id`, where `getCustomColumns()` is the package's own or a literal

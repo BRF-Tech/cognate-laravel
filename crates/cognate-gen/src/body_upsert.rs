@@ -173,6 +173,8 @@ pub struct DraftVar {
     pub snapshots: Vec<String>,
     /// The fields the code set since, in order.
     pub assigned: Vec<String>,
+    /// The connection the find named: PHP's model keeps it, found or new.
+    pub connection: Option<String>,
     /// How PHP's model holds each attribute (`getAttributes()`), in its order (v0.11): the
     /// arrays' keys, the relation's foreign key, then each attribute the code set first; `Err`
     /// once one can't be given.
@@ -1218,6 +1220,13 @@ impl T<'_, '_> {
         for r in &m.relations {
             defaults.push(r.field.clone());
         }
+        let connection = match &query {
+            E::App(a) => match &**a {
+                AppE::Query(q) => q.connection.clone(),
+                _ => None,
+            },
+            _ => None,
+        };
         let snapshots: Vec<String> = m
             .fields
             .iter()
@@ -1235,6 +1244,7 @@ impl T<'_, '_> {
                 given: given.iter().map(|(f, _)| f.clone()).collect(),
                 snapshots: snapshots.clone(),
                 assigned: Vec::new(),
+                connection,
                 raw,
                 kinds: Ok(Vec::new()),
                 scope,
@@ -1502,7 +1512,7 @@ impl T<'_, '_> {
             .filter(|x| d.given.contains(&x.name) || d.assigned.contains(&x.name))
             .map(|x| x.name.clone())
             .collect();
-        let connection = self.pinned_connection(&m.class);
+        let connection = d.connection.clone();
         self.drafts.remove(var);
         Some(vec![S::App(Box::new(AppS::DraftSave(Box::new(
             DraftSave {

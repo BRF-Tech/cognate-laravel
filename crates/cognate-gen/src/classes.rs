@@ -624,6 +624,20 @@ fn job(
             let rust_name = names::ident(&p.name);
             match field_type(p.hint.as_deref(), p.nullable, structs) {
                 Some(ty) => {
+                    // PHP reads the model again on its own connection where the job runs.
+                    if let Some(hint) = p.hint.as_deref()
+                        && structs.contains_key(hint)
+                        && crate::models::pinned(facts, hint)
+                    {
+                        gaps.push(Gap {
+                            class: GapClass::NotYet,
+                            construct: "job property: a model with a connection of its own"
+                                .to_owned(),
+                            location: Some(format!("{file}:{}", ctor.line)),
+                            evidence: format!("`${}` (`{hint}`)", p.name),
+                            bridge: None,
+                        });
+                    }
                     props.insert(
                         p.name.clone(),
                         (body::ThisProp::Field(rust_name.clone()), ty.clone()),

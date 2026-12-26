@@ -19,6 +19,7 @@ use super::{
 use crate::config::{self, ConnectionName};
 use crate::hooks;
 use crate::ir::{self, FieldType, RelationKind};
+use crate::models::OwnConnection;
 use crate::names;
 use crate::php::{self, BinOp, Expr, Stmt, UnOp};
 use crate::report::{Gap, GapClass};
@@ -6194,6 +6195,7 @@ impl T<'_, '_> {
         t.request_var = request_var;
         t.originals = super::stmt_addresses(&m.body);
         t.compared = crate::mysql_queries::compared(&m.body);
+        t.named = super::named::of(&ctx, &m.body);
         // A private method's text parameters bound to the literals its calls pass (v0.12).
         t.param_values = super::views::param_literals(&c, m, &file);
         t.declared = (
@@ -9514,7 +9516,7 @@ impl T<'_, '_> {
                         "query" => {}
                         "on" => match Expr::positional(args, 0) {
                             Some(Expr::Str(c)) => {
-                                connection = Some(self.connection_read(line, &class, &model, c)?);
+                                connection = Some(self.connection_read(line, &class, c)?);
                             }
                             _ => {
                                 self.app_gap(
@@ -9816,13 +9818,15 @@ impl T<'_, '_> {
         Some(Some(clauses))
     }
 
-    /// The connection a model always reads (`getConnectionName()` returning a constant), if any.
-    /// A name that is null or empty is none: PHP reads the current connection.
+    /// The connection a model always reads (`models::own_connection`), if any. A name that is null
+    /// or empty is none: PHP reads the current connection.
     pub(super) fn pinned_connection(&self, class: &str) -> Option<String> {
         let app = self.app()?;
-        match self.connection_source(class)? {
-            Ok(name) => (!name.is_empty()).then_some(name),
-            Err(key) => {
+        match crate::models::own_connection(app.facts, class)? {
+            OwnConnection::Method(Ok(name)) | OwnConnection::Property(name) => {
+                (!name.is_empty()).then_some(name)
+            }
+            OwnConnection::Method(Err(key)) => {
                 if config::connection_name(app.facts, &key) == ConnectionName::Current {
                     return None;
                 }
@@ -9830,45 +9834,37 @@ impl T<'_, '_> {
                 app.config_keys.borrow_mut().insert(key);
                 Some(name)
             }
+            OwnConnection::Unread(_) => None,
         }
     }
 
-    /// The connection a model always reads: its name, or the setting that has it.
-    fn connection_source(&self, class: &str) -> Option<Result<String, String>> {
-        let app = self.app()?;
-        if app.structs.get(class).is_some_and(|m| self.central(m)) {
-            return Some(Err(crate::models::CENTRAL_KEY.to_owned()));
-        }
-        let name = "getConnectionName";
-        let found = hooks::find(app.facts, class, hooks::Member::Method(name), hooks::MODEL);
-        let m = hooks::method_at(app.facts, found.places().first()?, name)?;
-        match m.body.first() {
-            Some(Stmt::Return(_, Some(Expr::Str(s)))) => Some(Ok(s.clone())),
-            Some(Stmt::Return(_, Some(Expr::Call(n, a)))) if n == "config" && a.len() == 1 => {
-                match Expr::positional(a, 0) {
-                    Some(Expr::Str(key)) => Some(Err(key.clone())),
-                    _ => None,
-                }
-            }
-            _ => None,
-        }
-    }
-
-    /// A gap where the setting that names the model's connection may have no name when the
-    /// application runs.
+    /// A gap where the files don't say which connection the model has: code computes it, or the
+    /// setting that names it may have no name when the application runs.
     pub(super) fn connection_is_known(&mut self, line: u32, class: &str) -> Option<()> {
-        let Some(Err(key)) = self.connection_source(class) else {
-            return Some(());
-        };
-        if config::connection_name(self.app()?.facts, &key) == ConnectionName::Unsure {
-            self.app_gap(
-                line,
-                "a model whose connection may have no name",
-                format!("the files don't say what `config('{key}')` is when the application runs"),
-            );
-            return None;
+        let facts = self.app()?.facts;
+        match crate::models::own_connection(facts, class) {
+            Some(OwnConnection::Method(Err(key)))
+                if config::connection_name(facts, &key) == ConnectionName::Unsure =>
+            {
+                self.app_gap(
+                    line,
+                    "a model whose connection may have no name",
+                    format!(
+                        "the files don't say what `config('{key}')` is when the application runs"
+                    ),
+                );
+                None
+            }
+            Some(OwnConnection::Unread(at)) => {
+                self.app_gap(
+                    line,
+                    "a model whose connection code computes",
+                    format!("`{class}`: {at}"),
+                );
+                None
+            }
+            _ => Some(()),
         }
-        Some(())
     }
 
     /// `$model->relation()` (or `?->`): the related model and the filter that ties it.
@@ -10890,6 +10886,17 @@ impl T<'_, '_> {
                 }
                 if fields.is_empty() {
                     self.app_gap(line, "create() that sets no column", String::new());
+                    return None;
+                }
+                // The insert names no connection. A central model's is a gap of its own.
+                if let Some(on) = &q.connection
+                    && !self.pinned(&m.name)
+                {
+                    self.app_gap(
+                        line,
+                        "create() on a named connection",
+                        format!("`{}` on `{on}`", m.name),
+                    );
                     return None;
                 }
                 *create = Some(E::App(Box::new(AppE::Create {

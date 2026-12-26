@@ -1,8 +1,10 @@
-//! Models whose rows are in the application's own database while a tenant is current: PHP sends
-//! their queries to stancl/tenancy's central connection (`ir::Model::central`, MySQL).
+//! Models PHP reads and writes on a connection of their own (`ir::Model::pinned`), whatever the
+//! current one is: a tenant's rows in the application's own database (stancl/tenancy's central
+//! connection), a model with `$connection` or `getConnectionName()`. `body_named.rs` has the ones a
+//! query took from another connection.
 //!
 //! A generated query names that connection (`AppQuery::connection`, `Upsert::connection`); no
-//! other read or write does. One of those would use the tenant's database, so each translated
+//! other read or write does. One of those would use the current database, so each translated
 //! statement is walked, and one that has it is a gap.
 //!
 //! What such a query holds (a value of its clauses, of a row it writes) is run where the query is,
@@ -12,6 +14,7 @@
 use super::app::{AppE, AppS};
 use super::walk::{Visit, each_call_in_stmts};
 use super::{E, S, T};
+use crate::models::OwnConnection;
 use crate::php::{Arg, Expr};
 use crate::report::GapClass;
 
@@ -39,21 +42,27 @@ impl T<'_, '_> {
             .is_some_and(|m| m.central)
     }
 
-    /// The connection `Model::on($name)` reads: for a central model the central one, whatever the
-    /// name. `on()` sets the model's connection, and its `getConnectionName()` doesn't read it.
+    /// Whether PHP uses a connection of the model's own.
+    pub(super) fn pinned(&self, model: &str) -> bool {
+        self.ctx
+            .app
+            .and_then(|a| a.model(model))
+            .is_some_and(|m| m.pinned)
+    }
+
+    /// The connection `Model::on($name)` reads: the one its `getConnectionName()` answers, whatever
+    /// the name. `on()` sets the model's `$connection`, and that method doesn't read it.
     /// Without a name PHP reads the current connection: a gap.
-    pub(super) fn connection_read(
-        &mut self,
-        line: u32,
-        class: &str,
-        model: &str,
-        name: &str,
-    ) -> Option<String> {
-        let read = self
-            .central(model)
-            .then(|| self.pinned_connection(class))
-            .flatten()
-            .unwrap_or_else(|| name.to_owned());
+    pub(super) fn connection_read(&mut self, line: u32, class: &str, name: &str) -> Option<String> {
+        let own = self
+            .app()
+            .and_then(|a| crate::models::own_connection(a.facts, class));
+        let read = if matches!(own, None | Some(OwnConnection::Property(_))) {
+            name.to_owned()
+        } else {
+            self.connection_is_known(line, class)?;
+            self.pinned_connection(class).unwrap_or_default()
+        };
         if read.is_empty() {
             let what = "Model::on() without a name";
             self.gap(line, GapClass::NotYet, what, format!("`{class}`"));
@@ -90,13 +99,15 @@ impl T<'_, '_> {
         true
     }
 
-    /// Whether a translated statement reads or writes a central model on the current
-    /// connection, or another query inside one that names its connection: a gap then.
+    /// Whether a translated statement reads or writes a model with a connection of its own on the
+    /// current one, or another query inside one that names its connection: a gap then.
     pub(super) fn leaves_central(&mut self, line: u32, stmts: &[S]) -> bool {
         let mut found = std::collections::BTreeSet::new();
+        let mut central = true;
         let mut moved = std::collections::BTreeSet::new();
         each_call_in_stmts(stmts, &mut |v| match v {
-            Visit::OwnConnection(model) if self.central(model) => {
+            Visit::OwnConnection(model) if self.pinned(model) => {
+                central &= self.central(model);
                 found.insert(format!("`{model}`"));
             }
             Visit::Moved(what) => {
@@ -122,7 +133,11 @@ impl T<'_, '_> {
         self.gap(
             line,
             GapClass::NotYet,
-            "use of a model on the central connection without a query of its own",
+            if central {
+                "use of a model on the central connection without a query of its own"
+            } else {
+                "use of a model with a connection of its own without a query of its own"
+            },
             found.into_iter().collect::<Vec<_>>().join(", "),
         );
         true

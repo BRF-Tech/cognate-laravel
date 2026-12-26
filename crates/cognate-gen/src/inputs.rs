@@ -551,10 +551,11 @@ fn object_rule(e: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Option<ir::P
                         Expr::ClassName(class) => {
                             // A model on a connection of its own is looked up there.
                             let model = facts.models.iter().find(|m| m.class == *class)?;
-                            if facts
-                                .models
-                                .iter()
-                                .any(|m| m.connection != model.connection)
+                            if crate::models::pinned(facts, class)
+                                || facts.models.iter().any(|m| {
+                                    m.connection != model.connection
+                                        && !crate::models::pinned(facts, &m.class)
+                                })
                             {
                                 return None;
                             }
