@@ -9667,11 +9667,7 @@ impl T<'_, '_> {
                 }
                 _ => false,
             };
-            if given
-                && mysql
-                && !f.json_text
-                && !matches!(f.ty, FieldType::Json)
-            {
+            if given && mysql && !f.json_text && !matches!(f.ty, FieldType::Json) {
                 let x = if *xt == Ty::Json {
                     x
                 } else {
