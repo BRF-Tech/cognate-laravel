@@ -49,6 +49,7 @@ pub mod model_events;
 pub mod model_writes;
 pub mod models;
 pub mod mysql;
+mod mysql_queries;
 pub mod names;
 /// Not an API: public only for the two commands, which run all of `generate` on it.
 #[doc(hidden)]

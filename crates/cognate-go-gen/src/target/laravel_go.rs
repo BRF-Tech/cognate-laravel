@@ -398,6 +398,11 @@ impl Target for LaravelGo {
                     "db.Table(table).InsertReturning[T](ctx, ",
                     "mysqlInsert[T](ctx, table, ",
                 );
+                // Text compared with an integer column: PHP binds it as it is, and MySQL reads it.
+                source = source.replace(
+                    "case dialect == db.SQLite:\n\t\t\treturn text, nil",
+                    "case dialect == db.SQLite, dialect == db.MySQL:\n\t\t\treturn text, nil",
+                );
                 source.push_str(include_str!(
                     "../../templates/laravel-go/mysql_insert.go.inc"
                 ));

@@ -3100,18 +3100,6 @@ fn translate_middleware(
     };
     let (mut result, counts, uses) = body::translate_middleware(&ctx, handle);
     let mut stopped = Vec::new();
-    if let Some(app) = mctx.app
-        && app.driver == Some(ir::Driver::MySql)
-        && let Some(reason) = crate::mysql::middleware_query(handle, app)
-    {
-        stopped.push(Gap {
-            class: GapClass::NotYet,
-            construct: "unverified MySQL middleware query".to_owned(),
-            location: Some(format!("{file}:{}", handle.line)),
-            evidence: format!("`{class}`: {reason}"),
-            bridge: None,
-        });
-    }
     if let Some((location, evidence)) = terminates(facts, class) {
         stopped.push(Gap {
             class: GapClass::NotYet,
@@ -3921,36 +3909,8 @@ impl Builder {
                     form_request::read_input(&mut f, uri_params);
                     app.guard.replace(guard);
                     // Inputs for every validate() in the body.
-                    let checked = mysql.filter(|ctx| {
-                        r.bindings.iter().flatten().all(|b| {
-                            b.field.as_deref() == Some("id")
-                                || (f.body.len() == 1
-                                    && b.field_from == "route"
-                                    && ctx
-                                        .structs
-                                        .get(&b.class)
-                                        .and_then(|name| ctx.models.get(name))
-                                        .is_some_and(|m| {
-                                            m.fields.iter().any(|field| {
-                                                Some(field.name.as_str()) == b.field.as_deref()
-                                                    && field.column.is_none()
-                                                    && !field.nullable
-                                                    && !field.json_text
-                                                    && field.ty == ir::FieldType::Text
-                                            })
-                                        }))
-                        }) && (crate::mysql::verified_action(&f, ctx)
-                            || crate::mysql::controller(&class, &f, ctx))
-                    });
-                    // A successfully opened FormRequest already includes the
-                    // authorization and validation code in the checked action.
-                    let mut unverified = if unknown_form {
-                        Some("FormRequest".to_owned())
-                    } else {
-                        mysql
-                            .filter(|_| checked.is_none())
-                            .map(|ctx| crate::mysql::unmeasured(&f, ctx))
-                    };
+                    // A request class that isn't read may ask the database.
+                    let mut unverified = unknown_form.then(|| "FormRequest".to_owned());
                     let calls = inputs::validate_calls(&f.body);
                     let routes = reach.get(&r.action).cloned().unwrap_or_default();
                     let mut first_input: Option<(String, String, ir::Input)> = None;

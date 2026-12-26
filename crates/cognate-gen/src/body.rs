@@ -1425,6 +1425,10 @@ struct T<'c, 'a> {
     ctx: &'c Ctx<'a>,
     vars: BTreeMap<String, Ty>,
     gaps: Vec<Gap>,
+    /// The variables a query compares, and those that may hold a number where their type says
+    /// text (`mysql_queries.rs`), on MySQL.
+    compared: std::collections::BTreeSet<String>,
+    numbers: std::collections::BTreeSet<String>,
     /// Native arrays and PHP islands share the same body.
     comparisons: crate::services::identity::Comparisons,
     /// Models made JSON while translating the current statement whose columns PHP serializes
@@ -1837,6 +1841,7 @@ pub fn translate(
     t.load_uses = loads::uses(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
+    t.compared = crate::mysql_queries::compared(&f.body);
     for s in &f.body {
         php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
     }
@@ -2153,6 +2158,10 @@ pub fn translate(
     // (line, statements translated before it, gaps before it).
     let mut first_write: Option<(u32, usize, usize)> = None;
     let mut first_gap: Option<(u32, usize, usize)> = None;
+    if t.mysql_refused(f.line, &mut stmts) {
+        first_gap = Some((f.line, 0, t.gaps.len()));
+        ok = false;
+    }
     // The statements that may read the input after a write (`reads`).
     let mut after_write: Option<reads::AfterWrite> = None;
     let mut marks: Vec<reads::Mark> = Vec::new();
@@ -2565,6 +2574,7 @@ fn translate_unit_with(
     t.load_uses = loads::uses(&f.body);
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
+    t.compared = crate::mysql_queries::compared(&f.body);
     for s in &f.body {
         php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
     }
@@ -2656,6 +2666,7 @@ pub fn translate_middleware(
     let mut t = T::new(ctx, BTreeMap::new());
     t.foldable = foldable_vars(&f.body);
     t.originals = stmt_addresses(&f.body);
+    t.compared = crate::mysql_queries::compared(&f.body);
     for s in &f.body {
         php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
     }
@@ -2692,6 +2703,7 @@ pub fn translate_middleware(
     t.next_var = Some(f.params[1].name.clone());
     let mut stmts = t.middleware_block(&f.body);
     if let Some(s) = stmts.as_mut() {
+        t.mysql_refused(f.line, s);
         mark_mutable(s);
         mark_changed_responses(s);
     }
@@ -3405,6 +3417,8 @@ impl<'c, 'a> T<'c, 'a> {
             ctx,
             vars,
             gaps: Vec::new(),
+            compared: Default::default(),
+            numbers: Default::default(),
             comparisons: Default::default(),
             json_gaps: std::cell::RefCell::new(Vec::new()),
             json_left_out: std::cell::RefCell::new(Vec::new()),
@@ -4157,6 +4171,25 @@ impl T<'_, '_> {
         self.counts.translated += n;
     }
 
+    /// Whether MySQL may answer `out` otherwise than PHP: a gap then (`mysql_queries.rs`).
+    fn mysql_refused(&mut self, line: u32, out: &mut [S]) -> bool {
+        let Some(app) = self
+            .ctx
+            .app
+            .filter(|a| a.driver == Some(crate::ir::Driver::MySql))
+        else {
+            return false;
+        };
+        crate::mysql_queries::read_as_text(out, &self.compared);
+        match crate::mysql_queries::refused(out, &mut self.numbers, app) {
+            Some((construct, evidence)) => {
+                self.gap(line, GapClass::NotYet, construct, evidence);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// A statement. One with a call of a method that may start a tenant has it as its
     /// whole value, so the targets can run the statements after it in the tenant.
     fn stmt(&mut self, s: &Stmt) -> Option<Vec<S>> {
@@ -4176,8 +4209,8 @@ impl T<'_, '_> {
         let times = std::mem::take(&mut *self.json_uncast_time.borrow_mut());
         let dates = std::mem::take(&mut *self.json_sqlite_dates.borrow_mut());
         let tiny = std::mem::take(&mut *self.sqlite_tiny_reads.borrow_mut());
-        let out = out?;
-        if self.reads_deleted(s.line(), &out) {
+        let mut out = out?;
+        if self.reads_deleted(s.line(), &out) || self.mysql_refused(s.line(), &mut out) {
             return None;
         }
         for column in dates {

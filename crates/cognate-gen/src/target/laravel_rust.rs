@@ -1425,6 +1425,11 @@ fn php_rs(app: &App) -> String {
             "match source.to_string().as_str() {",
             "if let Some(guard) = crate::mysql::column_decode(&source.to_string()) {\n        return Some(guard);\n    }\n    match source.to_string().as_str() {",
         );
+        // Text compared with an integer column: PHP binds it as it is, and MySQL reads it.
+        s = s.replace(
+            "Driver::Sqlite => Ok(IntKey(Bound::Text(Some(text.into())))),",
+            "Driver::Sqlite | Driver::MySql => Ok(IntKey(Bound::Text(Some(text.into())))),",
+        );
         s.push_str("\n/// PHP binds route parameters as text. Let MySQL perform the comparison.\npub fn mysql_int_key(text: String) -> IntKey {\n    IntKey(laravel::db::Value::Text(Some(text.into())))\n}\n");
     }
     let except: Vec<String> = crate::ir::TRIM_EXCEPT

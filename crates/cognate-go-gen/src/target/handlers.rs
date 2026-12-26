@@ -7424,6 +7424,12 @@ impl<'a, 'c> Gen<'a, 'c> {
             ("is_not_null", true) => format!(".OrWhereRaw({})", raw("is not null")),
             ("is_in", false) => format!(".WhereIn({qcol}, {})", bare(vc)),
             ("is_not_in", false) => format!(".WhereNotIn({qcol}, {})", bare(vc)),
+            // Laravel Go's own `like` lowers both sides or compares bytes on MySQL: PHP's leaves
+            // it to the column's collation.
+            ("like", _) if self.cx.app.driver == cognate_gen::ir::Driver::MySql => {
+                let method = if or { "OrWhere" } else { "Where" };
+                format!(".{method}({qcol}, \"like\", {})", bare(vc))
+            }
             ("like", _) => {
                 self.uses("app/php");
                 let method = if or { "OrWhereLike" } else { "WhereLike" };

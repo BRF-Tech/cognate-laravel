@@ -2134,6 +2134,13 @@ impl T<'_, '_> {
             return Some(None);
         }
         let (tenant, ty) = self.expr(line, arg)?;
+        if let Some(app) = self.ctx.app.filter(|a| a.driver == Some(ir::Driver::MySql))
+            && let Some((construct, evidence)) =
+                crate::mysql_queries::refused_value(&tenant, &self.numbers, app)
+        {
+            self.app_gap(line, construct, evidence);
+            return Some(None);
+        }
         let Ty::Model(model) = ty else {
             self.app_gap(
                 line,
@@ -5716,16 +5723,6 @@ impl T<'_, '_> {
             );
             return None;
         };
-        if app.driver == Some(ir::Driver::MySql)
-            && let Some(reason) = crate::mysql::nested_query(&m)
-        {
-            self.app_gap(
-                m.line,
-                "unverified MySQL application method",
-                format!("`{key}`: {reason}"),
-            );
-            return None;
-        }
         let rust = {
             let mut names_ = app.names.borrow_mut();
             let mut base = format!(
@@ -5953,6 +5950,7 @@ impl T<'_, '_> {
         t.foldable = super::foldable_vars(&m.body);
         t.request_var = request_var;
         t.originals = super::stmt_addresses(&m.body);
+        t.compared = crate::mysql_queries::compared(&m.body);
         // A private method's text parameters bound to the literals its calls pass (v0.12).
         t.param_values = super::views::param_literals(&c, m, &file);
         t.declared = (
@@ -9515,6 +9513,16 @@ impl T<'_, '_> {
             .find(|f| column_of(f) == fk_col)?
             .clone();
         let local = m.fields.iter().find(|f| column_of(f) == local_col)?.clone();
+        if app.driver == Some(ir::Driver::MySql)
+            && !crate::mysql_queries::relation_joins(app, &m, &rel)
+        {
+            self.app_gap(
+                line,
+                "MySQL relation whose keys are of different types",
+                format!("`{model}::{method}()`"),
+            );
+            return Some(None);
+        }
         // `$x->relation()` on a model that may be null, without `?->`: PHP's `Error` when it is.
         let (o, optional) = if optional && !nullsafe {
             (
