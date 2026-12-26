@@ -72,6 +72,24 @@ foreach (['lantern', 'keeper', 'crate', 'match', 'parent', 'holder', 'shelf'] as
         $cases[] = ['GET', "tags/$id/$to/loaded", null];
     }
 }
+// Pages that read through a null, guarded or not.
+foreach ([1, 2, 3] as $id) {
+    foreach (['name', 'held', 'text', 'begun', 'asked', 'chosen', 'guarded', 'key', 'keyOr', 'optional', 'safe', 'either', 'known', 'block', 'bare', 'bareBlock', 'since', 'sinceCut', 'deepOr', 'sinceSafe'] as $page) {
+        $cases[] = ['GET', "tags/$id/page/$page", null];
+    }
+    $cases[] = ['GET', "tags/$id/read", null];
+    foreach (['lit', 'litSafe', 'litIso', 'litIsoSafe'] as $page) {
+        $cases[] = ['GET', "lanterns/$id/page/$page", null];
+    }
+    $cases[] = ['GET', "lanterns/$id/read", null];
+}
+foreach (['each', 'eachSafe', 'eachShelf'] as $page) {
+    $cases[] = ['GET', "page/$page", null];
+}
+foreach (['first', 'firstSafe', 'firstAsked'] as $page) {
+    $cases[] = ['GET', "page/$page/a", null];
+    $cases[] = ['GET', "page/$page/gone", null];
+}
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];
 foreach ($cases as [$m, $path, $body]) {
