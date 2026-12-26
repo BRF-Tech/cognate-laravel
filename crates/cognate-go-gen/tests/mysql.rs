@@ -1571,6 +1571,7 @@ final class Trail {
     public static function log(Berth $berth): void { self::write(['name' => $berth->name, 'secret' => 'x']); }
     public static function named(Berth $berth): void { Mark::query()->create(['name' => self::of(new Plain)]); }
     public static function report(Berth $berth): void { \App\Jobs\Report::dispatch(); }
+    public static function enter(Berth $berth): \Illuminate\Http\Response { tenancy()->initialize($berth); return response()->noContent(); }
     private static function write(array $row): void { Mark::query()->create(['name' => self::label($row)]); }
     private static function label(array $row): string { return implode(' ', self::clean($row)); }
     private static function clean(array $row): array { return array_diff_key($row, array_flip(self::HIDDEN)); }
@@ -1733,17 +1734,29 @@ fn an_observer_of_a_central_model_writes_on_the_current_connection() {
     // would leave it. A call of an interface's method
     // may run any class's. None is translated.
     let refused = [
-        (CENTRAL, r"\App\Jobs\Report::dispatch();"),
-        (CENTRAL, "Trail::report($berth);"),
-        (CENTRAL, "Trail::named($berth);"),
-        ("'mysql'", WRITES),
+        (CENTRAL, r"\App\Jobs\Report::dispatch();", MOVED),
+        (CENTRAL, "Trail::report($berth);", MOVED),
+        (CENTRAL, "Trail::named($berth);", MOVED),
+        ("'mysql'", WRITES, MOVED),
+        // The tenant an observer starts or ends is the request's from there on.
+        (CENTRAL, "tenancy()->end();", MOVED),
+        (
+            CENTRAL,
+            "tenancy()->initialize($berth);",
+            "tenancy()->initialize() in a function that doesn't return a response",
+        ),
+        (
+            CENTRAL,
+            "Trail::enter($berth);",
+            "call of a method that starts a tenant",
+        ),
     ];
-    for (connection, body) in refused {
+    for (connection, body, why) in refused {
         for (n, out) in observed_berth(connection, body).iter().enumerate() {
             for id in [STORE, DRAFT] {
                 let found = gaps(out, id);
-                if !found.iter().any(|g| g.contains(MOVED)) {
-                    bad.push(format!("target {n}: {id}: {connection}: {found:?}"));
+                if !found.iter().any(|g| g.contains(why)) {
+                    bad.push(format!("target {n}: {id}: {connection}: {body} {found:?}"));
                 }
             }
         }

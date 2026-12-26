@@ -564,7 +564,7 @@ One `#[model]` struct per PHP model:
   The observers of such a model, which `firstOrCreate()`, `updateOrCreate()` and the `save()` of a
   model `firstOrNew()` gave run, are translated: as in PHP a row they write without a connection of
   its own goes to the one that was current, the tenant's database inside a tenant, and only a
-  transaction of that one takes it back. One that sends a job, may start a tenant or runs a
+  transaction of that one takes it back. One that sends a job, may start or end a tenant or runs a
   method of the app's services that isn't translated with all it calls, or that calls an interface's
   method, stays the same gap, and so does one with a query when the write names its connection
   with `on()` or the model has another one than the central connection.

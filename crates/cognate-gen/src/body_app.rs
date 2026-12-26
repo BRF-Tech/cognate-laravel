@@ -350,14 +350,6 @@ impl<'a> AppCtx<'a> {
         f.body.as_ref().ok().cloned()
     }
 
-    /// Whether the function `rust` (its generated name) may leave a tenant initialized.
-    pub(super) fn starts_tenant(&self, rust: &str) -> bool {
-        self.fns
-            .borrow()
-            .values()
-            .any(|f| f.rust == rust && f.tenant)
-    }
-
     /// The function `rust` (its generated name), what it loads.
     pub(super) fn loads_of(&self, rust: &str) -> Option<super::loads::Loads> {
         self.fns
