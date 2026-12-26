@@ -10,11 +10,9 @@ pub(super) fn expr_of(l: &LoginE) -> String {
         LoginE::User {
             via: Via::Session,
             model,
-        } => format!("request.user::<crate::models::{model}>().await?"),
-        LoginE::User {
-            via: Via::Token,
-            model,
-        } => format!("request.user::<crate::models::{model}>().await?"),
+            asks: true,
+        } => format!("crate::php::asks(request.user::<crate::models::{model}>()).await?"),
+        LoginE::User { model, .. } => format!("request.user::<crate::models::{model}>().await?"),
         LoginE::IssueToken { user, name } => format!(
             "crate::http::tokens::issue(&({}), {}).await?",
             expr(user),

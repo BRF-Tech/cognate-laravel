@@ -35,9 +35,21 @@ permissions:
 
 jobs:
   session:
-    name: the user of PHP's session (Laravel 13, PHP 8.4)
+    name: the user of PHP's session (Laravel ${{ matrix.laravel || '13' }}, PHP 8.4)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - laravel: ''
+            modes: ''
+          # Older ones, whose guard doesn't compare the password hash in a remember cookie: only
+          # AuthenticateSession ends such a login there.
+          - laravel: '13.20.0'
+            modes: 'database database-auth'
+          - laravel: '12.68.0'
+            modes: 'database-auth'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -45,7 +57,7 @@ jobs:
           php-version: '8.4'
           tools: composer
           coverage: none
-          extensions: pdo_sqlite, sqlite3, fileinfo, curl
+          extensions: pdo_sqlite, sqlite3, fileinfo, gd, curl
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
         with:
           toolchain: stable
@@ -71,4 +83,14 @@ jobs:
           RUSTFLAGS: -D warnings
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
           GOFLAGS: -mod=readonly
+          COGNATE_SESSION_LARAVEL: ${{ matrix.laravel }}
+          COGNATE_SESSION_MODES: ${{ matrix.modes }}
         run: bash php/tests/session/run.sh
+      - name: The bridge's own session tests on Laravel ${{ matrix.laravel }}
+        if: matrix.laravel != ''
+        working-directory: examples/medialibrary/php
+        run: |
+          # An older version has security advisories, which Composer refuses; it is only tested here.
+          composer config audit.block-insecure false
+          composer update --no-interaction --no-progress --prefer-dist --with-all-dependencies --with "laravel/framework:${{ matrix.laravel }}"
+          vendor/bin/phpunit --filter 'BridgeSession|BridgeAuth'

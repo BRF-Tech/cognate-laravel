@@ -307,6 +307,7 @@ fn php_errors(state: &State, method: &str, field: Option<Value>) -> Result<Value
 
 /// The logged-in user, or null. The handler passes it.
 fn php_user(state: &State) -> Result<Value, Error> {
+    crate::php::user_asked();
     state.lookup("cognate::user").ok_or_else(|| {
         Error::new(ErrorKind::InvalidOperation, "the view wasn't given the logged-in user")
     })
