@@ -535,6 +535,8 @@ impl Conv {
                     format!("({name} {})", parts?.join(" "))
                 }
                 ("php_is", 2) => format!("(is {} {})", self.emit(&args[0])?, self.emit(&args[1])?),
+                // `get` reads nothing of what isn't there.
+                ("php_quiet", 1) => self.emit(&args[0])?,
                 ("php_held", 2) => {
                     format!("(held {} {})", self.emit(&args[0])?, self.emit(&args[1])?)
                 }

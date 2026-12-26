@@ -1897,7 +1897,8 @@ impl Conv<'_> {
 
     /// `o`, what `object` converted to, before `read` is read of it: a property, a method (`x()`)
     /// or an offset (`[]`). PHP fails there when it is null, where a template goes on with nothing.
-    /// What a loop runs over is never null.
+    /// What a loop runs over is never null. Where PHP reads through a null, a template still
+    /// fails on what wasn't there at all (`php_quiet`).
     fn held(&self, object: &Expr, o: &str, read: &str) -> String {
         let may_be_null = match object {
             Expr::Var(v) => {
@@ -1906,12 +1907,15 @@ impl Conv<'_> {
                 !given && !self.loop_vars.contains(v)
             }
             Expr::Prop { .. } => true,
+            Expr::Index(..) if self.quiet => true,
             _ => o == "php_user()" || read.ends_with("()"),
         };
-        if may_be_null && !self.quiet {
-            format!("php_held({o}, {})", jinja_str(read))
-        } else {
+        if !may_be_null {
             o.to_owned()
+        } else if self.quiet {
+            format!("php_quiet({o})")
+        } else {
+            format!("php_held({o}, {})", jinja_str(read))
         }
     }
 
@@ -2026,7 +2030,7 @@ impl Conv<'_> {
                         .reads
                         .insert((VIEW_USER.to_owned(), name.clone()));
                 }
-                let o = if *nullsafe {
+                let o = if *nullsafe && !self.quiet {
                     o
                 } else {
                     self.held(object, &o, name)
@@ -3428,7 +3432,7 @@ mod tests {
         assert!(c.gaps.is_empty(), "{:?}", c.gaps);
         assert_eq!(
             c.template,
-            "{{ ((note.user.name if (note.user.name is defined and note.user.name is not none) else \"nobody\"))|php }}"
+            "{{ ((php_quiet(php_quiet(note).user).name if (php_quiet(php_quiet(note).user).name is defined and php_quiet(php_quiet(note).user).name is not none) else \"nobody\"))|php }}"
         );
     }
 
@@ -3454,7 +3458,7 @@ mod tests {
             ),
             (
                 "{{ isset($a->b->c) ? 1 : 2 }}",
-                "{{ ((1 if ((a.b.c is defined and a.b.c is not none)) else 2))|php }}",
+                "{{ ((1 if ((php_quiet(php_quiet(a).b).c is defined and php_quiet(php_quiet(a).b).c is not none)) else 2))|php }}",
             ),
             (
                 "@foreach ($all as $a){{ $a->b }}@endforeach",
@@ -3521,7 +3525,7 @@ mod tests {
         assert!(c.gaps.is_empty(), "{:?}", c.gaps);
         assert_eq!(
             c.template,
-            "<head>\n    {% set base = (cfg[\"base\"] if (cfg[\"base\"] is defined and cfg[\"base\"] is not none) else \"/x\") %}    <link href=\"{{ (base)|php }}/a.css\">\n"
+            "<head>\n    {% set base = (php_quiet(cfg)[\"base\"] if (php_quiet(cfg)[\"base\"] is defined and php_quiet(cfg)[\"base\"] is not none) else \"/x\") %}    <link href=\"{{ (base)|php }}/a.css\">\n"
         );
         assert!(c.sets.contains("base"));
         // A block: every statement an assignment.
