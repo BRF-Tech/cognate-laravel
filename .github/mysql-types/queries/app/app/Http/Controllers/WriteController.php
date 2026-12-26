@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\GradeHands;
 use App\Models\Boat;
 use App\Models\Hand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class WriteController extends Controller
 {
@@ -101,7 +103,43 @@ class WriteController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    // The query after the write can't be asked as PHP asks it: the write must not run either.
+    public function gradeLater(Request $request)
+    {
+        $data = $request->validate(['name' => 'required|string', 'grade' => 'required|integer']);
+        GradeHands::dispatch($data['name'], $data['grade']);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function newName(Request $request)
+    {
+        $data = $request->validate(['name' => 'required|unique:boats', 'quay' => 'nullable|exists:quays,id']);
+
+        return response()->json($data);
+    }
+
+    public function newBerth(Request $request)
+    {
+        $data = $request->validate(['berth' => 'required|unique:boats,berth', 'label' => 'nullable|exists:quays,name']);
+
+        return response()->json($data);
+    }
+
+    public function rename(Request $request, Boat $boat)
+    {
+        $data = $request->validate(['name' => ['required', Rule::unique('boats', 'name')->ignore($boat->id)]]);
+
+        return response()->json($data);
+    }
+
+    public function allNamed(Request $request)
+    {
+        $data = $request->validate(['names' => 'array|exists:boats,name', 'quays' => 'array', 'quays.*' => 'exists:quays,id']);
+
+        return response()->json($data);
+    }
+
+    // A number the generated code holds as a text stops the request before the write.
     public function late(Boat $boat)
     {
         $boat->delete();

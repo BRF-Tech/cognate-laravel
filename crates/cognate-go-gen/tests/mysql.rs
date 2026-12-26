@@ -125,21 +125,13 @@ fn mysql_schema_and_connection_are_shared_by_both_targets() {
             "{:?}",
             model.reasons
         );
-        for (action, unread) in [
-            ("BargeController@rename", None),
-            (
-                "ChestController@store",
-                Some("unverified MySQL unique validation"),
-            ),
-        ] {
+        for action in ["BargeController@rename", "ChestController@store"] {
             let handler = unit(&format!(r"handler:App\Http\Controllers\{action}"));
-            let found: Vec<&str> = handler
-                .gaps
-                .iter()
-                .map(|g| g.construct.as_str())
-                .filter(|c| c.contains("MySQL"))
-                .collect();
-            assert_eq!(found, Vec::from_iter(unread), "{action}");
+            assert!(
+                handler.gaps.iter().all(|g| !g.construct.contains("MySQL")),
+                "{action}: {:?}",
+                handler.gaps
+            );
         }
     }
 
@@ -316,8 +308,8 @@ class Filtered extends \Illuminate\Foundation\Http\FormRequest {
         ] {
             let id = format!(r"handler:App\Http\Controllers\BargeController@{action}");
             let unit = out.report.units.iter().find(|u| u.id == id).unwrap();
-            if action == "countChanges" {
-                // A bare number is a response no database translates.
+            if matches!(action, "countChanges" | "helper" | "service") {
+                // Whatever else no database translates, the query is PHP's.
                 assert!(
                     unit.gaps.iter().all(|g| !g.construct.contains("MySQL")),
                     "{id} {:?}",

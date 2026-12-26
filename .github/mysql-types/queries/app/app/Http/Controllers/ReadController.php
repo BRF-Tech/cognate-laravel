@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Boat;
+use App\Models\Fare;
 use App\Models\Hand;
 use Illuminate\Http\Request;
 
@@ -180,6 +181,34 @@ class ReadController extends Controller
     public function loosePart()
     {
         return Boat::where('active', true)->get(['name']);
+    }
+
+    public function listed(Request $request)
+    {
+        return Boat::whereIn('name', $request->input('names', []))->orderBy('id')->get();
+    }
+
+    public function since(Request $request)
+    {
+        return Boat::where('sailed_at', '>=', $request->input('from'))->orderBy('id')->get();
+    }
+
+    public function priced(Request $request)
+    {
+        return Fare::where('price', $request->input('price'))->orWhere('rate', $request->input('rate'))->orWhere('day', $request->input('day'))->orderBy('id')->get();
+    }
+
+    public function fares()
+    {
+        return response()->json([
+            'price' => Fare::where('price', '>', 9.99)->orderBy('id')->pluck('id'),
+            'whole' => Fare::where('price', 10)->orderBy('id')->pluck('id'),
+            'text' => Fare::where('price', '9.990')->orderBy('id')->pluck('id'),
+            'rate' => Fare::where('rate', 0.1)->orderBy('id')->pluck('id'),
+            'above' => Fare::where('rate', '>=', 0.1)->orderBy('id')->pluck('id'),
+            'day' => Fare::where('day', '2024-02-29')->orderBy('id')->pluck('id'),
+            'later' => Fare::where('day', '>', '2024-02-28 12:00:00')->orderBy('id')->pluck('id'),
+        ]);
     }
 
     // A number compares the names as numbers.

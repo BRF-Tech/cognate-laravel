@@ -375,7 +375,6 @@ fn analyze_with_models(
     };
     // Jobs, commands and policies are translated with the handlers' app-level rules (the app's
     // own methods, the translated services), after the handlers.
-    // MySQL handlers use the checked model and query subset.
     let tokens = body::login::tokens(&facts, &m.models, &db);
     let analyze_once = |session: routes::PhpSession, failing: &BTreeMap<String, report::Gap>| {
         routes::analyze_with_tables(

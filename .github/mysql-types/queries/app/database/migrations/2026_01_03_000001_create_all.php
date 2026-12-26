@@ -28,6 +28,12 @@ return new class extends Migration
             $table->string('name', 40);
             $table->integer('grade')->default(0);
         });
+        Schema::create('fares', function (Blueprint $table) {
+            $table->id();
+            $table->decimal('price', 8, 2);
+            $table->double('rate');
+            $table->date('day')->nullable();
+        });
         Schema::create('boat_quay', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('boat_id');

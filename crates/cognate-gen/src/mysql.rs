@@ -485,54 +485,6 @@ pub(crate) fn ddl(schema: &DbSchema) -> Result<Vec<String>> {
     Ok(create)
 }
 
-/// A validation rule can query a table even when no model was generated.
-pub(crate) fn validation_query(
-    rules: &crate::ir::PhpRules,
-    app: &crate::body::AppCtx<'_>,
-) -> Option<&'static str> {
-    use crate::ir::PhpRule;
-    rules
-        .fields
-        .iter()
-        .flat_map(|f| f.rules.iter().map(move |r| (&f.key, r)))
-        .find_map(|(key, r)| {
-            let (PhpRule::Text(text) | PhpRule::Ignoring { rule: text, .. }) = r else {
-                return None;
-            };
-            text.split('|').find_map(|part| {
-                let name = part.split(':').next()?.trim();
-                if let Some((_, params)) = part.split_once(':') {
-                    let mut target = params.split(',');
-                    let table = target.next()?;
-                    let field = target.next().unwrap_or(key);
-                    if target.next().is_none()
-                        && app.models.values().any(|m| {
-                            m.table == table
-                                && m.fields.iter().any(|f| {
-                                    f.name == field
-                                        && f.column.is_none()
-                                        && ((name.eq_ignore_ascii_case("unique")
-                                            && f.ty == FieldType::Text
-                                            && !f.json_text)
-                                            || (name.eq_ignore_ascii_case("exists")
-                                                && field == "id"))
-                                })
-                        })
-                    {
-                        return None;
-                    }
-                }
-                if name.eq_ignore_ascii_case("unique") {
-                    Some("unique validation")
-                } else if name.eq_ignore_ascii_case("exists") {
-                    Some("exists validation")
-                } else {
-                    None
-                }
-            })
-        })
-}
-
 /// Complete literal rows, for a model that does not add timestamps.
 /// MySQL determines conflicts from *all* unique keys, even when PHP names
 /// only the primary key. Let the engine resolve them in one statement.

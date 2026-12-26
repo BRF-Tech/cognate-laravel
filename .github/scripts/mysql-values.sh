@@ -211,9 +211,9 @@ SQL
     check GET check/text 200 "$row"
     for action in lookup property; do
         check POST "check/$action" 200 "$row" '{"name":"CAFE"}'
-        for value in 0 5 -5 1.5 true false; do
-            check POST "check/$action" 501 '' "{\"name\":$value}"
-        done
+        # A number compares the names as numbers, and a name without one is 0.
+        for value in 0 false; do check POST "check/$action" 200 "$row" "{\"name\":$value}"; done
+        for value in 5 -5 1.5 true; do check POST "check/$action" 200 '{}' "{\"name\":$value}"; done
     done
     check POST check/byCount 501
     # PHP answers 403 to the number 5 where a name starts with it.
@@ -235,8 +235,10 @@ SQL
         sql "$schema" -e 'DELETE FROM samples WHERE id>3'
     fi
     check POST check/helper 501 '' '{"name":0}'
-    check POST check/relation 501 '' '{"name":0}'
     [[ $(sql "$schema" -e 'SELECT COUNT(*) FROM entries') == 2 ]]
+    check POST check/relation 200 1 '{"name":0}'
+    [[ $(sql "$schema" -e 'SELECT id FROM entries') == 1 ]]
+    sql "$schema" -e "INSERT INTO entries VALUES (2,'Beta','beta')"
     for action in pattern shared exclusive; do check GET "check/$action" 200 "[$row]"; done
     check GET check/raw 200 '[{"id":1,"payload":"{\"a\": 1, \"long\": 2}","created_at":null,"updated_at":null},{"id":2,"payload":"{}","created_at":null,"updated_at":null},{"id":3,"payload":null,"created_at":null,"updated_at":null}]'
     check GET check/decoded 200 '[{"id":1,"payload":{"a":1,"long":2},"created_at":null,"updated_at":null},{"id":2,"payload":[],"created_at":null,"updated_at":null},{"id":3,"payload":null,"created_at":null,"updated_at":null}]'

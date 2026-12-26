@@ -1430,6 +1430,11 @@ fn php_rs(app: &App) -> String {
             "Driver::Sqlite => Ok(IntKey(Bound::Text(Some(text.into())))),",
             "Driver::Sqlite | Driver::MySql => Ok(IntKey(Bound::Text(Some(text.into())))),",
         );
+        // A value of another type than its column, of any type, is bound the same way.
+        s = s.replace(
+            "impl laravel::model::ComparableTo<i64> for IntKey {}\nimpl laravel::model::ComparableTo<Option<i64>> for IntKey {}\nimpl laravel::model::ComparableTo<i32> for IntKey {}\nimpl laravel::model::ComparableTo<Option<i32>> for IntKey {}\nimpl laravel::model::ComparableTo<i16> for IntKey {}\nimpl laravel::model::ComparableTo<Option<i16>> for IntKey {}\n",
+            "impl<T> laravel::model::ComparableTo<T> for IntKey {}\n",
+        );
         // A MySQL DATE column keeps the day of the text too.
         s = s.replace(
             "    if !matches!(driver, laravel::db::Driver::Postgres) {\n        return Err(not_translated(\n            \"text written to a `date`-cast",
@@ -3688,6 +3693,25 @@ fn validation_lines(app: &App) -> Option<&'static str> {
     own.then_some("validation messages of the app's own language files")
 }
 
+/// How `rules.rs` counts the rows of `exists` and `unique`, and how it does on MySQL
+/// (`rules_database_mysql.rs`).
+const ROWS: &str = r#"                let mut found = 0;
+                for value in &texts {
+                    if !value.is_string() && value.as_i64().is_none() {
+                        return Err(gap("a value that is no text or whole number"));
+                    }
+                    found += usize::from(row_exists(&args[0], column, value, skip).await?);
+                }
+                if name == "exists" { found == texts.len() } else { found == 0 }
+"#;
+const MYSQL_ROWS: &str = r#"                if texts.iter().any(|v| !v.is_string() && v.as_i64().is_none()) {
+                    return Err(gap("a value that is no text or whole number"));
+                }
+                let list = matches!(value, Value::Array(_)) && name == "exists";
+                let (found, needed) = rows_found(&args[0], column, &texts, list, skip).await?;
+                if name == "exists" { found >= needed } else { found == 0 }
+"#;
+
 /// `src/http/rules.rs`: PHP's validator (the template), its data, and the database's part when a
 /// rule asks for a row.
 fn rules_rs(app: &App) -> String {
@@ -3727,8 +3751,11 @@ fn rules_rs(app: &App) -> String {
             }
         }
     }
+    let mysql = app.driver == Driver::MySql && !asked.is_empty();
     let database = if asked.is_empty() {
         "\n/// No rule of the app asks for a row.\nasync fn row_exists(_table: &str, _column: &str, _value: &Value, _skip: Option<(&str, &str)>) -> laravel::Result<bool> {\n    Err(not_translated(\"a row in a validation rule\"))\n}\n".to_owned()
+    } else if mysql {
+        "\n".to_owned() + include_str!("../../templates/laravel-rust/rules_database_mysql.rs")
     } else {
         asked.sort();
         asked.dedup();
@@ -3758,6 +3785,9 @@ fn rules_rs(app: &App) -> String {
         .cloned()
         .collect();
     let mut rules = include_str!("../../templates/laravel-rust/rules.rs").to_owned();
+    if mysql {
+        rules = rules.replace(ROWS, MYSQL_ROWS);
+    }
     if !dotted.is_empty() {
         rules = rules.replace(
             "            // cognate: refused\n",
