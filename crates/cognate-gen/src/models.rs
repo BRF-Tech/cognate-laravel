@@ -1655,7 +1655,7 @@ fn analyze_with(
     pending.retain(|p| {
         match kept_by_attributes(facts, &p.php.class, &p.table.name)
             .or_else(|| global_scope(facts, &sites, &p.php.class, p.model.soft))
-            .or_else(|| kept_without_key(p))
+            .or_else(|| kept_without_key(facts, p))
             .or_else(|| {
                 (driver == Driver::MySql)
                     .then(|| mysql_unread(facts, p))
@@ -2385,7 +2385,7 @@ fn key_column(p: &Pending) -> &str {
 /// Why PHP keeps the model `p`: the model has no key column (the single primary key column, else
 /// `id`) or leaves it out, and a generated model needs one: Laravel Rust's `#[model]` doesn't
 /// compile without, Laravel Go's `model.Query` panics. `None`: it keeps its key.
-fn kept_without_key(p: &Pending) -> Option<String> {
+fn kept_without_key(facts: &Facts, p: &Pending) -> Option<String> {
     let key = match p.table.primary_key.as_slice() {
         [single] => single.as_str(),
         _ if p.table.columns.iter().any(|c| c.name == "id") => "id",
@@ -2403,6 +2403,21 @@ fn kept_without_key(p: &Pending) -> Option<String> {
             ));
         }
     };
+    // `$model->id`, its JSON and what is keyed on it read the accessor's value; the row is found by
+    // the column's.
+    let reported = p.php.attributes.iter().find(|a| a.name == key);
+    let accessor = matches!(
+        reported.and_then(|a| a.cast.as_deref()),
+        Some("accessor" | "attribute")
+    ) || source_chain(facts, &p.php.class)
+        .iter()
+        .any(|(_, class, file)| source_accessor(file, class, key).is_some());
+    if accessor {
+        return Some(format!(
+            "PHP reads or writes its key `{}.{key}` through the model's accessor or mutator, which isn't translated",
+            p.table.name
+        ));
+    }
     if let Some((_, why)) = p.model.left_out.iter().find(|(c, _)| c == key) {
         return Some(format!(
             "its key `{}.{key}` is left out ({why}), and a generated model needs one",

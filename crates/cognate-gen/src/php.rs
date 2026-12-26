@@ -787,6 +787,35 @@ impl Expr {
     }
 }
 
+/// Whether an array literal writes a key twice: PHP keeps the first one's place and the last
+/// one's value.
+pub(crate) fn writes_twice(items: &[ArrayItem]) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    let mut next = 0;
+    for item in items {
+        // The keys a spread array or a computed key takes aren't known here.
+        let key = match &item.key {
+            _ if item.spread => break,
+            None => next.to_string(),
+            Some(Expr::Str(k)) => k.clone(),
+            Some(Expr::Int(k)) => k.to_string(),
+            Some(Expr::Bool(k)) => i64::from(*k).to_string(),
+            Some(Expr::Null) => String::new(),
+            Some(_) => continue,
+        };
+        if let Ok(n) = key.parse::<i64>()
+            && n.to_string() == key
+            && n >= next
+        {
+            next = n.saturating_add(1);
+        }
+        if !seen.insert(key) {
+            return true;
+        }
+    }
+    false
+}
+
 fn visibility<'a, 'b: 'a>(mut modifiers: impl Iterator<Item = &'a Modifier<'b>>) -> Visibility {
     let mut v = Visibility::Public;
     for m in modifiers.by_ref() {

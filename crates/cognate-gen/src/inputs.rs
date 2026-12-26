@@ -468,6 +468,9 @@ fn raw_rules(value: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Vec<ir::Ph
             .filter(|s| !s.is_empty())
             .map(|s| ir::PhpRule::Text(s.to_owned()))
             .collect(),
+        Expr::Array(list) if php::writes_twice(list) => {
+            vec![ir::PhpRule::Unread("an array that writes a key twice".to_owned())]
+        }
         Expr::Array(list) => list.iter().map(|r| one(&r.value)).collect(),
         // `'required|unique:posts,slug,'.$post->id`: the last rule alone is computed.
         Expr::Binary(BinOp::Concat, head, _) if matches!(&**head, Expr::Str(_)) => {
@@ -527,6 +530,7 @@ fn object_rule(e: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Option<ir::P
             let list = || {
                 let items: Vec<&Expr> = match args.as_slice() {
                     [only] => match &only.value {
+                        Expr::Array(items) if php::writes_twice(items) => return None,
                         Expr::Array(items) => items.iter().map(|i| &i.value).collect(),
                         other => vec![other],
                     },
@@ -591,7 +595,23 @@ fn object_rule(e: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Option<ir::P
             if !rule.starts_with("unique:") {
                 return None;
             }
-            ignored.push(Expr::positional(args, 0)?.clone());
+            // A model's column is the row to leave out, which only the call knows for a model.
+            let value = Expr::positional(args, 0)?.clone();
+            ignored.push(if args.len() > 1 {
+                Expr::Call(
+                    IGNORED_BY.to_owned(),
+                    [value, Expr::Str(column.clone())]
+                        .into_iter()
+                        .map(|value| php::Arg {
+                            name: None,
+                            value,
+                            spread: false,
+                        })
+                        .collect(),
+                )
+            } else {
+                value
+            });
             Some(ir::PhpRule::Ignoring {
                 rule,
                 column,
@@ -604,6 +624,9 @@ fn object_rule(e: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Option<ir::P
         _ => None,
     }
 }
+
+/// `ignore($value, 'column')` among a call's ignored values: its value and column.
+pub(crate) const IGNORED_BY: &str = "cognate-internal: ignored by a column";
 
 const RULE: &str = "Illuminate\\Validation\\Rule";
 const ENUM: &str = "Illuminate\\Validation\\Rules\\Enum";
@@ -652,10 +675,21 @@ fn texts(e: Option<&Expr>, what: &str, unread: &mut Option<String>) -> Vec<(Stri
     })
 }
 
+/// A rule object's class: the framework's by its short name, which the validators know, any other
+/// in full (an app may have a `Password` of its own).
+fn rule_class(class: &str) -> &str {
+    let class = class.trim_start_matches('\\');
+    if class.starts_with("Illuminate\\") {
+        names::basename(class)
+    } else {
+        class
+    }
+}
+
 fn describe(e: &Expr) -> String {
     match e {
-        Expr::New { class, .. } => format!("new {}", names::basename(class)),
-        Expr::StaticCall { class, method, .. } => format!("{}::{method}()", names::basename(class)),
+        Expr::New { class, .. } => format!("new {}", rule_class(class)),
+        Expr::StaticCall { class, method, .. } => format!("{}::{method}()", rule_class(class)),
         Expr::Closure(_) => "a closure".to_owned(),
         Expr::Var(v) => format!("${v}"),
         _ => "an expression".to_owned(),

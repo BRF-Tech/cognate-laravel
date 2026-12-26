@@ -13,6 +13,8 @@ use crate::model_events::ModelEvents;
 use crate::php;
 use crate::{Error, Result};
 
+const ELOQUENT_BUILDER: &str = "Illuminate\\Database\\Eloquent\\Builder";
+
 /// A route as `route:list --json` prints it.
 #[derive(Debug, Clone)]
 pub struct PhpRoute {
@@ -270,6 +272,9 @@ pub struct Facts {
     /// The registrations of model event listeners the app's source may make after the app has
     /// booted, read once on first use.
     model_event_sites: std::cell::OnceCell<Vec<crate::model_events::Site>>,
+    /// The names the app gives macros of Eloquent's builder, read once on first use; `None`
+    /// among them: one it computes.
+    query_macros: std::cell::OnceCell<BTreeSet<Option<String>>>,
     /// The Blade directives the booted app and its packages registered (`laravel.blade_directives`,
     /// php-facts' blade-directives.php). `None` with older php-facts.
     pub blade_directives: Option<BTreeSet<String>>,
@@ -531,6 +536,7 @@ impl Facts {
                 })
                 .collect(),
             model_event_sites: std::cell::OnceCell::new(),
+            query_macros: std::cell::OnceCell::new(),
             mass_assignment: mass_assignment(&facts["laravel"]["mass_assignment"]),
             http_middleware: HttpMiddleware::of(&facts).map(|http| http.read_sources(app_dir)),
             http_settings: crate::ir::HttpSettings::default(),
@@ -558,6 +564,45 @@ impl Facts {
     pub fn model_event_sites(&self) -> &[crate::model_events::Site] {
         self.model_event_sites
             .get_or_init(|| crate::model_events::sites(self))
+    }
+
+    /// Whether the app may give Eloquent's builder a macro of this name, which PHP runs before a
+    /// model's scope.
+    pub fn query_macro(&self, name: &str) -> bool {
+        let macros = self.query_macros.get_or_init(|| {
+            let mut out = BTreeSet::new();
+            let mut read = |e: &php::Expr| {
+                let (class, method, args) = match e {
+                    php::Expr::StaticCall {
+                        class,
+                        method,
+                        args,
+                    } => (class.trim_start_matches('\\'), method, args),
+                    php::Expr::MethodCall { method, args, .. } => (ELOQUENT_BUILDER, method, args),
+                    _ => return,
+                };
+                if class != ELOQUENT_BUILDER {
+                    return;
+                }
+                if method.eq_ignore_ascii_case("macro") {
+                    out.insert(match php::Expr::positional(args, 0) {
+                        Some(php::Expr::Str(name)) => Some(name.clone()),
+                        _ => None,
+                    });
+                } else if method.eq_ignore_ascii_case("mixin") {
+                    out.insert(None);
+                }
+            };
+            for file in self.app_php_files().iter().filter_map(|f| self.parse(f)) {
+                let methods = file.classes.iter().flat_map(|c| &c.methods);
+                let bodies = methods.chain(&file.functions).map(|f| &f.body);
+                for s in bodies.chain([&file.statements]).flatten() {
+                    php::visit_stmt(s, &mut read);
+                }
+            }
+            out
+        });
+        macros.contains(&None) || macros.contains(&Some(name.to_owned()))
     }
 
     /// The file a class lives in, by the app's PSR-4 map (relative to the app).
