@@ -387,8 +387,11 @@ mod tests {
             }
         }
         assert!(names.contains("env") && names.contains("abort_if") && names.contains("count"));
+        // The generator's own calls have a space in their names.
+        let php = |n: &str| n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
         let missing: Vec<&String> = names
             .iter()
+            .filter(|n| php(n))
             .filter(|n| !listed(n) && !NOT_TRANSLATED.contains(&n.as_str()))
             .collect();
         assert!(
