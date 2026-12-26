@@ -452,7 +452,7 @@ impl T<'_, '_> {
                 ("setStatusCode", [_]) if responded => {
                     status = Some(self.status(line, Expr::positional(args, 0))?);
                 }
-                ("additional", [a]) if !responded && additional.is_empty() => {
+                ("additional", [a]) if a.plain() && !responded && additional.is_empty() => {
                     let Expr::Array(items) = &a.value else {
                         return self.resource_gap(
                             line,

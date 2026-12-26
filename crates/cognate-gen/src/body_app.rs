@@ -1947,6 +1947,21 @@ impl T<'_, '_> {
             ) if matches!(method.as_str(), "load" | "loadMissing")
                 && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) =>
             {
+                if !args.iter().all(php::Arg::plain) {
+                    self.named_load(line);
+                    return Some(None);
+                }
+                if let Expr::Var(v) = &**object
+                    && let Some(Ty::Model(model)) = self.vars.get(v).cloned()
+                    && let Some(unknown) = self.unknown_relation(&model, args)
+                {
+                    self.app_gap(
+                        line,
+                        "load() of something that isn't a relation of the model",
+                        format!("`{model}::{unknown}`"),
+                    );
+                    return Some(None);
+                }
                 if let Expr::Var(v) = &**object {
                     let gaps = self.gaps.len();
                     match self.load_statement(line, v, method, args) {
@@ -3181,6 +3196,7 @@ impl T<'_, '_> {
                 nullsafe: false,
             } if method == "getAttribute"
                 && args.len() == 1
+                && args[0].plain()
                 && matches!(&args[0].value, Expr::Str(_))
                 && matches!(&**object, Expr::Var(v) if matches!(self.vars.get(v), Some(Ty::Model(_)))) =>
             {
@@ -5672,6 +5688,26 @@ impl T<'_, '_> {
             );
             return None;
         }
+        // PHP ignores an argument the function has no parameter for, but computes it.
+        let ignored = args.iter().skip(f.params.len()).any(|a| {
+            !matches!(
+                a.value,
+                Expr::Var(_)
+                    | Expr::Str(_)
+                    | Expr::Int(_)
+                    | Expr::Float(_)
+                    | Expr::Bool(_)
+                    | Expr::Null
+            ) && !matches!(&a.value, Expr::Array(items) if items.is_empty())
+        });
+        if ignored {
+            self.app_gap(
+                line,
+                "call with a computed argument the function has no parameter for",
+                format!("`{key}`"),
+            );
+            return None;
+        }
         let mut out = Vec::new();
         for (i, p) in f.params.iter().enumerate() {
             if p.request {
@@ -8066,6 +8102,41 @@ impl T<'_, '_> {
         Some(Some(q))
     }
 
+    /// `load(relations: ..)`: Laravel takes the names from the arguments in their places.
+    pub(super) fn named_load(&mut self, line: u32) {
+        self.app_gap(
+            line,
+            "load() with named or spread arguments",
+            String::new(),
+        );
+    }
+
+    /// The first name `load()` is given that isn't a relation of `model`, nor of the model a
+    /// relation before it reaches: Laravel throws a `RelationNotFoundException`.
+    fn unknown_relation(&self, model: &str, args: &[php::Arg]) -> Option<String> {
+        let app = self.app()?;
+        let unknown = |path: &str| {
+            let mut class = app.model(model)?.class.clone();
+            for name in path.split('.') {
+                let name = name.split(':').next().unwrap_or(name);
+                let shown = app.facts.models.iter().find(|m| m.class == class)?;
+                match shown.relations.iter().find(|r| r.name == name) {
+                    Some(r) => class = r.related.clone(),
+                    None => return Some(name.to_owned()),
+                }
+            }
+            None
+        };
+        args.iter().find_map(|a| match &a.value {
+            Expr::Str(path) => unknown(path),
+            Expr::Array(items) => items.iter().find_map(|i| match (&i.key, &i.value) {
+                (Some(Expr::Str(path)), _) | (None, Expr::Str(path)) => unknown(path),
+                _ => None,
+            }),
+            _ => None,
+        })
+    }
+
     /// `$var->load(..)` / `loadMissing(..)` as a statement of a handler: the variable with the
     /// relations loaded, as PHP's JSON shows them and its later reads find them. `None` when it
     /// isn't translated (a relation the generated model doesn't have).
@@ -10320,6 +10391,14 @@ impl T<'_, '_> {
             // every segment is a relation of the model before it. A constrained load (a closure)
             // changes what the relation returns: a gap.
             ("with", _) => {
+                if !args.iter().all(php::Arg::plain) {
+                    self.app_gap(
+                        line,
+                        "with() with named or spread arguments",
+                        String::new(),
+                    );
+                    return None;
+                }
                 let paths = args.iter().flat_map(|a| match &a.value {
                     Expr::Array(items) if items.iter().all(|i| i.key.is_none() && !i.spread) => {
                         items.iter().map(|i| &i.value).collect()

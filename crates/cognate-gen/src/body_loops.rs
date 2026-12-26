@@ -454,7 +454,7 @@ impl T<'_, '_> {
         else {
             return None;
         };
-        if method != "each" || args.len() != 1 {
+        if method != "each" || args.len() != 1 || !args[0].plain() {
             return None;
         }
         let (list, filter) = match &**object {
@@ -463,7 +463,7 @@ impl T<'_, '_> {
                 method: m,
                 args: a,
                 nullsafe: false,
-            } if m == "filter" && a.len() == 1 => (&**l, Some(&a[0].value)),
+            } if m == "filter" && a.len() == 1 && a[0].plain() => (&**l, Some(&a[0].value)),
             other => (other, None),
         };
         let (iter, model) = match list {

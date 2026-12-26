@@ -5121,6 +5121,10 @@ impl T<'_, '_> {
         let mut wanted = Vec::new();
         for a in args {
             match &a.value {
+                _ if !a.plain() => {
+                    self.named_load(line);
+                    return None;
+                }
                 Expr::Str(r) => wanted.push(r.clone()),
                 Expr::Array(items)
                     if items
@@ -7076,7 +7080,11 @@ impl T<'_, '_> {
                 class,
                 method,
                 args,
-            } if class == "Illuminate\\Support\\Str" && method == "random" && args.len() <= 1 => {
+            } if class == "Illuminate\\Support\\Str"
+                && method == "random"
+                && args.len() <= 1
+                && args.iter().all(php::Arg::plain) =>
+            {
                 self.random_text(line, e)
             }
             Expr::Unary(UnOp::CastString, _) => self.string_cast(line, e),

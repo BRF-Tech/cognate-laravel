@@ -766,6 +766,13 @@ pub fn visit_expr(e: &Expr, f: &mut dyn FnMut(&Expr)) {
     for_each_child(e, &mut |c| visit_expr(c, f));
 }
 
+impl Arg {
+    /// An argument in its place: it has no name, and isn't spread.
+    pub fn plain(&self) -> bool {
+        self.name.is_none() && !self.spread
+    }
+}
+
 impl Expr {
     pub fn as_str(&self) -> Option<&str> {
         match self {
