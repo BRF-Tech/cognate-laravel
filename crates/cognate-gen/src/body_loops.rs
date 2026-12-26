@@ -10,6 +10,8 @@
 //! and `->filter(fn ($m): bool => ..)->each(fn ($m) => ..)` / `->each(..)` as a statement, a loop
 //! over the models with the filter's condition around the callback's statement.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use super::{AppE, AppS, E, S, T, Ty};
 use crate::names;
 use crate::php::{self, Expr, Stmt};
@@ -30,6 +32,278 @@ pub struct ForEachJson {
     pub value: String,
     pub iter: E,
     pub body: Vec<S>,
+}
+
+/// The variables a list or a loop gives a value, an element of one included.
+fn fills(target: &Expr, out: &mut BTreeSet<String>) {
+    match target {
+        Expr::Var(n) => {
+            out.insert(n.clone());
+        }
+        Expr::Index(base, _) | Expr::Unary(php::UnOp::Reference, base) => fills(base, out),
+        Expr::Array(items) => items.iter().for_each(|i| fills(&i.value, out)),
+        _ => {}
+    }
+}
+
+/// Whether the target is variables only, which it then gives a whole new value.
+fn whole(target: &Expr) -> bool {
+    match target {
+        Expr::Var(_) => true,
+        Expr::Array(items) => items.iter().all(|i| i.key.is_none() && whole(&i.value)),
+        _ => false,
+    }
+}
+
+/// The variables an expression names, those of `compact()` and of closures included.
+fn names_of(e: &Expr, out: &mut BTreeSet<String>) {
+    php::visit_expr(e, &mut |e| match e {
+        Expr::Var(n) | Expr::VarCall(n, _) | Expr::VarStaticCall { var: n, .. } => {
+            out.insert(n.clone());
+        }
+        Expr::Call(f, args) if f == "compact" => {
+            for a in args {
+                php::visit_expr(&a.value, &mut |e| {
+                    if let Expr::Str(n) = e {
+                        out.insert(n.clone());
+                    }
+                });
+            }
+        }
+        _ => {}
+    });
+}
+
+/// For each variable a loop or a list of `body` fills, by line: whether a statement that runs
+/// after it reads the variable before giving it another value.
+pub(super) fn filled(body: &[Stmt]) -> BTreeMap<(u32, String), bool> {
+    let mut out = BTreeMap::new();
+    let none = BTreeSet::new();
+    read_from(body, &none, &none, &mut out);
+    out
+}
+
+type Filled = BTreeMap<(u32, String), bool>;
+
+/// A statement's own expressions, not those of the statements in it.
+fn own(s: &Stmt) -> Vec<&Expr> {
+    match s {
+        Stmt::If { branches, .. } => branches.iter().map(|(c, _)| c).collect(),
+        Stmt::Foreach { subject, .. } => vec![subject],
+        Stmt::While { cond, .. } => vec![cond],
+        Stmt::Try { .. } => Vec::new(),
+        _ => {
+            let mut es = Vec::new();
+            php::for_each_expr_in_stmt(s, &mut |e| es.push(e));
+            es
+        }
+    }
+}
+
+/// The variables read from the start of `stmts` on, when `after` are those read after them and
+/// `jump` those read after a `break` or `continue` of the loop around them.
+fn read_from(
+    stmts: &[Stmt],
+    after: &BTreeSet<String>,
+    jump: &BTreeSet<String>,
+    out: &mut Filled,
+) -> BTreeSet<String> {
+    let mut live = after.clone();
+    for s in stmts.iter().rev() {
+        live = read_at(s, live, jump, out);
+    }
+    live
+}
+
+fn read_at(
+    s: &Stmt,
+    mut after: BTreeSet<String>,
+    jump: &BTreeSet<String>,
+    out: &mut Filled,
+) -> BTreeSet<String> {
+    let line = s.line();
+    let record = |target: &Expr, read: Option<&BTreeSet<String>>, out: &mut Filled| {
+        let mut names = BTreeSet::new();
+        fills(target, &mut names);
+        for n in names {
+            let read = read.is_none_or(|r| r.contains(&n));
+            *out.entry((line, n)).or_default() |= read;
+        }
+    };
+    // The lists in its own expressions, and the bodies of its closures.
+    let own = own(s);
+    let plain = matches!(s, Stmt::Expr(..));
+    for e in &own {
+        php::visit_expr(e, &mut |e| match e {
+            Expr::Assign { target, .. } if matches!(**target, Expr::Array(_)) => {
+                record(target, plain.then_some(&after), out);
+            }
+            Expr::Closure(c) => {
+                let none = BTreeSet::new();
+                read_from(&c.body, &none, &none, out);
+            }
+            _ => {}
+        });
+    }
+    let read = |es: &[&Expr], live: &mut BTreeSet<String>| {
+        for e in es {
+            names_of(e, live);
+        }
+    };
+    // One pass over a loop's body for what its next round reads, one with that known.
+    let round =
+        |body: &[Stmt], after: &BTreeSet<String>, head: &BTreeSet<String>, out: &mut Filled| {
+            let mut next: BTreeSet<String> = after.union(head).cloned().collect();
+            let first = read_from(body, &next, &next, &mut Filled::new());
+            next.extend(first);
+            read_from(body, &next, &next, out)
+        };
+    match s {
+        Stmt::Expr(
+            _,
+            Expr::Assign {
+                op: php::AssignOp::Assign,
+                target,
+                value,
+            },
+        ) if whole(target) => {
+            let mut names = BTreeSet::new();
+            fills(target, &mut names);
+            after.retain(|n| !names.contains(n));
+            names_of(value, &mut after);
+            after
+        }
+        Stmt::Return(..) => {
+            let mut live = BTreeSet::new();
+            read(&own, &mut live);
+            live
+        }
+        Stmt::Break(_) | Stmt::Continue(_) => jump.clone(),
+        Stmt::If {
+            branches,
+            otherwise,
+            ..
+        } => {
+            let mut live = match otherwise {
+                Some(b) => read_from(b, &after, jump, out),
+                None => after.clone(),
+            };
+            for (_, b) in branches {
+                live.extend(read_from(b, &after, jump, out));
+            }
+            read(&own, &mut live);
+            live
+        }
+        Stmt::Foreach {
+            key, value, body, ..
+        } => {
+            let mut names = BTreeSet::new();
+            let mut head = BTreeSet::new();
+            for target in key.iter().chain(std::iter::once(value)) {
+                record(target, Some(&after), out);
+                fills(target, &mut names);
+                if !whole(target) {
+                    names_of(target, &mut head);
+                }
+            }
+            let mut live = round(body, &after, &head, out);
+            live.retain(|n| !names.contains(n));
+            live.extend(after);
+            live.extend(head);
+            read(&own, &mut live);
+            live
+        }
+        Stmt::While { body, .. } => {
+            let mut head = BTreeSet::new();
+            read(&own, &mut head);
+            let mut live = round(body, &after, &head, out);
+            live.extend(after);
+            live.extend(head);
+            live
+        }
+        Stmt::Try {
+            body,
+            catches,
+            finally,
+            ..
+        } => {
+            // Any statement in it may be the last that runs.
+            php::for_each_expr_in_stmt(s, &mut |e| names_of(e, &mut after));
+            after.extend(jump.iter().cloned());
+            let blocks = std::iter::once(body)
+                .chain(catches.iter().map(|c| &c.body))
+                .chain(finally);
+            for b in blocks {
+                read_from(b, &after, jump, out);
+            }
+            after
+        }
+        _ => {
+            read(&own, &mut after);
+            after
+        }
+    }
+}
+
+impl T<'_, '_> {
+    /// Whether the body has `name` already and PHP reads what the loop or the list at `line`
+    /// leaves in it. One that `filled` didn't see counts as read.
+    fn kept_fill(&self, line: u32, name: &str) -> bool {
+        (self.vars.contains_key(name)
+            || self.injected_vars.contains_key(name)
+            || self.request_var.as_deref() == Some(name))
+            && self
+                .filled
+                .get(&(line, name.to_owned()))
+                .copied()
+                .unwrap_or(true)
+    }
+
+    /// Whether a loop or a list in `s` fills a variable of the body that is read after it.
+    pub(super) fn fills_read_later(&self, s: &Stmt) -> bool {
+        let mut hit = false;
+        super::island::walk_stmts(std::slice::from_ref(s), &mut |s| {
+            let mut names = BTreeSet::new();
+            if let Stmt::Foreach { key, value, .. } = s {
+                for target in key.iter().chain(std::iter::once(value)) {
+                    fills(target, &mut names);
+                }
+            }
+            for e in own(s) {
+                php::visit_expr(e, &mut |e| {
+                    if let Expr::Assign { target, .. } = e
+                        && matches!(**target, Expr::Array(_))
+                    {
+                        fills(target, &mut names);
+                    }
+                });
+            }
+            hit |= names.iter().any(|n| self.kept_fill(s.line(), n));
+        });
+        hit
+    }
+
+    /// A gap for `foreach (.. as $x)` where the body has `$x` and reads it after the loop: the
+    /// loops of the targets have a variable of their own, and PHP's is the body's.
+    pub(super) fn loop_fills(&mut self, s: &Stmt) -> bool {
+        let Stmt::Foreach { key, value, .. } = s else {
+            return false;
+        };
+        let mut names = BTreeSet::new();
+        for target in key.iter().chain(std::iter::once(value)) {
+            fills(target, &mut names);
+        }
+        let Some(name) = names.into_iter().find(|n| self.kept_fill(s.line(), n)) else {
+            return false;
+        };
+        self.gap(
+            s.line(),
+            GapClass::NotYet,
+            "a loop over a variable that is read after it",
+            format!("`${name}`: PHP keeps the last value the loop gave it"),
+        );
+        true
+    }
 }
 
 impl T<'_, '_> {
@@ -348,4 +622,43 @@ fn is_dispatch(e: &Expr) -> bool {
     }
     matches!(cur, Expr::StaticCall { method, .. } if method == "dispatch")
         || matches!(cur, Expr::Call(name, _) if name == "dispatch")
+}
+
+#[cfg(test)]
+mod filled_tests {
+    use super::*;
+
+    /// Whether `$x`, filled by the only loop or list of `php`, is read after it.
+    fn read(php: &str) -> bool {
+        let file = php::parse(format!("<?php {php}").as_bytes());
+        assert_eq!(file.parse_errors, 0, "{php}");
+        *filled(&file.statements)
+            .get(&(1, "x".to_owned()))
+            .unwrap_or_else(|| panic!("{php}"))
+    }
+
+    #[test]
+    fn what_a_loop_or_a_list_leaves_in_a_variable_is_read_or_not() {
+        for php in [
+            "$x = 1; foreach ($a as $x) { f($x); } return $x;",
+            "$x = 1; [$x] = [5]; return $x;",
+            "$x = 1; foreach ($a as $x) { f($x); } return compact('x');",
+            "$x = 1; foreach ($a as $x) { f($x); } if ($b) { $x = 2; } return $x;",
+            "$x = 1; while ($b) { f($x); foreach ($a as $x) { g(); } }",
+            "$x = 1; while ($b) { foreach ($a as $x) { g(); } if ($c) { break; } $x = 2; } return $x;",
+            "$x = 1; try { foreach ($a as $x) { g(); } } finally { f($x); }",
+            "$x = 1; [$x] = [5]; return array_map(fn ($y) => $y + $x, $a);",
+        ] {
+            assert!(read(php), "{php}");
+        }
+        for php in [
+            "$x = 1; f($x); foreach ($a as $x) { f($x); } return $a;",
+            "$x = 1; foreach ($a as $x) { f($x); } $x = 2; return $x;",
+            "$x = 1; foreach ($a as $k => $x) { f($x); } [$y, $x] = [1, 2]; return $y;",
+            "$x = 1; while ($b) { $x = 3; f($x); foreach ($a as $x) { f($x); } }",
+            "$x = 1; [$x] = [5];",
+        ] {
+            assert!(!read(php), "{php}");
+        }
+    }
 }
