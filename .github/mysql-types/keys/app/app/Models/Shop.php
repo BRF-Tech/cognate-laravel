@@ -15,7 +15,7 @@ class Shop extends Model
 
     protected $keyType = 'string';
 
-    protected $fillable = ['id', 'name', 'code'];
+    protected $fillable = ['id', 'name', 'code', 'type'];
 
     public function items(): HasMany
     {

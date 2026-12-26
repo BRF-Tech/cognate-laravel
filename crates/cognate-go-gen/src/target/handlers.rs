@@ -1514,7 +1514,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                     return unsupported("a model field the IR doesn't list", "updated_at");
                 };
                 let now = self.hold(bare(code));
-                let kept = self.stamp(&now, &ty, &format!("{mv}.{}", model_field(self.model(&model)?, "updated_at")));
+                let kept = self.stamp(
+                    &now,
+                    &ty,
+                    &format!("{mv}.{}", model_field(self.model(&model)?, "updated_at")),
+                );
                 sets.push(format!("{}: {kept}", quote(&col)));
                 touched = Some(now);
             }
@@ -2018,7 +2022,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                     return unsupported("an updated_at that isn't a time", format!("{ty:?}"));
                 }
                 let now = self.hold(bare(code));
-                let kept = self.stamp(&now, &ty, &format!("{target}.{}", model_field(m, "updated_at")));
+                let kept = self.stamp(
+                    &now,
+                    &ty,
+                    &format!("{target}.{}", model_field(m, "updated_at")),
+                );
                 self.line(&format!(
                     "{values}[{}] = {kept}",
                     quote(&model_column(m, "updated_at"))
@@ -2314,7 +2322,11 @@ impl<'a, 'c> Gen<'a, 'c> {
             };
             let (code, ty) = self.expr(now)?;
             let held = self.hold(bare(code));
-            let kept = self.stamp(&held, &ty, &format!("{target}.{}", model_field(m, &updated.name)));
+            let kept = self.stamp(
+                &held,
+                &ty,
+                &format!("{target}.{}", model_field(m, &updated.name)),
+            );
             values.push(format!(
                 "{}: {kept}",
                 quote(&model_column(m, &updated.name))
@@ -2347,7 +2359,11 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// don't.
     fn stamp(&mut self, now: &str, ty: &Ty, attribute: &str) -> String {
         self.uses("app/php");
-        let f = if matches!(ty, Ty::Opt(_)) { "OptStamp" } else { "Stamp" };
+        let f = if matches!(ty, Ty::Opt(_)) {
+            "OptStamp"
+        } else {
+            "Stamp"
+        };
         format!("php.{f}({now}, {attribute})")
     }
 

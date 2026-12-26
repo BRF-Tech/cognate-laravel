@@ -481,7 +481,10 @@ One `#[model]` struct per PHP model:
   never taken for a package's method.
 - **Relations** from `model:show`, with their arguments read from the relation method's
   `return $this->belongsTo(...)`: `belongs_to`, `has_one` (always `Option`), `has_many`,
-  `belongs_to_many`, `morph_to`, `morph_many`, `morph_one`. Key arguments are written only when
+  `belongs_to_many`, `morph_to`, `morph_many`, `morph_one`. A `belongs_to` is an `Option`, and so
+  is the field of its key column, unless the column is NOT NULL and a foreign key of the
+  database guarantees the row: PHP answers `null` for a row that isn't there. A model with
+  `SoftDeletes` and, on MySQL, a key that isn't a whole number have no such guarantee. Key arguments are written only when
   they differ from Laravel Rust's conventions, and they name Rust fields. The arguments
   are bound to Eloquent's parameters by place or by name, and a key that isn't given is
   Eloquent's default, from the models' own `$primaryKey`. A relation is checked against the
@@ -489,7 +492,9 @@ One `#[model]` struct per PHP model:
   if it doesn't fit, or if PHP joins on a key that can't be read or generated: a computed or
   unpacked argument, a helper of the app's instead of Eloquent's own method, a `parentKey` or
   `relatedKey` other than the models' own keys, a morph's custom columns. What reads it answers
-  501. Filtered relations (`->where()` on the relation) and `*Through` relations aren't generated yet.
+  501. So does what reads a relation called
+  `crate()`, `self()` or `super()` in the Rust target: Laravel Rust names the JSON key after the
+  field, and Rust has no field of that name. Filtered relations (`->where()` on the relation) and `*Through` relations aren't generated yet.
 - **Morphs**: the parents of a `morph_to` are the models whose `morphMany`/`morphOne` point at
   it. They become a `#[morph]` enum, the `*_type` column becomes `MorphType<Enum>`, and every
   model's `morph` name is its alias in the app's morph map (`Relation::morphMap`/

@@ -3,7 +3,7 @@
 [$_, $port, $dsn, $out] = $argv;
 $d = new PDO($dsn, getenv('ASK_USER'), getenv('ASK_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 10]);
 $tables = ['items' => "(1,'acme','one'),(2,'ACME','upper'),(3,'1','num'),(4,'01','zero'),(5,'gone','lost'),(6,'acme ','space')",
-    'shops' => "('acme','Acme','ab'),('1','One',NULL),('01','Zero one','ş'),('café','Coffee','abcd'),('2x','Two x',''),('0','Zero','z')",
+    'shops' => "('acme','Acme','ab','open'),('1','One',NULL,NULL),('01','Zero one','ş','ş'),('café','Coffee','abcd',''),('2x','Two x','','1'),('0','Zero','z','0')",
     'moorings' => "('0193b1a0-0000-7000-8000-000000000001','t','0193b1a0-0000-4000-8000-0000000000ab'),('0193B1A0-0000-7000-8000-00000000000F','upper',NULL)"];
 $seed = function () use ($d, $tables) { foreach ($tables as $t => $rows) { $d->exec("DELETE FROM `$t`"); $d->exec("ALTER TABLE `$t` AUTO_INCREMENT = 1"); if ($rows) { $d->exec("INSERT INTO `$t` VALUES $rows"); } } };
 $cases = [];
@@ -16,6 +16,7 @@ foreach (['acme', 'ACME', 'Acme%20', '%20acme', '1', '01', '1.0', '0', '00', 'ca
 foreach (['new', 'NEW', 'acme', 'ACME', 'cafe', ' new ', '7', '007', 7, true, null, '', 'ş', '🐟', str_repeat('a', 255), str_repeat('a', 256)] as $k) { $send('POST', 'made', ['id' => $k, 'name' => 'n']); $send('POST', 'shops', ['id' => $k, 'name' => 'n']); }
 $send('POST', 'shops', ['name' => 'n']);
 foreach (['ab', 'abcd', 'abcde', 'a ', ' a', 'ş', '', null, 5] as $c) { $send('POST', 'shops', ['id' => 'q', 'name' => 'n', 'code' => $c]); $send('PUT', 'shops/acme', ['name' => 'Acme', 'code' => $c]); }
+foreach (['open', 'OPEN', 'a ', 'ş', '', null, 5, 'abcdefghij', 'abcdefghijk'] as $c) { $send('POST', 'shops', ['id' => 'q', 'name' => 'n', 'type' => $c]); $send('PUT', 'shops/acme', ['name' => 'Acme', 'type' => $c]); }
 foreach (['0193b1a0-0000-7000-8000-000000000001', '0193B1A0-0000-7000-8000-000000000001', '0193b1a0-0000-7000-8000-00000000000f', '0193b1a0-0000-7000-8000-000000000009', 'x', '1'] as $k) { $send('GET', "moorings/$k"); $send('PUT', "moorings/$k", ['name' => 'new']); }
 foreach (['0193b1a0-0000-4000-8000-0000000000cd', 'x', null, str_repeat('a', 37)] as $o) { $send('POST', 'moorings', ['name' => 'n', 'other' => $o]); $send('PUT', 'moorings/0193b1a0-0000-7000-8000-000000000001', ['name' => 't', 'other' => $o]); }
 
