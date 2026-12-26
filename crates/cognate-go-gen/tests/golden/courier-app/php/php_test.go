@@ -888,6 +888,9 @@ func TestFromDBMovesAModelsTimes(t *testing.T) {
 	if !v.At.Equal(want) || !v.Maybe.Equal(want) || !v.Kids[0].At.Equal(want) || !v.Parent.At.Equal(want) {
 		t.Errorf("FromDB left a database time in UTC: %+v", v)
 	}
+	if held := FromDB(&maybe); maybe != stored || !held.Equal(want) {
+		t.Errorf("FromDB changed the time it was given to %s", maybe)
+	}
 	if v.Other.Location() != time.UTC {
 		t.Error("a field without a db or model tag stays as it is")
 	}

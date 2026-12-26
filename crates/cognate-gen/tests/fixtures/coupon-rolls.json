@@ -5,8 +5,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":1}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|1|Fair <now>|1|-|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -14,8 +14,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":1,\"count\":3,\"stem\":\"st\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":3,\"coupons\":[\"st-<10>\",\"st-<10>\",\"st-<10>\"]}",
-        "rows": "1|1|Fair <now>|3|st|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|st-<10>|active|0/1|-|-;9|1|st-<10>|active|0/1|-|-;10|1|st-<10>|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":3,\"stem\":\"st\",\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":3,\"coupons\":[\"st-<10>\",\"st-<10>\",\"st-<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|3|st|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|st-<10>|active|0/1|-|-;9|91|st-<10>|active|0/1|-|-;10|91|st-<10>|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":3,\"stem\":\"st\",\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -23,8 +23,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":1,\"count\":2,\"uses\":2,\"gift_id\":1,\"mode\":\"post\",\"closes_at\":\"2030-01-02\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":2,\"coupons\":[\"<10>\",\"<10>\"]}",
-        "rows": "1|1|Fair <now>|2|-|2|post|1|2030-01-02 00:00:00|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/2|1|2030-01-02 00:00:00;9|1|<10>|active|0/2|1|2030-01-02 00:00:00 # rolled 1|{\"name\":\"<name>\",\"quantity\":2,\"stem\":null,\"max_uses\":2,\"mode\":\"post\",\"gift_id\":1,\"closes_at\":\"2030-01-02 00:00:00\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":2,\"coupons\":[\"<10>\",\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|2|-|2|post|1|2030-01-02 00:00:00|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/2|1|2030-01-02 00:00:00;9|91|<10>|active|0/2|1|2030-01-02 00:00:00 # rolled 91|{\"name\":\"<name>\",\"quantity\":2,\"stem\":null,\"max_uses\":2,\"mode\":\"post\",\"gift_id\":1,\"closes_at\":\"2030-01-02 00:00:00\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -32,8 +32,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":2,\"count\":1,\"stem\":\"0\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|2|Fair <now>|1|0|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":\"0\",\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":2,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|2|Fair <now>|1|0|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":\"0\",\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":2,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -41,8 +41,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":2,\"stem\":\"\",\"mode\":null,\"closes_at\":\"\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|2|Fair <now>|1|-|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":2,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|2|Fair <now>|1|-|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":2,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -51,7 +51,7 @@
         "sent": "{\"fair_id\":1,\"gift_id\":2}",
         "status": 422,
         "body": "{\"message\":\"No such gift.\"}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -60,7 +60,7 @@
         "sent": "{\"fair_id\":2,\"gift_id\":1}",
         "status": 422,
         "body": "{\"message\":\"No such gift.\"}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -68,8 +68,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":2,\"gift_id\":0}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|2|Fair <now>|1|-|1|hand|0|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|0|- # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":0,\"closes_at\":null,\"fair_id\":2,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|2|Fair <now>|1|-|1|hand|0|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|0|- # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":0,\"closes_at\":null,\"fair_id\":2,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -78,7 +78,7 @@
         "sent": "{\"fair_id\":9}",
         "status": 404,
         "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Fair] 9\"\n}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -87,7 +87,7 @@
         "sent": "{\"count\":1}",
         "status": 422,
         "body": "{\"message\":\"The fair id field is required.\",\"errors\":{\"fair_id\":[\"The fair id field is required.\"]}}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -96,7 +96,7 @@
         "sent": "{\"fair_id\":1,\"count\":0}",
         "status": 422,
         "body": "{\"message\":\"The count field must be at least 1.\",\"errors\":{\"count\":[\"The count field must be at least 1.\"]}}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -105,7 +105,7 @@
         "sent": "{\"fair_id\":1,\"count\":21,\"stem\":\"a b\",\"uses\":10,\"mode\":\"x\"}",
         "status": 422,
         "body": "{\"message\":\"The count field must not be greater than 20. (and 3 more errors)\",\"errors\":{\"count\":[\"The count field must not be greater than 20.\"],\"stem\":[\"The stem field must only contain letters, numbers, dashes, and underscores.\"],\"uses\":[\"The uses field must not be greater than 9.\"],\"mode\":[\"The selected mode is invalid.\"]}}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -113,8 +113,125 @@
         "type": "application/json",
         "sent": "{\"fair_id\":\"1\",\"count\":\"2\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":\"2\",\"coupons\":[\"<10>\",\"<10>\"]}",
-        "rows": "1|1|Fair <now>|2|-|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|-;9|1|<10>|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":\"2\",\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":\"2\",\"coupons\":[\"<10>\",\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|2|-|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|-;9|91|<10>|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":\"2\",\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":1,\"count\":\"3\",\"uses\":\"2\"}",
+        "status": 201,
+        "body": "{\"roll_id\":91,\"count\":\"3\",\"coupons\":[\"<10>\",\"<10>\",\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|3|-|2|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/2|-|-;9|91|<10>|active|0/2|-|-;10|91|<10>|active|0/2|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":\"3\",\"stem\":null,\"max_uses\":\"2\",\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":\" 1 \",\"count\":\"\"}",
+        "status": 201,
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":\"9\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Fair] 9\"\n}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":\"1\",\"gift_id\":\"1\"}",
+        "status": 201,
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|1|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|1|- # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":\"1\",\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":\"+1\"}",
+        "status": 201,
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":\"01\"}",
+        "status": 422,
+        "body": "{\"message\":\"The fair id field must be an integer.\",\"errors\":{\"fair_id\":[\"The fair id field must be an integer.\"]}}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":\"1.0\"}",
+        "status": 422,
+        "body": "{\"message\":\"The fair id field must be an integer.\",\"errors\":{\"fair_id\":[\"The fair id field must be an integer.\"]}}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":\"1e3\"}",
+        "status": 422,
+        "body": "{\"message\":\"The fair id field must be an integer.\",\"errors\":{\"fair_id\":[\"The fair id field must be an integer.\"]}}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":\"99999999999999999999\"}",
+        "status": 422,
+        "body": "{\"message\":\"The fair id field must be an integer.\",\"errors\":{\"fair_id\":[\"The fair id field must be an integer.\"]}}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":\"\"}",
+        "status": 422,
+        "body": "{\"message\":\"The fair id field is required.\",\"errors\":{\"fair_id\":[\"The fair id field is required.\"]}}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":1,\"count\":\"+2\"}",
+        "status": 201,
+        "body": "{\"roll_id\":91,\"count\":\"+2\",\"coupons\":[\"<10>\",\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|2|-|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|-;9|91|<10>|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":\"+2\",\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":1,\"count\":\"02\"}",
+        "status": 422,
+        "body": "{\"message\":\"The count field must be an integer.\",\"errors\":{\"count\":[\"The count field must be an integer.\"]}}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/issue",
+        "type": "application/json",
+        "sent": "{\"fair_id\":1,\"count\":\"2.0\"}",
+        "status": 422,
+        "body": "{\"message\":\"The count field must be an integer.\",\"errors\":{\"count\":[\"The count field must be an integer.\"]}}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -122,8 +239,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":1,\"closes_at\":\"2030-01-02 03:04:05\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|1|Fair <now>|1|-|1|hand|-|2030-01-02 03:04:05|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|2030-01-02 03:04:05 # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-01-02 03:04:05\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|-|2030-01-02 03:04:05|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|2030-01-02 03:04:05 # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-01-02 03:04:05\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -131,8 +248,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":1,\"closes_at\":\"2030-01-02 03:04\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|1|Fair <now>|1|-|1|hand|-|2030-01-02 03:04:00|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|2030-01-02 03:04:00 # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-01-02 03:04:00\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|-|2030-01-02 03:04:00|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|2030-01-02 03:04:00 # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-01-02 03:04:00\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -140,8 +257,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":1,\"closes_at\":\"2030-01-02T03:04:05\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|1|Fair <now>|1|-|1|hand|-|2030-01-02 03:04:05|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|2030-01-02 03:04:05 # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-01-02 03:04:05\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|-|2030-01-02 03:04:05|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|2030-01-02 03:04:05 # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-01-02 03:04:05\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -149,8 +266,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":1,\"closes_at\":\"2030-01-02T03:04:05Z\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|1|Fair <now>|1|-|1|hand|-|2030-01-02 03:04:05|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|2030-01-02 03:04:05 # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-01-02 03:04:05\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|-|2030-01-02 03:04:05|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|2030-01-02 03:04:05 # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-01-02 03:04:05\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -158,8 +275,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":1,\"closes_at\":\"2030-01-02T03:04:05.678Z\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|1|Fair <now>|1|-|1|hand|-|2030-01-02 03:04:05|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|2030-01-02 03:04:05 # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-01-02 03:04:05\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|-|2030-01-02 03:04:05|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|2030-01-02 03:04:05 # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-01-02 03:04:05\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -167,8 +284,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":1,\"closes_at\":\"2030-01-02T03:04:05+02:00\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|1|Fair <now>|1|-|1|hand|-|2030-01-02 03:04:05|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|2030-01-02 03:04:05 # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-01-02 03:04:05\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|-|2030-01-02 03:04:05|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|2030-01-02 03:04:05 # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-01-02 03:04:05\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -176,8 +293,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":1,\"closes_at\":\"12/31/2030\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|1|Fair <now>|1|-|1|hand|-|2030-12-31 00:00:00|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|2030-12-31 00:00:00 # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-12-31 00:00:00\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|-|2030-12-31 00:00:00|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|2030-12-31 00:00:00 # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-12-31 00:00:00\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -185,8 +302,8 @@
         "type": "application/json",
         "sent": "{\"fair_id\":1,\"closes_at\":\"31 December 2030\"}",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|1|Fair <now>|1|-|1|hand|-|2030-12-31 00:00:00|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|2030-12-31 00:00:00 # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-12-31 00:00:00\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|-|2030-12-31 00:00:00|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|2030-12-31 00:00:00 # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":\"2030-12-31 00:00:00\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -195,7 +312,7 @@
         "sent": "{\"fair_id\":1,\"closes_at\":\"2030-02-31\"}",
         "status": 422,
         "body": "{\"message\":\"The closes at field must be a valid date.\",\"errors\":{\"closes_at\":[\"The closes at field must be a valid date.\"]}}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -204,7 +321,7 @@
         "sent": "{\"fair_id\":1,\"closes_at\":\"tomorrow\"}",
         "status": 422,
         "body": "{\"message\":\"The closes at field must be a valid date.\",\"errors\":{\"closes_at\":[\"The closes at field must be a valid date.\"]}}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -213,7 +330,7 @@
         "sent": "{\"fair_id\":1,\"closes_at\":\"+1 day\"}",
         "status": 422,
         "body": "{\"message\":\"The closes at field must be a valid date.\",\"errors\":{\"closes_at\":[\"The closes at field must be a valid date.\"]}}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -222,7 +339,7 @@
         "sent": "{\"fair_id\":1,\"closes_at\":\"never\"}",
         "status": 422,
         "body": "{\"message\":\"The closes at field must be a valid date.\",\"errors\":{\"closes_at\":[\"The closes at field must be a valid date.\"]}}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -230,8 +347,8 @@
         "type": "application/x-www-form-urlencoded",
         "sent": "fair_id=1",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|1|Fair <now>|1|-|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -239,8 +356,8 @@
         "type": "application/x-www-form-urlencoded",
         "sent": "fair_id=1&stem=st&mode=post&closes_at=2030-01-02",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"st-<10>\"]}",
-        "rows": "1|1|Fair <now>|1|st|1|post|-|2030-01-02 00:00:00|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|st-<10>|active|0/1|-|2030-01-02 00:00:00 # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":\"st\",\"max_uses\":1,\"mode\":\"post\",\"gift_id\":null,\"closes_at\":\"2030-01-02 00:00:00\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"st-<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|st|1|post|-|2030-01-02 00:00:00|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|st-<10>|active|0/1|-|2030-01-02 00:00:00 # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":\"st\",\"max_uses\":1,\"mode\":\"post\",\"gift_id\":null,\"closes_at\":\"2030-01-02 00:00:00\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -248,8 +365,8 @@
         "type": "application/x-www-form-urlencoded",
         "sent": "fair_id=1&count=2",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":\"2\",\"coupons\":[\"<10>\",\"<10>\"]}",
-        "rows": "1|1|Fair <now>|2|-|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|-|-;9|1|<10>|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":\"2\",\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":\"2\",\"coupons\":[\"<10>\",\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|2|-|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|-|-;9|91|<10>|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":\"2\",\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -257,8 +374,8 @@
         "type": "application/x-www-form-urlencoded",
         "sent": "fair_id=1&uses=3",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|1|Fair <now>|1|-|3|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/3|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":\"3\",\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|3|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/3|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":\"3\",\"mode\":\"hand\",\"gift_id\":null,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -266,8 +383,8 @@
         "type": "application/x-www-form-urlencoded",
         "sent": "fair_id=1&gift_id=1",
         "status": 201,
-        "body": "{\"roll_id\":1,\"count\":1,\"coupons\":[\"<10>\"]}",
-        "rows": "1|1|Fair <now>|1|-|1|hand|1|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|<10>|active|0/1|1|- # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":\"1\",\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "body": "{\"roll_id\":91,\"count\":1,\"coupons\":[\"<10>\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|Fair <now>|1|-|1|hand|1|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|<10>|active|0/1|1|- # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"mode\":\"hand\",\"gift_id\":\"1\",\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -276,7 +393,7 @@
         "sent": "count=2",
         "status": 422,
         "body": "{\"message\":\"The fair id field is required.\",\"errors\":{\"fair_id\":[\"The fair id field is required.\"]}}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -285,7 +402,7 @@
         "sent": "{\"count\":0}",
         "status": 201,
         "body": "{\"printed\":0,\"coupons\":[]}",
-        "rows": "1|1|counted|0|-|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":0,\"stem\":null,\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|counted|0|-|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":0,\"stem\":null,\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -294,7 +411,7 @@
         "sent": "{\"count\":1}",
         "status": 201,
         "body": "{\"printed\":1,\"coupons\":[\"n-0\"]}",
-        "rows": "1|1|counted|1|-|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|n-0|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|counted|1|-|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|n-0|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":1,\"stem\":null,\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -303,7 +420,7 @@
         "sent": "{\"count\":3,\"stem\":\"st\"}",
         "status": 201,
         "body": "{\"printed\":3,\"coupons\":[\"st-0\",\"st-1\",\"st-2\"]}",
-        "rows": "1|1|counted|3|st|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|st-0|active|0/1|-|-;9|1|st-1|active|0/1|-|-;10|1|st-2|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":3,\"stem\":\"st\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|counted|3|st|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|st-0|active|0/1|-|-;9|91|st-1|active|0/1|-|-;10|91|st-2|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":3,\"stem\":\"st\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -312,7 +429,7 @@
         "sent": "{\"count\":2,\"stem\":\"old\",\"closes_at\":\"2030-01-02 03:04:05\"}",
         "status": 201,
         "body": "{\"printed\":2,\"coupons\":[\"old-1\",\"old-2\"]}",
-        "rows": "1|1|counted|2|old|1|hand|-|2030-01-02 03:04:05|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|old-1|active|0/1|-|2030-01-02 03:04:05;9|1|old-2|active|0/1|-|2030-01-02 03:04:05 # rolled 1|{\"name\":\"<name>\",\"quantity\":2,\"stem\":\"old\",\"max_uses\":1,\"closes_at\":\"2030-01-02 03:04:05\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|counted|2|old|1|hand|-|2030-01-02 03:04:05|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|old-1|active|0/1|-|2030-01-02 03:04:05;9|91|old-2|active|0/1|-|2030-01-02 03:04:05 # rolled 91|{\"name\":\"<name>\",\"quantity\":2,\"stem\":\"old\",\"max_uses\":1,\"closes_at\":\"2030-01-02 03:04:05\",\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -321,7 +438,7 @@
         "sent": "{\"count\":4,\"stem\":\"st\"}",
         "status": 201,
         "body": "{\"printed\":4,\"coupons\":[\"st-0\",\"st-1\",\"st-2\",\"st-late\"]}",
-        "rows": "1|1|counted|4|st|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|st-0|active|0/1|-|-;9|1|st-1|active|0/1|-|-;10|1|st-2|active|0/1|-|-;11|1|st-late|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":4,\"stem\":\"st\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|counted|4|st|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|st-0|active|0/1|-|-;9|91|st-1|active|0/1|-|-;10|91|st-2|active|0/1|-|-;11|91|st-late|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":4,\"stem\":\"st\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -330,7 +447,7 @@
         "sent": "{\"count\":6,\"stem\":\"st\"}",
         "status": 500,
         "body": "{\n    \"message\": \"Server Error\"\n}",
-        "rows": "1|1|counted|6|st|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|st-0|active|0/1|-|-;9|1|st-1|active|0/1|-|-;10|1|st-2|active|0/1|-|-;11|1|st-late|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":6,\"stem\":\"st\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|counted|6|st|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|st-0|active|0/1|-|-;9|91|st-1|active|0/1|-|-;10|91|st-2|active|0/1|-|-;11|91|st-late|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":6,\"stem\":\"st\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -339,7 +456,16 @@
         "sent": "{\"count\":10}",
         "status": 422,
         "body": "{\"message\":\"The count field must not be greater than 9.\",\"errors\":{\"count\":[\"The count field must not be greater than 9.\"]}}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/number",
+        "type": "application/json",
+        "sent": "{\"count\":\"2\",\"stem\":\"st\"}",
+        "status": 201,
+        "body": "{\"printed\":2,\"coupons\":[\"st-0\",\"st-1\"]}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|counted|2|st|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|st-0|active|0/1|-|-;9|91|st-1|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":\"2\",\"stem\":\"st\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -348,7 +474,7 @@
         "sent": "{\"count\":0,\"stem\":\"st\"}",
         "status": 201,
         "body": "{\"printed\":0}",
-        "rows": "1|1|counted|0|st|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":0,\"stem\":\"st\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|counted|0|st|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":0,\"stem\":\"st\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -357,7 +483,7 @@
         "sent": "{\"count\":2,\"stem\":\"old\"}",
         "status": 201,
         "body": "{\"printed\":2}",
-        "rows": "1|1|counted|2|old|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|old-1|active|0/1|-|-;9|1|old-2|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":2,\"stem\":\"old\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|counted|2|old|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|old-1|active|0/1|-|-;9|91|old-2|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":2,\"stem\":\"old\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -366,7 +492,7 @@
         "sent": "{\"count\":4,\"stem\":\"st\"}",
         "status": 201,
         "body": "{\"printed\":4}",
-        "rows": "1|1|counted|4|st|1|hand|-|-|1 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|1|st-0|active|0/1|-|-;9|1|st-1|active|0/1|-|-;10|1|st-2|active|0/1|-|-;11|1|st-late|active|0/1|-|- # rolled 1|{\"name\":\"<name>\",\"quantity\":4,\"stem\":\"st\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":1}"
+        "rows": "90|1|kept|2|-|1|hand|1|-|10;91|1|counted|4|st|1|hand|-|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|-;8|91|st-0|active|0/1|-|-;9|91|st-1|active|0/1|-|-;10|91|st-2|active|0/1|-|-;11|91|st-late|active|0/1|-|- # rolled 91|{\"name\":\"<name>\",\"quantity\":4,\"stem\":\"st\",\"max_uses\":1,\"closes_at\":null,\"fair_id\":1,\"updated_at\":\"<time>\",\"created_at\":\"<time>\",\"id\":91}"
     },
     {
         "method": "POST",
@@ -375,7 +501,7 @@
         "sent": "{\"count\":6,\"stem\":\"st\"}",
         "status": 500,
         "body": "{\n    \"message\": \"Server Error\"\n}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -384,7 +510,7 @@
         "sent": "{\"code\":\"free\"}",
         "status": 200,
         "body": "{\"left\":1}",
-        "rows": " # 1|90|free|active|1/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|1/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -393,7 +519,7 @@
         "sent": "{\"code\":\"last\"}",
         "status": 200,
         "body": "{\"left\":0}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|2/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|2/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -402,7 +528,7 @@
         "sent": "{\"code\":\"used\"}",
         "status": 409,
         "body": "{\"message\":\"Used.\"}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -411,7 +537,7 @@
         "sent": "{\"code\":\"closed\"}",
         "status": 409,
         "body": "{\"message\":\"Closed.\"}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -420,7 +546,7 @@
         "sent": "{\"code\":\"many\"}",
         "status": 200,
         "body": "{\"left\":2}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|1/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|1/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -429,7 +555,7 @@
         "sent": "{\"code\":\"none\"}",
         "status": 404,
         "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Coupon].\"\n}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     },
     {
         "method": "POST",
@@ -438,6 +564,96 @@
         "sent": "{\"code\":\"\"}",
         "status": 422,
         "body": "{\"message\":\"The code field is required.\",\"errors\":{\"code\":[\"The code field is required.\"]}}",
-        "rows": " # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/rolls/90",
+        "type": "application/json",
+        "sent": "{\"quantity\":2,\"gift_id\":1}",
+        "status": 200,
+        "body": "{\"quantity\":2}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/rolls/90",
+        "type": "application/json",
+        "sent": "{\"quantity\":3,\"gift_id\":2}",
+        "status": 200,
+        "body": "{\"quantity\":3}",
+        "rows": "90|1|kept|3|-|1|hand|2|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # rerolled 90|{\"quantity\":3,\"gift_id\":2,\"updated_at\":\"<time>\"}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/rolls/90",
+        "type": "application/json",
+        "sent": "{\"quantity\":\"2\",\"gift_id\":\"1\"}",
+        "status": 200,
+        "body": "{\"quantity\":2}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/rolls/90",
+        "type": "application/json",
+        "sent": "{\"quantity\":\"3\",\"gift_id\":1}",
+        "status": 200,
+        "body": "{\"quantity\":3}",
+        "rows": "90|1|kept|3|-|1|hand|1|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # rerolled 90|{\"quantity\":\"3\",\"updated_at\":\"<time>\"}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/rolls/90",
+        "type": "application/json",
+        "sent": "{\"quantity\":2,\"gift_id\":\"2\"}",
+        "status": 200,
+        "body": "{\"quantity\":2}",
+        "rows": "90|1|kept|2|-|1|hand|2|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # rerolled 90|{\"gift_id\":\"2\",\"updated_at\":\"<time>\"}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/rolls/90",
+        "type": "application/json",
+        "sent": "{\"quantity\":\"+2\",\"gift_id\":1}",
+        "status": 200,
+        "body": "{\"quantity\":2}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/rolls/90",
+        "type": "application/json",
+        "sent": "{\"quantity\":2,\"gift_id\":\"+1\"}",
+        "status": 200,
+        "body": "{\"quantity\":2}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # rerolled 90|{\"gift_id\":\"+1\",\"updated_at\":\"<time>\"}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/rolls/90",
+        "type": "application/json",
+        "sent": "{\"quantity\":\" 3 \",\"gift_id\":1}",
+        "status": 200,
+        "body": "{\"quantity\":3}",
+        "rows": "90|1|kept|3|-|1|hand|1|-|11 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # rerolled 90|{\"quantity\":\"3\",\"updated_at\":\"<time>\"}"
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/rolls/90",
+        "type": "application/json",
+        "sent": "{\"quantity\":\"03\",\"gift_id\":1}",
+        "status": 422,
+        "body": "{\"message\":\"The quantity field must be an integer.\",\"errors\":{\"quantity\":[\"The quantity field must be an integer.\"]}}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
+    },
+    {
+        "method": "POST",
+        "path": "/api/coupons/rolls/90",
+        "type": "application/json",
+        "sent": "{\"quantity\":\"\",\"gift_id\":1}",
+        "status": 422,
+        "body": "{\"message\":\"The quantity field is required.\",\"errors\":{\"quantity\":[\"The quantity field is required.\"]}}",
+        "rows": "90|1|kept|2|-|1|hand|1|-|10 # 1|90|free|active|0/2|-|-;2|90|last|active|1/2|-|2099-01-01 00:00:00;3|90|used|active|1/1|-|-;4|90|closed|active|0/3|-|2020-01-01 00:00:00;5|90|many|active|0/3|-|-;6|90|old-0|active|0/1|-|-;7|90|AAAAAAAAAA|active|0/1|-|- # "
     }
 ]

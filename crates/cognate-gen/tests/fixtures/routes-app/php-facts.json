@@ -3930,7 +3930,7 @@
         "middleware": [
           "api"
         ],
-        "path": "app/Http/Controllers/SatchelController.php:12",
+        "path": "app/Http/Controllers/SatchelController.php:13",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -3951,7 +3951,7 @@
         "middleware": [
           "api"
         ],
-        "path": "app/Http/Controllers/SatchelController.php:20",
+        "path": "app/Http/Controllers/SatchelController.php:21",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -3972,7 +3972,7 @@
         "middleware": [
           "api"
         ],
-        "path": "app/Http/Controllers/SatchelController.php:28",
+        "path": "app/Http/Controllers/SatchelController.php:29",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -3993,7 +3993,7 @@
         "middleware": [
           "api"
         ],
-        "path": "app/Http/Controllers/SatchelController.php:36",
+        "path": "app/Http/Controllers/SatchelController.php:37",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -4027,7 +4027,7 @@
         "middleware": [
           "api"
         ],
-        "path": "app/Http/Controllers/SatchelController.php:44",
+        "path": "app/Http/Controllers/SatchelController.php:45",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -4061,7 +4061,7 @@
         "middleware": [
           "api"
         ],
-        "path": "app/Http/Controllers/SatchelController.php:52",
+        "path": "app/Http/Controllers/SatchelController.php:53",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -4082,7 +4082,7 @@
         "middleware": [
           "api"
         ],
-        "path": "app/Http/Controllers/SatchelController.php:60",
+        "path": "app/Http/Controllers/SatchelController.php:61",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -4103,7 +4103,7 @@
         "middleware": [
           "api"
         ],
-        "path": "app/Http/Controllers/SatchelController.php:68",
+        "path": "app/Http/Controllers/SatchelController.php:69",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -4118,6 +4118,61 @@
             "parameter": "pannier",
             "variable": "pannier",
             "class": "App\\Models\\Pannier",
+            "field_from": "model",
+            "eloquent": true,
+            "field": "id",
+            "route_key_by": "Illuminate\\Database\\Eloquent\\Model",
+            "resolver_by": {},
+            "scoped": false,
+            "trashed": false
+          }
+        ]
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/satchels/tag",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SatchelController@tag",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SatchelController.php:77",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 248,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "PUT",
+        "uri": "api/satchels/{satchel}/tag",
+        "name": null,
+        "action": "App\\Http\\Controllers\\SatchelController@retag",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/SatchelController.php:84",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 249,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": [
+          {
+            "parameter": "satchel",
+            "variable": "satchel",
+            "class": "App\\Models\\Satchel",
             "field_from": "model",
             "eloquent": true,
             "field": "id",
@@ -5998,7 +6053,7 @@
         "middleware": [
           "api"
         ],
-        "path": "app/Http/Controllers/CouponController.php:15",
+        "path": "app/Http/Controllers/CouponController.php:16",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -6019,7 +6074,7 @@
         "middleware": [
           "api"
         ],
-        "path": "app/Http/Controllers/CouponController.php:59",
+        "path": "app/Http/Controllers/CouponController.php:60",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -6040,7 +6095,7 @@
         "middleware": [
           "api"
         ],
-        "path": "app/Http/Controllers/CouponController.php:74",
+        "path": "app/Http/Controllers/CouponController.php:75",
         "wheres": {
           "pin": "[0-9]+"
         },
@@ -6061,12 +6116,33 @@
         "middleware": [
           "api"
         ],
-        "path": "app/Http/Controllers/CouponController.php:88",
+        "path": "app/Http/Controllers/CouponController.php:89",
         "wheres": {
           "pin": "[0-9]+"
         },
         "defaults": [],
         "order": 246,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/coupons/rolls/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\CouponController@resize",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/CouponController.php:112",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 247,
         "middleware_expanded": [
           "Illuminate\\Routing\\Middleware\\SubstituteBindings"
         ],
@@ -8354,6 +8430,12 @@
               "event": "created",
               "observer": [
                 "App\\Observers\\RollObserver@created"
+              ]
+            },
+            {
+              "event": "updated",
+              "observer": [
+                "App\\Observers\\RollObserver@updated"
               ]
             }
           ]

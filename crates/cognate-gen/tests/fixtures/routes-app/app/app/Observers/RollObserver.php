@@ -12,4 +12,10 @@ class RollObserver
     {
         Logline::create(['code' => 'rolled '.$roll->id, 'changes' => $roll->getAttributes()]);
     }
+
+    /** Logs what an update changed, as Laravel holds it. */
+    public function updated(Roll $roll): void
+    {
+        Logline::create(['code' => 'rerolled '.$roll->id, 'changes' => $roll->getChanges()]);
+    }
 }

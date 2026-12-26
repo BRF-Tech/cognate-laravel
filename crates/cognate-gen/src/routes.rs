@@ -3908,9 +3908,9 @@ impl Builder {
                     form_request::read_fields(&mut f, uri_params);
                     form_request::read_input(&mut f, uri_params);
                     app.guard.replace(guard);
-                    // Inputs for every validate() in the body.
                     // A request class that isn't read may ask the database.
                     let mut unverified = unknown_form.then(|| "FormRequest".to_owned());
+                    // Inputs for every validate() in the body.
                     let calls = inputs::validate_calls(&f.body);
                     let routes = reach.get(&r.action).cloned().unwrap_or_default();
                     let mut first_input: Option<(String, String, ir::Input)> = None;

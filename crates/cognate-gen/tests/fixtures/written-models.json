@@ -64,6 +64,96 @@
     },
     {
         "method": "POST",
+        "path": "/api/satchels",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"depot_id\":\"1\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-7\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"depot_id\":\"-7\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-7"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\" 1 \"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"depot_id\":\"1\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"depot_id\":null,\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"+1\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"depot_id\":\"+1\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-0\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"depot_id\":\"-0\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"01\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1.0\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1e3\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"99999999999999999999\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
         "path": "/api/satchels/open",
         "type": "application/x-www-form-urlencoded",
         "sent": "label=new&note=n&clasp=steel&depot_id=1",
@@ -127,6 +217,96 @@
     },
     {
         "method": "POST",
+        "path": "/api/satchels/open",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"depot_id\":\"1\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|brass|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/open",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-7\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"depot_id\":\"-7\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|brass|5|-7"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/open",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\" 1 \"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"depot_id\":\"1\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|brass|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/open",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"depot_id\":null,\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|brass|5|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/open",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"+1\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"depot_id\":\"+1\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|brass|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/open",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-0\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"depot_id\":\"-0\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|brass|5|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/open",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"01\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/open",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1.0\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/open",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1e3\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/open",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"99999999999999999999\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
         "path": "/api/satchels/wear",
         "type": "application/x-www-form-urlencoded",
         "sent": "label=new&note=n&clasp=steel&depot_id=1",
@@ -187,6 +367,96 @@
         "status": 201,
         "body": "{\"label\":\"new\",\"id\":3}",
         "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/wear",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/wear",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-7\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-7"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/wear",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\" 1 \"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/wear",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/wear",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"+1\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/wear",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-0\"}",
+        "status": 201,
+        "body": "{\"label\":\"new\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/wear",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"01\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/wear",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1.0\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/wear",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1e3\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/wear",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"99999999999999999999\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
     },
     {
         "method": "PUT",
@@ -253,6 +523,96 @@
     },
     {
         "method": "PUT",
+        "path": "/api/satchels/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\",\"rank\":2,\"depot_id\":\"1\"}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-7\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\",\"rank\":2,\"depot_id\":\"-7\"}",
+        "rows": "1|new|was|steel|2|-7;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\" 1 \"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\",\"rank\":2,\"depot_id\":\"1\"}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\",\"rank\":2,\"depot_id\":null}",
+        "rows": "1|new|was|steel|2|-;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"+1\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\",\"rank\":2,\"depot_id\":\"+1\"}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-0\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\",\"rank\":2,\"depot_id\":\"-0\"}",
+        "rows": "1|new|was|steel|2|0;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"01\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1.0\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1e3\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"99999999999999999999\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
         "path": "/api/panniers/1",
         "type": "application/x-www-form-urlencoded",
         "sent": "label=new&note=n&clasp=steel&depot_id=1",
@@ -313,6 +673,96 @@
         "status": 200,
         "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
         "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-7\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
+        "rows": "1|new|was|steel|2|-7;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\" 1 \"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
+        "rows": "1|new|was|steel|2|-;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"+1\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-0\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
+        "rows": "1|new|was|steel|2|0;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"01\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1.0\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1e3\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"99999999999999999999\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
     },
     {
         "method": "POST",
@@ -379,6 +829,96 @@
     },
     {
         "method": "POST",
+        "path": "/api/satchels/send",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1\"}",
+        "status": 200,
+        "body": "{\"label\":\"new\",\"depot_id\":\"1\",\"id\":3,\"origin\":{\"id\":1,\"name\":\"north\",\"created_at\":null,\"updated_at\":null}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/send",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-7\"}",
+        "status": 200,
+        "body": "{\"label\":\"new\",\"depot_id\":\"-7\",\"id\":3,\"origin\":null}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-7"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/send",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\" 1 \"}",
+        "status": 200,
+        "body": "{\"label\":\"new\",\"depot_id\":\"1\",\"id\":3,\"origin\":{\"id\":1,\"name\":\"north\",\"created_at\":null,\"updated_at\":null}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/send",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"\"}",
+        "status": 200,
+        "body": "{\"label\":\"new\",\"depot_id\":null,\"id\":3,\"origin\":null}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/send",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"+1\"}",
+        "status": 200,
+        "body": "{\"label\":\"new\",\"depot_id\":\"+1\",\"id\":3,\"origin\":null}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/send",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-0\"}",
+        "status": 200,
+        "body": "{\"label\":\"new\",\"depot_id\":\"-0\",\"id\":3,\"origin\":null}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/send",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"01\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/send",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1.0\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/send",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1e3\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/send",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"99999999999999999999\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
         "path": "/api/satchels/carry",
         "type": "application/x-www-form-urlencoded",
         "sent": "label=new&note=n&clasp=steel&depot_id=1",
@@ -439,6 +979,96 @@
         "status": 200,
         "body": "{\"label\":\"new\",\"id\":3}",
         "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/carry",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1\"}",
+        "status": 200,
+        "body": "{\"label\":\"new\",\"depot_id\":\"1\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/carry",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-7\"}",
+        "status": 200,
+        "body": "{\"label\":\"new\",\"depot_id\":\"-7\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-7"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/carry",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\" 1 \"}",
+        "status": 200,
+        "body": "{\"label\":\"new\",\"depot_id\":\"1\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/carry",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"\"}",
+        "status": 200,
+        "body": "{\"label\":\"new\",\"depot_id\":null,\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/carry",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"+1\"}",
+        "status": 200,
+        "body": "{\"label\":\"new\",\"depot_id\":\"+1\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/carry",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-0\"}",
+        "status": 200,
+        "body": "{\"label\":\"new\",\"depot_id\":\"-0\",\"id\":3}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/carry",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"01\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/carry",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1.0\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/carry",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1e3\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/carry",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"99999999999999999999\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
     },
     {
         "method": "PUT",
@@ -502,5 +1132,401 @@
         "status": 200,
         "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
         "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1/strap",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1/strap",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-7\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
+        "rows": "1|new|was|steel|2|-7;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1/strap",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\" 1 \"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1/strap",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
+        "rows": "1|new|was|steel|2|-;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1/strap",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"+1\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1/strap",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-0\"}",
+        "status": 200,
+        "body": "{\"id\":1,\"label\":\"new\",\"note\":\"was\"}",
+        "rows": "1|new|was|steel|2|0;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1/strap",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"01\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1/strap",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1.0\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1/strap",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1e3\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/panniers/1/strap",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"99999999999999999999\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "label=new&note=n&clasp=steel&depot_id=1",
+        "status": 201,
+        "body": "{\"data\":{\"id\":3,\"label\":\"new\",\"note\":\"n\"}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|n|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "label=new&clasp=steel&depot_id=1",
+        "status": 201,
+        "body": "{\"data\":{\"id\":3,\"label\":\"new\",\"note\":null}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "label=new&note=&clasp=steel",
+        "status": 201,
+        "body": "{\"data\":{\"id\":3,\"label\":\"new\",\"note\":null}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "clasp=steel",
+        "status": 422,
+        "body": "{\"message\":\"The label field is required.\",\"errors\":{\"label\":[\"The label field is required.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"note\":\"n\",\"clasp\":\"steel\",\"depot_id\":1}",
+        "status": 201,
+        "body": "{\"data\":{\"id\":3,\"label\":\"new\",\"note\":\"n\"}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|n|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"note\":null,\"clasp\":\"steel\",\"depot_id\":null}",
+        "status": 201,
+        "body": "{\"data\":{\"id\":3,\"label\":\"new\",\"note\":null}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"clasp\":\"steel\",\"label\":\"new\"}",
+        "status": 201,
+        "body": "{\"data\":{\"id\":3,\"label\":\"new\",\"note\":null}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1\"}",
+        "status": 201,
+        "body": "{\"data\":{\"id\":3,\"label\":\"new\",\"note\":null}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-7\"}",
+        "status": 201,
+        "body": "{\"data\":{\"id\":3,\"label\":\"new\",\"note\":null}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-7"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\" 1 \"}",
+        "status": 201,
+        "body": "{\"data\":{\"id\":3,\"label\":\"new\",\"note\":null}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"\"}",
+        "status": 201,
+        "body": "{\"data\":{\"id\":3,\"label\":\"new\",\"note\":null}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"+1\"}",
+        "status": 201,
+        "body": "{\"data\":{\"id\":3,\"label\":\"new\",\"note\":null}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|1"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-0\"}",
+        "status": 201,
+        "body": "{\"data\":{\"id\":3,\"label\":\"new\",\"note\":null}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-;3|new|-|steel|5|0"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"01\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1.0\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1e3\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "POST",
+        "path": "/api/satchels/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"99999999999999999999\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "label=new&note=n&clasp=steel&depot_id=1",
+        "status": 200,
+        "body": "{\"data\":{\"id\":1,\"label\":\"new\",\"note\":\"n\"}}",
+        "rows": "1|new|n|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "label=new&clasp=steel&depot_id=1",
+        "status": 200,
+        "body": "{\"data\":{\"id\":1,\"label\":\"new\",\"note\":\"was\"}}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "label=new&note=&clasp=steel",
+        "status": 200,
+        "body": "{\"data\":{\"id\":1,\"label\":\"new\",\"note\":null}}",
+        "rows": "1|new|-|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/x-www-form-urlencoded",
+        "sent": "clasp=steel",
+        "status": 422,
+        "body": "{\"message\":\"The label field is required.\",\"errors\":{\"label\":[\"The label field is required.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"note\":\"n\",\"clasp\":\"steel\",\"depot_id\":1}",
+        "status": 200,
+        "body": "{\"data\":{\"id\":1,\"label\":\"new\",\"note\":\"n\"}}",
+        "rows": "1|new|n|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"note\":null,\"clasp\":\"steel\",\"depot_id\":null}",
+        "status": 200,
+        "body": "{\"data\":{\"id\":1,\"label\":\"new\",\"note\":null}}",
+        "rows": "1|new|-|steel|2|-;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"clasp\":\"steel\",\"label\":\"new\"}",
+        "status": 200,
+        "body": "{\"data\":{\"id\":1,\"label\":\"new\",\"note\":\"was\"}}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1\"}",
+        "status": 200,
+        "body": "{\"data\":{\"id\":1,\"label\":\"new\",\"note\":\"was\"}}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-7\"}",
+        "status": 200,
+        "body": "{\"data\":{\"id\":1,\"label\":\"new\",\"note\":\"was\"}}",
+        "rows": "1|new|was|steel|2|-7;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\" 1 \"}",
+        "status": 200,
+        "body": "{\"data\":{\"id\":1,\"label\":\"new\",\"note\":\"was\"}}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"\"}",
+        "status": 200,
+        "body": "{\"data\":{\"id\":1,\"label\":\"new\",\"note\":\"was\"}}",
+        "rows": "1|new|was|steel|2|-;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"+1\"}",
+        "status": 200,
+        "body": "{\"data\":{\"id\":1,\"label\":\"new\",\"note\":\"was\"}}",
+        "rows": "1|new|was|steel|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"-0\"}",
+        "status": 200,
+        "body": "{\"data\":{\"id\":1,\"label\":\"new\",\"note\":\"was\"}}",
+        "rows": "1|new|was|steel|2|0;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"01\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1.0\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"1e3\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
+    },
+    {
+        "method": "PUT",
+        "path": "/api/satchels/1/tag",
+        "type": "application/json",
+        "sent": "{\"label\":\"new\",\"clasp\":\"steel\",\"depot_id\":\"99999999999999999999\"}",
+        "status": 422,
+        "body": "{\"message\":\"The depot id field must be an integer.\",\"errors\":{\"depot_id\":[\"The depot id field must be an integer.\"]}}",
+        "rows": "1|old|was|iron|2|1;2|other|-|iron|3|-"
     }
 ]
