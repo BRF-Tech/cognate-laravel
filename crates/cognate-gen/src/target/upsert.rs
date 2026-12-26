@@ -142,7 +142,8 @@ pub fn touched(v: &str, now: &E) -> String {
 }
 
 fn stamp_differs(v: &str, now: &E) -> String {
-    let nullable = matches!(now, E::App(e) if matches!(&**e, AppE::Column { col, .. } if col.nullable));
+    let nullable =
+        matches!(now, E::App(e) if matches!(&**e, AppE::Column { col, .. } if col.nullable));
     let cmp = if nullable { Cmp::TimeOpt } else { Cmp::Time };
     differs("cognate_now", &format!("{v}.updated_at"), cmp)
 }

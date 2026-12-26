@@ -21,7 +21,7 @@ class ShopController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate(['id' => 'sometimes|string|max:255', 'name' => 'required|string', 'code' => 'nullable|string']);
+        $data = $request->validate(['id' => 'sometimes|string|max:255', 'name' => 'required|string', 'code' => 'nullable|string', 'type' => 'nullable|string']);
         $shop = Shop::create($data);
 
         return response()->json($shop, 201);
@@ -29,7 +29,7 @@ class ShopController extends Controller
 
     public function update(Request $request, Shop $shop)
     {
-        $data = $request->validate(['id' => 'sometimes|string|max:255', 'name' => 'required|string', 'code' => 'nullable|string']);
+        $data = $request->validate(['id' => 'sometimes|string|max:255', 'name' => 'required|string', 'code' => 'nullable|string', 'type' => 'nullable|string']);
         $shop->update($data);
 
         return response()->json($shop);
