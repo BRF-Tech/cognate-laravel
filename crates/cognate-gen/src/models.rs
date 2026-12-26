@@ -3582,7 +3582,14 @@ fn relation_call(method: &php::FunctionLike) -> Option<RelationCall> {
                     });
                 }
                 chain.push(method.clone());
-                chain_args.push(args.iter().map(|a| a.value.clone()).collect());
+                let read = |a: &php::Arg| {
+                    if a.plain() {
+                        a.value.clone()
+                    } else {
+                        php::NAMED.clone()
+                    }
+                };
+                chain_args.push(args.iter().map(read).collect());
                 e = object;
             }
             _ => return None,

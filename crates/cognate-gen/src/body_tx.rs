@@ -858,13 +858,13 @@ impl T<'_, '_> {
             match (*method, *margs) {
                 ("afterCommit", []) => after_commit = Some(true),
                 ("beforeCommit", []) => after_commit = Some(false),
-                ("onConnection", [a]) if matches!(&a.value, Expr::Str(_)) => {
+                ("onConnection", [a]) if a.plain() && matches!(&a.value, Expr::Str(_)) => {
                     let Expr::Str(v) = &a.value else {
                         unreachable!()
                     };
                     connection = Some(v.clone());
                 }
-                ("onQueue", [a]) if matches!(&a.value, Expr::Str(_)) => {
+                ("onQueue", [a]) if a.plain() && matches!(&a.value, Expr::Str(_)) => {
                     let Expr::Str(v) = &a.value else {
                         unreachable!()
                     };

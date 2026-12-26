@@ -526,6 +526,7 @@ fn object_rule(e: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Option<ir::P
         } if class == RULE => {
             let list = || {
                 let items: Vec<&Expr> = match args.as_slice() {
+                    args if !args.iter().all(php::Arg::plain) => return None,
                     [only] => match &only.value {
                         Expr::Array(items) => items.iter().map(|i| &i.value).collect(),
                         other => vec![other],

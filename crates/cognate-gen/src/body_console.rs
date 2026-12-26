@@ -595,7 +595,7 @@ impl T<'_, '_> {
             return None;
         };
         let line = *line;
-        if method != "each" || args.len() != 1 {
+        if method != "each" || args.len() != 1 || !args[0].plain() {
             return None;
         }
         let Expr::MethodCall { method: last, .. } = &**object else {

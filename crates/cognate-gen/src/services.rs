@@ -4879,6 +4879,13 @@ impl<'w> Tr<'w> {
                         if k.kind == CKind::Enum {
                             let lower = method.to_ascii_lowercase();
                             if matches!(lower.as_str(), "from" | "tryfrom") {
+                                // PHP's own methods refuse an argument they don't have.
+                                if args.len() != 1 || !args[0].plain() {
+                                    return self.not_yet(
+                                        "arguments of an enum's own method",
+                                        format!("{class}::{method}()"),
+                                    );
+                                }
                                 let v = self.expr(args.first().map(|a| &a.value)?)?;
                                 let v = self.to_value_owned(&v);
                                 let cref = self.world.cref(&k.fqn);
