@@ -62,7 +62,7 @@ start_server --skip-networking
 admin=$(openssl rand -hex 24)
 {
     printf "CREATE USER 'schema_writer'@'127.0.0.1' IDENTIFIED BY '%s';\n" "$DB_PASSWORD"
-    for name in source_schema rust_schema go_schema; do
+    for name in source_schema rust_schema go_schema tenant_schema; do
         printf 'CREATE DATABASE %s CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\n' "$name"
         printf "GRANT ALL ON %s.* TO 'schema_writer'@'127.0.0.1';\n" "$name"
     done
@@ -78,6 +78,7 @@ sql() {
     MYSQL_PWD=$DB_PASSWORD "$client" --no-defaults --no-login-paths --default-character-set=utf8mb4 --protocol=TCP -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" -BNr "$@"
 }
 sql source_schema < .github/scripts/mysql-schema.sql
+sql tenant_schema -e 'CREATE TABLE logbook (id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, note TEXT NOT NULL); CREATE VIEW notes AS SELECT note FROM logbook'
 export APP_ENV=local APP_DEBUG=false SESSION_DRIVER=file CACHE_STORE=memory QUEUE_CONNECTION=sync
 APP_KEY="base64:$(openssl rand -base64 32)"
 export APP_KEY
@@ -110,6 +111,15 @@ jq '.decisions | .decisions |= map(if .unit | startswith("input:") then .answer 
 "${rust[@]}" --out "$work/rust" --decisions "$work/decisions.json"
 "$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${inputs[@]}" --name clock-go --out "$work/go" --cognate-go-path "$repo/go"
 cmp "$work/rust/cognate/schema.json" "$work/go/cognate/schema.json"
+# A tenant's database is read beside the central one, and its name stays out of the output.
+inputs+=(--tenant-database tenant_schema --decisions "$work/decisions.json")
+"$CARGO_TARGET_DIR/debug/cargo-cognate" "${inputs[@]}" --name clock-rust --cognate-path "$repo/crates/cognate" --out "$work/tenant-rust"
+"$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${inputs[@]}" --name clock-go --out "$work/tenant-go" --cognate-go-path "$repo/go"
+for target in rust go; do
+    jq -e '[(.tables, .views)[] | select(.schema == "tenant").name] == ["logbook", "notes"]' "$work/tenant-$target/cognate/schema.json" > /dev/null
+    grep -q '`tenant.logbook` left out' "$work/tenant-$target/cognate/report.json"
+    if grep -rq tenant_schema "$work/tenant-$target"; then exit 1; fi
+done
 for target in rust go; do
     jq -e '[.views[].name] == ["post_counts"]' "$work/$target/cognate/schema.json" > /dev/null
     # Not even a view's text names the database that was read.
