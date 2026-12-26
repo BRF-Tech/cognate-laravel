@@ -107,31 +107,31 @@ func ParcelCountControllerChosen(r *web.Request, params []string) *web.Response 
 		return web.Fail(err)
 	}
 	cognate_go9, err := php.Count(r, model.Query[models.Parcel]().WhereNull("deleted_at").WhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] {
-		return q.Where("grams", "<", grams).OrWhereRaw("\"depot_id\" is null")
+		return q.Where("grams", "<", grams).OrWhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] { return q.WhereNull("depot_id") })
 	}))
 	if err != nil {
 		return web.Fail(err)
 	}
 	cognate_go10, err := php.Count(r, model.Query[models.Parcel]().WhereNull("deleted_at").Where("state", "=", "received").WhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] {
-		return q.Where("grams", "<", grams).OrWhereRaw("\"depot_id\" is null")
+		return q.Where("grams", "<", grams).OrWhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] { return q.WhereNull("depot_id") })
 	}))
 	if err != nil {
 		return web.Fail(err)
 	}
 	cognate_go11, err := php.Count(r, model.Query[models.Parcel]().WhereNull("deleted_at").Where("state", "=", "received").WhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] {
-		return q.Where("grams", "<", grams).OrWhereRaw("\"depot_id\" is null")
+		return q.Where("grams", "<", grams).OrWhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] { return q.WhereNull("depot_id") })
 	}))
 	if err != nil {
 		return web.Fail(err)
 	}
 	cognate_go12, err := php.Count(r, model.Query[models.Parcel]().WhereNotNull("deleted_at").WhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] {
-		return q.Where("grams", "<", grams).OrWhereRaw("\"depot_id\" is null")
+		return q.Where("grams", "<", grams).OrWhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] { return q.WhereNull("depot_id") })
 	}))
 	if err != nil {
 		return web.Fail(err)
 	}
 	cognate_go13, err := php.Count(r, model.Query[models.Parcel]().Where("state", "=", "received").WhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] {
-		return q.Where("grams", "<", grams).OrWhereRaw("\"depot_id\" is null")
+		return q.Where("grams", "<", grams).OrWhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] { return q.WhereNull("depot_id") })
 	}))
 	if err != nil {
 		return web.Fail(err)
@@ -178,7 +178,7 @@ func ParcelCountControllerDepot(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go8, err := php.Count(r, model.Query[models.Parcel]().Where("depot_id", "=", depot.ID).WhereNotNull("depot_id").WhereNull("deleted_at").WhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] {
-		return q.Where("grams", "<", int64(100)).OrWhereRaw("\"depot_id\" is null")
+		return q.Where("grams", "<", int64(100)).OrWhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] { return q.WhereNull("depot_id") })
 	}))
 	if err != nil {
 		return web.Fail(err)
@@ -268,7 +268,7 @@ func ParcelCountControllerScoped(r *web.Request, params []string) *web.Response 
 		return web.Fail(err)
 	}
 	cognate_go4, err := php.Count(r, model.Query[models.Parcel]().WhereNull("deleted_at").Where("state", "!=", "received").WhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] {
-		return q.Where("grams", "<", int64(100)).OrWhereRaw("\"depot_id\" is null")
+		return q.Where("grams", "<", int64(100)).OrWhereGroup(func(q *model.Builder[models.Parcel]) *model.Builder[models.Parcel] { return q.WhereNull("depot_id") })
 	}))
 	if err != nil {
 		return web.Fail(err)
