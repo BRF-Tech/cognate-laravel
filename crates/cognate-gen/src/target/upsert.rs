@@ -175,22 +175,7 @@ fn calls(list: &[E]) -> String {
         .collect()
 }
 
-/// The variable of the connection that was current before [`on_connection`].
-const CURRENT: &str = "cognate_current";
-
-/// Observer calls of a write, on the connection that was current when the write names its own: PHP
-/// runs them with that one, inside the write's savepoint and `catch` all the same.
-fn hooks(connection: &Option<String>, list: &[E]) -> String {
-    let calls = calls(list);
-    if connection.is_none() || list.is_empty() {
-        return calls;
-    }
-    format!(
-        "laravel::db::using_connection({CURRENT}.clone(), async {{ {calls}Ok::<_, laravel::Error>(()) }}).await?; "
-    )
-}
-
-/// The code with a model pinned to a connection run on it, but for its [`hooks`].
+/// The code with a model pinned to a connection run on it.
 fn on_connection(connection: &Option<String>, code: String, value: bool) -> String {
     let Some(c) = connection else {
         return code;
@@ -199,8 +184,7 @@ fn on_connection(connection: &Option<String>, code: String, value: bool) -> Stri
         Some(key) => super::setting_connection(key),
         None => format!("{}.to_owned()", lit(c)),
     };
-    let observed = code.contains(CURRENT);
-    let run = if value {
+    if value {
         format!(
             "laravel::db::using_connection({conn}, async {{ Ok::<_, laravel::Error>({code}) }}).await?"
         )
@@ -208,11 +192,7 @@ fn on_connection(connection: &Option<String>, code: String, value: bool) -> Stri
         format!(
             "laravel::db::using_connection({conn}, async {{ {code} Ok::<_, laravel::Error>(()) }}).await?;"
         )
-    };
-    if !observed {
-        return run;
     }
-    format!("{{ let {CURRENT} = laravel::db::manager().default_connection_name(); {run} }}")
 }
 
 /// `firstOrCreate()` / `updateOrCreate()`: a block whose value is the model (or the model and
@@ -309,7 +289,7 @@ pub fn upsert(u: &Upsert) -> String {
                 "let {} = {m} {{ {} }}; {}",
                 crate::body::hooks::DRAFT,
                 draft.join(", "),
-                hooks(&u.connection, &u.before)
+                calls(&u.before)
             );
         }
         // A `created` observer that reads `getAttributes()`: the raw attributes the create left.
@@ -341,8 +321,8 @@ pub fn upsert(u: &Upsert) -> String {
                 ""
             },
             given.join(", "),
-            hooks(&u.connection, &u.on_created),
-            hooks(&u.connection, &u.on_saved)
+            calls(&u.on_created),
+            calls(&u.on_saved)
         );
     }
     if found_saves {
@@ -388,7 +368,7 @@ pub fn upsert(u: &Upsert) -> String {
             if let Some(c) = &u.changes {
                 let _ = write!(b, "{} ", bind_changes(c));
             }
-            b.push_str(&hooks(&u.connection, &u.on_updated));
+            b.push_str(&calls(&u.on_updated));
             b.push_str("} ");
             if u.compare.iter().any(|c| c.shown()) {
                 b.push_str("else { ");
@@ -400,7 +380,7 @@ pub fn upsert(u: &Upsert) -> String {
                 b.push_str("} ");
             }
         }
-        b.push_str(&hooks(&u.connection, &u.on_saved));
+        b.push_str(&calls(&u.on_saved));
         b.push_str("} ");
     }
     if u.with_created {
@@ -488,7 +468,7 @@ pub fn draft_save(s: &mut String, d: &DraftSave, ind: &str) {
         if let Some(c) = &d.changes {
             let _ = write!(b, "{} ", bind_changes(c));
         }
-        b.push_str(&hooks(&d.connection, &d.on_updated));
+        b.push_str(&calls(&d.on_updated));
         b.push_str("} ");
     }
     b.push_str("} else { let mut cognate_create = ");
@@ -529,9 +509,9 @@ pub fn draft_save(s: &mut String, d: &DraftSave, ind: &str) {
             super::expr(raw)
         );
     }
-    b.push_str(&hooks(&d.connection, &d.on_created));
+    b.push_str(&calls(&d.on_created));
     b.push_str("} ");
-    b.push_str(&hooks(&d.connection, &d.on_saved));
+    b.push_str(&calls(&d.on_saved));
     let code = on_connection(&d.connection, b, false);
     let _ = writeln!(s, "{ind}{}", code.trim_end());
 }
