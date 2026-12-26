@@ -2166,7 +2166,21 @@ fn query(q: &AppQuery) -> String {
             }
             format!("i64::try_from({s}.update_values({values}).await?).unwrap_or(i64::MAX)")
         }
-        QEnd::GetFields(fields) => {
+        QEnd::GetFields(fields, true) => {
+            let columns: Vec<String> = fields.iter().map(|(f, _)| format!("{m}::{f}")).collect();
+            let parts: Vec<String> = fields
+                .iter()
+                .enumerate()
+                .map(|(i, (_, c))| format!("{}: (crate::php::json_leaf(&row.{i})?)", lit(c)))
+                .collect();
+            format!(
+                "serde_json::Value::Array(crate::php::columns({s}.select_column({}), ({},)).await?.into_iter().map(|row| Ok(serde_json::json!({{ {} }}))).collect::<laravel::Result<Vec<_>>>()?)",
+                columns[0],
+                columns.join(", "),
+                parts.join(", ")
+            )
+        }
+        QEnd::GetFields(fields, false) => {
             // Check just the selected columns before serde_json can replace a float with null.
             // Outside a request, propagate the first failure out of the iterator.
             let parts: Vec<String> = fields
@@ -2187,7 +2201,7 @@ fn query(q: &AppQuery) -> String {
             QEnd::First | QEnd::Find(_, false) => "None".to_owned(),
             QEnd::Count => "0_i64".to_owned(),
             QEnd::Exists => "false".to_owned(),
-            QEnd::Pluck(_) | QEnd::PluckCast(..) | QEnd::GetFields(_) => {
+            QEnd::Pluck(_) | QEnd::PluckCast(..) | QEnd::GetFields(..) => {
                 "serde_json::json!([])".to_owned()
             }
             QEnd::Delete | QEnd::Update(_) | QEnd::MySqlUpsert(_) => "0_i64".to_owned(),
@@ -2312,10 +2326,13 @@ mod tests {
             "serde_json::json!(crate::php::json_leaf(Packet::query().pluck(Packet::weight).await?)?)"
         );
         let fields = query(&packets(
-            QEnd::GetFields(vec![
-                ("weight".into(), "weight".into()),
-                ("cost".into(), "cost".into()),
-            ]),
+            QEnd::GetFields(
+                vec![
+                    ("weight".into(), "weight".into()),
+                    ("cost".into(), "cost".into()),
+                ],
+                false,
+            ),
             vec![],
             None,
         ));

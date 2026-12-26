@@ -302,7 +302,9 @@ fn loose(e: &E, numbers: &BTreeSet<String>) -> bool {
             AppE::OptField { of, .. } | AppE::MustField { of, .. } => held(of, numbers),
             AppE::Attribute { ty, .. } => matches!(ty, Ty::Str | Ty::Opt(_)),
             AppE::RecordField { .. } => true,
-            AppE::Create { fields, sent, .. } => writes_number(pairs(fields).chain(pairs(sent)), numbers),
+            AppE::Create { fields, sent, .. } => {
+                writes_number(pairs(fields).chain(pairs(sent)), numbers)
+            }
             AppE::Upsert(u) => writes_number(pairs(&u.find).chain(pairs(&u.values)), numbers),
             _ => false,
         },
@@ -314,10 +316,7 @@ fn pairs(list: &[(String, E)]) -> impl Iterator<Item = &E> {
     list.iter().map(|(_, e)| e)
 }
 
-fn writes_number<'e>(
-    mut values: impl Iterator<Item = &'e E>,
-    numbers: &BTreeSet<String>,
-) -> bool {
+fn writes_number<'e>(mut values: impl Iterator<Item = &'e E>, numbers: &BTreeSet<String>) -> bool {
     values.any(|e| number_for_text(e, numbers))
 }
 
@@ -343,9 +342,9 @@ fn note(stmts: &[S], numbers: &mut BTreeSet<String>) {
 
 fn noted<'s>(s: &'s S, numbers: &BTreeSet<String>) -> Option<&'s str> {
     let (name, number) = match s {
-        S::Let { name, value, .. }
-        | S::Assign { name, value }
-        | S::LetSome { name, value, .. } => (name, loose(value, numbers)),
+        S::Let { name, value, .. } | S::Assign { name, value } | S::LetSome { name, value, .. } => {
+            (name, loose(value, numbers))
+        }
         S::Update { var, fields, .. } => (var, writes_number(pairs(fields), numbers)),
         S::App(a) => match &**a {
             AppS::LetCreated { name, value, .. } => (name, loose(value, numbers)),
@@ -433,10 +432,12 @@ impl Look<'_> {
     }
 
     fn model(&self, name: &str) -> Result<&Model, Refusal> {
-        self.app
-            .models
-            .get(name)
-            .ok_or_else(|| ("MySQL query of a model that isn't generated", format!("`{name}`")))
+        self.app.models.get(name).ok_or_else(|| {
+            (
+                "MySQL query of a model that isn't generated",
+                format!("`{name}`"),
+            )
+        })
     }
 
     fn text(&self, e: &E, of: impl Fn() -> String) -> Check {
@@ -457,7 +458,10 @@ impl Look<'_> {
         let m = self.model(model)?;
         match m.fields.iter().find(|f| f.name == "id" || f.key) {
             Some(f) => self.compared(m, &f.name, "eq", key),
-            None => refuse("MySQL query by a key the model doesn't map", format!("`{model}`")),
+            None => refuse(
+                "MySQL query by a key the model doesn't map",
+                format!("`{model}`"),
+            ),
         }
     }
 
@@ -487,7 +491,10 @@ impl Look<'_> {
             }
             "eq" | "ne" | "lt" | "le" | "gt" | "ge" => {}
             other => {
-                return refuse("MySQL query with this comparison", format!("{}: `{other}`", name()));
+                return refuse(
+                    "MySQL query with this comparison",
+                    format!("{}: `{other}`", name()),
+                );
             }
         }
         let Some(f) = m.fields.iter().find(|f| f.name == field) else {
@@ -588,7 +595,10 @@ impl Look<'_> {
             }
         }
         if with.len() != with_rust.len() {
-            return refuse("MySQL load of a relation without its models", format!("`{model}`"));
+            return refuse(
+                "MySQL load of a relation without its models",
+                format!("`{model}`"),
+            );
         }
         for path in with_rust {
             self.path(path)?;
@@ -607,12 +617,13 @@ impl Look<'_> {
             | QEnd::MySqlUpsert(_)
             | QEnd::Page(..) => Ok(()),
             QEnd::Find(key, _) => self.key(model, &given(key, &[])),
-            QEnd::GetFields(_) => self.fields(m, order, filters),
+            QEnd::GetFields(_, true) if connection.is_none() => Ok(()),
+            QEnd::GetFields(..) => self.fields(m, order, filters),
         }
     }
 
-    /// `get(['name'])`: PHP selects the columns alone, which an index may hold, and the rows
-    /// then come in the index's order. The generated query selects every column.
+    /// `get(['name'])` where the generated query selects every column: PHP selects these alone,
+    /// which an index may hold, and the rows then come in the index's order.
     fn fields(
         &self,
         m: &Model,
@@ -624,13 +635,17 @@ impl Look<'_> {
                 .iter()
                 .any(|f| f.name == *name && (f.name == "id" || f.key))
         };
-        if order.iter().any(|(f, _)| key(f)) || filters.iter().any(|(f, op, _)| *op == "eq" && key(f))
+        if order.iter().any(|(f, _)| key(f))
+            || filters.iter().any(|(f, op, _)| *op == "eq" && key(f))
         {
             return Ok(());
         }
         refuse(
             "MySQL get() of some columns without an order by the key",
-            format!("`{}`: PHP's rows may come in the order of an index", m.table),
+            format!(
+                "`{}`: PHP's rows may come in the order of an index",
+                m.table
+            ),
         )
     }
 
@@ -676,8 +691,12 @@ impl Look<'_> {
             // The model's own row, by its key, with the columns' own values.
             S::Update { .. } => Ok(()),
             S::InTenant { .. } | S::EndTenant(_) => Ok(()),
-            // PHP runs it, through the bridge.
-            S::PackageCall { .. } => Ok(()),
+            S::PackageCall {
+                service, method, ..
+            } => refuse(
+                "MySQL write of a package",
+                format!("`{service}::{method}()`"),
+            ),
             S::App(a) => match &**a {
                 AppS::Write { .. }
                 | AppS::Save { .. }
@@ -751,10 +770,8 @@ impl Look<'_> {
                 });
                 match f {
                     Some(f)
-                        if matches!(
-                            f.ty,
-                            FieldType::I16 | FieldType::I32 | FieldType::I64
-                        ) || (f.ty == FieldType::Text && !f.json_text) =>
+                        if matches!(f.ty, FieldType::I16 | FieldType::I32 | FieldType::I64)
+                            || (f.ty == FieldType::Text && !f.json_text) =>
                     {
                         Ok(())
                     }
@@ -791,11 +808,15 @@ impl Look<'_> {
             E::OnConnection(..) => Ok(()),
             E::App(a) => self.app(a),
             E::Console(c) => match &**c {
-                // PHP's own cache table: a row is matched by its exact key there too. A package's
-                // write runs in PHP.
+                ConsoleE::PackageWrite {
+                    service, method, ..
+                } => refuse(
+                    "MySQL write of a package",
+                    format!("`{service}::{method}()`"),
+                ),
+                // PHP's own cache table: a row is matched by its exact key there too.
                 ConsoleE::CacheRemember { .. }
                 | ConsoleE::CacheForget(_)
-                | ConsoleE::PackageWrite { .. }
                 | ConsoleE::PhpJson(_)
                 | ConsoleE::ObjEntries { .. }
                 | ConsoleE::EntryPart(..)

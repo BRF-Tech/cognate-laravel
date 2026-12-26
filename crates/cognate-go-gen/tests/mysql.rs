@@ -323,11 +323,7 @@ class Filtered extends \Illuminate\Foundation\Http\FormRequest {
                     unit.gaps
                 );
             } else {
-                assert_eq!(
-                    unit.status,
-                    cognate_gen::report::Status::Partial,
-                    "{id}"
-                );
+                assert_eq!(unit.status, cognate_gen::report::Status::Partial, "{id}");
             }
         }
     }

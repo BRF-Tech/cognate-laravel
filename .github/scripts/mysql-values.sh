@@ -234,8 +234,9 @@ SQL
         check POST check/optional 200 '{"payload":null}' '{"payload":null}'
         sql "$schema" -e 'DELETE FROM samples WHERE id>3'
     fi
-    check POST check/helper 501 '' '{"name":0}'
-    [[ $(sql "$schema" -e 'SELECT COUNT(*) FROM entries') == 2 ]]
+    check POST check/helper 200 2 '{"name":0}'
+    [[ $(sql "$schema" -e 'SELECT COUNT(*) FROM entries') == 0 ]]
+    sql "$schema" -e "INSERT INTO entries VALUES (1,'Café','cafe'), (2,'Beta','beta')"
     check POST check/relation 200 1 '{"name":0}'
     [[ $(sql "$schema" -e 'SELECT id FROM entries') == 1 ]]
     sql "$schema" -e "INSERT INTO entries VALUES (2,'Beta','beta')"

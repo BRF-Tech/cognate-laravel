@@ -1368,6 +1368,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         };
         let field_of = |name: &str| columns.iter().find(|(f, _, _)| f == name).cloned();
         let mut find = Vec::new();
+        // On MySQL the search is PHP's statement, its clauses in the order the app wrote them.
+        let mut clauses = String::new();
         // The new model's attributes, for the observers that run before the insert: the field,
         // the variable that holds its value and whether it is a time.
         let mut draft: Vec<(String, String, bool)> = Vec::new();
@@ -1390,6 +1392,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             let bound = self.float_param(code, &ty);
             let held = self.hold(bound);
+            let _ = write!(clauses, ".Where({}, \"=\", {held})", quote(&col));
             find.push(format!("{}: {held}", quote(&col)));
         }
         let mut values = Vec::new();
@@ -1438,9 +1441,15 @@ impl<'a, 'c> Gen<'a, 'c> {
         let mv = self.temp();
         let cv = self.temp();
         let all: Vec<String> = values.iter().chain(&stamps).cloned().collect();
-        let scope = if u.live_only {
+        if self.cx.app.driver != cognate_gen::ir::Driver::MySql {
+            clauses.clear();
+        }
+        if u.live_only {
+            clauses.push_str(".WhereNull(\"deleted_at\")");
+        }
+        let scope = if !clauses.is_empty() {
             self.uses("go.laravel.com/model");
-            let kept = self.query_closure(&model, ".WhereNull(\"deleted_at\")");
+            let kept = self.query_closure(&model, &clauses);
             format!(", {kept}")
         } else {
             String::new()
@@ -7922,8 +7931,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                 };
                 (self.fallible(format!("{f}(r, {b}, {col})")), Ty::Json)
             }
-            QEnd::GetFields(fields) => {
-                let rows = self.fallible(format!("php.Get(r, {b})"));
+            QEnd::GetFields(fields, alone) => {
+                let rows = if *alone {
+                    let columns: Vec<String> = fields.iter().map(|(_, c)| quote(c)).collect();
+                    self.fallible(format!("php.GetColumns(r, {b}, {})", columns.join(", ")))
+                } else {
+                    self.fallible(format!("php.Get(r, {b})"))
+                };
                 self.uses("app/php");
                 let t = self.temp();
                 let mut parts = Vec::new();
@@ -8118,7 +8132,7 @@ impl<'a, 'c> Gen<'a, 'c> {
             // A JSON list: PHP's empty array; no rows: an empty list, not a nil one.
             QEnd::Pluck(_)
             | QEnd::PluckCast(..)
-            | QEnd::GetFields(_)
+            | QEnd::GetFields(..)
             | QEnd::Get
             | QEnd::Page(..) => {
                 let empty = if matches!(q.end, QEnd::Get | QEnd::Page(..)) {
