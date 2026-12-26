@@ -3389,6 +3389,34 @@ fn mentions_var(s: &Stmt, name: &str) -> bool {
     hit
 }
 
+/// The gap of an `orderBy()` whose direction [`descending`] can't tell.
+const ORDER_DIRECTION: &str = "orderBy() with a direction that isn't a written asc or desc";
+
+/// Whether a written `orderBy()` direction is `desc`, in any case, as PHP reads it. `None` for a
+/// computed one and for any other text, which PHP refuses with an `InvalidArgumentException`.
+fn descending(direction: &Expr) -> Option<bool> {
+    let Expr::Str(d) = direction else {
+        return None;
+    };
+    if d.eq_ignore_ascii_case("desc") {
+        Some(true)
+    } else if d.eq_ignore_ascii_case("asc") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// `in_array()`'s third argument: `false` when it isn't given, `None` when it isn't a written
+/// `true` or `false`.
+fn strict_argument(args: &[Arg]) -> Option<bool> {
+    match args.get(2) {
+        None => Some(false),
+        Some(a) if a.name.is_none() && !a.spread => bool_literal(&a.value),
+        Some(_) => None,
+    }
+}
+
 /// A literal `true` / `false`.
 fn bool_literal(e: &Expr) -> Option<bool> {
     match e {
@@ -8204,8 +8232,10 @@ impl T<'_, '_> {
                 }
                 ("orderBy", 1) => order.push((field(self, pos(0)?, true)?, false)),
                 ("orderBy", 2) => {
-                    let desc =
-                        matches!(pos(1), Some(Expr::Str(d)) if d.eq_ignore_ascii_case("desc"));
+                    let Some(desc) = pos(1).and_then(descending) else {
+                        self.gap(line, GapClass::NotYet, ORDER_DIRECTION, String::new());
+                        return None;
+                    };
                     order.push((field(self, pos(0)?, true)?, desc));
                 }
                 ("orderByDesc", 1) => order.push((field(self, pos(0)?, true)?, true)),
@@ -8581,6 +8611,41 @@ fn untyped(t: &php_ir::Ty) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_written_direction_orders_a_query() {
+        let text = |d: &str| descending(&Expr::Str(d.into()));
+        assert_eq!(text("desc"), Some(true));
+        assert_eq!(text("DESC"), Some(true));
+        assert_eq!(text("asc"), Some(false));
+        assert_eq!(text("Asc"), Some(false));
+        assert_eq!(text("down"), None);
+        assert_eq!(text(" desc"), None);
+        assert_eq!(text(""), None);
+        assert_eq!(descending(&Expr::Null), None);
+        assert_eq!(descending(&Expr::Var("dir".into())), None);
+    }
+
+    #[test]
+    fn only_a_written_flag_makes_in_array_strict() {
+        let strict = |third: Option<Expr>| {
+            let args: Vec<Arg> = [Expr::Int(1), Expr::Array(Vec::new())]
+                .into_iter()
+                .chain(third)
+                .map(|value| Arg {
+                    name: None,
+                    value,
+                    spread: false,
+                })
+                .collect();
+            strict_argument(&args)
+        };
+        assert_eq!(strict(None), Some(false));
+        assert_eq!(strict(Some(Expr::Bool(true))), Some(true));
+        assert_eq!(strict(Some(Expr::Bool(false))), Some(false));
+        assert_eq!(strict(Some(Expr::Int(1))), None);
+        assert_eq!(strict(Some(Expr::Var("strict".into()))), None);
+    }
 
     fn ctx<'a>(
         structs: &'a BTreeMap<String, String>,

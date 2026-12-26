@@ -12,7 +12,10 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::writes::Write;
-use super::{Counts, Ctx, E, InputRead, Mode, S, T, Ty, field_ty};
+use super::{
+    Counts, Ctx, E, InputRead, Mode, ORDER_DIRECTION, S, T, Ty, descending, field_ty,
+    strict_argument,
+};
 use crate::hooks;
 use crate::ir::{self, FieldType, RelationKind};
 use crate::names;
@@ -3779,7 +3782,14 @@ impl T<'_, '_> {
         let Expr::Call(_, args) = e else {
             return None;
         };
-        let strict = matches!(Expr::positional(args, 2), Some(Expr::Bool(true)));
+        let Some(strict) = strict_argument(args) else {
+            self.app_gap(
+                line,
+                "in_array() with a computed third argument",
+                String::new(),
+            );
+            return Some(None);
+        };
         let (n, nt) = self.expr(line, Expr::positional(args, 0)?)?;
         let (h, ht) = self.expr(line, Expr::positional(args, 1)?)?;
         self.note_comparison(&nt, &ht);
@@ -4283,7 +4293,14 @@ impl T<'_, '_> {
                     && (args.len() == 2 || args.len() == 3)
                     && self.ctx.mode == Mode::Middleware =>
             {
-                let strict = matches!(Expr::positional(args, 2), Some(Expr::Bool(true)));
+                let Some(strict) = strict_argument(args) else {
+                    self.app_gap(
+                        line,
+                        "in_array() with a computed third argument",
+                        String::new(),
+                    );
+                    return Some(None);
+                };
                 let (n, nt) = self.expr(line, Expr::positional(args, 0)?)?;
                 let (h, ht) = self.expr(line, Expr::positional(args, 1)?)?;
                 self.note_comparison(&nt, &ht);
@@ -9971,7 +9988,10 @@ impl T<'_, '_> {
             }
             ("orderBy", 1) => q.order.push((field(self, pos(0)?)?.name, false)),
             ("orderBy", 2) => {
-                let desc = matches!(pos(1), Some(Expr::Str(d)) if d.eq_ignore_ascii_case("desc"));
+                let Some(desc) = pos(1).and_then(descending) else {
+                    self.app_gap(line, ORDER_DIRECTION, String::new());
+                    return None;
+                };
                 q.order.push((field(self, pos(0)?)?.name, desc));
             }
             ("orderByDesc", 1) => q.order.push((field(self, pos(0)?)?.name, true)),
