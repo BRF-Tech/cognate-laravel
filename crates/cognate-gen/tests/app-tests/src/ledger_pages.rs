@@ -65,7 +65,7 @@ async fn pages_with_components_answer_as_php(app: laravel::Application) -> larav
     }
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/ledger-pages.json")).unwrap();
-    assert_eq!(cases.len(), 32);
+    assert_eq!(cases.len(), 33);
     let mut cookies: BTreeMap<String, String> = BTreeMap::new();
     let mut wrong = Vec::new();
     let public = laravel::config().app.public_path("");
@@ -120,12 +120,6 @@ async fn pages_with_components_answer_as_php(app: laravel::Application) -> larav
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
-    // A related row PHP leaves out as deleted, on a key that can't be null: no answer.
-    let response = app
-        .request(laravel::http::Method::GET, "/ledger-givers")
-        .header("accept", "text/html")
-        .await;
-    assert_eq!(response.status().as_u16(), 501);
     Ok(())
 }
 
