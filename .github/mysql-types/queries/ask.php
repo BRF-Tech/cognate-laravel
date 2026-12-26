@@ -69,7 +69,7 @@ foreach (['0', 0, true, false, null, 1.5, 10.0, 1e25, 5, '5', '05', 'abc', 'ABC'
     $given = $v === '-' ? [] : ['key' => $v];
     foreach (['find', 'count', 'drop'] as $x) { $send('POST', "moored/$x", $given); }
     $token = json_encode($v === '-' ? ['u' => 1] : ['t' => $v], JSON_PRESERVE_ZERO_FRACTION);
-    foreach (['claimed', 'here', 'orfail', 'name'] as $x) { $send('POST', "moored/$x", ['token' => $token]); }
+    foreach (['claimed', 'here', 'orfail', 'name', 'carried', 'listed', 'strict'] as $x) { $send('POST', "moored/$x", ['token' => $token]); }
 }
 foreach (['not json', '5', 'null'] as $token) { $send('POST', 'moored/claimed', ['token' => $token]); }
 foreach (['0', '1', '01', 'x'] as $id) { $send('GET', "moored/number/$id"); $send('GET', "moored/asked?key=$id"); }

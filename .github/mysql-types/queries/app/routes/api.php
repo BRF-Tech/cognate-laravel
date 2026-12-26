@@ -3,6 +3,7 @@
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\MooringController;
 use App\Http\Controllers\ReadController;
+use App\Http\Controllers\StrictController;
 use App\Http\Controllers\WriteController;
 use Illuminate\Support\Facades\Route;
 
@@ -94,3 +95,6 @@ Route::get('moored/number/{id}', [MooringController::class, 'numbered']);
 Route::get('moored/asked', [MooringController::class, 'asked']);
 Route::post('moored/count', [MooringController::class, 'counted']);
 Route::post('moored/drop', [MooringController::class, 'drop']);
+Route::post('moored/carried', [MooringController::class, 'carried']);
+Route::post('moored/listed', [MooringController::class, 'listed']);
+Route::post('moored/strict', [StrictController::class, 'carried']);
