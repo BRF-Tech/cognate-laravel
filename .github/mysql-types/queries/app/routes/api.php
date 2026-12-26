@@ -39,6 +39,7 @@ Route::post('tagged/select', [GuestController::class, 'tagged']);
 Route::post('tagged/delete', [GuestController::class, 'untag']);
 Route::post('tagged/crew/{boat}', [WriteController::class, 'dismissFrom']);
 Route::post('tagged/flag/{guest}', [GuestController::class, 'unflag']);
+Route::post('tagged/strike', [GuestController::class, 'strike']);
 Route::post('tagged/unflag/{id}', [GuestController::class, 'unflagOne']);
 Route::post('tagged/update', [GuestController::class, 'retag']);
 Route::post('kept/leave', [GuestController::class, 'leaveKept']);

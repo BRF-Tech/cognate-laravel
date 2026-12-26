@@ -308,7 +308,7 @@ class Filtered extends \Illuminate\Foundation\Http\FormRequest {
         ] {
             let id = format!(r"handler:App\Http\Controllers\BargeController@{action}");
             let unit = out.report.units.iter().find(|u| u.id == id).unwrap();
-            if matches!(action, "countChanges" | "helper" | "service") {
+            if matches!(action, "countChanges" | "helper" | "service" | "form") {
                 // Whatever else no database translates, the query is PHP's.
                 assert!(
                     unit.gaps.iter().all(|g| !g.construct.contains("MySQL")),

@@ -207,7 +207,7 @@ one_app() {
             except='(kept/|either |priced |guests/list )'
             [[ $app$target != storesgo ]] || except=cached/
             # A query on a relation whose keys are text isn't translated for Laravel Go.
-            [[ $app$target != queriesgo ]] || except="($except|tagged/flag/)"
+            [[ $app$target != queriesgo ]] || except="($except|tagged/flag/|tagged/strike)"
             if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -vE " $except"; then
                 grep '^501' "$out/$target.txt" | cut -c1-330 | sort -u -k3,3 | head -40
                 failed=1

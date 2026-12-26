@@ -48,6 +48,16 @@ return new class extends Migration
             $table->string('tag', 20)->unique();
             $table->string('note', 20);
         });
+        // As the value test has them (.github/scripts/mysql-schema.sql).
+        Schema::create('barges', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+        });
+        Schema::create('entries', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('slug')->unique();
+        });
         Schema::create('boat_quay', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('boat_id');

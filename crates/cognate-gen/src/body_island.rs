@@ -453,6 +453,27 @@ impl T<'_, '_> {
         if leaves(std::slice::from_ref(s), 0) {
             return None;
         }
+        // A variable of the body that a list or a loop fills would keep its old value: the island
+        // hands back only what it assigns by name.
+        let mut filled = BTreeSet::new();
+        php::visit_stmt(s, &mut |e| {
+            if let Expr::Assign { target, .. } = e
+                && matches!(**target, Expr::Array(_))
+            {
+                fills(target, &mut filled);
+            }
+        });
+        walk_stmts(std::slice::from_ref(s), &mut |s| {
+            if let Stmt::Foreach { key, value, .. } = s {
+                fills(value, &mut filled);
+                if let Some(key) = key {
+                    fills(key, &mut filled);
+                }
+            }
+        });
+        if filled.iter().any(|n| self.vars.contains_key(n)) {
+            return None;
+        }
         let world = self.island_world()?;
         let line = s.line();
         // The body variables it assigns.
@@ -660,6 +681,18 @@ fn reads_only(e: &Expr) -> bool {
     pure
 }
 
+/// The variables a list or a loop gives a value, an element of one included.
+fn fills(target: &Expr, out: &mut BTreeSet<String>) {
+    match target {
+        Expr::Var(n) => {
+            out.insert(n.clone());
+        }
+        Expr::Index(base, _) => fills(base, out),
+        Expr::Array(items) => items.iter().for_each(|i| fills(&i.value, out)),
+        _ => {}
+    }
+}
+
 /// Whether a statement leaves the code it sits in: a `return`, or a `break` / `continue` of a
 /// loop outside it (`depth`: the loops of the statements around it, inside the island).
 fn leaves(stmts: &[Stmt], depth: usize) -> bool {
@@ -770,7 +803,7 @@ mod service_json_tests {
                 let (ty, _) = t.island_back(world, &P::Opt(Box::new(ty))).unwrap();
                 t.vars.insert(name.to_owned(), ty);
             }
-            let php = if expr.starts_with("$list = ") {
+            let php = if expr.starts_with("$list = ") || expr.starts_with('[') {
                 format!("<?php {expr};")
             } else {
                 format!("<?php return response()->json(['value' => {expr}]);")
@@ -793,6 +826,17 @@ mod service_json_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_list_does_not_fill_a_variable_the_body_has() {
+        check(&[
+            (
+                "[$data] = [5]",
+                Some("assignment to a property or array element"),
+            ),
+            ("[$other] = [5]", None),
+        ]);
     }
 
     #[test]

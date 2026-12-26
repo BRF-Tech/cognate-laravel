@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Barge;
 use App\Models\Flag;
 use App\Models\Guest;
 use Illuminate\Http\Request;
@@ -61,6 +62,13 @@ class GuestController extends Controller
     public function unflag(Request $request, Guest $guest)
     {
         return response()->json($guest->flags()->where('note', $request->input('note'))->delete());
+    }
+
+    public function strike(Request $request)
+    {
+        $barge = Barge::where('name', 'Beta')->firstOrFail();
+
+        return response()->json($barge->entries()->where('name', $request->input('name'))->delete());
     }
 
     public function unflagOne(Request $request, int $id)
