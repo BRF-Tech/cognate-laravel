@@ -784,6 +784,10 @@ pub struct Model {
     /// set, unless it asks for them. The generated queries have the condition themselves; a read
     /// that hasn't got it answers 501 (`body_soft.rs`).
     pub soft: bool,
+    /// On MySQL: its rows are in the application's own database, not in the current tenant's
+    /// (`getConnectionName()` answers stancl/tenancy's central connection). A read or a write
+    /// that doesn't name that connection answers 501 (`body_central.rs`).
+    pub central: bool,
 }
 
 impl Model {
@@ -874,6 +878,9 @@ pub struct Field {
     /// The scale of a MySQL DECIMAL column with a float cast. PHP's model keeps the number it
     /// was given, the row the rounded one.
     pub scale: Option<u32>,
+    /// A MySQL column that holds numbers with a fraction: the scale of a DECIMAL, -1 for a DOUBLE
+    /// and -2 for a FLOAT (`body_number.rs`).
+    pub number: Option<i32>,
     /// A `json` or `jsonb` column without a cast: PHP's attribute is the column's text. An array
     /// given to it is `json_encode()`d by an update and refused by an insert, which isn't
     /// generated.

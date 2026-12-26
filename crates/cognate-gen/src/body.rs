@@ -46,6 +46,8 @@ pub mod loops;
 pub mod mass;
 #[path = "body_methods.rs"]
 pub mod methods;
+#[path = "body_number.rs"]
+pub mod number;
 #[path = "body_page.rs"]
 pub mod page;
 #[path = "body_pivot.rs"]
@@ -82,6 +84,8 @@ pub mod walk;
 mod when;
 #[path = "body_worker.rs"]
 pub mod worker;
+#[path = "body_central.rs"]
+mod central;
 #[path = "body_writes.rs"]
 pub mod writes;
 
@@ -1489,6 +1493,9 @@ struct T<'c, 'a> {
     given: Vec<(String, E)>,
     raw_given: Option<Vec<(String, E)>>,
     given_lets: Vec<(String, E)>,
+    /// What the request sent for columns an `update()` of a variable's model set, for its JSON
+    /// (`body_given.rs`).
+    refilled: BTreeMap<String, Vec<given::Refill>>,
     /// Variables the body only puts into arrays, as the validated values they stand for.
     stand_ins: BTreeMap<String, (E, Ty)>,
     mass: BTreeMap<String, mass::Mass>,
@@ -3468,6 +3475,7 @@ impl<'c, 'a> T<'c, 'a> {
             given: Vec::new(),
             raw_given: None,
             given_lets: Vec::new(),
+            refilled: BTreeMap::new(),
             stand_ins: BTreeMap::new(),
             mass: BTreeMap::new(),
             mass_cells: Vec::new(),
@@ -4243,7 +4251,10 @@ impl T<'_, '_> {
         let dates = std::mem::take(&mut *self.json_sqlite_dates.borrow_mut());
         let tiny = std::mem::take(&mut *self.sqlite_tiny_reads.borrow_mut());
         let mut out = out?;
-        if self.reads_deleted(s.line(), &out) || self.mysql_refused(s.line(), &mut out) {
+        if self.reads_deleted(s.line(), &out)
+            || self.leaves_central(s.line(), &out)
+            || self.mysql_refused(s.line(), &mut out)
+        {
             return None;
         }
         for column in dates {
@@ -6656,6 +6667,15 @@ impl T<'_, '_> {
 
     /// A value as JSON for a response body.
     fn json(&self, v: E, ty: &Ty) -> E {
+        let refilled = match &v {
+            E::Var(name, _) => self.refilled.get(&names::ident(name)).cloned(),
+            _ => None,
+        };
+        let row = self.json_row(v, ty);
+        Self::with_refilled(row, refilled.unwrap_or_default())
+    }
+
+    fn json_row(&self, v: E, ty: &Ty) -> E {
         let Some(mut pivots) = self.pivots_shown(&v, ty) else {
             return self.json_value(v, ty);
         };
@@ -7603,6 +7623,9 @@ impl T<'_, '_> {
             return None;
         };
         if let Some(model) = self.ctx.structs.get(class).cloned() {
+            if self.central(&model) && matches!(method.as_str(), "find" | "findOrFail" | "all") {
+                return self.expr(line, &central::query(class, method, args));
+            }
             return match (method.as_str(), args.len()) {
                 ("findOrFail", 1) => {
                     let (k, _) = self.expr(line, &args[0].value)?;

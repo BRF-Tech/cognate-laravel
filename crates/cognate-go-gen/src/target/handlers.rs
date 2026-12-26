@@ -1858,6 +1858,39 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok(())
     }
 
+    /// Whether what the request sent for a column differs from the attribute the model holds
+    /// (Cognate's `Cmp::Sent`), before the column's conversion.
+    fn sent_check(
+        &mut self,
+        field: &cognate_gen::ir::Field,
+        v: &E,
+        attribute: &str,
+    ) -> R<String> {
+        let Some((sent, day)) = cognate_gen::body::number::sent_value(v) else {
+            return unsupported("a change check of what the request sent", field.name.clone());
+        };
+        let (code, ty) = self.expr(sent)?;
+        self.uses("app/php");
+        let (code, attribute) = (bare(code), attribute.to_owned());
+        Ok(match (day, &ty, field.nullable) {
+            (true, Ty::Str, true) => format!("php.DayChanged(php.Ptr({code}), {attribute})"),
+            (true, Ty::Str, false) => {
+                format!("php.DayChanged(php.Ptr({code}), php.Ptr({attribute}))")
+            }
+            (true, Ty::Opt(x), true) if **x == Ty::Str => {
+                format!("php.DayChanged({code}, {attribute})")
+            }
+            (false, Ty::Json, true) => format!("php.SentChanged({code}, php.OptJSON({attribute}))"),
+            (false, Ty::Json, false) => format!("php.SentChanged({code}, {attribute})"),
+            _ => {
+                return unsupported(
+                    "a change check of what the request sent",
+                    format!("{}: {ty:?}", field.name),
+                );
+            }
+        })
+    }
+
     /// `$m->update([...])` (Cognate's `AppS::Fill`): Eloquent's `fill()->save()`. When a value
     /// differs from its attribute (isDirty()), the values and `updated_at` are written by the
     /// model's key and the variable takes them, then the `updated` observers run. A key the
@@ -1935,7 +1968,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                 } else {
                     self.hold(code)
                 };
-                let differs = change_check(field, &ty, *cmp, &held, &go_field)?;
+                let differs = if *cmp == Cmp::Sent {
+                    self.sent_check(field, v, &go_field)?
+                } else {
+                    change_check(field, &ty, *cmp, &held, &go_field)?
+                };
                 let bound = self.float_param(held.clone(), &ty);
                 let set = format!("{values}[{}] = {bound}", quote(&model_column(m, f)));
                 if !cmp.alone() {
@@ -2225,7 +2262,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
             }
             let json = match cmp {
-                Cmp::Eq | Cmp::Bool | Cmp::Time | Cmp::TimeOpt => false,
+                Cmp::Eq
+                | Cmp::Bool
+                | Cmp::Time
+                | Cmp::TimeOpt
+                | Cmp::Float
+                | Cmp::FloatText => false,
                 Cmp::Json | Cmp::JsonOpt if f.ty == FieldType::Json => true,
                 _ => {
                     return unsupported("save()'s change check of a JSON attribute", name.clone());
@@ -2247,6 +2289,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                 (_, true, false) => format!("php.JSONChanged({cur}, {was})"),
                 (true, _, true) => format!("php.OptTimeChanged({cur}, {was})"),
                 (true, _, false) => format!("php.TimeChanged({cur}, {was})"),
+                _ if matches!(cmp, Cmp::Float | Cmp::FloatText) => {
+                    float_check(*cmp, f.nullable, &cur, &was)
+                }
                 (false, _, true) => format!("php.PtrChanged({cur}, {was})"),
                 (false, _, false) => format!("php.Changed({cur}, {was})"),
             });
@@ -5139,6 +5184,48 @@ impl<'a, 'c> Gen<'a, 'c> {
                     Ty::Json,
                 )
             }
+            ("json_given_sent", [Ty::Json, Ty::Str, Ty::Json, Ty::Bool]) => {
+                self.uses("app/php");
+                (
+                    format!(
+                        "php.JSONGivenSent({}, {}, {}, {})",
+                        code(0),
+                        code(1),
+                        code(2),
+                        bare(code(3))
+                    ),
+                    Ty::Json,
+                )
+            }
+            // A number written to a MySQL column that holds a fraction (php/models.go).
+            ("decimal_sent" | "opt_decimal_sent" | "float_sent" | "opt_float_sent", [
+                Ty::Json,
+                Ty::Int,
+                Ty::Bool,
+            ]) => {
+                self.uses("app/php");
+                let (f, base) = match op {
+                    "decimal_sent" | "opt_decimal_sent" => ("DecimalSent", Ty::Str),
+                    _ => ("FloatSent", Ty::Float),
+                };
+                let (f, ty) = if op.starts_with("opt_") {
+                    (format!("Opt{f}"), Ty::Opt(Box::new(base)))
+                } else {
+                    (f.to_owned(), base)
+                };
+                let t = self.fallible(format!(
+                    "php.{f}({}, {}, {})",
+                    bare(code(0)),
+                    code(1),
+                    code(2)
+                ));
+                (t, ty)
+            }
+            // Rust holds these in a type of their own; the Go model reads a plain number.
+            ("sqlite_tiny" | "opt_sqlite_tiny", [Ty::Float]) => (code(0), Ty::Float),
+            ("sqlite_tiny" | "opt_sqlite_tiny", [Ty::Opt(v)]) if **v == Ty::Float => {
+                (code(0), Ty::Opt(v.clone()))
+            }
             ("opt_text_json" | "opt_int_json" | "opt_json", [Ty::Opt(_)]) => {
                 self.uses("app/php");
                 (format!("php.OptJSON({})", code(0)), Ty::Json)
@@ -5389,6 +5476,14 @@ impl<'a, 'c> Gen<'a, 'c> {
                     Ty::Int,
                 )
             }
+            ("json_float", [Ty::Json]) => {
+                self.uses("app/php");
+                (format!("php.JSONFloat({})", bare(code(0))), Ty::Float)
+            }
+            ("input_float", [Ty::Opt(v)]) if **v == Ty::Json => {
+                self.uses("app/php");
+                (format!("php.InputFloat({})", bare(code(0))), Ty::Float)
+            }
             // `$request->filled('key')`.
             ("input_filled", [Ty::Opt(v)]) if **v == Ty::Json => {
                 self.uses("app/php");
@@ -5456,6 +5551,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.BindInt({})", code(0)));
                 (t, Ty::Int)
+            }
+            ("bind_opt_int", [Ty::Json]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.BindOptInt({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Int)))
             }
             ("random_hex", [Ty::Int]) => {
                 self.uses("app/php");
@@ -7479,7 +7579,6 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn clause(&mut self, m: &Model, f: &str, op: &str, v: &E, or: bool) -> R<String> {
         let col = model_column(m, f);
         let qcol = quote(&col);
-        let raw = |what: &str| quote(&format!("\"{}\" {what}", col.replace('"', "\"\"")));
         let (vc, vt) = if matches!(op, "is_null" | "is_not_null") {
             ("nil".to_owned(), Ty::Null)
         } else {
@@ -7535,8 +7634,16 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             ("is_null", false) => format!(".WhereNull({qcol})"),
             ("is_not_null", false) => format!(".WhereNotNull({qcol})"),
-            ("is_null", true) => format!(".OrWhereRaw({})", raw("is null")),
-            ("is_not_null", true) => format!(".OrWhereRaw({})", raw("is not null")),
+            // Laravel Go has no OrWhereNull. A group of its own quotes the column as the driver
+            // does: MySQL reads a name in double quotes as text, which is never null.
+            ("is_null", true) => format!(
+                ".OrWhereGroup({})",
+                self.query_closure(&m.name, &format!(".WhereNull({qcol})"))
+            ),
+            ("is_not_null", true) => format!(
+                ".OrWhereGroup({})",
+                self.query_closure(&m.name, &format!(".WhereNotNull({qcol})"))
+            ),
             ("is_in", false) => format!(".WhereIn({qcol}, {})", bare(vc)),
             ("is_not_in", false) => format!(".WhereNotIn({qcol}, {})", bare(vc)),
             // Laravel Go's own `like` lowers both sides or compares bytes on MySQL: PHP's leaves
@@ -8554,6 +8661,20 @@ fn typed_literal_needed(ty: &Ty) -> bool {
     matches!(ty, Ty::Json)
 }
 
+/// Eloquent's change check of a float (`Cmp::Float`, `Cmp::FloatText`).
+fn float_check(cmp: Cmp, nullable: bool, held: &str, attribute: &str) -> String {
+    let f = if cmp == Cmp::Float {
+        "FloatChanged"
+    } else {
+        "FloatTextChanged"
+    };
+    if nullable {
+        format!("php.{f}({held}, {attribute})")
+    } else {
+        format!("php.{f}(php.Ptr({held}), php.Ptr({attribute}))")
+    }
+}
+
 /// Whether a written value (`held`, as it is written) differs from the model's attribute, as
 /// Eloquent's `isDirty()` compares them.
 fn change_check(
@@ -8571,6 +8692,15 @@ fn change_check(
     Ok(match cmp {
         Cmp::Eq | Cmp::Bool if plain && !nullable => format!("{held} != {attribute}"),
         Cmp::Eq | Cmp::Bool if opt && nullable => format!("!php.SameOpt({held}, {attribute})"),
+        Cmp::Float | Cmp::FloatText
+            if if nullable {
+                *ty == Ty::Opt(Box::new(Ty::Float))
+            } else {
+                *ty == Ty::Float
+            } =>
+        {
+            float_check(cmp, nullable, held, attribute)
+        }
         Cmp::Json if json && *ty == Ty::Str && !nullable => {
             format!("php.JSONChanged({held}, {attribute})")
         }

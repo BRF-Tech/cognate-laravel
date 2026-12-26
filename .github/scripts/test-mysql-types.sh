@@ -14,7 +14,7 @@ repo=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
 : "${MYSQL_TEST_ROOT:?set an empty test parent on the build volume}" "${MYSQL_BASEDIR:?set the MySQL 8.4 installation prefix}"
 here=$repo/.github/mysql-types
 read -ra targets <<< "${MYSQL_TEST_TARGETS:-rust go}"
-read -ra apps <<< "${MYSQL_TYPE_APPS:-changes integers times numbers keys queries}"
+read -ra apps <<< "${MYSQL_TYPE_APPS:-changes integers times numbers keys queries secrets}"
 for target in "${targets[@]}"; do [[ $target == rust || $target == go ]]; done
 for app in "${apps[@]}"; do [[ -d $here/$app/app ]]; done
 unset MYSQL_PWD MYSQL_HOST MYSQL_TCP_PORT MYSQL_UNIX_PORT DATABASE_URL DB_URL DB_SOCKET DB_READ_HOSTS DB_WRITE_URL DB_TIMEZONE
@@ -162,6 +162,8 @@ for app in "${apps[@]}"; do
             jq '.decisions | .decisions |= map(if .unit | startswith("input:") then .answer = "anyone" | del(.middleware, .binds.middleware) else . end)' \
                 "$made-review/cognate/review.json" > "$out/decisions.json"
             "${command[@]}" --out "$made" --decisions "$out/decisions.json"
+            jq -r --arg at "$app-$zone-$target" '.units[] | select(.kind == "handler") | .id as $id | .gaps[]? | "GAP \($at) \($id): \(.construct)"' \
+                "$made/cognate/report.json" | sort | uniq -c
             if [[ $target == rust ]]; then
                 (cd "$made" && cargo build --bin types-rust)
                 serve rust 18502 "$made" "$CARGO_TARGET_DIR/debug/types-rust"

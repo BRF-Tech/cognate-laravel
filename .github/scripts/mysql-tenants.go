@@ -274,18 +274,23 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 
 	// A middleware's tenant holds for its request alone.
 	for _, want := range []struct {
+		route  string
 		harbor string
 		status int
 		names  []string
 	}{
-		{"north", 200, []string{"n1", "n2", "n3"}},
-		{"gone", 500, nil},
-		{"south", 200, []string{"s1", "s2", "s3"}},
-		{"nobody", 404, nil},
-		{"", 401, nil},
-		{"north", 200, []string{"n1", "n2", "n3"}},
+		{"harbor", "north", 200, []string{"n1", "n2", "n3"}},
+		// A model on the central connection reads there, though the tenant has the table.
+		{"quays", "north", 200, []string{"north", "south", "gone"}},
+		{"quays", "south", 200, []string{"north", "south", "gone"}},
+		{"quays", "", 401, nil},
+		{"harbor", "gone", 500, nil},
+		{"harbor", "south", 200, []string{"s1", "s2", "s3"}},
+		{"harbor", "nobody", 404, nil},
+		{"harbor", "", 401, nil},
+		{"harbor", "north", 200, []string{"n1", "n2", "n3"}},
 	} {
-		req := httptest.NewRequest(http.MethodPost, "/api/check/harbor", strings.NewReader(""))
+		req := httptest.NewRequest(http.MethodPost, "/api/check/"+want.route, strings.NewReader(""))
 		req.Header.Set("Accept", "application/json")
 		if want.harbor != "" {
 			req.Header.Set("X-Harbor", want.harbor)
@@ -303,7 +308,7 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 			got = append(got, row.Name)
 		}
 		if res.Code != want.status || !slices.Equal(got, want.names) {
-			t.Errorf("%q answered %d %v; want %d %v", want.harbor, res.Code, got, want.status, want.names)
+			t.Errorf("%s for %q answered %d %v; want %d %v", want.route, want.harbor, res.Code, got, want.status, want.names)
 		}
 	}
 }

@@ -2753,6 +2753,17 @@ impl T<'_, '_> {
             {
                 self.request_integer(line, e)
             }
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            } if self.is_request(object)
+                && method == "float"
+                && self.ctx.mode != Mode::Middleware =>
+            {
+                Some(self.request_float(line, args))
+            }
             // `$request->filled('key')` (Laravel 13 `InteractsWithData::filled`): the request has the
             // key, with a value that isn't null or blank text.
             Expr::MethodCall {
@@ -2921,6 +2932,7 @@ impl T<'_, '_> {
             }
             Expr::Empty(_) => self.empty_test(line, e),
             Expr::Unary(UnOp::CastInt, _) => self.app_int_cast(line, e),
+            Expr::Unary(UnOp::CastFloat, x) => self.float_cast(line, x),
             Expr::Binary(BinOp::Coalesce, l, r) => self.coalesce(line, l, r),
             Expr::Binary(BinOp::Add, _, _) => self.app_sum(line, e),
             Expr::Call(name, args) if name == "bin2hex" && args.len() == 1 => {
@@ -6779,14 +6791,22 @@ impl T<'_, '_> {
                     let saved: Vec<_> = calls.into_iter().filter(|(_, e)| e != "updated").collect();
                     return Some(self.observer_effects(line, var, &saved));
                 }
+                if !self.refill_sent(var, &m, &sent) {
+                    self.app_gap(
+                        line,
+                        "JSON of a model whose update() sets a column only when another one changed",
+                        format!("`{}`", m.name),
+                    );
+                    return Some(None);
+                }
                 // The change check, when every value is compared as PHP compares it.
                 let mut fill = Vec::new();
                 let mut why = None;
                 for (f, _, v) in &sets {
                     let field = m.fields.iter().find(|x| x.name == *f)?.clone();
                     let encrypted = matches!(v, E::App(a) if matches!(&**a, AppE::Column { col, .. } if col.encrypted));
-                    match self.compare_of(&m, &field) {
-                        Ok(c) if Self::compared_write(v, c) && !encrypted => {
+                    match self.fill_compare(&m, &field, v) {
+                        Ok(Some(c)) if !encrypted => {
                             fill.push((f.clone(), v.clone(), c));
                         }
                         Ok(_) => {
@@ -8192,8 +8212,8 @@ impl T<'_, '_> {
                 return Some(None);
             };
             let field = m.fields.iter().find(|x| x.name == name)?.clone();
-            let why = match self.compare_of(m, &field) {
-                Ok(c) if Self::compared_write(&value, c) => {
+            let why = match self.fill_compare(m, &field, &value) {
+                Ok(Some(c)) => {
                     sets.push((name, value, c));
                     continue;
                 }
@@ -8271,6 +8291,21 @@ impl T<'_, '_> {
             Some(sent) => sent,
             None => (v, ty),
         };
+        if f.number.is_some() && !encrypted {
+            let (v, from_opt) = self.number_value(line, m, &f, (v, ty), shown)?;
+            return Some((
+                f.name.clone(),
+                E::App(Box::new(AppE::Column {
+                    value: Box::new(v),
+                    col: ColTy {
+                        ty: f.ty.clone(),
+                        nullable: f.nullable,
+                        from_opt,
+                        encrypted,
+                    },
+                })),
+            ));
+        }
         // Text into a `date`-cast attribute (v0.12): PostgreSQL's `date` column keeps the day of
         // the `Y-m-d H:i:s` text Eloquent stores; on another driver the generated code fails
         // closed at run time (`crate::php::date_cast_from_text`). A model pinned to a
@@ -8423,6 +8458,25 @@ impl T<'_, '_> {
                 (
                     E::App(Box::new(AppE::Php { op, args: vec![v] })),
                     f.nullable,
+                )
+            }
+            // PHP binds `true` as 1, and the model goes on holding `true`.
+            Ty::Bool if want == Ty::Int && !shown => (
+                E::App(Box::new(AppE::Php {
+                    op: "bind_int",
+                    args: vec![self.to_json(v, &ty)],
+                })),
+                false,
+            ),
+            Ty::Opt(inner)
+                if **inner == Ty::Bool && want == Ty::Int && f.nullable && !shown =>
+            {
+                (
+                    E::App(Box::new(AppE::Php {
+                        op: "bind_opt_int",
+                        args: vec![self.to_json(v, &ty)],
+                    })),
+                    true,
                 )
             }
             // Text no rule says is a number (`exists:categories,id` alone) into an integer
@@ -9489,6 +9543,11 @@ impl T<'_, '_> {
     /// The connection a model always reads (`getConnectionName()` returning a constant), if any.
     pub(super) fn pinned_connection(&self, class: &str) -> Option<String> {
         let app = self.app()?;
+        if app.structs.get(class).is_some_and(|m| self.central(m)) {
+            let key = crate::models::CENTRAL_KEY;
+            app.config_keys.borrow_mut().insert(key.to_owned());
+            return Some(format!("config:{key}"));
+        }
         let name = "getConnectionName";
         let found = hooks::find(app.facts, class, hooks::Member::Method(name), hooks::MODEL);
         let m = hooks::method_at(app.facts, found.places().first()?, name)?;

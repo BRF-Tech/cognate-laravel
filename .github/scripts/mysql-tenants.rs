@@ -57,6 +57,15 @@ mod tenants {
         Ok(id.unwrap())
     }
 
+    /// A query of each of these tenants, one after another.
+    async fn others(keys: std::ops::RangeInclusive<u32>) -> laravel::Result<()> {
+        for key in keys {
+            let key = key.to_string();
+            assert_eq!(run_in(&key, names()).await?, format!("tenant_many_{key}:m{key}"));
+        }
+        Ok(())
+    }
+
     /// Requests of one tenant while those of others start and end: queries with a pause between
     /// them, a transaction that commits, and one that rolls back.
     async fn requests(key: &'static str, worker: i64) -> laravel::Result<()> {
@@ -155,12 +164,22 @@ mod tenants {
             assert_eq!(run_in(key, names()).await?, want);
         }
 
-        // More tenants, one after another, than the server takes connections.
+        // A tenant in use is never closed, however many others come and go: between two queries,
+        // in a transaction and after it.
         run_in("1", async {
-            for key in 101..=160 {
-                let key = key.to_string();
-                assert_eq!(run_in(&key, names()).await?, format!("tenant_many_{key}:m{key}"));
-            }
+            let own = backend().await?;
+            others(101..=110).await?;
+            assert_eq!(backend().await?, own);
+            laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                assert_eq!(backend().await?, own);
+                others(101..=110).await?;
+                assert_eq!(backend().await?, own);
+                Ok(())
+            })
+            .await?;
+            assert_eq!(backend().await?, own);
+            // More of them than the server takes connections.
+            others(101..=160).await?;
             assert_eq!(names().await?, "tenant_north:n1,n2,n3");
             Ok(())
         })
@@ -228,24 +247,29 @@ mod tenants {
                 .create();
             app.scope(async || scenario().await).await.unwrap();
             // A middleware's tenant holds for its request alone.
-            for (header, status, names) in [
-                (Some("north"), 200, vec!["n1", "n2", "n3"]),
-                (Some("gone"), 500, vec![]),
-                (Some("south"), 200, vec!["s1", "s2", "s3"]),
-                (Some("nobody"), 404, vec![]),
-                (None, 401, vec![]),
-                (Some("north"), 200, vec!["n1", "n2", "n3"]),
+            let central = vec!["north", "south", "gone"];
+            for (route, header, status, names) in [
+                ("harbor", Some("north"), 200, vec!["n1", "n2", "n3"]),
+                // A model on the central connection reads there, though the tenant has the table.
+                ("quays", Some("north"), 200, central.clone()),
+                ("quays", Some("south"), 200, central),
+                ("quays", None, 401, vec![]),
+                ("harbor", Some("gone"), 500, vec![]),
+                ("harbor", Some("south"), 200, vec!["s1", "s2", "s3"]),
+                ("harbor", Some("nobody"), 404, vec![]),
+                ("harbor", None, 401, vec![]),
+                ("harbor", Some("north"), 200, vec!["n1", "n2", "n3"]),
             ] {
-                let mut request = app.request(Method::POST, "/api/check/harbor").header("host", "localhost").header("accept", "application/json");
+                let mut request = app.request(Method::POST, &format!("/api/check/{route}")).header("host", "localhost").header("accept", "application/json");
                 if let Some(name) = header {
                     request = request.header("x-harbor", name);
                 }
                 let response = request.await;
-                assert_eq!(response.status().as_u16(), status, "{header:?}");
+                assert_eq!(response.status().as_u16(), status, "{route} {header:?}");
                 if status == 200 {
                     let rows: Vec<Value> = serde_json::from_str(&response.text()).unwrap();
                     let got: Vec<_> = rows.iter().map(|r| r["name"].as_str().unwrap()).collect();
-                    assert_eq!(got, names, "{header:?}");
+                    assert_eq!(got, names, "{route} {header:?}");
                 }
             }
         });

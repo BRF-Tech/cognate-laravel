@@ -35,7 +35,7 @@ class FlagController extends Controller
 
     public function update(Request $request, Flag $flag)
     {
-        $data = $request->validate(['name' => 'required|string', 'active' => 'required|boolean', 'maybe' => 'nullable|boolean', 'wide' => 'nullable|boolean']);
+        $data = $request->validate(['name' => 'required|string', 'active' => 'required|boolean', 'maybe' => 'nullable|boolean', 'raw' => 'sometimes|boolean', 'wide' => 'nullable|boolean']);
         $flag->update($data);
 
         return response()->json($flag);

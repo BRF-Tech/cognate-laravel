@@ -22,6 +22,27 @@ pub fn differs(value: &str, original: &str, cmp: Cmp) -> String {
         }
         Cmp::Time => format!("crate::php::time_changed({value}, {original})"),
         Cmp::TimeOpt => format!("crate::php::time_changed_opt({value}, {original})"),
+        Cmp::Float => format!("crate::php::float_changed({value}, {original})"),
+        Cmp::FloatText => format!("crate::php::float_text_changed({value}, {original})"),
+        Cmp::Sent => unreachable!("only a filled value is compared as it was sent"),
+    }
+}
+
+/// [`differs`] of a value a fill gives a column, held in `value`.
+fn fill_differs(e: &E, value: &str, original: &str, cmp: Cmp) -> String {
+    if cmp != Cmp::Sent {
+        return differs(value, original, cmp);
+    }
+    let Some((sent, day)) = crate::body::number::sent_value(e) else {
+        unreachable!("a value the request sent");
+    };
+    if day {
+        format!("crate::php::day_changed({}, {original})", top(sent))
+    } else {
+        format!(
+            "crate::php::sent_changed(&{}, &serde_json::json!({original}))",
+            super::expr(sent)
+        )
     }
 }
 
@@ -469,7 +490,9 @@ pub fn fill(
     let dirty: Vec<String> = sets
         .iter()
         .enumerate()
-        .map(|(i, (f, _, c))| differs(&format!("cognate_v{i}"), &format!("{v}.{f}"), *c))
+        .map(|(i, (f, e, c))| {
+            fill_differs(e, &format!("cognate_v{i}"), &format!("{v}.{f}"), *c)
+        })
         .collect();
     let dirty = match changes {
         Some(_) => dirty_flags(s, &dirty, &format!("{ind}    ")),
@@ -549,14 +572,24 @@ pub fn fill_sent(
                     "{ind}    let cognate_v{i} = if {has} {{ Some({}) }} else {{ None }};",
                     top(e)
                 );
-                dirty.push(format!(
-                    "cognate_v{i}.clone().is_some_and(|cognate_v| {})",
-                    differs("cognate_v", &format!("{v}.{f}"), *c)
-                ));
+                dirty.push(if *c == Cmp::Sent {
+                    let changed = fill_differs(e, "", &format!("{v}.{f}"), *c);
+                    format!("(cognate_v{i}.is_some() && {changed})")
+                } else {
+                    format!(
+                        "cognate_v{i}.clone().is_some_and(|cognate_v| {})",
+                        differs("cognate_v", &format!("{v}.{f}"), *c)
+                    )
+                });
             }
             None => {
                 let _ = writeln!(s, "{ind}    let cognate_v{i} = {};", top(e));
-                dirty.push(differs(&format!("cognate_v{i}"), &format!("{v}.{f}"), *c));
+                dirty.push(fill_differs(
+                    e,
+                    &format!("cognate_v{i}"),
+                    &format!("{v}.{f}"),
+                    *c,
+                ));
             }
         }
     }
@@ -565,10 +598,11 @@ pub fn fill_sent(
         s,
         "{ind}        let mut cognate_update = {model}::query().filter({model}::id.eq({v}.id)).update();"
     );
-    for (i, (f, _, c)) in sets.iter().enumerate() {
+    for (i, (f, e, c)) in sets.iter().enumerate() {
         if sent.iter().any(|(x, _)| x == f) {
             let check = if c.alone() {
-                format!(" && {}", differs("cognate_v.clone()", &format!("{v}.{f}"), *c))
+                let original = format!("{v}.{f}");
+                format!(" && {}", fill_differs(e, "cognate_v.clone()", &original, *c))
             } else {
                 String::new()
             };
