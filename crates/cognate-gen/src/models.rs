@@ -1739,8 +1739,10 @@ fn analyze_with(
             }
             let kind = rel.kind.as_str();
             let at = format!("`{}::{}()`", names::basename(&p.php.class), rel.name);
-            // It takes no other name: `crate_` where PHP shows `crate`.
-            if own_cells && field.trim_start_matches("r#") != key {
+            // It takes no other name: `crate_` where PHP shows `crate`. A morph-to field has its own
+            // check (`morph_refusal`).
+            let shown = field.trim_start_matches("r#") == key;
+            if own_cells && !shown && kind != "MorphTo" {
                 gaps[i].push(gap(
                     "relation whose name can't be a field",
                     format!("{at}: its JSON would show it as `{field}`"),
