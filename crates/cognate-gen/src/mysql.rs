@@ -615,7 +615,10 @@ fn verified_collection(
         }
         (false, "where", "get" | "first", [col, op, value]) => {
             integer(col)
-                && matches!(op.value.as_str(), Some("<" | "<=" | ">" | ">=" | "!=" | "="))
+                && matches!(
+                    op.value.as_str(),
+                    Some("<" | "<=" | ">" | ">=" | "!=" | "=")
+                )
                 && matches!(value.value, Expr::Int(_))
                 || end == "get"
                     && col.value.as_str().is_some_and(text)
@@ -1868,14 +1871,29 @@ class Lookup {
             ddl(&schema)
         };
         for (ty, default, want) in [
-            ("decimal(8,2) unsigned", "0.50", "decimal(8,2) unsigned NOT NULL DEFAULT '0.50'"),
+            (
+                "decimal(8,2) unsigned",
+                "0.50",
+                "decimal(8,2) unsigned NOT NULL DEFAULT '0.50'",
+            ),
             ("double", "0.91", "double NOT NULL DEFAULT '0.91'"),
-            ("float unsigned", "1.5", "float unsigned NOT NULL DEFAULT '1.5'"),
+            (
+                "float unsigned",
+                "1.5",
+                "float unsigned NOT NULL DEFAULT '1.5'",
+            ),
             ("date", "2026-01-02", "date NOT NULL DEFAULT '2026-01-02'"),
-            ("json", r"_utf8mb4\'{}\'", "json NOT NULL DEFAULT (_utf8mb4'{}')"),
+            (
+                "json",
+                r"_utf8mb4\'{}\'",
+                "json NOT NULL DEFAULT (_utf8mb4'{}')",
+            ),
         ] {
             let sql = table(ty, default).unwrap();
-            assert!(sql[0].contains(&format!("`status` {want}")), "{want}: {sql:?}");
+            assert!(
+                sql[0].contains(&format!("`status` {want}")),
+                "{want}: {sql:?}"
+            );
         }
         for value in [r"_utf8mb4\'a\\'b\'", "json_object()", r"_latin1\'{}\'"] {
             assert!(table("json", value).is_err(), "{value}");

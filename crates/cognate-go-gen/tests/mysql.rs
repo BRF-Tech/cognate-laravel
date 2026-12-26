@@ -1073,7 +1073,10 @@ fn mysql_reads_times_and_long_text_columns_of_any_name() {
 #[test]
 fn mysql_reads_decimal_float_and_date_columns() {
     for (ty, casts) in [
-        ("decimal(8,2)", &[None, Some("float"), Some("decimal:2")][..]),
+        (
+            "decimal(8,2)",
+            &[None, Some("float"), Some("decimal:2")][..],
+        ),
         ("double", &[None, Some("float")]),
         ("float", &[None, Some("float")]),
         ("date", &[None, Some("date")]),

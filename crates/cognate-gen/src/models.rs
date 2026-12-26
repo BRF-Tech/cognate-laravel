@@ -817,13 +817,21 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                         // column answers 501 by its name, the other columns of the row don't.
                         _ if crate::mysql::temporal(&col.ty) => {
                             field.ty == FieldType::Timestamp
-                                && field.uncast_time.as_ref().is_none_or(|u| u.unknown.is_none())
+                                && field
+                                    .uncast_time
+                                    .as_ref()
+                                    .is_none_or(|u| u.unknown.is_none())
                         }
                         "password" if field.hidden => {
                             field.ty == FieldType::PasswordHash && col.ty.starts_with("varchar(")
                         }
                         _ if crate::mysql::integer(&col.ty) => {
-                            match field.cast.as_deref().map(str::to_ascii_lowercase).as_deref() {
+                            match field
+                                .cast
+                                .as_deref()
+                                .map(str::to_ascii_lowercase)
+                                .as_deref()
+                            {
                                 None | Some("int" | "integer") => matches!(
                                     field.ty,
                                     FieldType::I16 | FieldType::I32 | FieldType::I64
@@ -834,7 +842,10 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                         }
                         _ if col.ty == "date" => {
                             field.ty == FieldType::Date
-                                && field.uncast_time.as_ref().is_none_or(|u| u.unknown.is_none())
+                                && field
+                                    .uncast_time
+                                    .as_ref()
+                                    .is_none_or(|u| u.unknown.is_none())
                         }
                         // PHP reads a DECIMAL as text, and a FLOAT or DOUBLE as a float.
                         _ if crate::mysql::decimal(&col.ty).is_some() && field.scale.is_none() => {
