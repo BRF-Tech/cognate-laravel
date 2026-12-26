@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Mooring;
+use App\Services\Claims;
 use Illuminate\Http\Request;
 
 // A key of text, found by a value that may be a number: PHP casts it, unless a plain `where` binds it.
 class MooringController extends Controller
 {
+    public function __construct(private readonly Claims $claims) {}
+
     public function find(Request $request)
     {
         return response()->json(Mooring::find($request->input('key')));
@@ -15,7 +18,7 @@ class MooringController extends Controller
 
     public function claimed(Request $request)
     {
-        $claims = json_decode((string) $request->input('token'), true);
+        $claims = $this->claims->read((string) $request->input('token'));
         $mooring = Mooring::on('mysql')->find($claims['t'] ?? null);
         if (! $mooring) {
             abort(401, 'No mooring.');
@@ -26,21 +29,21 @@ class MooringController extends Controller
 
     public function claimedHere(Request $request)
     {
-        $claims = json_decode((string) $request->input('token'), true);
+        $claims = $this->claims->read((string) $request->input('token'));
 
         return response()->json(Mooring::find($claims['t'] ?? null));
     }
 
     public function claimedOrFail(Request $request)
     {
-        $claims = json_decode((string) $request->input('token'), true);
+        $claims = $this->claims->read((string) $request->input('token'));
 
         return response()->json(Mooring::findOrFail($claims['t'] ?? null));
     }
 
     public function claimedName(Request $request)
     {
-        $claims = json_decode((string) $request->input('token'), true);
+        $claims = $this->claims->read((string) $request->input('token'));
 
         return response()->json(Mooring::where('name', $claims['t'] ?? null)->orderBy('id')->get());
     }
@@ -68,14 +71,14 @@ class MooringController extends Controller
     // The same value given to a method: a `string` parameter makes text of it, an array keeps it.
     public function carried(Request $request)
     {
-        $claims = json_decode((string) $request->input('token'), true);
+        $claims = $this->claims->read((string) $request->input('token'));
 
         return response()->json($this->named($claims['t'] ?? null));
     }
 
     public function listed(Request $request)
     {
-        $claims = json_decode((string) $request->input('token'), true);
+        $claims = $this->claims->read((string) $request->input('token'));
 
         return response()->json($this->among(['name' => $claims['t'] ?? null]));
     }

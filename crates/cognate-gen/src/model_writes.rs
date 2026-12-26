@@ -389,9 +389,14 @@ fn text_key(facts: &Facts, class: &str) -> Option<bool> {
             .flat_map(|c| &c.traits)
             .any(|t| t.trim_start_matches('\\') == name)
     };
-    if ["HasUuids", "HasUlids", "HasVersion4Uuids", "HasVersion7Uuids"]
-        .iter()
-        .any(|t| uses(&format!("Illuminate\\Database\\Eloquent\\Concerns\\{t}")))
+    if [
+        "HasUuids",
+        "HasUlids",
+        "HasVersion4Uuids",
+        "HasVersion7Uuids",
+    ]
+    .iter()
+    .any(|t| uses(&format!("Illuminate\\Database\\Eloquent\\Concerns\\{t}")))
     {
         return Some(true);
     }
