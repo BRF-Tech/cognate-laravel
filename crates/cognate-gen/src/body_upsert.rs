@@ -660,7 +660,10 @@ impl T<'_, '_> {
                 );
                 return None;
             }
-            let (f, v) = self.column_value(line, m, k, &item.value)?;
+            let (f, mut v) = self.column_value(line, m, k, &item.value)?;
+            if self.app()?.driver == Some(crate::ir::Driver::MySql) {
+                crate::mysql_queries::find_as_text(&mut v);
+            }
             // PHP's `where($col, null)` is `whereNull`; laravel-rust's `eq` takes the value.
             if matches!(&v, E::App(a) if matches!(&**a, AppE::Column { col: ColTy { from_opt: true, .. }, .. }))
             {

@@ -4911,15 +4911,24 @@ where
     D: Copy + Into<Option<laravel::time::civil::Date>>,
     S: serde::Serializer,
 {
-    let Some(day) = (*day).into() else {
-        return s.serialize_none();
+    let shown = date_cast_value(*day).map_err(serde::ser::Error::custom)?;
+    serde::Serialize::serialize(&shown, s)
+}
+
+/// [`date_cast_json`] of a value on its own: a column a query picks.
+pub fn date_cast_value<D>(day: D) -> laravel::Result<Value>
+where
+    D: Copy + Into<Option<laravel::time::civil::Date>>,
+{
+    let Some(day) = day.into() else {
+        return Ok(Value::Null);
     };
     let tz = crate::clock::timezone();
     match crate::clock::from_db_text_in(&day.to_string(), tz) {
-        Ok(at) => serde::Serialize::serialize(&time_json(at.at()), s),
+        Ok(at) => Ok(time_json(at.at())),
         Err(why) => match last_days_json(day, tz) {
-            Some(text) => s.serialize_str(&text),
-            None => Err(serde::ser::Error::custom(why)),
+            Some(text) => Ok(Value::String(text)),
+            None => Err(why),
         },
     }
 }

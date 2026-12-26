@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Every column type a model can have on MySQL 8.4, beside Laravel PHP: the small applications of
 # .github/mysql-types answer the same requests over the same rows as PHP and as each target.
-# `changes` asks about the columns an update leaves alone, on SQLite too.
+# `changes` asks about the columns an update leaves alone, on SQLite too, and `queries` what the
+# server compares, orders and locks: each of its routes answers as PHP at least once. `stores`
+# keeps its cache and its jobs in the database: PHP's table for the cache, and the jobs that
+# each side's own worker runs after the request.
 # An answer is PHP's (status, body, rows), or a 501 that changed no row.
 # MYSQL_BASEDIR is a MySQL 8.4 installation, MYSQL_TEST_ROOT a short and empty parent directory,
 # MYSQL_TEST_TARGETS the targets ("rust go"), MYSQL_TYPE_APPS the applications (all of them) and
@@ -12,7 +15,7 @@ repo=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
 : "${MYSQL_TEST_ROOT:?set an empty test parent on the build volume}" "${MYSQL_BASEDIR:?set the MySQL 8.4 installation prefix}"
 here=$repo/.github/mysql-types
 read -ra targets <<< "${MYSQL_TEST_TARGETS:-rust go}"
-read -ra apps <<< "${MYSQL_TYPE_APPS:-changes integers times numbers keys secrets}"
+read -ra apps <<< "${MYSQL_TYPE_APPS:-queries stores changes integers times numbers keys secrets}"
 for target in "${targets[@]}"; do [[ $target == rust || $target == go ]]; done
 for app in "${apps[@]}"; do [[ -d $here/$app/app ]]; done
 unset MYSQL_PWD MYSQL_HOST MYSQL_TCP_PORT MYSQL_UNIX_PORT DATABASE_URL DB_URL DB_SOCKET DB_READ_HOSTS DB_WRITE_URL DB_TIMEZONE
@@ -50,7 +53,7 @@ DB_PASSWORD=$(openssl rand -hex 24)
 APP_KEY="base64:$(openssl rand -base64 32)"
 COGNATE_BRIDGE_SECRET=$(openssl rand -hex 32)
 export DB_PASSWORD APP_KEY COGNATE_BRIDGE_SECRET COGNATE_BRIDGE_URL=http://127.0.0.1:9 COGNATE_BRIDGE_BOOT_CHECK=false
-export APP_DEBUG=false APP_NAME=Laravel APP_URL=http://localhost QUEUE_CONNECTION=sync LOG_CHANNEL=null SESSION_DRIVER=file
+export APP_DEBUG=false APP_NAME=Laravel APP_URL=http://localhost QUEUE_CONNECTION=sync LOG_CHANNEL=null SESSION_DRIVER=file CACHE_PREFIX=tide_
 root <<< "CREATE USER 'types'@'%' IDENTIFIED BY '$DB_PASSWORD'; GRANT ALL ON \`types\\_%\`.* TO 'types'@'%';"
 databases() {
     for who in php rust go; do
@@ -84,7 +87,11 @@ serve() {
     local who=$1 port=$2 dir=$3 pid
     shift 3
     use "$who"
-    (cd "$dir" && exec env APP_ENV=production CACHE_STORE="$([[ $who == php ]] && echo array || echo memory)" \
+    # Laravel Go has no translated cache.
+    local store=memory runs=("$@")
+    [[ $who != php ]] || { store=array runs=(php artisan); }
+    [[ $app != stores || $who == go ]] || store=database
+    (cd "$dir" && exec env APP_ENV=production CACHE_STORE="$store" \
         SERVER_HOST=127.0.0.1 SERVER_PORT="$port" "$@") > "$out/$who.log" 2>&1 &
     pid=$!
     pids+=("$pid")
@@ -93,16 +100,26 @@ serve() {
         kill -0 "$pid" 2>/dev/null || { tail -20 "$out/$who.log"; return 1; }
         sleep .25
     done
-    timeout 1500 php "$here/$app/ask.php" "$port" "$DSN" "$out/$who.json"
+    (cd "$dir" && APP_ENV=production CACHE_STORE="$store" ASK_WORK="${runs[*]} queue:work --stop-when-empty" \
+        timeout 1500 php "$here/$app/ask.php" "$port" "$DSN" "$out/$who.json")
     kill -TERM "$pid"
     wait "$pid" 2>/dev/null || :
 }
-failed=0
-for app in "${apps[@]}"; do
+# queue_tables <who> <directory> <program>: the tables of the target's own queue, as its migrations
+# make them in an empty database, beside the application's.
+queue_tables() {
+    root -e 'DROP DATABASE IF EXISTS types_empty; CREATE DATABASE types_empty CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+    (use empty && cd "$2" && CACHE_STORE=memory timeout 120 "$3" migrate --force)
+    local t
+    for t in jobs failed_jobs job_batches job_batch_jobs; do root -e "CREATE TABLE types_$1.cognate_$t LIKE types_empty.cognate_$t"; done
+}
+one_app() {
     # The application's zone and the one its MySQL session has.
     # One round is one of these, or the application on SQLite.
     zones=(utc)
     case $app in times) zones=(utc berlin session) ;; numbers) zones=(utc berlin sao-paulo) ;; changes) zones=(utc sqlite sqlite-berlin) ;; esac
+    export QUEUE_CONNECTION=sync
+    [[ $app != stores ]] || export QUEUE_CONNECTION=database
     laravel=$work/$app
     cp -a "$skeleton" "$laravel"
     rm -f "$laravel/.env"
@@ -145,6 +162,11 @@ for app in "${apps[@]}"; do
             php "$repo/php/bin/cognate-facts" "$laravel" --work-dir "$out/facts" --out "$out/facts.json" --skip phpstan,lazy_loading
         )
         serve php 18501 "$laravel" php -S 127.0.0.1:18501 -t public public/index.php
+        if [[ $app == queries ]]; then
+            # What PHP answers a number compared with text, by statement.
+            jq -r '.[] | select(.case | test("^POST (tagged/|guests/leave)"))
+                | "PHP \(.code) \(.case) body=\(.body[0:60] | gsub("\\s+"; " ")) guests=\(.rows | fromjson | .guests | length)"' "$out/php.json"
+        fi
         for target in "${targets[@]}"; do
             use php
             made=$work/made/$target
@@ -167,17 +189,56 @@ for app in "${apps[@]}"; do
                 "$made/cognate/report.json" | sort | uniq -c
             if [[ $target == rust ]]; then
                 (cd "$made" && cargo build --bin types-rust)
+                [[ $app != stores ]] || queue_tables rust "$made" "$CARGO_TARGET_DIR/debug/types-rust"
                 serve rust 18502 "$made" "$CARGO_TARGET_DIR/debug/types-rust"
             else
                 (cd "$made" && go build -o "$work/types-go" .)
+                [[ $app != stores ]] || queue_tables go "$made" "$work/types-go"
                 serve go 18503 "$made" "$work/types-go"
             fi
             php "$here/compare.php" "$out/php.json" "$out/$target.json" "$app-$zone-$target" > "$out/$target.txt" || failed=1
             grep -A4 '^WRONG' "$out/$target.txt" | head -80 || :
             grep '^BY' "$out/$target.txt"
             grep '^SCORE' "$out/$target.txt" || failed=1
+            # `kept`: a value that may be a number, held in a variable, is refused by name, and so is
+            # a write of a model with an event of its own, and a variable a loop or a list leaves a value in.
+            # An `orWhere()` outside of a group and `pluck()` on the model's class aren't translated
+            # for any database.
+            # A plain `where()` with a field of decoded JSON is refused by name (checked below).
+            except='(kept/|either |priced |guests/list |moored/name |moored/listed )'
+            [[ $app$target != storesgo ]] || except=cached/
+            # A query on a relation whose keys are text isn't translated for Laravel Go.
+            [[ $app$target != queriesgo ]] || except="($except|tagged/flag/|tagged/strike)"
+            if [[ $app == queries ]] && ! jq -e '
+                def gaps($name): [.units[] | select(.id == "handler:App\\Http\\Controllers\\MooringController@" + $name) | .gaps[]?.construct];
+                gaps("claimedName") == ["MySQL query of a text column with a value that may be a number"]
+                and gaps("listed") == ["call of `MooringController::among()`, not translated"]' "$made/cognate/report.json" > /dev/null; then
+                echo "moored/name and moored/listed are refused by another name on $target"
+                failed=1
+            fi
+            if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -vE " $except"; then
+                grep '^501' "$out/$target.txt" | cut -c1-330 | sort -u -k3,3 | head -40
+                failed=1
+            fi
         done
     done
+}
+# An application that doesn't build is a failure of its own: the others still answer.
+broken=()
+for app in "${apps[@]}"; do
+    set +e
+    (
+        set -e
+        pids=() failed=0
+        trap stop EXIT
+        one_app
+        [[ $failed == 0 ]]
+    )
+    [[ $? == 0 ]] || broken+=("$app")
+    set -e
 done
-[[ $failed == 0 ]]
+if [[ ${#broken[@]} != 0 ]]; then
+    echo "FAILED: ${broken[*]} on ${targets[*]}"
+    exit 1
+fi
 echo "Every column type answers as PHP or says 501: ${apps[*]} on ${targets[*]}."
