@@ -1,7 +1,7 @@
 //! Sanctum's personal access tokens and `Hash::`: the generated app issues, reads and ends the same
 //! tokens with Sanctum's defaults, and names the setting that stops it where the app has others.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use cognate_gen::Generated;
 use cognate_gen::report::Status;
@@ -117,92 +117,10 @@ pub fn check(
     facts: &Path,
     schema: &Path,
 ) {
-    let read = |path: &Path| -> Value {
-        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
-    };
     for case in cases() {
         let what = case.what;
         let dir = tempfile::tempdir().unwrap();
-        let to = dir.path().join("app");
-        copy(app, &to);
-        let write = |path: &str, text: &str| {
-            let path = to.join(path);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, text).unwrap();
-        };
-        let user = std::fs::read_to_string(to.join("app/Models/User.php")).unwrap();
-        let at = user.find("class User").expect("the user model");
-        let brace = at + user[at..].find('{').unwrap() + 1;
-        write(
-            "app/Models/User.php",
-            &format!(
-                "{}\n    use \\Laravel\\Sanctum\\HasApiTokens;\n    {}\n{}",
-                &user[..brace],
-                case.user,
-                &user[brace..]
-            ),
-        );
-        let lock = to.join("composer.lock");
-        let mut packages = if lock.is_file() {
-            read(&lock)
-        } else {
-            json!({"packages": []})
-        };
-        packages["packages"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({"name": "laravel/sanctum", "version": "v4.3.0"}));
-        write("composer.lock", &packages.to_string());
-        write(
-            "app/Http/Controllers/TokenController.php",
-            &format!(
-                "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\User;\nuse Illuminate\\Http\\Request;\nuse Illuminate\\Support\\Facades\\Hash;\nuse Illuminate\\Validation\\ValidationException;\n\nclass TokenController extends Controller\n{{\n    public function enter(Request $request)\n    {{\n        $request->validate(['email' => 'required|email', 'password' => 'required']);\n        $user = User::where('email', $request->email)->first();\n        if (! $user || ! Hash::check($request->password, $user->password)) {{\n            throw ValidationException::withMessages(['email' => ['Wrong.']]);\n        }}\n\n        return response()->json(['token' => {}]);\n    }}\n\n    public function leave(Request $request)\n    {{\n        $request->user()->currentAccessToken()->delete();\n\n        return response()->json(['message' => 'Out']);\n    }}\n}}\n",
-                case.token
-            ),
-        );
-        if let Some((path, text)) = case.file {
-            write(path, text);
-        }
-        let mut facts = read(facts);
-        for (name, middleware) in [("enter", &["api"][..]), ("leave", case.leave)] {
-            let mut r = route(
-                &format!("api/{name}"),
-                &format!("{CLASS}@{name}"),
-                middleware,
-                json!([]),
-            );
-            r["method"] = json!("POST");
-            facts["laravel"]["routes"].as_array_mut().unwrap().push(r);
-        }
-        let mut schema = read(schema);
-        if case.table {
-            let columns: Vec<Value> = [
-                ("id", "integer"),
-                ("tokenable_type", "varchar"),
-                ("tokenable_id", "integer"),
-                ("name", "text"),
-                ("token", "varchar"),
-                ("abilities", "text"),
-                ("last_used_at", "datetime"),
-                ("expires_at", "datetime"),
-                ("created_at", "datetime"),
-                ("updated_at", "datetime"),
-            ]
-            .iter()
-            .enumerate()
-            .map(|(i, (name, ty))| json!({"name": name, "type": ty, "nullable": i > 4}))
-            .collect();
-            schema["tables"]
-                .as_array_mut()
-                .unwrap()
-                .push(json!({"name": "personal_access_tokens", "columns": columns, "primary_key": ["id"]}));
-        }
-        let (facts_file, schema_file) = (
-            dir.path().join("php-facts.json"),
-            dir.path().join("schema.json"),
-        );
-        std::fs::write(&facts_file, facts.to_string()).unwrap();
-        std::fs::write(&schema_file, schema.to_string()).unwrap();
+        let (to, facts_file, schema_file) = written(&case, app, facts, schema, dir.path());
         let got = generate(&to, &facts_file, &schema_file);
         // The database reads the token's ID: one past 64 bits is PostgreSQL's error, as in PHP.
         let keys = ["int_key(id, 64, ", "IntKey(r, id, 64, "];
@@ -239,4 +157,100 @@ pub fn check(
             }
         }
     }
+}
+
+/// Sanctum's defaults: the app, its facts and its schema.
+#[allow(dead_code)]
+pub fn write(app: &Path, facts: &Path, schema: &Path, dir: &Path) -> (PathBuf, PathBuf, PathBuf) {
+    written(&PLAIN, app, facts, schema, dir)
+}
+
+fn written(
+    case: &Case,
+    app: &Path,
+    facts: &Path,
+    schema: &Path,
+    dir: &Path,
+) -> (PathBuf, PathBuf, PathBuf) {
+    let read = |path: &Path| -> Value {
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    };
+    let to = dir.join("app");
+    copy(app, &to);
+    let write = |path: &str, text: &str| {
+        let path = to.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    let user = std::fs::read_to_string(to.join("app/Models/User.php")).unwrap();
+    let at = user.find("class User").expect("the user model");
+    let brace = at + user[at..].find('{').unwrap() + 1;
+    write(
+        "app/Models/User.php",
+        &format!(
+            "{}\n    use \\Laravel\\Sanctum\\HasApiTokens;\n    {}\n{}",
+            &user[..brace],
+            case.user,
+            &user[brace..]
+        ),
+    );
+    let lock = to.join("composer.lock");
+    let mut packages = if lock.is_file() {
+        read(&lock)
+    } else {
+        json!({"packages": []})
+    };
+    packages["packages"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"name": "laravel/sanctum", "version": "v4.3.0"}));
+    write("composer.lock", &packages.to_string());
+    write(
+        "app/Http/Controllers/TokenController.php",
+        &format!(
+            "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\User;\nuse Illuminate\\Http\\Request;\nuse Illuminate\\Support\\Facades\\Hash;\nuse Illuminate\\Validation\\ValidationException;\n\nclass TokenController extends Controller\n{{\n    public function enter(Request $request)\n    {{\n        $request->validate(['email' => 'required|email', 'password' => 'required']);\n        $user = User::where('email', $request->email)->first();\n        if (! $user || ! Hash::check($request->password, $user->password)) {{\n            throw ValidationException::withMessages(['email' => ['Wrong.']]);\n        }}\n\n        return response()->json(['token' => {}]);\n    }}\n\n    public function leave(Request $request)\n    {{\n        $request->user()->currentAccessToken()->delete();\n\n        return response()->json(['message' => 'Out']);\n    }}\n}}\n",
+            case.token
+        ),
+    );
+    if let Some((path, text)) = case.file {
+        write(path, text);
+    }
+    let mut facts = read(facts);
+    for (name, middleware) in [("enter", &["api"][..]), ("leave", case.leave)] {
+        let mut r = route(
+            &format!("api/{name}"),
+            &format!("{CLASS}@{name}"),
+            middleware,
+            json!([]),
+        );
+        r["method"] = json!("POST");
+        facts["laravel"]["routes"].as_array_mut().unwrap().push(r);
+    }
+    let mut schema = read(schema);
+    if case.table {
+        let columns: Vec<Value> = [
+            ("id", "integer"),
+            ("tokenable_type", "varchar"),
+            ("tokenable_id", "integer"),
+            ("name", "text"),
+            ("token", "varchar"),
+            ("abilities", "text"),
+            ("last_used_at", "datetime"),
+            ("expires_at", "datetime"),
+            ("created_at", "datetime"),
+            ("updated_at", "datetime"),
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, (name, ty))| json!({"name": name, "type": ty, "nullable": i > 4}))
+        .collect();
+        schema["tables"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"name": "personal_access_tokens", "columns": columns, "primary_key": ["id"]}));
+    }
+    let (facts_file, schema_file) = (dir.join("php-facts.json"), dir.join("schema.json"));
+    std::fs::write(&facts_file, facts.to_string()).unwrap();
+    std::fs::write(&schema_file, schema.to_string()).unwrap();
+    (to, facts_file, schema_file)
 }

@@ -197,6 +197,8 @@ mod queue_drivers;
 mod report_counts;
 #[path = "common/route_middleware.rs"]
 mod route_middleware;
+#[path = "common/silent_settings.rs"]
+mod silent_settings;
 
 #[test]
 fn translation_groups_stop_before_the_first_writer() {
@@ -12724,6 +12726,18 @@ fn a_handler_reads_the_user_and_logs_in_and_out() {
     login::check(&generate, &opts.app_dir, &opts.php_facts);
 }
 
+/// A macro PHP runs in place of a method, or JSON keys Eloquent doesn't change to snake case.
+#[test]
+fn what_a_provider_changes_isnt_translated_without_it() {
+    let opts = options("diff-app");
+    let generate = |app: &std::path::Path, facts: &std::path::Path| {
+        let mut opts = options("diff-app");
+        (opts.app_dir, opts.php_facts) = (app.to_owned(), facts.to_owned());
+        cognate_gen::generate(&opts).unwrap()
+    };
+    silent_settings::check(&generate, &opts.app_dir, &opts.php_facts);
+}
+
 /// `hasFile()` and `store()` of a file the handler validates.
 #[test]
 fn a_validated_file_is_stored_on_a_local_disk() {
@@ -13481,6 +13495,11 @@ const DROPPED: &[(&str, &str, &str)] = &[
         "callSilently/2",
         "CallsCommands::callSilently($command, array $arguments = [])",
     ),
+    (
+        "*",
+        "callSilent/2",
+        "CallsCommands::callSilent($command, array $arguments = [])",
+    ),
     ("*", "create/1", "Builder::create(array $attributes = [])"),
     (
         "*",
@@ -14074,16 +14093,28 @@ fn a_translated_call_reads_all_of_its_arguments() {
     let work = |thread: usize, known: Option<&BTreeSet<String>>| {
         let seen = &seen[thread];
         let mut known = known.cloned();
-        for at in (thread..=FIXTURES.len()).step_by(4) {
+        for at in (thread..FIXTURES.len() + asked_calls::APPS.len()).step_by(4) {
             let dir;
             let (fixture, opts) = match FIXTURES.get(at) {
                 Some(fixture) => (*fixture, options(fixture)),
                 None => {
-                    let mut opts = options("diff-app");
+                    let (name, of) = asked_calls::APPS[at - FIXTURES.len()];
+                    let mut opts = options(of);
+                    let SchemaSource::File(schema) = &opts.schema else {
+                        panic!("the fixture's schema is a file");
+                    };
+                    let schema = schema.clone();
                     dir = tempfile::tempdir().unwrap();
-                    (opts.app_dir, opts.php_facts) =
-                        asked_calls::write(&opts.app_dir, &opts.php_facts, dir.path());
-                    ("asked-calls", opts)
+                    let (app, facts, schema) = asked_calls::write(
+                        name,
+                        &opts.app_dir,
+                        &opts.php_facts,
+                        &schema,
+                        dir.path(),
+                    );
+                    (opts.app_dir, opts.php_facts) = (app, facts);
+                    opts.schema = SchemaSource::File(schema);
+                    (name, opts)
                 }
             };
             let analyze = || {
@@ -14203,4 +14234,9 @@ fn a_translated_call_reads_all_of_its_arguments() {
         all.quiet,
     );
     assert!(all.calls > 3000 && all.bodies.len() > 600, "{counts}");
+    let missed: Vec<_> = asked_calls::NAMES
+        .iter()
+        .filter(|name| !all.names.contains(**name))
+        .collect();
+    assert!(missed.is_empty(), "never asked: {missed:?} ({counts})");
 }
