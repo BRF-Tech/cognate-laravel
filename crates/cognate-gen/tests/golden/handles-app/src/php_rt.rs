@@ -931,6 +931,60 @@ pub enum Numeric {
     Float(f64),
 }
 
+/// `ZEND_THREEWAY_COMPARE` of two numbers: 1 where neither is smaller, NAN included.
+pub fn order_numbers(a: &Numeric, b: &Numeric) -> i32 {
+    let (x, y) = match (a, b) {
+        (Numeric::Int(x), Numeric::Int(y)) => return x.cmp(y) as i32,
+        (Numeric::Int(x), Numeric::Float(y)) => (*x as f64, *y),
+        (Numeric::Float(x), Numeric::Int(y)) => (*x, *y as f64),
+        (Numeric::Float(x), Numeric::Float(y)) => (*x, *y),
+    };
+    if x == y {
+        0
+    } else if x < y {
+        -1
+    } else {
+        1
+    }
+}
+
+/// Where a numeric string that is read as a float is an integer past PHP's int: 1 above, -1 below,
+/// 0 if it isn't one (`_is_numeric_string_ex`'s `oflow_info`: 20 digits or more before the point
+/// count as one).
+fn past_int(s: &[u8]) -> i32 {
+    let mut text = s.iter().copied().filter(|c| !php_blank(*c)).peekable();
+    let below = text.next_if(|c| matches!(c, b'+' | b'-')) == Some(b'-');
+    let digits: Vec<u8> = text.skip_while(|c| *c == b'0').collect();
+    let whole = digits.iter().take_while(|c| c.is_ascii_digit()).count();
+    if whole < digits.len() && whole < 20 {
+        0
+    } else if below {
+        -1
+    } else {
+        1
+    }
+}
+
+/// `<=>` of two strings (`zendi_smart_str_compare`): two numeric strings as numbers, others byte by
+/// byte. Two that are the same infinite float, or integers past the same end of PHP's int, compare
+/// as text.
+pub fn compare_texts(a: &[u8], b: &[u8]) -> i32 {
+    let texts = a.cmp(b) as i32;
+    let (Some((n, true)), Some((m, true))) = (numeric_prefix(a), numeric_prefix(b)) else {
+        return texts;
+    };
+    match (&n, &m) {
+        (Numeric::Float(f), Numeric::Float(g))
+            if f == g && (f.is_infinite() || past_int(a) != 0 && past_int(a) == past_int(b)) =>
+        {
+            texts
+        }
+        (Numeric::Int(_), Numeric::Float(_)) if past_int(b) != 0 => -past_int(b),
+        (Numeric::Float(_), Numeric::Int(_)) if past_int(a) != 0 => past_int(a),
+        _ => order_numbers(&n, &m),
+    }
+}
+
 /// The blanks PHP allows around a numeric string.
 fn php_blank(c: u8) -> bool {
     matches!(c, b' ' | b'\t' | b'\n' | b'\r' | b'\x0b' | b'\x0c')
@@ -1481,10 +1535,7 @@ pub fn compare(a: &Value, b: &Value) -> i32 {
     use Value::*;
     match (a, b) {
         (Int(_) | Float(_), Int(_) | Float(_)) => cmp_num(a, b),
-        (Str(x), Str(y)) => match (numeric_str(x), numeric_str(y)) {
-            (Some(n), Some(m)) => cmp_num(&n, &m),
-            _ => sign(x.as_bytes().cmp(y.as_bytes())),
-        },
+        (Str(x), Str(y)) => compare_texts(x.as_bytes(), y.as_bytes()),
         (Float(f), Str(_)) if f.is_nan() => 1,
         (Int(_) | Float(_), Str(s)) => match numeric_str(s) {
             Some(n) => cmp_num(a, &n),
