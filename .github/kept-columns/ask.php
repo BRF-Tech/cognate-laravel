@@ -38,6 +38,18 @@ foreach ([1, 2, 3, 4] as $id) {
         }
     }
 }
+foreach ([1, 2, 3, 4] as $id) {
+    $same = ['', 'a', 'b', 'c', 'd'][$id];
+    foreach (['new', $same] as $name) {
+        $cases[] = ['PUT', "lanterns/$id/name", ['name' => $name]];
+    }
+    $cases[] = ['PUT', "lanterns/$id/spare", ['other' => 1]];
+    foreach ([true, false] as $on) {
+        $cases[] = ['PUT', "lanterns/$id/spare", ['spare' => $on]];
+        $cases[] = ['POST', "lanterns/$id/active", ['active' => $on]];
+        $cases[] = ['POST', 'lanterns/lit', ['name' => $same, 'active' => $on]];
+    }
+}
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];
 foreach ($cases as [$m, $path, $body]) {
