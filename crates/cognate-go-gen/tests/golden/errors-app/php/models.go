@@ -35,6 +35,16 @@ func WithCentral(ctx context.Context, central *db.DB) context.Context {
 	return context.WithValue(ctx, centralKey{}, central)
 }
 
+// centralDatabase is ctx on the central database, for code that runs in a tenant.
+func centralDatabase(ctx context.Context) (context.Context, bool) {
+	central, ok := ctx.Value(centralKey{}).(*db.DB)
+	if !ok {
+		return ctx, false
+	}
+
+	return central.Context(ctx), true
+}
+
 // OnCentral runs fn with r on the app's default (central) database: a query on the
 // connection a model names ($connection = 'pgsql', stancl's CentralConnection) inside a
 // tenant. Outside one the default connection is the central one already, and so it is in
