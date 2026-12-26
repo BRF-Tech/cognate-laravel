@@ -1042,8 +1042,8 @@ pub(crate) fn analyze_with_tables(
         let target = if refused {
             None
         } else if r.action == "Illuminate\\Routing\\RedirectController" {
-            match find_redirect(&redirects, &r.uri) {
-                Some(source) => {
+            match find_redirect(&redirects, &r.uri).map(|s| (s.status, s)) {
+                Some((Some(status), source)) => {
                     // PHP's `RedirectController`, written out: laravel-rust's `route.redirect`
                     // answers with another `Location` and no body.
                     let function = names::unique(
@@ -1054,13 +1054,23 @@ pub(crate) fn analyze_with_tables(
                         function: function.clone(),
                         route: label.clone(),
                         destination: source.to.clone(),
-                        status: source.status,
+                        status,
                         source: source.at.clone(),
                     });
                     Some(RouteTarget::Handler {
                         module: REDIRECTS_MODULE.to_owned(),
                         function,
                     })
+                }
+                Some((None, source)) => {
+                    unit_gaps.push(Gap {
+                        class: GapClass::NotYet,
+                        construct: "Route::redirect() with a computed status".to_owned(),
+                        location: source.at,
+                        evidence: String::new(),
+                        bridge: None,
+                    });
+                    None
                 }
                 None => {
                     unit_gaps.push(Gap {
@@ -4564,7 +4574,8 @@ struct RedirectSource {
     from: String,
     /// The destination as written.
     to: String,
-    status: u16,
+    /// `None`: not a number written in the code.
+    status: Option<u16>,
     /// `routes/web.php:12`.
     at: Option<String>,
 }
@@ -4607,11 +4618,12 @@ fn redirect_sources(facts: &Facts) -> Vec<RedirectSource> {
                         (Expr::positional(args, 0), Expr::positional(args, 1))
                 {
                     let status = if method == "permanentRedirect" {
-                        301
+                        Some(301)
                     } else {
                         match Expr::positional(args, 2) {
-                            Some(Expr::Int(s)) => *s as u16,
-                            _ => 302,
+                            None => Some(302),
+                            Some(Expr::Int(s)) => u16::try_from(*s).ok(),
+                            Some(_) => None,
                         }
                     };
                     // The line of the call: the first line naming the method and the source

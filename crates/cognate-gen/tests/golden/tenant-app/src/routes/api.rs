@@ -387,12 +387,21 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD api/v1/murals/{id}/layers
     route.get("/v1/murals/{id}/layers", handlers::mural_controller::layers)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/note-counts
+    route.get("/v1/note-counts", handlers::note_controller::counted)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/note-counts/apart
+    route.get("/v1/note-counts/apart", handlers::note_controller::counted_apart)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // GET|HEAD api/v1/notes
     route.get("/v1/notes", handlers::note_controller::index)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // POST api/v1/notes/{id}/archive
     route.post("/v1/notes/{id}/archive", handlers::note_controller::archive)
         .middleware(middleware::tenant_from_signed_token::tenant_from_signed_token);
+    // GET|HEAD api/v1/notes/{id}/following
+    route.get("/v1/notes/{id}/following", handlers::note_controller::following)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // POST api/v1/notes/{id}/seen
     route.post("/v1/notes/{id}/seen", handlers::note_controller::seen)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);

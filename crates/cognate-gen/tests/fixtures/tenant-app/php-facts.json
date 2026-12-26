@@ -3169,6 +3169,42 @@
                     "api"
                 ],
                 "path": "app/Http/Controllers/FathomletController.php:96"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/note-counts",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@counted",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/NoteController.php:54"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/note-counts/apart",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@countedApart",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/NoteController.php:60"
+            },
+            {
+                "domain": null,
+                "method": "GET|HEAD",
+                "uri": "api/v1/notes/{id}/following",
+                "name": null,
+                "action": "App\\Http\\Controllers\\NoteController@following",
+                "middleware": [
+                    "api",
+                    "App\\Http\\Middleware\\TenantFromAccessKey"
+                ],
+                "path": "app/Http/Controllers/NoteController.php:66"
             }
         ],
         "models": [

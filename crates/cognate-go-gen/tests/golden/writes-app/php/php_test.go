@@ -3192,6 +3192,11 @@ func failsClosed(err error) bool {
 // Where PHP goes on and the generated code can't, it stops with its 501, which no catch of the
 // app takes; the app's render callbacks don't see it, and the body doesn't say why.
 func TestWhatIsntTranslatedIsAGuard(t *testing.T) {
+	kept := []any{"9223372036854775808", "9223372036854775809", int64(9007199254740992), int64(9007199254740993), "1"}
+	got, err := CollUnique(append(slices.Clone(kept), "01", int64(1), 1.0))
+	if err != nil || !Identical(got, kept) {
+		t.Errorf("unique() = %#v, %v; PHP keeps %#v", got, err, kept)
+	}
 	list := []any{[]any{int64(1)}, []any{int64(1)}}
 	if _, err := CollUnique(list); !failsClosed(err) {
 		t.Errorf("unique() of lists: %v, want the 501", err)

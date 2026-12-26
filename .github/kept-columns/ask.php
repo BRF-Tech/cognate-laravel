@@ -100,6 +100,15 @@ foreach (['first', 'firstSafe', 'firstAsked'] as $page) {
     $cases[] = ['GET', "page/$page/a", null];
     $cases[] = ['GET', "page/$page/gone", null];
 }
+// The right side of a choice, which PHP comes to only when the left doesn't answer.
+foreach (['inputFinds', 'inputWrites', 'inputCalls', 'queryFinds', 'queryCalls', 'chained', 'assigned', 'keyFinds', 'keyCalls', 'shortFinds', 'shortCalls', 'shortHeader', 'branch', 'either', 'both', 'matched', 'given', 'stopped', 'plain'] as $side) {
+    foreach (['', '?v=0', '?v=x', '?v=', '?w=y'] as $sent) {
+        $cases[] = ['GET', "right/$side$sent", null];
+    }
+}
+foreach ([1, 2, 3, 4] as $id) {
+    $cases[] = ['GET', "lanterns/$id/right", null];
+}
 // Calls with an argument that changes the answer; a header of theirs is part of it.
 foreach ([
     'present', 'absent', 'absentAlone', 'absentFile', 'under', 'nothing', 'item', 'pastItems', 'items', 'branch',

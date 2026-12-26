@@ -69,6 +69,44 @@ fn floats_print_as_php_prints_them() {
     );
 }
 
+/// PHP's `<`, `<=`, `>`, `>=` and `==` of every pair of php/tests/fixtures/view-comparisons.json.
+#[test]
+fn comparisons_are_php_8s() {
+    let table: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../php/tests/fixtures/view-comparisons.json"
+    ))
+    .unwrap();
+    let values: Vec<Value> = table["values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| {
+            let text = v[1].as_str().unwrap();
+            match v[0].as_str().unwrap() {
+                "null" => Value::Null,
+                "bool" => Value::Bool(text == "true"),
+                "int" => Value::Int(text.parse().unwrap()),
+                "float" => Value::Float(text.parse().unwrap()),
+                _ => Value::from(text),
+            }
+        })
+        .collect();
+    for (a, row) in values.iter().zip(table["rows"].as_array().unwrap()) {
+        for (b, digit) in values.iter().zip(row.as_str().unwrap().chars()) {
+            let answers = [
+                php_rt::lt(a, b),
+                php_rt::le(a, b),
+                php_rt::gt(a, b),
+                php_rt::ge(a, b),
+            ];
+            let made: u32 = (0..4).map(|i| u32::from(answers[i]) << i).sum();
+            let php = digit.to_digit(16).unwrap();
+            assert_eq!(made, php, "{a:?} beside {b:?}");
+            assert_eq!(php_rt::loose_eq(a, b), php & 10 == 10, "{a:?} == {b:?}");
+        }
+    }
+}
+
 #[test]
 fn round_follows_the_apps_php_range() {
     use php_round::{Rounding, round_83, round_84};

@@ -23,6 +23,39 @@ foreach ([1, 2, 3, 4] as $id) {
         }
     }
 }
+foreach (['asked', 'guarded'] as $path) {
+    foreach (['', '?dir=', '?dir=asc', '?dir=ASC', '?dir=desc', '?dir=DESC', '?dir=down'] as $dir) {
+        $cases[] = ['GET', "sorted/$path$dir", null];
+    }
+}
+foreach (['falling', 'capitals', 'rising', 'down', 'missing'] as $path) {
+    $cases[] = ['GET', "sorted/$path", null];
+}
+foreach (['asked', 'one', 'strict', 'loose', 'guarded'] as $path) {
+    foreach (['1', '01', 'a', 'b'] as $code) {
+        foreach ($path === 'asked' || $path === 'guarded' ? ['', '&strict=yes', '&strict=no'] : [''] as $strict) {
+            $cases[] = ['GET', "listed/$path?code=$code$strict", null];
+        }
+    }
+}
+foreach (['', '0', '00', '-0', '1', '10', '010', '1e1', '1.0e1', '10x', '2.5', '2.50', 'abc', 'ABC', 'null', '9223372036854775807', '9223372036854775808', '9223372036854775809'] as $code) {
+    $cases[] = ['GET', "listed/mixed?code=$code", null];
+    $cases[] = ['GET', "listed/loose?code=$code", null];
+}
+$cases[] = ['GET', 'listed/mixed', null];
+$cases[] = ['GET', 'listed/once', null];
+foreach (['10', '1e1', '1E1', '1', '1.0', '1.50', '0.5', '9223372036854775808.0', '9223372036854775808', 'a', ''] as $code) {
+    foreach (['exponent', 'capital', 'withWord', 'withDigit', 'half', 'whole', 'point', 'spaceBefore', 'spaceAfter', 'zero', 'past', 'held', 'constant', 'made', 'searched', 'service', 'serviceSearched', 'serviceGiven', 'serviceWords', 'guarded'] as $path) {
+        $cases[] = ['GET', "written/$path?code=$code", null];
+    }
+    foreach (['held', 'constant', 'words', 'sent'] as $path) {
+        $cases[] = ['GET', "plain/$path?code=$code&codes[]=1e1", null];
+    }
+}
+// PHP answers moved/computed itself (test-mysql-types.sh reads the report): no PHP runs behind a target.
+foreach (['written', 'plain'] as $path) {
+    $cases[] = ['GET', "moved/$path", null];
+}
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];
 foreach ($cases as [$m, $path, $body]) {

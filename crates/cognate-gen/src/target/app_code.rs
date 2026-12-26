@@ -1254,6 +1254,22 @@ pub fn app_expr(e: &AppE) -> String {
             }
             _ => unreachable!("load_order takes JSON and the paths"),
         },
+        // PHP evaluates the right side of `??` only when the left is null.
+        AppE::Php {
+            op: op @ ("json_or" | "or_else"),
+            args,
+        } if args.len() == 2 && !crate::body::lazy::costless(&args[1]) => {
+            let missing = if *op == "json_or" {
+                "is_null"
+            } else {
+                "is_none"
+            };
+            format!(
+                "{{ let cognate_left = {}; if cognate_left.{missing}() {{ {} }} else {{ cognate_left }} }}",
+                top(&args[0]),
+                top(&args[1])
+            )
+        }
         AppE::Php { op, args } => {
             let a: Vec<String> = args.iter().map(expr).collect();
             let q = if FALLIBLE.contains(op) { "?" } else { "" };

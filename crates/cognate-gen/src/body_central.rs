@@ -1,0 +1,199 @@
+//! Models whose rows are in the application's own database while a tenant is current: PHP sends
+//! their queries to stancl/tenancy's central connection (`ir::Model::central`, MySQL).
+//!
+//! A generated query names that connection (`AppQuery::connection`, `Upsert::connection`); no
+//! other read or write does. One of those would use the tenant's database, so each translated
+//! statement is walked, and one that has it is a gap.
+//!
+//! What such a query holds (a value of its clauses, of a row it writes) is run where the query is,
+//! on both targets, where PHP reads it on the current connection first: another query there is a
+//! gap too, on every database.
+
+use super::app::{AppE, AppS};
+use super::walk::{Visit, each_call_in_stmts};
+use super::{E, S, T};
+use crate::php::{Arg, Expr};
+use crate::report::GapClass;
+
+/// `Model::query()->find($id)` for `Model::find($id)`, and `get()` for `all()`: a query, which
+/// names the connection.
+pub(super) fn query(class: &str, method: &str, args: &[Arg]) -> Expr {
+    let all = method == "all";
+    Expr::MethodCall {
+        object: Box::new(Expr::StaticCall {
+            class: class.to_owned(),
+            method: "query".to_owned(),
+            args: Vec::new(),
+        }),
+        method: if all { "get" } else { method }.to_owned(),
+        args: args.to_vec(),
+        nullsafe: false,
+    }
+}
+
+impl T<'_, '_> {
+    pub(super) fn central(&self, model: &str) -> bool {
+        self.ctx
+            .app
+            .and_then(|a| a.model(model))
+            .is_some_and(|m| m.central)
+    }
+
+    /// The connection `Model::on($name)` reads: for a central model the central one, whatever the
+    /// name. `on()` sets the model's connection, and its `getConnectionName()` doesn't read it.
+    pub(super) fn connection_read(&self, class: &str, model: &str, name: &str) -> String {
+        self.central(model)
+            .then(|| self.pinned_connection(class))
+            .flatten()
+            .unwrap_or_else(|| name.to_owned())
+    }
+
+    /// Whether the body of the app's function shows that it uses no database: it, and each function
+    /// it calls, is translated and has only what [`computes`].
+    fn reads_no_rows(&self, function: &str) -> bool {
+        let Some(app) = self.ctx.app else {
+            return false;
+        };
+        let mut seen = std::collections::BTreeSet::from([function.to_owned()]);
+        let mut next = vec![function.to_owned()];
+        while let Some(name) = next.pop() {
+            let Some(body) = app.body_of(&name) else {
+                return false;
+            };
+            let mut plain = true;
+            each_call_in_stmts(&body, &mut |v| {
+                plain &= computes(v);
+                if let Visit::Call { function, .. } = v
+                    && seen.insert(function.to_owned())
+                {
+                    next.push(function.to_owned());
+                }
+            });
+            if !plain {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Whether a translated statement reads or writes a central model on the current
+    /// connection, or another query inside one that names its connection: a gap then.
+    pub(super) fn leaves_central(&mut self, line: u32, stmts: &[S]) -> bool {
+        let mut found = std::collections::BTreeSet::new();
+        let mut moved = std::collections::BTreeSet::new();
+        each_call_in_stmts(stmts, &mut |v| match v {
+            Visit::OwnConnection(model) if self.central(model) => {
+                found.insert(format!("`{model}`"));
+            }
+            Visit::Moved(what) => {
+                moved.insert(format!("`{what}`"));
+            }
+            Visit::MovedCall(function) if !self.reads_no_rows(function) => {
+                moved.insert(format!("`{function}`"));
+            }
+            _ => {}
+        });
+        if !moved.is_empty() {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "query inside one on a named connection",
+                moved.into_iter().collect::<Vec<_>>().join(", "),
+            );
+            return true;
+        }
+        if found.is_empty() {
+            return false;
+        }
+        self.gap(
+            line,
+            GapClass::NotYet,
+            "use of a model on the central connection without a query of its own",
+            found.into_iter().collect::<Vec<_>>().join(", "),
+        );
+        true
+    }
+}
+
+/// Whether `v` is known to use no database: values computed from other values, the request's own,
+/// the configuration's and texts. Whatever isn't listed may use one.
+fn computes(v: Visit<'_>) -> bool {
+    match v {
+        Visit::Expr(e) => match e {
+            E::Str(_)
+            | E::Int(_)
+            | E::Float(_)
+            | E::Bool(_)
+            | E::Null
+            | E::Var(..)
+            | E::JsonObject(_)
+            | E::JsonArray(_)
+            | E::ToJson(_)
+            | E::Format(_)
+            | E::Binary(..)
+            | E::Not(_)
+            | E::Field(..)
+            | E::Uuid
+            | E::ToText(_)
+            | E::IfElse(..)
+            | E::UnwrapOr(..)
+            | E::Func(..)
+            | E::Some(_)
+            | E::Trans { .. }
+            | E::Locale
+            | E::DefaultLocale
+            | E::Header(_)
+            | E::BearerToken
+            | E::Elvis(..)
+            | E::IsNull(..)
+            | E::FieldIsNull { .. }
+            | E::Now
+            | E::Input(_)
+            | E::JsonTruthy(_)
+            | E::JsonGet { .. } => true,
+            E::App(a) => matches!(
+                **a,
+                AppE::Call { .. }
+                    | AppE::Php { .. }
+                    | AppE::QueryParam(_)
+                    | AppE::RouteParam(_)
+                    | AppE::ClientIp
+                    | AppE::Url(_)
+                    | AppE::OptField { .. }
+                    | AppE::MustField { .. }
+                    | AppE::Widen(..)
+                    | AppE::OptChain { .. }
+                    | AppE::OptThen { .. }
+                    | AppE::MatchSome { .. }
+                    | AppE::Clock { .. }
+            ),
+            _ => false,
+        },
+        Visit::Stmt(s) => match s {
+            S::Let { .. }
+            | S::Assign { .. }
+            | S::If { .. }
+            | S::ForEach { .. }
+            | S::Return(_)
+            | S::ReturnUnit
+            | S::ReturnValue(_)
+            | S::Abort(_)
+            | S::AbortWith(..)
+            | S::LetSome { .. }
+            | S::Expr(_) => true,
+            S::App(a) => matches!(
+                **a,
+                AppS::Throw(_)
+                    | AppS::Return(_)
+                    | AppS::ReturnVoid
+                    | AppS::Effect(_)
+                    | AppS::Declare { .. }
+                    | AppS::While { .. }
+            ),
+            _ => false,
+        },
+        Visit::Call { tenant, .. } => !tenant,
+        Visit::Var(_) | Visit::Op { .. } => true,
+        _ => false,
+    }
+}
