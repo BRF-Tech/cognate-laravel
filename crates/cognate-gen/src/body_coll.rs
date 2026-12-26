@@ -221,6 +221,15 @@ impl T<'_, '_> {
         list: E,
         ty: &Ty,
     ) -> Option<(E, Ty)> {
+        if !args.iter().all(php::Arg::plain) {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "collection method with named or spread arguments",
+                format!("`->{method}()`"),
+            );
+            return None;
+        }
         let op = |o: CollOp| E::App(Box::new(AppE::ModelColl(Box::new(o))));
         let count = |c: super::loops::CollE| E::App(Box::new(AppE::Coll(Box::new(c))));
         match ty {

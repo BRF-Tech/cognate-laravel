@@ -150,14 +150,17 @@
 //!   caught exception thrown again, another thrown from the catch, `abort()` caught as an
 //!   HttpException, the database's error and any Throwable.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use cognate_gen::report::GapClass;
 use cognate_gen::{Options, SchemaSource};
 
 #[path = "common/api_tokens.rs"]
 mod api_tokens;
+#[path = "common/asked_calls.rs"]
+mod asked_calls;
 #[path = "common/enum_json.rs"]
 mod enum_json;
 #[path = "common/form_requests.rs"]
@@ -13465,4 +13468,739 @@ fn a_service_reached_without_middleware_still_has_its_hash_helper() {
             .is_some_and(|code| code.contains("middleware::sha256_hex("))
     );
     assert!(files["src/http/middleware/mod.rs"].contains("pub fn sha256_hex("));
+}
+
+/// Laravel's methods that don't read an argument, or for which it is what they have without it:
+/// the change (`*`: any value), the call with its number of arguments, and the method in Laravel 13.
+/// A name that isn't a parameter's is an `Error` in PHP, so none of those is here.
+const DROPPED: &[(&str, &str, &str)] = &[
+    ("*", "advance/1", "ProgressBar::advance(int $step = 1)"),
+    ("*", "argument/1", "InteractsWithIO::argument($key = null)"),
+    (
+        "*",
+        "callSilently/2",
+        "CallsCommands::callSilently($command, array $arguments = [])",
+    ),
+    ("*", "create/1", "Builder::create(array $attributes = [])"),
+    (
+        "*",
+        "createProgressBar/1",
+        "SymfonyStyle::createProgressBar(int $max = 0)",
+    ),
+    ("*", "enum/1", "Rule::enum($type)"),
+    ("*", "exists/2", "Rule::exists($table, $column = 'NULL')"),
+    (
+        "*",
+        "firstOrCreate/2",
+        "Builder::firstOrCreate(array $attributes = [], $values = [])",
+    ),
+    (
+        "*",
+        "firstOrNew/2",
+        "Builder::firstOrNew(array $attributes = [], array $values = [])",
+    ),
+    ("*", "guard/1", "AuthManager::guard($name = null)"),
+    ("*", "newLine/1", "InteractsWithIO::newLine($count = 1)"),
+    ("*", "on/1", "Model::on($connection = null)"),
+    ("*", "option/1", "InteractsWithIO::option($key = null)"),
+    ("*", "query/0", "Model::query()"),
+    ("*", "remove/1", "Store::remove($key)"),
+    (
+        "*",
+        "updateOrCreate/2",
+        "Builder::updateOrCreate(array $attributes, $values = [])",
+    ),
+    (
+        "False",
+        "boolean/1",
+        "InteractsWithData::boolean($key = null, $default = false)",
+    ),
+    (
+        "False",
+        "regenerate/0",
+        "Store::regenerate($destroy = false)",
+    ),
+    (
+        "Null",
+        "detach/0",
+        "InteractsWithPivotTable::detach($ids = null, $touch = true)",
+    ),
+    (
+        "Null",
+        "get/1",
+        "PendingRequest::get(string $url, $query = null)",
+    ),
+    (
+        "Null",
+        "head/1",
+        "PendingRequest::head(string $url, $query = null)",
+    ),
+    (
+        "Null",
+        "line/1",
+        "InteractsWithIO::line($string, $style = null, $verbosity = null)",
+    ),
+    (
+        "Null",
+        "retry/2",
+        "PendingRequest::retry($times, $sleepMilliseconds = 0, ?callable $when = null, ..)",
+    ),
+    (
+        "Null",
+        "belongsTo/1",
+        "HasRelationships::belongsTo($related, $foreignKey = null, ..)",
+    ),
+    (
+        "Null",
+        "belongsTo/2",
+        "HasRelationships::belongsTo($related, $foreignKey = null, $ownerKey = null, ..)",
+    ),
+    (
+        "Null",
+        "belongsToMany/1",
+        "HasRelationships::belongsToMany($related, $table = null, ..)",
+    ),
+    (
+        "Null",
+        "belongsToMany/2",
+        "HasRelationships::belongsToMany($related, $table = null, $foreignPivotKey = null, ..)",
+    ),
+    (
+        "Null",
+        "hasMany/1",
+        "HasRelationships::hasMany($related, $foreignKey = null, ..)",
+    ),
+    (
+        "Null",
+        "morphMany/2",
+        "HasRelationships::morphMany($related, $name, $type = null, ..)",
+    ),
+    (
+        "Null",
+        "morphTo/0",
+        "HasRelationships::morphTo($name = null, ..)",
+    ),
+    (
+        "Null",
+        "withTimestamps/0",
+        "BelongsToMany::withTimestamps($createdAt = null, ..)",
+    ),
+];
+
+/// Calls that are read by their name alone, to refuse what they change, whatever they are given.
+const REFUSING: &[&str] = &[
+    // The model's queries: `global_scope`.
+    "addGlobalScope/1",
+    "addGlobalScope/2",
+    // Its casts.
+    "mergeCasts/1",
+    // What `fill()` keeps.
+    "mergeFillable/1",
+    // `update() with options`.
+    "update/2",
+];
+
+/// `show`: `Text Rule->enum/1`, `Null enum/1`.
+fn dropped_as_php_does(show: &str) -> bool {
+    let (change, call) = show.split_once(' ').unwrap();
+    let call = call.rsplit("->").next().unwrap();
+    let known = DROPPED.iter().any(|(any, known, _)| {
+        *known == call && (*any == change || *any == "*" && change != "Name")
+    });
+    known || REFUSING.contains(&call)
+}
+
+/// The methods an app's classes declare, with whether each may read an argument it has no
+/// parameter for.
+struct Declared {
+    methods: BTreeMap<String, Vec<(String, bool)>>,
+}
+
+impl Declared {
+    fn of(facts: &cognate_gen::facts::Facts) -> Self {
+        use cognate_gen::php::{Expr, visit_stmt};
+        let mut methods: BTreeMap<String, Vec<(String, bool)>> = BTreeMap::new();
+        for path in facts.app_php_files() {
+            let Some(file) = facts.parse(&path) else {
+                continue;
+            };
+            for class in &file.classes {
+                for method in &class.methods {
+                    let mut all = method.params.iter().any(|p| p.variadic);
+                    for s in &method.body {
+                        visit_stmt(s, &mut |e| {
+                            all |= matches!(e, Expr::Call(f, _) if f.starts_with("func_"));
+                        });
+                    }
+                    let known = methods.entry(method.name.to_ascii_lowercase());
+                    known.or_default().push((class.fqn.clone(), all));
+                }
+            }
+        }
+        Self { methods }
+    }
+
+    /// Whether `call` in a method of `caller` is one of the app's own methods, which PHP gives an
+    /// argument it has no parameter for without a word: `Class::method()` of the class that
+    /// declares it, or the method of an object of a class that isn't a controller.
+    fn ignores(&self, caller: &str, call: &cognate_gen::php_args::Called) -> bool {
+        let Some(known) = self.methods.get(&call.method.to_ascii_lowercase()) else {
+            return false;
+        };
+        let class = match call.on.as_str() {
+            "$this" | "self" | "static" => Some(caller),
+            on if on.contains('\\') => Some(on),
+            _ => None,
+        };
+        let mut own = known
+            .iter()
+            .filter(|(c, _)| match class {
+                Some(class) => c == class,
+                None => !c.contains("\\Controllers\\"),
+            })
+            .peekable();
+        own.peek().is_some() && own.all(|(_, all)| !all)
+    }
+}
+
+/// What is translated of a PHP method.
+#[derive(Debug, PartialEq)]
+struct Shown {
+    /// The body, with the rules the method validates by.
+    text: String,
+    /// Where it answers 501.
+    stop: String,
+    whole: bool,
+    /// The line of the statement it answers 501 from.
+    cut: Option<u32>,
+}
+
+/// Every translated body, by its PHP method.
+fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, Shown> {
+    use cognate_gen::php_ir::{ClassBody, MethodBody};
+    let whole = |text, stop| Shown {
+        text,
+        stop,
+        whole: true,
+        cut: None,
+    };
+    // Only where: what the rest has isn't translated.
+    let stops = |cut: &Option<cognate_gen::body::Cut>| cut.as_ref().map(|c| c.location.clone());
+    let line = |cut: &Option<cognate_gen::body::Cut>| {
+        let (_, line) = cut.as_ref()?.location.rsplit_once(':')?;
+        line.parse().ok()
+    };
+    let mut out: BTreeMap<String, Shown> = app
+        .handlers
+        .iter()
+        .flat_map(|m| &m.handlers)
+        .filter_map(|h| match &h.body {
+            cognate_gen::body::Body::Translated(t) => Some((
+                h.php.replace('@', "::"),
+                Shown {
+                    text: format!("{:?} {:?}", t.params, t.stmts),
+                    stop: format!("{:?} {:?}", stops(&t.cut), t.runtime_gaps),
+                    whole: t.cut.is_none(),
+                    cut: line(&t.cut),
+                },
+            )),
+            cognate_gen::body::Body::Stub(_) => None,
+        })
+        .collect();
+    for f in &app.app_fns {
+        if let Ok(body) = &f.body {
+            out.insert(
+                f.key.clone(),
+                Shown {
+                    text: format!("{body:?}"),
+                    stop: format!("{:?} {:?}", stops(&f.cut), f.runtime_gaps),
+                    whole: f.cut.is_none(),
+                    cut: line(&f.cut),
+                },
+            );
+        }
+    }
+    for item in app.services.iter().flat_map(|m| &m.items) {
+        let methods = match &item.body {
+            ClassBody::Struct(s) => &s.methods,
+            ClassBody::Enum(e) => &e.methods,
+            ClassBody::Trait(_) => continue,
+        };
+        for m in methods {
+            if let MethodBody::Translated { block, .. } = &m.body {
+                let key = format!("{}::{}", item.class.fqn, m.member.php);
+                out.insert(key, whole(format!("{block:?}"), String::new()));
+            }
+        }
+    }
+    let mut add = |key: String, text: String, stop: String| {
+        out.insert(key, whole(text, stop));
+    };
+    for job in app.jobs.iter().filter(|j| j.body.is_some()) {
+        let stop = format!("{:?}", job.runtime_gaps);
+        let handle = format!("{}::handle", job.php_class);
+        add(handle, format!("{:?}", job.body), stop);
+        if let Some(failed) = &job.failed {
+            let key = format!("{}::failed", job.php_class);
+            add(key, format!("{failed:?}"), String::new());
+        }
+    }
+    for command in app.commands.iter().filter(|c| c.body.is_some()) {
+        let stop = format!("{:?}", command.runtime_gaps);
+        let handle = format!("{}::handle", command.php_class);
+        add(handle, format!("{:?}", command.body), stop);
+    }
+    for policy in &app.policies {
+        for m in policy.methods.iter().filter(|m| m.body.is_some()) {
+            let key = format!("{}::{}", policy.php_class, m.php);
+            add(key, format!("{:?}", m.body), String::new());
+        }
+    }
+    for stub in app.middleware.iter().filter(|m| m.body.is_some()) {
+        let handle = format!("{}::handle", stub.php_class);
+        add(handle, format!("{:?}", stub.body), String::new());
+    }
+    for input in app.inputs.iter().flat_map(|m| &m.inputs) {
+        if let Some(body) = out.get_mut(&input.php.replace('@', "::")) {
+            body.text.push_str(&format!("{input:?}"));
+            body.stop.push_str(&format!("{:?}", input.untranslated));
+        }
+    }
+    out
+}
+
+/// What changing the calls of an app showed.
+#[derive(Default)]
+struct Asked {
+    analyses: usize,
+    /// The calls changed in a translated body.
+    calls: usize,
+    /// The methods those calls are of.
+    names: BTreeSet<String>,
+    /// The translated bodies with a changed call, those with calls of a kind asked elsewhere, and
+    /// those that aren't a method with a call.
+    bodies: BTreeSet<String>,
+    repeated: BTreeSet<String>,
+    quiet: BTreeSet<String>,
+    /// The methods with a call that have no translated body.
+    others: BTreeSet<String>,
+    /// The calls of a translated body that aren't in what is translated of it: after the
+    /// statement it stops at, or read by nothing.
+    unread: BTreeSet<String>,
+    /// The number of calls not asked: at the statement their body answers 501 from, or after it.
+    after_cut: usize,
+    /// The changes that left a body as it was.
+    dropped: BTreeMap<String, BTreeSet<String>>,
+}
+
+/// Changes the calls of the files `analyze` reads, one of a method at a time, and compares the
+/// method's body with the one it has without the change. Each kind of call is asked once, `seen`
+/// holds those.
+fn ask(
+    analyze: &dyn Fn() -> BTreeMap<String, Shown>,
+    seen: &Mutex<BTreeSet<String>>,
+    declared: &Declared,
+) -> Asked {
+    use cognate_gen::php_args::{Change, Changes, probed};
+    const KINDS: [Change; 6] = [
+        Change::Text,
+        Change::Number,
+        Change::Null,
+        Change::False,
+        Change::Array,
+        Change::Name,
+    ];
+    let (plain, called) = probed(Changes::new(), analyze);
+    let mut out = Asked {
+        analyses: 1,
+        ..Asked::default()
+    };
+    out.others = called
+        .iter()
+        .filter(|(method, calls)| !calls.is_empty() && !plain.contains_key(*method))
+        .map(|(method, _)| method.clone())
+        .collect();
+    let same =
+        |now: &BTreeMap<String, Shown>, method: &String| now.get(method) == plain.get(method);
+    // A name PHP doesn't know is refused: another translation than the one without it is wrong too.
+    let answers = |now: &BTreeMap<String, Shown>, method: &String| {
+        now.get(method)
+            .is_some_and(|body| body.stop == plain[method].stop)
+    };
+    // Which calls of a body that stops early come before that.
+    let mut unread: BTreeSet<(&String, usize)> = BTreeSet::new();
+    // From the statement it answers 501 at, nothing is translated, whatever a call there is given.
+    for (method, calls) in &called {
+        if let Some(cut) = plain.get(method).and_then(|body| body.cut) {
+            let from = calls.iter().enumerate().filter(|(_, c)| c.line >= cut);
+            unread.extend(from.map(|(nth, _)| (method, nth)));
+        }
+    }
+    out.after_cut = unread.len();
+    let stops: Vec<_> = called
+        .iter()
+        .filter(|(method, _)| plain.get(*method).is_some_and(|body| !body.whole))
+        .collect();
+    for nth in 0..stops
+        .iter()
+        .map(|(_, calls)| calls.len())
+        .max()
+        .unwrap_or(0)
+    {
+        let here = stops.iter().filter(|(_, calls)| nth < calls.len());
+        let changes = here
+            .clone()
+            .map(|(method, _)| ((*method).clone(), (nth, Change::Other)))
+            .collect();
+        let (now, _) = probed(changes, analyze);
+        out.analyses += 1;
+        unread.extend(
+            here.filter(|(method, _)| same(&now, method))
+                .map(|(method, _)| (*method, nth)),
+        );
+    }
+    let mut places: BTreeMap<&String, usize> = BTreeMap::new();
+    loop {
+        let mut changes = Changes::new();
+        let mut asked = Vec::new();
+        for (method, calls) in &called {
+            if !plain.contains_key(method) {
+                continue;
+            }
+            let place = places.entry(method).or_default();
+            while *place < calls.len() * KINDS.len() {
+                let (nth, kind) = (*place / KINDS.len(), KINDS[*place % KINDS.len()]);
+                *place += 1;
+                let call = &calls[nth];
+                let show = match kind {
+                    Change::Text => format!("{}->{}", call.on, call.method),
+                    _ => call.method.clone(),
+                };
+                let show = format!("{kind:?} {show}/{}", call.args);
+                if unread.contains(&(method, nth))
+                    || (kind == Change::Name && !call.named)
+                    || !seen.lock().unwrap().insert(show.clone())
+                {
+                    continue;
+                }
+                changes.insert(method.clone(), (nth, kind));
+                asked.push((method, nth, show));
+                break;
+            }
+        }
+        if asked.is_empty() {
+            break;
+        }
+        let (now, _) = probed(changes, analyze);
+        out.analyses += 1;
+        let drops = |(method, _, show): &(&String, usize, String)| {
+            same(&now, method) || show.starts_with("Name ") && answers(&now, method)
+        };
+        let (kept, read): (Vec<_>, Vec<_>) = asked.into_iter().partition(drops);
+        // A call that nothing reads keeps the body too when it is another method's.
+        let now = if kept.is_empty() {
+            BTreeMap::new()
+        } else {
+            let changes = kept
+                .iter()
+                .map(|(method, nth, _)| ((*method).clone(), (*nth, Change::Other)))
+                .collect();
+            out.analyses += 1;
+            probed(changes, analyze).0
+        };
+        let (gone, kept): (Vec<_>, Vec<_>) = kept
+            .into_iter()
+            .partition(|(method, ..)| same(&now, method));
+        for (method, nth, show) in gone {
+            // Another body may have the call where it is read.
+            seen.lock().unwrap().remove(&show);
+            unread.insert((method, nth));
+        }
+        for (method, nth, show) in &kept {
+            let caller = method.split_once("::").map_or("", |(class, _)| class);
+            if !show.starts_with("Name ") && declared.ignores(caller, &called[*method][*nth]) {
+                // Laravel's method of the same name is another one.
+                seen.lock().unwrap().remove(show);
+                continue;
+            }
+            let at = out.dropped.entry(show.clone()).or_default();
+            at.insert((*method).clone());
+        }
+        for (method, nth, _) in read.into_iter().chain(kept) {
+            out.calls += 1;
+            out.names.insert(called[method][nth].method.clone());
+            out.bodies.insert(method.clone());
+        }
+    }
+    out.unread = unread
+        .iter()
+        .map(|(method, nth)| {
+            let call = &called[*method][*nth];
+            format!("{method} {}->{}", call.on, call.method)
+        })
+        .collect();
+    for method in plain.into_keys() {
+        if called.get(&method).is_none_or(Vec::is_empty) {
+            out.quiet.insert(method);
+        } else if !out.bodies.contains(&method) {
+            out.repeated.insert(method);
+        }
+    }
+    out
+}
+
+/// A translation that doesn't look at the arguments after the first, nor at their names, is found
+/// for each change; one that does isn't. In a body that answers 501 from its last statement, only
+/// the calls before that are asked.
+#[test]
+fn a_dropped_argument_is_found() {
+    use cognate_gen::php::{Arg, Expr, Stmt, visit_stmt};
+    let opts = options("routes-app");
+    // The line of the statement a cut body answers 501 from.
+    let last = |body: &[Stmt]| body.last().filter(|_| body.len() > 1).map(Stmt::line);
+    let ask_reader = |reads: fn(&[Arg]) -> String, refuses: bool, cuts: bool| {
+        let analyze = || {
+            let (facts, _) = cognate_gen::load(&opts).unwrap();
+            let mut bodies = BTreeMap::new();
+            for path in facts.php_files_in("app/Http/Controllers") {
+                let file = facts.parse(&path).unwrap();
+                for class in &file.classes {
+                    for method in &class.methods {
+                        let mut body = String::new();
+                        let cut = last(&method.body).filter(|_| cuts);
+                        for s in &method.body {
+                            // What stops the body is known by its name.
+                            let runs = cut.is_none_or(|line| s.line() < line);
+                            visit_stmt(s, &mut |e| {
+                                if let Expr::MethodCall { method, args, .. }
+                                | Expr::StaticCall { method, args, .. } = e
+                                {
+                                    let read = if runs { reads(args) } else { String::new() };
+                                    body.push_str(&format!("{method}({read}) "));
+                                }
+                            });
+                        }
+                        let stop = if refuses { body.as_str() } else { "" };
+                        let shown = Shown {
+                            stop: stop.to_owned(),
+                            text: body,
+                            whole: cut.is_none(),
+                            cut,
+                        };
+                        bodies.insert(format!("{}::{}", class.fqn, method.name), shown);
+                    }
+                }
+            }
+            bodies
+        };
+        let declared = Declared {
+            methods: BTreeMap::new(),
+        };
+        ask(&analyze, &Mutex::default(), &declared)
+    };
+    let names = |args: &[Arg]| {
+        let names: Vec<_> = args.iter().map(|a| &a.name).collect();
+        format!("{names:?}")
+    };
+    let careless = ask_reader(|args| args.len().min(1).to_string(), false, false);
+    let careful = ask_reader(names, true, false);
+    // Translated as another call, not refused.
+    let other = ask_reader(names, false, false);
+    assert!(!other.dropped.is_empty());
+    assert!(other.dropped.keys().all(|call| call.starts_with("Name ")));
+    for kind in ["Text", "Number", "Null", "False", "Array", "Name"] {
+        assert!(
+            careless.dropped.keys().any(|call| call.starts_with(kind)),
+            "{kind}: {:?}",
+            careless.dropped
+        );
+    }
+    assert!(careful.dropped.is_empty(), "{:?}", careful.dropped);
+    assert_eq!(careless.calls, careful.calls);
+    assert!(careful.calls > 50, "{}", careful.calls);
+    // The calls before the last statement of each body, with their numbers of arguments.
+    let mut early: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut ends: BTreeSet<String> = BTreeSet::new();
+    let (facts, _) = cognate_gen::load(&opts).unwrap();
+    for path in facts.php_files_in("app/Http/Controllers") {
+        let file = facts.parse(&path).unwrap();
+        for class in &file.classes {
+            for method in &class.methods {
+                let body = format!("{}::{}", class.fqn, method.name);
+                let cut = last(&method.body);
+                if cut.is_some() {
+                    ends.insert(body.clone());
+                }
+                let runs = |s: &&Stmt| cut.is_none_or(|line| s.line() < line);
+                for s in method.body.iter().filter(runs) {
+                    visit_stmt(s, &mut |e| {
+                        if let Expr::MethodCall { method, args, .. }
+                        | Expr::StaticCall { method, args, .. } = e
+                        {
+                            early.insert((body.clone(), format!("{method}/{}", args.len())));
+                        }
+                    });
+                }
+            }
+        }
+    }
+    let cut = ask_reader(|args| args.len().min(1).to_string(), false, true);
+    assert_eq!(careless.after_cut, 0);
+    assert!(cut.after_cut > 50, "{}", cut.after_cut);
+    let mut found = 0;
+    for (show, bodies) in &cut.dropped {
+        let call = show.split_once(' ').unwrap().1;
+        let call = call.rsplit("->").next().unwrap();
+        for body in bodies {
+            let of = (body.clone(), call.to_owned());
+            assert!(early.contains(&of), "after the 501: {show} in {body}");
+            found += usize::from(ends.contains(body));
+        }
+    }
+    assert!(found > 0, "{:?}", cut.dropped);
+}
+
+/// An argument added to a call, or one with a name PHP's parameters don't have, is never dropped:
+/// the body around the call isn't translated as it was.
+#[test]
+fn a_translated_call_reads_all_of_its_arguments() {
+    use std::io::Write as _;
+    let started = std::time::Instant::now();
+    let all = Mutex::new(Asked::default());
+    // Each thread has the same applications in every run, and asks a kind of call once.
+    let seen: [Mutex<BTreeSet<String>>; 4] = Default::default();
+    // The second round changes what the first had no call of, in what other bodies run: resources,
+    // requests, models.
+    let work = |thread: usize, known: Option<&BTreeSet<String>>| {
+        let seen = &seen[thread];
+        let mut known = known.cloned();
+        for at in (thread..=FIXTURES.len()).step_by(4) {
+            let dir;
+            let (fixture, opts) = match FIXTURES.get(at) {
+                Some(fixture) => (*fixture, options(fixture)),
+                None => {
+                    let mut opts = options("diff-app");
+                    dir = tempfile::tempdir().unwrap();
+                    (opts.app_dir, opts.php_facts) =
+                        asked_calls::write(&opts.app_dir, &opts.php_facts, dir.path());
+                    ("asked-calls", opts)
+                }
+            };
+            let analyze = || {
+                let (facts, db) = cognate_gen::load(&opts).unwrap();
+                translated(&cognate_gen::analyze(&opts, facts, db).unwrap().app)
+            };
+            let declared = Declared::of(&cognate_gen::load(&opts).unwrap().0);
+            if let Some(known) = &mut known {
+                let run = |class: &str| {
+                    ["\\Resources\\", "\\Requests\\", "\\Models\\"]
+                        .iter()
+                        .any(|within| class.contains(within))
+                };
+                let (bodies, called) =
+                    cognate_gen::php_args::probed(cognate_gen::php_args::Changes::new(), analyze);
+                for (method, calls) in &called {
+                    let asked = calls.iter().all(|call| known.contains(&call.method));
+                    if !run(method) || bodies.contains_key(method) || asked {
+                        continue;
+                    }
+                    let whole = || {
+                        let (facts, db) = cognate_gen::load(&opts).unwrap();
+                        let app = cognate_gen::analyze(&opts, facts, db).unwrap().app;
+                        let mut text = format!("{:?} {:?}", app.inputs, app.models);
+                        for (method, body) in translated(&app) {
+                            text.push_str(&format!("{method} {} {} ", body.text, body.stop));
+                        }
+                        let stop = text.clone();
+                        let shown = Shown {
+                            text,
+                            stop,
+                            whole: true,
+                            cut: None,
+                        };
+                        BTreeMap::from([(method.clone(), shown)])
+                    };
+                    let one = ask(&whole, seen, &declared);
+                    known.extend(one.names.iter().cloned());
+                    let mut all = all.lock().unwrap();
+                    all.analyses += one.analyses;
+                    all.calls += one.calls;
+                    all.names.extend(one.names);
+                    let at = format!("{fixture} {method}");
+                    if !one.bodies.is_empty() {
+                        all.others.remove(&at);
+                        all.bodies.insert(at.clone());
+                    }
+                    for call in one.dropped.into_keys() {
+                        all.dropped.entry(call).or_default().insert(at.clone());
+                    }
+                }
+                continue;
+            }
+            let one = ask(&analyze, seen, &declared);
+            let here = |method: String| format!("{fixture} {method}");
+            let mut all = all.lock().unwrap();
+            all.analyses += one.analyses;
+            all.calls += one.calls;
+            all.after_cut += one.after_cut;
+            all.bodies.extend(one.bodies.into_iter().map(here));
+            all.repeated.extend(one.repeated.into_iter().map(here));
+            all.quiet.extend(one.quiet.into_iter().map(here));
+            all.unread.extend(one.unread.into_iter().map(here));
+            all.names.extend(one.names);
+            all.others.extend(one.others.into_iter().map(here));
+            for (call, methods) in one.dropped {
+                let known = all.dropped.entry(call).or_default();
+                known.extend(methods.into_iter().map(here));
+            }
+        }
+    };
+    let round = |known: Option<&BTreeSet<String>>| {
+        let work = &work;
+        std::thread::scope(|scope| {
+            for thread in 0..4 {
+                std::thread::Builder::new()
+                    .stack_size(256 << 20)
+                    .spawn_scoped(scope, move || work(thread, known))
+                    .unwrap();
+            }
+        });
+    };
+    round(None);
+    let known = all.lock().unwrap().names.clone();
+    round(Some(&known));
+    let mut all = all.into_inner().unwrap();
+    all.dropped.retain(|show, _| !dropped_as_php_does(show));
+    let counts = format!(
+        "{} calls of {} translated bodies changed; {} bodies with calls asked elsewhere, {} without a call, {} methods without a translated body, {} calls not in what is translated; {} calls not asked, from where their body answers 501; {} analyses in {:?}",
+        all.calls,
+        all.bodies.len(),
+        all.repeated.len(),
+        all.quiet.len(),
+        all.others.len(),
+        all.unread.len(),
+        all.after_cut,
+        all.analyses,
+        started.elapsed(),
+    );
+    // Shown for a test that passes too.
+    let _ = writeln!(std::io::stderr(), "{counts}");
+    let names: Vec<_> = all.names.iter().map(String::as_str).collect();
+    let _ = writeln!(std::io::stderr(), "asked methods: {}", names.join(" "));
+    let _ = writeln!(std::io::stderr(), "not read: {:?}", all.unread);
+    let others: Vec<_> = all.others.iter().collect();
+    let _ = writeln!(std::io::stderr(), "not translated: {others:?}");
+    let list: Vec<String> = all
+        .dropped
+        .iter()
+        .map(|(call, at)| format!("{call} x{}: {}", at.len(), at.first().unwrap()))
+        .collect();
+    assert!(
+        list.is_empty(),
+        "{} calls drop an argument ({counts}):\n{}\nbodies without a call: {:?}",
+        list.len(),
+        list.join("\n"),
+        all.quiet,
+    );
+    assert!(all.calls > 3000 && all.bodies.len() > 600, "{counts}");
 }
