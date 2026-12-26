@@ -13787,6 +13787,8 @@ struct Asked {
     /// The calls of a translated body that aren't in what is translated of it: after the
     /// statement it stops at, or read by nothing.
     unread: BTreeSet<String>,
+    /// The number of calls not asked: at the statement their body answers 501 from, or after it.
+    after_cut: usize,
     /// The changes that left a body as it was.
     dropped: BTreeMap<String, BTreeSet<String>>,
 }
@@ -13834,6 +13836,7 @@ fn ask(
             unread.extend(from.map(|(nth, _)| (method, nth)));
         }
     }
+    out.after_cut = unread.len();
     let stops: Vec<_> = called
         .iter()
         .filter(|(method, _)| plain.get(*method).is_some_and(|body| !body.whole))
@@ -13947,12 +13950,15 @@ fn ask(
 }
 
 /// A translation that doesn't look at the arguments after the first, nor at their names, is found
-/// for each change; one that does isn't.
+/// for each change; one that does isn't. In a body that answers 501 from its last statement, only
+/// the calls before that are asked.
 #[test]
 fn a_dropped_argument_is_found() {
-    use cognate_gen::php::{Arg, Expr, visit_stmt};
+    use cognate_gen::php::{Arg, Expr, Stmt, visit_stmt};
     let opts = options("routes-app");
-    let ask_reader = |reads: fn(&[Arg]) -> String, refuses: bool| {
+    // The line of the statement a cut body answers 501 from.
+    let last = |body: &[Stmt]| body.last().filter(|_| body.len() > 1).map(Stmt::line);
+    let ask_reader = |reads: fn(&[Arg]) -> String, refuses: bool, cuts: bool| {
         let analyze = || {
             let (facts, _) = cognate_gen::load(&opts).unwrap();
             let mut bodies = BTreeMap::new();
@@ -13961,12 +13967,16 @@ fn a_dropped_argument_is_found() {
                 for class in &file.classes {
                     for method in &class.methods {
                         let mut body = String::new();
+                        let cut = last(&method.body).filter(|_| cuts);
                         for s in &method.body {
+                            // What stops the body is known by its name.
+                            let runs = cut.is_none_or(|line| s.line() < line);
                             visit_stmt(s, &mut |e| {
                                 if let Expr::MethodCall { method, args, .. }
                                 | Expr::StaticCall { method, args, .. } = e
                                 {
-                                    body.push_str(&format!("{method}({}) ", reads(args)));
+                                    let read = if runs { reads(args) } else { String::new() };
+                                    body.push_str(&format!("{method}({read}) "));
                                 }
                             });
                         }
@@ -13974,8 +13984,8 @@ fn a_dropped_argument_is_found() {
                         let shown = Shown {
                             stop: stop.to_owned(),
                             text: body,
-                            whole: true,
-                            cut: None,
+                            whole: cut.is_none(),
+                            cut,
                         };
                         bodies.insert(format!("{}::{}", class.fqn, method.name), shown);
                     }
@@ -13992,10 +14002,10 @@ fn a_dropped_argument_is_found() {
         let names: Vec<_> = args.iter().map(|a| &a.name).collect();
         format!("{names:?}")
     };
-    let careless = ask_reader(|args| args.len().min(1).to_string(), false);
-    let careful = ask_reader(names, true);
+    let careless = ask_reader(|args| args.len().min(1).to_string(), false, false);
+    let careful = ask_reader(names, true, false);
     // Translated as another call, not refused.
-    let other = ask_reader(names, false);
+    let other = ask_reader(names, false, false);
     assert!(!other.dropped.is_empty());
     assert!(other.dropped.keys().all(|call| call.starts_with("Name ")));
     for kind in ["Text", "Number", "Null", "False", "Array", "Name"] {
@@ -14008,6 +14018,46 @@ fn a_dropped_argument_is_found() {
     assert!(careful.dropped.is_empty(), "{:?}", careful.dropped);
     assert_eq!(careless.calls, careful.calls);
     assert!(careful.calls > 50, "{}", careful.calls);
+    // The calls before the last statement of each body, with their numbers of arguments.
+    let mut early: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut ends: BTreeSet<String> = BTreeSet::new();
+    let (facts, _) = cognate_gen::load(&opts).unwrap();
+    for path in facts.php_files_in("app/Http/Controllers") {
+        let file = facts.parse(&path).unwrap();
+        for class in &file.classes {
+            for method in &class.methods {
+                let body = format!("{}::{}", class.fqn, method.name);
+                let cut = last(&method.body);
+                if cut.is_some() {
+                    ends.insert(body.clone());
+                }
+                let runs = |s: &&Stmt| cut.is_none_or(|line| s.line() < line);
+                for s in method.body.iter().filter(runs) {
+                    visit_stmt(s, &mut |e| {
+                        if let Expr::MethodCall { method, args, .. }
+                        | Expr::StaticCall { method, args, .. } = e
+                        {
+                            early.insert((body.clone(), format!("{method}/{}", args.len())));
+                        }
+                    });
+                }
+            }
+        }
+    }
+    let cut = ask_reader(|args| args.len().min(1).to_string(), false, true);
+    assert_eq!(careless.after_cut, 0);
+    assert!(cut.after_cut > 50, "{}", cut.after_cut);
+    let mut found = 0;
+    for (show, bodies) in &cut.dropped {
+        let call = show.split_once(' ').unwrap().1;
+        let call = call.rsplit("->").next().unwrap();
+        for body in bodies {
+            let of = (body.clone(), call.to_owned());
+            assert!(early.contains(&of), "after the 501: {show} in {body}");
+            found += usize::from(ends.contains(body));
+        }
+    }
+    assert!(found > 0, "{:?}", cut.dropped);
 }
 
 /// An argument added to a call, or one with a name PHP's parameters don't have, is never dropped:
@@ -14092,6 +14142,7 @@ fn a_translated_call_reads_all_of_its_arguments() {
             let mut all = all.lock().unwrap();
             all.analyses += one.analyses;
             all.calls += one.calls;
+            all.after_cut += one.after_cut;
             all.bodies.extend(one.bodies.into_iter().map(here));
             all.repeated.extend(one.repeated.into_iter().map(here));
             all.quiet.extend(one.quiet.into_iter().map(here));
@@ -14121,13 +14172,14 @@ fn a_translated_call_reads_all_of_its_arguments() {
     let mut all = all.into_inner().unwrap();
     all.dropped.retain(|show, _| !dropped_as_php_does(show));
     let counts = format!(
-        "{} calls of {} translated bodies changed; {} bodies with calls asked elsewhere, {} without a call, {} methods without a translated body, {} calls not in what is translated; {} analyses in {:?}",
+        "{} calls of {} translated bodies changed; {} bodies with calls asked elsewhere, {} without a call, {} methods without a translated body, {} calls not in what is translated; {} calls not asked, from where their body answers 501; {} analyses in {:?}",
         all.calls,
         all.bodies.len(),
         all.repeated.len(),
         all.quiet.len(),
         all.others.len(),
         all.unread.len(),
+        all.after_cut,
         all.analyses,
         started.elapsed(),
     );
