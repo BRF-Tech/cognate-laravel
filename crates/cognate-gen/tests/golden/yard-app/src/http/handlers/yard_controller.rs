@@ -45,7 +45,10 @@ pub async fn basin_save(Params(id_text): Params<String>) -> laravel::Result<Resp
     row.tags = crate::php::opt_php_json(serde_json::json!({ "path": ("a/b".to_owned()), "word": ("şey".to_owned()), "one": (1.0_f64), "big": (1e25_f64), "half": (0.5_f64), "none": [], "list": [(1_i64), (2_i64)], "b": (1_i64), "a": null, "sub": { "0": ("x".to_owned()), "1": ("y".to_owned()) } }));
     if !crate::php::json_identical_opt(row.tags.as_deref(), cognate_was_row_tags.as_deref()) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { tags: row.tags.clone(), updated_at: cognate_now.clone() }).await?;
+        let mut cognate_update = Basin::query().filter(Basin::id.eq(row.id)).update();
+        if !crate::php::json_identical_opt(row.tags.as_deref(), cognate_was_row_tags.as_deref()) { cognate_update = cognate_update.tags(row.tags.clone()); }
+        cognate_update = cognate_update.updated_at(cognate_now.clone());
+        cognate_update.await?;
         row.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "tags": (crate::php::json_finite(&(crate::php::json_of(row.tags.clone())))?) })).checked()?.into_response())
@@ -74,7 +77,10 @@ pub async fn basin_update(Params(id_text): Params<String>) -> laravel::Result<Re
         let cognate_v0 = crate::php::opt_php_json(serde_json::json!({ "z": ("q/r".to_owned()), "y": (2.0_f64), "x": ("ığ".to_owned()) }));
         if !crate::php::json_identical_opt(cognate_v0.as_deref(), row.tags.as_deref()) {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { tags: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            let mut cognate_update = Basin::query().filter(Basin::id.eq(row.id)).update();
+            if !crate::php::json_identical_opt(cognate_v0.as_deref(), row.tags.as_deref()) { cognate_update = cognate_update.tags(cognate_v0.clone()); }
+            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update.await?;
             row.tags = cognate_v0;
             row.updated_at = cognate_now;
         }
@@ -187,7 +193,10 @@ pub async fn deck_save(Params(id_text): Params<String>) -> laravel::Result<Respo
     row.tags = crate::php::opt_php_json(serde_json::json!({ "path": ("a/b".to_owned()), "word": ("şey".to_owned()), "one": (1.0_f64), "big": (1e25_f64), "half": (0.5_f64), "none": [], "list": [(1_i64), (2_i64)], "b": (1_i64), "a": null, "sub": { "0": ("x".to_owned()), "1": ("y".to_owned()) } }));
     if !crate::php::json_identical_opt(row.tags.as_deref(), cognate_was_row_tags.as_deref()) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Deck::query().filter(Deck::id.eq(row.id)) { tags: row.tags.clone(), updated_at: cognate_now.clone() }).await?;
+        let mut cognate_update = Deck::query().filter(Deck::id.eq(row.id)).update();
+        if !crate::php::json_identical_opt(row.tags.as_deref(), cognate_was_row_tags.as_deref()) { cognate_update = cognate_update.tags(row.tags.clone()); }
+        cognate_update = cognate_update.updated_at(cognate_now.clone());
+        cognate_update.await?;
         row.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "tags": (crate::php::json_finite(&(crate::php::json_of(row.tags.clone())))?) })).checked()?.into_response())
@@ -216,7 +225,10 @@ pub async fn deck_update(Params(id_text): Params<String>) -> laravel::Result<Res
         let cognate_v0 = crate::php::opt_php_json(serde_json::json!({ "z": ("q/r".to_owned()), "y": (2.0_f64), "x": ("ığ".to_owned()) }));
         if !crate::php::json_identical_opt(cognate_v0.as_deref(), row.tags.as_deref()) {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Deck::query().filter(Deck::id.eq(row.id)) { tags: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            let mut cognate_update = Deck::query().filter(Deck::id.eq(row.id)).update();
+            if !crate::php::json_identical_opt(cognate_v0.as_deref(), row.tags.as_deref()) { cognate_update = cognate_update.tags(cognate_v0.clone()); }
+            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update.await?;
             row.tags = cognate_v0;
             row.updated_at = cognate_now;
         }
