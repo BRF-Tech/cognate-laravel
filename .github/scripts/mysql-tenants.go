@@ -18,6 +18,7 @@ import (
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 	laravel "go.laravel.com"
+	"go.laravel.com/console"
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
@@ -362,4 +363,43 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 			t.Errorf("%q answered %d %v; want %d %v", want.harbor, res.Code, got, want.status, want.names)
 		}
 	}
+
+	// One worker: a tenant's job that fails, a central one, then another tenant's.
+	for _, send := range []struct{ path, harbor string }{{"movefirst", "north"}, {"movethird", ""}, {"movesecond", "south"}} {
+		req := httptest.NewRequest(http.MethodPost, "/api/check/"+send.path, strings.NewReader(""))
+		req.Header.Set("Accept", "application/json")
+		if send.harbor != "" {
+			req.Header.Set("X-Harbor", send.harbor)
+		}
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		if res.Code != http.StatusNoContent {
+			t.Fatalf("%s answered %d %s", send.path, res.Code, res.Body)
+		}
+	}
+	queued := func(want string) {
+		t.Helper()
+		got, err := db.SelectOne[string](r, "SELECT CONCAT((SELECT COUNT(*) FROM cognate_jobs), ' ', (SELECT COUNT(*) FROM cognate_failed_jobs))")
+		if err != nil || got != want {
+			t.Errorf("%q jobs wait and failed, %v; want %q", got, err, want)
+		}
+	}
+	in := func(key, want string) {
+		t.Helper()
+		if got, err := bridgeapp.RunIn(r, key, names); err != nil || got != want {
+			t.Errorf("tenant %s read %q, %v; want %q", key, got, err, want)
+		}
+	}
+	queued("3 0")
+	reads(r, before)
+	in("1", "tenant_north:n1,n2,n3")
+	in("2", "tenant-South1:s1,s2,s3")
+	var out strings.Builder
+	if err := app.Call(t.Context(), console.New(strings.NewReader(""), &out, &out), "queue:work", "--stop-when-empty", "--sleep=0"); err != nil {
+		t.Fatalf("queue:work: %v\n%s", err, out.String())
+	}
+	queued("0 1")
+	reads(r, os.Getenv("DB_DATABASE")+":north,south,moved")
+	in("1", "tenant_north:moved,stuck,n3")
+	in("2", "tenant-South1:s1,moved,s3")
 }
