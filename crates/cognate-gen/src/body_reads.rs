@@ -318,6 +318,9 @@ fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
         }
         Visit::Http => Step::Http,
         Visit::OwnConnection(_)
+        | Visit::Expr(_)
+        | Visit::Stmt(_)
+        | Visit::Query(_)
         | Visit::Read(_)
         | Visit::Login
         | Visit::Dispatch(_)

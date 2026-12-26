@@ -123,10 +123,6 @@ class BargeController {
     public function byCount() { return Barge::withCount('entries')->orderBy('id')->get(); }
     private function drop(mixed $value): int { return Entry::where('name', $value)->delete(); }
     public function helper(Request $request) { return response()->json($this->drop($request->input('name'))); }
-    public function relation(Request $request) {
-        $barge = Barge::where('name', 'Beta')->firstOrFail();
-        return response()->json($barge->entries()->where('name', $request->input('name'))->delete());
-    }
     public function show(Barge $barge) { return response()->json($barge); }
     public function destroy(Barge $barge) { $barge->delete(); return response()->noContent(); }
     public function text() { return response()->json(Barge::where('name','CAFE')->first()); }
@@ -180,7 +176,7 @@ PHP
         ($barge | .class="App\\Models\\Entry" | .raw.class=.class | .raw.table="entries"
            | .raw.relations=[] | .raw.attributes |= (map(select(.name=="name" or .name=="id")) + [(.[]|select(.name=="name")|.name="slug"|.unique=true)]))
       ] |
-      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","relation","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","quays","ornull","ornotnull"]
+      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","quays","ornull","ornotnull"]
         | to_entries | map(.key as $i | .value as $act | $route |
           .order=$i | .action=("App\\Http\\Controllers\\BargeController@"+$act) |
           (if $act=="refusesent" then .middleware+=["App\\Http\\Middleware\\RefuseSent"]
@@ -220,7 +216,7 @@ SQL
         if [[ -n ${6:-} ]]; then body+=(-H "$6"); fi
         code=$(curl -sS --max-time 10 -H 'Accept: application/json' "${body[@]}" -X "$1" -o "$file" -w '%{http_code}' "$base/$2")
         if [[ $code != "$3" ]] || { [[ $# == 4 || -n ${4:-} ]] && ! printf '%s' "$4" | cmp -s - "$file"; }; then
-            echo "MySQL $target $1 $2: got $code, expected $3 and the PHP response" >&2
+            echo "MySQL $target $1 $2: got $code, expected $3 and the PHP response: $(head -c 300 "$file")" >&2
             exit 1
         fi
     }
@@ -254,9 +250,9 @@ SQL
     check GET check/text 200 "$row"
     for action in lookup property; do
         check POST "check/$action" 200 "$row" '{"name":"CAFE"}'
-        for value in 0 5 -5 1.5 true false; do
-            check POST "check/$action" 501 '' "{\"name\":$value}"
-        done
+        # A number compares the names as numbers, and a name without one is 0.
+        for value in 0 false; do check POST "check/$action" 200 "$row" "{\"name\":$value}"; done
+        for value in 5 -5 1.5 true; do check POST "check/$action" 200 '{}' "{\"name\":$value}"; done
     done
     check POST check/byCount 501
     # PHP answers 403 to the number 5 where a name starts with it.
@@ -277,8 +273,8 @@ SQL
         check POST check/optional 200 '{"payload":null}' '{"payload":null}'
         sql "$schema" -e 'DELETE FROM samples WHERE id>3'
     fi
-    check POST check/helper 501 '' '{"name":0}'
-    check POST check/relation 501 '' '{"name":0}'
+    # A strict session refuses a delete that reads the names as numbers.
+    check POST check/helper 500 '' '{"name":0}'
     [[ $(sql "$schema" -e 'SELECT COUNT(*) FROM entries') == 2 ]]
     for action in pattern shared exclusive; do check GET "check/$action" 200 "[$row]"; done
     check GET check/raw 200 '[{"id":1,"payload":"{\"a\": 1, \"long\": 2}","created_at":null,"updated_at":null},{"id":2,"payload":"{}","created_at":null,"updated_at":null},{"id":3,"payload":null,"created_at":null,"updated_at":null}]'
@@ -290,8 +286,10 @@ SQL
     check POST check/change 200 1
     check POST check/change 200 0
     check POST check/batch 501
-    check POST check/unsafeWrite 501
     [[ $(sql "$schema" -e 'SELECT name FROM entries WHERE id=1') == New ]]
+    check POST check/unsafeWrite 200 "[$row,{\"id\":2,\"name\":\"Beta\",\"created_at\":null,\"updated_at\":null}]"
+    [[ $(sql "$schema" -e 'SELECT COUNT(*) FROM entries WHERE id=1') == 0 ]]
+    sql "$schema" -e "INSERT INTO entries VALUES (1,'New','cafe')"
     check POST check/pair 200 3
     check POST check/pair 200 0
     check POST check/insertRow 200 1

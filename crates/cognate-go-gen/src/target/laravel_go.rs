@@ -14,7 +14,8 @@ use std::fmt::Write as _;
 use cognate_gen::body::walk::reached;
 use cognate_gen::body::{Body, HParam, S};
 use cognate_gen::ir::{
-    App, BridgeWiring, Cors, Driver, JournalMode, MiddlewareRef, MiddlewareStub, Route, RouteTarget,
+    App, BridgeWiring, Cors, Driver, JournalMode, MiddlewareRef, MiddlewareStub, Route,
+    RouteTarget, RuleValues,
 };
 use cognate_gen::php_ir::member_key;
 use cognate_gen::report::{Gap, GapClass, Kind};
@@ -387,6 +388,58 @@ impl Target for LaravelGo {
         let n = &self.notes;
         for (path, text) in RUNTIME {
             let mut source = (*text).to_owned();
+            if *path == "php/validate_database.go" && app.driver == cognate_gen::ir::Driver::MySql {
+                // MySQL compares a text column with a number as numbers: both are bound as PHP
+                // binds them.
+                source = source
+                    .replace(
+                        "isInt && db.From(v.ctx).Dialect() == db.SQLite {",
+                        "isInt {",
+                    )
+                    .replace(
+                        "\t\t\tq = where(q, idColumn, \"<>\", id)\n",
+                        "\t\t\t// prepareUniqueId(): the text of a whole number is that number.\n\t\t\tvar ignored any = id\n\t\t\tif number, err := strconv.ParseInt(id, 10, 64); err == nil {\n\t\t\t\tignored = number\n\t\t\t}\n\t\t\tq = where(q, idColumn, \"<>\", ignored)\n",
+                    );
+                let rule = app.migration.mysql.as_ref().map(|m| m.rule_values);
+                if rule != Some(RuleValues::AsSent) {
+                    for asked in [
+                        "where(q, column, \"=\", value).Count(ctx)",
+                        "bound[i] = v.bound(item)",
+                    ] {
+                        assert!(source.contains(asked), "php/validate_database.go changed");
+                    }
+                    source = source
+                        .replace(
+                            "where(q, column, \"=\", value).Count(ctx)",
+                            "where(q, column, \"=\", v.asked(call, value)).Count(ctx)",
+                        )
+                        .replace(
+                            "bound[i] = v.bound(item)",
+                            "bound[i] = v.bound(v.asked(call, item))",
+                        );
+                    source.push_str(if rule == Some(RuleValues::AsText) {
+                        "\n// asked is a rule's value as DatabasePresenceVerifier::prepareValue() has it: a number and a bool\n// as their text.\nfunc (v *validator) asked(_ ruleCall, value any) any {\n\tswitch value.(type) {\n\tcase bool, int64:\n\t\treturn Str(v.bound(value))\n\t}\n\n\treturn value\n}\n"
+                    } else {
+                        "\n// asked is a rule's value. Laravel's version says whether a number or a bool is compared as its\n// text, and php-facts records none.\nfunc (v *validator) asked(call ruleCall, value any) any {\n\tswitch value.(type) {\n\tcase bool, int64, float64:\n\t\tuntranslatedValue(call, value)\n\t}\n\n\treturn value\n}\n"
+                    });
+                }
+            }
+            if *path == "php/models.go" && app.driver == cognate_gen::ir::Driver::MySql {
+                source.push_str(include_str!(
+                    "../../templates/laravel-go/mysql_columns.go.inc"
+                ));
+                // The scopes hold the clauses, in the order the app wrote them.
+                let sorted = "\t\tfor _, column := range slices.Sorted(maps.Keys(find)) {\n\t\t\tq = q.Where(column, \"=\", find[column])\n\t\t}\n";
+                assert!(source.contains(sorted), "php/models.go changed");
+                source = source.replace(sorted, "");
+                // The driver's own value of a column isn't the model's.
+                let own = "values, err := q.Pluck[any](ctx, column)\n\tif err != nil {\n\t\treturn values, err\n\t}\n";
+                assert!(source.contains(own), "php/models.go changed");
+                source = source.replace(
+                    own,
+                    &own.replace("q.Pluck[any](ctx, column)", "mysqlPluck(ctx, q, column)"),
+                );
+            }
             if *path == "php/validate_dates.go" {
                 source = source.replace(
                     "COGNATE_CALENDAR_PATTERN",
@@ -397,6 +450,11 @@ impl Target for LaravelGo {
                 source = source.replace(
                     "db.Table(table).InsertReturning[T](ctx, ",
                     "mysqlInsert[T](ctx, table, ",
+                );
+                // Text compared with an integer column: PHP binds it as it is, and MySQL reads it.
+                source = source.replace(
+                    "case dialect == db.SQLite:\n\t\t\treturn text, nil",
+                    "case dialect == db.SQLite, dialect == db.MySQL:\n\t\t\treturn text, nil",
                 );
                 source = source
                     .replace(
@@ -423,6 +481,22 @@ impl Target for LaravelGo {
                 source.push_str(include_str!(
                     "../../templates/laravel-go/mysql_insert.go.inc"
                 ));
+            }
+            if *path == "php/php_test.go" && app.driver == Driver::MySql {
+                // `intKey` of this app binds the text (above).
+                source = source
+                    .replace(
+                        "{db.MySQL, \"-12\", \"eq\", int64(-12), false},",
+                        "{db.MySQL, \"-12\", \"eq\", \"-12\", false},",
+                    )
+                    .replace(
+                        "{db.MySQL, \"1abc\", \"eq\", nil, true},",
+                        "{db.MySQL, \"1abc\", \"eq\", \"1abc\", false},",
+                    )
+                    .replace(
+                        "{db.MySQL, \"+1\", \"eq\", nil, true},",
+                        "{db.MySQL, \"+1\", \"eq\", \"+1\", false},",
+                    );
             }
             if *path == "php/clock.go" && app.driver == Driver::MySql {
                 source = source.replace(

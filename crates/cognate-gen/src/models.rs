@@ -846,7 +846,7 @@ fn mysql_standard_model(facts: &Facts, p: &Pending) -> bool {
         .as_deref()
         .is_none_or(|c| matches!(c, "mysql" | "sqlite"))
         && outside.is_none()
-        && standard_query_hooks(&chain, p.model.central)
+        && standard_query_hooks(&chain, true, p.model.central)
         && chain.iter().all(|(class, _, file)| {
             file.class(class).is_some_and(|c| {
                 c.property("connection").is_none()
@@ -1018,11 +1018,28 @@ pub(crate) fn analyze_rust(facts: &Facts, schema: &DbSchema, driver: Driver) -> 
 /// before any of our filters run. Check the app's parents and traits too.
 /// Framework implementations are outside this walk (see [`app_lineage`]).
 fn standard_aggregate_query(facts: &Facts, class: &str) -> bool {
-    app_lineage(facts, class).is_ok_and(|lineage| standard_query_hooks(&lineage, false))
+    app_lineage(facts, class).is_ok_and(|lineage| standard_query_hooks(&lineage, false, false))
 }
 
+/// Whether the boot method `m` of `class` only registers what runs when a row is written: a read
+/// never calls it, and a write of the model checks its events (`tx::observers`, `tx::boot_hooks`).
+fn boots_write_events(class: &str, m: &php::FunctionLike) -> bool {
+    let name = m.name.to_ascii_lowercase();
+    // An own `boot()` replaces the framework's, which boots the traits.
+    name.starts_with("boot")
+        && !matches!(name.as_str(), "boot" | "boottraits" | "bootifnotbooted")
+        && m.body.iter().all(|s| {
+            matches!(s, php::Stmt::Expr(_, Expr::StaticCall { class: on, method, .. })
+                if on == class
+                    && crate::model_events::MODEL_EVENTS.contains(&method.as_str())
+                    && !crate::model_events::READ_EVENTS.contains(&method.as_str()))
+        })
+}
+
+/// `events`: a model whose boot methods only register write events is a standard one.
 fn standard_query_hooks(
     lineage: &[(String, String, std::rc::Rc<php::File>)],
+    events: bool,
     central: bool,
 ) -> bool {
     const HOOKS: &[&str] = &[
@@ -1067,12 +1084,15 @@ fn standard_query_hooks(
                 && !c.hooked.iter().any(|p| p == "builder")
                 && !HOOKS.iter().any(|hook| {
                     c.method(hook).is_some_and(|m| {
-                        !(central && *hook == "getConnectionName" && returns_central(m))
+                        !(events && boots_write_events(name, m))
+                            && !(central && *hook == "getConnectionName" && returns_central(m))
                     })
                 })
                 && !c.methods.iter().any(|m| {
+                    let quiet = events && boots_write_events(name, m);
                     let name = m.name.to_ascii_lowercase();
                     c.kind == php::ClassKind::Trait
+                        && !quiet
                         && (name.starts_with("boot") || name.starts_with("initialize"))
                 })
         })
@@ -2804,7 +2824,7 @@ fn version_numbers(version: &str) -> Option<Vec<u64>> {
 
 /// Whether `version` is inside a `MODEL_CLASSES` range: `any`, `supported` (`SUPPORTED_LARAVEL`),
 /// `>=a <b` or `>=a <=b`. `None`: the version or the range doesn't parse.
-fn in_range(range: &str, version: &str) -> Option<bool> {
+pub(crate) fn in_range(range: &str, version: &str) -> Option<bool> {
     let range = match range {
         "any" => return Some(true),
         "supported" => SUPPORTED_LARAVEL,
@@ -4452,6 +4472,67 @@ mod tests {
             let class = format!(r"App\Models\{name}");
             assert!(app_lineage(&facts, &class).is_ok(), "{name}");
             assert!(!standard_aggregate_query(&facts, &class), "{name}");
+        }
+    }
+
+    #[test]
+    fn boot_methods_that_only_register_write_events_leave_queries_alone() {
+        let (dir, _) = app(None);
+        let root = dir.path();
+        for (name, body, standard) in [
+            (
+                "Coded",
+                "trait Coded { public static function bootCoded(): void { static::creating(function ($m) { $m->code = 'a'; }); } }",
+                None,
+            ),
+            (
+                "Seen",
+                "trait Seen { public static function bootSeen(): void { static::retrieved(fn ($m) => $m); } }",
+                None,
+            ),
+            (
+                "Narrow",
+                "trait Narrow { public static function bootNarrow(): void { static::creating(fn ($m) => $m); static::addGlobalScope('a', fn ($q) => $q); } }",
+                None,
+            ),
+            (
+                "Filled",
+                "trait Filled { public function initializeFilled(): void { $this->code = 'a'; } }",
+                None,
+            ),
+            ("Pass", "class Pass extends Tide { use Coded; }", Some(true)),
+            (
+                "Slip",
+                "class Slip extends Tide { protected static function booted(): void { static::saving(fn ($m) => $m); } }",
+                Some(true),
+            ),
+            ("Look", "class Look extends Tide { use Seen; }", Some(false)),
+            (
+                "Part",
+                "class Part extends Tide { use Narrow; }",
+                Some(false),
+            ),
+            (
+                "Full",
+                "class Full extends Tide { use Filled; }",
+                Some(false),
+            ),
+            (
+                "Own",
+                "class Own extends Tide { protected static function boot(): void { static::saving(fn ($m) => $m); } }",
+                Some(false),
+            ),
+        ] {
+            std::fs::write(
+                root.join(format!("app/Models/{name}.php")),
+                format!("<?php\n\nnamespace App\\Models;\n\n{body}\n"),
+            )
+            .unwrap();
+            let Some(standard) = standard else { continue };
+            let facts = Facts::load(root, &root.join("php-facts.json"), None).unwrap();
+            let class = format!(r"App\Models\{name}");
+            let lineage = app_lineage(&facts, &class).unwrap();
+            assert_eq!(standard_query_hooks(&lineage, true, false), standard, "{name}");
         }
     }
 

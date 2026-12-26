@@ -1,0 +1,46 @@
+
+// GetColumns is a query's get([...]) of some columns: PHP selects them alone, and MySQL may read an
+// index that holds them, in its order. The model's other fields stay empty.
+func GetColumns[T any](ctx context.Context, q *model.Builder[T], columns ...string) ([]T, error) {
+	rows, err := q.Select(columns...).Get[T](ctx)
+	if err != nil {
+		return rows, err
+	}
+	for i := range rows {
+		row := reflect.ValueOf(&rows[i]).Elem()
+		for _, f := range db.Fields(row.Type()) {
+			if !slices.Contains(columns, f.Column) {
+				continue
+			}
+			value := row.FieldByIndex(f.Index)
+			if row.Type().FieldByIndex(f.Index).Tag.Get("cognate") == "mysql_float" {
+				mysqlSixDigits(reflect.Indirect(value))
+			}
+			if err := fromDB(value, true); err != nil {
+				return rows, err
+			}
+		}
+	}
+
+	return rows, nil
+}
+
+// mysqlPluck reads a column's values as the model's field holds them: a FLOAT's six digits, a
+// DECIMAL's text, a boolean cast's true.
+func mysqlPluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]any, error) {
+	rows, err := GetColumns(ctx, q, column)
+	if err != nil {
+		return nil, err
+	}
+	values := make([]any, 0, len(rows))
+	for _, f := range db.Fields(reflect.TypeFor[T]()) {
+		if f.Column != column {
+			continue
+		}
+		for i := range rows {
+			values = append(values, plain(reflect.ValueOf(&rows[i]).Elem().FieldByIndex(f.Index).Interface()))
+		}
+	}
+
+	return values, nil
+}
