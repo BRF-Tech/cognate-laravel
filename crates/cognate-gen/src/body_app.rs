@@ -2481,6 +2481,14 @@ impl T<'_, '_> {
                     ignored: ignored.clone(),
                 })))
             }
+            // On MySQL the callee may compare a column with it, a JSON number as a number.
+            (Ty::Str | Ty::Opt(_), Ty::Json)
+                if !matches!(v, E::InputField(..))
+                    && self.app()?.driver == Some(ir::Driver::MySql)
+                    && v.input_raw(true).is_some() =>
+            {
+                v.input_raw(true)
+            }
             (_, Ty::Json) => Some(self.to_json(v, from)),
             (Ty::Model(a), Ty::OptModel(b)) if a == b => Some(E::Some(Box::new(v))),
             // Where PHP knows the value is there (a branch after a null check).
