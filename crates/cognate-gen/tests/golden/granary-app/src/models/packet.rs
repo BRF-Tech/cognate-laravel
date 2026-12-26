@@ -11,7 +11,7 @@ use super::*;
 #[model(table = "packets", morph = "App\\Models\\Packet")]
 pub struct Packet {
     pub id: i64,
-    pub member_id: i64,
+    pub member_id: Option<i64>,
     pub variety: String,
     pub code: String,
     pub status: String,
@@ -22,5 +22,5 @@ pub struct Packet {
 
     /// PHP `member()`.
     #[belongs_to]
-    pub member: BelongsTo<Member>,
+    pub member: BelongsTo<Option<Member>>,
 }

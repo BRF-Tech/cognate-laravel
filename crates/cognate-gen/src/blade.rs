@@ -676,6 +676,7 @@ fn convert_full(
             page_vars(&source)
         },
         asked: Vec::new(),
+        quiet: false,
     };
     c.result.pages = c.pages.clone();
     c.run();
@@ -743,6 +744,28 @@ struct Conv<'s> {
     pages: BTreeSet<String>,
     /// The variables each `isset()` open here found set (`@isset($x)`); empty for another value.
     asked: Vec<String>,
+    /// Inside `isset()`, `empty()` or the left of `??`, where PHP reads through a null.
+    quiet: bool,
+}
+
+/// What `?->` was written after, nearest first, in the chain `e` reads through.
+fn cut(e: &Expr) -> Option<&Expr> {
+    match e {
+        Expr::Prop {
+            object, nullsafe, ..
+        }
+        | Expr::MethodCall {
+            object, nullsafe, ..
+        } => {
+            if *nullsafe {
+                Some(object)
+            } else {
+                cut(object)
+            }
+        }
+        Expr::Index(object, _) => cut(object),
+        _ => None,
+    }
 }
 
 impl Conv<'_> {
@@ -1252,7 +1275,7 @@ impl Conv<'_> {
                 self.stack.push("empty");
                 match self
                     .parse_expr(&a)
-                    .and_then(|e| self.isset(&e).zip(self.jinja(&e)))
+                    .and_then(|e| self.isset(&e).zip(self.quietly(&e)))
                 {
                     Some((set, v)) => format!("{{% if not ({set}) or not ({v})|php_truthy %}}"),
                     None => "{% if false %}".to_owned(),
@@ -1858,14 +1881,64 @@ impl Conv<'_> {
             Expr::Var(v) => v.clone(),
             _ => String::new(),
         });
-        let j = self.jinja(e);
+        let j = self.quietly(e);
         self.asked.pop();
         let j = j?;
         Some(format!("({j} is defined and {j} is not none)"))
     }
 
+    /// `e` where PHP reads through a null without an error.
+    fn quietly(&mut self, e: &Expr) -> Option<String> {
+        let was = std::mem::replace(&mut self.quiet, true);
+        let j = self.jinja(e);
+        self.quiet = was;
+        j
+    }
+
+    /// `o`, what `object` converted to, before `read` is read of it: a property, a method (`x()`)
+    /// or an offset (`[]`). PHP fails there when it is null, where a template goes on with nothing.
+    /// What a loop runs over is never null. Where PHP reads through a null, a template still
+    /// fails on what wasn't there at all (`php_quiet`).
+    fn held(&self, object: &Expr, o: &str, read: &str) -> String {
+        let may_be_null = match object {
+            Expr::Var(v) => {
+                let given = self.mode.component
+                    && matches!(v.as_str(), "slot" | "attributes" | "component");
+                !given && !self.loop_vars.contains(v)
+            }
+            Expr::Prop { .. } => true,
+            Expr::Index(..) if self.quiet => true,
+            _ => o == "php_user()" || read.ends_with("()"),
+        };
+        if !may_be_null {
+            o.to_owned()
+        } else if self.quiet {
+            format!("php_quiet({o})")
+        } else {
+            format!("php_held({o}, {})", jinja_str(read))
+        }
+    }
+
+    /// `read`, which goes on from `object`: a null before a `?->` in it ends the whole chain.
+    fn short(&mut self, object: &Expr, read: String) -> Option<String> {
+        let start = match cut(object) {
+            Some(start) if !self.quiet => self.jinja(start)?,
+            _ => return Some(read),
+        };
+        Some(format!(
+            "({read} if ({start} is defined and {start} is not none) else none)"
+        ))
+    }
+
     /// A PHP expression as a MiniJinja expression.
     fn jinja(&mut self, e: &Expr) -> Option<String> {
+        // `isset()` and `??` excuse a chain of reads, not what a call or an operator in it does.
+        if self.quiet && !matches!(e, Expr::Var(_) | Expr::Prop { .. } | Expr::Index(..)) {
+            self.quiet = false;
+            let j = self.jinja(e);
+            self.quiet = true;
+            return j;
+        }
         Some(match e {
             Expr::Str(s) => jinja_str(s),
             Expr::Int(i) => i.to_string(),
@@ -1904,7 +1977,11 @@ impl Conv<'_> {
                     v.clone()
                 }
             }
-            Expr::Prop { object, name, .. } => {
+            Expr::Prop {
+                object,
+                name,
+                nullsafe,
+            } => {
                 if matches!(&**object, Expr::Var(v) if v == "loop") && !self.loop_vars.is_empty() {
                     return match name.as_str() {
                         "index" => Some("loop.index0".to_owned()),
@@ -1934,8 +2011,9 @@ impl Conv<'_> {
                     }
                 }
                 // `$post->status->value` of a column cast to an enum.
-                if let Some(read) = self.enum_read(object, name, false) {
-                    return read;
+                let strict = !nullsafe && !self.quiet;
+                if let Some(read) = self.enum_read(object, name, strict) {
+                    return self.short(object, read?);
                 }
                 if let Expr::Var(v) = &**object {
                     self.result.reads.insert((v.clone(), name.clone()));
@@ -1952,15 +2030,23 @@ impl Conv<'_> {
                         .reads
                         .insert((VIEW_USER.to_owned(), name.clone()));
                 }
-                format!("{o}.{name}")
+                let o = if *nullsafe && !self.quiet {
+                    o
+                } else {
+                    self.held(object, &o, name)
+                };
+                return self.short(object, format!("{o}.{name}"));
             }
             Expr::Index(arr, Some(key)) => {
                 if let Expr::Str(k) = &**key {
                     self.result.props.insert(k.clone());
                 }
                 let o = self.jinja(arr)?;
-                let k = self.jinja(key)?;
-                format!("{o}[{k}]")
+                let o = self.held(arr, &o, "[]");
+                let was = std::mem::replace(&mut self.quiet, false);
+                let k = self.jinja(key);
+                self.quiet = was;
+                return self.short(arr, format!("{o}[{}]", k?));
             }
             Expr::Interp(parts) => {
                 let mut out = Vec::new();
@@ -1981,7 +2067,7 @@ impl Conv<'_> {
                     Expr::Var(v) => v.clone(),
                     _ => String::new(),
                 });
-                let l = self.jinja(l);
+                let l = self.quietly(l);
                 self.asked.pop();
                 let l = l?;
                 let r = self.jinja(r)?;
@@ -2052,7 +2138,7 @@ impl Conv<'_> {
             }
             Expr::Empty(x) => {
                 let set = self.isset(x)?;
-                let v = self.jinja(x)?;
+                let v = self.quietly(x)?;
                 format!("(not {set} or not ({v})|php_truthy)")
             }
             Expr::Array(items) => {
@@ -2166,7 +2252,7 @@ impl Conv<'_> {
                 if args.is_empty() {
                     let what = format!("{method}()");
                     if let Some(read) = self.enum_read(object, &what, !nullsafe) {
-                        return read;
+                        return self.short(object, read?);
                     }
                     if let Expr::Var(v) = &**object
                         && let Some(at) = self.loop_vars.iter().rposition(|l| l == v)
@@ -2181,9 +2267,21 @@ impl Conv<'_> {
                     ("diffForHumans", 0) => {
                         self.result.uses_locale = true;
                         let date = self.date(object)?;
-                        format!("php_diff_for_humans({date}, php_locale(), {nullsafe})")
+                        let read = format!("php_diff_for_humans({date}, php_locale(), {nullsafe})");
+                        return self.short(object, read);
                     }
-                    ("toIso8601String", 0) => format!("({})|php_iso8601", self.date(object)?),
+                    ("toIso8601String", 0) => {
+                        let date = self.date(object)?;
+                        let read = if *nullsafe {
+                            format!(
+                                "(({date})|php_iso8601 if ({date} is defined and {date} is not none) else none)"
+                            )
+                        } else {
+                            let date = self.held(object, &date, "toIso8601String()");
+                            format!("({date})|php_iso8601")
+                        };
+                        return self.short(object, read);
+                    }
                     ("format", 1) => match crate::php::Expr::positional(args, 0) {
                         Some(Expr::Str(f)) => {
                             if let Some(c) = f.chars().find(|c| {
@@ -2198,7 +2296,8 @@ impl Conv<'_> {
                                 return None;
                             }
                             let date = self.date(object)?;
-                            format!("php_date({date}, {}, {nullsafe})", jinja_str(f))
+                            let read = format!("php_date({date}, {}, {nullsafe})", jinja_str(f));
+                            return self.short(object, read);
                         }
                         _ => {
                             self.gap(
@@ -3141,7 +3240,7 @@ mod tests {
         assert!(c.gaps.is_empty(), "{:?}", c.gaps);
         assert_eq!(
             c.template,
-            "<title>{{ (note.title)|php }}</title>\n{% if (open)|php_truthy %}<b>{{ (html)|php|safe }}</b>\n{% endif %}<i>@x</i>\n"
+            "<title>{{ (php_held(note, \"title\").title)|php }}</title>\n{% if (open)|php_truthy %}<b>{{ (html)|php|safe }}</b>\n{% endif %}<i>@x</i>\n"
         );
         assert!(c.reads.contains(&("note".to_owned(), "title".to_owned())));
     }
@@ -3320,7 +3419,7 @@ mod tests {
         assert!(c.gaps.is_empty(), "{:?}", c.gaps);
         assert_eq!(
             c.template,
-            "{% if php_compare(\">\", n.total, limit) %}a\n{% endif %}{{ ((\"x\" if php_compare(\"<=\", a, 3) else \"y\"))|php }}"
+            "{% if php_compare(\">\", php_held(n, \"total\").total, limit) %}a\n{% endif %}{{ ((\"x\" if php_compare(\"<=\", a, 3) else \"y\"))|php }}"
         );
         let side = |s: &str| BTreeSet::from([s.to_owned()]);
         assert!(c.compares.contains(&(side("total"), side("$limit"))));
@@ -3333,8 +3432,43 @@ mod tests {
         assert!(c.gaps.is_empty(), "{:?}", c.gaps);
         assert_eq!(
             c.template,
-            "{{ ((note.user.name if (note.user.name is defined and note.user.name is not none) else \"nobody\"))|php }}"
+            "{{ ((php_quiet(php_quiet(note).user).name if (php_quiet(php_quiet(note).user).name is defined and php_quiet(php_quiet(note).user).name is not none) else \"nobody\"))|php }}"
         );
+    }
+
+    #[test]
+    fn a_read_of_null_fails_where_php_does() {
+        for (page, template) in [
+            (
+                "{{ $a->b->c }}",
+                "{{ (php_held(php_held(a, \"b\").b, \"c\").c)|php }}",
+            ),
+            (
+                "{{ $a->b['c'] }}",
+                "{{ (php_held(php_held(a, \"b\").b, \"[]\")[\"c\"])|php }}",
+            ),
+            ("{{ $a?->b }}", "{{ (a.b)|php }}"),
+            (
+                "{{ $a?->b->c }}",
+                "{{ ((php_held(a.b, \"c\").c if (a is defined and a is not none) else none))|php }}",
+            ),
+            (
+                "{{ $a->b?->c->d }}",
+                "{{ ((php_held(php_held(a, \"b\").b.c, \"d\").d if (php_held(a, \"b\").b is defined and php_held(a, \"b\").b is not none) else none))|php }}",
+            ),
+            (
+                "{{ isset($a->b->c) ? 1 : 2 }}",
+                "{{ ((1 if ((php_quiet(php_quiet(a).b).c is defined and php_quiet(php_quiet(a).b).c is not none)) else 2))|php }}",
+            ),
+            (
+                "@foreach ($all as $a){{ $a->b }}@endforeach",
+                "{% for a in (all)|php_values %}{{ (a.b)|php }}{% endfor %}",
+            ),
+        ] {
+            let c = convert(page);
+            assert!(c.gaps.is_empty(), "{page}: {:?}", c.gaps);
+            assert_eq!(c.template, template, "{page}");
+        }
     }
 
     #[test]
@@ -3391,7 +3525,7 @@ mod tests {
         assert!(c.gaps.is_empty(), "{:?}", c.gaps);
         assert_eq!(
             c.template,
-            "<head>\n    {% set base = (cfg[\"base\"] if (cfg[\"base\"] is defined and cfg[\"base\"] is not none) else \"/x\") %}    <link href=\"{{ (base)|php }}/a.css\">\n"
+            "<head>\n    {% set base = (php_quiet(cfg)[\"base\"] if (php_quiet(cfg)[\"base\"] is defined and php_quiet(cfg)[\"base\"] is not none) else \"/x\") %}    <link href=\"{{ (base)|php }}/a.css\">\n"
         );
         assert!(c.sets.contains("base"));
         // A block: every statement an assignment.

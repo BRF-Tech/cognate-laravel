@@ -158,8 +158,10 @@ func StampsControllerChildUpdate(r *web.Request, params []string) *web.Response 
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := int64(2)
-	cognate_go2["hits"] = cognate_go5
-	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go5 != row.Hits {
+		cognate_go2["hits"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		if _, err := db.Table("children").Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
@@ -270,8 +272,10 @@ func StampsControllerPlainForced(r *web.Request, params []string) *web.Response 
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := int64(2)
-	cognate_go2["hits"] = cognate_go5
-	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go5 != row.Hits {
+		cognate_go2["hits"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		if _, err := db.Table("plains").Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
@@ -445,8 +449,10 @@ func StampsControllerPlainUpdate(r *web.Request, params []string) *web.Response 
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := int64(2)
-	cognate_go2["hits"] = cognate_go5
-	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go5 != row.Hits {
+		cognate_go2["hits"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		if _, err := db.Table("plains").Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
@@ -655,11 +661,13 @@ func StampsControllerStampedForced(r *web.Request, params []string) *web.Respons
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := int64(2)
-	cognate_go2["hits"] = cognate_go5
-	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go5 != row.Hits {
+		cognate_go2["hits"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go6
+		cognate_go2["updated_at"] = php.OptStamp(cognate_go6, row.UpdatedAt)
 		if _, err := model.Query[models.Stamped]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
 		}
@@ -736,7 +744,7 @@ func StampsControllerStampedInserted(r *web.Request, params []string) *web.Respo
 	_ = cognate_go4
 	if !cognate_go4 && (cognate_go2 != cognate_go3.Hits) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Stamped]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"hits": cognate_go2, "updated_at": cognate_go5}); err != nil {
+		if _, err := model.Query[models.Stamped]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"hits": cognate_go2, "updated_at": php.OptStamp(cognate_go5, cognate_go3.UpdatedAt)}); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go3.Hits = cognate_go2
@@ -818,7 +826,7 @@ func StampsControllerStampedSave(r *web.Request, params []string) *web.Response 
 	row.Hits = int64(2)
 	if php.Changed(row.Hits, cognate_go2) {
 		cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4, err := model.Query[models.Stamped]().Where("id", "=", row.ID).Update(r, db.Values{"hits": row.Hits, "updated_at": cognate_go3})
+		cognate_go4, err := model.Query[models.Stamped]().Where("id", "=", row.ID).Update(r, db.Values{"hits": row.Hits, "updated_at": php.OptStamp(cognate_go3, row.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -857,11 +865,13 @@ func StampsControllerStampedUpdate(r *web.Request, params []string) *web.Respons
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := int64(2)
-	cognate_go2["hits"] = cognate_go5
-	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go5 != row.Hits {
+		cognate_go2["hits"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go6
+		cognate_go2["updated_at"] = php.OptStamp(cognate_go6, row.UpdatedAt)
 		if _, err := model.Query[models.Stamped]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
 		}
@@ -900,7 +910,7 @@ func StampsControllerStampedUpserted(r *web.Request, params []string) *web.Respo
 	_ = cognate_go4
 	if !cognate_go4 && (cognate_go2 != cognate_go3.Hits) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Stamped]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"hits": cognate_go2, "updated_at": cognate_go5}); err != nil {
+		if _, err := model.Query[models.Stamped]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"hits": cognate_go2, "updated_at": php.OptStamp(cognate_go5, cognate_go3.UpdatedAt)}); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go3.Hits = cognate_go2
@@ -1049,7 +1059,7 @@ func StampsControllerUncreatedInserted(r *web.Request, params []string) *web.Res
 	_ = cognate_go4
 	if !cognate_go4 && (cognate_go2 != cognate_go3.Hits) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Uncreated]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"hits": cognate_go2, "updated_at": cognate_go5}); err != nil {
+		if _, err := model.Query[models.Uncreated]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"hits": cognate_go2, "updated_at": php.OptStamp(cognate_go5, cognate_go3.UpdatedAt)}); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go3.Hits = cognate_go2
@@ -1099,11 +1109,13 @@ func StampsControllerUncreatedUpdate(r *web.Request, params []string) *web.Respo
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := int64(2)
-	cognate_go2["hits"] = cognate_go5
-	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go5 != row.Hits {
+		cognate_go2["hits"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go6
+		cognate_go2["updated_at"] = php.OptStamp(cognate_go6, row.UpdatedAt)
 		if _, err := model.Query[models.Uncreated]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
 		}
@@ -1215,8 +1227,10 @@ func StampsControllerUndatedForced(r *web.Request, params []string) *web.Respons
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := int64(2)
-	cognate_go2["hits"] = cognate_go5
-	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go5 != row.Hits {
+		cognate_go2["hits"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		if _, err := db.Table("undateds").Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
@@ -1390,8 +1404,10 @@ func StampsControllerUndatedUpdate(r *web.Request, params []string) *web.Respons
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := int64(2)
-	cognate_go2["hits"] = cognate_go5
-	cognate_go3 = cognate_go3 || cognate_go5 != row.Hits
+	if cognate_go5 != row.Hits {
+		cognate_go2["hits"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		if _, err := db.Table("undateds").Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)

@@ -150,7 +150,7 @@ func TrashletControllerSave(r *web.Request, params []string) *web.Response {
 	trashlet.Code = "b"
 	if php.Changed(trashlet.Code, cognate_go3) {
 		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Trashlet]().Where("id", "=", trashlet.ID).Update(r, db.Values{"code": trashlet.Code, "updated_at": cognate_go4})
+		cognate_go5, err := model.Query[models.Trashlet]().Where("id", "=", trashlet.ID).Update(r, db.Values{"code": trashlet.Code, "updated_at": php.OptStamp(cognate_go4, trashlet.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -508,15 +508,11 @@ func TrashletControllerRestore(r *web.Request, params []string) *web.Response {
 	trashlet.DeletedAt = nil
 	if php.OptTimeChanged(trashlet.DeletedAt, cognate_go4) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go6 := db.Values{"updated_at": cognate_go5}
-		if php.OptTimeChanged(trashlet.DeletedAt, cognate_go4) {
-			cognate_go6["deleted_at"] = php.OptDBTime(trashlet.DeletedAt)
-		}
-		cognate_go7, err := model.Query[models.Trashlet]().Where("id", "=", trashlet.ID).Update(r, cognate_go6)
+		cognate_go6, err := model.Query[models.Trashlet]().Where("id", "=", trashlet.ID).Update(r, db.Values{"deleted_at": php.OptDBTime(trashlet.DeletedAt), "updated_at": php.OptStamp(cognate_go5, trashlet.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go7
+		_ = cognate_go6
 		trashlet.UpdatedAt = php.FromDB(cognate_go5)
 	}
 	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)

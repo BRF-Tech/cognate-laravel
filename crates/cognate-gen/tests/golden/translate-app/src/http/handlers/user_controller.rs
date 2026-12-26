@@ -35,7 +35,7 @@ pub async fn password(Params((user_key, password)): Params<(String, String)>) ->
         let cognate_v0 = crate::php::hashed_cast(&password.clone()).await?;
         if cognate_v0 != user.password {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(User::query().filter(User::id.eq(user.id)) { password: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            laravel::model::update!(User::query().filter(User::id.eq(user.id)) { password: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, user.updated_at) { cognate_now.clone() } else { user.updated_at.clone() } }).await?;
             user.password = cognate_v0;
             user.updated_at = cognate_now;
         }

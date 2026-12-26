@@ -324,7 +324,7 @@ pub async fn save_pin(Params(heirlet_key): Params<String>) -> laravel::Result<Re
     heirlet.hpin = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?);
     if heirlet.hpin != cognate_was_heirlet_hpin {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Heirlet::query().filter(Heirlet::id.eq(heirlet.id)) { hpin: heirlet.hpin.clone(), updated_at: cognate_now.clone() }).await?;
+        laravel::model::update!(Heirlet::query().filter(Heirlet::id.eq(heirlet.id)) { hpin: heirlet.hpin.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, heirlet.updated_at) { cognate_now.clone() } else { heirlet.updated_at.clone() } }).await?;
         heirlet.updated_at = cognate_now;
         let _ = Box::pin(crate::app_code::heirlet_observer_updated(heirlet.clone())).await?;
     }
@@ -345,7 +345,7 @@ pub async fn save_pin_same(Params(heirlet_key): Params<String>) -> laravel::Resu
     heirlet.hpin = match crate::php::hash_text_opt(heirlet.hpin.clone()) { Some(cognate_text) => Some(crate::php::hashed_cast(&cognate_text).await?), None => None };
     if heirlet.hpin != cognate_was_heirlet_hpin {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Heirlet::query().filter(Heirlet::id.eq(heirlet.id)) { hpin: heirlet.hpin.clone(), updated_at: cognate_now.clone() }).await?;
+        laravel::model::update!(Heirlet::query().filter(Heirlet::id.eq(heirlet.id)) { hpin: heirlet.hpin.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, heirlet.updated_at) { cognate_now.clone() } else { heirlet.updated_at.clone() } }).await?;
         heirlet.updated_at = cognate_now;
         let _ = Box::pin(crate::app_code::heirlet_observer_updated(heirlet.clone())).await?;
     }
@@ -366,7 +366,7 @@ pub async fn save_pin_same_plain(Params(heirlet_key): Params<String>) -> laravel
     heirlet.hpin = Some(crate::php::hashed_cast(&"a pin".to_owned()).await?);
     if heirlet.hpin != cognate_was_heirlet_hpin {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Heirlet::query().filter(Heirlet::id.eq(heirlet.id)) { hpin: heirlet.hpin.clone(), updated_at: cognate_now.clone() }).await?;
+        laravel::model::update!(Heirlet::query().filter(Heirlet::id.eq(heirlet.id)) { hpin: heirlet.hpin.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, heirlet.updated_at) { cognate_now.clone() } else { heirlet.updated_at.clone() } }).await?;
         heirlet.updated_at = cognate_now;
         let _ = Box::pin(crate::app_code::heirlet_observer_updated(heirlet.clone())).await?;
     }

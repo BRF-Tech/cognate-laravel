@@ -436,7 +436,7 @@ func BuoyControllerSound(r *web.Request, params []string) *web.Response {
 	if !cognate_go11 {
 		if !php.SameOpt(cognate_go4, cognate_go10.Depth) {
 			cognate_go12 := php.Ptr(php.DBTime(php.Now(r)))
-			if _, err := model.Query[models.Buoy]().Where("id", "=", cognate_go10.ID).Update(r, db.Values{"depth": cognate_go4, "updated_at": cognate_go12}); err != nil {
+			if _, err := model.Query[models.Buoy]().Where("id", "=", cognate_go10.ID).Update(r, db.Values{"depth": cognate_go4, "updated_at": php.OptStamp(cognate_go12, cognate_go10.UpdatedAt)}); err != nil {
 				return web.Fail(err)
 			}
 			cognate_go10.Depth = cognate_go4

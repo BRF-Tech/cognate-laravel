@@ -2353,7 +2353,10 @@ fn the_v0_12_view_rules() {
     let front = &out["resources/views/cards/front.html"];
     assert!(front.contains("{% set tone = "), "{front}");
     assert!(front.contains("{{ (card)|php_js|safe }}"), "{front}");
-    assert!(front.contains("{{ (shelf.name)|php_js|safe }}"), "{front}");
+    assert!(
+        front.contains("{{ (php_held(shelf, \"name\").name)|php_js|safe }}"),
+        "{front}"
+    );
     assert_eq!(front.matches("cognate_call(").count(), 3, "{front}");
     // PHP prints the file's last newline, MiniJinja would drop it.
     assert!(front.ends_with("</html>{{ \"\\n\" }}"), "{front}");
@@ -7493,7 +7496,7 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
         match (
             at("if heirlet.hpin != cognate_was_heirlet_hpin {"),
             at("laravel::model::update!(Heirlet::query()"),
-            at("updated_at: cognate_now.clone()"),
+            at("updated_at: if crate::php::time_changed_opt(cognate_now, "),
             at("crate::app_code::heirlet_observer_updated("),
         ) {
             (Some(check), Some(write), Some(stamp), Some(observer))

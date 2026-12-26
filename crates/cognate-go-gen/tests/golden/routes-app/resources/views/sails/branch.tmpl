@@ -1,4 +1,4 @@
 <p>{{out (php (cond (phpTruthy (viewCall 1)) "no flag" (and (jnot (phpTruthy (viewCall 1))) (viewCall 2))))}}</p>
 {{if (jtruthy (and (jnot (phpTruthy (viewCall 1))) (jeq (viewCall 2) "red flag")))}}<p>red</p>
-{{end}}{{if (jtruthy (jeq (get (get $ "barge") "id") 7))}}<p>{{out (php (viewCall 3))}}</p>
+{{end}}{{if (jtruthy (jeq (get (held (get $ "barge") "id") "id") 7))}}<p>{{out (php (viewCall 3))}}</p>
 {{end}}

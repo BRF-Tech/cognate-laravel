@@ -10,10 +10,10 @@ use super::*;
 #[model(table = "anchors", morph = "App\\Models\\Anchor")]
 pub struct Anchor {
     pub id: i64,
-    pub barge_id: i64,
+    pub barge_id: Option<i64>,
     pub name: String,
 
     /// PHP `barge()`.
     #[belongs_to]
-    pub barge: BelongsTo<Barge>,
+    pub barge: BelongsTo<Option<Barge>>,
 }

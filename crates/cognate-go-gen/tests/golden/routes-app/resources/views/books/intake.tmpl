@@ -1,1 +1,1 @@
-{{startSlot}}{{out (php (get (get $ "book") "title"))}}: {{out (php (get (get $ "book") "copies"))}}, {{if (jtruthy (phpTruthy (get (get $ "book") "copies")))}} some {{else}} none {{end}}{{endView}}
+{{startSlot}}{{out (php (get (held (get $ "book") "title") "title"))}}: {{out (php (get (held (get $ "book") "copies") "copies"))}}, {{if (jtruthy (phpTruthy (get (held (get $ "book") "copies") "copies")))}} some {{else}} none {{end}}{{endView}}

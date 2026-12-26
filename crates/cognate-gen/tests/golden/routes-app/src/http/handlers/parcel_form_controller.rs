@@ -71,7 +71,12 @@ pub async fn change(Params(parcel_key): Params<String>, mut request: laravel::ht
         let cognate_v2 = crate::http::rules::column_int("grams", validated.index("grams")?)?;
         if cognate_v0 != parcel.depot_id || cognate_v1 != parcel.state || cognate_v2 != parcel.grams {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Parcel::query().filter(Parcel::id.eq(parcel.id)) { depot_id: cognate_v0.clone(), state: cognate_v1.clone(), grams: cognate_v2.clone(), updated_at: cognate_now.clone() }).await?;
+            let mut cognate_update = Parcel::query().filter(Parcel::id.eq(parcel.id)).update();
+            if cognate_v0 != parcel.depot_id { cognate_update = cognate_update.depot_id(cognate_v0.clone()); }
+            if cognate_v1 != parcel.state { cognate_update = cognate_update.state(cognate_v1.clone()); }
+            if cognate_v2 != parcel.grams { cognate_update = cognate_update.grams(cognate_v2.clone()); }
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, parcel.updated_at) { cognate_now.clone() } else { parcel.updated_at.clone() });
+            cognate_update.await?;
             parcel.depot_id = cognate_v0;
             parcel.state = cognate_v1;
             parcel.grams = cognate_v2;

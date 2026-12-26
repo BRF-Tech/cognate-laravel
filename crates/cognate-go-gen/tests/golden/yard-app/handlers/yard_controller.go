@@ -99,15 +99,11 @@ func YardControllerBasinSave(r *web.Request, params []string) *web.Response {
 	row.Tags = cognate_go5
 	if php.JSONChangedPtr(row.Tags, cognate_go4) {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go7 := db.Values{"updated_at": cognate_go6}
-		if php.JSONChangedPtr(row.Tags, cognate_go4) {
-			cognate_go7["tags"] = row.Tags
-		}
-		cognate_go8, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, cognate_go7)
+		cognate_go7, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"tags": row.Tags, "updated_at": php.OptStamp(cognate_go6, row.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go8
+		_ = cognate_go7
 		row.UpdatedAt = php.FromDB(cognate_go6)
 	}
 	return php.JSONResponse(php.Object{{Key: "tags", Value: php.JSONColumnPtr(row.Tags)}}, 200)
@@ -171,7 +167,7 @@ func YardControllerBasinUpdate(r *web.Request, params []string) *web.Response {
 	}
 	if cognate_go5 {
 		cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4["updated_at"] = cognate_go9
+		cognate_go4["updated_at"] = php.OptStamp(cognate_go9, row.UpdatedAt)
 		if _, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)
 		}
@@ -376,15 +372,11 @@ func YardControllerDeckSave(r *web.Request, params []string) *web.Response {
 	row.Tags = cognate_go5
 	if php.JSONChangedPtr(row.Tags, cognate_go4) {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go7 := db.Values{"updated_at": cognate_go6}
-		if php.JSONChangedPtr(row.Tags, cognate_go4) {
-			cognate_go7["tags"] = row.Tags
-		}
-		cognate_go8, err := model.Query[models.Deck]().Where("id", "=", row.ID).Update(r, cognate_go7)
+		cognate_go7, err := model.Query[models.Deck]().Where("id", "=", row.ID).Update(r, db.Values{"tags": row.Tags, "updated_at": php.OptStamp(cognate_go6, row.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go8
+		_ = cognate_go7
 		row.UpdatedAt = php.FromDB(cognate_go6)
 	}
 	return php.JSONResponse(php.Object{{Key: "tags", Value: php.JSONColumnPtr(row.Tags)}}, 200)
@@ -448,7 +440,7 @@ func YardControllerDeckUpdate(r *web.Request, params []string) *web.Response {
 	}
 	if cognate_go5 {
 		cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4["updated_at"] = cognate_go9
+		cognate_go4["updated_at"] = php.OptStamp(cognate_go9, row.UpdatedAt)
 		if _, err := model.Query[models.Deck]().Where("id", "=", row.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)
 		}
@@ -1050,7 +1042,7 @@ func YardControllerEither(r *web.Request, params []string) *web.Response {
 	_ = cognate_go6
 	if !cognate_go6 && (!php.SameOpt(cognate_go4, cognate_go5.Freight)) {
 		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Basin]().Where("id", "=", cognate_go5.ID).Update(r, db.Values{"freight": cognate_go4, "updated_at": cognate_go7}); err != nil {
+		if _, err := model.Query[models.Basin]().Where("id", "=", cognate_go5.ID).Update(r, db.Values{"freight": cognate_go4, "updated_at": php.OptStamp(cognate_go7, cognate_go5.UpdatedAt)}); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go5.Freight = cognate_go4
@@ -1170,11 +1162,13 @@ func YardControllerSet(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go10 := php.Ptr(cognate_go9)
-	cognate_go6["freight"] = cognate_go10
-	cognate_go7 = cognate_go7 || !php.SameOpt(cognate_go10, row.Freight)
+	if !php.SameOpt(cognate_go10, row.Freight) {
+		cognate_go6["freight"] = cognate_go10
+		cognate_go7 = true
+	}
 	if cognate_go7 {
 		cognate_go11 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go6["updated_at"] = cognate_go11
+		cognate_go6["updated_at"] = php.OptStamp(cognate_go11, row.UpdatedAt)
 		if _, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, cognate_go6); err != nil {
 			return web.Fail(err)
 		}
@@ -1906,7 +1900,7 @@ func YardControllerKSeenDirect(r *web.Request, params []string) *web.Response {
 	_ = cognate_go5
 	if !cognate_go5 && (!php.SameOpt(cognate_go3, cognate_go4.Qty)) {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Keg]().Where("id", "=", cognate_go4.ID).Update(r, db.Values{"qty": cognate_go3, "updated_at": cognate_go6}); err != nil {
+		if _, err := model.Query[models.Keg]().Where("id", "=", cognate_go4.ID).Update(r, db.Values{"qty": cognate_go3, "updated_at": php.OptStamp(cognate_go6, cognate_go4.UpdatedAt)}); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go4.Qty = cognate_go3
@@ -1935,7 +1929,7 @@ func YardControllerKSetLater(r *web.Request, params []string) *web.Response {
 	row.Kind = php.Ptr("b")
 	if php.PtrChanged(row.Kind, cognate_go5) {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go7, err := model.Query[models.Keg]().Where("id", "=", row.ID).Update(r, db.Values{"kind": row.Kind, "updated_at": cognate_go6})
+		cognate_go7, err := model.Query[models.Keg]().Where("id", "=", row.ID).Update(r, db.Values{"kind": row.Kind, "updated_at": php.OptStamp(cognate_go6, row.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -2146,7 +2140,7 @@ func YardControllerKUnseenDirect(r *web.Request, params []string) *web.Response 
 	_ = cognate_go5
 	if !cognate_go5 && (!php.SameOpt(cognate_go3, cognate_go4.Qty)) {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Keg]().Where("id", "=", cognate_go4.ID).Update(r, db.Values{"qty": cognate_go3, "updated_at": cognate_go6}); err != nil {
+		if _, err := model.Query[models.Keg]().Where("id", "=", cognate_go4.ID).Update(r, db.Values{"qty": cognate_go3, "updated_at": php.OptStamp(cognate_go6, cognate_go4.UpdatedAt)}); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go4.Qty = cognate_go3
@@ -3030,11 +3024,13 @@ func YardControllerSlabFill(r *web.Request, params []string) *web.Response {
 	cognate_go4 := db.Values{}
 	cognate_go5 := false
 	cognate_go7 := "k4"
-	cognate_go4["key"] = cognate_go7
-	cognate_go5 = cognate_go5 || cognate_go7 != row.KeyColumn
+	if cognate_go7 != row.KeyColumn {
+		cognate_go4["key"] = cognate_go7
+		cognate_go5 = true
+	}
 	if cognate_go5 {
 		cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4["updated_at"] = cognate_go8
+		cognate_go4["updated_at"] = php.OptStamp(cognate_go8, row.UpdatedAt)
 		if _, err := model.Query[models.Slab]().Where("id", "=", row.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)
 		}
@@ -3170,18 +3166,22 @@ func YardControllerTileFill(r *web.Request, params []string) *web.Response {
 	cognate_go4 := db.Values{}
 	cognate_go5 := false
 	cognate_go7 := "k6"
-	cognate_go4["key"] = cognate_go7
-	cognate_go5 = cognate_go5 || cognate_go7 != row.KeyColumn
+	if cognate_go7 != row.KeyColumn {
+		cognate_go4["key"] = cognate_go7
+		cognate_go5 = true
+	}
 	cognate_go9, err := php.ToI32(int64(5))
 	if err != nil {
 		return web.Fail(err)
 	}
 	cognate_go10 := php.Ptr(cognate_go9)
-	cognate_go4["get"] = cognate_go10
-	cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go10, row.GetColumn)
+	if !php.SameOpt(cognate_go10, row.GetColumn) {
+		cognate_go4["get"] = cognate_go10
+		cognate_go5 = true
+	}
 	if cognate_go5 {
 		cognate_go11 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4["updated_at"] = cognate_go11
+		cognate_go4["updated_at"] = php.OptStamp(cognate_go11, row.UpdatedAt)
 		if _, err := model.Query[models.Tile]().Where("id", "=", row.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)
 		}

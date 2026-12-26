@@ -43,7 +43,7 @@ pub async fn fenced_update(Params(code): Params<String>) -> laravel::Result<Resp
         let cognate_v0 = Some("n".to_owned());
         if cognate_v0 != row.note {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Fenced::query().filter(Fenced::id.eq(row.id)) { note: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            laravel::model::update!(Fenced::query().filter(Fenced::id.eq(row.id)) { note: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() } }).await?;
             row.note = cognate_v0;
             row.updated_at = cognate_now;
         }
@@ -72,7 +72,7 @@ pub async fn marked_update(Params(code): Params<String>) -> laravel::Result<Resp
         let cognate_v0 = Some("n".to_owned());
         if cognate_v0 != row.note {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Marked::query().filter(Marked::id.eq(row.id)) { note: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            laravel::model::update!(Marked::query().filter(Marked::id.eq(row.id)) { note: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() } }).await?;
             row.note = cognate_v0;
             row.updated_at = cognate_now;
         }
@@ -183,7 +183,7 @@ pub async fn narrow_forced(Params(code): Params<String>) -> laravel::Result<Resp
         let cognate_v0 = Some(7_i64);
         if cognate_v0 != row.rank {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Narrow::query().filter(Narrow::id.eq(row.id)) { rank: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            laravel::model::update!(Narrow::query().filter(Narrow::id.eq(row.id)) { rank: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() } }).await?;
             row.rank = cognate_v0;
             row.updated_at = cognate_now;
         }
@@ -197,7 +197,7 @@ pub async fn narrow_forced(Params(code): Params<String>) -> laravel::Result<Resp
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn narrow_inserted(Params(code): Params<String>) -> laravel::Result<Response> {
-    let _ = { let cognate_f0 = code.clone(); let cognate_v0 = Some("n".to_owned()); let (mut cognate_upserted, cognate_created) = match Narrow::first_or_create(Narrow::label.eq(cognate_f0.clone()), laravel::model::create!(Narrow { note: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if cognate_v0 != cognate_upserted.note { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Narrow::query().filter(Narrow::id.eq(cognate_upserted.id)) { note: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.note = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
+    let _ = { let cognate_f0 = code.clone(); let cognate_v0 = Some("n".to_owned()); let (mut cognate_upserted, cognate_created) = match Narrow::first_or_create(Narrow::label.eq(cognate_f0.clone()), laravel::model::create!(Narrow { note: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if cognate_v0 != cognate_upserted.note { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Narrow::query().filter(Narrow::id.eq(cognate_upserted.id)) { note: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, cognate_upserted.updated_at) { cognate_now.clone() } else { cognate_upserted.updated_at.clone() } }).await?; cognate_upserted.note = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
     Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).count().await?).unwrap_or(i64::MAX)))?), "noted": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).filter(Narrow::note.eq("n".to_owned())).count().await?).unwrap_or(i64::MAX)))?), "ranked": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).filter(Narrow::rank.eq(7_i64)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
@@ -280,7 +280,7 @@ pub async fn narrow_set(Params(code): Params<String>) -> laravel::Result<Respons
     row.rank = Some(7_i64);
     if row.rank != cognate_was_row_rank {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Narrow::query().filter(Narrow::id.eq(row.id)) { rank: row.rank.clone(), updated_at: cognate_now.clone() }).await?;
+        laravel::model::update!(Narrow::query().filter(Narrow::id.eq(row.id)) { rank: row.rank.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() } }).await?;
         row.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).count().await?).unwrap_or(i64::MAX)))?), "noted": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).filter(Narrow::note.eq("n".to_owned())).count().await?).unwrap_or(i64::MAX)))?), "ranked": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).filter(Narrow::rank.eq(7_i64)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
@@ -360,7 +360,7 @@ pub async fn narrow_update(Params(code): Params<String>) -> laravel::Result<Resp
         let cognate_v0 = Some("n".to_owned());
         if cognate_v0 != row.note {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Narrow::query().filter(Narrow::id.eq(row.id)) { note: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            laravel::model::update!(Narrow::query().filter(Narrow::id.eq(row.id)) { note: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() } }).await?;
             row.note = cognate_v0;
             row.updated_at = cognate_now;
         }
@@ -379,7 +379,7 @@ pub async fn narrow_update_array(Params(code): Params<String>) -> laravel::Resul
         let cognate_v0 = Some("n".to_owned());
         if cognate_v0 != row.note {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Narrow::query().filter(Narrow::id.eq(row.id)) { note: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            laravel::model::update!(Narrow::query().filter(Narrow::id.eq(row.id)) { note: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() } }).await?;
             row.note = cognate_v0;
             row.updated_at = cognate_now;
         }
@@ -393,7 +393,7 @@ pub async fn narrow_update_array(Params(code): Params<String>) -> laravel::Resul
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn narrow_upserted(Params(code): Params<String>) -> laravel::Result<Response> {
-    let _ = { let cognate_f0 = code.clone(); let cognate_v0 = Some("n".to_owned()); let (mut cognate_upserted, cognate_created) = match Narrow::first_or_create(Narrow::label.eq(cognate_f0.clone()), laravel::model::create!(Narrow { note: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if cognate_v0 != cognate_upserted.note { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Narrow::query().filter(Narrow::id.eq(cognate_upserted.id)) { note: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?; cognate_upserted.note = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
+    let _ = { let cognate_f0 = code.clone(); let cognate_v0 = Some("n".to_owned()); let (mut cognate_upserted, cognate_created) = match Narrow::first_or_create(Narrow::label.eq(cognate_f0.clone()), laravel::model::create!(Narrow { note: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if cognate_v0 != cognate_upserted.note { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Narrow::query().filter(Narrow::id.eq(cognate_upserted.id)) { note: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, cognate_upserted.updated_at) { cognate_now.clone() } else { cognate_upserted.updated_at.clone() } }).await?; cognate_upserted.note = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted };
     Ok(Json(serde_json::json!({ "rows": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).count().await?).unwrap_or(i64::MAX)))?), "noted": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).filter(Narrow::note.eq("n".to_owned())).count().await?).unwrap_or(i64::MAX)))?), "ranked": (crate::php::json_finite(&(i64::try_from(Narrow::query().filter(Narrow::label.eq(code.clone())).filter(Narrow::rank.eq(7_i64)).count().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
 }
 
@@ -429,7 +429,11 @@ pub async fn opened_update(Params(code): Params<String>) -> laravel::Result<Resp
         let cognate_v1 = Some(7_i64);
         if cognate_v0 != row.note || cognate_v1 != row.rank {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Opened::query().filter(Opened::id.eq(row.id)) { note: cognate_v0.clone(), rank: cognate_v1.clone(), updated_at: cognate_now.clone() }).await?;
+            let mut cognate_update = Opened::query().filter(Opened::id.eq(row.id)).update();
+            if cognate_v0 != row.note { cognate_update = cognate_update.note(cognate_v0.clone()); }
+            if cognate_v1 != row.rank { cognate_update = cognate_update.rank(cognate_v1.clone()); }
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() });
+            cognate_update.await?;
             row.note = cognate_v0;
             row.rank = cognate_v1;
             row.updated_at = cognate_now;
@@ -483,7 +487,7 @@ pub async fn walled_update(Params(code): Params<String>) -> laravel::Result<Resp
         let cognate_v0 = Some("n".to_owned());
         if cognate_v0 != row.note {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Walled::query().filter(Walled::id.eq(row.id)) { note: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            laravel::model::update!(Walled::query().filter(Walled::id.eq(row.id)) { note: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() } }).await?;
             row.note = cognate_v0;
             row.updated_at = cognate_now;
         }
