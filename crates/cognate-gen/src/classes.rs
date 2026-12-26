@@ -789,6 +789,17 @@ fn job(
             bridge: None,
         }),
     }
+    let left = match (ctx(Mode::Job, BTreeMap::new()).app, &statements, &failed) {
+        (Some(app), Some(handle), Some((_, hook))) => {
+            body::thrown::after_failure(app, handle, hook)
+        }
+        _ => None,
+    };
+    if let Some(what) = left {
+        let line = class.method("failed").map_or(class.line, |f| f.line);
+        gaps.push(body::thrown::failed_gap(&what, format!("{file}:{line}")));
+        statements = None;
+    }
     let status = if statements.is_some() && runtime_gaps.is_empty() {
         Status::Generated
     } else {
