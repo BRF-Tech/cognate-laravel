@@ -55,7 +55,7 @@ pub const MODEL_EVENTS: &[&str] = &[
 
 /// The events a model's reads fire: `retrieved` for each row made a model, and the ones around
 /// the model's first use.
-const READ_EVENTS: &[&str] = &["retrieved", "booting", "booted"];
+pub(crate) const READ_EVENTS: &[&str] = &["retrieved", "booting", "booted"];
 
 const EVENT_FACADE: &str = "Illuminate\\Support\\Facades\\Event";
 
