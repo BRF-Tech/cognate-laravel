@@ -37,7 +37,7 @@ func LodgeControllerBack(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LodgeControllerDesk(r *web.Request, params []string) *web.Response {
-	cognate_go1 := auth.User[models.User](r)
+	cognate_go1 := php.User[models.User](r)
 	cognate_go2, err := php.MustSome(cognate_go1, "user")
 	if err != nil {
 		return web.Fail(err)
@@ -53,7 +53,7 @@ func LodgeControllerDesk(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LodgeControllerKeys(r *web.Request, params []string) *web.Response {
-	cognate_go1 := auth.User[models.User](r)
+	cognate_go1 := php.User[models.User](r)
 	cognate_go2, err := php.MustSome(cognate_go1, "user")
 	if err != nil {
 		return web.Fail(err)
@@ -69,7 +69,7 @@ func LodgeControllerKeys(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
 func LodgeControllerMe(r *web.Request, params []string) *web.Response {
-	cognate_go1 := auth.User[models.User](r)
+	cognate_go1 := php.User[models.User](r)
 	cognate_go2, err := php.MustSome(cognate_go1, "user")
 	if err != nil {
 		return web.Fail(err)

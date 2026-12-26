@@ -66,6 +66,22 @@ pub fn guest_pages(app: &ir::App) -> impl Iterator<Item = &ir::Route> {
     })
 }
 
+/// The `web` routes that certainly ask who is logged in: they run `auth`, `guest` or `verified`.
+pub fn user_pages(app: &ir::App) -> impl Iterator<Item = &ir::Route> {
+    use ir::MiddlewareRef as M;
+    let asks = |m: &M| match m {
+        M::Authenticate
+        | M::RedirectIfAuthenticated
+        | M::RequireVerifiedEmail
+        | M::RequireVerifiedUser => true,
+        M::Stub(name) => name == ir::GUEST_MIDDLEWARE,
+        _ => false,
+    };
+    let asked = app.bridge.session_user.is_some();
+    let web = app.routes.web.iter();
+    web.filter(move |r| asked && r.middleware.iter().any(asks))
+}
+
 /// What the analysis reads.
 pub struct Inputs<'a> {
     pub routes: &'a ir::Routes,

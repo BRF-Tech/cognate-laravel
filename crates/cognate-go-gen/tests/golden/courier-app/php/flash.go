@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/session"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -185,6 +186,10 @@ type PHPSession struct {
 	// Remember is the page to keep for a guest, Pulled says Intended was gone to.
 	Remember string
 	Pulled   bool
+	// NextToken is the CSRF token once the remember-me cookie logs its user in, empty when it doesn't.
+	// Asked says the request asked who is logged in, and the end of it logs that user in.
+	NextToken string
+	Asked     bool
 
 	refused bool
 }
@@ -198,6 +203,36 @@ func phpSession(r *web.Request) *PHPSession {
 	s, _ := r.Value(phpSessionKey{}).(*PHPSession)
 
 	return s
+}
+
+// UserAsked says the request asks who is logged in. In PHP the first time logs a remembered visitor in:
+// the page prints that session's token from here on.
+func UserAsked(r *web.Request) {
+	if r == nil {
+		return
+	}
+	if s := phpSession(r); s != nil && s.NextToken != "" {
+		s.Asked = true
+	}
+}
+
+// User is auth()->user(), after UserAsked.
+func User[U auth.Authenticatable](r *web.Request) *U {
+	UserAsked(r)
+
+	return auth.User[U](r)
+}
+
+// UserPages is the app's web routes (by PHP route) that run `auth`, `guest` or `verified`
+// (routes.UserPages). AlwaysAsks says every page asks who is logged in: AuthenticateSession.
+var (
+	UserPages  []string
+	AlwaysAsks bool
+)
+
+// AsksUser says the request certainly asks who is logged in.
+func AsksUser(r *web.Request) bool {
+	return AlwaysAsks || slices.Contains(UserPages, cognateOwn(r))
 }
 
 func flashesToPHP(r *web.Request) bool {
@@ -452,7 +487,7 @@ func invalidRedirect(r *web.Request, e *Exception) *web.Response {
 		return RedirectResponse(to, 302)
 	}
 	if !OwnSession && !flashesToPHP(r) {
-		switch InvalidForm(ownPage(r), firstRefused(r), CognateNonce(r) != "" && Replayable(r) && validatesFirst(r)) {
+		switch InvalidForm(ownPage(r), firstRefused(r), MayReroute(r)) {
 		case InvalidReroute:
 			return RerouteToPHP(r)
 		case InvalidNotHere:
@@ -518,6 +553,12 @@ var RerouteToPHP func(*web.Request) *web.Response
 // ValidatesFirst is the web routes, by PHP route, that validate the request before anything else
 // (routes.ValidatesFirst): when that refuses it, nothing has been written yet.
 var ValidatesFirst []string
+
+// MayReroute says PHP can still answer the request when its first validation refuses it: the connector
+// holds it.
+func MayReroute(r *web.Request) bool {
+	return CognateNonce(r) != "" && Replayable(r) && validatesFirst(r)
+}
 
 func validatesFirst(r *web.Request) bool {
 	id := cognateOwn(r)

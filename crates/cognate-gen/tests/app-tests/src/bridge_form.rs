@@ -2,6 +2,7 @@
 //! golden bridge-app with a stand-in for the PHP side. The messages and the input go to PHP's session
 //! with the request's one save, or the answer says they can't.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use bridge_app::configure;
@@ -10,7 +11,7 @@ use cognate::{
     BridgeError, BridgeFuture, CallOptions, PhpBridge, PreviousUrl, SessionAsk, SessionSettings,
     SessionTouched, SessionVisitor, SessionWritten,
 };
-use laravel::http::Method;
+use laravel::http::{Method, Next, Request, Response, middleware};
 use laravel::testing::MakesHttpRequests;
 use serde_json::{Value, json};
 
@@ -24,6 +25,9 @@ const OUTSIDE: &str = "https://outside.example.test/form?via=other";
 /// The page PHP's session saw last.
 const BEFORE: &str = "http://localhost/panel/before";
 
+/// The browser whose touch PHP answers with a pending flash nobody asked it to look for.
+const PENDING: &str = "pending";
+
 /// What each request asked of PHP's session: whether a touch held it, and what a close wrote.
 #[derive(Debug, Clone, PartialEq)]
 enum Asked {
@@ -35,6 +39,16 @@ static ASKED: Mutex<Vec<Asked>> = Mutex::new(Vec::new());
 
 fn asked() -> Vec<Asked> {
     std::mem::take(&mut ASKED.lock().unwrap())
+}
+
+/// How many requests came as far as their handler.
+static RAN: AtomicUsize = AtomicUsize::new(0);
+
+/// The last of the `web` group's middleware.
+#[middleware]
+async fn before_the_handler(request: Request, next: Next) -> laravel::Result<Response> {
+    RAN.fetch_add(1, Ordering::SeqCst);
+    Ok(next.run(request).await)
 }
 
 struct Php;
@@ -74,9 +88,17 @@ impl PhpBridge for Php {
         _: &'a str,
         _: Option<PreviousUrl>,
         _: bool,
-        _: SessionVisitor,
+        visitor: SessionVisitor,
         ask: SessionAsk<'a>,
     ) -> BridgeFuture<'a, SessionTouched> {
+        if visitor.user_agent == PENDING {
+            return Box::pin(async {
+                Ok(SessionTouched {
+                    flash_pending: true,
+                    ..SessionTouched::default()
+                })
+            });
+        }
         ASKED.lock().unwrap().push(Asked::Touch(ask.hold));
         let previous_url = ask.read_previous.then(|| BEFORE.to_owned());
         Box::pin(async {
@@ -105,6 +127,11 @@ impl PhpBridge for Php {
 
 fn app() -> laravel::Application {
     configure()
+        .with_middleware(|middleware, _| {
+            middleware.web(|web| {
+                web.append(before_the_handler);
+            });
+        })
         .for_testing(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../golden/bridge-app"
@@ -163,6 +190,7 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
 
     // A page that reads is touched and saved at once.
     assert_eq!(asked(), [Asked::Touch(false), Asked::Touch(false)]);
+    assert_eq!(RAN.swap(0, Ordering::SeqCst), 2);
 
     for (path, body, referer, sent, want) in [
         ("/notes", "title=short", Some(OTHER), Sent::Bare, 200),
@@ -255,4 +283,16 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         serde_json::from_str::<Value>(&refused.text()).unwrap()["errors"],
         json!({"title": ["The title field is required."]})
     );
+
+    // The page doesn't run without its flash. The status alone doesn't say so: without a session the CSRF
+    // middleware fails too, after the handler.
+    RAN.store(0, Ordering::SeqCst);
+    let pending = app
+        .request(Method::GET, "/notes/list")
+        .header("host", "localhost")
+        .header("accept", "text/html")
+        .header("user-agent", PENDING)
+        .await;
+    assert_eq!(pending.status().as_u16(), 500);
+    assert_eq!(RAN.load(Ordering::SeqCst), 0, "the page ran without its flash");
 }

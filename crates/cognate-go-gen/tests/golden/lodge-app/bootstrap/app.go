@@ -32,6 +32,8 @@ func Options() laravel.Options {
 	php.FlashReaders = routes.FlashReaders
 	php.SessionWriters = routes.SessionWriters
 	php.GuestPages = routes.GuestPages
+	php.UserPages = routes.UserPages
+	php.AlwaysAsks = true
 	php.GoesBack = true
 	php.PullsIntended = true
 	php.ValidatesFirst = routes.ValidatesFirst
