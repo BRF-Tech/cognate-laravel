@@ -6,6 +6,7 @@ use laravel::config::database::ConnectionConfig;
 use laravel::config::{Config, Env};
 use laravel::db::{self, AssertSqlSafe};
 use laravel::foundation::ServiceProvider;
+use laravel::testing::MakesHttpRequests;
 use serde_json::Value;
 
 struct Reporting;
@@ -57,7 +58,7 @@ const REFUSED: [&str; 10] = [
 async fn a_model_stays_on_its_connection(app: laravel::Application) -> laravel::Result<()> {
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/named-connections.json")).unwrap();
-    assert_eq!(cases.len(), 64);
+    assert_eq!(cases.len(), 68);
     let setup: Value =
         serde_json::from_str(include_str!("../../fixtures/named-connections-rows.json")).unwrap();
     let rows = async || -> laravel::Result<Value> {

@@ -9943,6 +9943,15 @@ impl T<'_, '_> {
             );
             return Some(None);
         }
+        if local.nullable {
+            // Laravel asks for no row where the key is null.
+            self.app_gap(
+                line,
+                "query on a relation keyed on a column that may be null",
+                format!("`{model}::{method}()`: `{local_col}`"),
+            );
+            return Some(None);
+        }
         // `$x->relation()` on a model that may be null, without `?->`: PHP's `Error` when it is.
         let (o, optional) = if optional && !nullsafe {
             (
@@ -9961,7 +9970,8 @@ impl T<'_, '_> {
         } else {
             o.clone()
         };
-        let parent_key = E::Field(Box::new(base), local.name.clone(), Ty::Int);
+        let key = field_ty(&local.ty).unwrap_or(Ty::Int);
+        let parent_key = E::Field(Box::new(base), local.name.clone(), key);
         let value = E::App(Box::new(AppE::Column {
             value: Box::new(parent_key),
             col: ColTy {

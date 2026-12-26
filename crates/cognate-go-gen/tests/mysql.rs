@@ -1331,12 +1331,12 @@ fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
         "\"name\": \"stancl/tenancy\",\n            \"version\": \"v3.10.1\"",
         &format!("\"name\": \"stancl/tenancy\",\n            \"version\": \"{version}\""),
     );
-    // The package's own configuration, which makes the tenant's key a text and names the central
-    // connection.
+    // The package's own configuration makes the tenant's key a text. The fixture's names the
+    // central connection.
     change(
         "config/tenancy.php",
         "return [",
-        r"return ['id_generator' => \Stancl\Tenancy\UUIDGenerator::class, 'database' => ['central_connection' => env('DB_CONNECTION', 'central')],",
+        r"return ['id_generator' => \Stancl\Tenancy\UUIDGenerator::class,",
     );
     change(
         "app/Http/Middleware/TenantFromSignedToken.php",

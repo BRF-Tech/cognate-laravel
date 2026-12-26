@@ -145,7 +145,7 @@ fn what_uses_no_database_after_the_query_is_translated() {
         format!("{FIRST} return response()->json($barge);"),
         "return response()->json(Barge::on('reporting')->with('anchors')->orderBy('id')->get());".to_owned(),
         "$barge = Barge::on('reporting')->first(); if ($barge === null) { abort(404); } return response()->json(['name' => $barge->name]);".to_owned(),
-        "$all = Barge::on('reporting')->orderBy('id')->get(); return response()->json(['any' => $all->isNotEmpty(), 'names' => $all->pluck('name')]);".to_owned(),
+        "$all = Barge::on('reporting')->orderBy('id')->get(); return response()->json(['any' => $all->isNotEmpty(), 'names' => $all->map(fn (Barge $b): string => $b->name)]);".to_owned(),
         format!("Barge::on('reporting')->where('name', 'a')->delete(); {DONE}"),
         format!("$barge = Barge::firstOrFail(); $barge->delete(); {DONE}"),
     ] {
@@ -165,7 +165,8 @@ fn what_uses_no_database_after_the_query_is_translated() {
 /// default one, and no variable can say another.
 #[test]
 fn a_model_on_a_connection_of_its_own() {
-    let write = format!("$book = Logbook::query()->firstOrFail(); $book->delete(); {DONE}");
+    let write =
+        format!("$book = Logbook::query()->firstOrFail(); $book->depth = 3; $book->save(); {DONE}");
     let [rust, go] = gaps("'reporting'", &write);
     assert!(rust.is_empty(), "{rust:?}");
     assert!(go.is_empty(), "{go:?}");
@@ -197,7 +198,9 @@ fn a_relation_between_models_of_one_connection() {
     for body in [
         format!("{first} return response()->json(['a' => $book->above?->name]);"),
         format!("{first} return response()->json(['n' => $book->below()->count()]);"),
-        "return response()->json(Logbook::with('above')->orderBy('id')->get());".to_owned(),
+        "return response()->json(Logbook::with('above')->orderBy('id')->get()->map(fn (Logbook $b): array => ['a' => $b->above?->name]));".to_owned(),
+        // The query deletes the row by its key, on the model's connection.
+        format!("{first} $book->delete(); {DONE}"),
     ] {
         let [rust, go] = gaps(SQLITE, &body);
         if !rust.is_empty() {

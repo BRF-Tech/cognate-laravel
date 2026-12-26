@@ -376,4 +376,5 @@ Route::middleware('api')->controller(\App\Http\Controllers\LogbookController::cl
     Route::get('api/logbook/above/{id}', 'above');
     Route::get('api/logbook/below/{id}', 'below');
     Route::get('api/logbook/pairs', 'pairs');
+    Route::post('api/logbook/erase', 'erase');
 });

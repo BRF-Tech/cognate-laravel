@@ -34,7 +34,7 @@ foreach ($places as $place) {
     DB::connection($place)->statement($setup['create']);
 }
 Route::middleware('api')->controller(LogbookController::class)->group(function () {
-    foreach (['open', 'reopen', 'keep', 'renew', 'make', 'show', 'sink', 'deepen', 'change', 'lower', 'drop', 'reread', 'each', 'write', 'add'] as $action) {
+    foreach (['open', 'reopen', 'keep', 'renew', 'make', 'show', 'sink', 'deepen', 'change', 'lower', 'drop', 'reread', 'each', 'write', 'add', 'erase'] as $action) {
         Route::post('api/logbook/'.$action, $action);
     }
     Route::get('api/logbook/list', 'list');
@@ -48,7 +48,7 @@ $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 
 // `north` is a row of both databases, `south` of the reporting one, `east` of the app's own.
 $sent = [];
-foreach (['open', 'reopen', 'keep', 'renew', 'make', 'show', 'sink', 'deepen', 'change', 'lower', 'drop', 'reread', 'write', 'add'] as $action) {
+foreach (['open', 'reopen', 'keep', 'renew', 'make', 'show', 'sink', 'deepen', 'change', 'lower', 'drop', 'reread', 'write', 'add', 'erase'] as $action) {
     foreach (['north', 'south', 'east', 'new'] as $name) {
         // A second row of the name breaks the unique index: an error page of its own.
         if (! in_array($action, ['make', 'add'], true) || in_array($name, ['east', 'new'], true)) {

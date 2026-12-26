@@ -6721,6 +6721,27 @@
         ],
         "explicit_bindings": [],
         "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "POST",
+        "uri": "api/logbook/erase",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@erase",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:202",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 271,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [

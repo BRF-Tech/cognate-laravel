@@ -198,4 +198,13 @@ class LogbookController
 
         return response()->json(['pairs' => $books->map(fn (Logbook $b): array => ['name' => $b->name, 'above' => $b->above?->name])]);
     }
+
+    public function erase(Request $request): JsonResponse
+    {
+        $data = $request->validate(['name' => 'required|string|max:20']);
+        $book = Logbook::query()->where('name', $data['name'])->firstOrFail();
+        $book->delete();
+
+        return response()->json(['gone' => true]);
+    }
 }
