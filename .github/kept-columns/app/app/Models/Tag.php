@@ -24,6 +24,11 @@ class Tag extends Model
         return $this->belongsTo(Crate::class);
     }
 
+    public function holder(): BelongsTo
+    {
+        return $this->belongsTo(Crate::class, 'crate_id');
+    }
+
     public function shelf(): BelongsTo
     {
         return $this->belongsTo(Shelf::class);
