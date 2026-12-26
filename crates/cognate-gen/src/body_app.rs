@@ -1735,6 +1735,15 @@ impl T<'_, '_> {
                         if mt != Ty::Str {
                             return None;
                         }
+                        // PHP makes the message before it asks the condition.
+                        if !super::lazy::unnoticed(&m) {
+                            self.app_gap(
+                                line,
+                                "abort_if() of a null value with a message that runs code",
+                                String::new(),
+                            );
+                            return Some(None);
+                        }
                         S::AbortWith(*code as u16, m)
                     }
                 };
@@ -1775,13 +1784,39 @@ impl T<'_, '_> {
                     );
                     return Some(None);
                 }
-                let c = if name == "abort_unless" {
-                    E::Not(Box::new(c))
-                } else {
-                    c
+                let not = |c: E| {
+                    if name == "abort_unless" {
+                        E::Not(Box::new(c))
+                    } else {
+                        c
+                    }
                 };
+                // PHP makes a call's arguments before the call: the message too, whatever the
+                // condition is.
+                if !super::lazy::unnoticed(&m) {
+                    let (asked, message) = (
+                        format!("cognate_asked_{line}"),
+                        format!("cognate_message_{line}"),
+                    );
+                    let held = |name: &String, value: E| S::Let {
+                        name: name.clone(),
+                        value,
+                        mutable: false,
+                    };
+                    return Some(Some(vec![
+                        held(&asked, c),
+                        held(&message, m),
+                        S::If {
+                            branches: vec![(
+                                not(E::Var(asked, Ty::Bool)),
+                                vec![S::AbortWith(*code as u16, E::Var(message, Ty::Str))],
+                            )],
+                            otherwise: None,
+                        },
+                    ]));
+                }
                 Some(Some(vec![S::If {
-                    branches: vec![(c, vec![S::AbortWith(*code as u16, m)])],
+                    branches: vec![(not(c), vec![S::AbortWith(*code as u16, m)])],
                     otherwise: None,
                 }]))
             }

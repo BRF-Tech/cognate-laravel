@@ -38,6 +38,8 @@ pub mod hooks;
 pub mod http;
 #[path = "body_island.rs"]
 pub mod island;
+#[path = "body_lazy.rs"]
+pub mod lazy;
 #[path = "body_loads.rs"]
 pub mod loads;
 #[path = "body_login.rs"]
