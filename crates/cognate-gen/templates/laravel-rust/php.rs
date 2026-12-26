@@ -99,6 +99,14 @@ fn versioned<T>(answer: crate::php_version::Answer<T>) -> laravel::Result<T> {
 const PG_TIME_RANGE: &str = "database temporal value is outside the supported finite range";
 const TIME_RANGE: &str = "failed to convert civil datetime to timestamp";
 
+/// What this code's own column types say of a value they don't read (`DbTime`, `PhpJson`). The
+/// driver boxes the error a type gives, and only its text is left.
+const COLUMN_GAPS: [&str; 4] = [DATE_RANGE_GAP, TIME_TEXT_GAP, JSON_DEPTH_GAP, JSON_NUMBER_GAP];
+pub(crate) const TIME_TEXT_GAP: &str =
+    "a time column's text in another form than Y-m-d, Y-m-d H:i:s or ISO 8601 isn't translated";
+const JSON_DEPTH_GAP: &str = "a JSON column nested deeper than 128 levels isn't read";
+const JSON_NUMBER_GAP: &str = "a JSON column's number past a float's range isn't read";
+
 /// PostgreSQL NUMERIC special values reach PHP as text, and PHP goes on past the last time
 /// `Timestamp` holds. Match only the driver's column decode errors. The PostgreSQL decoder
 /// reports both infinities alike.
@@ -116,6 +124,7 @@ pub(crate) fn numeric_decode(error: &laravel::Error) -> Option<laravel::Error> {
         message if message == PG_TIME_RANGE || message.starts_with(TIME_RANGE) => {
             Some(not_translated("a time after 9999-12-30T22:00:00Z isn't translated"))
         }
+        message if COLUMN_GAPS.contains(&message) => Some(not_translated(message)),
         _ => None,
     }
 }
@@ -2332,10 +2341,10 @@ impl PhpJson {
         match serde_json::from_slice(&json_zeros(text.as_bytes())) {
             Ok(v) => Ok(Self(php_array(v))),
             Err(e) if e.to_string().starts_with("recursion limit exceeded") => {
-                Err(not_translated("a JSON column nested deeper than 128 levels isn't read"))
+                Err(not_translated(JSON_DEPTH_GAP))
             }
             Err(e) if e.to_string().starts_with("number out of range") => {
-                Err(not_translated("a JSON column's number past a float's range isn't read"))
+                Err(not_translated(JSON_NUMBER_GAP))
             }
             Err(_) => Ok(Self(Value::Null)),
         }
@@ -3569,6 +3578,26 @@ mod tests {
         for message in [PG_TIME_RANGE.to_owned(), late.to_string()] {
             assert_guard(&message, &numeric_decode(&decode(&message)).unwrap());
             assert!(numeric_decode(&laravel::Error::msg(message)).is_none());
+        }
+        // The errors of the app's own column types, boxed as the driver boxes them.
+        let utc = laravel::time::tz::TimeZone::UTC;
+        for own in [
+            crate::clock::from_db_text_in("9999-12-31 23:59:59", &utc).unwrap_err(),
+            crate::clock::from_db_text_in("tomorrow", &utc).unwrap_err(),
+            PhpJson::read(&"[".repeat(200)).unwrap_err(),
+            PhpJson::read("1e999").unwrap_err(),
+        ] {
+            let said = own.to_string();
+            let error = laravel::Error::new(
+                500,
+                DatabaseError::ColumnDecode {
+                    index: "at".into(),
+                    source: own.into(),
+                },
+            );
+            let guard = numeric_decode(&error).expect(&said);
+            assert_guard(&said, &guard);
+            assert_eq!(Exception::caught(&error, &[]).message, said);
         }
         for message in [
             "invalid PostgreSQL numeric sign",
