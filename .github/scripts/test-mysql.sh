@@ -108,6 +108,8 @@ jq '.decisions | .decisions |= map(if .unit | startswith("input:") then .answer 
 cmp "$work/rust/cognate/schema.json" "$work/go/cognate/schema.json"
 for target in rust go; do
     jq -e '[.views[].name] == ["post_counts"]' "$work/$target/cognate/schema.json" > /dev/null
+    # Not even a view's text names the database that was read.
+    if grep -rl source_schema "$work/$target"; then exit 1; fi
     grep -q 'post_counts` left out: a view' "$work/$target/cognate/report.json"
 done
 snapshot() {

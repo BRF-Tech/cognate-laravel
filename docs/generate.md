@@ -54,8 +54,9 @@ supported utf8mb4 collations, timestamp precision and referential actions. It om
 migration history. Use a fresh database. MySQL can commit DDL even when a later statement fails.
 Generated columns, mixed column collations, expression or prefix indexes, and unsupported
 types such as FLOAT and ENUM stop generation with a diagnostic.
-A view is read but not created: MySQL keeps its text with the name of its own database. The
-report names every view that was left out, and a model on a view isn't generated.
+A view is read but not created: MySQL keeps its text with the name of its own database, so
+the schema file has the view without its text. The report names every view that was left out, and a model on a view isn't
+generated.
 
 Model queries require an auto-incrementing unsigned BIGINT `id`, a complete supported row
 layout and `utf8mb4_unicode_ci`. Text key lookups, ordering and `LIKE` run on the server

@@ -51,7 +51,7 @@ fn mysql_schema_and_connection_are_shared_by_both_targets() {
             "primary_key": ["id"],
             "indexes": [{"name":"name_unique","columns":["name"],"unique":true,"primary":false}]
         }],
-        "views": [{"name": "chests", "definition": "select 1 AS `id` from `app`.`barges`"}]
+        "views": [{"name": "chests", "definition": ""}]
     });
     std::fs::write(&path, serde_json::to_vec(&schema).unwrap()).unwrap();
     let app_dir = dir.path().join("app");

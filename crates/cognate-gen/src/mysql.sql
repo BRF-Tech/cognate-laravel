@@ -3,7 +3,7 @@ SELECT JSON_OBJECT('kind','server','version',VERSION());
 SELECT JSON_OBJECT('kind','table','table',table_name,'engine',COALESCE(engine,table_type),
                    'options',COALESCE(create_options,''),'collation',COALESCE(table_collation,''))
 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type<>'VIEW' ORDER BY table_name;
-SELECT JSON_OBJECT('kind','view','view',table_name,'definition',COALESCE(view_definition,''))
+SELECT JSON_OBJECT('kind','view','view',table_name)
 FROM information_schema.views WHERE table_schema=DATABASE() ORDER BY table_name;
 SELECT JSON_OBJECT('kind','column','table',table_name,'extra',extra,'collation',collation_name,
                    'column',JSON_OBJECT('name',column_name,'type',LOWER(column_type),

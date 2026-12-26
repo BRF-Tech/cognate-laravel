@@ -46,7 +46,6 @@ enum Entry {
     },
     View {
         view: String,
-        definition: String,
     },
     Unsupported {
         table: String,
@@ -238,10 +237,11 @@ fn catalog(text: &str) -> Result<DbSchema> {
                     });
                 }
             }
-            Entry::View { view, definition } => views.push(View {
+            // Its text has the name of the database read, which stays out of the output.
+            Entry::View { view } => views.push(View {
                 schema: None,
                 name: view,
-                definition,
+                definition: String::new(),
                 materialized: false,
             }),
             Entry::Unsupported { table, feature } => return Err(unsupported(&table, &feature)),
@@ -1749,7 +1749,7 @@ class Lookup {
 
     #[test]
     fn a_mysql_view_does_not_stop_the_catalog() {
-        let row = r#"{"kind":"view","view":"drafts","definition":"select 1 AS `n`"}"#;
+        let row = r#"{"kind":"view","view":"drafts"}"#;
         let schema = catalog(&format!("{SAMPLE}\n{row}")).unwrap();
         assert_eq!(schema.views.len(), 1);
         assert_eq!(schema.views[0].name, "drafts");
