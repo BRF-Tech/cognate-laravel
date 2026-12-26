@@ -792,7 +792,6 @@ fn central_model(facts: &Facts, class: &str) -> bool {
     use crate::hooks::{self, Found, Member};
     const NAME: &str = "getConnectionName";
     match hooks::find(facts, class, Member::Method(NAME), hooks::MODEL) {
-        Found::Absent => false,
         Found::Own(place) => {
             hooks::method_at(facts, &place, NAME).is_some_and(|m| returns_central(&m))
         }
@@ -800,7 +799,9 @@ fn central_model(facts: &Facts, class: &str) -> bool {
             places.len() == 1
                 && hooks::method_at(facts, &places[0], NAME).is_some_and(|m| returns_central(&m))
         }
-        Found::Unknown(_) => {
+        // stancl/tenancy's classes are known ones: where their source wasn't read, the name they
+        // give is absent, not unknown.
+        Found::Absent | Found::Unknown(_) => {
             let names = hooks::lineage(facts, class);
             [TENANT, CENTRAL_CONNECTION]
                 .iter()
