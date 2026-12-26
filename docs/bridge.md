@@ -1185,13 +1185,24 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   after the action and its error page (`StartSession::handleStatefulRequest`), so the touch opens the
   session and answers, and saves nothing; `session/write` with `close` saves it. A new session is the
   exception: it is saved at once, since its token exists nowhere else. When the request fails between
-  the two calls, the session stays as it was. When another request ended the session meanwhile, the
-  close starts an empty one under the same ID: a guest's, with what this request wrote. PHP writes the copy
-  it read. With the file driver that brings the old session back, its login too; the database driver
-  updates a row that is gone, and nothing is kept. `writes` and `flashes` are the keys
+  the two calls, the session stays as it was. `writes` and `flashes` are the keys
   the request may put or forget, and flash; one the PHP app doesn't list is `403
   session_key_not_allowed` here, before the action. `flash_seen` in the answer is the names of what was
   flashed for this request; the close sends it back.
+- **Another request ended the session meanwhile**, while this one runs. The answer has the same status and the
+  same redirect as PHP's, and nobody is logged in by it. What is left in the session differs, on purpose: PHP
+  saves the copy it read, and the bridge keeps what the other request left.
+  - *A login or a logout elsewhere* gives the session another ID and deletes the old one. The close starts an
+    empty session under the old ID: a guest's, with a new token, which `XSRF-TOKEN` carries, and what this
+    request wrote (a value, a flash, the page for `redirect()->intended()`). In PHP the database driver updates a
+    row that is gone: nothing is kept, `XSRF-TOKEN` has the token of the deleted session, and the browser's
+    next request starts an empty session. The file driver writes the file again and so brings the old session
+    back, its login too. A form printed before is refused (`419`) here and with the database driver.
+  - *A password changed elsewhere*, where the `web` group runs `AuthenticateSession` and another request has
+    already ended the session under the same ID. This request ends too and goes to the login page. PHP empties
+    the session once more by its older copy: it is left without a token and a previous page until the next
+    request, and a login form another tab got meanwhile is refused. Here the token and the previous page of the
+    other request stay, `XSRF-TOKEN` has that token, and that form works.
 - **A peek** (`"peek_flash": true`; anything but a boolean is `400`). Behind the connector
   ([connector.md](connector.md)), for a request it holds whole on a route that may show the
   flash, the generated app (Rust or Go) only peeks: when the session holds a flash for this
