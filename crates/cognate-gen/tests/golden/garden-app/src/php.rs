@@ -258,6 +258,23 @@ pub fn strict_opt_text(v: Value) -> laravel::Result<Option<String>> {
     }
 }
 
+/// A value given to a `string` parameter without `strict_types`: PHP makes text of a number or a
+/// bool, anything else is a `TypeError`.
+pub fn loose_text(v: Value) -> laravel::Result<String> {
+    match v {
+        Value::Bool(_) | Value::Number(_) => json_text(v),
+        other => strict_text(other),
+    }
+}
+
+/// A value given to a `?string` parameter without `strict_types`.
+pub fn loose_opt_text(v: Value) -> laravel::Result<Option<String>> {
+    match v {
+        Value::Null => Ok(None),
+        other => loose_text(other).map(Some),
+    }
+}
+
 /// PHP's name of a value's type, as `TypeError` messages give it.
 pub fn php_type(v: &Value) -> &'static str {
     match v {
@@ -347,8 +364,46 @@ pub fn json_identical_opt(a: Option<&Value>, b: Option<&Value>) -> bool {
     }
 }
 
-/// `in_array($needle, $haystack)` without `strict` is PHP 8's `==`; only text and integers
-/// compared with themselves are translated, anything else answers 501 ([`not_translated`]).
+/// PHP 8's `==` (`zend_compare`): two numeric texts, and a number and a numeric text, as numbers; a
+/// number and another text as text; null and a text as text; null or a boolean and anything else by
+/// truthiness; an array and a number or a text never. php/tests/fixtures/view-comparisons.json is
+/// PHP's answer for every pair of its values. `None` for two arrays that differ in more than their
+/// size.
+fn loosely_equal(a: &Value, b: &Value) -> Option<bool> {
+    let number = |n: &serde_json::Number| match n.as_i64() {
+        Some(i) => Numeric::Int(i),
+        None => Numeric::Float(n.as_f64().unwrap_or(0.0)),
+    };
+    let size = |v: &Value| match v {
+        Value::Array(list) => list.len(),
+        Value::Object(map) => map.len(),
+        _ => 0,
+    };
+    Some(match (a, b) {
+        (Value::String(x), Value::String(y)) => compare_texts(x.as_bytes(), y.as_bytes()) == 0,
+        (Value::Number(x), Value::Number(y)) => order_numbers(&number(x), &number(y)) == 0,
+        (Value::Number(n), Value::String(s)) | (Value::String(s), Value::Number(n)) => {
+            match numeric_prefix(s.as_bytes()) {
+                Some((m, true)) => order_numbers(&number(n), &m) == 0,
+                _ => plain_text(Value::Number(n.clone())) == *s,
+            }
+        }
+        (Value::Null, Value::String(s)) | (Value::String(s), Value::Null) => s.is_empty(),
+        (Value::Null | Value::Bool(_), _) | (_, Value::Null | Value::Bool(_)) => {
+            json_truthy(a) == json_truthy(b)
+        }
+        (Value::Array(_) | Value::Object(_), Value::Array(_) | Value::Object(_)) => {
+            if size(a) == size(b) && size(a) > 0 && a != b {
+                return None;
+            }
+            size(a) == size(b)
+        }
+        _ => false,
+    })
+}
+
+/// `in_array($needle, $haystack)` without `strict`: PHP 8's `==` with each value until one is equal.
+/// Two arrays that would have to be compared value by value answer 501 ([`not_translated`]).
 pub fn in_array_loose(needle: Value, haystack: Value) -> laravel::Result<bool> {
     let values: Vec<Value> = match haystack {
         Value::Array(a) => a,
@@ -361,14 +416,10 @@ pub fn in_array_loose(needle: Value, haystack: Value) -> laravel::Result<bool> {
         }
     };
     for v in &values {
-        match (&needle, v) {
-            (Value::String(a), Value::String(b)) if a == b => return Ok(true),
-            (Value::String(_), Value::String(_)) => {}
-            (a, b) if identical(a, b) => return Ok(true),
-            (Value::Number(_), Value::Number(_)) => {}
-            _ => {
-                return Err(not_translated("in_array() without strict between these types isn't translated"));
-            }
+        match loosely_equal(&needle, v) {
+            Some(true) => return Ok(true),
+            Some(false) => {}
+            None => return Err(not_translated("in_array() of two arrays without strict isn't translated")),
         }
     }
     Ok(false)
@@ -2618,65 +2669,11 @@ pub fn coll_collapse(items: Vec<Value>) -> laravel::Result<Value> {
     Ok(keyed_array(out))
 }
 
-/// Whether two scalars are equal under PHP 8's `==` (`zend_compare`), the comparison
-/// `array_unique(.., SORT_REGULAR)` makes: two numeric strings compare as numbers, an int and a
-/// numeric string too; other strings byte by byte. Arrays, booleans and null aren't followed.
+/// Whether two scalars are equal under PHP 8's `==`, the comparison `array_unique(..,
+/// SORT_REGULAR)` makes. Arrays, booleans and null aren't followed.
 fn loose_scalar_eq(a: &Value, b: &Value) -> laravel::Result<bool> {
-    fn numeric(s: &str) -> Option<f64> {
-        let t = s.trim_start_matches([' ', '\t', '\n', '\r', '\x0b', '\x0c']);
-        let t = t.trim_end_matches([' ', '\t', '\n', '\r', '\x0b', '\x0c']);
-        if t.is_empty() {
-            return None;
-        }
-        let body = t.strip_prefix(['+', '-']).unwrap_or(t);
-        let mut digits = false;
-        let mut chars = body.chars().peekable();
-        while chars.peek().is_some_and(|c| c.is_ascii_digit()) {
-            chars.next();
-            digits = true;
-        }
-        if chars.peek() == Some(&'.') {
-            chars.next();
-            while chars.peek().is_some_and(|c| c.is_ascii_digit()) {
-                chars.next();
-                digits = true;
-            }
-        }
-        if !digits {
-            return None;
-        }
-        if chars.peek().is_some_and(|c| *c == 'e' || *c == 'E') {
-            chars.next();
-            if chars.peek().is_some_and(|c| *c == '+' || *c == '-') {
-                chars.next();
-            }
-            let mut exp = false;
-            while chars.peek().is_some_and(|c| c.is_ascii_digit()) {
-                chars.next();
-                exp = true;
-            }
-            if !exp {
-                return None;
-            }
-        }
-        if chars.next().is_some() {
-            return None;
-        }
-        t.parse::<f64>().ok()
-    }
     match (a, b) {
-        (Value::String(x), Value::String(y)) => match (numeric(x), numeric(y)) {
-            (Some(p), Some(q)) => Ok(p == q),
-            _ => Ok(x == y),
-        },
-        (Value::Number(x), Value::Number(y)) => Ok(x.as_f64() == y.as_f64()),
-        (Value::Number(n), Value::String(s)) | (Value::String(s), Value::Number(n)) => {
-            match numeric(s) {
-                Some(p) => Ok(n.as_f64() == Some(p)),
-                // PHP 8: a non-numeric string against a number compares the number as text.
-                None => Ok(plain_text(Value::Number(n.clone())) == *s),
-            }
-        }
+        (Value::String(_) | Value::Number(_), Value::String(_) | Value::Number(_)) => Ok(loosely_equal(a, b) == Some(true)),
         _ => Err(not_translated("unique() of arrays, booleans or null isn't translated")),
     }
 }
@@ -3569,7 +3566,6 @@ mod tests {
         let utc = laravel::time::tz::TimeZone::UTC;
         let date = |text: &str| date_from_text_in(text.to_owned(), &utc).unwrap_err();
         assert_guard("in_array() of lists", &in_array_loose(json!([1]), json!([[2]])).unwrap_err());
-        assert_guard("in_array() of null", &in_array_loose(json!(null), json!(["a"])).unwrap_err());
         assert_guard("unique() of lists", &coll_unique(&json!([[1], [1]])).unwrap_err());
         assert_guard("where() text in a list", &where_opt_text(json!(["A"])).unwrap_err());
         assert_guard("where() integers in a list", &where_opt_int(json!([6])).unwrap_err());
@@ -3586,6 +3582,43 @@ mod tests {
         assert!(Exception::caught(&thrown, &[]).is("TypeError"));
         let refused = date_from_text_in(String::new(), &utc).unwrap_err();
         assert!(Exception::caught(&refused, &[]).is("PDOException"));
+    }
+
+    /// PHP 8.4's `==`; php/tests/fixtures/view-comparisons.json has every pair of its values.
+    #[test]
+    fn a_loose_comparison_is_php_8s() {
+        use serde_json::json;
+        for (a, b, php) in [
+            (json!("01"), json!("1"), true),
+            (json!("1e1"), json!("10"), true),
+            (json!(" 1"), json!("1"), true),
+            (json!("1 "), json!("1"), true),
+            (json!("1x"), json!("1"), false),
+            (json!("abc"), json!("ABC"), false),
+            (json!("1e1000"), json!("1e1001"), false),
+            (json!("9223372036854775808"), json!("9223372036854775809"), false),
+            (json!("9223372036854775807"), json!("9223372036854775808"), false),
+            (json!(9_007_199_254_740_993_i64), json!(9_007_199_254_740_992_i64), false),
+            (json!(10), json!("1e1"), true),
+            (json!(0), json!("abc"), false),
+            (json!(0), json!(""), false),
+            (json!(2.5), json!("2.50"), true),
+            (json!(1), json!(1.0), true),
+            (json!(null), json!(""), true),
+            (json!(null), json!("0"), false),
+            (json!(null), json!(0), true),
+            (json!(null), json!([]), true),
+            (json!(false), json!("0"), true),
+            (json!(false), json!("0.0"), false),
+            (json!(true), json!("a"), true),
+            (json!(false), json!([]), true),
+            (json!([]), json!(""), false),
+            (json!([]), json!(0), false),
+            (json!([]), json!([1]), false),
+        ] {
+            assert_eq!(in_array_loose(a.clone(), json!([b.clone()])).unwrap(), php, "{a} == {b}");
+            assert_eq!(in_array_loose(b.clone(), json!([a.clone()])).unwrap(), php, "{b} == {a}");
+        }
     }
 
     #[test]
@@ -4994,6 +5027,60 @@ impl<const CAST: bool> serde::Serialize for SqliteDate<CAST> {
 pub enum Numeric {
     Int(i64),
     Float(f64),
+}
+
+/// `ZEND_THREEWAY_COMPARE` of two numbers: 1 where neither is smaller, NAN included.
+pub fn order_numbers(a: &Numeric, b: &Numeric) -> i32 {
+    let (x, y) = match (a, b) {
+        (Numeric::Int(x), Numeric::Int(y)) => return x.cmp(y) as i32,
+        (Numeric::Int(x), Numeric::Float(y)) => (*x as f64, *y),
+        (Numeric::Float(x), Numeric::Int(y)) => (*x, *y as f64),
+        (Numeric::Float(x), Numeric::Float(y)) => (*x, *y),
+    };
+    if x == y {
+        0
+    } else if x < y {
+        -1
+    } else {
+        1
+    }
+}
+
+/// Where a numeric string that is read as a float is an integer past PHP's int: 1 above, -1 below,
+/// 0 if it isn't one (`_is_numeric_string_ex`'s `oflow_info`: 20 digits or more before the point
+/// count as one).
+fn past_int(s: &[u8]) -> i32 {
+    let mut text = s.iter().copied().filter(|c| !php_blank(*c)).peekable();
+    let below = text.next_if(|c| matches!(c, b'+' | b'-')) == Some(b'-');
+    let digits: Vec<u8> = text.skip_while(|c| *c == b'0').collect();
+    let whole = digits.iter().take_while(|c| c.is_ascii_digit()).count();
+    if whole < digits.len() && whole < 20 {
+        0
+    } else if below {
+        -1
+    } else {
+        1
+    }
+}
+
+/// `<=>` of two strings (`zendi_smart_str_compare`): two numeric strings as numbers, others byte by
+/// byte. Two that are the same infinite float, or integers past the same end of PHP's int, compare
+/// as text.
+pub fn compare_texts(a: &[u8], b: &[u8]) -> i32 {
+    let texts = a.cmp(b) as i32;
+    let (Some((n, true)), Some((m, true))) = (numeric_prefix(a), numeric_prefix(b)) else {
+        return texts;
+    };
+    match (&n, &m) {
+        (Numeric::Float(f), Numeric::Float(g))
+            if f == g && (f.is_infinite() || past_int(a) != 0 && past_int(a) == past_int(b)) =>
+        {
+            texts
+        }
+        (Numeric::Int(_), Numeric::Float(_)) if past_int(b) != 0 => -past_int(b),
+        (Numeric::Float(_), Numeric::Int(_)) if past_int(a) != 0 => past_int(a),
+        _ => order_numbers(&n, &m),
+    }
 }
 
 /// The blanks PHP allows around a numeric string.

@@ -36,12 +36,12 @@ pub async fn book_price_tag(mut cognate_this: Book) -> laravel::Result<String> {
 
 /// PHP: `App\Models\Shelf::caption` (app/Models/Shelf.php:28).
 pub async fn shelf_caption(mut cognate_this: Shelf, mut lang: String) -> laravel::Result<String> {
-    return Ok(crate::php::strict_text(crate::php::json_or(crate::php::json_get_key(crate::php::opt_json(crate::php::json_of(cognate_this.labels.clone())), serde_json::json!(crate::php::json_leaf(&(lang.clone()))?))?, serde_json::json!(crate::php::json_leaf(&(cognate_this.name.clone()))?)))?);
+    return Ok(crate::php::loose_text(crate::php::json_or(crate::php::json_get_key(crate::php::opt_json(crate::php::json_of(cognate_this.labels.clone())), serde_json::json!(crate::php::json_leaf(&(lang.clone()))?))?, serde_json::json!(crate::php::json_leaf(&(cognate_this.name.clone()))?)))?);
 }
 
 /// PHP: `App\Models\Shelf::nameIn` (app/Models/Shelf.php:22).
 pub async fn shelf_name_in(mut cognate_this: Shelf, mut locale: String) -> laravel::Result<String> {
-    return Ok(crate::php::strict_text(crate::php::json_or(crate::php::json_get_key(crate::php::opt_json(crate::php::json_of(cognate_this.labels.clone())), serde_json::json!(crate::php::json_leaf(&(locale.clone()))?))?, serde_json::json!(crate::php::json_leaf(&(cognate_this.name.clone()))?)))?);
+    return Ok(crate::php::loose_text(crate::php::json_or(crate::php::json_get_key(crate::php::opt_json(crate::php::json_of(cognate_this.labels.clone())), serde_json::json!(crate::php::json_leaf(&(locale.clone()))?))?, serde_json::json!(crate::php::json_leaf(&(cognate_this.name.clone()))?)))?);
 }
 
 /// PHP: `App\Observers\BookObserver::created<Book>` (app/Observers/BookObserver.php:10).

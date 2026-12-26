@@ -1000,7 +1000,7 @@ func phpCompare(a, b any) (int, bool) {
 	y, bText := b.(string)
 	switch {
 	case aText && bText:
-		return compareTexts(x, y), true
+		return CompareTexts(x, y), true
 	case a == nil && bText:
 		return strings.Compare("", y), true
 	case aText && b == nil:
@@ -1043,9 +1043,9 @@ func phpCompare(a, b any) (int, bool) {
 	return compareNumbers(a, b), true
 }
 
-// compareTexts is zendi_smart_str_compare: two numeric strings as numbers, but as text when they
+// CompareTexts is zendi_smart_str_compare: two numeric strings as numbers, but as text when they
 // are the same float and both are infinite, or integers past the same end of PHP's int.
-func compareTexts(a, b string) int {
+func CompareTexts(a, b string) int {
 	m, overA, aNumber := wholeNumber(a)
 	n, overB, bNumber := wholeNumber(b)
 	if !aNumber || !bNumber {

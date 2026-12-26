@@ -249,6 +249,30 @@ func StrictOptText(v any) (*string, error) {
 	return &s, nil
 }
 
+// LooseText is a value given to a string parameter without strict_types: PHP makes text of a
+// number or a bool, anything else is a TypeError.
+func LooseText(v any) (string, error) {
+	switch TypeName(v) {
+	case "bool", "int", "float":
+		return JSONText(v), nil
+	}
+
+	return StrictText(v)
+}
+
+// LooseOptText is a value given to a ?string parameter without strict_types.
+func LooseOptText(v any) (*string, error) {
+	if v == nil {
+		return nil, nil
+	}
+	s, err := LooseText(v)
+	if err != nil {
+		return nil, err
+	}
+
+	return &s, nil
+}
+
 // BindOptText is an array value PHP binds to a text column: a bool as the integer 1 or 0
 // (Connection::prepareBindings()), anything else as PHP's (string), null as SQL's NULL, an array
 // PHP's "Array to string conversion".

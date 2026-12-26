@@ -318,6 +318,10 @@ func TestComparisonsFollowPHP8(t *testing.T) {
 		{int64(100), "1e2", true},
 		{nil, false, true},
 		{"abc", int64(0), false},
+		{" 1", "1 ", true},
+		{"9223372036854775808", "9223372036854775809", false},
+		{"9223372036854775807", "9223372036854775808", false},
+		{"1e1000", "1e1001", false},
 	}
 	for _, c := range cases {
 		if got := LooseEq(c.a, c.b); got != c.eq {

@@ -83,6 +83,7 @@ pub mod unparsed;
 pub mod uri;
 pub mod view_files;
 pub mod view_ns;
+mod written_list;
 
 use std::collections::BTreeMap;
 use std::fmt;
