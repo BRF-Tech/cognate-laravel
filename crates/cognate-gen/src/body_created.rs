@@ -36,6 +36,9 @@ pub struct Held {
     /// The columns it has only when the request sent them (`body_mass.rs`).
     pub sent: super::mass::Sent,
     pub moved: super::mass::Moved,
+    /// The values the request sent for some columns, where their type may be another than the
+    /// column's (`body_given.rs`).
+    pub given: Vec<(String, E)>,
 }
 
 /// Whether the request created the model (`wasRecentlyCreated`): PHP answers 201 with a new model
@@ -230,6 +233,7 @@ impl T<'_, '_> {
             found,
             sent: Vec::new(),
             moved: Vec::new(),
+            given: Vec::new(),
         }
     }
 
@@ -434,6 +438,7 @@ impl T<'_, '_> {
             found: true,
             sent: Vec::new(),
             moved: Vec::new(),
+            given: Vec::new(),
         };
         self.recent.insert(names::ident(name), Recent::Maybe);
         self.created.insert(names::ident(name), (held, 0));

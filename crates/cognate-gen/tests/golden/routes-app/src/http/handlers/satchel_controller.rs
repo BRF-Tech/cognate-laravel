@@ -12,7 +12,7 @@ use crate::models::*;
 use crate::php::Json;
 use crate::http::inputs::satchel_controller_inputs::*;
 
-/// PHP: `App\Http\Controllers\SatchelController@swap` (app/Http/Controllers/SatchelController.php:44).
+/// PHP: `App\Http\Controllers\SatchelController@swap` (app/Http/Controllers/SatchelController.php:45).
 ///
 /// Routes: `PUT api/panniers/{pannier}`.
 ///
@@ -45,13 +45,13 @@ pub async fn swap(Params(pannier_key): Params<String>, mut request: laravel::htt
     Ok(Json(crate::php::json_finite(&(pannier.clone()))?).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\SatchelController@strap` (app/Http/Controllers/SatchelController.php:68).
+/// PHP: `App\Http\Controllers\SatchelController@strap` (app/Http/Controllers/SatchelController.php:69).
 ///
 /// Routes: `PUT api/panniers/{pannier}/strap`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/SatchelController.php:71` (its first write); from there it answers
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/SatchelController.php:72` (its first write); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - JSON of a model that hides a relation loaded on it at app/Http/Controllers/SatchelController.php:73
+/// - JSON of a model that hides a relation loaded on it at app/Http/Controllers/SatchelController.php:74
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn strap(Params(pannier_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
     let mut pannier = match Pannier::query().filter(Pannier::id.eq(crate::php::int_key(pannier_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
@@ -60,10 +60,10 @@ pub async fn strap(Params(pannier_key): Params<String>, mut request: laravel::ht
     };
     let data = crate::http::rules::validate::<SatchelStrapInput>(&mut request, &[]).await?;
     let cognate_sent_data = data.all()?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SatchelController.php:71, isn't translated (see cognate/report.json)"));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SatchelController.php:72, isn't translated (see cognate/report.json)"));
 }
 
-/// PHP: `App\Http\Controllers\SatchelController@store` (app/Http/Controllers/SatchelController.php:12).
+/// PHP: `App\Http\Controllers\SatchelController@store` (app/Http/Controllers/SatchelController.php:13).
 ///
 /// Routes: `POST api/satchels`.
 ///
@@ -71,25 +71,25 @@ pub async fn strap(Params(pannier_key): Params<String>, mut request: laravel::ht
 pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
     let data = crate::http::rules::validate::<SatchelStoreInput>(&mut request, &[]).await?;
     let cognate_sent_data = data.all()?;
-    let satchel = { let mut cognate_new = laravel::model::create!(Satchel { label: crate::http::rules::text("label", data.index("label")?)?, clasp: crate::http::rules::text("clasp", data.index("clasp")?)?, .. }); if crate::php::json_has(&cognate_sent_data.clone(), "note") { cognate_new = cognate_new.note(crate::http::rules::opt_text("note", data.index("note")?)?); } if crate::php::json_has(&cognate_sent_data.clone(), "depot_id") { cognate_new = cognate_new.depot_id(crate::http::rules::opt_int("depot_id", data.index("depot_id")?)?); } cognate_new.await? };
-    Ok(Json(crate::php::json_finite(&(crate::php::json_sent(crate::php::json_held(&(satchel.clone()), &["label", "note", "depot_id", "clasp", "id"], &["rank"])?, &[("note", crate::php::json_has(&cognate_sent_data.clone(), "note")), ("depot_id", crate::php::json_has(&cognate_sent_data.clone(), "depot_id"))])))?).checked()?.with_status(201))
+    let satchel = { let mut cognate_new = laravel::model::create!(Satchel { label: crate::http::rules::text("label", data.index("label")?)?, clasp: crate::http::rules::text("clasp", data.index("clasp")?)?, .. }); if crate::php::json_has(&cognate_sent_data.clone(), "note") { cognate_new = cognate_new.note(crate::http::rules::opt_text("note", data.index("note")?)?); } if crate::php::json_has(&cognate_sent_data.clone(), "depot_id") { cognate_new = cognate_new.depot_id(crate::http::rules::opt_column_int("depot_id", data.index("depot_id")?)?); } cognate_new.await? };
+    Ok(Json(crate::php::json_finite(&(crate::php::json_given(crate::php::json_sent(crate::php::json_held(&(satchel.clone()), &["label", "note", "depot_id", "clasp", "id"], &["rank"])?, &[("note", crate::php::json_has(&cognate_sent_data.clone(), "note")), ("depot_id", crate::php::json_has(&cognate_sent_data.clone(), "depot_id"))]), "depot_id".to_owned(), data.value("depot_id")?)))?).checked()?.with_status(201))
 }
 
-/// PHP: `App\Http\Controllers\SatchelController@carry` (app/Http/Controllers/SatchelController.php:60).
+/// PHP: `App\Http\Controllers\SatchelController@carry` (app/Http/Controllers/SatchelController.php:61).
 ///
 /// Routes: `POST api/satchels/carry`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/SatchelController.php:63` (its first write); from there it answers
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/SatchelController.php:64` (its first write); from there it answers
 /// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - JSON of a model that hides a relation loaded on it at app/Http/Controllers/SatchelController.php:65
+/// - JSON of a model that hides a relation loaded on it at app/Http/Controllers/SatchelController.php:66
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn carry(mut request: laravel::http::Request) -> laravel::Result<Response> {
     let data = crate::http::rules::validate::<SatchelCarryInput>(&mut request, &[]).await?;
     let cognate_sent_data = data.all()?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SatchelController.php:63, isn't translated (see cognate/report.json)"));
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/SatchelController.php:64, isn't translated (see cognate/report.json)"));
 }
 
-/// PHP: `App\Http\Controllers\SatchelController@open` (app/Http/Controllers/SatchelController.php:20).
+/// PHP: `App\Http\Controllers\SatchelController@open` (app/Http/Controllers/SatchelController.php:21).
 ///
 /// Routes: `POST api/satchels/open`.
 ///
@@ -97,11 +97,11 @@ pub async fn carry(mut request: laravel::http::Request) -> laravel::Result<Respo
 pub async fn open(mut request: laravel::http::Request) -> laravel::Result<Response> {
     let data = crate::http::rules::validate::<SatchelOpenInput>(&mut request, &[]).await?;
     let cognate_sent_data = data.all()?;
-    let satchel = { let mut cognate_new = laravel::model::create!(Satchel { label: crate::http::rules::text("label", data.index("label")?)?, .. }); if crate::php::json_has(&cognate_sent_data.clone(), "note") { cognate_new = cognate_new.note(crate::http::rules::opt_text("note", data.index("note")?)?); } if crate::php::json_has(&cognate_sent_data.clone(), "depot_id") { cognate_new = cognate_new.depot_id(crate::http::rules::opt_int("depot_id", data.index("depot_id")?)?); } cognate_new.await? };
-    Ok(Json(crate::php::json_finite(&(crate::php::json_sent(crate::php::json_held(&(satchel.clone()), &["label", "note", "depot_id", "id"], &["rank"])?, &[("note", crate::php::json_has(&cognate_sent_data.clone(), "note")), ("depot_id", crate::php::json_has(&cognate_sent_data.clone(), "depot_id"))])))?).checked()?.with_status(201))
+    let satchel = { let mut cognate_new = laravel::model::create!(Satchel { label: crate::http::rules::text("label", data.index("label")?)?, .. }); if crate::php::json_has(&cognate_sent_data.clone(), "note") { cognate_new = cognate_new.note(crate::http::rules::opt_text("note", data.index("note")?)?); } if crate::php::json_has(&cognate_sent_data.clone(), "depot_id") { cognate_new = cognate_new.depot_id(crate::http::rules::opt_column_int("depot_id", data.index("depot_id")?)?); } cognate_new.await? };
+    Ok(Json(crate::php::json_finite(&(crate::php::json_given(crate::php::json_sent(crate::php::json_held(&(satchel.clone()), &["label", "note", "depot_id", "id"], &["rank"])?, &[("note", crate::php::json_has(&cognate_sent_data.clone(), "note")), ("depot_id", crate::php::json_has(&cognate_sent_data.clone(), "depot_id"))]), "depot_id".to_owned(), data.value("depot_id")?)))?).checked()?.with_status(201))
 }
 
-/// PHP: `App\Http\Controllers\SatchelController@send` (app/Http/Controllers/SatchelController.php:52).
+/// PHP: `App\Http\Controllers\SatchelController@send` (app/Http/Controllers/SatchelController.php:53).
 ///
 /// Routes: `POST api/satchels/send`.
 ///
@@ -117,7 +117,19 @@ pub async fn send(mut request: laravel::http::Request) -> laravel::Result<Respon
     }), &["label", "note", "depot_id", "clasp", "id"], &["rank"])?, &[("note", crate::php::json_has(&cognate_sent_data.clone(), "note")), ("depot_id", crate::php::json_has(&cognate_sent_data.clone(), "depot_id"))])))?).checked()?.into_response())
 }
 
-/// PHP: `App\Http\Controllers\SatchelController@wear` (app/Http/Controllers/SatchelController.php:28).
+/// PHP: `App\Http\Controllers\SatchelController@tag` (app/Http/Controllers/SatchelController.php:77).
+///
+/// Routes: `POST api/satchels/tag`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn tag(mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let cognate_input1 = crate::http::rules::validate::<crate::http::inputs::satchel_controller_inputs::SatchelTagInput>(&mut request, &[]).await?;
+    let cognate_sent_cognate_input1 = cognate_input1.all()?;
+    let satchel = { let mut cognate_new = laravel::model::create!(Satchel { label: crate::http::rules::text("label", cognate_input1.index("label")?)?, clasp: crate::http::rules::text("clasp", cognate_input1.index("clasp")?)?, .. }); if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "note") { cognate_new = cognate_new.note(crate::http::rules::opt_text("note", cognate_input1.index("note")?)?); } if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "depot_id") { cognate_new = cognate_new.depot_id(crate::http::rules::opt_column_int("depot_id", cognate_input1.index("depot_id")?)?); } cognate_new.await? };
+    Ok(Json(serde_json::json!({ "data": { "id": (crate::php::json_finite(&(satchel.id))?), "label": (crate::php::json_finite(&(satchel.label.clone()))?), "note": (crate::php::json_finite(&(satchel.note.clone()))?) } })).checked()?.with_status(201))
+}
+
+/// PHP: `App\Http\Controllers\SatchelController@wear` (app/Http/Controllers/SatchelController.php:29).
 ///
 /// Routes: `POST api/satchels/wear`.
 ///
@@ -125,11 +137,11 @@ pub async fn send(mut request: laravel::http::Request) -> laravel::Result<Respon
 pub async fn wear(mut request: laravel::http::Request) -> laravel::Result<Response> {
     let data = crate::http::rules::validate::<SatchelWearInput>(&mut request, &[]).await?;
     let cognate_sent_data = data.all()?;
-    let pannier = { let mut cognate_new = laravel::model::create!(Pannier { label: crate::http::rules::text("label", data.index("label")?)?, clasp: crate::http::rules::text("clasp", data.index("clasp")?)?, .. }); if crate::php::json_has(&cognate_sent_data.clone(), "note") { cognate_new = cognate_new.note(crate::http::rules::opt_text("note", data.index("note")?)?); } if crate::php::json_has(&cognate_sent_data.clone(), "depot_id") { cognate_new = cognate_new.depot_id(crate::http::rules::opt_int("depot_id", data.index("depot_id")?)?); } cognate_new.await? };
-    Ok(Json(crate::php::json_finite(&(crate::php::json_sent(crate::php::json_held(&(pannier.clone()), &["label", "note", "depot_id", "clasp", "id"], &[])?, &[("note", crate::php::json_has(&cognate_sent_data.clone(), "note")), ("depot_id", crate::php::json_has(&cognate_sent_data.clone(), "depot_id"))])))?).checked()?.with_status(201))
+    let pannier = { let mut cognate_new = laravel::model::create!(Pannier { label: crate::http::rules::text("label", data.index("label")?)?, clasp: crate::http::rules::text("clasp", data.index("clasp")?)?, .. }); if crate::php::json_has(&cognate_sent_data.clone(), "note") { cognate_new = cognate_new.note(crate::http::rules::opt_text("note", data.index("note")?)?); } if crate::php::json_has(&cognate_sent_data.clone(), "depot_id") { cognate_new = cognate_new.depot_id(crate::http::rules::opt_column_int("depot_id", data.index("depot_id")?)?); } cognate_new.await? };
+    Ok(Json(crate::php::json_finite(&(crate::php::json_given(crate::php::json_sent(crate::php::json_held(&(pannier.clone()), &["label", "note", "depot_id", "clasp", "id"], &[])?, &[("note", crate::php::json_has(&cognate_sent_data.clone(), "note")), ("depot_id", crate::php::json_has(&cognate_sent_data.clone(), "depot_id"))]), "depot_id".to_owned(), data.value("depot_id")?)))?).checked()?.with_status(201))
 }
 
-/// PHP: `App\Http\Controllers\SatchelController@change` (app/Http/Controllers/SatchelController.php:36).
+/// PHP: `App\Http\Controllers\SatchelController@change` (app/Http/Controllers/SatchelController.php:37).
 ///
 /// Routes: `PUT api/satchels/{satchel}`.
 ///
@@ -160,4 +172,37 @@ pub async fn change(Params(satchel_key): Params<String>, mut request: laravel::h
         }
     }
     Ok(Json(crate::php::json_finite(&(satchel.clone()))?).checked()?.into_response())
+}
+
+/// PHP: `App\Http\Controllers\SatchelController@retag` (app/Http/Controllers/SatchelController.php:84).
+///
+/// Routes: `PUT api/satchels/{satchel}/tag`.
+///
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+pub async fn retag(Params(satchel_key): Params<String>, mut request: laravel::http::Request) -> laravel::Result<Response> {
+    let mut satchel = match Satchel::query().filter(Satchel::id.eq(crate::php::int_key(satchel_key.clone(), 64_i64, "eq".to_owned())?)).first().await? {
+        Some(found) => found,
+        None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Satchel", crate::php::model_ids(&satchel_key.clone()))),
+    };
+    let cognate_input1 = crate::http::rules::validate::<crate::http::inputs::satchel_controller_inputs::SatchelRetagInput>(&mut request, &[]).await?;
+    let cognate_sent_cognate_input1 = cognate_input1.all()?;
+    {
+        let cognate_v0 = crate::http::rules::text("label", cognate_input1.index("label")?)?;
+        let cognate_v1 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "note") { Some(crate::http::rules::opt_text("note", cognate_input1.index("note")?)?) } else { None };
+        let cognate_v2 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "depot_id") { Some(crate::http::rules::opt_column_int("depot_id", cognate_input1.index("depot_id")?)?) } else { None };
+        let cognate_v3 = crate::http::rules::text("clasp", cognate_input1.index("clasp")?)?;
+        if cognate_v0 != satchel.label || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != satchel.note) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != satchel.depot_id) || cognate_v3 != satchel.clasp {
+            let mut cognate_update = Satchel::query().filter(Satchel::id.eq(satchel.id)).update();
+            cognate_update = cognate_update.label(cognate_v0.clone());
+            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.note(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.depot_id(cognate_v.clone()); }
+            cognate_update = cognate_update.clasp(cognate_v3.clone());
+            cognate_update.await?;
+            satchel.label = cognate_v0;
+            if let Some(cognate_v) = cognate_v1 { satchel.note = cognate_v; }
+            if let Some(cognate_v) = cognate_v2 { satchel.depot_id = cognate_v; }
+            satchel.clasp = cognate_v3;
+        }
+    }
+    Ok(Json(serde_json::json!({ "data": { "id": (crate::php::json_finite(&(satchel.id))?), "label": (crate::php::json_finite(&(satchel.label.clone()))?), "note": (crate::php::json_finite(&(satchel.note.clone()))?) } })).checked()?.into_response())
 }

@@ -28,6 +28,8 @@ pub mod deletes;
 pub mod events;
 #[path = "body_gate.rs"]
 mod gate;
+#[path = "body_given.rs"]
+mod given;
 #[path = "body_hooks.rs"]
 pub mod hooks;
 #[path = "body_http.rs"]
@@ -1473,6 +1475,18 @@ struct T<'c, 'a> {
     /// Whether the statement shows the model it writes: PHP's model then holds the values the
     /// request gave, text of a number among them, which the generated one can't.
     shows_write: bool,
+    /// The write whose values are translated, where it is known which observers it runs.
+    writing: Option<tx::WriteKind>,
+    /// The variable the statement writes a model through (`T::write_of`).
+    write_to: Option<(String, bool)>,
+    /// Columns a create was given a whole number for that the request may have sent as text, with
+    /// what it sent (`body_given.rs`): for the model's JSON, and for its observers (`Some` where
+    /// they read the raw attributes).
+    given: Vec<(String, E)>,
+    raw_given: Option<Vec<(String, E)>>,
+    given_lets: Vec<(String, E)>,
+    /// Variables the body only puts into arrays, as the validated values they stand for.
+    stand_ins: BTreeMap<String, (E, Ty)>,
     mass: BTreeMap<String, mass::Mass>,
     mass_cells: Vec<mass::Cell>,
     mass_seq: u32,
@@ -3425,6 +3439,12 @@ impl<'c, 'a> T<'c, 'a> {
             mass_vars: std::collections::BTreeSet::new(),
             shown_models: std::collections::BTreeSet::new(),
             shows_write: true,
+            writing: None,
+            write_to: None,
+            given: Vec::new(),
+            raw_given: None,
+            given_lets: Vec::new(),
+            stand_ins: BTreeMap::new(),
             mass: BTreeMap::new(),
             mass_cells: Vec::new(),
             mass_seq: 0,
@@ -4165,7 +4185,10 @@ impl T<'_, '_> {
             &mut self.shows_write,
             mass::shows_write(s, &self.shown_models),
         );
+        let write_to = self.write_of(s);
+        let write_to = std::mem::replace(&mut self.write_to, write_to);
         let out = self.stmt_rules(s);
+        self.write_to = write_to;
         self.shows_write = shows;
         if let Some(out) = &out {
             self.held_stmt(s, out);
@@ -4397,6 +4420,9 @@ impl T<'_, '_> {
                     return None;
                 };
                 let (v, ty) = self.expr(line, value)?;
+                if self.stands_for(s, name, &v, &ty) {
+                    return Some(Vec::new());
+                }
                 self.assigned(name, &v);
                 if let Some(prev) = self.vars.get(name).cloned() {
                     if prev != ty {
@@ -6611,7 +6637,8 @@ impl T<'_, '_> {
             ));
         }
         if let Some(held) = self.held_json(&v, ty) {
-            return self.in_load_order(&v, ty, held);
+            let given = self.held_by(&v).map(|h| h.given).unwrap_or_default();
+            return Self::with_given(self.in_load_order(&v, ty, held), given);
         }
         // An enum case is comparable by value, but its native representation
         // cannot be written as PHP JSON. Its explicit backing value is scalar.
@@ -6845,6 +6872,9 @@ impl T<'_, '_> {
                     "controller state".to_owned(),
                 );
                 None
+            }
+            Expr::Var(v) if self.stand_ins.contains_key(&names::ident(v)) => {
+                self.stand_ins.get(&names::ident(v)).cloned()
             }
             Expr::Var(v) => match self.vars.get(v) {
                 Some(Ty::Null) => {
