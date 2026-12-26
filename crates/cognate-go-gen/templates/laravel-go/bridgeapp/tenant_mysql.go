@@ -5,6 +5,7 @@ package bridgeapp
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 	"go.laravel.com/db/mysql"
@@ -18,11 +19,24 @@ var DefaultConnection = "mysql"
 // tenantDriver opens a tenant's pool.
 var tenantDriver = mysql.Driver
 
+// openTenants is how many tenants keep their unused connections, for tenantIdle at most. The
+// server has one limit for all of them (max_connections, 151 by default), and PHP closes a tenant's
+// connection with its request.
+const (
+	openTenants = 4
+	tenantIdle  = 10 * time.Second
+)
+
 // tenantPlace is the tenant's MySQL database, and the statement that takes a new connection to it.
 func tenantPlace(tenant *bridge.PhpContext) (string, string, error) {
 	var driver, database string
 	if raw, ok := tenant.Data["driver"]; !ok || json.Unmarshal(raw, &driver) != nil || driver != "mysql" {
 		return "", "", php.HTTP(500, "the `"+tenant.Name+"` context `"+tenant.ID+"` isn't on MySQL (data.driver)")
+	}
+	// An older PHP package doesn't say, and the tenant's data may be on another server. tenantConnection
+	// has refused a true one.
+	if _, ok := tenant.Data["own_connection"]; !ok {
+		return "", "", php.HTTP(500, "the `"+tenant.Name+"` context `"+tenant.ID+"` doesn't say whether it has a server or a login of its own (data.own_connection): update brf-tech/cognate-laravel")
 	}
 	if raw, ok := tenant.Data["database"]; !ok || json.Unmarshal(raw, &database) != nil || !isDatabase(database) {
 		return "", "", php.HTTP(500, "the `"+tenant.Name+"` context `"+tenant.ID+"` has no MySQL database (data.database)")

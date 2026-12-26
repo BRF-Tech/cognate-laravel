@@ -21,12 +21,16 @@ mod tenants {
         }
 
         fn resolve_context<'a>(&'a self, name: &'a str, _: &'a str, value: &'a str) -> BridgeFuture<'a, Option<PhpContext>> {
-            let data = match value {
-                "1" => json!({"driver": "mysql", "connection": "mysql", "database": "tenant_north"}),
-                "2" => json!({"driver": "mysql", "connection": "mysql", "database": "tenant-South1"}),
-                "3" => json!({"driver": "mysql", "connection": "mysql", "database": "tenant_gone"}),
-                _ => json!({"driver": "mysql", "connection": "mysql", "database": "tenant_north", "own_connection": true}),
-            };
+            let mut data = json!({"driver": "mysql", "connection": "mysql", "database": "tenant_north", "own_connection": false});
+            match value {
+                "1" => {}
+                "2" => data["database"] = json!("tenant-South1"),
+                "3" => data["database"] = json!("tenant_gone"),
+                "4" => data["own_connection"] = json!(true),
+                // An older PHP package.
+                "5" => drop(data.as_object_mut().unwrap().remove("own_connection")),
+                many => data["database"] = json!(format!("tenant_many_{many}")),
+            }
             let context = PhpContext { name: name.to_owned(), id: value.to_owned(), data: data.as_object().unwrap().clone() };
             Box::pin(async { Ok(Some(context)) })
         }
@@ -88,7 +92,10 @@ mod tenants {
 
         // A database that isn't there: the write fails, and isn't made in the central one.
         assert!(run_in("3", write("lost")).await.is_err());
-        assert!(run_in("4", write("lost")).await.is_err());
+        for key in ["4", "5"] {
+            let error = run_in(key, write("lost")).await.unwrap_err();
+            assert!(error.to_string().contains("own_connection"), "{error}");
+        }
         assert_eq!(names().await?, before);
 
         // New physical connections go to the same places.
@@ -101,6 +108,18 @@ mod tenants {
             assert_ne!(run_in(key, backend()).await?, old);
             assert_eq!(run_in(key, names()).await?, want);
         }
+
+        // More tenants, one after another, than the server takes connections.
+        run_in("1", async {
+            for key in 101..=160 {
+                let key = key.to_string();
+                assert_eq!(run_in(&key, names()).await?, format!("tenant_many_{key}:m{key}"));
+            }
+            assert_eq!(names().await?, "tenant_north:n1,n2,n3");
+            Ok(())
+        })
+        .await?;
+        assert_eq!(run_in("101", names()).await?, "tenant_many_101:m101");
 
         // Both tenants and the central database at once.
         let read = |key: Option<&'static str>, want: String| async move {

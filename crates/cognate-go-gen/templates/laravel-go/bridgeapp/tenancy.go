@@ -23,6 +23,8 @@ var Database config.Connection
 var (
 	tenantsMu sync.Mutex
 	tenants   = map[string]*db.DB{}
+	// recentTenants are the openTenants pools asked for last, the newest last.
+	recentTenants []string
 )
 
 type tenantKey struct{}
@@ -169,12 +171,20 @@ func ReconnectTenants() {
 	tenantsMu.Lock()
 	defer tenantsMu.Unlock()
 	for _, conn := range tenants {
-		pool := conn.Pool()
-		// Laravel Go's db.Config.Apply sets the idle and open limits alike.
-		limit := pool.Stats().MaxOpenConnections
-		pool.SetMaxIdleConns(0)
-		pool.SetMaxIdleConns(limit)
+		closeIdle(conn)
 	}
+}
+
+// closeIdle closes a pool's unused connections. It is nil for a tenant whose pool didn't open.
+func closeIdle(conn *db.DB) {
+	if conn == nil {
+		return
+	}
+	pool := conn.Pool()
+	// Laravel Go's db.Config.Apply sets the idle and open limits alike.
+	limit := pool.Stats().MaxOpenConnections
+	pool.SetMaxIdleConns(0)
+	pool.SetMaxIdleConns(limit)
 }
 
 // tenantConnection is the pool of the tenant's schema or database (tenantPlace): the default
@@ -198,6 +208,14 @@ func tenantConnection(tenant *bridge.PhpContext) (*db.DB, error) {
 	}
 	tenantsMu.Lock()
 	defer tenantsMu.Unlock()
+	if openTenants > 0 {
+		recentTenants = append(slices.DeleteFunc(recentTenants, func(other string) bool { return other == place }), place)
+		if len(recentTenants) > openTenants {
+			// A query that is running keeps its connection until it ends.
+			closeIdle(tenants[recentTenants[0]])
+			recentTenants = recentTenants[1:]
+		}
+	}
 	if conn, ok := tenants[place]; ok {
 		return conn, nil
 	}
@@ -205,6 +223,7 @@ func tenantConnection(tenant *bridge.PhpContext) (*db.DB, error) {
 		URL:            Database.URL,
 		MaxConnections: Database.MaxConnections,
 		MaxLifetime:    Database.MaxLifetime,
+		IdleTimeout:    tenantIdle,
 		TimePrecision:  Database.TimePrecision,
 		Init:           append(slices.Clone(Database.Init), start),
 		Name:           connection + "@" + place,

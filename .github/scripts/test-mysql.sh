@@ -62,7 +62,7 @@ start_server --skip-networking
 admin=$(openssl rand -hex 24)
 {
     printf "CREATE USER 'schema_writer'@'127.0.0.1' IDENTIFIED BY '%s';\n" "$DB_PASSWORD"
-    for name in source_schema rust_schema go_schema tenant_schema tenant_north tenant-South1; do
+    for name in source_schema rust_schema go_schema tenant_schema tenant_north tenant-South1 tenant_many_{101..160}; do
         printf 'CREATE DATABASE `%s` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\n' "$name"
         printf "GRANT ALL ON \`%s\`.* TO 'schema_writer'@'127.0.0.1';\n" "$name"
     done
@@ -72,7 +72,7 @@ admin=$(openssl rand -hex 24)
 mysql_tzinfo_to_sql /usr/share/zoneinfo/Europe/Berlin Europe/Berlin |
     MYSQL_PWD=$admin "$client" --no-defaults --no-login-paths --socket="$server/mysql.sock" --protocol=socket -uroot mysql
 stop_server
-MYSQL_PWD=$admin start_server --bind-address=127.0.0.1 --port="$DB_PORT" --skip-name-resolve
+MYSQL_PWD=$admin start_server --bind-address=127.0.0.1 --port="$DB_PORT" --skip-name-resolve --max-connections=40
 unset admin
 sql() {
     MYSQL_PWD=$DB_PASSWORD "$client" --no-defaults --no-login-paths --default-character-set=utf8mb4 --protocol=TCP -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" -BNr "$@"
@@ -126,6 +126,10 @@ for target in rust go; do
     if grep -rl source_schema "$work/$target"; then exit 1; fi
     grep -q 'post_counts` left out: a view' "$work/$target/cognate/report.json"
 done
+# More tenants than --max-connections.
+for name in tenant_many_{101..160}; do
+    printf "CREATE TABLE %s.barges (id INT PRIMARY KEY, name VARCHAR(255) NOT NULL); INSERT INTO %s.barges VALUES (1, 'm%s');\n" "$name" "$name" "${name##*_}"
+done | sql source_schema
 # The tenants' tests need a clean set of rows for each target.
 tenant_rows() {
     local name

@@ -3,11 +3,13 @@ package bootstrap
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -32,9 +34,18 @@ func harborBridge(t *testing.T) string {
 		body, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(body, &asked)
 		id := asked["value"]
-		data := `"database":"tenant_north","own_connection":true`
-		if name := map[string]string{"1": "tenant_north", "2": "tenant-South1", "3": "tenant_gone"}[id]; name != "" {
-			data = `"database":"` + name + `"`
+		data := `"database":"tenant_many_` + id + `","own_connection":false`
+		switch id {
+		case "1":
+			data = `"database":"tenant_north","own_connection":false`
+		case "2":
+			data = `"database":"tenant-South1","own_connection":false`
+		case "3":
+			data = `"database":"tenant_gone","own_connection":false`
+		case "4":
+			data = `"database":"tenant_north","own_connection":true`
+		case "5": // An older PHP package.
+			data = `"database":"tenant_north"`
 		}
 		answer := `{"ok":true,"result":{"context":{"name":"tenant","id":"` + id + `","data":{"driver":"mysql","connection":"mysql",` + data + `}}}}`
 		w.Header().Set(bridge.HeaderSignature, key.Sign(bridge.ResponsePayload(r.Header.Get(bridge.HeaderNonce), http.StatusOK, []byte(answer))))
@@ -126,9 +137,10 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 	reads(r, before)
 
 	// A database that isn't there: the write fails, and isn't made in the central one.
-	for _, key := range []string{"3", "4"} {
-		if _, err := bridgeapp.RunIn(r, key, write("lost")); err == nil {
-			t.Errorf("tenant %s was written", key)
+	for _, key := range []string{"3", "4", "5"} {
+		_, err := bridgeapp.RunIn(r, key, write("lost"))
+		if err == nil || key != "3" && !strings.Contains(err.Error(), "own_connection") {
+			t.Errorf("tenant %s was written, or refused for another reason: %v", key, err)
 		}
 	}
 	reads(r, before)
@@ -149,6 +161,22 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		if got, err := bridgeapp.RunIn(r, key, names); err != nil || got != want {
 			t.Errorf("tenant %s read %q, %v", key, got, err)
 		}
+	}
+
+	// More tenants, one after another, than the server takes connections.
+	_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
+		for id := 101; id <= 160; id++ {
+			key := strconv.Itoa(id)
+			if got, err := bridgeapp.RunIn(r, key, names); err != nil || got != "tenant_many_"+key+":m"+key {
+				return struct{}{}, fmt.Errorf("tenant %s read %q: %w", key, got, err)
+			}
+		}
+		reads(r, "tenant_north:n1,n2,n3")
+
+		return struct{}{}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	// Both tenants and the central database at once.
