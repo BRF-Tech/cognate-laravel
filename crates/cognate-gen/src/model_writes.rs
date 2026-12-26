@@ -322,7 +322,12 @@ pub(crate) fn of(facts: &Facts, m: &PhpModel, columns: Vec<String>, app: &AppWid
             };
         }
     };
-    let (created, updated) = stamps(&chain);
+    let (created, updated) = if models::tenant_model(facts, &m.class) {
+        let why = "stancl/virtualcolumn writes the attributes into the `data` column".to_owned();
+        (Stamp::Unknown(why.clone()), Stamp::Unknown(why))
+    } else {
+        stamps(&chain)
+    };
     Writes {
         created,
         updated,
