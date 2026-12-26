@@ -141,7 +141,7 @@ tenant_rows() {
     sql "$1" -e "INSERT INTO barges (name) VALUES ('north'),('south'),('gone')"
 }
 snapshot() {
-    sql "$1" < crates/cognate-gen/src/mysql.sql | jq -cS 'select(.table != "migrations" and .kind != "view" and (.table | startswith("cognate_") | not))'
+    sql "$1" < crates/cognate-gen/src/mysql.sql | jq -cS 'select(.table != "migrations" and .kind != "view" and (.table // "" | startswith("cognate_") | not))'
 }
 snapshot source_schema > "$work/expected"
 grep -q '"table":"posts"' "$work/expected"

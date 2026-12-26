@@ -38,7 +38,16 @@ class Quay extends \Illuminate\Database\Eloquent\Model {
     }
 }
 PHP
-    printf '%s\n' '<?php' "return ['database' => ['central_connection' => env('DB_CONNECTION', 'mysql')]];" > "$work/app/config/tenancy.php"
+    cat > "$work/app/config/tenancy.php" <<'PHP'
+<?php
+return [
+    'database' => ['central_connection' => env('DB_CONNECTION', 'mysql')],
+    'bootstrappers' => [
+        \Stancl\Tenancy\Bootstrappers\DatabaseTenancyBootstrapper::class,
+        \Stancl\Tenancy\Bootstrappers\QueueTenancyBootstrapper::class,
+    ],
+];
+PHP
     cat > "$work/app/app/Models/Entry.php" <<'PHP'
 <?php
 namespace App\Models;
@@ -146,15 +155,6 @@ return [
             'retry_after' => 60,
             'after_commit' => false,
         ],
-    ],
-];
-PHP
-    cat > "$work/app/config/tenancy.php" <<'PHP'
-<?php
-return [
-    'bootstrappers' => [
-        \Stancl\Tenancy\Bootstrappers\DatabaseTenancyBootstrapper::class,
-        \Stancl\Tenancy\Bootstrappers\QueueTenancyBootstrapper::class,
     ],
 ];
 PHP
