@@ -35,6 +35,18 @@ func harborBridge(t *testing.T) string {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var asked map[string]string
 		body, _ := io.ReadAll(r.Body)
+		send := func(answer string) {
+			w.Header().Set(bridge.HeaderSignature, key.Sign(bridge.ResponsePayload(r.Header.Get(bridge.HeaderNonce), http.StatusOK, []byte(answer))))
+			_, _ = io.WriteString(w, answer)
+		}
+		// A call answers the tenant it was made in.
+		if strings.HasSuffix(r.URL.Path, "/call") {
+			var call struct{ Context map[string]string }
+			_ = json.Unmarshal(body, &call)
+			send(`{"ok":true,"result":"` + call.Context["tenant"] + `"}`)
+
+			return
+		}
 		_ = json.Unmarshal(body, &asked)
 		id := asked["value"]
 		data := `"database":"tenant_many_` + id + `","own_connection":false`
@@ -50,9 +62,7 @@ func harborBridge(t *testing.T) string {
 		case "5": // An older PHP package.
 			data = `"database":"tenant_north"`
 		}
-		answer := `{"ok":true,"result":{"context":{"name":"tenant","id":"` + id + `","data":{"driver":"mysql","connection":"mysql",` + data + `}}}}`
-		w.Header().Set(bridge.HeaderSignature, key.Sign(bridge.ResponsePayload(r.Header.Get(bridge.HeaderNonce), http.StatusOK, []byte(answer))))
-		_, _ = io.WriteString(w, answer)
+		send(`{"ok":true,"result":{"context":{"name":"tenant","id":"` + id + `","data":{"driver":"mysql","connection":"mysql",` + data + `}}}}`)
 	}))
 	t.Cleanup(server.Close)
 
@@ -251,10 +261,67 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// central() leaves the tenant: its key, its database and the context of a bridge call. It is back
+	// afterwards, also when the callback fails, and so is the one around another tenant's run().
+	is := func(r *web.Request, key, place string) {
+		t.Helper()
+		got := ""
+		if current := bridgeapp.CurrentTenantKey(r); current != nil {
+			got = *current
+		}
+		if got != key || bridgeapp.TenancyInitialized(r) != (key != "") {
+			t.Errorf("the tenant is %q, %t; want %q", got, bridgeapp.TenancyInitialized(r), key)
+		}
+		if called, err := bridgeapp.Client.Call(r, "Harbor", "tenant", nil, nil); err != nil || string(called) != `"`+key+`"` {
+			t.Errorf("a bridge call was made in %s, %v; want %q", called, err, key)
+		}
+		reads(r, place)
+	}
+	const north, south = "tenant_north:n1,n2,n3", "tenant-South1:s1,s2,s3"
+	is(r, "", before)
+	_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
+		is(r, "1", north)
+		for _, end := range []error{nil, stop} {
+			_, err := bridgeapp.Central(r, func(r *web.Request) (struct{}, error) {
+				is(r, "", before)
+				_, err := bridgeapp.RunIn(r, "2", func(r *web.Request) (struct{}, error) {
+					is(r, "2", south)
+
+					return bridgeapp.Central(r, func(r *web.Request) (struct{}, error) {
+						is(r, "", before)
+
+						return struct{}{}, end
+					})
+				})
+				is(r, "", before)
+
+				return struct{}{}, err
+			})
+			if err != end {
+				t.Errorf("central() ended with %v; want %v", err, end)
+			}
+			is(r, "1", north)
+			if _, err := bridgeapp.RunIn(r, "2", func(r *web.Request) (struct{}, error) {
+				is(r, "2", south)
+
+				return struct{}{}, end
+			}); err != end {
+				t.Errorf("run() ended with %v; want %v", err, end)
+			}
+			is(r, "1", north)
+		}
+
+		return struct{}{}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	is(r, "", before)
+
 	// In central() a transaction holds the central connection, and another tenant's code in it uses
 	// that one for a central model.
 	_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
-		return php.OnCentral(r, func(r *web.Request) (struct{}, error) {
+		return bridgeapp.Central(r, func(r *web.Request) (struct{}, error) {
 			return php.TransactionValue(r, func(ctx context.Context) (struct{}, error) {
 				if _, err := write("open")(r.WithContext(ctx)); err != nil {
 					return struct{}{}, err

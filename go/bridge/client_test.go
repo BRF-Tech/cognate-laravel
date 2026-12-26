@@ -705,6 +705,10 @@ func TestContexts(t *testing.T) {
 	if len(ContextsOf(ctx)) != 0 || ContextsOf(inTenant)["tenant"] != "acme" {
 		t.Error("ContextsOf")
 	}
+	outside := WithoutContext(InContext(inTenant, &PhpContext{Name: "region", ID: "eu"}), "tenant")
+	if got := ContextsOf(outside); len(got) != 1 || got["region"] != "eu" || ContextsOf(inTenant)["tenant"] != "acme" {
+		t.Errorf("WithoutContext: %v", got)
+	}
 }
 
 func TestTheBootCheck(t *testing.T) {

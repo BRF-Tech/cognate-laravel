@@ -112,6 +112,22 @@ mod tenants {
         tokio::time::sleep(std::time::Duration::from_millis(milliseconds.unsigned_abs())).await;
     }
 
+    /// Asserts that `key` is the tenant, for a query and for a bridge call.
+    async fn is(key: Option<&str>, before: &str) -> laravel::Result<()> {
+        assert_eq!(cognate::current_context("tenant").map(|t| t.id).as_deref(), key);
+        let place = match key {
+            Some("1") => "tenant_north:n1,n2,n3",
+            Some(_) => "tenant-South1:s1,s2,s3",
+            None => before,
+        };
+        assert_eq!(names().await?, place);
+        Ok(())
+    }
+
+    fn end(fails: bool) -> laravel::Result<()> {
+        if fails { Err(laravel::abort(418)) } else { Ok(()) }
+    }
+
     async fn scenario() -> laravel::Result<()> {
         let home = std::env::var("DB_DATABASE").unwrap();
         let before = format!("{home}:north,south,gone");
@@ -213,6 +229,41 @@ mod tenants {
             Ok(())
         })
         .await?;
+
+        // central() leaves the tenant: its database and the context of a bridge call. It is back
+        // afterwards, also when the callback fails, and so is the one around another tenant's run().
+        is(None, &before).await?;
+        run_in("1", async {
+            for fails in [false, true] {
+                let sent = central(async {
+                    is(None, &before).await?;
+                    let sent = run_in("2", async {
+                        is(Some("2"), &before).await?;
+                        central(async {
+                            is(None, &before).await?;
+                            end(fails)
+                        })
+                        .await
+                    })
+                    .await;
+                    is(None, &before).await?;
+                    sent
+                })
+                .await;
+                assert_eq!(sent.map_err(|e| e.status().as_u16()), if fails { Err(418) } else { Ok(()) });
+                is(Some("1"), &before).await?;
+                let sent = run_in("2", async {
+                    is(Some("2"), &before).await?;
+                    end(fails)
+                })
+                .await;
+                assert_eq!(sent.map_err(|e| e.status().as_u16()), if fails { Err(418) } else { Ok(()) });
+                is(Some("1"), &before).await?;
+            }
+            Ok(())
+        })
+        .await?;
+        is(None, &before).await?;
 
         // In central() a transaction holds the central connection, and another tenant's code in it
         // uses that one for a central model.

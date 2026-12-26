@@ -1130,10 +1130,18 @@ impl<'a, 'c> Gen<'a, 'c> {
         body: &[S],
         falls_through: bool,
     ) -> R<()> {
+        let mut central = false;
         let open = match scope {
             E::Console(c) if matches!(**c, cognate_gen::body::console::ConsoleE::Central) => {
-                self.uses("app/php");
-                "php.OnCentral(r, ".to_owned()
+                central = true;
+                // An app on SQLite has no tenants here.
+                if self.cx.app.driver == cognate_gen::ir::Driver::Sqlite {
+                    self.uses("app/php");
+                    "php.OnCentral(r, ".to_owned()
+                } else {
+                    self.uses("app/bridgeapp");
+                    "bridgeapp.Central(r, ".to_owned()
+                }
             }
             E::Console(_) => {
                 return unsupported("a Cache::remember() callback", "");
@@ -1182,7 +1190,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         let mut sub = self.sub(Mode::Function {
             zero: Some(zero.clone()),
         });
-        if !open.starts_with("php.OnCentral") {
+        if !central {
             // A tenant's run() callback: a tenancy()->initialize() in it runs the rest of the
             // callback in that tenant, which ends with it (bridgeapp.RunIn), as stancl's run()
             // gives the one before it back.
@@ -1197,7 +1205,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         // A tenant started in the callback ends with it, as the callback's own request does:
         // run() gives the one before it back (or ends tenancy). central() only gives back one
         // that was there before, so a tenant it starts outside any would stay in PHP.
-        if sub.tenant && open.starts_with("php.OnCentral") {
+        if sub.tenant && central {
             return unsupported(
                 "a call that may start a tenant inside tenancy()->central()",
                 "",
