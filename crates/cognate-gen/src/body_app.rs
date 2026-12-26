@@ -1690,7 +1690,7 @@ impl T<'_, '_> {
                     Some(v) => {
                         let (x, ty) = self.expr(line, v)?;
                         self.held_return(&x);
-                        let x = self.coerce(line, x, &ty, &ret)?;
+                        let x = self.coerce_declared(line, x, &ty, &ret)?;
                         Some(Some(vec![S::App(Box::new(AppS::Return(x)))]))
                     }
                     None => {
@@ -2445,6 +2445,26 @@ impl T<'_, '_> {
             })),
             Ty::Json,
         ))
+    }
+
+    /// A value given to a parameter, or returned, whose declared type is `to`. Without
+    /// `strict_types` PHP makes text of a number for a `string` one, which a query on MySQL then
+    /// compares as text.
+    fn coerce_declared(&mut self, line: u32, v: E, from: &Ty, to: &Ty) -> Option<E> {
+        let text = *to == Ty::Str || *to == Ty::Opt(Box::new(Ty::Str));
+        let weak = *from == Ty::Json
+            && text
+            && self.app()?.driver == Some(ir::Driver::MySql)
+            && !self.strict_types();
+        let v = if weak {
+            E::App(Box::new(AppE::Php {
+                op: "key_text",
+                args: vec![v],
+            }))
+        } else {
+            v
+        };
+        self.coerce(line, v, from, to)
     }
 
     /// A value of type `from` where `to` is expected.
@@ -5562,7 +5582,7 @@ impl T<'_, '_> {
                     self.passed(line, &p.name, &f.loads, &a.value)?;
                     self.held_passed(p, &f, &v);
                     self.order_passed(p, &f, &v);
-                    let v = self.coerce(line, v, &ty, &p.ty)?;
+                    let v = self.coerce_declared(line, v, &ty, &p.ty)?;
                     out.push(v);
                 }
                 None => match &p.default {

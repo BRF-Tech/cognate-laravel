@@ -64,4 +64,29 @@ class MooringController extends Controller
     {
         return response()->json(Mooring::whereKey($request->input('key'))->delete());
     }
+
+    // The same value given to a method: a `string` parameter makes text of it, an array keeps it.
+    public function carried(Request $request)
+    {
+        $claims = json_decode((string) $request->input('token'), true);
+
+        return response()->json($this->named($claims['t'] ?? null));
+    }
+
+    public function listed(Request $request)
+    {
+        $claims = json_decode((string) $request->input('token'), true);
+
+        return response()->json($this->among(['name' => $claims['t'] ?? null]));
+    }
+
+    private function named(?string $name): int
+    {
+        return Mooring::where('name', $name)->count();
+    }
+
+    private function among(array $params): int
+    {
+        return Mooring::where('name', $params['name'] ?? null)->count();
+    }
 }
