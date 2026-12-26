@@ -127,7 +127,7 @@ foreach ($cases as [$m, $path, $body]) {
         return strlen($line);
     });
     $a = (string) curl_exec($c);
-    $a .= str_replace("http://127.0.0.1:$port", 'http://here', $sent);
+    $a = str_replace("http://127.0.0.1:$port", 'http://here', $a.$sent);
     $code = curl_getinfo($c, CURLINFO_RESPONSE_CODE);
     // A row made by the request has the next id, whatever the requests before it made.
     $a = preg_replace('/"id":([5-9]|\d\d+)/', '"id":"next"', $a);
