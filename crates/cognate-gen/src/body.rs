@@ -46,6 +46,8 @@ pub mod loops;
 pub mod mass;
 #[path = "body_methods.rs"]
 pub mod methods;
+#[path = "body_number.rs"]
+pub mod number;
 #[path = "body_page.rs"]
 pub mod page;
 #[path = "body_pivot.rs"]
@@ -1427,6 +1429,10 @@ struct T<'c, 'a> {
     ctx: &'c Ctx<'a>,
     vars: BTreeMap<String, Ty>,
     gaps: Vec<Gap>,
+    /// The variables a query compares, and those that may hold a number where their type says
+    /// text (`mysql_queries.rs`), on MySQL.
+    compared: std::collections::BTreeSet<String>,
+    numbers: std::collections::BTreeSet<String>,
     /// Native arrays and PHP islands share the same body.
     comparisons: crate::services::identity::Comparisons,
     /// Models made JSON while translating the current statement whose columns PHP serializes
@@ -1485,6 +1491,9 @@ struct T<'c, 'a> {
     given: Vec<(String, E)>,
     raw_given: Option<Vec<(String, E)>>,
     given_lets: Vec<(String, E)>,
+    /// What the request sent for columns an `update()` of a variable's model set, for its JSON
+    /// (`body_given.rs`).
+    refilled: BTreeMap<String, Vec<given::Refill>>,
     /// Variables the body only puts into arrays, as the validated values they stand for.
     stand_ins: BTreeMap<String, (E, Ty)>,
     mass: BTreeMap<String, mass::Mass>,
@@ -1647,6 +1656,8 @@ struct T<'c, 'a> {
     tenant_calls: usize,
     /// Translating the rest of the body's own `tenancy()->initialize()` (`tenant_rest`).
     in_tenant_rest: bool,
+    /// The variables the body's loops and lists fill, by line: whether PHP reads one after it.
+    filled: BTreeMap<(u32, String), bool>,
 }
 
 /// Whether a statement's translation has a call of a method that may start a tenant as its whole
@@ -1850,7 +1861,9 @@ pub fn translate(
     t.touched = loads::touched(&f.body);
     t.load_uses = loads::uses(&f.body);
     t.foldable = foldable_vars(&f.body);
+    t.filled = loops::filled(&f.body);
     t.originals = stmt_addresses(&f.body);
+    t.compared = crate::mysql_queries::compared(&f.body);
     for s in &f.body {
         php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
     }
@@ -2167,6 +2180,10 @@ pub fn translate(
     // (line, statements translated before it, gaps before it).
     let mut first_write: Option<(u32, usize, usize)> = None;
     let mut first_gap: Option<(u32, usize, usize)> = None;
+    if t.mysql_refused(f.line, &mut stmts) {
+        first_gap = Some((f.line, 0, t.gaps.len()));
+        ok = false;
+    }
     // The statements that may read the input after a write (`reads`).
     let mut after_write: Option<reads::AfterWrite> = None;
     let mut marks: Vec<reads::Mark> = Vec::new();
@@ -2588,7 +2605,9 @@ fn translate_unit_with(
     t.touched = loads::touched(&f.body);
     t.load_uses = loads::uses(&f.body);
     t.foldable = foldable_vars(&f.body);
+    t.filled = loops::filled(&f.body);
     t.originals = stmt_addresses(&f.body);
+    t.compared = crate::mysql_queries::compared(&f.body);
     for s in &f.body {
         php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
     }
@@ -2679,7 +2698,9 @@ pub fn translate_middleware(
 ) -> (Result<Vec<S>, Vec<Gap>>, Counts, MiddlewareUses) {
     let mut t = T::new(ctx, BTreeMap::new());
     t.foldable = foldable_vars(&f.body);
+    t.filled = loops::filled(&f.body);
     t.originals = stmt_addresses(&f.body);
+    t.compared = crate::mysql_queries::compared(&f.body);
     for s in &f.body {
         php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
     }
@@ -2716,6 +2737,7 @@ pub fn translate_middleware(
     t.next_var = Some(f.params[1].name.clone());
     let mut stmts = t.middleware_block(&f.body);
     if let Some(s) = stmts.as_mut() {
+        t.mysql_refused(f.line, s);
         mark_mutable(s);
         mark_changed_responses(s);
     }
@@ -3429,6 +3451,8 @@ impl<'c, 'a> T<'c, 'a> {
             ctx,
             vars,
             gaps: Vec::new(),
+            compared: Default::default(),
+            numbers: Default::default(),
             comparisons: Default::default(),
             json_gaps: std::cell::RefCell::new(Vec::new()),
             json_left_out: std::cell::RefCell::new(Vec::new()),
@@ -3454,6 +3478,7 @@ impl<'c, 'a> T<'c, 'a> {
             given: Vec::new(),
             raw_given: None,
             given_lets: Vec::new(),
+            refilled: BTreeMap::new(),
             stand_ins: BTreeMap::new(),
             mass: BTreeMap::new(),
             mass_cells: Vec::new(),
@@ -3522,6 +3547,7 @@ impl<'c, 'a> T<'c, 'a> {
             starts_tenant: false,
             tenant_calls: 0,
             in_tenant_rest: false,
+            filled: BTreeMap::new(),
         }
     }
 
@@ -4187,6 +4213,25 @@ impl T<'_, '_> {
         self.counts.translated += n;
     }
 
+    /// Whether MySQL may answer `out` otherwise than PHP: a gap then (`mysql_queries.rs`).
+    fn mysql_refused(&mut self, line: u32, out: &mut [S]) -> bool {
+        let Some(app) = self
+            .ctx
+            .app
+            .filter(|a| a.driver == Some(crate::ir::Driver::MySql))
+        else {
+            return false;
+        };
+        crate::mysql_queries::read_as_text(out, &self.compared);
+        match crate::mysql_queries::refused(out, &mut self.numbers, app) {
+            Some((construct, evidence)) => {
+                self.gap(line, GapClass::NotYet, construct, evidence);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// A statement. One with a call of a method that may start a tenant has it as its
     /// whole value, so the targets can run the statements after it in the tenant.
     fn stmt(&mut self, s: &Stmt) -> Option<Vec<S>> {
@@ -4209,8 +4254,8 @@ impl T<'_, '_> {
         let times = std::mem::take(&mut *self.json_uncast_time.borrow_mut());
         let dates = std::mem::take(&mut *self.json_sqlite_dates.borrow_mut());
         let tiny = std::mem::take(&mut *self.sqlite_tiny_reads.borrow_mut());
-        let out = out?;
-        if self.reads_deleted(s.line(), &out) {
+        let mut out = out?;
+        if self.reads_deleted(s.line(), &out) || self.mysql_refused(s.line(), &mut out) {
             return None;
         }
         for column in dates {
@@ -4308,6 +4353,9 @@ impl T<'_, '_> {
     }
 
     fn stmt_rules(&mut self, s: &Stmt) -> Option<Vec<S>> {
+        if self.loop_fills(s) {
+            return None;
+        }
         // `break;` / `continue;` of a loop rendered as a Rust loop (v0.12): the same jump.
         if self.jump_ok && matches!(s, Stmt::Break(_) | Stmt::Continue(_)) {
             let w = if matches!(s, Stmt::Break(_)) {
@@ -5886,7 +5934,12 @@ impl T<'_, '_> {
             nullsafe: false,
         };
         let user = call(Expr::Call("auth".to_owned(), Vec::new()));
-        let (v, ty) = self.expr(line, &user)?;
+        let (mut v, ty) = self.expr(line, &user)?;
+        if let E::App(app) = &mut v
+            && let AppE::Login(login::LoginE::User { asks, .. }) = &mut **app
+        {
+            *asks = false;
+        }
         let model = match &ty {
             Ty::Model(m) | Ty::OptModel(m) => Some(m),
             Ty::Opt(t) => match &**t {
@@ -6623,6 +6676,15 @@ impl T<'_, '_> {
 
     /// A value as JSON for a response body.
     fn json(&self, v: E, ty: &Ty) -> E {
+        let refilled = match &v {
+            E::Var(name, _) => self.refilled.get(&names::ident(name)).cloned(),
+            _ => None,
+        };
+        let row = self.json_row(v, ty);
+        Self::with_refilled(row, refilled.unwrap_or_default())
+    }
+
+    fn json_row(&self, v: E, ty: &Ty) -> E {
         let Some(mut pivots) = self.pivots_shown(&v, ty) else {
             return self.json_value(v, ty);
         };
@@ -7134,6 +7196,23 @@ impl T<'_, '_> {
             })
         });
         let text = key_ty == Ty::Str || matches!(&key_ty, Ty::Opt(t) if **t == Ty::Str);
+        let app = self
+            .ctx
+            .app
+            .filter(|a| a.driver == Some(crate::ir::Driver::MySql));
+        let mut key = key;
+        let mut key_ty = key_ty;
+        if int.is_none()
+            && let Some(m) = app.and_then(|a| a.model(&model)).cloned()
+            && let Some(f) = m.fields.iter().find(|f| f.name == "id" || f.key)
+        {
+            if let Some(raw) = key.input_raw(true) {
+                (key, key_ty) = (raw, Ty::Json);
+            }
+            if let Some(text) = self.key_as_text(line, &m, f, &key, &key_ty).ok()? {
+                (key, key_ty) = (text, Ty::Json);
+            }
+        }
         let find = if key_ty == Ty::Json || (int.is_some() && text) {
             E::FindJson {
                 model: model.clone(),

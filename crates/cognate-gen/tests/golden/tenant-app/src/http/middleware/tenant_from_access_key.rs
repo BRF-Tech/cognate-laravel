@@ -40,10 +40,7 @@ pub async fn tenant_from_access_key(mut request: Request, next: Next) -> laravel
             let cognate_v0 = Some(crate::clock::db_time(crate::clock::now()));
             if crate::php::time_changed_opt(cognate_v0, key.last_used_at) {
                 let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-                let mut cognate_update = AccessKey::query().filter(AccessKey::id.eq(key.id)).update();
-                if crate::php::time_changed_opt(cognate_v0, key.last_used_at) { cognate_update = cognate_update.last_used_at(cognate_v0.clone()); }
-                cognate_update = cognate_update.updated_at(cognate_now.clone());
-                cognate_update.await?;
+                laravel::model::update!(AccessKey::query().filter(AccessKey::id.eq(key.id)) { last_used_at: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, key.updated_at) { cognate_now.clone() } else { key.updated_at.clone() } }).await?;
                 key.last_used_at = cognate_v0;
                 key.updated_at = cognate_now;
             } else {

@@ -167,6 +167,7 @@ func renderView(r *web.Request, name string, data Object, calls ViewCalls) (stri
 	m["viewCall"] = calls.value
 	t := template.New(chain[0]).Option("missingkey=zero")
 	m["user"] = func() (any, error) {
+		UserAsked(r)
 		if user, ok := data.Get("cognate::user"); ok {
 			return plain(user), nil
 		}
@@ -392,6 +393,9 @@ func funcs(r *web.Request) template.FuncMap {
 		if r == nil {
 			return ""
 		}
+		if s := phpSession(r); s != nil && s.Asked {
+			return s.NextToken
+		}
 		if token, ok := r.Value(pageTokenKey{}).(string); ok {
 			return token
 		}
@@ -497,6 +501,7 @@ func funcs(r *web.Request) template.FuncMap {
 		return nil
 	}
 	m["enum"] = viewEnum
+	m["held"] = viewHeld
 	m["is"] = func(kind string, v any) bool {
 		switch plain(v).(type) {
 		case string:
@@ -579,13 +584,34 @@ func funcs(r *web.Request) template.FuncMap {
 	return m
 }
 
+// onNull is PHP's error where read is read of null: a method (`x()`), an offset (`[]`) or a property.
+func onNull(read string) error {
+	if read == "[]" {
+		return errors.New("Trying to access array offset on null")
+	}
+	if strings.HasSuffix(read, "()") {
+		return fmt.Errorf("Call to a member function %s on null", read)
+	}
+
+	return fmt.Errorf("Attempt to read property %q on null", read)
+}
+
+// viewHeld is what read is read of next: PHP fails on a null one, and a template would print nothing.
+func viewHeld(v any, read string) (any, error) {
+	if plain(v) == nil {
+		return nil, onNull(read)
+	}
+
+	return v, nil
+}
+
 // viewEnum is `$model->column->label()` (what) of a column cast to an enum: cases has the answer for
-// each case's value. A null column is PHP's error where a method is called on it (strict).
+// each case's value. A null column is PHP's error unless `?->` reads it (strict).
 func viewEnum(v any, cases []any, what string, strict bool) (any, error) {
 	v = plain(v)
 	if v == nil {
 		if strict {
-			return nil, fmt.Errorf("Call to a member function %s on null", what)
+			return nil, onNull(what)
 		}
 		return nil, nil
 	}

@@ -114,8 +114,10 @@ func ScabbardControllerRelabel(r *web.Request, params []string) *web.Response {
 	cognate_go4 := db.Values{}
 	cognate_go5 := false
 	cognate_go7 := "plain"
-	cognate_go4["label"] = cognate_go7
-	cognate_go5 = cognate_go5 || cognate_go7 != s.Label
+	if cognate_go7 != s.Label {
+		cognate_go4["label"] = cognate_go7
+		cognate_go5 = true
+	}
 	if cognate_go5 {
 		if _, err := model.Query[models.Scabbard]().Where("id", "=", s.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)

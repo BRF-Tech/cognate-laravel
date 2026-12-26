@@ -317,7 +317,13 @@ fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
             Step::Job(path.rsplit("::").next().unwrap_or(path).to_owned())
         }
         Visit::Http => Step::Http,
-        Visit::Read(_) | Visit::Login | Visit::Dispatch(_) | Visit::Leaves(_) => return None,
+        Visit::Expr(_)
+        | Visit::Stmt(_)
+        | Visit::Query(_)
+        | Visit::Read(_)
+        | Visit::Login
+        | Visit::Dispatch(_)
+        | Visit::Leaves(_) => return None,
     })
 }
 
@@ -585,6 +591,8 @@ fn conversion(op: &str, args: &[E], early: &Early<'_>, at: &mut usize) -> Option
             ("date_cast_from_text", "opt_date_cast_from_text")
         }
         "uncast_time_text" | "opt_uncast_time_text" => ("uncast_time_text", "opt_uncast_time_text"),
+        "decimal_sent" | "opt_decimal_sent" => ("opt_decimal_sent", "opt_decimal_sent"),
+        "float_sent" | "opt_float_sent" => ("opt_float_sent", "opt_float_sent"),
         "hashed_fits" | "opt_hashed_fits" => ("hashed_fits", "opt_hashed_fits"),
         "sent_int" | "sent_opt_int" => ("sent_opt_int", "sent_opt_int"),
         "sent_text" | "sent_opt_text" => ("sent_opt_text", "sent_opt_text"),

@@ -601,7 +601,7 @@ func LockerControllerUpsertLabel(r *web.Request, params []string) *web.Response 
 	_ = cognate_go4
 	if !cognate_go4 && (cognate_go2 != cognate_go3.Label) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Locker]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"label": cognate_go2, "updated_at": cognate_go5}); err != nil {
+		if _, err := model.Query[models.Locker]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"label": cognate_go2, "updated_at": php.OptStamp(cognate_go5, cognate_go3.UpdatedAt)}); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go3.Label = cognate_go2
@@ -631,7 +631,7 @@ func LockerControllerUpsertPin(r *web.Request, params []string) *web.Response {
 	_ = cognate_go5
 	if !cognate_go5 && (!php.SameOpt(cognate_go3, cognate_go4.Pin)) {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Locker]().Where("id", "=", cognate_go4.ID).Update(r, db.Values{"pin": cognate_go3, "updated_at": cognate_go6}); err != nil {
+		if _, err := model.Query[models.Locker]().Where("id", "=", cognate_go4.ID).Update(r, db.Values{"pin": cognate_go3, "updated_at": php.OptStamp(cognate_go6, cognate_go4.UpdatedAt)}); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go4.Pin = cognate_go3
@@ -1195,7 +1195,7 @@ func LockerControllerSaveLabel(r *web.Request, params []string) *web.Response {
 	locker.Label = "a label"
 	if php.Changed(locker.Label, cognate_go3) {
 		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"label": locker.Label, "updated_at": cognate_go4})
+		cognate_go5, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"label": locker.Label, "updated_at": php.OptStamp(cognate_go4, locker.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1232,7 +1232,7 @@ func LockerControllerSavePin(r *web.Request, params []string) *web.Response {
 	locker.Pin = php.Ptr(cognate_go4)
 	if php.PtrChanged(locker.Pin, cognate_go3) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go6, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"pin": locker.Pin, "updated_at": cognate_go5})
+		cognate_go6, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, db.Values{"pin": locker.Pin, "updated_at": php.OptStamp(cognate_go5, locker.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1417,11 +1417,13 @@ func LockerControllerUpdateLabel(r *web.Request, params []string) *web.Response 
 	cognate_go3 := db.Values{}
 	cognate_go4 := false
 	cognate_go6 := "a label"
-	cognate_go3["label"] = cognate_go6
-	cognate_go4 = cognate_go4 || cognate_go6 != locker.Label
+	if cognate_go6 != locker.Label {
+		cognate_go3["label"] = cognate_go6
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go3["updated_at"] = cognate_go7
+		cognate_go3["updated_at"] = php.OptStamp(cognate_go7, locker.UpdatedAt)
 		if _, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
 		}
@@ -1456,11 +1458,13 @@ func LockerControllerUpdatePin(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go7 := php.Ptr(cognate_go6)
-	cognate_go3["pin"] = cognate_go7
-	cognate_go4 = cognate_go4 || !php.SameOpt(cognate_go7, locker.Pin)
+	if !php.SameOpt(cognate_go7, locker.Pin) {
+		cognate_go3["pin"] = cognate_go7
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go3["updated_at"] = cognate_go8
+		cognate_go3["updated_at"] = php.OptStamp(cognate_go8, locker.UpdatedAt)
 		if _, err := model.Query[models.Locker]().Where("id", "=", locker.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
 		}

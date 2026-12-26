@@ -125,19 +125,11 @@ fn mysql_schema_and_connection_are_shared_by_both_targets() {
             "{:?}",
             model.reasons
         );
-        for (action, reason) in [
-            ("BargeController@rename", "route model binding"),
-            ("ChestController@store", "unique validation"),
-        ] {
-            let id = format!(r"handler:App\Http\Controllers\{action}");
-            let handler = generated.report.units.iter().find(|u| u.id == id).unwrap();
-            assert_eq!(handler.status, cognate_gen::report::Status::Partial);
+        for action in ["BargeController@rename", "ChestController@store"] {
+            let handler = unit(&format!(r"handler:App\Http\Controllers\{action}"));
             assert!(
-                handler
-                    .gaps
-                    .iter()
-                    .any(|gap| gap.construct == format!("unverified MySQL {reason}")),
-                "{id}: {:?}",
+                handler.gaps.iter().all(|g| !g.construct.contains("MySQL")),
+                "{action}: {:?}",
                 handler.gaps
             );
         }
@@ -154,7 +146,7 @@ fn mysql_schema_and_connection_are_shared_by_both_targets() {
 }
 
 #[test]
-fn mysql_only_uses_models_in_whole_read_actions() {
+fn mysql_translates_a_query_or_names_what_it_would_answer_otherwise() {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
     let dir = tempfile::tempdir().unwrap();
@@ -316,7 +308,14 @@ class Filtered extends \Illuminate\Foundation\Http\FormRequest {
         ] {
             let id = format!(r"handler:App\Http\Controllers\BargeController@{action}");
             let unit = out.report.units.iter().find(|u| u.id == id).unwrap();
-            if matches!(action, "show" | "index") {
+            if matches!(action, "countChanges" | "helper" | "service" | "form") {
+                // Whatever else no database translates, the query is PHP's.
+                assert!(
+                    unit.gaps.iter().all(|g| !g.construct.contains("MySQL")),
+                    "{id} {:?}",
+                    unit.gaps
+                );
+            } else if matches!(action, "show" | "index" | "write") {
                 assert_eq!(
                     unit.status,
                     cognate_gen::report::Status::Generated,
@@ -324,12 +323,7 @@ class Filtered extends \Illuminate\Foundation\Http\FormRequest {
                     unit.gaps
                 );
             } else {
-                assert_eq!(unit.status, cognate_gen::report::Status::Partial);
-                assert!(
-                    unit.gaps
-                        .iter()
-                        .any(|g| g.construct.contains("unverified MySQL"))
-                );
+                assert_eq!(unit.status, cognate_gen::report::Status::Partial, "{id}");
             }
         }
     }
@@ -633,17 +627,12 @@ const QUERIES: &[(&str, &str, &str)] = &[
     (
         "Sent",
         "public function handle(Request $request, Closure $next) { if (Barge::where('name', $request->input('q'))->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
-    ),
-    (
-        "Held",
-        "public function handle(Request $request, Closure $next) { $q = $request->input('q'); if (! $q) { abort(400); } if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Number",
         "public function handle(Request $request, Closure $next) { if (Barge::where('name', 5)->count() > 0) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Helped",
@@ -691,59 +680,65 @@ const QUERIES: &[(&str, &str, &str)] = &[
     (
         "Typed",
         "public function handle(Request $request, Closure $next, int $q) { if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Mixed",
         "public function handle(Request $request, Closure $next, int|float $q) { if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Counted",
         "public function handle(Request $request, Closure $next, $q = 5) { if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Each",
         "public function handle(Request $request, Closure $next) { $q = 'x'; foreach ([5] as $q) { if (Barge::where('name', $q)->exists()) { abort(403); } } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Unpacked",
         "public function handle(Request $request, Closure $next) { $q = 'x'; [$q] = [5]; if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Listed",
         "public function handle(Request $request, Closure $next) { $q = 'x'; list($q) = [5]; if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Shared",
         "public function handle(Request $request, Closure $next) { $q = 'x'; $r = &$q; $r = 5; if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Extracted",
         "public function handle(Request $request, Closure $next) { $q = 'x'; extract(['q' => 5]); if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Filled",
         "public function handle(Request $request, Closure $next) { $q = 'x'; preg_match('/x/', 'x', $q); if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Inner",
         "public function handle(Request $request, Closure $next) { $q = 'x'; if (collect([5])->contains(fn ($q) => Barge::where('name', $q)->exists())) { abort(403); } return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
     (
         "Checked",
         "public function handle(Request $request, Closure $next) { $request->validate(['q' => 'exists:barges,name']); return $next($request); }",
-        "unverified MySQL middleware query",
+        "",
     ),
 ];
+
+/// The request's own value: read as the text it is, so a JSON number answers 501 as it is read.
+const HELD: (&str, &str) = (
+    "Held",
+    "public function handle(Request $request, Closure $next) { $q = $request->input('q'); if (! $q) { abort(400); } if (Barge::where('name', $q)->exists()) { abort(403); } return $next($request); }",
+);
 
 const PASSED: &[(&str, &str)] = &[
     (
@@ -780,14 +775,20 @@ const PASSED: &[(&str, &str)] = &[
 ];
 
 #[test]
-fn a_middleware_query_is_measured_or_answers_501() {
+fn a_middleware_query_binds_what_php_binds_or_answers_501() {
     let mut classes: Vec<(&str, &str)> = QUERIES.iter().map(|(c, b, _)| (*c, *b)).collect();
     classes.extend(PASSED);
+    classes.push(HELD);
     for out in reports("mysql", &classes, &[], &[]) {
+        let read = out
+            .files
+            .iter()
+            .any(|f| f.contents.contains("sent_opt_text(") || f.contents.contains("SentOptText("));
+        assert!(read, "{HELD:?} doesn't tell a number from a text");
         for (class, _, why) in QUERIES {
             let found = gaps(&out, &format!(r"middleware:App\Http\Middleware\{class}"));
             assert!(
-                found.iter().any(|g| g.starts_with(why)) && found.len() > 1,
+                found.iter().any(|g| g.starts_with(why)),
                 "{class}: {found:?}"
             );
         }
@@ -967,6 +968,10 @@ fn a_created_model_keeps_the_json_the_request_left_optional() {
 /// Why `App\Models\Barge` stays in PHP on both targets, with one more column of type `ty` and
 /// the cast `cast`; `None`: both generate the model and the action that shows it.
 fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
+    named_column_kept("level", ty, shown, cast)
+}
+
+fn named_column_kept(name: &str, ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
     let dir = tempfile::tempdir().unwrap();
@@ -976,7 +981,7 @@ fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
         std::fs::create_dir_all(app.join(path)).unwrap();
     }
     let casts = cast.map_or(String::new(), |c| {
-        format!("protected $casts = ['level' => '{c}'];")
+        format!("protected $casts = ['{name}' => '{c}'];")
     });
     for (path, text) in [
         (
@@ -1016,7 +1021,7 @@ fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
         .find(|c| c["name"] == "name")
         .unwrap()
         .clone();
-    column["name"] = "level".into();
+    column["name"] = name.into();
     column["type"] = shown.into();
     column["nullable"] = true.into();
     column["cast"] = serde_json::json!(cast);
@@ -1028,7 +1033,7 @@ fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
         "name":"barges","mysql_collation":"utf8mb4_unicode_ci","columns":[
             {"name":"id","type":"bigint unsigned","nullable":false,"auto_increment":true},
             {"name":"name","type":"varchar(255)","nullable":false},
-            {"name":"level","type":ty,"nullable":true},
+            {"name":name,"type":ty,"nullable":true},
             {"name":"created_at","type":"timestamp","nullable":true},
             {"name":"updated_at","type":"timestamp","nullable":true}],"primary_key":["id"]}]});
     std::fs::write(&schema, serde_json::to_vec(&tables).unwrap()).unwrap();
@@ -1059,26 +1064,28 @@ fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
         }
         kept.then(|| format!("{:?} {:?}", model.reasons, model.gaps))
     });
-    assert_eq!(rust.is_some(), go.is_some(), "{ty} {cast:?}");
+    assert_eq!(rust.is_some(), go.is_some(), "{name} {ty} {cast:?}");
     rust
 }
 
 // PHP answers `null` for the related row that isn't there. Laravel Rust fails to load it, unless
-// the relation is an `Option`: only a constraint on whole numbers rules it out.
+// the relation is an `Option`: only a constraint rules it out, and on MySQL one on whole numbers.
 #[test]
 fn a_required_foreign_key_without_a_constraint_may_have_no_row() {
     let action = (
         "loaded",
         "public function loaded() { return Entry::with('barge')->with('named')->orderBy('id')->get(); }\n",
     );
-    for (constraint, barge) in [
-        (false, "BelongsTo<Option<Barge>>"),
-        (true, "BelongsTo<Barge>"),
+    for (driver, constraint, barge) in [
+        ("mysql", false, "BelongsTo<Option<Barge>>"),
+        ("mysql", true, "BelongsTo<Barge>"),
+        ("sqlite", false, "BelongsTo<Option<Barge>>"),
+        ("sqlite", true, "BelongsTo<Barge>"),
     ] {
-        let [rust, go] = reports_of("mysql", &[], &[action], &[], Some(constraint));
+        let [rust, go] = reports_of(driver, &[], &[action], &[], Some(constraint));
         for out in [&rust, &go] {
             let found = gaps(out, r"handler:App\Http\Controllers\BargeController@loaded");
-            assert!(found.is_empty(), "{constraint}: {found:?}");
+            assert!(found.is_empty(), "{driver} {constraint}: {found:?}");
         }
         let code: String = rust
             .files
@@ -1090,7 +1097,7 @@ fn a_required_foreign_key_without_a_constraint_may_have_no_row() {
             format!("pub barge: {barge},"),
             "pub named: BelongsTo<Option<Barge>>,".to_owned(),
         ] {
-            assert!(code.contains(&line), "{constraint}: {line}");
+            assert!(code.contains(&line), "{driver} {constraint}: {line}");
         }
     }
 }
@@ -1135,5 +1142,35 @@ fn mysql_reads_decimal_float_and_date_columns() {
         for cast in casts {
             assert_eq!(column_kept(ty, ty, *cast), None, "{ty} {cast:?}");
         }
+    }
+}
+
+/// The field of such a column has another name than the column: every rule of the row's columns
+/// is about the column.
+#[test]
+fn mysql_reads_columns_whose_name_is_no_rust_field_name() {
+    let types = [
+        ("varchar(255)", None),
+        ("text", None),
+        ("char(36)", None),
+        ("int", None),
+        ("tinyint(1)", Some("boolean")),
+        ("decimal(8,2)", None),
+        ("double", None),
+        ("date", Some("date")),
+        ("timestamp", Some("datetime")),
+        ("json", Some("array")),
+    ];
+    for name in ["type", "match", "levelType"] {
+        for (ty, cast) in types {
+            assert_eq!(named_column_kept(name, ty, ty, cast), None, "{name} {ty}");
+        }
+    }
+    let names = "abstract as async await become box break const continue crate do dyn else enum \
+                 extern false final fn for gen if impl in let loop macro mod move mut override \
+                 priv pub ref return self Self static struct super trait true try typeof union \
+                 unsafe unsized use virtual where while yield";
+    for (name, (ty, cast)) in names.split_whitespace().zip(types.into_iter().cycle()) {
+        assert_eq!(named_column_kept(name, ty, ty, cast), None, "{name} {ty}");
     }
 }

@@ -64,11 +64,13 @@ func TouchesControllerLeafUpdate(r *web.Request, params []string) *web.Response 
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := code
-	cognate_go2["label"] = cognate_go5
-	cognate_go3 = cognate_go3 || cognate_go5 != row.Label
+	if cognate_go5 != row.Label {
+		cognate_go2["label"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go6
+		cognate_go2["updated_at"] = php.OptStamp(cognate_go6, row.UpdatedAt)
 		if _, err := model.Query[models.Leaf]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
 		}

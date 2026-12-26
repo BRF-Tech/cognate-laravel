@@ -28,6 +28,12 @@ use crate::php_ir::{BOOTED, CONSTRUCTOR, ClassRef, member_key};
 /// What the walk meets.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Visit<'a> {
+    /// An expression, before what it holds.
+    Expr(&'a E),
+    /// A statement, before what it holds.
+    Stmt(&'a S),
+    /// A query, before what it holds.
+    Query(&'a AppQuery),
     /// A call of one of the app's functions, and whether it may leave a tenant initialized for
     /// its caller (`AppE::Call::tenant`).
     Call { function: &'a str, tenant: bool },
@@ -112,7 +118,10 @@ pub fn renders(stmts: &[S]) -> Renders {
             r.views.extend(views.iter().cloned());
             r.untranslated.extend(untranslated.iter().cloned());
         }
-        Visit::Service(_)
+        Visit::Expr(_)
+        | Visit::Stmt(_)
+        | Visit::Query(_)
+        | Visit::Service(_)
         | Visit::Login
         | Visit::Reads(_)
         | Visit::Loads { .. }
@@ -153,7 +162,10 @@ pub fn reached(app: &crate::ir::App, body: &[S], stops: &dyn Fn(&str) -> bool) -
             Visit::Service(member) => {
                 out.members.insert(member.to_owned());
             }
-            Visit::View(_)
+            Visit::Expr(_)
+            | Visit::Stmt(_)
+            | Visit::Query(_)
+            | Visit::View(_)
             | Visit::ViewComputed { .. }
             | Visit::Login
             | Visit::Reads(_)
@@ -191,6 +203,7 @@ pub fn each_call_in_stmts(stmts: &[S], f: &mut OnCall<'_>) {
 
 /// Every `AppE::Call` in `s`, at any depth.
 pub fn each_call_in_stmt(s: &S, f: &mut OnCall<'_>) {
+    f(Visit::Stmt(s));
     match s {
         S::Let {
             name: _,
@@ -330,6 +343,7 @@ fn each_call_in_held(of: &E, f: &mut OnCall<'_>) {
 
 /// Every `AppE::Call` in `e`, at any depth (its own included, after its arguments).
 pub fn each_call(e: &E, f: &mut OnCall<'_>) {
+    f(Visit::Expr(e));
     match e {
         E::Str(_) => {}
         E::Int(_) => {}
@@ -622,7 +636,13 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
     match a {
         AppE::PhpGuard { guard: _, ask: _ } => {}
         AppE::Login(l) => match l {
-            LoginE::User { via: _, model: _ } | LoginE::Session(_) | LoginE::ForgetToken => {}
+            LoginE::User {
+                via: _,
+                model: _,
+                asks: _,
+            }
+            | LoginE::Session(_)
+            | LoginE::ForgetToken => {}
             LoginE::IssueToken { user, name } => {
                 each_call(user, f);
                 each_call(name, f);
@@ -883,6 +903,7 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
 }
 
 fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
+    f(Visit::Query(q));
     let AppQuery {
         model,
         class: _,
@@ -926,7 +947,7 @@ fn each_call_in_query(q: &AppQuery, f: &mut OnCall<'_>) {
         QEnd::Exists => {}
         QEnd::Find(x, _) => each_call(x, f),
         QEnd::Pluck(_) | QEnd::PluckCast(..) => {}
-        QEnd::GetFields(_) => {}
+        QEnd::GetFields(..) => {}
         QEnd::Delete | QEnd::MySqlUpsert(_) => {}
         QEnd::Update(sets) => each_call_in_pairs(sets, f),
         QEnd::PluckList(_) => {}

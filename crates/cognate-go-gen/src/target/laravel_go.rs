@@ -14,7 +14,8 @@ use std::fmt::Write as _;
 use cognate_gen::body::walk::reached;
 use cognate_gen::body::{Body, HParam, S};
 use cognate_gen::ir::{
-    App, BridgeWiring, Cors, Driver, JournalMode, MiddlewareRef, MiddlewareStub, Route, RouteTarget,
+    App, BridgeWiring, Cors, Driver, JournalMode, MiddlewareRef, MiddlewareStub, Route,
+    RouteTarget, RuleValues,
 };
 use cognate_gen::php_ir::member_key;
 use cognate_gen::report::{Gap, GapClass, Kind};
@@ -387,6 +388,58 @@ impl Target for LaravelGo {
         let n = &self.notes;
         for (path, text) in RUNTIME {
             let mut source = (*text).to_owned();
+            if *path == "php/validate_database.go" && app.driver == cognate_gen::ir::Driver::MySql {
+                // MySQL compares a text column with a number as numbers: both are bound as PHP
+                // binds them.
+                source = source
+                    .replace(
+                        "isInt && db.From(v.ctx).Dialect() == db.SQLite {",
+                        "isInt {",
+                    )
+                    .replace(
+                        "\t\t\tq = where(q, idColumn, \"<>\", id)\n",
+                        "\t\t\t// prepareUniqueId(): the text of a whole number is that number.\n\t\t\tvar ignored any = id\n\t\t\tif number, err := strconv.ParseInt(id, 10, 64); err == nil {\n\t\t\t\tignored = number\n\t\t\t}\n\t\t\tq = where(q, idColumn, \"<>\", ignored)\n",
+                    );
+                let rule = app.migration.mysql.as_ref().map(|m| m.rule_values);
+                if rule != Some(RuleValues::AsSent) {
+                    for asked in [
+                        "where(q, column, \"=\", value).Count(ctx)",
+                        "bound[i] = v.bound(item)",
+                    ] {
+                        assert!(source.contains(asked), "php/validate_database.go changed");
+                    }
+                    source = source
+                        .replace(
+                            "where(q, column, \"=\", value).Count(ctx)",
+                            "where(q, column, \"=\", v.asked(call, value)).Count(ctx)",
+                        )
+                        .replace(
+                            "bound[i] = v.bound(item)",
+                            "bound[i] = v.bound(v.asked(call, item))",
+                        );
+                    source.push_str(if rule == Some(RuleValues::AsText) {
+                        "\n// asked is a rule's value as DatabasePresenceVerifier::prepareValue() has it: a number and a bool\n// as their text.\nfunc (v *validator) asked(_ ruleCall, value any) any {\n\tswitch value.(type) {\n\tcase bool, int64:\n\t\treturn Str(v.bound(value))\n\t}\n\n\treturn value\n}\n"
+                    } else {
+                        "\n// asked is a rule's value. Laravel's version says whether a number or a bool is compared as its\n// text, and php-facts records none.\nfunc (v *validator) asked(call ruleCall, value any) any {\n\tswitch value.(type) {\n\tcase bool, int64, float64:\n\t\tuntranslatedValue(call, value)\n\t}\n\n\treturn value\n}\n"
+                    });
+                }
+            }
+            if *path == "php/models.go" && app.driver == cognate_gen::ir::Driver::MySql {
+                source.push_str(include_str!(
+                    "../../templates/laravel-go/mysql_columns.go.inc"
+                ));
+                // The scopes hold the clauses, in the order the app wrote them.
+                let sorted = "\t\tfor _, column := range slices.Sorted(maps.Keys(find)) {\n\t\t\tq = q.Where(column, \"=\", find[column])\n\t\t}\n";
+                assert!(source.contains(sorted), "php/models.go changed");
+                source = source.replace(sorted, "");
+                // The driver's own value of a column isn't the model's.
+                let own = "values, err := q.Pluck[any](ctx, column)\n\tif err != nil {\n\t\treturn values, err\n\t}\n";
+                assert!(source.contains(own), "php/models.go changed");
+                source = source.replace(
+                    own,
+                    &own.replace("q.Pluck[any](ctx, column)", "mysqlPluck(ctx, q, column)"),
+                );
+            }
             if *path == "php/validate_dates.go" {
                 source = source.replace(
                     "COGNATE_CALENDAR_PATTERN",
@@ -397,6 +450,11 @@ impl Target for LaravelGo {
                 source = source.replace(
                     "db.Table(table).InsertReturning[T](ctx, ",
                     "mysqlInsert[T](ctx, table, ",
+                );
+                // Text compared with an integer column: PHP binds it as it is, and MySQL reads it.
+                source = source.replace(
+                    "case dialect == db.SQLite:\n\t\t\treturn text, nil",
+                    "case dialect == db.SQLite, dialect == db.MySQL:\n\t\t\treturn text, nil",
                 );
                 source = source
                     .replace(
@@ -415,9 +473,30 @@ impl Target for LaravelGo {
                         "Both of the Go target's databases (PostgreSQL, SQLite)\n// quote a column with double quotes.",
                         "MySQL quotes a\n// column with backquotes.",
                     );
+                source = source.replacen(
+                    "\t\"context\"\n\t\"errors\"\n",
+                    "\t\"context\"\n\t\"encoding/json\"\n\t\"errors\"\n",
+                    1,
+                );
                 source.push_str(include_str!(
                     "../../templates/laravel-go/mysql_insert.go.inc"
                 ));
+            }
+            if *path == "php/php_test.go" && app.driver == Driver::MySql {
+                // `intKey` of this app binds the text (above).
+                source = source
+                    .replace(
+                        "{db.MySQL, \"-12\", \"eq\", int64(-12), false},",
+                        "{db.MySQL, \"-12\", \"eq\", \"-12\", false},",
+                    )
+                    .replace(
+                        "{db.MySQL, \"1abc\", \"eq\", nil, true},",
+                        "{db.MySQL, \"1abc\", \"eq\", \"1abc\", false},",
+                    )
+                    .replace(
+                        "{db.MySQL, \"+1\", \"eq\", nil, true},",
+                        "{db.MySQL, \"+1\", \"eq\", \"+1\", false},",
+                    );
             }
             if *path == "php/clock.go" && app.driver == Driver::MySql {
                 source = source.replace(
@@ -1427,7 +1506,10 @@ impl Target for LaravelGo {
         add(
             "main_test.go",
             read_models_test_go(
-                boot_test_go(refuses_404, parse_check_route(app, &not_rendered)),
+                connection_name_test_go(
+                    boot_test_go(refuses_404, parse_check_route(app, &not_rendered)),
+                    app.driver,
+                ),
                 app,
             ),
         );
@@ -2197,10 +2279,16 @@ fn flash_routes(app: &App) -> String {
         .filter(|id| !id.is_empty())
         .collect();
     let guests = guests.iter().map(|id| quote(id)).collect::<Vec<_>>();
+    let users: BTreeSet<String> = cognate_gen::flash::user_pages(app)
+        .map(|r| route_php_id(app, r))
+        .filter(|id| !id.is_empty())
+        .collect();
+    let users = users.iter().map(|id| quote(id)).collect::<Vec<_>>();
     let writers = format!(
-        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n\n// GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address\n// for a guest (php.GuestPage).\nvar GuestPages = []string{{{}}}\n",
+        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n\n// GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address\n// for a guest (php.GuestPage).\nvar GuestPages = []string{{{}}}\n\n// UserPages is this app's web routes that run `auth`, `guest` or `verified`: they ask who is logged\n// in (php.AsksUser).\nvar UserPages = []string{{{}}}\n",
         writers.join(", "),
-        guests.join(", ")
+        guests.join(", "),
+        users.join(", ")
     );
     let first = format!(
         "{writers}\n// ValidatesFirst is this app's web routes that validate the request before anything else: when\n// that refuses it, nothing has been written yet, and PHP can answer it instead.\nvar ValidatesFirst = []string{{{}}}\n",
@@ -2959,6 +3047,26 @@ fn read_models_test_go(test: String, app: &App) -> String {
     test
 }
 
+/// `main_test.go` with TestPHPsConnectionNameStartsTheApp: a setting may name PHP's default database
+/// connection, and Laravel Go starts with no connection of that name.
+fn connection_name_test_go(mut test: String, driver: Driver) -> String {
+    let _ = write!(
+        test,
+        "\n// TestPHPsConnectionNameStartsTheApp: PHP takes its default database connection's name in these\n// settings. Laravel Go has no connection of that name.\nfunc TestPHPsConnectionNameStartsTheApp(t *testing.T) {{\n\tfor name, store := range map[string][2]string{{\n\t\t\"DB_QUEUE_CONNECTION\":        {{\"QUEUE_CONNECTION\", \"database\"}},\n\t\t\"DB_QUEUE_FAILED_CONNECTION\": {{\"QUEUE_CONNECTION\", \"database\"}},\n\t\t\"SESSION_CONNECTION\":         {{\"SESSION_DRIVER\", \"database\"}},\n\t\t\"DB_CACHE_CONNECTION\":        {{\"CACHE_STORE\", \"database\"}},\n\t\t\"DB_CACHE_LOCK_CONNECTION\":   {{\"CACHE_STORE\", \"database\"}},\n\t}} {{\n\t\tt.Run(name, func(t *testing.T) {{\n\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\tt.Setenv(store[0], store[1])\n\t\t\tt.Setenv(name, {})\n\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\tif err != nil {{\n\t\t\t\tt.Fatal(err)\n\t\t\t}}\n\t\t\tif err := app.Close(); err != nil {{\n\t\t\t\tt.Fatal(err)\n\t\t\t}}\n\t\t}})\n\t}}\n}}\n",
+        quote(default_connection(driver))
+    );
+    test
+}
+
+/// The name of PHP's default database connection where `DB_CONNECTION` isn't set.
+fn default_connection(driver: Driver) -> &'static str {
+    match driver {
+        Driver::Sqlite => "sqlite",
+        Driver::Postgres => "pgsql",
+        Driver::MySql => "mysql",
+    }
+}
+
 /// `main_test.go`'s TestTheAppStarts (`boot_test_go`).
 fn boot_test_start(refuses_404: bool) -> String {
     let test = format!(
@@ -3206,6 +3314,12 @@ fn bootstrap(
         s.push_str("\tphp.FlashReaders = routes.FlashReaders\n");
         s.push_str("\tphp.SessionWriters = routes.SessionWriters\n");
         s.push_str("\tphp.GuestPages = routes.GuestPages\n");
+        if let Some(user) = &app.bridge.session_user {
+            s.push_str("\tphp.UserPages = routes.UserPages\n");
+            if user.checks_password {
+                s.push_str("\tphp.AlwaysAsks = true\n");
+            }
+        }
         for (name, set) in [
             ("GoesBack", app.redirect_session),
             ("PullsIntended", app.pulls_intended),
@@ -3338,11 +3452,7 @@ fn bootstrap(
     s.push_str("\t}\n}\n\n");
 
     // The database: PHP's DB_* names, as Laravel PHP reads them.
-    let (default_connection, sqlite_init) = match app.driver {
-        Driver::Sqlite => ("sqlite", true),
-        Driver::Postgres => ("pgsql", false),
-        Driver::MySql => ("mysql", false),
-    };
+    let default_connection = default_connection(app.driver);
     let url = if app.driver == Driver::MySql {
         "\tcfg.Database.URL = databaseURL(env)\n"
     } else {
@@ -3382,7 +3492,14 @@ fn bootstrap(
     } else if !jobs.is_empty() {
         s.push_str("\t// php/queueing.go reads env() as PHP does: the process environment, with .env's values.\n\t_ = env.Export()\n");
     }
-    if !jobs.is_empty() {
+    let _ = writeln!(
+        s,
+        "\t// PHP's default database connection has no name in Laravel Go, which would refuse to start.\n\tunnamed := func(connection *string) {{\n\t\tif *connection == env.String(\"DB_CONNECTION\", {}) {{\n\t\t\t*connection = \"\"\n\t\t}}\n\t}}\n\tunnamed(&cfg.Cache.Connection)\n\tunnamed(&cfg.Cache.LockConnection)\n\tif cfg.Session.Driver == \"database\" {{\n\t\tunnamed(&cfg.Session.Connection)\n\t}}",
+        quote(default_connection)
+    );
+    if jobs.is_empty() {
+        s.push_str("\t// The app sends no job: its queue's connection is never used.\n\tfor name, conn := range cfg.Queue.Connections {\n\t\tif conn.Driver == \"database\" {\n\t\t\tconn.Connection = \"\"\n\t\t\tcfg.Queue.Connections[name] = conn\n\t\t}\n\t}\n\tcfg.Queue.Failed.Connection = \"\"\n");
+    } else {
         let _ = writeln!(
             s,
             "\tphp.QueueConfigured(cfg, env, {})",
@@ -3429,7 +3546,7 @@ fn bootstrap(
             "\tcfg.Database.Init = append(cfg.Database.Init, mysqlSession({zone}, {collation}))"
         );
     }
-    if sqlite_init {
+    if app.driver == Driver::Sqlite {
         s.push_str(
             "\t// The diff harness copies a snapshot over the file between requests, and one connection\n\t// rereads it.\n\tcfg.Database.MaxConnections = 1\n",
         );

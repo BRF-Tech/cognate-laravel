@@ -75,6 +75,25 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 	// The services read env() as PHP does: the process environment, with .env's values.
 	_ = env.Export()
+	// PHP's default database connection has no name in Laravel Go, which would refuse to start.
+	unnamed := func(connection *string) {
+		if *connection == env.String("DB_CONNECTION", "sqlite") {
+			*connection = ""
+		}
+	}
+	unnamed(&cfg.Cache.Connection)
+	unnamed(&cfg.Cache.LockConnection)
+	if cfg.Session.Driver == "database" {
+		unnamed(&cfg.Session.Connection)
+	}
+	// The app sends no job: its queue's connection is never used.
+	for name, conn := range cfg.Queue.Connections {
+		if conn.Driver == "database" {
+			conn.Connection = ""
+			cfg.Queue.Connections[name] = conn
+		}
+	}
+	cfg.Queue.Failed.Connection = ""
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	php.LaravelMajor = 13
 	// The diff harness copies a snapshot over the file between requests, and one connection

@@ -66,7 +66,7 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
         "int_arithmetic" => "an integer operation whose result may leave the integers",
         "in_array_loose" => "`in_array()` of values of different types",
         "mb_strtolower" | "mb_strtoupper" => "a letter whose case PHP versions change differently",
-        "int_key" | "text_int_key" | "json_get_key" | "json_index" => {
+        "int_key" | "key_text" | "text_int_key" | "json_get_key" | "json_index" => {
             "a key of another type than the code reads"
         }
         "where_opt_text" | "where_opt_int" | "where_opt_int_text" => {
@@ -76,6 +76,9 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
             "a number whose text PHP versions write differently"
         }
         "tiny_read" | "opt_tiny_read" => "a stored value that isn't an integer",
+        "decimal_sent" | "opt_decimal_sent" | "float_sent" | "opt_float_sent" => {
+            "a number its column doesn't give back as PHP's model holds it"
+        }
         "fits_char" | "opt_fits_char" => "text a CHAR column doesn't give back",
         "fits_decimal" | "opt_fits_decimal" => "a number of more digits than its DECIMAL column",
         "encrypt" | "decrypt" | "decrypt_opt" => {

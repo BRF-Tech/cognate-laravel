@@ -137,8 +137,12 @@ pub async fn resize(Params(id_text): Params<String>, mut request: laravel::http:
         let cognate_d1 = cognate_v1 != roll.gift_id;
         if cognate_d0 || cognate_d1 {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            let cognate_du = roll.updated_at != cognate_now;
-            laravel::model::update!(Roll::query().filter(Roll::id.eq(roll.id)) { quantity: cognate_v0.clone(), gift_id: cognate_v1.clone(), updated_at: cognate_now.clone() }).await?;
+            let cognate_du = crate::php::time_changed_opt(cognate_now, roll.updated_at);
+            let mut cognate_update = Roll::query().filter(Roll::id.eq(roll.id)).update();
+            if cognate_d0 { cognate_update = cognate_update.quantity(cognate_v0.clone()); }
+            if cognate_d1 { cognate_update = cognate_update.gift_id(cognate_v1.clone()); }
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, roll.updated_at) { cognate_now.clone() } else { roll.updated_at.clone() });
+            cognate_update.await?;
             roll.quantity = cognate_v0;
             roll.gift_id = cognate_v1;
             roll.updated_at = cognate_now;

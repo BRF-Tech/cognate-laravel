@@ -741,6 +741,43 @@ struct CastLeftOut {
     why: String,
 }
 
+/// Whether the model is stancl/tenancy's tenant, or uses the traits it keeps its attributes with.
+/// `VirtualColumn` spreads the `data` column over the attributes the model reads: any but `id`
+/// (`key_in_its_column`) may differ from the column of its name. The package's source isn't read:
+/// each class that brings the trait is named here.
+pub(crate) fn tenant_model(facts: &Facts, class: &str) -> bool {
+    let names = crate::hooks::lineage(facts, class);
+    [
+        "Stancl\\Tenancy\\Database\\Models\\Tenant",
+        "Stancl\\Tenancy\\Database\\Concerns\\HasDataColumn",
+        "Stancl\\VirtualColumn\\VirtualColumn",
+    ]
+    .iter()
+    .any(|n| names.contains(*n))
+}
+
+/// Whether `VirtualColumn` keeps `id` out of `data`: the package's own `getCustomColumns()` names
+/// it, and the app's does in a literal list. Another column the app names isn't sure: PHP reads a
+/// key of its name left in `data` first, as a row written before the column was named has.
+fn key_in_its_column(facts: &Facts, class: &str) -> bool {
+    use crate::hooks::{self, Found, Member};
+    const NAME: &str = "getCustomColumns";
+    let found = hooks::find(facts, class, Member::Method(NAME), hooks::MODEL);
+    if found == Found::Absent {
+        return true;
+    }
+    let [place] = found.places() else {
+        return false;
+    };
+    let method = hooks::method_at(facts, place, NAME);
+    match method.as_ref().map(|m| m.body.as_slice()) {
+        Some([php::Stmt::Return(_, Some(e))]) => {
+            crate::csrf::string_list(e).is_some_and(|names| names.iter().any(|n| n == "id"))
+        }
+        _ => false,
+    }
+}
+
 struct Pending {
     php: PhpModel,
     name: String,
@@ -784,7 +821,7 @@ fn mysql_standard_model(facts: &Facts, p: &Pending) -> bool {
         .as_deref()
         .is_none_or(|c| matches!(c, "mysql" | "sqlite"))
         && outside.is_none()
-        && standard_query_hooks(&chain)
+        && standard_query_hooks(&chain, true)
         && chain.iter().all(|(class, _, file)| {
             file.class(class).is_some_and(|c| {
                 c.property("connection").is_none()
@@ -794,91 +831,115 @@ fn mysql_standard_model(facts: &Facts, p: &Pending) -> bool {
         })
 }
 
-/// Only complete row layouts compared against PHP on this collation.
-fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
-    p.table.primary_key == ["id"]
-        && p.table.mysql_collation.as_deref() == Some("utf8mb4_unicode_ci")
-        && mysql_standard_model(facts, p)
-        && p.model.left_out.is_empty()
-        && p.gaps.is_empty()
-        && p.model.fields.len() == p.table.columns.len()
-        && p.model
+/// Why the rows of a model aren't read on MySQL: only complete row layouts compared against PHP
+/// on this collation are.
+fn mysql_unread(facts: &Facts, p: &Pending) -> Option<String> {
+    let why = if p.table.primary_key != ["id"] {
+        "a primary key that isn't `id`".to_owned()
+    } else if p.table.mysql_collation.as_deref() != Some("utf8mb4_unicode_ci") {
+        "a collation other than utf8mb4_unicode_ci".to_owned()
+    } else if !mysql_standard_model(facts, p) {
+        "a model with query methods of its own".to_owned()
+    } else if let Some(gap) = p.gaps.iter().find(|g| {
+        // The model holds the column's text and leaves it out of its JSON, on every database.
+        !matches!(
+            g.construct.as_str(),
+            "encrypted cast" | "attribute accessor/mutator"
+        )
+    }) {
+        gap.construct.clone()
+    } else if let Some((name, _)) = p.model.left_out.first() {
+        format!("`{name}`")
+    } else if p.model.fields.len() != p.table.columns.len() {
+        "columns the model doesn't list".to_owned()
+    } else {
+        let columns: Vec<String> = p
+            .model
             .fields
             .iter()
             .zip(&p.table.columns)
-            .all(|(field, col)| {
-                (!field.hidden || matches!(col.name.as_str(), "remember_token" | "password"))
-                    && field.name == col.name
-                    && match col.name.as_str() {
-                        "id" if crate::mysql::integer(&col.ty) => {
-                            col.auto_increment && field.ty == FieldType::I64
-                        }
-                        // Without a date cast PHP holds the text as stored: every use of the
-                        // column answers 501 by its name, the other columns of the row don't.
-                        _ if crate::mysql::temporal(&col.ty) => {
-                            field.ty == FieldType::Timestamp
-                                && field
-                                    .uncast_time
-                                    .as_ref()
-                                    .is_none_or(|u| u.unknown.is_none())
-                        }
-                        "password" if field.hidden => {
-                            field.ty == FieldType::PasswordHash && col.ty.starts_with("varchar(")
-                        }
-                        _ if crate::mysql::integer(&col.ty) => {
-                            match field
-                                .cast
-                                .as_deref()
-                                .map(str::to_ascii_lowercase)
-                                .as_deref()
-                            {
-                                None | Some("int" | "integer") => matches!(
-                                    field.ty,
-                                    FieldType::I16 | FieldType::I32 | FieldType::I64
-                                ),
-                                Some("bool" | "boolean") => field.ty == FieldType::Bool,
-                                _ => false,
-                            }
-                        }
-                        _ if col.ty == "date" => {
-                            field.ty == FieldType::Date
-                                && field
-                                    .uncast_time
-                                    .as_ref()
-                                    .is_none_or(|u| u.unknown.is_none())
-                        }
-                        // PHP reads a DECIMAL as text, and a FLOAT or DOUBLE as a float.
-                        _ if crate::mysql::decimal(&col.ty).is_some() && field.scale.is_none() => {
-                            field.ty == FieldType::Decimal
-                        }
-                        _ if field.ty == FieldType::F64 => true,
-                        _ if matches!(field.ty, FieldType::Enum(_)) => {
-                            col.ty.starts_with("varchar(")
-                        }
-                        _ if col.ty == "json" => {
-                            field.json_text
-                                || (field.ty == FieldType::Json
-                                    && field.cast.as_deref() == Some("array"))
-                        }
-                        _ => {
-                            field.cast.is_none()
-                                && field.ty == FieldType::Text
-                                && (col.ty.starts_with("varchar(")
-                                    || field.mysql_char
-                                    || matches!(
-                                        col.ty.as_str(),
-                                        "text" | "tinytext" | "mediumtext" | "longtext"
-                                    ))
-                        }
+            .filter(|(field, col)| !mysql_column(field, col))
+            .map(|(_, col)| format!("`{}` {}", col.name, col.ty))
+            .collect();
+        if columns.is_empty() {
+            return None;
+        }
+        columns.join(", ")
+    };
+    Some(format!("unverified MySQL model values: {why}"))
+}
+
+fn mysql_column(field: &ir::Field, col: &Column) -> bool {
+    field.column.as_deref().unwrap_or(&field.name) == col.name
+        && match col.name.as_str() {
+            "id" if crate::mysql::integer(&col.ty) => {
+                col.auto_increment && field.ty == FieldType::I64
+            }
+            // Without a date cast PHP holds the text as stored: every use of the
+            // column answers 501 by its name, the other columns of the row don't.
+            _ if crate::mysql::temporal(&col.ty) => {
+                field.ty == FieldType::Timestamp
+                    && field
+                        .uncast_time
+                        .as_ref()
+                        .is_none_or(|u| u.unknown.is_none())
+            }
+            "password" if field.hidden => {
+                field.ty == FieldType::PasswordHash && col.ty.starts_with("varchar(")
+            }
+            _ if crate::mysql::integer(&col.ty) => {
+                match field
+                    .cast
+                    .as_deref()
+                    .map(str::to_ascii_lowercase)
+                    .as_deref()
+                {
+                    None | Some("int" | "integer") => {
+                        matches!(field.ty, FieldType::I16 | FieldType::I32 | FieldType::I64)
                     }
-            })
+                    Some("bool" | "boolean") => field.ty == FieldType::Bool,
+                    _ => false,
+                }
+            }
+            _ if col.ty == "date" => {
+                field.ty == FieldType::Date
+                    && field
+                        .uncast_time
+                        .as_ref()
+                        .is_none_or(|u| u.unknown.is_none())
+            }
+            // PHP reads a DECIMAL as text, and a FLOAT or DOUBLE as a float.
+            _ if crate::mysql::decimal(&col.ty).is_some() && field.scale.is_none() => {
+                field.ty == FieldType::Decimal
+            }
+            _ if field.ty == FieldType::F64 => true,
+            _ if matches!(field.ty, FieldType::Enum(_)) => col.ty.starts_with("varchar("),
+            _ if col.ty == "json" => {
+                field.json_text
+                    || (field.ty == FieldType::Json && field.cast.as_deref() == Some("array"))
+            }
+            _ => {
+                field
+                    .cast
+                    .as_deref()
+                    .is_none_or(|c| c.eq_ignore_ascii_case("encrypted"))
+                    && field.ty == FieldType::Text
+                    && (col.ty.starts_with("varchar(")
+                        || field.mysql_char
+                        || matches!(
+                            col.ty.as_str(),
+                            "text" | "tinytext" | "mediumtext" | "longtext"
+                        ))
+            }
+        }
 }
 
 /// Whether the database keeps a row in `owner` for every value of the foreign key `col`, and
-/// Eloquent finds it: a constraint on whole numbers. By a collation MySQL's constraint also
-/// accepts a text that differs in case, and PHP matches the loaded rows by their exact text.
-fn always_owned(table: &Table, col: &Column, owner: &Pending, key: &str) -> bool {
-    crate::mysql::integer(&col.ty)
+/// Eloquent finds it: a constraint, to a model that doesn't hide deleted rows. By a collation
+/// MySQL's constraint also accepts a text that differs in case, and PHP matches the loaded rows
+/// by their exact text: only whole numbers are sure there.
+fn always_owned(driver: Driver, table: &Table, col: &Column, owner: &Pending, key: &str) -> bool {
+    (driver != Driver::MySql || crate::mysql::integer(&col.ty))
         && !owner.model.soft
         && table.foreign_keys.iter().any(|f| {
             f.columns == [col.name.as_str()]
@@ -921,10 +982,29 @@ pub(crate) fn analyze_rust(facts: &Facts, schema: &DbSchema, driver: Driver) -> 
 /// before any of our filters run. Check the app's parents and traits too.
 /// Framework implementations are outside this walk (see [`app_lineage`]).
 fn standard_aggregate_query(facts: &Facts, class: &str) -> bool {
-    app_lineage(facts, class).is_ok_and(|lineage| standard_query_hooks(&lineage))
+    app_lineage(facts, class).is_ok_and(|lineage| standard_query_hooks(&lineage, false))
 }
 
-fn standard_query_hooks(lineage: &[(String, String, std::rc::Rc<php::File>)]) -> bool {
+/// Whether the boot method `m` of `class` only registers what runs when a row is written: a read
+/// never calls it, and a write of the model checks its events (`tx::observers`, `tx::boot_hooks`).
+fn boots_write_events(class: &str, m: &php::FunctionLike) -> bool {
+    let name = m.name.to_ascii_lowercase();
+    // An own `boot()` replaces the framework's, which boots the traits.
+    name.starts_with("boot")
+        && !matches!(name.as_str(), "boot" | "boottraits" | "bootifnotbooted")
+        && m.body.iter().all(|s| {
+            matches!(s, php::Stmt::Expr(_, Expr::StaticCall { class: on, method, .. })
+                if on == class
+                    && crate::model_events::MODEL_EVENTS.contains(&method.as_str())
+                    && !crate::model_events::READ_EVENTS.contains(&method.as_str()))
+        })
+}
+
+/// `events`: a model whose boot methods only register write events is a standard one.
+fn standard_query_hooks(
+    lineage: &[(String, String, std::rc::Rc<php::File>)],
+    events: bool,
+) -> bool {
     const HOOKS: &[&str] = &[
         "count",
         "exists",
@@ -965,10 +1045,15 @@ fn standard_query_hooks(lineage: &[(String, String, std::rc::Rc<php::File>)]) ->
             };
             c.property("builder").is_none()
                 && !c.hooked.iter().any(|p| p == "builder")
-                && !HOOKS.iter().any(|hook| c.method(hook).is_some())
+                && !HOOKS.iter().any(|hook| {
+                    c.method(hook)
+                        .is_some_and(|m| !(events && boots_write_events(name, m)))
+                })
                 && !c.methods.iter().any(|m| {
+                    let quiet = events && boots_write_events(name, m);
                     let name = m.name.to_ascii_lowercase();
                     c.kind == php::ClassKind::Trait
+                        && !quiet
                         && (name.starts_with("boot") || name.starts_with("initialize"))
                 })
         })
@@ -1441,6 +1526,14 @@ fn analyze_with(
             if four && ty == FieldType::F32 {
                 ty = FieldType::F64;
             }
+            let number = match (&ty, crate::mysql::decimal(&column.ty)) {
+                _ if driver != Driver::MySql => None,
+                (FieldType::Decimal | FieldType::F64, Some((_, scale))) => {
+                    i32::try_from(scale).ok()
+                }
+                (FieldType::F64, None) => Some(if four { -2 } else { -1 }),
+                _ => None,
+            };
             let mysql_char = driver == Driver::MySql && column.ty.starts_with("char(");
             let mysql_float = own_cells && (four || scale.is_some());
             let sqlite_tiny = own_cells
@@ -1465,6 +1558,7 @@ fn analyze_with(
                 mysql_float,
                 mysql_char,
                 scale,
+                number,
                 json_text,
                 name,
             });
@@ -1567,14 +1661,29 @@ fn analyze_with(
                     && f.uncast_time.is_none()
                     && matches!(f.ty, FieldType::Timestamp | FieldType::DateTime)
             });
+        if tenant_model(facts, &p.php.class) {
+            let key = key_in_its_column(facts, &p.php.class);
+            for f in std::mem::take(&mut p.model.fields) {
+                if key && f.name == "id" {
+                    p.model.fields.push(f);
+                } else {
+                    p.model.left_out.push((
+                        f.name,
+                        "stancl/tenancy reads a tenant's attributes from its `data` column"
+                            .to_owned(),
+                    ));
+                }
+            }
+        }
     }
     pending.retain(|p| {
         match kept_by_attributes(facts, &p.php.class, &p.table.name)
             .or_else(|| global_scope(facts, &sites, &p.php.class, p.model.soft))
             .or_else(|| kept_without_key(p))
             .or_else(|| {
-                (driver == Driver::MySql && !mysql_readable(facts, p))
-                    .then(|| "unverified MySQL model values".to_owned())
+                (driver == Driver::MySql)
+                    .then(|| mysql_unread(facts, p))
+                    .flatten()
             })
             .or_else(|| {
                 // No model event fires for an aggregate either.
@@ -1624,6 +1733,13 @@ fn analyze_with(
     let mut morph_methods: BTreeMap<(usize, String), String> = BTreeMap::new();
     let mut relations: Vec<Vec<ir::Relation>> = vec![Vec::new(); pending.len()];
     let mut gaps: Vec<Vec<Gap>> = vec![Vec::new(); pending.len()];
+    let morph_field = |morph: &str| {
+        if own_cells {
+            names::shown_ident(morph)
+        } else {
+            names::ident(morph)
+        }
+    };
     // The foreign key columns that hold a value and whose row may be missing all the same.
     let mut unowned: Vec<BTreeSet<String>> = vec![BTreeSet::new(); pending.len()];
     for (i, p) in pending.iter().enumerate() {
@@ -1717,9 +1833,30 @@ fn analyze_with(
                 continue;
             }
             let related = by_class.get(&rel.related).copied();
-            let field = names::unique(names::ident(&rel.name), &mut rel_names);
+            let key = relation_keys::php_snake(&rel.name);
+            let mut field = names::unique(
+                names::ident(if own_cells { &key } else { &rel.name }),
+                &mut rel_names,
+            );
+            // Laravel Rust names a loaded relation in the JSON after its field, and Laravel Go
+            // loads it by the snake case of its own (`match`, not Rust's `match_`).
+            if own_cells && field == names::ident(&key) {
+                field = names::shown_ident(&key);
+            } else if !own_cells && field == names::ident(&rel.name) {
+                field.truncate(field.trim_end_matches('_').len());
+            }
             let kind = rel.kind.as_str();
             let at = format!("`{}::{}()`", names::basename(&p.php.class), rel.name);
+            // It takes no other name: `crate_` where PHP shows `crate`. A morph-to field has its own
+            // check (`morph_refusal`).
+            let shown = field.trim_start_matches("r#") == key;
+            if own_cells && !shown && kind != "MorphTo" {
+                gaps[i].push(gap(
+                    "relation whose name can't be a field",
+                    format!("{at}: its JSON would show it as `{field}`"),
+                ));
+                continue;
+            }
             let keys = match relation_keys::bind(kind, &call.args) {
                 Ok(keys) => keys,
                 Err(why) => {
@@ -1821,10 +1958,9 @@ fn analyze_with(
                             }
                             optional = col.nullable;
                             if own_cells
-                                && driver == Driver::MySql
                                 && !col.nullable
                                 && !p.table.primary_key.contains(&fk)
-                                && !always_owned(&p.table, col, &pending[ri], &owner)
+                                && !always_owned(driver, &p.table, col, &pending[ri], &owner)
                             {
                                 unowned[i].insert(fk.clone());
                             }
@@ -1986,7 +2122,7 @@ fn analyze_with(
                         target: pending[ri].name.clone(),
                         optional: kind == "MorphOne",
                         args: Vec::new(),
-                        morph_field: Some((pending[ri].name.clone(), names::ident(&morph))),
+                        morph_field: Some((pending[ri].name.clone(), morph_field(&morph))),
                         php_name: rel.name.clone(),
                         keys: None,
                         order: Vec::new(),
@@ -2038,7 +2174,7 @@ fn analyze_with(
         }
         // The child's `#[morph_to]` field, which every parent's relation names. Where it can't be
         // written, no parent's relation is modelled either.
-        let field = names::ident(morph);
+        let field = morph_field(morph);
         let refused = morph_refusal(
             &pending,
             *child,
@@ -2635,7 +2771,7 @@ fn version_numbers(version: &str) -> Option<Vec<u64>> {
 
 /// Whether `version` is inside a `MODEL_CLASSES` range: `any`, `supported` (`SUPPORTED_LARAVEL`),
 /// `>=a <b` or `>=a <=b`. `None`: the version or the range doesn't parse.
-fn in_range(range: &str, version: &str) -> Option<bool> {
+pub(crate) fn in_range(range: &str, version: &str) -> Option<bool> {
     let range = match range {
         "any" => return Some(true),
         "supported" => SUPPORTED_LARAVEL,
@@ -4291,6 +4427,67 @@ mod tests {
             let class = format!(r"App\Models\{name}");
             assert!(app_lineage(&facts, &class).is_ok(), "{name}");
             assert!(!standard_aggregate_query(&facts, &class), "{name}");
+        }
+    }
+
+    #[test]
+    fn boot_methods_that_only_register_write_events_leave_queries_alone() {
+        let (dir, _) = app(None);
+        let root = dir.path();
+        for (name, body, standard) in [
+            (
+                "Coded",
+                "trait Coded { public static function bootCoded(): void { static::creating(function ($m) { $m->code = 'a'; }); } }",
+                None,
+            ),
+            (
+                "Seen",
+                "trait Seen { public static function bootSeen(): void { static::retrieved(fn ($m) => $m); } }",
+                None,
+            ),
+            (
+                "Narrow",
+                "trait Narrow { public static function bootNarrow(): void { static::creating(fn ($m) => $m); static::addGlobalScope('a', fn ($q) => $q); } }",
+                None,
+            ),
+            (
+                "Filled",
+                "trait Filled { public function initializeFilled(): void { $this->code = 'a'; } }",
+                None,
+            ),
+            ("Pass", "class Pass extends Tide { use Coded; }", Some(true)),
+            (
+                "Slip",
+                "class Slip extends Tide { protected static function booted(): void { static::saving(fn ($m) => $m); } }",
+                Some(true),
+            ),
+            ("Look", "class Look extends Tide { use Seen; }", Some(false)),
+            (
+                "Part",
+                "class Part extends Tide { use Narrow; }",
+                Some(false),
+            ),
+            (
+                "Full",
+                "class Full extends Tide { use Filled; }",
+                Some(false),
+            ),
+            (
+                "Own",
+                "class Own extends Tide { protected static function boot(): void { static::saving(fn ($m) => $m); } }",
+                Some(false),
+            ),
+        ] {
+            std::fs::write(
+                root.join(format!("app/Models/{name}.php")),
+                format!("<?php\n\nnamespace App\\Models;\n\n{body}\n"),
+            )
+            .unwrap();
+            let Some(standard) = standard else { continue };
+            let facts = Facts::load(root, &root.join("php-facts.json"), None).unwrap();
+            let class = format!(r"App\Models\{name}");
+            let lineage = app_lineage(&facts, &class).unwrap();
+            assert_eq!(standard_query_hooks(&lineage, true), standard, "{name}");
         }
     }
 

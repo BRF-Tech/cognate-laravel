@@ -410,7 +410,7 @@ async fn put(store: &Store, key: &str, value: &PhpValue, ttl: Ttl) -> laravel::R
                 .set("value", text)
                 .set("expiration", expiration);
             let n = query(connection, table)
-                .upsert(vec![row], ["key"], ["value", "expiration"])
+                .upsert(vec![row], ["key"], ["key", "value", "expiration"])
                 .await?;
             Ok(n > 0)
         }

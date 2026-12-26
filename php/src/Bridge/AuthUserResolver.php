@@ -201,6 +201,10 @@ final class AuthUserResolver
         }
         $stored = $store->get($key);
         $hash = $user->getAuthPassword();
+        if (! $hash) {
+            // AuthenticateSession leaves a user without a password alone.
+            return true;
+        }
         if (! is_string($stored) || ! is_string($hash)) {
             return false;
         }

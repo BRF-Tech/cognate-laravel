@@ -940,6 +940,27 @@ pub struct SessionTouched {
     /// [`SessionAsk::intended`] is in the session.
     #[serde(default)]
     pub intended_kept: bool,
+    /// The remember-me cookie logs [`Self::user`] in once the page asks who is logged in
+    /// ([`SessionLogin::Later`]): nothing was saved, and [`PhpBridge::session_close`] must, with
+    /// `{"op": "remembered", "kept", "login"}` first; `login` says the page asked.
+    #[serde(default)]
+    pub held: bool,
+    /// The session's CSRF token after that login, for what the page prints from then on.
+    #[serde(default)]
+    pub next_token: Option<String>,
+    /// That token and the session as the touch saw it, encrypted: the close takes it back.
+    #[serde(default)]
+    pub kept: Option<String>,
+}
+
+/// When a remember-me cookie logs its user in ([`SessionAsk::login`]): in PHP that is the first time
+/// a request asks who is logged in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionLogin {
+    /// In the touch: the page certainly asks, and doesn't write the session.
+    Now,
+    /// In the close, when the page asked: the session is held ([`SessionTouched::held`]).
+    Later,
 }
 
 /// What a touch asks of the session ([`PhpBridge::session_touch_user`]).
@@ -961,6 +982,9 @@ pub struct SessionAsk<'a> {
     /// Whether a redirect may go to the session's previous page, or to the intended one.
     pub read_previous: bool,
     pub read_intended: bool,
+    /// What to do about a remember-me cookie of a session without a user. `None`: `auth/user` answers,
+    /// and nobody is logged in.
+    pub login: Option<SessionLogin>,
     /// The user's password isn't the one the session was made with: PHP looks for itself and ends
     /// the session ([`SessionUser::ended`]) as `AuthenticateSession` does.
     pub end: bool,

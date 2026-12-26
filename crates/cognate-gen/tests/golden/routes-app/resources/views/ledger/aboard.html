@@ -1,2 +1,2 @@
-{% filter php_ltrim %}{% for crew in (barge.crews)|php_values %}<p>{{ (crew.name)|php }}</p>
+{% filter php_ltrim %}{% for crew in (php_held(barge, "crews").crews)|php_values %}<p>{{ (crew.name)|php }}</p>
 {% endfor %}{% endfilter %}

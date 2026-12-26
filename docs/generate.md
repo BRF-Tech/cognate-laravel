@@ -76,20 +76,50 @@ with a `date` cast shows the start of its day in the application's zone; without
 uses answer a named 501, as a timestamp's do.
 
 A DECIMAL column without a cast, or with `decimal:n` where n is the column's scale, reads as
-its text, trailing zeros included, and never passes through a float. Writing one answers a
-named 501, as on the other databases. With a `float` cast it is the number that text spells. A
-number with more digits than the column keeps answers a named 501 before the write: PHP's model
-shows it as given while MySQL rounds the row. A FLOAT reads as the double its six digits spell,
-as PHP's MySQL driver reads it.
+its text, trailing zeros included, and never passes through a float. A number written to one is
+rounded as MySQL and the cast round it, and an answer after the write shows what PHP's model
+shows. With a `float` cast it is the number that text spells. A FLOAT reads as the double its six
+digits spell, as PHP's MySQL driver reads it. A number that a column read as a float doesn't
+give back answers a named 501 before the write: more digits than the DECIMAL or FLOAT keeps, or
+more than the fourteen PHP binds. `true` written to a number column answers one as well.
 
-`orderBy()` on an integer column and a `where()` that compares one with a whole number in the
-code run on the server, as `increment()` and `decrement()` do. Text key lookups, ordering and `LIKE` run on the server
-so its case, accent and trailing-space rules apply. Supported actions include form writes,
-single-key updates that return the number of changed rows, shared and exclusive locking
-reads, and literal batches for `upsert`. A batch needs complete rows, explicit positive
-IDs, one text column to update and no automatic timestamps. MySQL checks every unique
-index for conflicts, even when the second argument names only `id`. An unsupported query
-in a controller action can produce a named 501 before the write.
+`(float) $value` and `$request->float('key')` read a text's leading number, as PHP does. After an
+`update()` in a variable, the model's JSON shows a column without a cast as the request sent it
+(`"7"`, `true`), on every database.
+
+A query runs on the server with the statement and the bound values PHP would send in a session
+with PHP's settings, so the server's case, accent and trailing-space rules and its ordering
+apply. What it would answer otherwise is a named 501, before the action's first write:
+
+- A number the generated code holds as a text, compared with a text column. PHP binds it as a
+  number and MySQL then compares the text as numbers: `where('name', 5)` finds `5 oars`. A number
+  in the query itself, one in the code or `$request->input('name')`, is bound as PHP binds it.
+  Where a query compares a variable that was read from the request, a text is compared and a
+  number answers 501.
+- `where()` of a text column with a value a service gave, such as a field of decoded JSON, itself or
+  through an array given to a method. `find()` with such a value is translated: PHP makes text of it
+  where the model's key type is `string`.
+- A `where()` on a JSON column.
+- `get(['notes'])` of a JSON or enum column, or of a model with a connection of its own, without
+  an order by the key: PHP selects these columns alone, and an index that holds them may decide
+  the order of the rows.
+- A write that a package makes.
+- A relation that joins an integer column with a text one.
+
+Jobs go to the app's own queue tables. The queue keeps its times in UTC: where the PHP
+connection's `timezone` has daylight saving time, MySQL refuses such a time in the hour the
+clocks skip, and sending a job answers 500 then.
+
+`unique` and `exists` rules count the rows with PHP's statement and values too.
+
+`firstOrCreate()` and `updateOrCreate()` read, then write, as PHP's do. When another request
+creates the row between the two, PHP reads it again. In a transaction the action opened before,
+that second read sees the older snapshot in PHP and may miss the row, and there the generated app
+may answer otherwise.
+
+Literal batches for `upsert` need complete rows, explicit positive IDs, one text column to update
+and no automatic timestamps. MySQL checks every unique index for conflicts, even when the second
+argument names only `id`.
 
 For the generated application set `DB_CONNECTION=mysql`, `DB_DATABASE`, `DB_USERNAME`,
 `DB_PASSWORD`, `DB_HOST` and `DB_PORT`, or use a MySQL `DATABASE_URL` without query options.
@@ -100,9 +130,7 @@ retains its own time zone. Laravel Rust 0.5.0 sets UTC in `db/driver/mysql.rs:78
 The generated connection restores the PHP setting through `ConnectionConfig::initialize`
 on each new connection (`db/pools.rs:345–350`).
 
-A middleware may ask the database for a text column with a value that is text in PHP: a string
-in the code, a header or a `hash()`. Any other query in a middleware answers 501, a number the
-request sent among them, because MySQL compares a number with a text column as numbers.
+The same rule holds in a middleware, which reads parameters and headers as text.
 
 A view that reads a relation joined on text needs that relation loaded with `with()` or `load()`;
 otherwise the page answers 501. PHP looks up each row by the column's collation there, and the
@@ -476,7 +504,10 @@ One `#[model]` struct per PHP model:
   never taken for a package's method.
 - **Relations** from `model:show`, with their arguments read from the relation method's
   `return $this->belongsTo(...)`: `belongs_to`, `has_one` (always `Option`), `has_many`,
-  `belongs_to_many`, `morph_to`, `morph_many`, `morph_one`. Key arguments are written only when
+  `belongs_to_many`, `morph_to`, `morph_many`, `morph_one`. A `belongs_to` is an `Option`, and so
+  is the field of its key column, unless the column is NOT NULL and a foreign key of the
+  database guarantees the row: PHP answers `null` for a row that isn't there. A model with
+  `SoftDeletes` and, on MySQL, a key that isn't a whole number have no such guarantee. Key arguments are written only when
   they differ from Laravel Rust's conventions, and they name Rust fields. The arguments
   are bound to Eloquent's parameters by place or by name, and a key that isn't given is
   Eloquent's default, from the models' own `$primaryKey`. A relation is checked against the
@@ -484,7 +515,9 @@ One `#[model]` struct per PHP model:
   if it doesn't fit, or if PHP joins on a key that can't be read or generated: a computed or
   unpacked argument, a helper of the app's instead of Eloquent's own method, a `parentKey` or
   `relatedKey` other than the models' own keys, a morph's custom columns. What reads it answers
-  501. Filtered relations (`->where()` on the relation) and `*Through` relations aren't generated yet.
+  501. So does what reads a relation called
+  `crate()`, `self()` or `super()` in the Rust target: Laravel Rust names the JSON key after the
+  field, and Rust has no field of that name. Filtered relations (`->where()` on the relation) and `*Through` relations aren't generated yet.
 - **Morphs**: the parents of a `morph_to` are the models whose `morphMany`/`morphOne` point at
   it. They become a `#[morph]` enum, the `*_type` column becomes `MorphType<Enum>`, and every
   model's `morph` name is its alias in the app's morph map (`Relation::morphMap`/
@@ -497,6 +530,14 @@ One `#[model]` struct per PHP model:
 - **Soft deletes** and **tenancy**: noted on the struct. Laravel Rust has no query-level soft
   delete, so the generated code adds the condition to each query ([Soft deletes](#soft-deletes)).
   stancl/tenancy has no counterpart.
+- **A tenant's attributes** (stancl/tenancy's tenant model, or an app model with its
+  `VirtualColumn` or `HasDataColumn`): PHP spreads the row's `data` column over the attributes, so
+  the generated model keeps only `id`, where `getCustomColumns()` is the package's own or a literal
+  list that names it. A handler that reads another attribute, or writes such a model, isn't
+  generated. One difference stays: in a row whose `data` holds an `id` key, PHP takes the model's
+  `id` from `data` and the generated code from the `id` column. The package doesn't write that key
+  while `id` is in the list, so it happens only to a row written by hand, or before the list named
+  `id`.
 - **The user model** (config/auth.php's `users` provider, `App\Models\User` by default) with a
   non-null hashed `password` and a text `remember_token` it keeps derives `Authenticatable`,
   its `remember_token` becomes `RememberToken`, and `src/app.rs` registers the session guard
@@ -2707,12 +2748,12 @@ are in [Transactions, jobs and model events](#transactions-jobs-and-model-events
   decoded arrays with their keys in order (`crate::php::json_identical`: a list is the array with
   the keys `0..n`, `"7"` is the key 7, an integer isn't a float). Other types, a value written in
   another type than its column's (an array bound into an integer column, date text) and an
-  `encrypted` column are gaps. `$model->update([...])` with such a value is written as before
-  (every value and `updated_at`), unless an `updated` observer depends on the check. When the
-  update runs, a boolean of a number column, an `array`/`json` column and a date column are
-  written only if they changed themselves, as PHP writes `getDirty()`: the row may hold the same
-  value in another form (2 for `true`, JSON text with other spaces, a time with a fraction),
-  which stays. The model shows the time it was given either way.
+  `encrypted` column are gaps. When the update runs, each column is written only if it changed
+  itself, as PHP writes `getDirty()`: what another request wrote to the rest since the model was
+  read stays, and so does a value the row holds in another form (2 for `true`, JSON text with
+  other spaces, a time with a fraction). The model shows the time it was given either way.
+  `updated_at` keeps the row's value in the second it was written in, but the statement names it,
+  which PHP's doesn't: a trigger on that column alone runs.
 - **Row locks.** `lockForUpdate()`, `sharedLock()`, `lock()`, `lock(true)`, `lock(false)` and
   `lock('<clause>')` with `for update` or `for share`, each optionally `skip locked` or `nowait` (in
   any letter case), on laravel-rust's builder (`lock_for_update()`, `shared_lock()`,
@@ -3218,7 +3259,8 @@ PHP's does.
 
 Every translated statement is checked: one that reads such a model without the condition answers
 501, so a deleted row is never shown by a read the generator missed. That includes today
-`Model::destroy()`, `load()`, and the eager load of a parent that is soft-deleted.
+`Model::destroy()`, `load()` and, in the Go target, the eager load through a required key of a parent
+that is soft-deleted; the Rust target reads that parent as null, as PHP does.
 `firstOrCreate()` and `updateOrCreate()` look only at the rows that aren't deleted. The model stays in PHP when it is the app's user, or when it renames
 `DELETED_AT` or has its own version of one of the trait's methods.
 
@@ -3921,6 +3963,12 @@ rules, with the views it includes and extends:
   (`php.ViewCalls`), which the render runs when it reaches the call. The same call twice in a view is
   computed once (it writes nothing). An error view (`errors::404`, ...) or a view one uses has no
   handler to compute it: a gap.
+- `$post->author->name` and `$post->author['name']` → `php_held(..)` around what the read starts
+  from. Where that is null (a related row that isn't there or is deleted, an empty column, a model
+  that wasn't found) PHP fails and the page is a 500, while a template would print nothing. The
+  same goes for `->format()` and the other date methods. `isset()`, `empty()`, `@isset`, `@empty`
+  and the left side of `??` read through a null, and a null before a `?->` ends the whole chain, as
+  in PHP. A `@foreach` variable is not checked for null.
 - `<`, `<=`, `>` and `>=` → `php_compare("<", a, b)`: PHP 8's comparison of null, bools, numbers
   and text (`'10' > '9'` is a comparison of numbers, `null < 1` one of truthiness), where
   MiniJinja's own operators order values by their type first.
@@ -3933,7 +3981,7 @@ rules, with the views it includes and extends:
   `isset`/`empty`, `url()`, `asset()`, `route('name')` of a route without parameters (its URL),
   `csrf_token()`, `old()`, `count()`, `config('app.name')`,
   `app()->version()` (the Laravel release php-facts records; a development branch is a gap),
-  Carbon's `toIso8601String()`, `str_replace()` with text (`php_str_replace`).
+  Carbon's `toIso8601String()` (in the app's time zone), `str_replace()` with text (`php_str_replace`).
 - Translations and the locale: `__()`/`trans()` → `php_trans(key, {..}, locale)`,
   `trans_choice()` → `php_trans_choice(..)`, `@lang(..)` and `@choice(..)` unescaped, as Blade
   echoes them, `app()->getLocale()` and `config('app.locale')` → `php_locale()`. The handler

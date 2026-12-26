@@ -9,7 +9,6 @@ import (
 	"app/inputs"
 	"app/models"
 	"app/php"
-	"go.laravel.com/auth"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
@@ -27,7 +26,7 @@ func NotePageControllerStore(r *web.Request, params []string) *web.Response {
 	}
 	data := cognate_go1
 	_ = data
-	cognate_go2 := auth.User[models.User](r)
+	cognate_go2 := php.User[models.User](r)
 	cognate_go3, err := php.MustSome(cognate_go2, "user")
 	if err != nil {
 		return web.Fail(err)

@@ -186,11 +186,9 @@ pub async fn form(mut request: laravel::http::Request) -> laravel::Result<Respon
 ///
 /// Routes: `GET|HEAD ledger-givers`.
 ///
-/// cognate: body not translated (not translated yet: read of a model PHP soft-deletes that may show deleted rows).
-/// - read of a model PHP soft-deletes that may show deleted rows at app/Http/Controllers/LedgerController.php:109: `Crew` (`Badge::giver`)
-/// Until it is, the handler answers `501 Not Implemented`.
+/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn givers() -> laravel::Result<Response> {
-    Err(crate::php::not_translated("App\\Http\\Controllers\\LedgerController@givers isn't translated (see cognate/report.json)"))
+    Ok(laravel::view::view("ledger.givers", serde_json::json!({ "badges": (crate::php::view_float(&({ use laravel::model::ModelList as _; let mut cognate_of = Badge::query().order_by(Badge::id).get().await?; cognate_of.load_missing(Badge::giver.query(|cognate_q| cognate_q.filter(Crew::deleted_at.is_null()))).await?; cognate_of }))?) })).into_response())
 }
 
 /// PHP: `App\Http\Controllers\LedgerController@show` (app/Http/Controllers/LedgerController.php:12).

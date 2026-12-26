@@ -33,7 +33,7 @@ pub async fn checkout_bump(mut order: &mut Order) -> laravel::Result<()> {
     order.revision = crate::php::column_add(order.revision, 1_i64)?;
     if order.revision != cognate_was_order_revision {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { revision: order.revision.clone(), updated_at: cognate_now.clone() }).await?;
+        laravel::model::update!(Order::query().filter(Order::id.eq(order.id)) { revision: order.revision.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, order.updated_at) { cognate_now.clone() } else { order.updated_at.clone() } }).await?;
         order.updated_at = cognate_now;
     }
     return Ok(());

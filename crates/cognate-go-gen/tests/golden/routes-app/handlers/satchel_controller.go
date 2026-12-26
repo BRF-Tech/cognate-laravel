@@ -42,27 +42,35 @@ func SatchelControllerSwap(r *web.Request, params []string) *web.Response {
 	cognate_go3 := db.Values{}
 	cognate_go4 := false
 	cognate_go6 := php.InputExact[string](data, "label", false)
-	cognate_go3["label"] = cognate_go6
-	cognate_go4 = cognate_go4 || cognate_go6 != pannier.Label
+	if cognate_go6 != pannier.Label {
+		cognate_go3["label"] = cognate_go6
+		cognate_go4 = true
+	}
 	cognate_go7 := php.JSONHas(cognate_sent_data, "note")
 	cognate_go8 := pannier.Note
 	if cognate_go7 {
 		cognate_go9 := php.InputExactPtr[string](data, "note", false)
-		cognate_go3["note"] = cognate_go9
-		cognate_go4 = cognate_go4 || !php.SameOpt(cognate_go9, pannier.Note)
+		if !php.SameOpt(cognate_go9, pannier.Note) {
+			cognate_go3["note"] = cognate_go9
+			cognate_go4 = true
+		}
 		cognate_go8 = cognate_go9
 	}
 	cognate_go10 := php.JSONHas(cognate_sent_data, "depot_id")
 	cognate_go11 := pannier.DepotId
 	if cognate_go10 {
-		cognate_go12 := php.InputExactPtr[int64](data, "depot_id", false)
-		cognate_go3["depot_id"] = cognate_go12
-		cognate_go4 = cognate_go4 || !php.SameOpt(cognate_go12, pannier.DepotId)
+		cognate_go12 := php.InputColumnPtr[int64](data, "depot_id", false)
+		if !php.SameOpt(cognate_go12, pannier.DepotId) {
+			cognate_go3["depot_id"] = cognate_go12
+			cognate_go4 = true
+		}
 		cognate_go11 = cognate_go12
 	}
 	cognate_go14 := php.InputExact[string](data, "clasp", false)
-	cognate_go3["clasp"] = cognate_go14
-	cognate_go4 = cognate_go4 || cognate_go14 != pannier.Clasp
+	if cognate_go14 != pannier.Clasp {
+		cognate_go3["clasp"] = cognate_go14
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		if _, err := model.Query[models.Pannier]().Where("id", "=", pannier.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
@@ -72,7 +80,7 @@ func SatchelControllerSwap(r *web.Request, params []string) *web.Response {
 		pannier.DepotId = cognate_go11
 		pannier.Clasp = cognate_go14
 	}
-	return php.JSONResponse(pannier, 200)
+	return php.JSONResponse(php.JSONGivenSent(pannier, "depot_id", php.InputRaw(data, "depot_id", true), php.JSONHas(cognate_sent_data, "depot_id")), 200)
 }
 
 // SatchelControllerStrap is PHP's `App\Http\Controllers\SatchelController@strap` (app/Http/Controllers/SatchelController.php:69).
@@ -308,27 +316,35 @@ func SatchelControllerChange(r *web.Request, params []string) *web.Response {
 	cognate_go3 := db.Values{}
 	cognate_go4 := false
 	cognate_go6 := php.InputExact[string](data, "label", false)
-	cognate_go3["label"] = cognate_go6
-	cognate_go4 = cognate_go4 || cognate_go6 != satchel.Label
+	if cognate_go6 != satchel.Label {
+		cognate_go3["label"] = cognate_go6
+		cognate_go4 = true
+	}
 	cognate_go7 := php.JSONHas(cognate_sent_data, "note")
 	cognate_go8 := satchel.Note
 	if cognate_go7 {
 		cognate_go9 := php.InputExactPtr[string](data, "note", false)
-		cognate_go3["note"] = cognate_go9
-		cognate_go4 = cognate_go4 || !php.SameOpt(cognate_go9, satchel.Note)
+		if !php.SameOpt(cognate_go9, satchel.Note) {
+			cognate_go3["note"] = cognate_go9
+			cognate_go4 = true
+		}
 		cognate_go8 = cognate_go9
 	}
 	cognate_go10 := php.JSONHas(cognate_sent_data, "depot_id")
 	cognate_go11 := satchel.DepotId
 	if cognate_go10 {
-		cognate_go12 := php.InputExactPtr[int64](data, "depot_id", false)
-		cognate_go3["depot_id"] = cognate_go12
-		cognate_go4 = cognate_go4 || !php.SameOpt(cognate_go12, satchel.DepotId)
+		cognate_go12 := php.InputColumnPtr[int64](data, "depot_id", false)
+		if !php.SameOpt(cognate_go12, satchel.DepotId) {
+			cognate_go3["depot_id"] = cognate_go12
+			cognate_go4 = true
+		}
 		cognate_go11 = cognate_go12
 	}
 	cognate_go14 := php.InputExact[string](data, "clasp", false)
-	cognate_go3["clasp"] = cognate_go14
-	cognate_go4 = cognate_go4 || cognate_go14 != satchel.Clasp
+	if cognate_go14 != satchel.Clasp {
+		cognate_go3["clasp"] = cognate_go14
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		if _, err := model.Query[models.Satchel]().Where("id", "=", satchel.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
@@ -338,7 +354,7 @@ func SatchelControllerChange(r *web.Request, params []string) *web.Response {
 		satchel.DepotId = cognate_go11
 		satchel.Clasp = cognate_go14
 	}
-	return php.JSONResponse(satchel, 200)
+	return php.JSONResponse(php.JSONGivenSent(satchel, "depot_id", php.InputRaw(data, "depot_id", true), php.JSONHas(cognate_sent_data, "depot_id")), 200)
 }
 
 // SatchelControllerRetag is PHP's `App\Http\Controllers\SatchelController@retag` (app/Http/Controllers/SatchelController.php:84).
@@ -370,27 +386,35 @@ func SatchelControllerRetag(r *web.Request, params []string) *web.Response {
 	cognate_go4 := db.Values{}
 	cognate_go5 := false
 	cognate_go7 := php.InputExact[string](cognateInput1, "label", false)
-	cognate_go4["label"] = cognate_go7
-	cognate_go5 = cognate_go5 || cognate_go7 != satchel.Label
+	if cognate_go7 != satchel.Label {
+		cognate_go4["label"] = cognate_go7
+		cognate_go5 = true
+	}
 	cognate_go8 := php.JSONHas(cognate_sent_cognate_input1, "note")
 	cognate_go9 := satchel.Note
 	if cognate_go8 {
 		cognate_go10 := php.InputExactPtr[string](cognateInput1, "note", false)
-		cognate_go4["note"] = cognate_go10
-		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go10, satchel.Note)
+		if !php.SameOpt(cognate_go10, satchel.Note) {
+			cognate_go4["note"] = cognate_go10
+			cognate_go5 = true
+		}
 		cognate_go9 = cognate_go10
 	}
 	cognate_go11 := php.JSONHas(cognate_sent_cognate_input1, "depot_id")
 	cognate_go12 := satchel.DepotId
 	if cognate_go11 {
 		cognate_go13 := php.InputColumnPtr[int64](cognateInput1, "depot_id", false)
-		cognate_go4["depot_id"] = cognate_go13
-		cognate_go5 = cognate_go5 || !php.SameOpt(cognate_go13, satchel.DepotId)
+		if !php.SameOpt(cognate_go13, satchel.DepotId) {
+			cognate_go4["depot_id"] = cognate_go13
+			cognate_go5 = true
+		}
 		cognate_go12 = cognate_go13
 	}
 	cognate_go15 := php.InputColumn[string](cognateInput1, "clasp", false)
-	cognate_go4["clasp"] = cognate_go15
-	cognate_go5 = cognate_go5 || cognate_go15 != satchel.Clasp
+	if cognate_go15 != satchel.Clasp {
+		cognate_go4["clasp"] = cognate_go15
+		cognate_go5 = true
+	}
 	if cognate_go5 {
 		if _, err := model.Query[models.Satchel]().Where("id", "=", satchel.ID).Update(r, cognate_go4); err != nil {
 			return web.Fail(err)

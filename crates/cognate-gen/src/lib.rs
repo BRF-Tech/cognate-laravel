@@ -49,6 +49,7 @@ pub mod model_events;
 pub mod model_writes;
 pub mod models;
 pub mod mysql;
+mod mysql_queries;
 pub mod names;
 /// Not an API: public only for the two commands, which run all of `generate` on it.
 #[doc(hidden)]
@@ -320,6 +321,7 @@ fn analyze_with_models(
         Some(ir::MySqlMigration {
             statements: mysql::ddl(&db)?,
             settings: config::mysql_settings(&facts)?,
+            rule_values: mysql::rule_values(facts.laravel_version.as_deref()),
         })
     } else {
         None
@@ -377,7 +379,6 @@ fn analyze_with_models(
     };
     // Jobs, commands and policies are translated with the handlers' app-level rules (the app's
     // own methods, the translated services), after the handlers.
-    // MySQL handlers use the checked model and query subset.
     let tokens = body::login::tokens(&facts, &m.models, &db);
     let analyze_once = |session: routes::PhpSession, failing: &BTreeMap<String, report::Gap>| {
         routes::analyze_with_tables(

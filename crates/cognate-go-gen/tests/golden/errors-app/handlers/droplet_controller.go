@@ -128,7 +128,7 @@ func DropletControllerSave(r *web.Request, params []string) *web.Response {
 	droplet.Code = "b"
 	if php.Changed(droplet.Code, cognate_go3) {
 		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Droplet]().Where("id", "=", droplet.ID).Update(r, db.Values{"code": droplet.Code, "updated_at": cognate_go4})
+		cognate_go5, err := model.Query[models.Droplet]().Where("id", "=", droplet.ID).Update(r, db.Values{"code": droplet.Code, "updated_at": php.OptStamp(cognate_go4, droplet.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -294,15 +294,11 @@ func DropletControllerRestore(r *web.Request, params []string) *web.Response {
 	droplet.DeletedAt = nil
 	if php.OptTimeChanged(droplet.DeletedAt, cognate_go4) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go6 := db.Values{"updated_at": cognate_go5}
-		if php.OptTimeChanged(droplet.DeletedAt, cognate_go4) {
-			cognate_go6["deleted_at"] = php.OptDBTime(droplet.DeletedAt)
-		}
-		cognate_go7, err := model.Query[models.Droplet]().Where("id", "=", droplet.ID).Update(r, cognate_go6)
+		cognate_go6, err := model.Query[models.Droplet]().Where("id", "=", droplet.ID).Update(r, db.Values{"deleted_at": php.OptDBTime(droplet.DeletedAt), "updated_at": php.OptStamp(cognate_go5, droplet.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go7
+		_ = cognate_go6
 		droplet.UpdatedAt = php.FromDB(cognate_go5)
 	}
 	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)

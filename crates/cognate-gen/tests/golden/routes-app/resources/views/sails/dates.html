@@ -1,4 +1,4 @@
 <p>{{ (php_date(cognate_call(12), "d M Y H:i", false))|php }} {{ (php_date(cognate_call(13), "Y", true))|php }}</p>
-<p>{{ ((php_date(barge.updated_at, "Y", false) if (barge.updated_at)|php_truthy else "never"))|php }}</p>
+<p>{{ ((php_date(php_held(barge, "updated_at").updated_at, "Y", false) if (php_held(barge, "updated_at").updated_at)|php_truthy else "never"))|php }}</p>
 {% if (cognate_call(13))|php_truthy %}<p>sailed in {{ (php_date(cognate_call(13), "Y", false))|php }}</p>
 {% endif %}<p>{{ (("in dock" if (cognate_call(13) == none) else "gone"))|php }} {{ (("gone" if php_compare("!=", cognate_call(13), none) else "in dock"))|php }} {{ (("new" if ((cognate_call(12))|php_truthy and (not (cognate_call(13))|php_truthy)) else "old"))|php }}</p>{{ "\n" }}

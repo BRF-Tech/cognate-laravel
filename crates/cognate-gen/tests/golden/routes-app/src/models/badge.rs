@@ -11,12 +11,12 @@ use super::*;
 pub struct Badge {
     pub id: i64,
     pub crew_id: Option<i64>,
-    pub giver_id: i64,
+    pub giver_id: Option<i64>,
 
     /// PHP `crew()`.
     #[belongs_to]
     pub crew: BelongsTo<Option<Crew>>,
     /// PHP `giver()`.
     #[belongs_to]
-    pub giver: BelongsTo<Crew>,
+    pub giver: BelongsTo<Option<Crew>>,
 }

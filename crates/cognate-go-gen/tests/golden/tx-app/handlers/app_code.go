@@ -47,7 +47,7 @@ func AppCheckoutBump(r *web.Request, order *models.Order) error {
 	(*order).Revision = php.ColumnAdd((*order).Revision, int64(1))
 	if php.Changed((*order).Revision, cognate_go1) {
 		cognate_go2 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go3, err := model.Query[models.Order]().Where("id", "=", (*order).ID).Update(r, db.Values{"revision": (*order).Revision, "updated_at": cognate_go2})
+		cognate_go3, err := model.Query[models.Order]().Where("id", "=", (*order).ID).Update(r, db.Values{"revision": (*order).Revision, "updated_at": php.OptStamp(cognate_go2, (*order).UpdatedAt)})
 		if err != nil {
 			return err
 		}

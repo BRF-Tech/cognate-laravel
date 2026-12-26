@@ -1200,11 +1200,13 @@ pub enum QEnd {
     /// `pluck('col')->all()`: a JSON list.
     Pluck(String),
     /// `pluck()` of a column whose cast PHP runs on each value: `"decrypt"` (`encrypted`),
-    /// `"hash"` (`hashed`).
+    /// `"hash"` (`hashed`), `"date"` (`date`, whose JSON is a time).
     PluckCast(String, &'static str),
     /// `get(['id', 'title'])`: only those fields, as JSON objects: each field and its column, the
-    /// JSON's key.
-    GetFields(Vec<(String, String)>),
+    /// JSON's key, and whether a `date` cast shows it as a time. `true`: the statement selects
+    /// these columns alone, as PHP's does (MySQL, where an index that holds them may give the rows
+    /// another order).
+    GetFields(Vec<(String, String, bool)>, bool),
     /// `delete()` on a query: the rows it matches deleted, how many (v0.11).
     Delete,
     /// `update([...])` on a query: `(field, value)` written to every row it matches, `updated_at`
@@ -2134,6 +2136,13 @@ impl T<'_, '_> {
             return Some(None);
         }
         let (tenant, ty) = self.expr(line, arg)?;
+        if let Some(app) = self.ctx.app.filter(|a| a.driver == Some(ir::Driver::MySql))
+            && let Some((construct, evidence)) =
+                crate::mysql_queries::refused_value(&tenant, &self.numbers, app)
+        {
+            self.app_gap(line, construct, evidence);
+            return Some(None);
+        }
         let Ty::Model(model) = ty else {
             self.app_gap(
                 line,
@@ -2487,6 +2496,14 @@ impl T<'_, '_> {
                     ignored: ignored.clone(),
                 })))
             }
+            // On MySQL the callee may compare a column with it, a JSON number as a number.
+            (Ty::Str | Ty::Opt(_), Ty::Json)
+                if !matches!(v, E::InputField(..))
+                    && self.app()?.driver == Some(ir::Driver::MySql)
+                    && v.input_raw(true).is_some() =>
+            {
+                v.input_raw(true)
+            }
             (_, Ty::Json) => Some(self.to_json(v, from)),
             (Ty::Model(a), Ty::OptModel(b)) if a == b => Some(E::Some(Box::new(v))),
             // Where PHP knows the value is there (a branch after a null check).
@@ -2760,6 +2777,17 @@ impl T<'_, '_> {
             {
                 self.request_integer(line, e)
             }
+            Expr::MethodCall {
+                object,
+                method,
+                args,
+                nullsafe: false,
+            } if self.is_request(object)
+                && method == "float"
+                && self.ctx.mode != Mode::Middleware =>
+            {
+                Some(self.request_float(line, args))
+            }
             // `$request->filled('key')` (Laravel 13 `InteractsWithData::filled`): the request has the
             // key, with a value that isn't null or blank text.
             Expr::MethodCall {
@@ -2928,6 +2956,7 @@ impl T<'_, '_> {
             }
             Expr::Empty(_) => self.empty_test(line, e),
             Expr::Unary(UnOp::CastInt, _) => self.app_int_cast(line, e),
+            Expr::Unary(UnOp::CastFloat, x) => self.float_cast(line, x),
             Expr::Binary(BinOp::Coalesce, l, r) => self.coalesce(line, l, r),
             Expr::Binary(BinOp::Add, _, _) => self.app_sum(line, e),
             Expr::Call(name, args) if name == "bin2hex" && args.len() == 1 => {
@@ -5275,6 +5304,14 @@ pub(super) fn reads_raw(body: &[Stmt]) -> bool {
     hit
 }
 
+/// Whether the column holds days or points in time.
+fn time_column(f: &ir::Field) -> bool {
+    matches!(
+        f.ty,
+        FieldType::Date | FieldType::Timestamp | FieldType::DateTime
+    )
+}
+
 /// The type every branch's value fits: the same type, or JSON for text, numbers and JSON.
 fn unify(tys: &[Ty]) -> Option<Ty> {
     let first = tys.first()?.clone();
@@ -5743,16 +5780,6 @@ impl T<'_, '_> {
             );
             return None;
         };
-        if app.driver == Some(ir::Driver::MySql)
-            && let Some(reason) = crate::mysql::nested_query(&m)
-        {
-            self.app_gap(
-                m.line,
-                "unverified MySQL application method",
-                format!("`{key}`: {reason}"),
-            );
-            return None;
-        }
         let rust = {
             let mut names_ = app.names.borrow_mut();
             let mut base = format!(
@@ -5978,8 +6005,10 @@ impl T<'_, '_> {
         t.touched = super::loads::touched(&m.body);
         t.load_uses = super::loads::uses(&m.body);
         t.foldable = super::foldable_vars(&m.body);
+        t.filled = super::loops::filled(&m.body);
         t.request_var = request_var;
         t.originals = super::stmt_addresses(&m.body);
+        t.compared = crate::mysql_queries::compared(&m.body);
         // A private method's text parameters bound to the literals its calls pass (v0.12).
         t.param_values = super::views::param_literals(&c, m, &file);
         t.declared = (
@@ -6795,14 +6824,22 @@ impl T<'_, '_> {
                     let saved: Vec<_> = calls.into_iter().filter(|(_, e)| e != "updated").collect();
                     return Some(self.observer_effects(line, var, &saved));
                 }
+                if !self.refill_sent(var, &m, &sent) {
+                    self.app_gap(
+                        line,
+                        "JSON of a model whose update() sets a column only when another one changed",
+                        format!("`{}`", m.name),
+                    );
+                    return Some(None);
+                }
                 // The change check, when every value is compared as PHP compares it.
                 let mut fill = Vec::new();
                 let mut why = None;
                 for (f, _, v) in &sets {
                     let field = m.fields.iter().find(|x| x.name == *f)?.clone();
                     let encrypted = matches!(v, E::App(a) if matches!(&**a, AppE::Column { col, .. } if col.encrypted));
-                    match self.compare_of(&m, &field) {
-                        Ok(c) if Self::compared_write(v, c) && !encrypted => {
+                    match self.fill_compare(&m, &field, v) {
+                        Ok(Some(c)) if !encrypted => {
                             fill.push((f.clone(), v.clone(), c));
                         }
                         Ok(_) => {
@@ -8208,8 +8245,8 @@ impl T<'_, '_> {
                 return Some(None);
             };
             let field = m.fields.iter().find(|x| x.name == name)?.clone();
-            let why = match self.compare_of(m, &field) {
-                Ok(c) if Self::compared_write(&value, c) => {
+            let why = match self.fill_compare(m, &field, &value) {
+                Ok(Some(c)) => {
                     sets.push((name, value, c));
                     continue;
                 }
@@ -8287,6 +8324,21 @@ impl T<'_, '_> {
             Some(sent) => sent,
             None => (v, ty),
         };
+        if f.number.is_some() && !encrypted {
+            let (v, from_opt) = self.number_value(line, m, &f, (v, ty), shown)?;
+            return Some((
+                f.name.clone(),
+                E::App(Box::new(AppE::Column {
+                    value: Box::new(v),
+                    col: ColTy {
+                        ty: f.ty.clone(),
+                        nullable: f.nullable,
+                        from_opt,
+                        encrypted,
+                    },
+                })),
+            ));
+        }
         // Text into a `date`-cast attribute (v0.12): PostgreSQL's `date` column keeps the day of
         // the `Y-m-d H:i:s` text Eloquent stores; on another driver the generated code fails
         // closed at run time (`crate::php::date_cast_from_text`). A model pinned to a
@@ -8441,6 +8493,21 @@ impl T<'_, '_> {
                     f.nullable,
                 )
             }
+            // PHP binds `true` as 1, and the model goes on holding `true`.
+            Ty::Bool if want == Ty::Int && !shown => (
+                E::App(Box::new(AppE::Php {
+                    op: "bind_int",
+                    args: vec![self.to_json(v, &ty)],
+                })),
+                false,
+            ),
+            Ty::Opt(inner) if **inner == Ty::Bool && want == Ty::Int && f.nullable && !shown => (
+                E::App(Box::new(AppE::Php {
+                    op: "bind_opt_int",
+                    args: vec![self.to_json(v, &ty)],
+                })),
+                true,
+            ),
             // Text no rule says is a number (`exists:categories,id` alone) into an integer
             // column: the number it spells (`crate::php::int_from_text`).
             Ty::Str if want == Ty::Int && !shown => (int_from_text(v, "int_from_text"), false),
@@ -8733,6 +8800,16 @@ impl T<'_, '_> {
         if !self.runtime_gaps.contains(&gap) {
             self.runtime_gaps.push(gap);
         }
+    }
+
+    /// Whether PHP's JSON shows the column as a time where the column's own type is a day. SQLite's
+    /// type of a day keeps the text it holds.
+    fn dated(&self, f: &ir::Field) -> bool {
+        f.ty == FieldType::Date
+            && f.uncast_time.is_none()
+            && self
+                .app()
+                .is_some_and(|app| app.driver != Some(ir::Driver::Sqlite))
     }
 
     fn sqlite_date_projection(&self, model: &ir::Model, field: &ir::Field) {
@@ -9577,6 +9654,16 @@ impl T<'_, '_> {
             .find(|f| column_of(f) == fk_col)?
             .clone();
         let local = m.fields.iter().find(|f| column_of(f) == local_col)?.clone();
+        if app.driver == Some(ir::Driver::MySql)
+            && !crate::mysql_queries::relation_joins(app, &m, &rel)
+        {
+            self.app_gap(
+                line,
+                "MySQL relation whose keys are of different types",
+                format!("`{model}::{method}()`"),
+            );
+            return Some(None);
+        }
         // `$x->relation()` on a model that may be null, without `?->`: PHP's `Error` when it is.
         let (o, optional) = if optional && !nullsafe {
             (
@@ -9610,6 +9697,45 @@ impl T<'_, '_> {
             vec![(fk.name.clone(), "eq_raw", value)],
             Some((o, optional)),
         )))
+    }
+
+    /// On MySQL, the JSON text (or null) `find()` and `whereKey()` compare the key `f` of `m` with
+    /// when they are given `x`. `Ok(None)`: `x` as it is; `Err`: a gap.
+    pub(super) fn key_as_text(
+        &mut self,
+        line: u32,
+        m: &ir::Model,
+        f: &ir::Field,
+        x: &E,
+        xt: &Ty,
+    ) -> Result<Option<E>, ()> {
+        let scalar = |t: &Ty| matches!(t, Ty::Int | Ty::Float | Ty::Bool | Ty::Str | Ty::Json);
+        let given = scalar(xt) || matches!(xt, Ty::Opt(t) if scalar(t));
+        if !given || crate::mysql_queries::is_text(x, xt, &self.numbers) {
+            return Ok(None);
+        }
+        match m.writes.text_key() {
+            Some(true) => {
+                let x = if *xt == Ty::Json {
+                    x.clone()
+                } else {
+                    E::ToJson(Box::new(x.clone()))
+                };
+                Ok(Some(E::App(Box::new(AppE::Php {
+                    op: "key_text",
+                    args: vec![x],
+                }))))
+            }
+            None if f.ty == FieldType::Text => {
+                self.app_gap(
+                    line,
+                    "MySQL find() by a text key whose model's key type isn't known",
+                    format!("`{}`: PHP compares with the value or with its text", m.name),
+                );
+                Err(())
+            }
+            _ => Ok(None),
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -9649,6 +9775,41 @@ impl T<'_, '_> {
             // float4 there.
             if t.real4_gap(line, "query value", m, f) {
                 return None;
+            }
+            // On MySQL the value goes to the server as PHP binds it, whatever the column is: a
+            // number as a number, any other as its text. A date column is compared with the text
+            // of a point in time (`Connection::prepareBindings`: `Y-m-d H:i:s`).
+            let mysql = t.app()?.driver == Some(ir::Driver::MySql);
+            let (x, xt) = if mysql && f.ty == FieldType::Date && *xt == Ty::Time {
+                let text = AppE::Clock {
+                    op: "format",
+                    args: vec![x, E::Str("Y-m-d H:i:s".to_owned())],
+                };
+                (E::App(Box::new(text)), &Ty::Str)
+            } else {
+                (x, xt)
+            };
+            let given = match xt {
+                Ty::Json => true,
+                Ty::Int | Ty::Float | Ty::Bool | Ty::Str => field_ty(&f.ty).as_ref() != Some(xt),
+                Ty::Opt(inner) => {
+                    matches!(**inner, Ty::Int | Ty::Float | Ty::Bool | Ty::Str)
+                        && field_ty(&f.ty).as_ref() != Some(&**inner)
+                }
+                _ => false,
+            };
+            if given && mysql && !f.json_text && !matches!(f.ty, FieldType::Json) {
+                let x = if *xt == Ty::Json {
+                    x
+                } else {
+                    E::ToJson(Box::new(x))
+                };
+                // No bits: a column of dates, which is compared with a date only.
+                let bits = if time_column(f) { 0 } else { 64 };
+                return Some(E::App(Box::new(AppE::Php {
+                    op: "int_key",
+                    args: vec![x, E::Int(bits), E::Str(op.to_owned())],
+                })));
             }
             // A `date` column without a date cast: PHP binds the value as given and the column
             // holds the text as stored, which the time table has no rows for.
@@ -9692,17 +9853,7 @@ impl T<'_, '_> {
                     args: vec![x, E::Int(bits), E::Str(op.to_owned())],
                 })));
             }
-            // PDO binds integers and booleans numerically. Comparing a MySQL text
-            // column to a number can match entirely different rows than its string
-            // spelling. Check the original value before any text conversion.
             let (x, from_opt) = match xt {
-                Ty::Json if want == Ty::Str && t.app()?.driver == Some(ir::Driver::MySql) => (
-                    E::App(Box::new(AppE::Php {
-                        op: "sent_opt_text",
-                        args: vec![x, E::Bool(true)],
-                    })),
-                    true,
-                ),
                 a if *a == want => (x, false),
                 Ty::Opt(inner) if **inner == want => (x, true),
                 // Text on SQLite's one-byte integer column: the integer it spells.
@@ -9773,13 +9924,40 @@ impl T<'_, '_> {
         };
         let filter_value = |t: &mut Self, f: &ir::Field, v: &Expr, op: &str| -> Option<E> {
             let (x, xt) = t.expr(line, v)?;
-            if f.ty == FieldType::Text
-                && t.app()?.driver == Some(ir::Driver::MySql)
+            if t.app()?.driver == Some(ir::Driver::MySql)
                 && let Some(raw) = x.input_raw(true)
             {
                 return to_column(t, f, raw, &Ty::Json, op);
             }
             to_column(t, f, x.for_column(), &xt, op)
+        };
+        // The value of `find()` or `whereKey()`: on MySQL the text of it where the model's key type
+        // is `string`, as `Builder::whereKey()` casts it before it binds it.
+        let key_value = |t: &mut Self, f: &ir::Field, x: E, xt: &Ty| -> Option<E> {
+            if t.app()?.driver == Some(ir::Driver::MySql) {
+                match t.key_as_text(line, m, f, &x, xt) {
+                    Ok(Some(text)) => {
+                        return Some(E::App(Box::new(AppE::Php {
+                            op: "int_key",
+                            args: vec![text, E::Int(64), E::Str("eq".to_owned())],
+                        })));
+                    }
+                    Ok(None) => {}
+                    Err(()) => return None,
+                }
+            }
+            to_column(t, f, x.for_column(), xt, "eq")
+        };
+        // The request's own value as it was sent, where the key's text is asked for.
+        let key_given = |t: &mut Self, v: &Expr| -> Option<(E, Ty)> {
+            let (x, xt) = t.expr(line, v)?;
+            if t.app()?.driver == Some(ir::Driver::MySql)
+                && m.writes.text_key() == Some(true)
+                && let Some(raw) = x.input_raw(true)
+            {
+                return Some((raw, Ty::Json));
+            }
+            Some((x, xt))
         };
         let guard = |q: &mut AppQuery, f: &ir::Field, v: E| -> E {
             match v {
@@ -9879,7 +10057,13 @@ impl T<'_, '_> {
             }
             ("whereKey", 1) => {
                 let f = m.fields.iter().find(|f| f.name == "id" || f.key)?.clone();
-                let v = filter_value(self, &f, pos(0)?, "eq")?;
+                let (x, xt) = key_given(self, pos(0)?)?;
+                let v = match x.input_raw(true) {
+                    Some(raw) if self.app()?.driver == Some(ir::Driver::MySql) => {
+                        key_value(self, &f, raw, &Ty::Json)?
+                    }
+                    _ => key_value(self, &f, x, &xt)?,
+                };
                 let v = guard(q, &f, v);
                 q.filters.push((f.name.clone(), "eq", v));
             }
@@ -9907,6 +10091,10 @@ impl T<'_, '_> {
                 let f = field(self, pos(0)?)?;
                 let (v, vt) = self.expr(line, pos(1)?)?;
                 let kind = match f.ty {
+                    FieldType::Json => "",
+                    _ if self.app()?.driver == Some(ir::Driver::MySql) && time_column(&f) => "",
+                    // On MySQL each value goes to the server as PHP binds it, on any column.
+                    _ if self.app()?.driver == Some(ir::Driver::MySql) && !f.json_text => "i64",
                     FieldType::Text => "text",
                     FieldType::I64 => "i64",
                     FieldType::I32 => "i32",
@@ -10060,8 +10248,24 @@ impl T<'_, '_> {
                     return None;
                 };
                 let mut cols = Vec::new();
+                let mut alone = self.app()?.driver == Some(ir::Driver::MySql);
                 for item in items {
                     let f = field(self, &item.value)?;
+                    alone &= !f.json_text
+                        && matches!(
+                            f.ty,
+                            FieldType::I16
+                                | FieldType::I32
+                                | FieldType::I64
+                                | FieldType::F32
+                                | FieldType::F64
+                                | FieldType::Bool
+                                | FieldType::Text
+                                | FieldType::Decimal
+                                | FieldType::Date
+                                | FieldType::Timestamp
+                                | FieldType::DateTime
+                        );
                     // The models' JSON leaves a hidden column out (`$hidden`), or shows its
                     // cast's value (a security cast), not the column as it's stored.
                     if f.hidden {
@@ -10083,9 +10287,12 @@ impl T<'_, '_> {
                     }
                     self.sqlite_date_projection(m, &f);
                     let column = column_of(&f).to_owned();
-                    cols.push((f.name, column));
+                    let dated = self.dated(&f);
+                    cols.push((f.name, column, dated));
                 }
-                q.end = QEnd::GetFields(cols);
+                // A row of laravel-rust's is a tuple of at most 16 columns.
+                alone &= (1..=16).contains(&cols.len());
+                q.end = QEnd::GetFields(cols, alone);
                 *ty = Ty::Json;
                 *ended = true;
             }
@@ -10128,14 +10335,19 @@ impl T<'_, '_> {
                 let v = if meth == "findOrFail" {
                     // `ModelNotFoundException` prints the key as the app gave it: bound once
                     // (`FIND_KEY`), the query takes it in its column's form.
-                    let (x, xt) = self.expr(line, pos(0)?)?;
-                    let v =
-                        to_column(self, &f, E::Var(FIND_KEY.to_owned(), xt.clone()), &xt, "eq")?;
+                    let (x, xt) = key_given(self, pos(0)?)?;
+                    let v = key_value(self, &f, E::Var(FIND_KEY.to_owned(), xt.clone()), &xt)?;
                     // Text of a number finds its row, and the message prints the same.
                     q.find_key = Some((x.for_column(), xt));
                     v
                 } else {
-                    filter_value(self, &f, pos(0)?, "eq")?
+                    let (x, xt) = key_given(self, pos(0)?)?;
+                    match x.input_raw(true) {
+                        Some(raw) if self.app()?.driver == Some(ir::Driver::MySql) => {
+                            key_value(self, &f, raw, &Ty::Json)?
+                        }
+                        _ => key_value(self, &f, x, &xt)?,
+                    }
                 };
                 let v = guard(q, &f, v);
                 q.end = QEnd::Find(v, meth == "findOrFail");
@@ -10179,6 +10391,7 @@ impl T<'_, '_> {
                         );
                         return None;
                     }
+                    None if self.dated(&f) => q.end = QEnd::PluckCast(f.name.clone(), "date"),
                     None => q.end = QEnd::Pluck(f.name.clone()),
                 }
                 self.sqlite_date_projection(m, &f);
@@ -10215,7 +10428,18 @@ impl T<'_, '_> {
             }
             ("update", 1) if last => {
                 self.mass_write_ok(line, q, "update")?;
-                let sets = self.mass_update_values(line, m, pos(0)?)?;
+                let mut sets = self.mass_update_values(line, m, pos(0)?)?;
+                if self.app()?.driver == Some(ir::Driver::MySql) {
+                    // The server refuses a number its column can't hold, once a row matches.
+                    for (_, v) in &mut sets {
+                        if let E::App(a) = v
+                            && let AppE::Column { col, .. } = &mut **a
+                            && matches!(col.ty, FieldType::I16 | FieldType::I32)
+                        {
+                            col.ty = FieldType::I64;
+                        }
+                    }
+                }
                 q.end = QEnd::Update(sets);
                 *ty = Ty::Int;
                 *ended = true;

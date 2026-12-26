@@ -101,7 +101,7 @@
       "file": "models/herbarium.go",
       "source": "app/Models/Herbarium.php",
       "details": {
-        "fields": 4,
+        "fields": 1,
         "relations": 0
       }
     },

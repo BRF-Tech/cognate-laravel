@@ -1808,6 +1808,17 @@ impl T<'_, '_> {
                     );
                     return None;
                 }
+                if !Self::float_as_given(&v)
+                    && self.compare_of(&m, &f) == Ok(super::upsert::Cmp::FloatText)
+                {
+                    self.gap(
+                        line,
+                        GapClass::NotYet,
+                        "a request's number set on a float attribute without a cast",
+                        format!("`{model}::{column}`: PHP compares its text as it was sent"),
+                    );
+                    return None;
+                }
                 (field, v, "=")
             }
             php::AssignOp::Add | php::AssignOp::Sub

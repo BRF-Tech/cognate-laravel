@@ -3,11 +3,11 @@
 <head>
     <meta charset="utf-8">
     <meta name="request-id" content="{{ (nonce)|php }}">
-    <title>{{ (note.title)|php }}</title>
+    <title>{{ (php_held(note, "title").title)|php }}</title>
 </head>
 <body>
-    <h1>{{ (note.title)|php }}</h1>
-    <p class="body">{{ (note.body)|php }}</p>
-    <p class="meta">Created {{ ((note.created_at)|php_iso8601)|php }} by {{ ((note.user.name if (note.user.name is defined and note.user.name is not none) else "nobody"))|php }}</p>
+    <h1>{{ (php_held(note, "title").title)|php }}</h1>
+    <p class="body">{{ (php_held(note, "body").body)|php }}</p>
+    <p class="meta">Created {{ ((php_held(php_held(note, "created_at").created_at, "toIso8601String()"))|php_iso8601)|php }} by {{ ((php_quiet(php_quiet(note).user).name if (php_quiet(php_quiet(note).user).name is defined and php_quiet(php_quiet(note).user).name is not none) else "nobody"))|php }}</p>
 </body>
 </html>{{ "\n" }}
