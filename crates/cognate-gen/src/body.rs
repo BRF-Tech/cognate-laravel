@@ -3409,7 +3409,7 @@ fn descending(direction: &Expr) -> Option<bool> {
 
 /// `in_array()`'s third argument: `false` when it isn't given, `None` when it isn't a written
 /// `true` or `false`.
-fn strict_argument(args: &[Arg]) -> Option<bool> {
+fn strict_argument(args: &[php::Arg]) -> Option<bool> {
     match args.get(2) {
         None => Some(false),
         Some(a) if a.name.is_none() && !a.spread => bool_literal(&a.value),
@@ -8629,10 +8629,10 @@ mod tests {
     #[test]
     fn only_a_written_flag_makes_in_array_strict() {
         let strict = |third: Option<Expr>| {
-            let args: Vec<Arg> = [Expr::Int(1), Expr::Array(Vec::new())]
+            let args: Vec<php::Arg> = [Expr::Int(1), Expr::Array(Vec::new())]
                 .into_iter()
                 .chain(third)
-                .map(|value| Arg {
+                .map(|value| php::Arg {
                     name: None,
                     value,
                     spread: false,
