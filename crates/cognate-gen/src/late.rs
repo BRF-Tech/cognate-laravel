@@ -64,7 +64,7 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
         }
         "trans_text" => "a translation key that names a group of lines, read as text",
         "int_arithmetic" => "an integer operation whose result may leave the integers",
-        "in_array_loose" => "`in_array()` of values of different types",
+        "in_array_loose" => "`in_array()` of two arrays without `strict`",
         "mb_strtolower" | "mb_strtoupper" => "a letter whose case PHP versions change differently",
         "int_key" | "text_int_key" | "json_get_key" | "json_index" => {
             "a key of another type than the code reads"

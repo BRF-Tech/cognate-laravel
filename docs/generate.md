@@ -1718,8 +1718,8 @@ The guards, each with its reason:
   stops before its row is written.
 - **`hash()` and `hash_hmac()` with another algorithm than `sha256`** in a translated service:
   only `sha256` is written.
-- **`in_array()` without `strict` between values of different types**, and **`unique()` of arrays,
-  booleans or `null`**: PHP's loose comparison of those isn't translated.
+- **`in_array()` without `strict` of an array in an array**, when both have the same size, and
+  **`unique()` of arrays, booleans or `null`**: PHP's loose comparison of those isn't translated.
 - **`orderBy()` with a direction that isn't `asc` or `desc` written in the code** (in any case):
   one sent with the request, held in a variable, or text PHP refuses with an exception.
 - **`in_array()` with a third argument that isn't `true` or `false` written in the code**, in a
