@@ -126,3 +126,24 @@ func TestDayChangedWhereTheClocksSkipMidnight(t *testing.T) {
 		}
 	}
 }
+
+func TestDayWithoutAMidnight(t *testing.T) {
+	defer func(z *time.Location) { Zone = z }(Zone)
+	for zone, day := range map[string]string{"America/Sao_Paulo": "2018-11-04", "Asia/Beirut": "2021-03-28", "America/Havana": "2024-03-10", "Europe/Berlin": "2026-03-29"} {
+		loc, err := time.LoadLocation(zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		Zone = loc
+		for _, text := range []string{day, day + " 00:30:00", day + " 12:00:00", day + " 23:59:59"} {
+			at, err := DayFromText(text)
+			if err != nil || DBTime(at).Format("2006-01-02") != day {
+				t.Errorf("%s in %s is written as %v, %v", text, zone, DBTime(at), err)
+			}
+			read, err := readDBTime(time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, time.UTC))
+			if err != nil || !read.Equal(at) {
+				t.Errorf("%s in %s is held as %v and read as %v, %v", text, zone, at, read, err)
+			}
+		}
+	}
+}
