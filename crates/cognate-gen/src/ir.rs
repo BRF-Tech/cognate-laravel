@@ -467,6 +467,9 @@ pub struct BridgeWiring {
     pub session_user: Option<SessionUser>,
 }
 
+/// The Laravel Rust app's own `guest`, for a home other than `/`: a [`MiddlewareRef::Stub`].
+pub const GUEST_MIDDLEWARE: &str = "laravel_guest";
+
 /// What the generated app asks of the user in PHP's session (`session/touch` with `user`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionUser {

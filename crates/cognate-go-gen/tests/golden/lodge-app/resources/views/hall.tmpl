@@ -1,4 +1,7 @@
 <h1>The hall</h1>
 {{if (jtruthy (notnone (user)))}}<p>Welcome back, {{out (php (get (held (user) "name") "name"))}}.</p>
+<form method="POST" action="/logout">
+    {{out (csrf_field)}}    <button type="submit">Leave</button>
+</form>
 {{end}}{{if (jtruthy (isnone (user)))}}<p>Welcome, guest.</p>
 {{end}}

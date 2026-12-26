@@ -13123,6 +13123,40 @@ fn a_page_reads_the_user_of_phps_session() {
     .check(&|| options("diff-app"));
 }
 
+/// A remember-me cookie logs its user in when the request first asks who is logged in. So every read
+/// of the user says it asks, but the one a handler makes for its view, which asks for itself.
+#[test]
+fn every_read_of_the_user_says_it_asks() {
+    let generated = cognate_gen::generate(&options("lodge-app")).unwrap();
+    let file = |path: &str| {
+        let file = generated.files.iter().find(|f| f.path == path);
+        file.unwrap_or_else(|| panic!("no {path}")).contents.clone()
+    };
+    let mut asked = 0;
+    for f in &generated.files {
+        for line in f.contents.lines().filter(|l| l.contains("request.user::<")) {
+            let told = line.matches("crate::php::asks(request.user::<").count();
+            let given = usize::from(line.contains("\"cognate::user\": "));
+            let read = line.matches("request.user::<").count();
+            assert_eq!(read, told + given, "{line}");
+            asked += told;
+        }
+    }
+    assert!(asked > 0);
+    let view = file("src/views.rs");
+    let user = view.split("fn php_user(").nth(1).unwrap();
+    let user = user.split("\n}").next().unwrap();
+    assert!(user.contains("crate::php::user_asked()"));
+    let session = file("src/php_session.rs");
+    let pages = session.split("const USER_PAGES").nth(1).unwrap();
+    let pages = pages.split("];").next().unwrap();
+    let want = [("/desk", true), ("/login", true), ("/", false)];
+    for (uri, asks) in want {
+        assert_eq!(pages.contains(&format!("\"{uri}\"")), asks, "{uri}");
+    }
+    assert!(session.contains("const ALWAYS_ASKS: bool = true;"));
+}
+
 /// The touch keeps a guest's page only where nothing but `auth` decides the answer.
 #[test]
 fn the_touch_keeps_a_guests_page_only_where_auth_answers_first() {

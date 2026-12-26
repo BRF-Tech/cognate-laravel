@@ -2771,18 +2771,16 @@ impl<'a, 'c> Gen<'a, 'c> {
             LoginE::User {
                 via: Via::Session,
                 model,
+                asks: true,
             } => {
                 self.model(model)?;
                 self.uses("app/models");
-                self.uses("go.laravel.com/auth");
+                self.uses("app/php");
                 let t = self.temp();
-                self.line(&format!("{t} := auth.User[models.{model}](r)"));
+                self.line(&format!("{t} := php.User[models.{model}](r)"));
                 Ok((t, Ty::OptModel(model.clone())))
             }
-            LoginE::User {
-                via: Via::Token,
-                model,
-            } => {
+            LoginE::User { model, .. } => {
                 self.model(model)?;
                 self.uses("app/models");
                 self.uses("go.laravel.com/auth");

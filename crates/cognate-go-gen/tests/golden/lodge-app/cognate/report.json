@@ -12,7 +12,7 @@
     "app": "lodge-app",
     "php_facts": {
       "schema": "cognate.php-facts/1",
-      "generated_at": "2026-12-25T20:55:24Z"
+      "generated_at": "2026-12-26T00:56:04Z"
     },
     "database": {
       "driver": "sqlite",
@@ -631,7 +631,7 @@
         "answer": "authenticated",
         "middleware": [],
         "by": "generator proposal (to review)",
-        "at": "2026-12-25",
+        "at": "2026-12-26",
         "binds": {
           "input": {
             "file": "app/Http/Controllers/DoorController.php",
