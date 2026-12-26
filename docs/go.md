@@ -290,7 +290,7 @@ belong in PHP's session unless this app served the browser the form's page (`php
 `routes.ValidatesFirst`; [the rule](connector.md#a-form-the-generated-app-refuses)). A form this app
 serves has the token of PHP's session (`php.WithPageToken`), so either app accepts it. Tests: `templates/php/php_test.go`
 (`TestOnlyAHeldRequestOnAFlashReaderBehindTheConnectorPeeks`, `TestAFlashNeverRendersSilently`,
-`TestAFlashReaderIsItsPHPRoute`), `tests/bridge-tests` (a refused form, and the token its page has), go/bridge's `TestSessionTouch` and
+`TestAFlashReaderIsItsPHPRoute`), `tests/bridge-tests` (a refused form, and the token its page has), `tests/forward-tests` (the forwarded routes), go/bridge's `TestSessionTouch` and
 `TestFlashRerouteDirectiveMatchesTheVectors`.
 
 ## What Laravel Go doesn't have
@@ -469,8 +469,9 @@ Golden: `golden/errors-app/php/error_callbacks.go`.
 ### The bridge and tenants in the generated app
 
 An app that forwards prefixes to PHP (`http_forward`) gets `bridgeapp/bridge.go`:
-`bridge.New(bridge.ConfigFrom(env), APP_KEY)` in `Configure`, `Client.ForwardRoutes` on the
-bare router, and `bridge.WithReplay` carrying a checked replay to PHP on a forwarded path
+`bridge.New(bridge.ConfigFrom(env).Forwarding(APP_KEY, forward...), APP_KEY)` in `Configure`, where
+`forward` is the app's list of prefixes (COGNATE_BRIDGE_FORWARD adds to it), `Client.ForwardRoutes` on
+the bare router, and `bridge.WithReplay` carrying a checked replay to PHP on a forwarded path
 (`php.Replay.Forward`). go.mod requires `github.com/brf-tech/cognate-laravel/go` with a `replace` from
 `--cognate-go-path`. `.env.example` carries COGNATE_BRIDGE_URL and COGNATE_BRIDGE_FORWARD (Livewire's
 endpoint prefix as `{livewire}`). An act-as on a guard only PHP logs users in to is passed on

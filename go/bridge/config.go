@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -65,7 +66,8 @@ type Config struct {
 	PoolIdleTimeout time.Duration
 	// Forward lists the path prefixes the client may forward to PHP. A prefix matches itself
 	// and the paths below it; one ending in $ matches only its exact path. Empty: nothing is
-	// forwarded. The PHP side has its own list (cognate-bridge.forward.prefixes).
+	// forwarded. [Config.Forwarding] adds to it. The PHP side has its own list
+	// (cognate-bridge.forward.prefixes).
 	Forward []string
 	// ForwardMaxBody is the largest forwarded request body, in bytes.
 	ForwardMaxBody int64
@@ -203,6 +205,15 @@ func ParsePrefixes(list, appKey string) []string {
 	}
 
 	return prefixes
+}
+
+// Forwarding returns c with prefixes added to Forward, each read as COGNATE_BRIDGE_FORWARD's are
+// ([ParsePrefixes]). A generated app adds the prefixes of the routes it leaves to PHP, so they are
+// forwarded with or without the variable.
+func (c Config) Forwarding(appKey string, prefixes ...string) Config {
+	c.Forward = slices.Concat(c.Forward, ParsePrefixes(strings.Join(prefixes, ","), appKey))
+
+	return c
 }
 
 // Forwards reports whether path is under one of c.Forward's prefixes: a prefix matches itself

@@ -5083,7 +5083,8 @@ fixtures, with committed php-facts and schemas, and its output must match
   absolute destination, a destination without `/`, one in the `api` group) get the
   `route_redirects` handlers; `tests/redirect.rs` checks the rules on 35 cases against
   Laravel 13.45's answers (`tests/fixtures/redirect-cases.json`, `redirect-cases.php`).
-- `translate-app`: a few routes, a controller, a job, a command and a policy that exercise the
+- `translate-app`: a few routes (one a redirect whose status is a constant, which PHP answers), a
+  controller, a job, a command and a policy that exercise the
   body translator, and language files (`en`, `tr`, JSON, a package override), a translating view
   and translating handlers for localization; every body must be translated in full, except one
   command that holds dynamic PHP on purpose (`require $path`, `call_user_func()` after the

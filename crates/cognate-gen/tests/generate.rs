@@ -2978,8 +2978,12 @@ fn a_login_in_php_s_session_is_found_on_every_web_route() {
             serde_json::from_str(&std::fs::read_to_string(options(fixture).php_facts).unwrap())
                 .unwrap();
         let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
-        // The page of a package, with a session, is what makes this app use PHP's.
-        routes.retain(|r| package || !r["uri"].as_str().unwrap().starts_with("livewire"));
+        // The page of a package and the redirect, which PHP answers with a session, are what makes
+        // this app use PHP's.
+        routes.retain(|r| {
+            let uri = r["uri"].as_str().unwrap();
+            package || !(uri.starts_with("livewire") || uri == "old-posts")
+        });
         for (uri, name, class) in [
             ("posts/stats", "auth", "Authenticate"),
             ("len/{word}", "guest", "RedirectIfAuthenticated"),

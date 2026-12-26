@@ -21,9 +21,9 @@
     }
   },
   "summary": {
-    "units": 65,
+    "units": 66,
     "by_status": {
-      "forwarded": 2,
+      "forwarded": 3,
       "generated": 46,
       "partial": 17
     },
@@ -59,7 +59,7 @@
         "partial": 2
       },
       "route": {
-        "forwarded": 2,
+        "forwarded": 3,
         "generated": 19,
         "partial": 2
       },
@@ -69,10 +69,10 @@
     }
   },
   "routes": {
-    "total": 23,
-    "registered": 23,
+    "total": 24,
+    "registered": 24,
     "complete": 19,
-    "forwarded": 2,
+    "forwarded": 3,
     "body_only": 0,
     "stub_categories": {},
     "route_gaps": []
@@ -408,6 +408,26 @@
       "details": {
         "body": "translated",
         "diff_key": "GET up"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY old-posts",
+      "status": "forwarded",
+      "reasons": [
+        "the body only calls package APIs that read the browser's request (`laravel/framework route`); an adapter call runs without that request, so the route goes to PHP whole on its exact path"
+      ],
+      "bridged": [
+        {
+          "strategy": "http_forward",
+          "construct": "laravel/framework route",
+          "how": "the route is forwarded to the PHP app on `/old-posts$` (exact path): `Illuminate\\Routing\\RedirectController` belongs to `laravel/framework`; its controller is package code (the bridge can call exposed PHP methods, not package controllers)"
+        }
+      ],
+      "details": {
+        "body": "forwarded",
+        "diff_key": "GET old-posts",
+        "php": "Illuminate\\Routing\\RedirectController"
       }
     },
     {
@@ -1203,16 +1223,17 @@
   ],
   "bridge": {
     "by_strategy": {
-      "http_forward": 3
+      "http_forward": 4
     },
     "by_package": {
       "http_forward": {
         "App\\Services\\Reports\\Tally": 1,
+        "laravel/framework route": 1,
         "livewire/livewire": 2
       }
     },
     "wired": {
-      "http_forward": 3
+      "http_forward": 4
     },
     "unwired": {}
   },
@@ -1221,6 +1242,10 @@
     {
       "part": "route:GET|HEAD livewire-0a1b2c3d/js/{component}.js",
       "why": "`livewire/livewire`: The generated app forwards requests under `/livewire-0a1b2c3d` to the PHP app."
+    },
+    {
+      "part": "route:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY old-posts",
+      "why": "`laravel/framework route`: the route is forwarded to the PHP app on `/old-posts$` (exact path): `Illuminate\\Routing\\RedirectController` belongs to `laravel/framework`; its controller is package code (the bridge can call exposed PHP methods, not package controllers)"
     },
     {
       "part": "route:POST livewire-0a1b2c3d/update",

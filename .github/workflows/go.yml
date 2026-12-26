@@ -51,6 +51,7 @@ jobs:
             crates/cognate-go-gen/tests/golden/*/go.sum
             crates/cognate-go-gen/tests/app-tests/go.sum
             crates/cognate-go-gen/tests/bridge-tests/go.sum
+            crates/cognate-go-gen/tests/forward-tests/go.sum
             go/go.sum
       # Check every app even if an earlier one fails. Exercise the root package,
       # the runtime and any other packages with tests after the app builds.
@@ -103,6 +104,20 @@ jobs:
       # The golden bridge-app over HTTP, with a stand-in for the PHP app.
       - name: gofmt, go vet and the bridge tests
         working-directory: crates/cognate-go-gen/tests/bridge-tests
+        env:
+          GOFLAGS: -mod=readonly
+        run: |
+          set -euo pipefail
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt -l lists $unformatted"
+            exit 1
+          fi
+          go vet ./...
+          go test -count=1 ./...
+      # The golden translate-app over HTTP: the routes PHP answers whole reach its stand-in.
+      - name: gofmt, go vet and the forward tests
+        working-directory: crates/cognate-go-gen/tests/forward-tests
         env:
           GOFLAGS: -mod=readonly
         run: |

@@ -6,6 +6,7 @@
 //
 // Forwarded prefixes (http_forward), whose requests PHP answers whole:
 // Forwarded: /livewire-0a1b2c3d (livewire/livewire; 2 PHP routes).
+// Forwarded: /old-posts$ (laravel/framework route; 1 PHP routes).
 package bridgeapp
 
 import (
@@ -25,18 +26,24 @@ var Client *bridge.Client
 // reroute).
 var appKey string
 
+// forward lists the forwarded prefixes. COGNATE_BRIDGE_FORWARD adds to them.
+var forward = []string{
+	"{livewire}",
+	"/old-posts$",
+}
+
 // Setup builds the client from the environment; a configuration the client refuses stops the
 // app from starting.
 func Setup(env *config.Env) {
 	appKey = env.String("APP_KEY", "")
-	client, err := bridge.New(bridge.ConfigFrom(env), appKey)
+	client, err := bridge.New(bridge.ConfigFrom(env).Forwarding(appKey, forward...), appKey)
 	if err != nil {
 		panic("bridge: " + err.Error())
 	}
 	Client = client
 }
 
-// Forward registers the forwarded prefixes (COGNATE_BRIDGE_FORWARD) on the bare router.
+// Forward registers the forwarded prefixes (forward, COGNATE_BRIDGE_FORWARD) on the bare router.
 func Forward(route *routing.Router) {
 	if Client != nil {
 		Client.ForwardRoutes(route)

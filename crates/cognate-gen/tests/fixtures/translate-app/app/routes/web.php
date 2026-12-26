@@ -29,3 +29,4 @@ Route::get('/hi/{who}', fn (string $who) => redirect()->route('hello', ['name' =
 Route::post('/users/{name}', [\App\Http\Controllers\UserController::class, 'store']);
 Route::post('/users/{user}/password/{password}', [\App\Http\Controllers\UserController::class, 'password']);
 Route::get('/ip', fn (\Illuminate\Http\Request $request) => ['known' => $request->ip() !== null]);
+Route::redirect('/old-posts', '/posts/stats', \Illuminate\Http\Response::HTTP_MOVED_PERMANENTLY);

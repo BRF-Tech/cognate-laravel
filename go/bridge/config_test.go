@@ -102,6 +102,22 @@ func TestForwardedPrefixesMatchWholeSegments(t *testing.T) {
 	}
 }
 
+func TestForwardingAddsToTheSetting(t *testing.T) {
+	set := make([]string, 1, 4)
+	set[0] = "/admin"
+	cfg := Config{Forward: set}
+	got := cfg.Forwarding(testAppKey, "{livewire}", "/legacy/posts$", "/admin")
+	if want := []string{"/admin", Livewire(testAppKey), "/legacy/posts$", "/admin"}; !reflect.DeepEqual(got.Forward, want) {
+		t.Errorf("forward %v, want %v", got.Forward, want)
+	}
+	if other := cfg.Forwarding(testAppKey, "/other"); !got.Forwards("/legacy/posts") || other.Forwards("/legacy/posts") || len(cfg.Forward) != 1 {
+		t.Errorf("one call changed another's: %v, %v, %v", cfg.Forward, got.Forward, other.Forward)
+	}
+	if none := (Config{}).Forwarding(testAppKey); len(none.Forward) != 0 {
+		t.Errorf("no prefixes: %v", none.Forward)
+	}
+}
+
 func TestForwardPatterns(t *testing.T) {
 	got := ForwardPatterns([]string{"/admin", "/admin", "/home$", "/", "/admin$"})
 	want := []string{"/admin", "/admin/{path...}", "/home", "/{path...}"}

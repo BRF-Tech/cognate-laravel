@@ -11,6 +11,7 @@ return [
     'forward' => [
         'prefixes' => [
             '{livewire}', // livewire/livewire
+            '/old-posts$', // laravel/framework route
         ],
     ],
 
