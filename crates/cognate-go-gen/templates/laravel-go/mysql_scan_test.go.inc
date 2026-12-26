@@ -147,3 +147,16 @@ func TestDayWithoutAMidnight(t *testing.T) {
 		}
 	}
 }
+
+type givenRow struct{}
+
+func (givenRow) PHPArray() Object { return Object{{Key: "id", Value: 1}, {Key: "raw", Value: "2.00"}} }
+
+func TestAModelShowsTheNumberItWasGiven(t *testing.T) {
+	want := `{"id":1,"raw":"2"}`
+	for _, row := range []any{givenRow{}, givenRow{}.PHPArray()} {
+		if got := JSONEncode(JSONGivenSent(row, "raw", "2", true), 0); got != want {
+			t.Errorf("%T: %s", row, got)
+		}
+	}
+}
