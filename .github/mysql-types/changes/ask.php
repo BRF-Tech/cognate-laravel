@@ -44,6 +44,14 @@ foreach (['', '0', '00', '-0', '1', '10', '010', '1e1', '1.0e1', '10x', '2.5', '
 }
 $cases[] = ['GET', 'listed/mixed', null];
 $cases[] = ['GET', 'listed/once', null];
+foreach (['10', '1e1', '1E1', '1', '1.0', '1.50', '0.5', '9223372036854775808.0', '9223372036854775808', 'a', ''] as $code) {
+    foreach (['exponent', 'capital', 'withWord', 'withDigit', 'half', 'whole', 'point', 'spaceBefore', 'spaceAfter', 'zero', 'past', 'held', 'constant', 'made', 'searched', 'service', 'serviceSearched', 'serviceGiven', 'serviceWords', 'guarded'] as $path) {
+        $cases[] = ['GET', "written/$path?code=$code", null];
+    }
+    foreach (['held', 'constant', 'words', 'sent'] as $path) {
+        $cases[] = ['GET', "plain/$path?code=$code&codes[]=1e1", null];
+    }
+}
 // PHP answers moved/computed itself (test-mysql-types.sh reads the report): no PHP runs behind a target.
 foreach (['written', 'plain'] as $path) {
     $cases[] = ['GET', "moved/$path", null];

@@ -70,9 +70,9 @@ class SortedController extends Controller
 
         return response()->json([
             'zero' => in_array($code, [0]),
-            'ten' => in_array($code, ['1e1']),
+            'ten' => in_array($code, ['1e1', '1']),
             'half' => in_array($code, [2.5]),
-            'past' => in_array($code, ['9223372036854775808']),
+            'past' => in_array($code, ['9223372036854775808', '1']),
             'none' => in_array($code, [null]),
             'no' => in_array($code, [false]),
             'yes' => in_array($code, [true]),
