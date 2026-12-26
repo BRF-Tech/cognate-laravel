@@ -769,8 +769,9 @@ const MYSQL_PACKAGES: &[&str] = &[
     "Stancl\\Tenancy\\Database\\Concerns\\HasDomains",
 ];
 
-/// Whether the model is stancl/tenancy's tenant. Its `VirtualColumn` keeps every attribute but
-/// `id` in the `data` column, `created_at` and `updated_at` among them.
+/// Whether the model is stancl/tenancy's tenant. Its `VirtualColumn` spreads the `data` column
+/// over the attributes it reads: any but `id` may differ from the column of its name, the times
+/// too once the tenant was updated.
 fn tenant_model(facts: &Facts, class: &str) -> bool {
     crate::hooks::lineage(facts, class).contains(TENANT)
 }

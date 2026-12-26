@@ -21,5 +21,7 @@ Route::get('soundings/{sounding}', [SoundingController::class, 'show']);
 Route::put('soundings/{sounding}', [SoundingController::class, 'update']);
 Route::get('births', [BirthController::class, 'index']);
 Route::post('births', [BirthController::class, 'store']);
+Route::post('births/quiet', [BirthController::class, 'quiet']);
+Route::post('births/born', [BirthController::class, 'born']);
 Route::get('births/{birth}', [BirthController::class, 'show']);
 Route::put('births/{birth}', [BirthController::class, 'update']);

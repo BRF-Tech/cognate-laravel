@@ -34,6 +34,21 @@ class BirthController extends Controller
         return response()->json($birth);
     }
 
+    public function quiet(Request $request)
+    {
+        $data = $request->validate(['name' => 'required|string', 'day' => 'nullable|date', 'born' => 'required|date']);
+        Birth::create($data);
+
+        return response()->json(['name' => $data['name']], 201);
+    }
+
+    public function born(Request $request)
+    {
+        $data = $request->validate(['born' => 'required|date']);
+
+        return Birth::where('born', $data['born'])->orderBy('id')->get();
+    }
+
     public function days()
     {
         return Day::all();
