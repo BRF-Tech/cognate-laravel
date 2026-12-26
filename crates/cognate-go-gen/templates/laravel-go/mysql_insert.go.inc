@@ -249,7 +249,7 @@ func FloatTextChanged(v, original *float64) bool {
 }
 
 // DayChanged is Eloquent's change check of a `date` cast, on the text it was given: `Y-m-d H:i:s`
-// of both, and the row's is the start of its day.
+// of both, and the row's is the start of its day: an hour later where the clocks skip midnight.
 func DayChanged(text *string, original *time.Time) bool {
 	if text == nil || original == nil {
 		return text != nil || original != nil
@@ -258,11 +258,8 @@ func DayChanged(text *string, original *time.Time) bool {
 	if err != nil {
 		return true
 	}
-	at = at.In(Zone)
-	y, m, d := original.In(Zone).Date()
-	year, month, day := at.Date()
 
-	return y != year || m != month || d != day || at.Hour() != 0 || at.Minute() != 0 || at.Second() != 0
+	return HeldTimeChanged(DBTime(at.In(Zone)), *original)
 }
 
 // DayFromText is text written to a `date`-cast attribute. Eloquent stores its `Y-m-d H:i:s`, a

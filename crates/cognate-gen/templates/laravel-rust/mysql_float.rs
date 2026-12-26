@@ -270,16 +270,31 @@ pub fn float_text_changed(value: impl HeldFloat, original: impl HeldFloat) -> bo
 }
 
 /// Eloquent's change check of a `date` cast, on the text it was given: `Y-m-d H:i:s` of both, and
-/// the row's is the start of its day.
+/// the row's is the start of its day: an hour later where the clocks skip midnight.
 pub fn day_changed(
     text: impl Into<Option<String>>,
     original: impl Into<Option<laravel::time::civil::Date>>,
 ) -> bool {
-    match (text.into(), original.into()) {
-        (None, original) => original.is_some(),
-        (Some(text), original) => date_wall(&text, crate::clock::timezone()).is_none_or(|wall| {
-            Some(wall.date()) != original || (wall.hour(), wall.minute(), wall.second()) != (0, 0, 0)
-        }),
+    day_changed_in(text.into(), original.into(), crate::clock::timezone())
+}
+
+fn day_changed_in(
+    text: Option<String>,
+    original: Option<laravel::time::civil::Date>,
+    tz: &laravel::time::tz::TimeZone,
+) -> bool {
+    use laravel::time::civil::DateTime;
+    let (Some(text), Some(day)) = (&text, original) else {
+        return text.is_some() != original.is_some();
+    };
+    let written = |wall: DateTime| {
+        let at = crate::clock::from_db_wall_in(wall, tz).ok()?;
+        Some(crate::clock::db_text_in(at, tz))
+    };
+    let start = DateTime::new(day.year(), day.month(), day.day(), 0, 0, 0, 0).ok();
+    match date_wall(text, tz).and_then(written) {
+        Some(sent) => Some(sent) != start.and_then(written),
+        None => true,
     }
 }
 
@@ -298,8 +313,23 @@ pub fn opt_fits_char(value: Option<String>) -> laravel::Result<Option<String>> {
 
 #[cfg(test)]
 mod mysql_float_tests {
-    use super::{decimal_text, fits_char, fits_decimal, opt_decimal_sent, opt_float_sent, sent_changed, six_digits};
+    use super::{day_changed_in, decimal_text, fits_char, fits_decimal, opt_decimal_sent, opt_float_sent, sent_changed, six_digits};
     use serde_json::json;
+
+    #[test]
+    fn a_day_starts_an_hour_later_where_the_clocks_skip_midnight() {
+        let tz = laravel::time::tz::TimeZone::get("America/Sao_Paulo").unwrap();
+        let day = laravel::time::civil::Date::new(2018, 11, 4).unwrap();
+        for (text, changed) in [
+            ("2018-11-04", false),
+            ("2018-11-04 00:30:00", true),
+            ("2018-11-04 01:00:00", false),
+            ("2018-11-04 12:00:00", true),
+            ("2018-11-03", true),
+        ] {
+            assert_eq!(day_changed_in(Some(text.to_owned()), Some(day), &tz), changed, "{text}");
+        }
+    }
 
     #[test]
     fn a_decimal_is_rounded_as_the_column_rounds_it() {

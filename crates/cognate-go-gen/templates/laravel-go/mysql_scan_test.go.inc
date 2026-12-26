@@ -111,3 +111,18 @@ func TestMySQLNumbersARequestSent(t *testing.T) {
 		}
 	}
 }
+
+func TestDayChangedWhereTheClocksSkipMidnight(t *testing.T) {
+	defer func(z *time.Location) { Zone = z }(Zone)
+	loc, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	Zone = loc
+	original := FromDBTime(time.Date(2018, 11, 4, 0, 0, 0, 0, time.UTC))
+	for text, changed := range map[string]bool{"2018-11-04": false, "2018-11-04 00:30:00": true, "2018-11-04 01:00:00": false, "2018-11-04 12:00:00": true, "2018-11-03": true} {
+		if got := DayChanged(&text, &original); got != changed {
+			t.Errorf("%s: %v", text, got)
+		}
+	}
+}
