@@ -815,7 +815,11 @@ mod service_json_tests {
                 Some("a loop over a variable that is read after it"),
             ),
             ("[$data] = [5]", None),
-            ("[$other] = [5]", None),
+            // One that the body doesn't have is not bound in the island either.
+            (
+                "[$other] = [5]",
+                Some("assignment to a property or array element"),
+            ),
         ]);
     }
 
