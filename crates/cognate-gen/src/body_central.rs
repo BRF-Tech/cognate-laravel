@@ -75,7 +75,8 @@ impl T<'_, '_> {
     /// transaction of either connection, nor one that runs a method of a service whose whole code
     /// isn't known (`World::only_computes`), which may do both. A model that isn't a central one
     /// keeps the connection `on()` gave it, and its `save()` and relations in an observer use that
-    /// one: only an observer without a query is known then.
+    /// one: only an observer without a query is known then. So it is on PostgreSQL, where no model
+    /// is marked central and neither its relations nor its uses without a connection are gaps.
     fn runs_on_current(&self, model: &str, function: &str) -> bool {
         if !self.central(model) {
             return self.reads_no_rows(function);
