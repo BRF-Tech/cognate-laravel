@@ -255,6 +255,23 @@ pub fn strict_opt_text(v: Value) -> laravel::Result<Option<String>> {
     }
 }
 
+/// A value given to a `string` parameter without `strict_types`: PHP makes text of a number or a
+/// bool, anything else is a `TypeError`.
+pub fn loose_text(v: Value) -> laravel::Result<String> {
+    match v {
+        Value::Bool(_) | Value::Number(_) => json_text(v),
+        other => strict_text(other),
+    }
+}
+
+/// A value given to a `?string` parameter without `strict_types`.
+pub fn loose_opt_text(v: Value) -> laravel::Result<Option<String>> {
+    match v {
+        Value::Null => Ok(None),
+        other => loose_text(other).map(Some),
+    }
+}
+
 /// PHP's name of a value's type, as `TypeError` messages give it.
 pub fn php_type(v: &Value) -> &'static str {
     match v {

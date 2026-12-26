@@ -5316,6 +5316,16 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let t = self.fallible(format!("php.StrictOptText({})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Str)))
             }
+            ("loose_text", [Ty::Json]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.LooseText({})", code(0)));
+                (t, Ty::Str)
+            }
+            ("loose_opt_text", [Ty::Json]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.LooseOptText({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Str)))
+            }
             ("bind_opt_text", [Ty::Json]) => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.BindOptText({})", code(0)));

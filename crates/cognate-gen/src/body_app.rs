@@ -1688,7 +1688,7 @@ impl T<'_, '_> {
                     Some(v) => {
                         let (x, ty) = self.expr(line, v)?;
                         self.held_return(&x);
-                        let x = self.coerce(line, x, &ty, &ret)?;
+                        let x = self.coerce_declared(line, x, &ty, &ret)?;
                         Some(Some(vec![S::App(Box::new(AppS::Return(x)))]))
                     }
                     None => {
@@ -2436,6 +2436,20 @@ impl T<'_, '_> {
             })),
             Ty::Json,
         ))
+    }
+
+    /// A value given to a parameter, or returned, whose declared type is `to`: without
+    /// `strict_types` PHP makes text of a number or a bool for a `string` one.
+    fn coerce_declared(&mut self, line: u32, v: E, from: &Ty, to: &Ty) -> Option<E> {
+        let op = match to {
+            Ty::Str => "loose_text",
+            Ty::Opt(inner) if **inner == Ty::Str => "loose_opt_text",
+            _ => return self.coerce(line, v, from, to),
+        };
+        if *from != Ty::Json || self.strict_types() {
+            return self.coerce(line, v, from, to);
+        }
+        Some(E::App(Box::new(AppE::Php { op, args: vec![v] })))
     }
 
     /// A value of type `from` where `to` is expected.
@@ -5537,7 +5551,7 @@ impl T<'_, '_> {
                     self.passed(line, &p.name, &f.loads, &a.value)?;
                     self.held_passed(p, &f, &v);
                     self.order_passed(p, &f, &v);
-                    let v = self.coerce(line, v, &ty, &p.ty)?;
+                    let v = self.coerce_declared(line, v, &ty, &p.ty)?;
                     out.push(v);
                 }
                 None => match &p.default {
