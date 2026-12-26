@@ -817,26 +817,48 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                 (!field.hidden || matches!(col.name.as_str(), "remember_token" | "password"))
                     && field.name == col.name
                     && match col.name.as_str() {
-                        "id" => {
-                            col.ty == "bigint unsigned"
-                                && col.auto_increment
-                                && field.ty == FieldType::I64
+                        "id" if crate::mysql::integer(&col.ty) => {
+                            col.auto_increment && field.ty == FieldType::I64
                         }
-                        "created_at" | "updated_at" | "deleted_at" | "published_at"
-                        | "email_verified_at" => {
-                            matches!(
-                                col.ty.as_str(),
-                                "timestamp" | "timestamp(6)" | "datetime(6)"
-                            ) && field.uncast_time.is_none()
-                                && col.nullable
-                                && field.ty == FieldType::Timestamp
+                        // Without a date cast PHP holds the text as stored: every use of the
+                        // column answers 501 by its name, the other columns of the row don't.
+                        _ if crate::mysql::temporal(&col.ty) => {
+                            field.ty == FieldType::Timestamp
+                                && field
+                                    .uncast_time
+                                    .as_ref()
+                                    .is_none_or(|u| u.unknown.is_none())
                         }
                         "password" if field.hidden => {
                             field.ty == FieldType::PasswordHash && col.ty.starts_with("varchar(")
                         }
-                        _ if col.name.ends_with("_id") => {
-                            col.ty == "bigint unsigned" && field.ty == FieldType::I64
+                        _ if crate::mysql::integer(&col.ty) => {
+                            match field
+                                .cast
+                                .as_deref()
+                                .map(str::to_ascii_lowercase)
+                                .as_deref()
+                            {
+                                None | Some("int" | "integer") => matches!(
+                                    field.ty,
+                                    FieldType::I16 | FieldType::I32 | FieldType::I64
+                                ),
+                                Some("bool" | "boolean") => field.ty == FieldType::Bool,
+                                _ => false,
+                            }
                         }
+                        _ if col.ty == "date" => {
+                            field.ty == FieldType::Date
+                                && field
+                                    .uncast_time
+                                    .as_ref()
+                                    .is_none_or(|u| u.unknown.is_none())
+                        }
+                        // PHP reads a DECIMAL as text, and a FLOAT or DOUBLE as a float.
+                        _ if crate::mysql::decimal(&col.ty).is_some() && field.scale.is_none() => {
+                            field.ty == FieldType::Decimal
+                        }
+                        _ if field.ty == FieldType::F64 => true,
                         _ if matches!(field.ty, FieldType::Enum(_)) => {
                             col.ty.starts_with("varchar(")
                         }
@@ -848,10 +870,28 @@ fn mysql_readable(facts: &Facts, p: &Pending) -> bool {
                         _ => {
                             field.cast.is_none()
                                 && field.ty == FieldType::Text
-                                && (col.ty.starts_with("varchar(") || col.ty == "text")
+                                && (col.ty.starts_with("varchar(")
+                                    || field.mysql_char
+                                    || matches!(
+                                        col.ty.as_str(),
+                                        "text" | "tinytext" | "mediumtext" | "longtext"
+                                    ))
                         }
                     }
             })
+}
+
+/// Whether the database keeps a row in `owner` for every value of the foreign key `col`, and
+/// Eloquent finds it: a constraint on whole numbers. By a collation MySQL's constraint also
+/// accepts a text that differs in case, and PHP matches the loaded rows by their exact text.
+fn always_owned(table: &Table, col: &Column, owner: &Pending, key: &str) -> bool {
+    crate::mysql::integer(&col.ty)
+        && !owner.model.soft
+        && table.foreign_keys.iter().any(|f| {
+            f.columns == [col.name.as_str()]
+                && f.foreign_table == owner.table.name
+                && f.foreign_columns == [key]
+        })
 }
 
 pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
@@ -862,7 +902,10 @@ pub fn analyze(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
 /// uses its key. Rust cannot decode a PostgreSQL NUMERIC or a SQLite INTEGER
 /// stored by numeric affinity as f64. Go reads the column through its text.
 pub(crate) fn analyze_rust(facts: &Facts, schema: &DbSchema, driver: Driver) -> Output {
-    analyze_with(facts, schema, driver, driver == Driver::Sqlite, |p| {
+    analyze_with(facts, schema, driver, true, |p| {
+        if driver == Driver::MySql {
+            return None;
+        }
         let field = p.model.fields.iter().find(|f| {
             f.ty == FieldType::F64
                 && p.table.columns.iter().any(|c| {
@@ -1027,7 +1070,7 @@ fn analyze_with(
     facts: &Facts,
     schema: &DbSchema,
     driver: Driver,
-    check_tiny_storage: bool,
+    own_cells: bool,
     keep: impl Fn(&Pending) -> Option<String>,
 ) -> Output {
     let morph_map = morph_map(facts);
@@ -1069,6 +1112,16 @@ fn analyze_with(
             );
             continue;
         };
+        // The facts don't say which of the two databases the model reads.
+        if driver == Driver::MySql && schema.differs(&m.table) {
+            units.push(
+                Unit::new(Kind::Model, unit_id, Status::KeptInPhp).reason(format!(
+                    "its table `{}` has other columns in the tenant's database than in the central one",
+                    m.table
+                )),
+            );
+            continue;
+        }
         let file = m.file.clone().or_else(|| facts.class_file(&m.class));
         let source = file.as_deref().and_then(|f| facts.parse(f));
         let module = names::ident(&name);
@@ -1386,7 +1439,19 @@ fn analyze_with(
                     column.ty.trim().to_ascii_lowercase().as_str(),
                     "json" | "jsonb"
                 );
-            let sqlite_tiny = check_tiny_storage
+            let scale = (driver == Driver::MySql && ty == FieldType::F64)
+                .then(|| crate::mysql::decimal(&column.ty))
+                .flatten()
+                .map(|(_, scale)| scale);
+            // PHP reads a FLOAT as a double as well, of six digits.
+            let four = driver == Driver::MySql && column.ty.starts_with("float");
+            if four && ty == FieldType::F32 {
+                ty = FieldType::F64;
+            }
+            let mysql_char = driver == Driver::MySql && column.ty.starts_with("char(");
+            let mysql_float = own_cells && (four || scale.is_some());
+            let sqlite_tiny = own_cells
+                && driver == Driver::Sqlite
                 && column.ty.trim().eq_ignore_ascii_case("tinyint(1)")
                 && key_column.as_deref() != Some(column.name.as_str())
                 && column.name != "id"
@@ -1404,6 +1469,9 @@ fn analyze_with(
                 version_read,
                 real4,
                 sqlite_tiny,
+                mysql_float,
+                mysql_char,
+                scale,
                 json_text,
                 name,
             });
@@ -1576,6 +1644,8 @@ fn analyze_with(
     let mut morph_methods: BTreeMap<(usize, String), String> = BTreeMap::new();
     let mut relations: Vec<Vec<ir::Relation>> = vec![Vec::new(); pending.len()];
     let mut gaps: Vec<Vec<Gap>> = vec![Vec::new(); pending.len()];
+    // The foreign key columns that hold a value and whose row may be missing all the same.
+    let mut unowned: Vec<BTreeSet<String>> = vec![BTreeSet::new(); pending.len()];
     for (i, p) in pending.iter().enumerate() {
         let mut rel_names = p
             .model
@@ -1770,6 +1840,14 @@ fn analyze_with(
                                 continue;
                             }
                             optional = col.nullable;
+                            if own_cells
+                                && driver == Driver::MySql
+                                && !col.nullable
+                                && !p.table.primary_key.contains(&fk)
+                                && !always_owned(&p.table, col, &pending[ri], &owner)
+                            {
+                                unowned[i].insert(fk.clone());
+                            }
                             if fk != format!("{field}_id") {
                                 args.push(("foreign_key".to_owned(), field_of(&p.model, &fk)));
                             }
@@ -1848,7 +1926,10 @@ fn analyze_with(
                                 },
                                 str::to_owned,
                             );
-                            let Some(pivot_table) = schema.table(&table) else {
+                            let pivot_table = schema
+                                .table(&table)
+                                .filter(|_| driver != Driver::MySql || !schema.differs(&table));
+                            let Some(pivot_table) = pivot_table else {
                                 gaps[i].push(gap(
                                     "relation whose pivot table isn't in the schema",
                                     format!("{at}: `{table}`"),
@@ -2068,6 +2149,15 @@ fn analyze_with(
         p.model.relations = std::mem::take(&mut relations[i]);
         for r in &mut p.model.relations {
             r.counted = counted.contains(&r.php_name);
+            // PHP answers `null` for a missing row. Laravel Rust fails to load it, unless the
+            // relation and the field of its foreign key are both an `Option`.
+            r.optional |= r.kind == RelationKind::BelongsTo
+                && r.keys
+                    .as_ref()
+                    .is_some_and(|(fk, _)| unowned[i].contains(fk));
+        }
+        for f in &mut p.model.fields {
+            f.nullable |= unowned[i].contains(f.column.as_deref().unwrap_or(&f.name));
         }
         p.gaps.extend(std::mem::take(&mut gaps[i]));
         // The user model of config/auth.php's provider: Laravel Rust's session guard needs it to
@@ -3105,7 +3195,7 @@ pub(crate) const CAST_NOT_EXACT: &str = "cast not modelled on the column's type"
 /// The field type of a `base` column (of type `ty`) with the cast `cast`, where the generator
 /// models the cast exactly on that type. One rule, whether model:show confirmed the cast or only
 /// the model's source gives it: an integer cast on an integer column; `string` on text or `uuid`;
-/// `boolean` on `boolean` (on SQLite, an integer column); a float cast on a float column, and on
+/// `boolean` on `boolean` (on SQLite and MySQL, an integer column); a float cast on a float column, and on
 /// a numeric one only as model:show confirmed it (`confirmed`: an `f64`, as the float rule has
 /// it); `datetime` and `immutable_datetime` on a timestamp, `date` and `immutable_date` on a date
 /// (on SQLite, text); `decimal:N` on a numeric column of scale N; `array` and `json` on a
@@ -3138,7 +3228,7 @@ fn cast_on(
         "string" => matches!(base, F::Text | F::Uuid).then(|| base.clone()),
         "bool" | "boolean" => match base {
             F::Bool => Some(F::Bool),
-            F::I16 | F::I32 | F::I64 if sqlite => Some(F::Bool),
+            F::I16 | F::I32 | F::I64 if driver != Driver::Postgres => Some(F::Bool),
             _ => None,
         },
         "float" | "double" | "real" => match base {

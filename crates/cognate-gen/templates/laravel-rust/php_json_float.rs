@@ -69,6 +69,8 @@ struct FiniteProbe;
 /// Eloquent's date cast is applied on access. Keep the diagnostic independent of the cell.
 pub const SQLITE_DATE_GAP: &str = "SQLite date cast outside Y-m-d or Y-m-d 00:00:00";
 pub const SQLITE_TINY_GAP: &str = "SQLite tinyint(1) value outside INTEGER or NULL storage";
+/// What `crate::clock::out_of_range` says of a date near the end of the year 9999.
+pub const DATE_RANGE_GAP: &str = "a date beyond the years -9999..9999 isn't translated";
 
 /// Why the probe stopped, with unrelated serialization errors left to the writer.
 #[derive(Debug)]
@@ -76,6 +78,7 @@ enum ProbeError {
     NotFinite,
     SqliteDate,
     SqliteTiny,
+    DateRange,
     Other,
 }
 
@@ -85,6 +88,7 @@ impl std::fmt::Display for ProbeError {
             ProbeError::NotFinite => f.write_str("Inf and NaN cannot be JSON encoded"),
             ProbeError::SqliteDate => f.write_str(SQLITE_DATE_GAP),
             ProbeError::SqliteTiny => f.write_str(SQLITE_TINY_GAP),
+            ProbeError::DateRange => f.write_str(DATE_RANGE_GAP),
             ProbeError::Other => f.write_str("the value can't be serialized"),
         }
     }
@@ -97,6 +101,7 @@ impl serde::ser::Error for ProbeError {
         match msg.to_string().as_str() {
             SQLITE_DATE_GAP => ProbeError::SqliteDate,
             SQLITE_TINY_GAP => ProbeError::SqliteTiny,
+            DATE_RANGE_GAP => ProbeError::DateRange,
             _ => ProbeError::Other,
         }
     }

@@ -26,6 +26,7 @@ which routes can be judged that way.
 | `--audit <FILE>` | `cognate.audit/1` from `cargo cognate audit` ([audit.md](audit.md)). Optional: it tells package code (Filament, Livewire, ...) from app code by layer, and package config files from app config files by package name. |
 | `--database <URL>` | The live schema. `sqlite:<path>` opens the file read-only. `pgsql:<database>` runs one catalog query through `psql`, with `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` from the environment (the password goes through `PGPASSWORD`, never the command line). `mysql:<database>` reads the [MySQL 8.4 base schema](#mysql-84-base-migrations). Other drivers, including MariaDB, stop generation. |
 | `--pg-schema <NAME>` | A PostgreSQL schema to read, repeatable, in order. Default `public`. The first one is the default schema; give a tenant schema after it to type the tenant models. |
+| `--tenant-database <NAME>` | With `mysql:<database>`: the database of one tenant (stancl/tenancy gives each tenant one). The tenants' tables are read from it, to type the tenant models. Its name isn't written anywhere: the output is the same for every tenant. Its tables stay out of the base migration. A model whose table has other columns in one database than in the other isn't generated. |
 | `--schema <FILE>` | A `cognate.db-schema/1` file instead of a database (every run writes one, see below). |
 | `--out <DIR>` | The crate's directory. Default `./cognate-generated`. A directory inside the app is refused; so is a non-empty directory that doesn't hold `cognate/report.json` from an earlier run. If a previous `cognate/bridge-adapters.json` or `cognate/php/cognate-bridge.php` would be left behind, generation stops before writing anything. Choose an empty `--out` or review and remove those files first. |
 | `--name <NAME>` | The crate's package name. Default `<app>-rust`. |
@@ -53,13 +54,36 @@ The migration preserves integer signedness, AUTO_INCREMENT, nullability, text le
 supported utf8mb4 collations, timestamp precision and referential actions. It omits Laravel's
 migration history. Use a fresh database. MySQL can commit DDL even when a later statement fails.
 Generated columns, mixed column collations, expression or prefix indexes, and unsupported
-types such as FLOAT and ENUM stop generation with a diagnostic.
+types such as ENUM and `FLOAT(7,3)` stop generation with a diagnostic. A JSON default is kept
+when it is a literal, as in `DEFAULT ('{}')`.
 A view is read but not created: MySQL keeps its text with the name of its own database, so
 the schema file has the view without its text. The report names every view that was left out, and a model on a view isn't
 generated.
 
-Model queries require an auto-incrementing unsigned BIGINT `id`, a complete supported row
-layout and `utf8mb4_unicode_ci`. Text key lookups, ordering and `LIKE` run on the server
+Model queries require an `id`, an auto-incrementing integer or text, a complete supported row layout
+and `utf8mb4_unicode_ci`. The other columns may be integers of any width, signed or not, with
+or without an `integer` cast. An integer column with a `boolean` cast reads as PHP's `(bool)`;
+without the cast it stays a number, `tinyint(1)` included. A number with a fraction, or text
+that isn't a whole number a signed 64-bit integer holds, answers a named 501 before it is
+written to an integer column: MySQL would round or convert it. So does a row whose BIGINT
+UNSIGNED is above the signed range. A timestamp or datetime column of any name reads and
+writes through its `datetime` cast, with 0 or 6 fractional digits. Without the cast PHP shows
+the stored text, so each use of that column answers a named 501 and the rest of the model
+works. TINYTEXT, TEXT, MEDIUMTEXT and LONGTEXT read alike, CHAR too, and text
+that ends with a space answers a named 501 before it is written to a CHAR column. A text key is
+looked up by the column's collation and joined by its exact text, as Eloquent does. A DATE column
+with a `date` cast shows the start of its day in the application's zone; without the cast its
+uses answer a named 501, as a timestamp's do.
+
+A DECIMAL column without a cast, or with `decimal:n` where n is the column's scale, reads as
+its text, trailing zeros included, and never passes through a float. Writing one answers a
+named 501, as on the other databases. With a `float` cast it is the number that text spells. A
+number with more digits than the column keeps answers a named 501 before the write: PHP's model
+shows it as given while MySQL rounds the row. A FLOAT reads as the double its six digits spell,
+as PHP's MySQL driver reads it.
+
+`orderBy()` on an integer column and a `where()` that compares one with a whole number in the
+code run on the server, as `increment()` and `decrement()` do. Text key lookups, ordering and `LIKE` run on the server
 so its case, accent and trailing-space rules apply. Supported actions include form writes,
 single-key updates that return the number of changed rows, shared and exclusive locking
 reads, and literal batches for `upsert`. A batch needs complete rows, explicit positive
@@ -89,7 +113,10 @@ CI for each target. It needs a MySQL 8.4 installation at `MYSQL_BASEDIR` and a s
 `MYSQL_TEST_ROOT` path. [install-mysql.sh](../.github/scripts/install-mysql.sh) puts MySQL's own
 8.4.13 archive, checked by its checksum, in a directory. `MYSQL_TEST_TARGETS=rust` or `go` tests one
 target; the default is both.
-It starts its own server, builds both generated applications, runs migrations twice and
+[test-mysql-types.sh](../.github/scripts/test-mysql-types.sh) runs in CI too. It installs Laravel,
+sends the same requests to PHP and to each target over the applications in
+[.github/mysql-types](../.github/mysql-types), and compares the answers and the rows.
+test-mysql.sh starts its own server, builds both generated applications, runs migrations twice and
 compares catalog records. It also checks simultaneous and replacement connections,
 HTTP responses, affected-row counts and stored values.
 
@@ -2681,7 +2708,11 @@ are in [Transactions, jobs and model events](#transactions-jobs-and-model-events
   the keys `0..n`, `"7"` is the key 7, an integer isn't a float). Other types, a value written in
   another type than its column's (an array bound into an integer column, date text) and an
   `encrypted` column are gaps. `$model->update([...])` with such a value is written as before
-  (every value and `updated_at`), unless an `updated` observer depends on the check.
+  (every value and `updated_at`), unless an `updated` observer depends on the check. When the
+  update runs, a boolean of a number column, an `array`/`json` column and a date column are
+  written only if they changed themselves, as PHP writes `getDirty()`: the row may hold the same
+  value in another form (2 for `true`, JSON text with other spaces, a time with a fraction),
+  which stays. The model shows the time it was given either way.
 - **Row locks.** `lockForUpdate()`, `sharedLock()`, `lock()`, `lock(true)`, `lock(false)` and
   `lock('<clause>')` with `for update` or `for share`, each optionally `skip locked` or `nowait` (in
   any letter case), on laravel-rust's builder (`lock_for_update()`, `shared_lock()`,

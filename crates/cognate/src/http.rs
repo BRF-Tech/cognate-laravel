@@ -714,6 +714,12 @@ impl HttpBridge {
                     body[name] = json!(keys);
                 }
             }
+            if let Some(login) = ask.login {
+                body["login"] = json!(match login {
+                    crate::bridge::SessionLogin::Now => "now",
+                    crate::bridge::SessionLogin::Later => "later",
+                });
+            }
             if let Some(url) = ask.intended {
                 body["intended"] = json!(url);
             }

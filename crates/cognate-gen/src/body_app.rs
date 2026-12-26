@@ -4613,7 +4613,7 @@ impl T<'_, '_> {
                         })),
                         t,
                     ),
-                    None if f.sqlite_tiny => (
+                    None if f.sqlite_tiny || f.mysql_float => (
                         E::App(Box::new(AppE::Php {
                             op: if matches!(t, Ty::Opt(_)) {
                                 "opt_tiny_read"
@@ -8118,7 +8118,28 @@ impl T<'_, '_> {
     }
 
     fn tiny_parameter(v: E, f: &ir::Field, optional: bool) -> E {
-        if !f.sqlite_tiny {
+        // PHP's model shows the number it was given; the generated one the row's. They agree
+        // where the column keeps every digit.
+        let v = match f.scale {
+            Some(scale) => E::App(Box::new(AppE::Php {
+                op: if optional {
+                    "opt_fits_decimal"
+                } else {
+                    "fits_decimal"
+                },
+                args: vec![v, E::Int(i64::from(scale))],
+            })),
+            None if f.mysql_char => E::App(Box::new(AppE::Php {
+                op: if optional {
+                    "opt_fits_char"
+                } else {
+                    "fits_char"
+                },
+                args: vec![v],
+            })),
+            None => v,
+        };
+        if !f.sqlite_tiny && !f.mysql_float {
             return v;
         }
         E::App(Box::new(AppE::Php {
@@ -8270,6 +8291,9 @@ impl T<'_, '_> {
             };
             if let Some((op, from_opt)) = op {
                 self.date_text_gap(line, column);
+                let mysql = self
+                    .app()
+                    .is_some_and(|app| app.driver == Some(ir::Driver::MySql));
                 let g = Gap {
                     class: GapClass::NotYet,
                     construct:
@@ -8282,7 +8306,7 @@ impl T<'_, '_> {
                     ),
                     bridge: None,
                 };
-                if !self.runtime_gaps.contains(&g) {
+                if !mysql && !self.runtime_gaps.contains(&g) {
                     self.runtime_gaps.push(g);
                 }
                 return Some((

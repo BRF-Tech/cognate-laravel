@@ -294,11 +294,15 @@ func HeapletControllerRestore(r *web.Request, params []string) *web.Response {
 	heaplet.DeletedAt = nil
 	if php.OptTimeChanged(heaplet.DeletedAt, cognate_go4) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go6, err := model.Query[models.Heaplet]().Where("id", "=", heaplet.ID).Update(r, db.Values{"deleted_at": php.OptDBTime(heaplet.DeletedAt), "updated_at": cognate_go5})
+		cognate_go6 := db.Values{"updated_at": cognate_go5}
+		if php.OptTimeChanged(heaplet.DeletedAt, cognate_go4) {
+			cognate_go6["deleted_at"] = php.OptDBTime(heaplet.DeletedAt)
+		}
+		cognate_go7, err := model.Query[models.Heaplet]().Where("id", "=", heaplet.ID).Update(r, cognate_go6)
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go6
+		_ = cognate_go7
 		heaplet.UpdatedAt = php.FromDB(cognate_go5)
 	}
 	return php.JSONResponse(php.Object{{Key: "ok", Value: true}}, 200)

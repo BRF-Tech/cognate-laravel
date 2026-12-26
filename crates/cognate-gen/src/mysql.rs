@@ -53,8 +53,31 @@ enum Entry {
     },
 }
 
+/// The schema of a tenant's tables in what was read. The name of the tenant's database stays out
+/// of the output: every tenant's gives the same files.
+pub(crate) const TENANT: &str = "tenant";
+
+/// The schemas when a tenant's database was read. A central table carries none, as in a database
+/// alone.
+pub(crate) const SIDES: [&str; 2] = ["central", TENANT];
+
+/// Read the application's database and, with stancl/tenancy, the one of a tenant.
+pub fn read(database: &str, tenant: Option<&str>) -> Result<DbSchema> {
+    let mut schema = read_one(database)?;
+    if let Some(tenant) = tenant {
+        if tenant == database {
+            return Err(Error::new(
+                "--tenant-database names the application's own database".into(),
+            ));
+        }
+        schema.add_tenant(read_one(tenant)?);
+        ddl(&schema)?;
+    }
+    Ok(schema)
+}
+
 /// Read a single database. Keep credentials out of argv, errors and schema files.
-pub fn read(database: &str) -> Result<DbSchema> {
+fn read_one(database: &str) -> Result<DbSchema> {
     if database.is_empty()
         || !database
             .bytes()
@@ -174,6 +197,9 @@ fn catalog(text: &str) -> Result<DbSchema> {
                     "DEFAULT_GENERATED"
                         if column.default.as_deref().is_some_and(current_timestamp)
                             && temporal(&column.ty) => {}
+                    "DEFAULT_GENERATED"
+                        if column.ty == "json"
+                            && column.default.as_deref().and_then(json_default).is_some() => {}
                     _ => return Err(unsupported(&table, &format!("{}: {extra}", column.name))),
                 }
                 t.columns.push(column);
@@ -287,8 +313,38 @@ pub(crate) fn field_type(ty: &str) -> Option<FieldType> {
         "text" | "longtext" | "mediumtext" | "tinytext" => FieldType::Text,
         _ if sized("varchar", 16383) || sized("char", 255) => FieldType::Text,
         _ if temporal(ty) => FieldType::Timestamp,
+        "date" => FieldType::Date,
+        "double" | "double unsigned" => FieldType::F64,
+        "float" | "float unsigned" => FieldType::F32,
+        _ if decimal(ty).is_some() => FieldType::Decimal,
         _ => return None,
     })
+}
+
+/// The precision and scale of `decimal(p,s)`, signed or not.
+pub(crate) fn decimal(ty: &str) -> Option<(u32, u32)> {
+    let ty = ty.strip_suffix(" unsigned").unwrap_or(ty);
+    let (p, s) = ty
+        .strip_prefix("decimal(")?
+        .strip_suffix(')')?
+        .split_once(',')?;
+    let number = |n: &str| {
+        n.bytes()
+            .all(|b| b.is_ascii_digit())
+            .then(|| n.parse::<u32>().ok())
+            .flatten()
+    };
+    let (p, s) = (number(p)?, number(s)?);
+    ((1..=65).contains(&p) && s <= 30 && s <= p).then_some((p, s))
+}
+
+/// A column that holds whole numbers, of any width and with or without a sign. The database
+/// checks the range of what is written.
+pub(crate) fn integer(ty: &str) -> bool {
+    matches!(
+        field_type(ty),
+        Some(FieldType::I16 | FieldType::I32 | FieldType::I64)
+    )
 }
 
 pub(crate) fn supported_collation(collation: &str) -> bool {
@@ -298,7 +354,7 @@ pub(crate) fn supported_collation(collation: &str) -> bool {
     )
 }
 
-fn temporal(ty: &str) -> bool {
+pub(crate) fn temporal(ty: &str) -> bool {
     matches!(
         ty,
         "timestamp" | "datetime" | "timestamp(0)" | "datetime(0)" | "timestamp(6)" | "datetime(6)"
@@ -310,6 +366,13 @@ fn current_timestamp(value: &str) -> bool {
         value.to_ascii_lowercase().as_str(),
         "current_timestamp" | "current_timestamp()" | "current_timestamp(6)"
     )
+}
+
+/// The text of a JSON column's `DEFAULT ('..')`, which the catalog spells `_utf8mb4\'..\'`.
+/// Another expression, or text with an escape of its own, isn't read.
+fn json_default(value: &str) -> Option<&str> {
+    let text = value.strip_prefix("_utf8mb4\\'")?.strip_suffix("\\'")?;
+    (!text.contains(['\'', '\\']) && !text.chars().any(char::is_control)).then_some(text)
 }
 
 fn ident(s: &str) -> String {
@@ -344,9 +407,9 @@ fn column_sql(table: &Table, column: &Column) -> Result<String> {
     );
     if let Some(value) = &column.default {
         if ty == "json" {
-            return Err(bad("JSON default expression"));
-        }
-        if temporal(ty) && current_timestamp(value) {
+            let text = json_default(value).ok_or_else(|| bad("JSON default expression"))?;
+            sql.push_str(&format!(" DEFAULT (_utf8mb4'{text}')"));
+        } else if temporal(ty) && current_timestamp(value) {
             sql.push_str(&format!(" DEFAULT {value}"));
         } else {
             // The catalog supplies unquoted values. Keep them literal in either SQL escape mode.
@@ -372,17 +435,33 @@ fn column_sql(table: &Table, column: &Column) -> Result<String> {
 }
 
 /// Emit keys with each table, then foreign keys after all the referenced tables exist. Views stay
-/// out: MySQL stores a view's text with the name of its own database in it.
+/// out: MySQL stores a view's text with the name of its own database in it. A tenant's tables are
+/// checked alike, and stay out too: stancl/tenancy creates them in each tenant's database.
 pub(crate) fn ddl(schema: &DbSchema) -> Result<Vec<String>> {
-    if !schema.schemas.is_empty() {
+    let both = schema.schemas == SIDES;
+    if !both && !schema.schemas.is_empty() {
         return Err(unsupported("database", "multiple schemas"));
     }
+    let (tenant, central): (Vec<_>, Vec<_>) =
+        schema.tables.iter().partition(|t| t.schema.is_some());
+    if let Some(table) = tenant
+        .iter()
+        .find(|t| !both || t.schema.as_deref() != Some(TENANT))
+    {
+        return Err(unsupported(&table.name, "qualified table"));
+    }
+    statements(&tenant)?;
+    statements(&central)
+}
+
+/// The statements that create one database's tables.
+fn statements(tables: &[&Table]) -> Result<Vec<String>> {
     let mut create = Vec::new();
     let mut after = Vec::new();
-    for table in &schema.tables {
+    for table in tables {
         let name = &table.name;
-        if table.schema.is_some() || table.columns.is_empty() {
-            return Err(unsupported(name, "qualified or empty table"));
+        if table.columns.is_empty() {
+            return Err(unsupported(name, "empty table"));
         }
         let collation = table
             .mysql_collation
@@ -423,7 +502,10 @@ pub(crate) fn ddl(schema: &DbSchema) -> Result<Vec<String>> {
         ));
         for fk in &table.foreign_keys {
             let bad = || unsupported(name, &format!("foreign key {}", fk.name));
-            let target = schema.table(&fk.foreign_table).ok_or_else(bad)?;
+            let target = tables
+                .iter()
+                .find(|t| t.name == fk.foreign_table)
+                .ok_or_else(bad)?;
             if fk.foreign_schema.is_some()
                 || target.name == "migrations"
                 || fk.columns.len() != fk.foreign_columns.len()
@@ -493,6 +575,32 @@ pub(crate) fn validation_query(
         })
 }
 
+/// The field of a column that holds whole numbers, with a `boolean` cast or without one.
+fn whole_field<'a>(model: &'a crate::ir::Model, name: &str) -> Option<&'a crate::ir::Field> {
+    model.fields.iter().find(|f| {
+        f.name == name
+            && f.column.is_none()
+            && matches!(
+                f.ty,
+                FieldType::I16 | FieldType::I32 | FieldType::I64 | FieldType::Bool
+            )
+    })
+}
+
+/// A whole number compared with a column of whole numbers, or `true` and `false` with one that
+/// has a `boolean` cast: PHP binds both as integers.
+fn compared(model: &crate::ir::Model, col: &crate::php::Arg, value: &crate::php::Expr) -> bool {
+    use crate::php::Expr;
+    let Some(field) = col.value.as_str().and_then(|name| whole_field(model, name)) else {
+        return false;
+    };
+    match value {
+        Expr::Int(_) => field.ty != FieldType::Bool,
+        Expr::Bool(_) => field.ty == FieldType::Bool,
+        _ => false,
+    }
+}
+
 /// Check the complete chain, including literal argument kinds. A nested
 /// expression may issue unrelated queries or mutate a row.
 fn verified_collection(
@@ -537,15 +645,30 @@ fn verified_collection(
                 && !field.json_text
         })
     };
+    let integer = |col: &crate::php::Arg| {
+        col.value
+            .as_str()
+            .is_some_and(|name| whole_field(model, name).is_some())
+    };
     match (locked, method.as_str(), end, args.as_slice()) {
-        (false, "orderBy", "get", [col]) => col.value.as_str().is_some_and(text),
+        (false, "orderBy", "get", [col]) => col.value.as_str().is_some_and(text) || integer(col),
+        (false, "where", "get" | "first", [col, value]) if compared(model, col, &value.value) => {
+            true
+        }
+        (false, "where", "get" | "first", [col, op, value]) => {
+            integer(col)
+                && matches!(
+                    op.value.as_str(),
+                    Some("<" | "<=" | ">" | ">=" | "!=" | "=")
+                )
+                && matches!(value.value, Expr::Int(_))
+                || end == "get"
+                    && col.value.as_str().is_some_and(text)
+                    && op.value.as_str() == Some("like")
+                    && matches!(value.value, Expr::Str(_))
+        }
         (false, "where", "first", [col, value]) => {
             col.value.as_str().is_some_and(text) && matches!(value.value, Expr::Str(_))
-        }
-        (false, "where", "get", [col, op, value]) => {
-            col.value.as_str().is_some_and(text)
-                && op.value.as_str() == Some("like")
-                && matches!(value.value, Expr::Str(_))
         }
         (true, "where", "get", [col, value]) => {
             col.value.as_str() == Some("id") && matches!(value.value, Expr::Int(_))
@@ -1458,6 +1581,13 @@ pub(crate) fn controller(
                     "withCount" | "with" | "count" | "onlyTrashed" | "published" => (),
                     "where"
                         if args.len() == 2
+                            && app
+                                .structs
+                                .get(class)
+                                .and_then(|name| app.models.get(name))
+                                .is_some_and(|m| compared(m, &args[0], &args[1].value)) => {}
+                    "where"
+                        if args.len() == 2
                             && matches!(args[0].value.as_str(), Some("email" | "name"))
                             && match &args[1].value {
                                 Expr::Str(_) | Expr::Index(..) | Expr::Prop { .. } => true,
@@ -1526,6 +1656,18 @@ pub(crate) fn controller(
                     if method != "fill" {
                         writes += 1;
                     }
+                    measured = true;
+                }
+                // The database adds to the column of the row the model was read from.
+                "increment" | "decrement"
+                    if matches!(object.as_ref(), Expr::Var(_))
+                        && matches!(args.first().map(|a| &a.value), Some(Expr::Str(_)))
+                        && (args.len() == 1
+                            || args.len() == 2
+                                && matches!(&args[1].value, Expr::Int(n) if *n >= 0))
+                        && args.iter().all(|a| !a.spread && a.name.is_none()) =>
+                {
+                    writes += 1;
                     measured = true;
                 }
                 "load" | "paginate" | "findOrFail" | "sync" | "create" | "comments" | "posts"
@@ -1762,6 +1904,83 @@ class Lookup {
     }
 
     #[test]
+    fn mysql_number_date_and_json_columns_keep_their_type_and_default() {
+        let table = |ty: &str, default: &str| {
+            let mut schema = catalog(SAMPLE).unwrap();
+            let column = &mut schema.tables[0].columns[1];
+            column.ty = ty.into();
+            column.default = Some(default.into());
+            ddl(&schema)
+        };
+        for (ty, default, want) in [
+            (
+                "decimal(8,2) unsigned",
+                "0.50",
+                "decimal(8,2) unsigned NOT NULL DEFAULT '0.50'",
+            ),
+            ("double", "0.91", "double NOT NULL DEFAULT '0.91'"),
+            (
+                "float unsigned",
+                "1.5",
+                "float unsigned NOT NULL DEFAULT '1.5'",
+            ),
+            ("date", "2026-01-02", "date NOT NULL DEFAULT '2026-01-02'"),
+            (
+                "json",
+                r"_utf8mb4\'{}\'",
+                "json NOT NULL DEFAULT (_utf8mb4'{}')",
+            ),
+        ] {
+            let sql = table(ty, default).unwrap();
+            assert!(
+                sql[0].contains(&format!("`status` {want}")),
+                "{want}: {sql:?}"
+            );
+        }
+        for value in [r"_utf8mb4\'a\\'b\'", "json_object()", r"_latin1\'{}\'"] {
+            assert!(table("json", value).is_err(), "{value}");
+        }
+    }
+
+    #[test]
+    fn a_tenants_tables_stay_apart_from_the_central_ones() {
+        let mut schema = catalog(SAMPLE).unwrap();
+        let alone = ddl(&schema).unwrap();
+        let mut tenant = catalog(&SAMPLE.replace("posts", "drafts")).unwrap();
+        tenant.tables.insert(0, schema.tables[0].clone());
+        schema.add_tenant(tenant);
+        let saved = serde_json::to_vec(&schema).unwrap();
+        let mut schema: DbSchema = serde_json::from_slice(&saved).unwrap();
+        let sides: Vec<_> = schema
+            .tables
+            .iter()
+            .map(|t| (t.schema.as_deref(), t.name.as_str()))
+            .collect();
+        assert_eq!(
+            sides,
+            [
+                (None, "posts"),
+                (Some("tenant"), "drafts"),
+                (Some("tenant"), "posts")
+            ]
+        );
+        // The base migration creates the central tables alone.
+        assert_eq!(ddl(&schema).unwrap(), alone);
+        assert!(!schema.differs("posts") && !schema.differs("drafts"));
+
+        // The same name in both, with other columns: neither can stand for the other.
+        schema.tables[2].columns[1].nullable = true;
+        assert!(schema.differs("posts"));
+
+        // A tenant's table is checked as strictly as a central one.
+        schema.tables[1].columns[1].ty = "enum('x','y')".into();
+        assert!(ddl(&schema).unwrap_err().to_string().contains("drafts"));
+        schema.tables.truncate(1);
+        schema.tables[0].schema = Some("other".into());
+        assert!(ddl(&schema).is_err());
+    }
+
+    #[test]
     fn mysql_foreign_keys_follow_tables_and_keep_the_column_order() {
         let mut schema = catalog(SAMPLE).unwrap();
         let mut link = schema.tables[0].clone();
@@ -1795,7 +2014,9 @@ class Lookup {
             ("8.4.13", "10.6.0-MariaDB", "server"),
             ("InnoDB", "MyISAM", "posts"),
             ("varchar(255)", "enum('x','y')", "status"),
-            ("varchar(255)", "float", "status"),
+            ("varchar(255)", "float(7,3)", "status"),
+            ("varchar(255)", "decimal(5)", "status"),
+            ("varchar(255)", "decimal(2,3)", "status"),
             ("auto_increment", "on update CURRENT_TIMESTAMP", "id"),
             (
                 r#""unique":1,"supported":1"#,
@@ -1814,6 +2035,6 @@ class Lookup {
         let mut saved = catalog(SAMPLE).unwrap();
         saved.tables[0].columns[1].ty = "varchar(2) not null, extra int".into();
         assert!(ddl(&saved).is_err());
-        assert!(read("//host/database").is_err());
+        assert!(read("//host/database", None).is_err());
     }
 }

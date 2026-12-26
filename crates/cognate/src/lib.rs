@@ -29,7 +29,7 @@ mod bridge;
 #[cfg(feature = "laravel")]
 mod callback;
 mod config;
-#[cfg(feature = "postgres")]
+#[cfg(any(feature = "mysql", feature = "postgres"))]
 mod database;
 mod download;
 mod error;
@@ -49,15 +49,15 @@ pub mod __private;
 
 pub use bridge::{
     ActingAs, BatchCall, BridgeFuture, CallOptions, Health, InContext, PhpBridge, PhpContext,
-    PhpUserData, PreviousUrl, ReplayActAs, SessionAsk, SessionCookie, SessionPassword,
-    SessionSettings, SessionTouched, SessionUser, SessionVisitor, SessionWritten, Upload,
-    current_context, with_context, without_context,
+    PhpUserData, PreviousUrl, ReplayActAs, SessionAsk, SessionCookie, SessionLogin,
+    SessionPassword, SessionSettings, SessionTouched, SessionUser, SessionVisitor, SessionWritten,
+    Upload, current_context, with_context, without_context,
 };
 #[cfg(feature = "laravel")]
 pub use callback::{Callback, Callbacks, JOB_CALLBACK, callback_routes};
 pub use config::BridgeConfig;
-#[cfg(feature = "postgres")]
-pub use database::context_connection;
+#[cfg(any(feature = "mysql", feature = "postgres"))]
+pub use database::{context_connection, using_context_connection};
 pub use download::Download;
 pub use error::{BridgeError, PhpError};
 pub use forward::{ForwardClient, ForwardContexts, ForwardReplay, ForwardRequest, ForwardResponse};

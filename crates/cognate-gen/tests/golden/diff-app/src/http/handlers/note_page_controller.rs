@@ -23,7 +23,7 @@ use crate::http::inputs::note_page_controller_inputs::*;
 #[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Response> {
     let data = crate::http::rules::validate::<crate::http::inputs::note_page_controller_inputs::NotePageStoreInput>(&mut request, &[]).await?;
-    let auth_user = crate::php::must_some(request.user::<crate::models::User>().await?, "user".to_owned())?;
+    let auth_user = crate::php::must_some(crate::php::asks(request.user::<crate::models::User>()).await?, "user".to_owned())?;
     return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/NotePageController.php:21, isn't translated (see cognate/report.json)"));
 }
 

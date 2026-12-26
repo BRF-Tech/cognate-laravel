@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cognate\Bridge;
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Session\CookieSessionHandler;
@@ -12,6 +13,7 @@ use Illuminate\Session\Store;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
 use Symfony\Component\HttpFoundation\Cookie;
+use Symfony\Component\HttpFoundation\InputBag;
 use Throwable;
 
 /**
@@ -24,6 +26,10 @@ use Throwable;
  * `{"op": "regenerate", "destroy": bool}`, `{"op": "migrate", "destroy": bool}`,
  * `{"op": "intended", "url"}` and `{"op": "pull_intended"}` (what `redirect()->guest()` keeps and
  * `redirect()->intended()` takes: `url.intended`, the framework's own key),
+ * `{"op": "remembered", "kept", "login": bool}`, only first in a close: what the touch left of a remembered
+ * visitor's session (SessionToucher's `login: "later"`). With `login` the page asked who is logged in, and
+ * the remember-me cookie, which PHP checks again, logs that user in. A session another request has moved
+ * meanwhile is as the touch saw it, as PHP's own is; one that a logout ended stays empty.
  * `{"op": "flash", "values": {key: value}}`, `{"op": "input", "values": {..}}` and
  * `{"op": "errors", "bag": name, "values": {field: [text]}}` (SessionFlash; an `input` with `"refused":
  * [name]` is a refused form's: those names are left out of it already, and the exception handler's others
@@ -76,6 +82,7 @@ final class SessionWriter
         if (! is_bool($close) || (! $close && isset($input['previous']))) {
             throw BridgeException::badRequest('`close` must be true or false, and `previous` comes only with it.');
         }
+        $visitor = SessionVisitor::remembering($this->app, $visitor, $cookies);
         $previous = SessionToucher::previous($input['previous'] ?? null);
         $seen = $input['flash_seen'] ?? null;
         if ($seen !== null && (! $close || ! self::texts($seen))) {
@@ -103,9 +110,32 @@ final class SessionWriter
 
         $store->flush();
         $store->setId($id);
+        $remembered = ($ops[0]['op'] ?? null) === 'remembered' ? array_shift($ops) : null;
+        $login = new SessionLogin($this->app, $this->config);
+        $kept = $remembered === null ? null : $login->kept($remembered['kept'], $id, $visitor);
+        $guard = $kept === null ? null : $login->guard($kept['guard']);
+        // Store::loadSession() lays what the store has over this one, so it stays only where there is none.
+        $store->put('_token', '');
         $store->start();
+        $who = $kept === null ? null : $login->remembered($store, $kept['guard'], $guard, $visitor);
+        if ($guard !== null && $who instanceof Authenticatable && $login->refuses($guard, $who, $visitor)) {
+            // The password changed since the touch: nobody is logged in, by the save neither.
+            $who = null;
+            $visitor = clone $visitor;
+            $visitor->cookies = new InputBag;
+        }
+        if ($store->token() === '') {
+            $store->regenerateToken();
+        }
+        // The token says whether this is the session the touch held: a new one under its ID has another.
+        if ($kept !== null && $who instanceof Authenticatable && $store->token() !== $kept['held']) {
+            $login->restore($store, $kept);
+        }
         if ($seen !== null) {
             SessionFlash::keepUnseen($store, $seen);
+        }
+        if ($kept !== null && $guard !== null && $remembered['login'] && $who instanceof Authenticatable) {
+            $login->enter($store, $kept['guard'], $guard, $who, $kept['token']);
         }
         foreach ($ops as $op) {
             match ($op['op']) {
@@ -121,20 +151,19 @@ final class SessionWriter
         if ($previous !== null) {
             SessionToucher::keepPrevious($store, $previous);
         }
+        // Before the save, as StartSession sets the cookie: see SessionToucher.
+        $at = $store->getId();
+        $left = ! $close ? [] : ['id' => $at, 'token' => is_string($store->token()) ? $store->token() : null];
+        $cookie = $at === $id ? null : ['name' => $name, 'header' => (string) $this->cookie($store)];
         SessionVisitor::save($this->app, $store, $visitor);
 
-        $left = ! $close ? [] : ['id' => $store->getId(), 'token' => is_string($store->token()) ? $store->token() : null];
-        if ($store->getId() === $id) {
-            return ['cookie' => null] + $left;
-        }
-
-        return ['cookie' => ['name' => $name, 'header' => (string) $this->cookie($store)]] + $left;
+        return ['cookie' => $cookie] + $left;
     }
 
     /**
      * The ops, checked against the allow list and the value rules before anything is written.
      *
-     * @return list<array{op: string, url?: string, key?: string, value?: mixed, keys?: list<string>, destroy?: bool, values?: array<array-key, mixed>, bag?: string}>
+     * @return list<array{op: string, kept?: string, login?: bool, url?: string, key?: string, value?: mixed, keys?: list<string>, destroy?: bool, values?: array<array-key, mixed>, bag?: string}>
      */
     private function ops(mixed $ops, SessionFlash $flash, bool $close): array
     {
@@ -189,11 +218,17 @@ final class SessionWriter
                     }
                     $out[] = ['op' => 'intended', 'url' => $op['url']];
                     break;
+                case 'remembered':
+                    if (! $close || $i !== 0 || ! is_string($op['kept'] ?? null) || ! is_bool($op['login'] ?? null)) {
+                        throw BridgeException::badRequest("`ops[{$i}]`: a remembered takes `kept` and `login`, and comes only first, with `close`.");
+                    }
+                    $out[] = ['op' => 'remembered', 'kept' => $op['kept'], 'login' => $op['login']];
+                    break;
                 case 'pull_intended':
                     $out[] = ['op' => 'pull_intended'];
                     break;
                 default:
-                    throw BridgeException::badRequest("`ops[{$i}].op` must be put, forget, regenerate, migrate, intended, pull_intended, flash, input or errors.");
+                    throw BridgeException::badRequest("`ops[{$i}].op` must be put, forget, regenerate, migrate, intended, pull_intended, remembered, flash, input or errors.");
             }
         }
 

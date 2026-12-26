@@ -167,6 +167,7 @@ func renderView(r *web.Request, name string, data Object, calls ViewCalls) (stri
 	m["viewCall"] = calls.value
 	t := template.New(chain[0]).Option("missingkey=zero")
 	m["user"] = func() (any, error) {
+		UserAsked(r)
 		if user, ok := data.Get("cognate::user"); ok {
 			return plain(user), nil
 		}
@@ -391,6 +392,9 @@ func funcs(r *web.Request) template.FuncMap {
 	token := func() string {
 		if r == nil {
 			return ""
+		}
+		if s := phpSession(r); s != nil && s.Asked {
+			return s.NextToken
 		}
 		if token, ok := r.Value(pageTokenKey{}).(string); ok {
 			return token

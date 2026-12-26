@@ -217,8 +217,10 @@ func MassControllerDirtyoneRow(r *web.Request, params []string) *web.Response {
 	cognate_go16 := row.Ok
 	if cognate_go15 {
 		cognate_go17 := php.InputColumn[bool](data, "ok", false)
-		cognate_go3["ok"] = cognate_go17
-		cognate_go4 = cognate_go4 || cognate_go17 != row.Ok
+		if cognate_go17 != row.Ok {
+			cognate_go3["ok"] = cognate_go17
+			cognate_go4 = true
+		}
 		cognate_go16 = cognate_go17
 	}
 	cognate_go18 := row.State
@@ -297,8 +299,10 @@ func MassControllerDirtytwoRow(r *web.Request, params []string) *web.Response {
 	cognate_go17 := row.Ok
 	if cognate_go16 {
 		cognate_go18 := php.InputColumn[bool](data, "ok", false)
-		cognate_go3["ok"] = cognate_go18
-		cognate_go4 = cognate_go4 || cognate_go18 != row.Ok
+		if cognate_go18 != row.Ok {
+			cognate_go3["ok"] = cognate_go18
+			cognate_go4 = true
+		}
 		cognate_go17 = cognate_go18
 	}
 	cognate_go19 := row.State
@@ -318,8 +322,10 @@ func MassControllerDirtytwoRow(r *web.Request, params []string) *web.Response {
 	cognate_go23 := row.Due
 	if cognate_go6 {
 		var cognate_go24 *time.Time
-		cognate_go3["due"] = cognate_go24
-		cognate_go4 = cognate_go4 || php.OptHeldTimeChanged(cognate_go24, row.Due)
+		if php.OptHeldTimeChanged(cognate_go24, row.Due) {
+			cognate_go3["due"] = cognate_go24
+			cognate_go4 = true
+		}
 		cognate_go23 = php.FromDB(cognate_go24)
 	}
 	if cognate_go4 {
@@ -336,6 +342,8 @@ func MassControllerDirtytwoRow(r *web.Request, params []string) *web.Response {
 		row.CrewId = cognate_go21
 		row.Due = cognate_go23
 		row.UpdatedAt = php.FromDB(cognate_go25)
+	} else {
+		row.Due = cognate_go23
 	}
 	cognate_go26, err := php.Find[models.Keg](db.Writer(r), (row).ID)
 	if err != nil {
@@ -393,8 +401,10 @@ func MassControllerFillsaveRow(r *web.Request, params []string) *web.Response {
 	cognate_go15 := row.Ok
 	if cognate_go14 {
 		cognate_go16 := php.InputColumn[bool](data, "ok", false)
-		cognate_go3["ok"] = cognate_go16
-		cognate_go4 = cognate_go4 || cognate_go16 != row.Ok
+		if cognate_go16 != row.Ok {
+			cognate_go3["ok"] = cognate_go16
+			cognate_go4 = true
+		}
 		cognate_go15 = cognate_go16
 	}
 	if cognate_go4 {
@@ -461,8 +471,10 @@ func MassControllerFillthenRow(r *web.Request, params []string) *web.Response {
 	cognate_go15 := row.Ok
 	if cognate_go14 {
 		cognate_go16 := php.InputColumn[bool](data, "ok", false)
-		cognate_go3["ok"] = cognate_go16
-		cognate_go4 = cognate_go4 || cognate_go16 != row.Ok
+		if cognate_go16 != row.Ok {
+			cognate_go3["ok"] = cognate_go16
+			cognate_go4 = true
+		}
 		cognate_go15 = cognate_go16
 	}
 	if cognate_go4 {
@@ -1558,8 +1570,10 @@ func MassControllerQuietupdateRow(r *web.Request, params []string) *web.Response
 	cognate_go15 := row.Ok
 	if cognate_go14 {
 		cognate_go16 := php.InputColumn[bool](data, "ok", false)
-		cognate_go3["ok"] = cognate_go16
-		cognate_go4 = cognate_go4 || cognate_go16 != row.Ok
+		if cognate_go16 != row.Ok {
+			cognate_go3["ok"] = cognate_go16
+			cognate_go4 = true
+		}
 		cognate_go15 = cognate_go16
 	}
 	if cognate_go4 {
@@ -2037,11 +2051,15 @@ func MassControllerSoftbackRow(r *web.Request, params []string) *web.Response {
 	cask.DeletedAt = nil
 	if php.OptTimeChanged(cask.DeletedAt, cognate_go3) {
 		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, db.Values{"deleted_at": php.OptDBTime(cask.DeletedAt), "updated_at": cognate_go4})
+		cognate_go5 := db.Values{"updated_at": cognate_go4}
+		if php.OptTimeChanged(cask.DeletedAt, cognate_go3) {
+			cognate_go5["deleted_at"] = php.OptDBTime(cask.DeletedAt)
+		}
+		cognate_go6, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, cognate_go5)
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go5
+		_ = cognate_go6
 		cask.UpdatedAt = php.FromDB(cognate_go4)
 	}
 	return php.JSONResponse(cask, 200)
@@ -2065,11 +2083,15 @@ func MassControllerSoftbackanyRow(r *web.Request, params []string) *web.Response
 	cask.DeletedAt = nil
 	if php.OptTimeChanged(cask.DeletedAt, cognate_go3) {
 		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, db.Values{"deleted_at": php.OptDBTime(cask.DeletedAt), "updated_at": cognate_go4})
+		cognate_go5 := db.Values{"updated_at": cognate_go4}
+		if php.OptTimeChanged(cask.DeletedAt, cognate_go3) {
+			cognate_go5["deleted_at"] = php.OptDBTime(cask.DeletedAt)
+		}
+		cognate_go6, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, cognate_go5)
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go5
+		_ = cognate_go6
 		cask.UpdatedAt = php.FromDB(cognate_go4)
 	}
 	return php.JSONResponse(cask, 200)
@@ -2093,11 +2115,15 @@ func MassControllerSoftbackmissRow(r *web.Request, params []string) *web.Respons
 	cask.DeletedAt = nil
 	if php.OptTimeChanged(cask.DeletedAt, cognate_go3) {
 		cognate_go4 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go5, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, db.Values{"deleted_at": php.OptDBTime(cask.DeletedAt), "updated_at": cognate_go4})
+		cognate_go5 := db.Values{"updated_at": cognate_go4}
+		if php.OptTimeChanged(cask.DeletedAt, cognate_go3) {
+			cognate_go5["deleted_at"] = php.OptDBTime(cask.DeletedAt)
+		}
+		cognate_go6, err := model.Query[models.Cask]().Where("id", "=", cask.ID).Update(r, cognate_go5)
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go5
+		_ = cognate_go6
 		cask.UpdatedAt = php.FromDB(cognate_go4)
 	}
 	return php.JSONResponse(cask, 200)
@@ -2920,8 +2946,10 @@ func MassControllerUpdateRow(r *web.Request, params []string) *web.Response {
 	cognate_go15 := row.Ok
 	if cognate_go14 {
 		cognate_go16 := php.InputColumn[bool](data, "ok", false)
-		cognate_go3["ok"] = cognate_go16
-		cognate_go4 = cognate_go4 || cognate_go16 != row.Ok
+		if cognate_go16 != row.Ok {
+			cognate_go3["ok"] = cognate_go16
+			cognate_go4 = true
+		}
 		cognate_go15 = cognate_go16
 	}
 	if cognate_go4 {
@@ -3053,8 +3081,10 @@ func MassControllerUpdatemergeRow(r *web.Request, params []string) *web.Response
 	cognate_go15 := row.Ok
 	if cognate_go14 {
 		cognate_go16 := php.InputColumn[bool](data, "ok", false)
-		cognate_go3["ok"] = cognate_go16
-		cognate_go4 = cognate_go4 || cognate_go16 != row.Ok
+		if cognate_go16 != row.Ok {
+			cognate_go3["ok"] = cognate_go16
+			cognate_go4 = true
+		}
 		cognate_go15 = cognate_go16
 	}
 	cognate_go18 := php.Ptr("5")
@@ -3119,8 +3149,10 @@ func MassControllerUpdateopenRow(r *web.Request, params []string) *web.Response 
 	cognate_go13 := row.Ok
 	if cognate_go12 {
 		cognate_go14 := php.InputColumn[bool](data, "ok", false)
-		cognate_go4["ok"] = cognate_go14
-		cognate_go5 = cognate_go5 || cognate_go14 != row.Ok
+		if cognate_go14 != row.Ok {
+			cognate_go4["ok"] = cognate_go14
+			cognate_go5 = true
+		}
 		cognate_go13 = cognate_go14
 	}
 	if cognate_go5 {
@@ -3264,8 +3296,10 @@ func MassControllerUpdatesetRow(r *web.Request, params []string) *web.Response {
 	cognate_go16 := row.Ok
 	if cognate_go15 {
 		cognate_go17 := php.InputColumn[bool](data, "ok", false)
-		cognate_go4["ok"] = cognate_go17
-		cognate_go5 = cognate_go5 || cognate_go17 != row.Ok
+		if cognate_go17 != row.Ok {
+			cognate_go4["ok"] = cognate_go17
+			cognate_go5 = true
+		}
 		cognate_go16 = cognate_go17
 	}
 	if cognate_go5 {
@@ -3339,8 +3373,10 @@ func MassControllerUpdateunsetRow(r *web.Request, params []string) *web.Response
 	cognate_go15 := row.Ok
 	if cognate_go14 {
 		cognate_go16 := php.InputColumn[bool](data, "ok", false)
-		cognate_go3["ok"] = cognate_go16
-		cognate_go4 = cognate_go4 || cognate_go16 != row.Ok
+		if cognate_go16 != row.Ok {
+			cognate_go3["ok"] = cognate_go16
+			cognate_go4 = true
+		}
 		cognate_go15 = cognate_go16
 	}
 	if cognate_go4 {
