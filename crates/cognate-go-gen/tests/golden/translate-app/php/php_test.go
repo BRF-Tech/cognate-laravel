@@ -3989,6 +3989,24 @@ func TestTheChangeCheckOfADateIsPHPs(t *testing.T) {
 	}
 }
 
+// An update in the second the row was written in leaves its updated_at, fraction included.
+func TestAStampOfTheSameSecondIsTheRows(t *testing.T) {
+	defer func(z *time.Location) { Zone = z }(Zone)
+	Zone = time.FixedZone("", 7200)
+	was := time.Date(2026, 1, 2, 3, 4, 5, 500000000, Zone)
+	now := DBTime(was)
+	if got := OptStamp(&now, &was); !got.Equal(now.Add(500 * time.Millisecond)) {
+		t.Errorf("the same second: %v", got)
+	}
+	later := now.Add(time.Second)
+	if got := OptStamp(&later, &was); !got.Equal(later) {
+		t.Errorf("the next second: %v", got)
+	}
+	if got := OptStamp(&now, nil); !got.Equal(now) {
+		t.Errorf("a row without one: %v", got)
+	}
+}
+
 // php/tests/fixtures/time-writes.json's Carbons in another zone than the app's, written to a
 // `datetime`-cast column (c_cast) and to one without a cast (c_plain), which PHP wrote (Laravel
 // 13 and 12 on PHP 8.4 and 8.3 wrote the same rows): (driver, the app's zone, column, case, the

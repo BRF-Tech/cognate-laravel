@@ -163,11 +163,13 @@ func ShelfControllerRename(r *web.Request, params []string) *web.Response {
 	cognate_go3 := db.Values{}
 	cognate_go4 := false
 	cognate_go6 := php.InputExact[string](data, "name", false)
-	cognate_go3["name"] = cognate_go6
-	cognate_go4 = cognate_go4 || cognate_go6 != shelf.Name
+	if cognate_go6 != shelf.Name {
+		cognate_go3["name"] = cognate_go6
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		cognate_go7 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go3["updated_at"] = cognate_go7
+		cognate_go3["updated_at"] = php.OptStamp(cognate_go7, shelf.UpdatedAt)
 		if _, err := model.Query[models.Shelf]().Where("id", "=", shelf.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
 		}

@@ -84,7 +84,7 @@ pub async fn rename(Params(shelf_key): Params<String>, mut request: laravel::htt
         let cognate_v0 = crate::http::rules::text("name", data.index("name")?)?;
         if cognate_v0 != shelf.name {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Shelf::query().filter(Shelf::id.eq(shelf.id)) { name: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+            laravel::model::update!(Shelf::query().filter(Shelf::id.eq(shelf.id)) { name: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, shelf.updated_at) { cognate_now.clone() } else { shelf.updated_at.clone() } }).await?;
             shelf.name = cognate_v0;
             shelf.updated_at = cognate_now;
         }

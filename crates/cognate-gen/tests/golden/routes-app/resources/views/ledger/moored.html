@@ -1,6 +1,6 @@
-<h1>{{ (barge.name)|php }}</h1>
-{% for anchor in (barge.anchors)|php_values %}<p>{{ (anchor.name)|php }}: {{ (anchor.barge.name)|php }}</p>
-{% endfor %}{% for port in (barge.ports)|php_values %}<p>calls at {{ (port.name)|php }}</p>
+<h1>{{ (php_held(barge, "name").name)|php }}</h1>
+{% for anchor in (php_held(barge, "anchors").anchors)|php_values %}<p>{{ (anchor.name)|php }}: {{ (php_held(anchor.barge, "name").name)|php }}</p>
+{% endfor %}{% for port in (php_held(barge, "ports").ports)|php_values %}<p>calls at {{ (port.name)|php }}</p>
 {% endfor %}{% if ((php_public_file("build/manifest.json"))|php_truthy or (php_public_file("hot"))|php_truthy) %}<p>built</p>
 {% else %}<p>plain</p>
 {% endif %}

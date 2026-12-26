@@ -78,7 +78,7 @@ pub async fn save(Params(heaplet_key): Params<String>) -> laravel::Result<Respon
     heaplet.code = "b".to_owned();
     if heaplet.code != cognate_was_heaplet_code {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Heaplet::query().filter(Heaplet::id.eq(heaplet.id)) { code: heaplet.code.clone(), updated_at: cognate_now.clone() }).await?;
+        laravel::model::update!(Heaplet::query().filter(Heaplet::id.eq(heaplet.id)) { code: heaplet.code.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, heaplet.updated_at) { cognate_now.clone() } else { heaplet.updated_at.clone() } }).await?;
         heaplet.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
@@ -172,10 +172,7 @@ pub async fn restore(Params(id_text): Params<String>) -> laravel::Result<Respons
     heaplet.deleted_at = crate::php::none::<crate::clock::DbTime>();
     if crate::php::time_changed_opt(heaplet.deleted_at, cognate_was_heaplet_deleted_at) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        let mut cognate_update = Heaplet::query().filter(Heaplet::id.eq(heaplet.id)).update();
-        if crate::php::time_changed_opt(heaplet.deleted_at, cognate_was_heaplet_deleted_at) { cognate_update = cognate_update.deleted_at(heaplet.deleted_at.clone()); }
-        cognate_update = cognate_update.updated_at(cognate_now.clone());
-        cognate_update.await?;
+        laravel::model::update!(Heaplet::query().filter(Heaplet::id.eq(heaplet.id)) { deleted_at: heaplet.deleted_at.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, heaplet.updated_at) { cognate_now.clone() } else { heaplet.updated_at.clone() } }).await?;
         heaplet.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
