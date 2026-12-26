@@ -340,6 +340,8 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		{"quays", "north", 200, []string{"north", "south", "gone"}},
 		{"quays", "south", 200, []string{"north", "south", "gone"}},
 		{"quays", "", 401, nil},
+		{"quayon", "north", 200, []string{"south"}},
+		{"quayonwhere", "north", 200, []string{"south"}},
 		{"harbor", "gone", 500, nil},
 		{"harbor", "south", 200, []string{"s1", "s2", "s3"}},
 		{"harbor", "nobody", 404, nil},
@@ -377,6 +379,11 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		status  int
 		central string
 	}{
+		// PHP reads the tenant's rows for the value of a central query: here they would be read
+		// in the central database too.
+		{"quaycount", 501, unchanged},
+		{"quaygiven", 501, unchanged},
+		{"quaynamed", 501, unchanged},
 		{"quayset", 200, "north,set,gone"},
 		{"quaydrop", 200, "north,gone"},
 		{"quayfirst", 204, "north,south,gone,first"},

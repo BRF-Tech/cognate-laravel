@@ -148,6 +148,11 @@ class BargeController {
     public function refusesent() { return response()->json(['passed'=>true]); }
     public function harbor() { return response()->json(Barge::all()); }
     public function quays() { return response()->json(\App\Models\Quay::all()); }
+    public function quayon() { return response()->json([Quay::on('mysql')->find(2)]); }
+    public function quayonwhere() { return response()->json([Quay::on('mysql')->where('id', 2)->first()]); }
+    public function quaycount() { return response()->json(Quay::where('id', Barge::where('name', 'n1')->count())->update(['name'=>'counted'])); }
+    public function quaygiven() { return response()->json(Quay::where('id', 2)->update(['name'=>Barge::where('id', 1)->firstOrFail()->name])); }
+    public function quaynamed() { Quay::firstOrCreate(['name'=>Barge::where('id', 1)->firstOrFail()->name]); return response()->noContent(); }
     public function quayset() { return response()->json(Quay::where('id', 2)->update(['name'=>'set'])); }
     public function quaydrop() { return response()->json(Quay::where('id', 2)->delete()); }
     public function quayfirst() { Quay::firstOrCreate(['name'=>'first']); return response()->noContent(); }
@@ -207,7 +212,7 @@ PHP
         ($barge | .class="App\\Models\\Entry" | .raw.class=.class | .raw.table="entries"
            | .raw.relations=[] | .raw.attributes |= (map(select(.name=="name" or .name=="id")) + [(.[]|select(.name=="name")|.name="slug"|.unique=true)]))
       ] |
-      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","quays","ornull","ornotnull","quayset","quaydrop","quayfirst","quayupsert","quaygone","quayundone","quaymade","quayfilled","quaysaved","quayforced","quaydraft","quayread","centralundone"]
+      .laravel.routes=(["show","destroy","text","pattern","shared","exclusive","same","change","batch","unsafeWrite","gap","fold","instant","insertRow","replaceRow","conflict","pair","raw","decoded","byName","lookup","property","byCount","helper","optional","refusesent","refusenamed","lazypage","loadedpage","badges","owners","harbor","quays","ornull","ornotnull","quayon","quayonwhere","quaycount","quaygiven","quaynamed","quayset","quaydrop","quayfirst","quayupsert","quaygone","quayundone","quaymade","quayfilled","quaysaved","quayforced","quaydraft","quayread","centralundone"]
         | to_entries | map(.key as $i | .value as $act | $route |
           .order=$i | .action=("App\\Http\\Controllers\\BargeController@"+$act) |
           (if $act=="refusesent" then .middleware+=["App\\Http\\Middleware\\RefuseSent"]

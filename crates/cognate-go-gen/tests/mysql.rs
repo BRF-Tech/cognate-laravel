@@ -1201,6 +1201,11 @@ fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
         "\"name\": \"stancl/tenancy\",\n            \"version\": \"v3.10.1\"",
         &format!("\"name\": \"stancl/tenancy\",\n            \"version\": \"{version}\""),
     );
+    change(
+        "app/Http/Middleware/TenantFromSignedToken.php",
+        "Tenant::on('pgsql')",
+        "Tenant::on('mysql')",
+    );
     let controller = app_dir.join("app/Http/Controllers/NoteController.php");
     let text = std::fs::read_to_string(&controller).unwrap();
     let start = text
@@ -1281,6 +1286,31 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
             .any(|f| f.path.contains("note_controller") && f.contents.contains(central));
         if !found.is_empty() || !named {
             bad.push(format!("target {n}: a known package: {found:?}"));
+        }
+    }
+    // `on()` names a connection PHP doesn't use for a tenant: the package's `getConnectionName()`
+    // wins. The middleware that starts the tenant finds it so.
+    let on = "$found = Tenant::on('mysql')->find($tenant); return response()->json(['found' => $found !== null]);";
+    for (n, out) in tenant_board(PACKAGE, "v3.10.1", on).iter().enumerate() {
+        let central = [
+            r#"laravel::db::using_connection(crate::php::config_text("tenancy.database.central_connection")?,"#,
+            "php.OnCentral(",
+        ][n];
+        for (id, file) in [
+            (BOARD, "note_controller"),
+            (
+                r"middleware:App\Http\Middleware\TenantFromSignedToken",
+                "tenant_from_signed_token",
+            ),
+        ] {
+            let found = gaps(out, id);
+            let named = out
+                .files
+                .iter()
+                .any(|f| f.path.contains(file) && f.contents.contains(central));
+            if !found.is_empty() || !named {
+                bad.push(format!("target {n}: {id}, on(): {found:?}, {named}"));
+            }
         }
     }
     for (parent, version, body) in [

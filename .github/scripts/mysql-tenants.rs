@@ -282,6 +282,8 @@ mod tenants {
                 ("quays", Some("north"), 200, central.clone()),
                 ("quays", Some("south"), 200, central),
                 ("quays", None, 401, vec![]),
+                ("quayon", Some("north"), 200, vec!["south"]),
+                ("quayonwhere", Some("north"), 200, vec!["south"]),
                 ("harbor", Some("gone"), 500, vec![]),
                 ("harbor", Some("south"), 200, vec!["s1", "s2", "s3"]),
                 ("harbor", Some("nobody"), 404, vec![]),
@@ -306,6 +308,11 @@ mod tenants {
             let (all, tenant) = ("north,south,gone", "tenant_north:n1,n2,n3");
             let mut wrong = Vec::new();
             for (route, status, central) in [
+                // PHP reads the tenant's rows for the value of a central query: here they would
+                // be read in the central database too.
+                ("quaycount", 501, all),
+                ("quaygiven", 501, all),
+                ("quaynamed", 501, all),
                 ("quayset", 200, "north,set,gone"),
                 ("quaydrop", 200, "north,gone"),
                 ("quayfirst", 204, "north,south,gone,first"),
