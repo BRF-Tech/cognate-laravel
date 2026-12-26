@@ -10961,6 +10961,51 @@ fn a_tenants_columns_are_not_its_attributes() {
     assert!(bad.is_empty(), "translated, unlike PHP: {bad:#?}");
 }
 
+/// The package's traits spread the `data` column of any model that uses them, not of its own
+/// tenant alone.
+#[test]
+fn a_model_with_a_data_column_is_not_shown_by_its_columns() {
+    let mut bad = Vec::new();
+    for used in [
+        r"Stancl\VirtualColumn\VirtualColumn",
+        r"Stancl\Tenancy\Database\Concerns\HasDataColumn",
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("tenant-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        std::fs::write(
+            app.join("app/Models/Tenant.php"),
+            format!(
+                "<?php\n\nnamespace App\\Models;\n\nclass Tenant extends \\Illuminate\\Database\\Eloquent\\Model\n{{\n    use \\{used};\n\n    public $incrementing = false;\n\n    protected $keyType = 'string';\n}}\n"
+            ),
+        )
+        .unwrap();
+        let path = app.join("app/Http/Controllers/NoteController.php");
+        let source = std::fs::read_to_string(&path).unwrap();
+        let start = source
+            .find("        $found = Tenant::find($tenant);")
+            .unwrap();
+        let end = start + source[start..].find("\n    }").unwrap();
+        let body = "return response()->json(Tenant::findOrFail($tenant));";
+        let changed = format!("{}        {body}{}", &source[..start], &source[end..]);
+        std::fs::write(&path, changed).unwrap();
+        opts.app_dir = app;
+        let report = serde_json::to_value(cognate_gen::generate(&opts).unwrap().report).unwrap();
+        let id = "handler:App\\Http\\Controllers\\NoteController@board";
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap();
+        if unit["status"] == "generated" {
+            bad.push(used);
+        }
+    }
+    assert!(bad.is_empty(), "translated, unlike PHP: {bad:#?}");
+}
+
 /// A tenant that is only found, named by its key, run in or initialized is translated in full.
 #[test]
 fn a_tenants_key_is_enough_to_run_in_it() {
