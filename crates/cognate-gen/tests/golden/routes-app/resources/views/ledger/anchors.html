@@ -1,2 +1,2 @@
-{% filter php_ltrim %}{% for anchor in (anchors)|php_values %}<p>{{ (anchor.name)|php }}: {{ (php_held(anchor.barge, "name").name)|php }}</p>
+{% filter php_ltrim %}{% for anchor in (anchors)|php_values %}<p>{{ (php_held(anchor, "name").name)|php }}: {{ (php_held(php_held(anchor, "barge").barge, "name").name)|php }}</p>
 {% endfor %}{% endfilter %}

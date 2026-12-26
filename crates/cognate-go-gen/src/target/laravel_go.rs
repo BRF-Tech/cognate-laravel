@@ -15,7 +15,7 @@ use cognate_gen::body::walk::reached;
 use cognate_gen::body::{Body, HParam, S};
 use cognate_gen::ir::{
     App, BridgeWiring, Cors, Driver, JournalMode, MiddlewareRef, MiddlewareStub, Route,
-    RouteTarget, RuleValues,
+    RouteTarget, RuleValues, ServerZone,
 };
 use cognate_gen::php_ir::member_key;
 use cognate_gen::report::{Gap, GapClass, Kind};
@@ -521,6 +521,12 @@ impl Target for LaravelGo {
             add(
                 "php/mysql_scan_test.go",
                 include_str!("../../templates/laravel-go/mysql_scan_test.go.inc").to_owned(),
+            );
+        }
+        if app.driver == Driver::Postgres {
+            add(
+                "php/postgres.go",
+                include_str!("../../templates/laravel-go/php/postgres.go").to_owned(),
             );
         }
         if app.driver == Driver::Sqlite {
@@ -1627,20 +1633,24 @@ impl LaravelGo {
             indirect = indirect.replacen("require (\n", "require (\n\tfilippo.io/edwards25519 v1.2.0 // indirect\n", 1)
                 .replace("\tgithub.com/google/uuid", "\tgithub.com/go-sql-driver/mysql v1.10.1 // indirect\n\tgithub.com/google/uuid");
         }
-        // php/sqlite.go opens the database with it.
-        if app.driver == Driver::Sqlite {
+        // php/sqlite.go opens the database with it, and php/postgres.go asks the server.
+        let direct = match app.driver {
+            Driver::Sqlite => Some("modernc.org/sqlite "),
+            Driver::Postgres => Some("github.com/jackc/pgx/v5 "),
+            Driver::MySql => None,
+        };
+        if let Some(module) = direct {
             let line = indirect
                 .lines()
-                .find(|l| l.contains("modernc.org/sqlite "))
-                .expect("the SQLite driver's module")
+                .find(|l| l.contains(module))
+                .expect("the driver's module")
                 .to_owned();
             indirect = indirect.replace(&format!("{line}\n"), "");
+            let mut direct = [LARAVEL_GO, line.trim().trim_end_matches(" // indirect")];
+            direct.sort_unstable();
             s = s.replace(
                 &format!("require {LARAVEL_GO}\n"),
-                &format!(
-                    "require (\n\t{LARAVEL_GO}\n\t{}\n)\n",
-                    line.trim().trim_end_matches(" // indirect")
-                ),
+                &format!("require (\n\t{}\n)\n", direct.join("\n\t")),
             );
         }
         // The modules go.laravel.com builds with, as `go mod tidy` lists them for an app
@@ -1945,7 +1955,37 @@ fn bridge_go(app: &App) -> String {
             f.routes
         );
     }
-    s.push_str("package bridgeapp\n\nimport (\n\t\"context\"\n\n\t\"github.com/brf-tech/cognate-laravel/go/bridge\"\n\t\"go.laravel.com/config\"\n\t\"go.laravel.com/routing\"\n\n\t\"app/php\"\n)\n\n// Client is the bridge's client, nil until Setup ran.\nvar Client *bridge.Client\n\n// appKey is APP_KEY, which also signs this app's answers to the connector (PhpSession's\n// reroute).\nvar appKey string\n\n// Setup builds the client from the environment; a configuration the client refuses stops the\n// app from starting.\nfunc Setup(env *config.Env) {\n\tappKey = env.String(\"APP_KEY\", \"\")\n\tclient, err := bridge.New(bridge.ConfigFrom(env), appKey)\n\tif err != nil {\n\t\tpanic(\"bridge: \" + err.Error())\n\t}\n\tClient = client\n}\n\n// Forward registers the forwarded prefixes (COGNATE_BRIDGE_FORWARD) on the bare router.\nfunc Forward(route *routing.Router) {\n\tif Client != nil {\n\t\tClient.ForwardRoutes(route)\n\t}\n}\n\n// Replay carries a checked replay to PHP on a forwarded path, in the signed envelope\n// (bridge.WithReplay), where PHP's own shim applies it.\nfunc Replay(ctx context.Context, path string, replay php.ForwardedReplay) (context.Context, bool) {\n\tif Client == nil || !Client.Config().Forwards(path) {\n\t\treturn ctx, false\n\t}\n\n\treturn bridge.WithReplay(ctx, &bridge.ForwardReplay{ActAs: replay.ActAs, Config: replay.Config, HTTPFakes: replay.HTTPFakes, Now: replay.Now, Token: replay.Token}), true\n}\n");
+    let mut code = String::from(
+        "package bridgeapp\n\nimport (\n\t\"context\"\n\n\t\"github.com/brf-tech/cognate-laravel/go/bridge\"\n\t\"go.laravel.com/config\"\n\t\"go.laravel.com/routing\"\n\n\t\"app/php\"\n)\n\n// Client is the bridge's client, nil until Setup ran.\nvar Client *bridge.Client\n\n// appKey is APP_KEY, which also signs this app's answers to the connector (PhpSession's\n// reroute).\nvar appKey string\n\n// Setup builds the client from the environment; a configuration the client refuses stops the\n// app from starting.\nfunc Setup(env *config.Env) {\n\tappKey = env.String(\"APP_KEY\", \"\")\n\tclient, err := bridge.New(bridge.ConfigFrom(env), appKey)\n\tif err != nil {\n\t\tpanic(\"bridge: \" + err.Error())\n\t}\n\tClient = client\n}\n\n// Forward registers the forwarded prefixes (COGNATE_BRIDGE_FORWARD) on the bare router.\nfunc Forward(route *routing.Router) {\n\tif Client != nil {\n\t\tClient.ForwardRoutes(route)\n\t}\n}\n\n// Replay carries a checked replay to PHP on a forwarded path, in the signed envelope\n// (bridge.WithReplay), where PHP's own shim applies it.\nfunc Replay(ctx context.Context, path string, replay php.ForwardedReplay) (context.Context, bool) {\n\tif Client == nil || !Client.Config().Forwards(path) {\n\t\treturn ctx, false\n\t}\n\n\treturn bridge.WithReplay(ctx, &bridge.ForwardReplay{ActAs: replay.ActAs, Config: replay.Config, HTTPFakes: replay.HTTPFakes, Now: replay.Now, Token: replay.Token}), true\n}\n",
+    );
+    if forwards(app) {
+        let mut list = String::from(
+            "// forward lists the forwarded prefixes. COGNATE_BRIDGE_FORWARD adds to them.\nvar forward = []string{\n",
+        );
+        for f in &app.bridge.forward {
+            let _ = writeln!(list, "\t{},", quote(&written_prefix(f)));
+        }
+        list.push_str("}\n\n");
+        for (at, with) in [
+            (
+                "// Setup builds the client",
+                format!("{list}// Setup builds the client"),
+            ),
+            (
+                "bridge.New(bridge.ConfigFrom(env), appKey)",
+                "bridge.New(bridge.ConfigFrom(env).Forwarding(appKey, forward...), appKey)"
+                    .to_owned(),
+            ),
+            (
+                "the forwarded prefixes (COGNATE_BRIDGE_FORWARD) on",
+                "the forwarded prefixes (forward, COGNATE_BRIDGE_FORWARD) on".to_owned(),
+            ),
+        ] {
+            assert_eq!(code.matches(at).count(), 1, "bridgeapp/bridge.go: {at}");
+            code = code.replace(at, &with);
+        }
+    }
+    s.push_str(&code);
     s
 }
 
@@ -3058,6 +3098,101 @@ fn connection_name_test_go(mut test: String, driver: Driver) -> String {
     test
 }
 
+/// The session PHP's SQLite or PostgreSQL connection opens (config/database.php).
+fn connection_settings(app: &App) -> String {
+    let settings = &app.connection;
+    let mut s = String::new();
+    for check in &settings.checks {
+        let accepted: Vec<String> = std::iter::once("")
+            .chain(check.accepted.iter().copied())
+            .map(quote)
+            .collect();
+        let _ = write!(
+            s,
+            "\tswitch strings.ToLower(env.String({})) {{\n\tcase {}:\n\tdefault:\n\t\tpanic({})\n\t}}\n",
+            quote(&check.env),
+            accepted.join(", "),
+            quote(&check.refusal())
+        );
+    }
+    match app.driver {
+        Driver::Sqlite => {
+            const OFF: &str =
+                "cfg.Database.Init = append(cfg.Database.Init, \"PRAGMA foreign_keys = OFF\")";
+            let keys = &settings.foreign_keys;
+            if let Some(name) = &keys.env {
+                let default = if keys.default { "true" } else { "false" };
+                let _ = write!(
+                    s,
+                    "\tswitch strings.ToLower(env.String({}, {})) {{\n\tcase \"0\", \"false\", \"(false)\":\n\t\t{OFF}\n\t}}\n",
+                    quote(name),
+                    quote(default)
+                );
+            } else if !keys.default {
+                let _ = writeln!(s, "\t{OFF}");
+            }
+        }
+        Driver::Postgres => {
+            const ASK: &str = "php.CheckServerZone(cfg.Database.Connection)";
+            match &settings.server_zone {
+                ServerZone::Unused => {}
+                ServerZone::Kept => {
+                    let _ = writeln!(s, "\t{ASK}");
+                }
+                ServerZone::KeptWithout(name) => {
+                    let _ = write!(
+                        s,
+                        "\tif env.String({}) == \"\" {{\n\t\t{ASK}\n\t}}\n",
+                        quote(name)
+                    );
+                }
+            }
+            if let Some(path) = &settings.search_path {
+                if let Some(name) = &path.env {
+                    let _ = write!(
+                        s,
+                        "\tschemas := strings.FieldsFunc(env.String({}, {}), func(c rune) bool {{ return strings.ContainsRune(\" \\t\\r\\n\\v\\f,\\\"'\", c) }})\n\tif len(schemas) > 0 {{\n\t\tcfg.Database.Init = append(cfg.Database.Init, \"SET search_path TO \\\"\"+strings.Join(schemas, \"\\\", \\\"\")+\"\\\"\")\n\t}}\n",
+                        quote(name),
+                        quote(&path.default)
+                    );
+                } else if let Some(sql) = cognate_gen::config::set_search_path(&path.default) {
+                    let _ = writeln!(
+                        s,
+                        "\tcfg.Database.Init = append(cfg.Database.Init, {})",
+                        quote(&sql)
+                    );
+                }
+            }
+            if let Some(mode) = &settings.sslmode {
+                let asked = ssl_mode(mode);
+                let modes: Vec<String> = cognate_gen::ir::SSL_MODES
+                    .iter()
+                    .enumerate()
+                    .map(|(at, mode)| format!("{}: {}", quote(mode), at + 1))
+                    .collect();
+                let _ = write!(
+                    s,
+                    "\tsslModes := map[string]int{{{}}}\n\tused := \"\"\n\tif u, err := url.Parse(cfg.Database.URL); err == nil {{\n\t\tused = u.Query().Get(\"sslmode\")\n\t}}\n\tif asked := {asked}; sslModes[used] < sslModes[asked] {{\n\t\tpanic(\"config/database.php asks for sslmode=\" + asked + \": add it to DATABASE_URL\")\n\t}}\n",
+                    modes.join(", ")
+                );
+            }
+        }
+        Driver::MySql => {}
+    }
+    if s.is_empty() {
+        return s;
+    }
+    format!("\t// The session PHP's connection opens (config/database.php).\n{s}")
+}
+
+/// The `sslmode` PHP's PostgreSQL connection asks for.
+fn ssl_mode(mode: &cognate_gen::ir::LangSetting) -> String {
+    match &mode.env {
+        Some(name) => format!("env.String({}, {})", quote(name), quote(&mode.default)),
+        None => quote(&mode.default),
+    }
+}
+
 /// The name of PHP's default database connection where `DB_CONNECTION` isn't set.
 fn default_connection(driver: Driver) -> &'static str {
     match driver {
@@ -3222,6 +3357,22 @@ fn env_example(driver: Driver, bridge: &BridgeWiring) -> String {
     )
 }
 
+/// A forwarded prefix as the generated app writes it: Livewire's endpoint prefix (`/livewire-` and
+/// 8 hex digits, from the app key) as `{livewire}`, which both sides expand with the running app's
+/// key.
+fn written_prefix(f: &cognate_gen::ir::ForwardPrefix) -> String {
+    let hashed = f.prefix.strip_prefix("/livewire-").is_some_and(|h| {
+        h.len() == 8
+            && h.bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    });
+    if hashed && f.packages.iter().any(|p| p == "livewire/livewire") {
+        "{livewire}".to_owned()
+    } else {
+        f.prefix.clone()
+    }
+}
+
 /// The bridge's variables (the Go target's go/bridge reads Cognate's COGNATE_BRIDGE_* names), when the
 /// app uses the bridge: the PHP app's address and the forwarded prefixes, Livewire's endpoint
 /// prefix (`/livewire-` and 8 hex digits, from the app key) written as `{livewire}`.
@@ -3229,22 +3380,7 @@ fn bridge_env(bridge: &BridgeWiring) -> String {
     if !bridge.is_used() {
         return String::new();
     }
-    let prefixes: Vec<String> = bridge
-        .forward
-        .iter()
-        .map(|f| {
-            let hashed = f.prefix.strip_prefix("/livewire-").is_some_and(|h| {
-                h.len() == 8
-                    && h.bytes()
-                        .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-            });
-            if hashed && f.packages.iter().any(|p| p == "livewire/livewire") {
-                "{livewire}".to_owned()
-            } else {
-                f.prefix.clone()
-            }
-        })
-        .collect();
+    let prefixes: Vec<String> = bridge.forward.iter().map(written_prefix).collect();
     format!(
         "# The PHP app, for the bridge: a Unix socket (unix:///run/php/app.sock) or loopback HTTP.\nCOGNATE_BRIDGE_URL=http://127.0.0.1:8000\n# The routes a package owns (http_forward); the PHP app's cognate-bridge.forward.prefixes\n# must list them too.\nCOGNATE_BRIDGE_FORWARD={}\n",
         prefixes.join(",")
@@ -3288,6 +3424,9 @@ fn bootstrap(
         Driver::Postgres => "go.laravel.com/db/postgres",
     };
     imports.insert(driver.to_owned());
+    if connection_settings(app).contains("strings.") {
+        imports.insert("strings".to_owned());
+    }
     if app.queue.is_some() {
         imports.insert("go.laravel.com/queue".to_owned());
     }
@@ -3416,7 +3555,7 @@ fn bootstrap(
     ]);
     let driver_var = match app.driver {
         Driver::Sqlite => "php.SQLite{Driver: sqlite.Driver}",
-        Driver::Postgres => "postgres.Driver",
+        Driver::Postgres => "php.Postgres{Driver: postgres.Driver}",
         Driver::MySql => "mysql.Driver",
     };
     fields.push(vec![
@@ -3468,6 +3607,24 @@ fn bootstrap(
     if uses_bridge(app) {
         s.push_str("\tbridgeapp.Setup(env)\n");
     }
+    if let Some(mysql) = &app.migration.mysql {
+        let setting = |item: &Option<cognate_gen::ir::LangSetting>, fallback: &str| {
+            let Some(item) = item else {
+                return quote(fallback);
+            };
+            match &item.env {
+                Some(key) => format!("env.String({}, {})", quote(key), quote(&item.default)),
+                None => quote(&item.default),
+            }
+        };
+        let zone = setting(&mysql.settings.timezone, "");
+        let collation = setting(&mysql.settings.collation, "utf8mb4_unicode_ci");
+        let _ = writeln!(
+            s,
+            "\tcfg.Database.Init = append(cfg.Database.Init, mysqlSession({zone}, {collation}))"
+        );
+    }
+    s.push_str(&connection_settings(app));
     if tenancy(app) && app.driver != Driver::Sqlite {
         s.push_str("\t// A tenant's connection is the default one, in the tenant's schema or database.\n\tbridgeapp.Database = cfg.Database.Connection\n");
     }
@@ -3529,23 +3686,6 @@ fn bootstrap(
             .collect();
         let _ = writeln!(s, "\tphp.DontFlash = []string{{{}}}", names.join(", "));
     }
-    if let Some(mysql) = &app.migration.mysql {
-        let setting = |item: &Option<cognate_gen::ir::LangSetting>, fallback: &str| {
-            let Some(item) = item else {
-                return quote(fallback);
-            };
-            match &item.env {
-                Some(key) => format!("env.String({}, {})", quote(key), quote(&item.default)),
-                None => quote(&item.default),
-            }
-        };
-        let zone = setting(&mysql.settings.timezone, "");
-        let collation = setting(&mysql.settings.collation, "utf8mb4_unicode_ci");
-        let _ = writeln!(
-            s,
-            "\tcfg.Database.Init = append(cfg.Database.Init, mysqlSession({zone}, {collation}))"
-        );
-    }
     if app.driver == Driver::Sqlite {
         s.push_str(
             "\t// The diff harness copies a snapshot over the file between requests, and one connection\n\t// rereads it.\n\tcfg.Database.MaxConnections = 1\n",
@@ -3589,8 +3729,12 @@ fn bootstrap(
     } else {
         let _ = write!(
             s,
-            "// databaseURL is the URL of PHP's default connection (config/database.php's defaults). Another\n// connection's name keeps the app from starting: it isn't taken for SQLite.\nfunc databaseURL(env *config.Env) string {{\n\tconnection := env.Value(\"DB_CONNECTION\", {}, func(name string) (string, error) {{\n\t\tif name == \"sqlite\" || name == \"pgsql\" {{\n\t\t\treturn name, nil\n\t\t}}\n\n\t\treturn \"\", fmt.Errorf(\"the app reaches the connections sqlite and pgsql, not %q (set DATABASE_URL for one of another name)\", name)\n\t}})\n\tif connection == \"pgsql\" {{\n\t\tu := url.URL{{\n\t\t\tScheme: \"postgres\",\n\t\t\tUser:   url.UserPassword(env.String(\"DB_USERNAME\", \"root\"), env.String(\"DB_PASSWORD\", \"\")),\n\t\t\tHost:   env.String(\"DB_HOST\", \"127.0.0.1\") + \":\" + env.String(\"DB_PORT\", \"5432\"),\n\t\t\tPath:   \"/\" + env.String(\"DB_DATABASE\", \"laravel\"),\n\t\t}}\n\t\tquery := url.Values{{}}\n\t\tquery.Set(\"sslmode\", env.String(\"DB_SSLMODE\", \"prefer\"))\n\t\tu.RawQuery = query.Encode()\n\n\t\treturn u.String()\n\t}}\n\n\treturn \"sqlite:\" + env.String(\"DB_DATABASE\", \"database/database.sqlite\")\n}}\n\n",
-            quote(default_connection)
+            "// databaseURL is the URL of PHP's default connection (config/database.php's defaults). Another\n// connection's name keeps the app from starting: it isn't taken for SQLite.\nfunc databaseURL(env *config.Env) string {{\n\tconnection := env.Value(\"DB_CONNECTION\", {}, func(name string) (string, error) {{\n\t\tif name == \"sqlite\" || name == \"pgsql\" {{\n\t\t\treturn name, nil\n\t\t}}\n\n\t\treturn \"\", fmt.Errorf(\"the app reaches the connections sqlite and pgsql, not %q (set DATABASE_URL for one of another name)\", name)\n\t}})\n\tif connection == \"pgsql\" {{\n\t\tu := url.URL{{\n\t\t\tScheme: \"postgres\",\n\t\t\tUser:   url.UserPassword(env.String(\"DB_USERNAME\", \"root\"), env.String(\"DB_PASSWORD\", \"\")),\n\t\t\tHost:   env.String(\"DB_HOST\", \"127.0.0.1\") + \":\" + env.String(\"DB_PORT\", \"5432\"),\n\t\t\tPath:   \"/\" + env.String(\"DB_DATABASE\", \"laravel\"),\n\t\t}}\n\t\tquery := url.Values{{}}\n\t\tquery.Set(\"sslmode\", {sslmode})\n\t\tu.RawQuery = query.Encode()\n\n\t\treturn u.String()\n\t}}\n\n\treturn \"sqlite:\" + env.String(\"DB_DATABASE\", \"database/database.sqlite\")\n}}\n\n",
+            quote(default_connection),
+            sslmode = app.connection.sslmode.as_ref().map_or_else(
+                || "env.String(\"DB_SSLMODE\", \"prefer\")".to_owned(),
+                ssl_mode
+            )
         );
     }
 

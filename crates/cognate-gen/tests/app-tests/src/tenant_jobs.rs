@@ -113,7 +113,7 @@ fn own_tables(sql: &str) -> String {
         .into_owned()
 }
 
-async fn run(sql: &str) -> laravel::Result<()> {
+pub(crate) async fn run(sql: &str) -> laravel::Result<()> {
     db::default_connection()?
         .query(AssertSqlSafe(own_tables(sql)))
         .unprepared()

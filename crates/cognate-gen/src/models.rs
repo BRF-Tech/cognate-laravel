@@ -3869,6 +3869,22 @@ pub(crate) fn hides_relation(facts: &Facts, class: &str, name: &str) -> bool {
         .any(|(_, c, file)| visibility_set(file, c).map_or(true, |s| s.hides(name)))
 }
 
+/// Why the relations and accessors in the JSON of model `class` may have the names of their methods
+/// (`$snakeAttributes` that isn't true): the class, a parent or a trait declares it, or the app
+/// sets it for every model.
+pub(crate) fn own_json_names(facts: &Facts, class: &str) -> Option<String> {
+    for (rel, class, file) in source_chain(facts, class) {
+        let declared = file
+            .class(&class)
+            .and_then(|k| k.property("snakeAttributes"));
+        if let Some(declared) = declared {
+            let kept = declared.default != Some(Expr::Bool(true));
+            return kept.then(|| format!("{rel}:{} declares it", declared.line));
+        }
+    }
+    facts.own_json_names().map(str::to_owned)
+}
+
 /// The attributes PHP appends to model `php`'s JSON (`$appends`): those model:show reports
 /// appended; when it reported no attributes for the model, those the `$appends` property of its
 /// source declares (the class's, else a parent's or a trait's: the first in [`source_chain`]

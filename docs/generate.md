@@ -121,6 +121,30 @@ Literal batches for `upsert` need complete rows, explicit positive IDs, one text
 and no automatic timestamps. MySQL checks every unique index for conflicts, even when the second
 argument names only `id`.
 
+#### MySQL connection settings
+
+The generated application opens the session PHP opens. The generator reads it from the `mysql`
+connection in `config/database.php`, and stops where that file leaves it to the server. The error
+names the setting and says what to write.
+
+- **No `mysql` connection in the file, or no file:** Laravel merges its own, so the generator uses
+  that one. An application that calls `dontMergeFrameworkConfiguration()` has none, and stops.
+- **A `mysql` connection of the app's own** replaces Laravel's as a whole. A setting it leaves out,
+  or sets to `null`, isn't set in PHP:
+
+| Setting | Left out or `null` in PHP | What the generator takes |
+|---|---|---|
+| `strict` | The server's own `sql_mode` | `true`. Anything else stops, `false` and an `env()` too |
+| `modes` | `strict` decides | The six modes of `strict`, in any order. PHP reads it before `strict` |
+| `charset` | The character set of the driver and the server | `utf8mb4`, or `env('DB_CHARSET', 'utf8mb4')` |
+| `collation` | The server's collation for the character set | `utf8mb4_unicode_ci`, `utf8mb4_0900_ai_ci`, `utf8mb4_general_ci` or `utf8mb4_bin`, as a text or the default of an `env()` |
+| `timezone` | The server's zone | A text or an `env()` with a text, or left out |
+| `isolation_level` | The server's | Left out |
+| `prefix` | None | Left out or empty |
+| `engine` | The server's, for the tables PHP creates | Left out or `InnoDB` |
+
+PostgreSQL and SQLite have [settings of their own](#sqlite-and-postgresql-connection-settings).
+
 For the generated application set `DB_CONNECTION=mysql`, `DB_DATABASE`, `DB_USERNAME`,
 `DB_PASSWORD`, `DB_HOST` and `DB_PORT`, or use a MySQL `DATABASE_URL` without query options.
 Generated applications use TCP. Socket overrides, custom driver options and split connections
@@ -537,6 +561,12 @@ One `#[model]` struct per PHP model:
   first, and the generated query would read them on the named one. So is a call of one of the app's
   functions there, unless its body shows that it uses no database. Read the value into a variable
   before the query, and it is translated.
+  The observers of such a model, which `firstOrCreate()`, `updateOrCreate()` and the `save()` of a
+  model `firstOrNew()` gave run, are translated: as in PHP a row they write without a connection of
+  its own goes to the one that was current, the tenant's database inside a tenant, and only a
+  transaction of that one takes it back. One that sends a job, may start a tenant or calls one of the
+  app's services stays the same gap, and so does one with a query when the write names its connection
+  with `on()` or the model has another one than the central connection.
 - **A tenant's attributes** (stancl/tenancy's tenant model, or an app model with its
   `VirtualColumn` or `HasDataColumn`): PHP spreads the row's `data` column over the attributes, so
   the generated model keeps only `id`, where `getCustomColumns()` is the package's own or a literal
@@ -1318,8 +1348,9 @@ crate::bridge::in_tenant(cognate_tenant, cognate_connection, async move {
 - `crate::bridge::tenant` calls `resolve_context("tenant", "id", key)`
   ([bridge.md](bridge.md#tenant_context-php-decides-the-tenant)): the PHP app's `StanclTenancy`
   initializer finds the tenant and describes where its data is (its template connection and its
-  PostgreSQL schema), never how to log in. `cognate::context_connection` registers
-  `<connection>@<schema>` once, with `SET search_path TO "<schema>", public`.
+  PostgreSQL schema or MySQL database), never how to log in. `cognate::context_connection` registers
+  `<connection>@<schema>` once, with `SET search_path TO "<schema>", public`, or
+  `<connection>@<database>` with ``USE `<database>` ``.
 - `crate::bridge::in_tenant` runs the rest of the middleware and the request after it (the handler
   included) with that connection as the default (`laravel::db::using_connection`), so the
   tenant models' queries read the tenant's schema; a query that names a connection
@@ -2157,6 +2188,8 @@ that request's future, so two requests never see each other's time).
   holds (`now()`, `Carbon::now()`, `->copy()`, or a chain of them); on a variable it is a gap
   ("Carbon method that changes a date another variable holds"). A count that isn't an integer
   (Carbon adds fractions by its own rules), a date given as text, named arguments: gaps.
+- A time after 9999-12-30T22:00:00Z that a column holds (the last one jiff's `Timestamp` has)
+  answers 501 on the Rust target where the row is read. The Go target reads it as PHP does.
 - A date beyond the years -9999..9999 (jiff's range; PHP goes on) answers 501 at run time (a
   [run-time guard](#run-time-guards)).
 
@@ -3463,6 +3496,47 @@ translated and refused forms, with PHP's answers on Laravel 12 and 13.
 
 ## Database connections and transaction errors
 
+### SQLite and PostgreSQL connection settings
+
+The generator reads the app's default connection in `config/database.php`, or the one named `sqlite`
+or `pgsql` when the default is of another driver. Other connections aren't checked. Without one in
+the file, it uses Laravel's own, as PHP does. Laravel's own files need no change and add nothing to
+the report. MySQL has [a list of its own](#mysql-connection-settings).
+
+| Setting | In the generated application |
+|---|---|
+| `prefix` | Empty. Another one stops the generation |
+| `options` | Only `PDO::ATTR_PERSISTENT` and `PDO::ATTR_TIMEOUT`, which are reported. Another one stops the generation |
+| `foreign_key_constraints` (SQLite) | Kept, with its `env()`. Without the setting PHP doesn't enforce foreign keys, and neither does the generated application |
+| `journal_mode` (SQLite) | Kept ([Reads after writes](#reads-after-writes)) |
+| `pragmas` (SQLite) | One that only changes speed or durability is reported. Another one stops the generation |
+| `search_path`, `schema` (PostgreSQL) | Kept, with its `env()`. The first schema must be the first `--pg-schema` |
+| `charset` (PostgreSQL) | `utf8`. Another one, or none, stops the generation |
+| `timezone` (PostgreSQL) | `UTC`. Another one stops the generation. Left out, the server's own zone must be UTC (below) |
+| `isolation_level` (PostgreSQL) | Left out. Any level stops the generation |
+| `sslmode` (PostgreSQL) | With `require`, `verify-ca` or `verify-full`, the application stops at startup when DATABASE_URL has a weaker mode |
+| `read`, `write` | Reported: set DB_READ_HOSTS or DB_WRITE_URL. A setting in them other than a server, a login or a database stops the generation |
+| `busy_timeout`, `synchronous`, `transaction_mode`, `synchronous_commit`, `application_name`, `sslcert`, `sslkey`, `sslrootcert`, `pooled`, `direct` and others | Not used, and reported when the file sets a value |
+
+Where `prefix`, `charset`, `timezone` or `isolation_level` is an `env()`, its default is checked when
+the application is generated and the variable when it starts. When the connection isn't written out as
+an array, the report says that these settings weren't compared.
+
+Laravel's own file sets no `timezone`, so PHP's PostgreSQL session is in the zone of the server, the
+database or the role. The generated application's is in UTC. It asks for that zone before it uses a
+connection, a tenant's too:
+
+- UTC, under any of its names such as `Etc/UTC` or `GMT`: nothing changes.
+- Another zone: the application doesn't start, and the error names the zone. Write
+  `'timezone' => 'UTC'` in the PHP connection and generate again, or set the zone to UTC with
+  `ALTER DATABASE` or `ALTER ROLE`. Both change what PHP reads and writes, so check the stored times
+  first.
+- The server can't be reached at startup: the application starts, and the first connection asks.
+
+The question takes a statement on each new connection in Laravel Rust, and one short connection for
+each address in Laravel Go. A request adds none. When the zone of a running server changes, Laravel Go
+notices it after a restart.
+
 ### Reads after writes
 
 For a split default connection, both generated applications keep reading from
@@ -3481,7 +3555,7 @@ any additional connections you configure in your own code.
 A generated application on SQLite keeps the journal mode of the database file, as
 PHP does. If `config/database.php` names a `journal_mode` for the `sqlite`
 connection, each connection sets it. If the generator can't read that setting, or
-the connection has `pragmas`, set `DB_JOURNAL_MODE` to the mode PHP uses: the
+`pragmas` names the mode, set `DB_JOURNAL_MODE` to the mode PHP uses: the
 application requires it at startup. The Rust target reads the mode from the file
 when it starts, so don't change the file's mode while it runs. If the file's
 header can't be read as SQLite's, the Rust application stops at startup. Unlike
@@ -4004,7 +4078,10 @@ rules, with the views it includes and extends:
   that wasn't found) PHP fails and the page is a 500, while a template would print nothing. The
   same goes for `->format()` and the other date methods. `isset()`, `empty()`, `@isset`, `@empty`
   and the left side of `??` read through a null, and a null before a `?->` ends the whole chain, as
-  in PHP. A `@foreach` variable is not checked for null.
+  in PHP. The variable of a `@foreach` may be null too. A `@foreach` over one model (`$tag`,
+  `$tag->lantern`) is a gap: PHP goes over the public properties of the object. What a component,
+  an `@include`, `@php` or another loop hands on is followed to where it comes from, and a loop over
+  a value that may be an object is a gap too.
 - `<`, `<=`, `>` and `>=` → `php_compare("<", a, b)`: PHP 8's comparison of null, bools, numbers
   and text (`'10' > '9'` is a comparison of numbers, `null < 1` one of truthiness), where
   MiniJinja's own operators order values by their type first.
@@ -5083,7 +5160,8 @@ fixtures, with committed php-facts and schemas, and its output must match
   absolute destination, a destination without `/`, one in the `api` group) get the
   `route_redirects` handlers; `tests/redirect.rs` checks the rules on 35 cases against
   Laravel 13.45's answers (`tests/fixtures/redirect-cases.json`, `redirect-cases.php`).
-- `translate-app`: a few routes, a controller, a job, a command and a policy that exercise the
+- `translate-app`: a few routes (one a redirect whose status is a constant, which PHP answers), a
+  controller, a job, a command and a policy that exercise the
   body translator, and language files (`en`, `tr`, JSON, a package override), a translating view
   and translating handlers for localization; every body must be translated in full, except one
   command that holds dynamic PHP on purpose (`require $path`, `call_user_func()` after the

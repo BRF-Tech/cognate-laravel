@@ -25,9 +25,139 @@ fn strict(app: &Path) {
     std::fs::create_dir_all(app.join("config")).unwrap();
     std::fs::write(
         app.join("config/database.php"),
-        "<?php return ['connections'=>['mysql'=>['strict'=>true]]];",
+        "<?php return ['connections'=>['mysql'=>['charset'=>'utf8mb4','collation'=>'utf8mb4_unicode_ci','strict'=>true]]];",
     )
     .unwrap();
+}
+
+/// Laravel gives the connection its own settings where the app's file has none of that name, and
+/// none of them where it has: a setting that is left out there is the server's to decide.
+#[test]
+fn mysql_settings_the_app_leaves_out_are_laravels_or_named() {
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
+    let dir = tempfile::tempdir().unwrap();
+    let schema = dir.path().join("schema.json");
+    let tables = serde_json::json!({
+        "schema": "cognate.db-schema/1",
+        "driver": "mysql",
+        "tables": [{
+            "name": "barges",
+            "mysql_collation": "utf8mb4_unicode_ci",
+            "columns": [
+                {"name":"id","type":"bigint unsigned","nullable":false,"auto_increment":true}
+            ],
+            "primary_key": ["id"],
+            "indexes": []
+        }],
+        "views": []
+    });
+    std::fs::write(&schema, serde_json::to_vec(&tables).unwrap()).unwrap();
+    let app_dir = dir.path().join("app");
+    copy_app(&fixture.join("app"), &app_dir);
+    std::fs::create_dir_all(app_dir.join("config")).unwrap();
+    let options = Options {
+        app_dir: app_dir.clone(),
+        php_facts: fixture.join("php-facts.json"),
+        audit: None,
+        schema: SchemaSource::File(schema),
+        package: Some("mysql-fixture".to_owned()),
+        cognate: Default::default(),
+        decisions: None,
+        php_session: false,
+        diff: None,
+    };
+    let config = app_dir.join("config/database.php");
+    let generate = || -> Result<[String; 2], String> {
+        let rust = cognate_gen::generate(&options).map_err(|e| e.to_string())?;
+        let (facts, db) = cognate_gen::load(&options).unwrap();
+        let ir = cognate_gen::analyze(&options, facts, db).unwrap();
+        let go = cognate_go_gen::render(ir, &LaravelGo::new(None));
+        Ok([
+            file(&rust, "src/app.rs").to_owned(),
+            file(&go, "bootstrap/app.go").to_owned(),
+        ])
+    };
+    let laravels = |made: Result<[String; 2], String>, of: &str| {
+        let [rust, go] = made.unwrap_or_else(|e| panic!("{of}: {e}"));
+        let read =
+            r#""", env.get::<String>("DB_COLLATION").as_deref().unwrap_or("utf8mb4_unicode_ci"));"#;
+        assert!(rust.contains(read), "{of}: {rust}");
+        let read = r#"mysqlSession("", env.String("DB_COLLATION", "utf8mb4_unicode_ci"))"#;
+        assert!(go.contains(read), "{of}: {go}");
+    };
+    laravels(generate(), "no file");
+    for text in [
+        "['default' => 'mysql']",
+        "['connections' => []]",
+        "['connections' => ['other' => ['driver' => 'sqlite']]]",
+    ] {
+        std::fs::write(&config, format!("<?php return {text};")).unwrap();
+        laravels(generate(), text);
+    }
+    // Laravel's own files aren't merged into the app's.
+    let boot = app_dir.join("bootstrap/app.php");
+    let text = std::fs::read_to_string(&boot).unwrap();
+    assert!(text.contains("->create();"));
+    let alone = text.replace(
+        "->create();",
+        "->create()->dontMergeFrameworkConfiguration();",
+    );
+    std::fs::write(&boot, alone).unwrap();
+    let e = generate().unwrap_err();
+    assert!(e.contains("connections.mysql.strict. "), "{e}");
+    std::fs::write(&boot, text).unwrap();
+
+    const REST: &str = "'charset'=>'utf8mb4', 'collation'=>'utf8mb4_unicode_ci'";
+    const MODES: &str = "'modes'=>['NO_ENGINE_SUBSTITUTION', 'ONLY_FULL_GROUP_BY', \
+                         'STRICT_TRANS_TABLES', 'NO_ZERO_IN_DATE', 'NO_ZERO_DATE', \
+                         'ERROR_FOR_DIVISION_BY_ZERO']";
+    const STRICT: &str = "'strict' => true";
+    const CHARSET: &str = "'charset' => 'utf8mb4'";
+    const COLLATION: &str = "'collation' => 'utf8mb4_unicode_ci'";
+    let whole = format!("{REST}, 'strict'=>true");
+    let own = |settings: &str| {
+        let text = format!("<?php return ['connections'=>['mysql'=>[{settings}]]];");
+        std::fs::write(&config, text).unwrap();
+        generate()
+    };
+    for settings in [
+        whole.clone(),
+        format!("{REST}, {MODES}"),
+        format!("{REST}, 'strict'=>false, {MODES}"),
+        format!("{whole}, 'modes'=>null, 'isolation_level'=>null, 'timezone'=>null"),
+        format!("{whole}, 'prefix'=>null, 'engine'=>'InnoDB', 'options'=>null"),
+        format!("{whole}, 'url'=>null, 'unix_socket'=>null"),
+    ] {
+        own(&settings).unwrap_or_else(|e| panic!("{settings}: {e}"));
+    }
+    let strict = |rest: &str| format!("'strict'=>true, {rest}");
+    let unicode = "'collation'=>'utf8mb4_unicode_ci'";
+    for (settings, key, todo) in [
+        (REST.to_owned(), "strict", STRICT),
+        (format!("{REST}, 'strict'=>null"), "strict", STRICT),
+        (format!("{REST}, 'strict'=>false"), "strict", STRICT),
+        (format!("{whole}, 'modes'=>[]"), "modes", STRICT),
+        (strict(unicode), "charset", CHARSET),
+        (
+            strict(&format!("'charset'=>null, {unicode}")),
+            "charset",
+            CHARSET,
+        ),
+        (strict("'charset'=>'utf8mb4'"), "collation", COLLATION),
+        (
+            strict("'charset'=>'utf8mb4', 'collation'=>null"),
+            "collation",
+            COLLATION,
+        ),
+        (format!("{whole}, 'prefix'=>'p_'"), "prefix", "prefix"),
+        (format!("{whole}, 'engine'=>'MyISAM'"), "engine", "InnoDB"),
+    ] {
+        let e = own(&settings).unwrap_err();
+        let named = format!("unsupported config/database.php setting: connections.mysql.{key}. ");
+        let told = e.split_once(&named).map(|(_, told)| told);
+        assert!(told.is_some_and(|t| t.contains(todo)), "{settings}: {e}");
+    }
 }
 
 #[test]
@@ -1348,6 +1478,226 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
             let found = gaps(out, BOARD);
             if !found.iter().any(|g| g.contains(why)) {
                 bad.push(format!("target {n}: {parent} {version}: {body}: {found:?}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// A controller's `store` (updateOrCreate) and `draft` (firstOrNew and save) of a model on this
+/// connection whose observer has `created` and `updated` with this body.
+fn observed_berth(connection: &str, body: &str) -> [Generated; 2] {
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path();
+    strict(app);
+    let write = |path: &str, text: &str| {
+        let path = app.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write(
+        "composer.json",
+        r#"{"autoload":{"psr-4":{"App\\":"app/"}}}"#,
+    );
+    write(
+        "config/tenancy.php",
+        "<?php return ['database' => ['central_connection' => env('DB_CONNECTION', 'mysql')]];",
+    );
+    write(
+        "config/queue.php",
+        "<?php return ['default' => 'sync', 'connections' => ['sync' => ['driver' => 'sync']]];",
+    );
+    write(
+        "app/Models/Berth.php",
+        &format!(
+            r"<?php
+namespace App\Models;
+#[\Illuminate\Database\Eloquent\Attributes\ObservedBy(\App\Observers\BerthObserver::class)]
+class Berth extends \Illuminate\Database\Eloquent\Model {{
+    protected $table = 'barges';
+    protected $fillable = ['name'];
+    public function getConnectionName(): ?string {{ return {connection}; }}
+}}
+"
+        ),
+    );
+    write(
+        "app/Models/Mark.php",
+        r"<?php
+namespace App\Models;
+class Mark extends \Illuminate\Database\Eloquent\Model {
+    protected $table = 'barges';
+    protected $fillable = ['name'];
+}
+",
+    );
+    write(
+        "app/Jobs/Report.php",
+        r"<?php
+namespace App\Jobs;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+class Report implements ShouldQueue {
+    use Dispatchable;
+    public function handle(): void { \App\Models\Mark::query()->create(['name' => 'reported']); }
+}
+",
+    );
+    write(
+        "app/Observers/BerthObserver.php",
+        &format!(
+            r"<?php
+namespace App\Observers;
+use App\Models\Berth;
+use App\Models\Mark;
+class BerthObserver {{
+    public function created(Berth $berth): void {{ {body} }}
+    public function updated(Berth $berth): void {{ {body} }}
+}}
+"
+        ),
+    );
+    write(
+        "app/Http/Controllers/BerthController.php",
+        r"<?php
+namespace App\Http\Controllers;
+use App\Models\Berth;
+class BerthController {
+    public function store() { Berth::query()->updateOrCreate(['name' => 'a'], ['name' => 'b']); return response()->noContent(); }
+    public function draft() { $berth = Berth::query()->firstOrNew(['name' => 'a']); $berth->name = 'b'; $berth->save(); return response()->noContent(); }
+}
+",
+    );
+    let mut facts: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture.join("php-facts.json")).unwrap()).unwrap();
+    let route = facts["laravel"]["routes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["action"] == r"App\Http\Controllers\BargeController@rename")
+        .unwrap()
+        .clone();
+    let routes: Vec<_> = ["store", "draft"]
+        .iter()
+        .enumerate()
+        .map(|(n, action)| {
+            let mut item = route.clone();
+            item["order"] = n.into();
+            item["action"] = format!(r"App\Http\Controllers\BerthController@{action}").into();
+            item["method"] = "POST".into();
+            item["uri"] = format!("api/{action}").into();
+            item["bindings"] = serde_json::json!([]);
+            item
+        })
+        .collect();
+    facts["laravel"]["routes"] = routes.into();
+    let barge = facts["laravel"]["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["class"] == r"App\Models\Barge")
+        .unwrap()
+        .clone();
+    let models = ["Berth", "Mark"].map(|name| {
+        let mut model = barge.clone();
+        let class = format!(r"App\Models\{name}");
+        model["class"] = class.clone().into();
+        model["raw"]["class"] = class.into();
+        model["raw"]["relations"] = serde_json::json!([]);
+        if name == "Berth" {
+            model["raw"]["observers"] = serde_json::json!([
+                {"event": "created", "observer": [r"App\Observers\BerthObserver@created"]},
+                {"event": "updated", "observer": [r"App\Observers\BerthObserver@updated"]},
+            ]);
+        }
+        model
+    });
+    facts["laravel"]["models"] = serde_json::json!(models);
+    let path = app.join("facts.json");
+    std::fs::write(&path, serde_json::to_vec(&facts).unwrap()).unwrap();
+    let schema = app.join("schema.json");
+    let tables = serde_json::json!({
+        "schema": "cognate.db-schema/1",
+        "driver": "mysql",
+        "tables": [{
+            "name": "barges",
+            "mysql_collation": "utf8mb4_unicode_ci",
+            "columns": [
+                {"name": "id", "type": "bigint unsigned", "nullable": false, "auto_increment": true},
+                {"name": "name", "type": "varchar(255)", "nullable": false},
+                {"name": "created_at", "type": "timestamp", "nullable": true},
+                {"name": "updated_at", "type": "timestamp", "nullable": true},
+            ],
+            "primary_key": ["id"],
+        }],
+    });
+    std::fs::write(&schema, serde_json::to_vec(&tables).unwrap()).unwrap();
+    let options = Options {
+        app_dir: app.to_owned(),
+        php_facts: path,
+        schema: SchemaSource::File(schema),
+        audit: None,
+        package: Some("observed-berth".into()),
+        cognate: Default::default(),
+        decisions: None,
+        php_session: false,
+        diff: None,
+    };
+    let rust = cognate_gen::generate(&options).unwrap();
+    let (facts, db) = cognate_gen::load(&options).unwrap();
+    let ir = cognate_gen::analyze(&options, facts, db).unwrap();
+    [rust, cognate_go_gen::render(ir, &LaravelGo::new(None))]
+}
+
+/// PHP runs an observer on the connection that was current before the write went to the model's own:
+/// inside a tenant the row it writes is the tenant's (mysql-tenants.go and .rs ask a real server).
+#[test]
+fn an_observer_of_a_central_model_writes_on_the_current_connection() {
+    const STORE: &str = r"handler:App\Http\Controllers\BerthController@store";
+    const DRAFT: &str = r"handler:App\Http\Controllers\BerthController@draft";
+    const MOVED: &str = "query inside one on a named connection";
+    const CENTRAL: &str = "config('tenancy.database.central_connection')";
+    const WRITES: &str = "Mark::query()->create(['name' => $berth->name]);";
+    let mut bad = Vec::new();
+    let made = observed_berth(CENTRAL, WRITES);
+    for (n, out) in made.iter().enumerate() {
+        let found = gaps(out, STORE);
+        let back = [
+            "laravel::db::using_connection(cognate_current.clone(), ",
+            "php.InCurrent(r, ",
+        ][n];
+        // One for the row that was created and one for the row that was found.
+        let times = out
+            .files
+            .iter()
+            .filter(|f| f.path.contains("berth_controller"))
+            .map(|f| f.contents.matches(back).count())
+            .sum::<usize>();
+        // Go has no save() of a model firstOrNew() gave.
+        if !found.is_empty() || times != [4, 2][n] {
+            bad.push(format!("target {n}: {found:?}, {times} times"));
+        }
+        let found = gaps(out, DRAFT);
+        if found.is_empty() != (n == 0) || found.iter().any(|g| g.contains(MOVED)) {
+            bad.push(format!("target {n}: save(): {found:?}"));
+        }
+    }
+    // PHP's job waits for whichever transaction is open, the central one's too. A model on another
+    // connection than the central one takes it along: a save() or a relation of it in the observer
+    // would leave it. Neither is translated.
+    let refused = [
+        (CENTRAL, r"\App\Jobs\Report::dispatch();"),
+        ("'mysql'", WRITES),
+    ];
+    for (connection, body) in refused {
+        for (n, out) in observed_berth(connection, body).iter().enumerate() {
+            for id in [STORE, DRAFT] {
+                let found = gaps(out, id);
+                if !found.iter().any(|g| g.contains(MOVED)) {
+                    bad.push(format!("target {n}: {id}: {connection}: {found:?}"));
+                }
             }
         }
     }

@@ -66,6 +66,7 @@ pub mod resource;
 mod scope;
 #[path = "body_scope_args.rs"]
 mod scope_args;
+pub(crate) use scope::{BUILDER_METHODS, listed};
 #[path = "body_seed.rs"]
 pub mod seed;
 #[path = "body_session.rs"]
@@ -2217,13 +2218,16 @@ pub fn translate(
             && let Expr::Var(var) = &**target
             && matches!(&**value, Expr::MethodCall { method, object, .. } if method == "validate" && inputs::is_request(object))
         {
+            // A form request's rules, which stand here as a `validate()`, run without the macro.
+            let replaced = !form_request::is_opened(f) && t.macro_before(s.line(), "validate");
             // A `unique` rule that leaves a row out reads the body's variables first.
-            match t.ignored(s.line(), name) {
+            match (!replaced).then(|| t.ignored(s.line(), name)).flatten() {
                 Some(list) => {
                     t.needs_request |= !list.is_empty();
                     ignored = list;
                 }
-                // The body stops before it: without the row the rule can't be asked.
+                // The body stops before it: PHP runs a macro, or the rule can't be asked without
+                // the row.
                 None => {
                     first_gap = Some((s.line(), stmts.len(), 0));
                     ok = false;
@@ -4279,8 +4283,8 @@ impl T<'_, '_> {
         }
     }
 
-    /// Refuses a statement that names or spreads an argument of a method that isn't the app's
-    /// own: the rules read a framework method's arguments by their places. A block's statements
+    /// Refuses a statement with a call a macro may take, or that names or spreads an argument of a
+    /// method that isn't the app's own: the rules read a framework method's arguments by their places. A block's statements
     /// are asked where they are translated.
     fn argument_names(&mut self, s: &Stmt) -> Option<()> {
         let Some(app) = self.ctx.app else {
@@ -4288,11 +4292,15 @@ impl T<'_, '_> {
         };
         let facts = app.facts;
         let mut found: Option<String> = None;
+        let mut replaced: Option<String> = None;
         let mut read = |e: &Expr| {
             let (Expr::MethodCall { method, args, .. } | Expr::StaticCall { method, args, .. }) = e
             else {
                 return;
             };
+            if replaced.is_none() && facts.macros().before(method) {
+                replaced = Some(method.clone());
+            }
             let known = |a: &php::Arg| {
                 let name = a.name.as_deref();
                 a.plain()
@@ -4314,6 +4322,9 @@ impl T<'_, '_> {
             Stmt::Try { .. } => {}
             _ => php::visit_stmt(s, &mut read),
         }
+        if replaced.is_some_and(|method| self.macro_before(s.line(), &method)) {
+            return None;
+        }
         let Some(method) = found else {
             return Some(());
         };
@@ -4324,6 +4335,23 @@ impl T<'_, '_> {
             String::new(),
         );
         None
+    }
+
+    /// Refuses a call of a method PHP may run a macro in place of ([`crate::macros`]).
+    fn macro_before(&mut self, line: u32, method: &str) -> bool {
+        let Some(app) = self.ctx.app else {
+            return false;
+        };
+        if !app.facts.macros().before(method) {
+            return false;
+        }
+        self.gap(
+            line,
+            GapClass::NotYet,
+            &format!("{method}() where the app may have a macro of this name"),
+            "PHP runs the macro in place of the framework's method".to_owned(),
+        );
+        true
     }
 
     /// A statement. One with a call of a method that may start a tenant has it as its
@@ -5480,6 +5508,7 @@ impl T<'_, '_> {
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
+                    ok &= self.view_loops(line, k, &i.value, &ty, &entry.loops);
                     let deep = match self.view_paths(
                         line,
                         k,
@@ -5666,6 +5695,87 @@ impl T<'_, '_> {
             );
         }
         wrong.is_empty()
+    }
+
+    /// Whether no loop of a view goes over a model in the data `key`: PHP goes over the public
+    /// properties of the object.
+    fn view_loops(
+        &mut self,
+        line: u32,
+        key: &str,
+        value: &Expr,
+        ty: &Ty,
+        loops: &std::collections::BTreeSet<crate::view_origin::GivenLoop>,
+    ) -> bool {
+        let wrong: Vec<String> = loops
+            .iter()
+            .filter(|l| l.var == key && self.is_model_at(value, ty, &l.steps))
+            .map(|l| format!("{}, of `${key}`", l.place))
+            .collect();
+        for l in &wrong {
+            self.gap(
+                line,
+                GapClass::NotYet,
+                "@foreach over a model",
+                format!("{l}: PHP goes over the public properties of the object"),
+            );
+        }
+        wrong.is_empty()
+    }
+
+    /// Whether what `steps` read of `value` is one model.
+    fn is_model_at(&self, value: &Expr, ty: &Ty, steps: &[crate::view_origin::Step]) -> bool {
+        use crate::ir::RelationKind::{BelongsTo, HasOne, MorphOne, MorphTo};
+        use crate::view_origin::Step;
+        let (model, mut lists) = match (ty, value) {
+            (Ty::Opt(ty), _) => return self.is_model_at(value, ty, steps),
+            (Ty::Model(m) | Ty::OptModel(m), _) => (m, 0),
+            (Ty::Models(m) | Ty::KeyedModels(m) | Ty::Page(m), _) => (m, 1),
+            (Ty::Groups(m), _) => (m, 2),
+            // An array the handler writes, by the variables in it.
+            (Ty::Json, Expr::Array(items)) => {
+                let Some((first, rest)) = steps.split_first() else {
+                    return false;
+                };
+                return items.iter().any(|i| {
+                    let read = match (first, &i.key) {
+                        (Step::Key(k), Some(Expr::Str(key))) => k == key,
+                        (Step::Key(_) | Step::Item, _) => true,
+                        (Step::Property(_), _) => false,
+                    };
+                    read && match &i.value {
+                        Expr::Var(v) => self
+                            .vars
+                            .get(v)
+                            .is_some_and(|ty| self.is_model_at(&i.value, ty, rest)),
+                        value => self.is_model_at(value, &Ty::Json, rest),
+                    }
+                });
+            }
+            _ => return false,
+        };
+        let mut model = model.clone();
+        for step in steps {
+            match step {
+                Step::Item | Step::Key(_) if lists > 0 => lists -= 1,
+                // An item of a model: the loop that reads it is one over a model itself.
+                Step::Item => return false,
+                Step::Property(name) | Step::Key(name) if lists == 0 => {
+                    let relation = self
+                        .ctx
+                        .app
+                        .and_then(|app| app.model(&model))
+                        .and_then(|m| m.relations.iter().find(|r| r.php_name == *name));
+                    let Some(r) = relation else {
+                        return false;
+                    };
+                    lists = u8::from(!matches!(r.kind, BelongsTo | HasOne | MorphOne | MorphTo));
+                    model = r.target.clone();
+                }
+                Step::Property(_) | Step::Key(_) => return false,
+            }
+        }
+        lists == 0
     }
 
     /// The relation paths a view reads on the data `key` that the handler didn't load, for
@@ -6312,6 +6422,7 @@ impl T<'_, '_> {
         let mut uses_user = false;
         let mut paths = std::collections::BTreeSet::new();
         let mut untraced = std::collections::BTreeSet::new();
+        let mut loops = std::collections::BTreeSet::new();
         let mut written = std::collections::BTreeSet::new();
         let mut asks = std::collections::BTreeMap::new();
         let mut cases = std::collections::BTreeSet::new();
@@ -6340,6 +6451,7 @@ impl T<'_, '_> {
                     uses_user |= entry.uses_user;
                     paths.extend(entry.paths);
                     untraced.extend(entry.untraced);
+                    loops.extend(entry.loops);
                     written.extend(entry.written);
                     asks.extend(entry.asks);
                     cases.extend(entry.cases);
@@ -6399,6 +6511,7 @@ impl T<'_, '_> {
                     if ty == Ty::Time || matches!(&ty, Ty::Opt(t) if **t == Ty::Time) {
                         times.insert(format!("${k}"));
                     }
+                    ok &= self.view_loops(line, k, &i.value, &ty, &loops);
                     let given = (&i.value, &v);
                     let deep = match self.view_paths(line, k, given, &ty, &paths, "its views") {
                         Some(d) => d,

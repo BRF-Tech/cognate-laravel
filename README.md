@@ -36,7 +36,7 @@ The PHP app runs as its own process. A Rust or Go app sends it signed requests o
 - **Use Composer packages from Rust and Go.** PHP methods marked `#[Expose]` can be called; nothing else can. Rust gets typed clients generated from their signatures. Go calls them by service and method name.
 - **Keep PHP's login.** The other app asks PHP who is logged in, and calls can run as that user, so gates and policies decide in PHP. The apps don't share a session store: PHP keeps its own.
 - **Forward whole routes.** Filament, Livewire and Horizon pages go to PHP with their sessions and CSRF checks.
-- **Follow the tenant.** PHP resolves the stancl/tenancy tenant. Calls and forwarded requests run in it, and with one PostgreSQL schema per tenant, so do the other app's own queries.
+- **Follow the tenant.** PHP resolves the stancl/tenancy tenant. Calls and forwarded requests run in it, and with one PostgreSQL schema or one MySQL database per tenant, so do the other app's own queries.
 - **Call Go packages from PHP and Rust**, through a [Go package host](docs/bridge-peers.md#the-go-package-host).
 
 The Rust client also carries files both ways, queues calls on the PHP side, takes signed callbacks from PHP and sends calls in batches. With FrankenPHP's worker mode a call took about 1.3 ms at the median ([measurements](docs/bridge.md#performance)).
@@ -71,7 +71,7 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | Laravel's own routes (`/up`, `sanctum/csrf-cookie`, `Route::view()`) | Yes; forwarded to PHP where the app listens to the health event or the route's settings can't be read | The same |
 | Form requests (`store(StorePostRequest $request)`) | Yes, for a class with `rules()`, `messages()`, `attributes()`, a one-line `authorize()` and a `prepareForValidation()` that only merges input; `withValidator()`, `after()` and computed rules answer 501 | The same |
 | Models and relations | Yes; some relations in JSON answer 501 | Fewer: only belongs-to, has-one and has-many relations load |
-| `SoftDeletes` | Yes: queries, relations and route binding leave the deleted rows out, and `delete()`, `restore()`, `forceDelete()`, `withTrashed()`, `onlyTrashed()`, `firstOrCreate()` and `updateOrCreate()` work; `destroy()` and `pluck()` on such a model answer 501 | The same |
+| `SoftDeletes` | Yes: queries, relations and route binding leave the deleted rows out, and `delete()`, `restore()`, `forceDelete()`, `withTrashed()`, `onlyTrashed()`, `firstOrCreate()` and `updateOrCreate()` work; `destroy()` on such a model answers 501 | The same |
 | Models with a package trait other than Sanctum's `HasApiTokens` | 501 where the model is used | 501 where the model is used |
 | `withCount('comments')` | Yes; a condition, an alias or `orderBy('comments_count')` answers 501 | The same; many-to-many relations answer 501 |
 | `create([...])`, `update([...])` with the keys written out | Yes; some cases answer 501 | Yes; more cases answer 501 |
@@ -85,16 +85,18 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | `redirect()`, `back()`, `to_route()` with `with()`, `withErrors()`, `withInput()`, `onlyInput()` | Yes, in the generated app's own session; 501 where the app keeps PHP's session through the bridge | The same |
 | Service classes, Blade views, language files | Translated by rules; other constructs answer 501 | Fewer constructs than Rust |
 | Blade components (`<x-...>`), component layouts too | Yes, for anonymous components with attributes and a default slot; class components, `<x-dynamic-component>` and `$attributes` answer 501 | The same |
-| Jobs and console commands | Translated by rules | Not yet |
+| Jobs | Translated by rules, on the `sync`, `database` and `redis` drivers; another driver answers 501 | The same drivers; [fewer constructs](docs/go.md#queued-jobs) |
+| Console commands | Translated by rules | Not yet |
 | Policies (`Gate::authorize()`, `$user->can()`, `@can`) | Yes, for the policy Laravel finds by the model's name; `before()`, any other gate and the `can:` middleware answer 501 | The same |
-| Laravel's HTTP client | Yes | Not yet |
+| Laravel's HTTP client | Yes | For single requests; `Http::pool()`, `retry()`, `asForm()` and a query answer 501 |
 | Package calls inside a handler | Some, through the bridge | Not yet |
 | Package routes (Filament, Livewire, Horizon) | Forwarded to PHP | Forwarded to PHP |
 | Rate-limited routes (`throttle`) | 501 | 501 |
 
 Some limits to know first:
 
-- The generators write code for SQLite and PostgreSQL only. `--database` stops at any other URL and `--schema` at a file from any other database, MySQL and MariaDB among them, and a generated Go app stops at start when `DB_CONNECTION` names neither. Support for MySQL and MariaDB is planned.
+- The databases are SQLite, PostgreSQL and MySQL 8.4. MariaDB and other MySQL versions stop the generation.
+- MySQL has limits of its own. [Some column types, indexes and connection settings](docs/generate.md#mysql-84-base-migrations) stop the generation, and some queries and values answer 501. CI compares both targets with PHP on MySQL 8.4 for small test apps. `cargo cognate diff` can't restore a MySQL database, so it doesn't prove a route there.
 - Feature tests, event listeners, notifications and mail aren't generated.
 - Dynamic PHP, such as `eval` or a method name computed at run time, is mostly reported and not translated.
 - On SQLite the generated app keeps the file's journal mode, as PHP does. Laravel Rust reads it when it starts, so don't change it while the app runs. If the generator can't read the setting in `config/database.php`, [set `DB_JOURNAL_MODE`](docs/generate.md#database-connections-and-transaction-errors).
