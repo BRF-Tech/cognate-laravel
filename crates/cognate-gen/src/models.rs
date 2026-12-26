@@ -1767,8 +1767,8 @@ fn analyze_with(
             // It takes no other name: `crate_` where PHP shows `crate`.
             if own_cells && field.trim_start_matches("r#") != key {
                 gaps[i].push(gap(
-                    "relation whose name can't be a Rust field",
-                    format!("{at}: Laravel Rust would show it as `{field}`"),
+                    "relation whose name can't be a field",
+                    format!("{at}: its JSON would show it as `{field}`"),
                 ));
                 continue;
             }
