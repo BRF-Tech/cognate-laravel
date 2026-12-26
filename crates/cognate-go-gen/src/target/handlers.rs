@@ -1861,14 +1861,12 @@ impl<'a, 'c> Gen<'a, 'c> {
 
     /// Whether what the request sent for a column differs from the attribute the model holds
     /// (Cognate's `Cmp::Sent`), before the column's conversion.
-    fn sent_check(
-        &mut self,
-        field: &cognate_gen::ir::Field,
-        v: &E,
-        attribute: &str,
-    ) -> R<String> {
+    fn sent_check(&mut self, field: &cognate_gen::ir::Field, v: &E, attribute: &str) -> R<String> {
         let Some((sent, day)) = cognate_gen::body::number::sent_value(v) else {
-            return unsupported("a change check of what the request sent", field.name.clone());
+            return unsupported(
+                "a change check of what the request sent",
+                field.name.clone(),
+            );
         };
         let (code, ty) = self.expr(sent)?;
         self.uses("app/php");
@@ -2261,12 +2259,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
             }
             let json = match cmp {
-                Cmp::Eq
-                | Cmp::Bool
-                | Cmp::Time
-                | Cmp::TimeOpt
-                | Cmp::Float
-                | Cmp::FloatText => false,
+                Cmp::Eq | Cmp::Bool | Cmp::Time | Cmp::TimeOpt | Cmp::Float | Cmp::FloatText => {
+                    false
+                }
                 Cmp::Json | Cmp::JsonOpt if f.ty == FieldType::Json => true,
                 _ => {
                     return unsupported("save()'s change check of a JSON attribute", name.clone());
@@ -5215,11 +5210,10 @@ impl<'a, 'c> Gen<'a, 'c> {
                 )
             }
             // A number written to a MySQL column that holds a fraction (php/models.go).
-            ("decimal_sent" | "opt_decimal_sent" | "float_sent" | "opt_float_sent", [
-                Ty::Json,
-                Ty::Int,
-                Ty::Bool,
-            ]) => {
+            (
+                "decimal_sent" | "opt_decimal_sent" | "float_sent" | "opt_float_sent",
+                [Ty::Json, Ty::Int, Ty::Bool],
+            ) => {
                 self.uses("app/php");
                 let (f, base) = match op {
                     "decimal_sent" | "opt_decimal_sent" => ("DecimalSent", Ty::Str),

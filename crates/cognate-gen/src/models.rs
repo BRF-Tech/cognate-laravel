@@ -857,10 +857,9 @@ fn mysql_column(field: &ir::Field, col: &Column) -> bool {
                     .map(str::to_ascii_lowercase)
                     .as_deref()
                 {
-                    None | Some("int" | "integer") => matches!(
-                        field.ty,
-                        FieldType::I16 | FieldType::I32 | FieldType::I64
-                    ),
+                    None | Some("int" | "integer") => {
+                        matches!(field.ty, FieldType::I16 | FieldType::I32 | FieldType::I64)
+                    }
                     Some("bool" | "boolean") => field.ty == FieldType::Bool,
                     _ => false,
                 }
@@ -877,13 +876,10 @@ fn mysql_column(field: &ir::Field, col: &Column) -> bool {
                 field.ty == FieldType::Decimal
             }
             _ if field.ty == FieldType::F64 => true,
-            _ if matches!(field.ty, FieldType::Enum(_)) => {
-                col.ty.starts_with("varchar(")
-            }
+            _ if matches!(field.ty, FieldType::Enum(_)) => col.ty.starts_with("varchar("),
             _ if col.ty == "json" => {
                 field.json_text
-                    || (field.ty == FieldType::Json
-                        && field.cast.as_deref() == Some("array"))
+                    || (field.ty == FieldType::Json && field.cast.as_deref() == Some("array"))
             }
             _ => {
                 field
@@ -1471,7 +1467,9 @@ fn analyze_with(
             }
             let number = match (&ty, crate::mysql::decimal(&column.ty)) {
                 _ if driver != Driver::MySql => None,
-                (FieldType::Decimal | FieldType::F64, Some((_, scale))) => i32::try_from(scale).ok(),
+                (FieldType::Decimal | FieldType::F64, Some((_, scale))) => {
+                    i32::try_from(scale).ok()
+                }
                 (FieldType::F64, None) => Some(if four { -2 } else { -1 }),
                 _ => None,
             };

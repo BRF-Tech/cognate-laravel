@@ -196,11 +196,7 @@ impl T<'_, '_> {
         let given = v.input_raw(false).unwrap_or_else(|| self.to_json(v, &ty));
         let value = E::App(Box::new(AppE::Php {
             op,
-            args: vec![
-                given,
-                E::Int(i64::from(kind)),
-                E::Bool(exact),
-            ],
+            args: vec![given, E::Int(i64::from(kind)), E::Bool(exact)],
         }));
         if !f.mysql_float {
             return Some((value, from_opt));
