@@ -1,4 +1,4 @@
 <p>{{out (php (date (viewCall 12) "d M Y H:i" false))}} {{out (php (date (viewCall 13) "Y" true))}}</p>
-<p>{{out (php (cond (phpTruthy (get (get $ "barge") "updated_at")) (and (jtruthy (phpTruthy (get (get $ "barge") "updated_at"))) (date (get (get $ "barge") "updated_at") "Y" false)) "never"))}}</p>
+<p>{{out (php (cond (phpTruthy (get (held (get $ "barge") "updated_at") "updated_at")) (and (jtruthy (phpTruthy (get (held (get $ "barge") "updated_at") "updated_at"))) (date (get (held (get $ "barge") "updated_at") "updated_at") "Y" false)) "never"))}}</p>
 {{if (jtruthy (phpTruthy (viewCall 13)))}}<p>sailed in {{out (php (date (viewCall 13) "Y" false))}}</p>
 {{end}}<p>{{out (php (cond (jeq (viewCall 13) nil) "in dock" "gone"))}} {{out (php (cond (jcmp "!=" (viewCall 13) nil) "gone" "in dock"))}} {{out (php (cond (and (phpTruthy (viewCall 12)) (jnot (phpTruthy (viewCall 13)))) "new" "old"))}}</p>

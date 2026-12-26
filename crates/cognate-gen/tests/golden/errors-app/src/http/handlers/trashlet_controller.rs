@@ -100,7 +100,7 @@ pub async fn save(Params(trashlet_key): Params<String>) -> laravel::Result<Respo
     trashlet.code = "b".to_owned();
     if trashlet.code != cognate_was_trashlet_code {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Trashlet::query().filter(Trashlet::id.eq(trashlet.id)) { code: trashlet.code.clone(), updated_at: cognate_now.clone() }).await?;
+        laravel::model::update!(Trashlet::query().filter(Trashlet::id.eq(trashlet.id)) { code: trashlet.code.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, trashlet.updated_at) { cognate_now.clone() } else { trashlet.updated_at.clone() } }).await?;
         trashlet.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
@@ -313,10 +313,7 @@ pub async fn restore(Params(id_text): Params<String>) -> laravel::Result<Respons
     trashlet.deleted_at = crate::php::none::<crate::clock::DbTime>();
     if crate::php::time_changed_opt(trashlet.deleted_at, cognate_was_trashlet_deleted_at) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        let mut cognate_update = Trashlet::query().filter(Trashlet::id.eq(trashlet.id)).update();
-        if crate::php::time_changed_opt(trashlet.deleted_at, cognate_was_trashlet_deleted_at) { cognate_update = cognate_update.deleted_at(trashlet.deleted_at.clone()); }
-        cognate_update = cognate_update.updated_at(cognate_now.clone());
-        cognate_update.await?;
+        laravel::model::update!(Trashlet::query().filter(Trashlet::id.eq(trashlet.id)) { deleted_at: trashlet.deleted_at.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, trashlet.updated_at) { cognate_now.clone() } else { trashlet.updated_at.clone() } }).await?;
         trashlet.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())

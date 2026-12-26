@@ -41,3 +41,14 @@ columns!(A B C D E F G H I J K L M N O P);
 pub async fn columns<C: Columns>(query: laravel::db::Builder, columns: C) -> laravel::Result<Vec<C::Row>> {
     query.select(columns.list()).get::<C::Row>().await
 }
+
+/// The text PHP makes of a scalar: for `find()` or `whereKey()` on a model whose key type is
+/// `string` (`Builder::whereKey()`), and for a `string` parameter without `strict_types`. A false
+/// is the empty text, null stays null. A list answers 501.
+pub fn key_text(v: impl Into<Value>) -> laravel::Result<Value> {
+    match v.into() {
+        Value::Array(_) | Value::Object(_) => Err(not_translated("a list where one text is expected isn't translated")),
+        Value::Bool(false) => Ok(Value::String(String::new())),
+        other => Ok(bind_opt_text(other)?.map_or(Value::Null, Value::String)),
+    }
+}

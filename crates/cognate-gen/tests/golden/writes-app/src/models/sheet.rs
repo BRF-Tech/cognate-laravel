@@ -11,7 +11,7 @@ use super::*;
 #[model(table = "sheets", morph = "App\\Models\\Sheet")]
 pub struct Sheet {
     pub id: i64,
-    pub book_id: i64,
+    pub book_id: Option<i64>,
     pub label: String,
     #[default]
     pub hits: i64,
@@ -20,5 +20,5 @@ pub struct Sheet {
 
     /// PHP `book()`.
     #[belongs_to]
-    pub book: BelongsTo<Book>,
+    pub book: BelongsTo<Option<Book>>,
 }

@@ -1,0 +1,1 @@
+<p>{{ $lantern->name }}</p>

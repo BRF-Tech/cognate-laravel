@@ -473,6 +473,11 @@ impl Target for LaravelGo {
                         "Both of the Go target's databases (PostgreSQL, SQLite)\n// quote a column with double quotes.",
                         "MySQL quotes a\n// column with backquotes.",
                     );
+                source = source.replacen(
+                    "\t\"context\"\n\t\"errors\"\n",
+                    "\t\"context\"\n\t\"encoding/json\"\n\t\"errors\"\n",
+                    1,
+                );
                 source.push_str(include_str!(
                     "../../templates/laravel-go/mysql_insert.go.inc"
                 ));
@@ -506,7 +511,7 @@ impl Target for LaravelGo {
                 );
                 source.push_str(include_str!("../../templates/laravel-go/mysql_scan.go.inc"));
             }
-            if *path == "php/replay.go" && tenancy(app) && app.driver == Driver::Postgres {
+            if *path == "php/replay.go" && tenancy(app) && app.driver != Driver::Sqlite {
                 add_tenant_reconnect(&mut source);
             }
             add(path, source);
@@ -1235,13 +1240,25 @@ impl Target for LaravelGo {
                 include_str!("../../templates/laravel-go/bridgeapp/session_test.go").to_owned(),
             );
         }
-        if tenancy(app) && app.driver == Driver::Postgres {
+        if tenancy(app) && app.driver != Driver::Sqlite {
             // See tenant and in_tenant in the Rust target's src/bridge.rs and
-            // cognate::context_connection for the corresponding schema selection.
+            // cognate::context_connection for the corresponding choice of the connection.
             add(
                 "bridgeapp/tenancy.go",
                 include_str!("../../templates/laravel-go/bridgeapp/tenancy.go").to_owned(),
             );
+            if app.driver == Driver::MySql {
+                add(
+                    "bridgeapp/tenant_mysql.go",
+                    include_str!("../../templates/laravel-go/bridgeapp/tenant_mysql.go").to_owned(),
+                );
+            } else {
+                add(
+                    "bridgeapp/tenant_postgres.go",
+                    include_str!("../../templates/laravel-go/bridgeapp/tenant_postgres.go")
+                        .to_owned(),
+                );
+            }
         } else if app.bridge.end_tenant && !tenancy(app) {
             // `tenancy()->end()` in an app whose translated code starts no tenant.
             add(
@@ -1489,7 +1506,10 @@ impl Target for LaravelGo {
         add(
             "main_test.go",
             read_models_test_go(
-                boot_test_go(refuses_404, parse_check_route(app, &not_rendered)),
+                connection_name_test_go(
+                    boot_test_go(refuses_404, parse_check_route(app, &not_rendered)),
+                    app.driver,
+                ),
                 app,
             ),
         );
@@ -2259,10 +2279,16 @@ fn flash_routes(app: &App) -> String {
         .filter(|id| !id.is_empty())
         .collect();
     let guests = guests.iter().map(|id| quote(id)).collect::<Vec<_>>();
+    let users: BTreeSet<String> = cognate_gen::flash::user_pages(app)
+        .map(|r| route_php_id(app, r))
+        .filter(|id| !id.is_empty())
+        .collect();
+    let users = users.iter().map(|id| quote(id)).collect::<Vec<_>>();
     let writers = format!(
-        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n\n// GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address\n// for a guest (php.GuestPage).\nvar GuestPages = []string{{{}}}\n",
+        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n\n// GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address\n// for a guest (php.GuestPage).\nvar GuestPages = []string{{{}}}\n\n// UserPages is this app's web routes that run `auth`, `guest` or `verified`: they ask who is logged\n// in (php.AsksUser).\nvar UserPages = []string{{{}}}\n",
         writers.join(", "),
-        guests.join(", ")
+        guests.join(", "),
+        users.join(", ")
     );
     let first = format!(
         "{writers}\n// ValidatesFirst is this app's web routes that validate the request before anything else: when\n// that refuses it, nothing has been written yet, and PHP can answer it instead.\nvar ValidatesFirst = []string{{{}}}\n",
@@ -3021,6 +3047,26 @@ fn read_models_test_go(test: String, app: &App) -> String {
     test
 }
 
+/// `main_test.go` with TestPHPsConnectionNameStartsTheApp: a setting may name PHP's default database
+/// connection, and Laravel Go starts with no connection of that name.
+fn connection_name_test_go(mut test: String, driver: Driver) -> String {
+    let _ = write!(
+        test,
+        "\n// TestPHPsConnectionNameStartsTheApp: PHP takes its default database connection's name in these\n// settings. Laravel Go has no connection of that name.\nfunc TestPHPsConnectionNameStartsTheApp(t *testing.T) {{\n\tfor name, store := range map[string][2]string{{\n\t\t\"DB_QUEUE_CONNECTION\":        {{\"QUEUE_CONNECTION\", \"database\"}},\n\t\t\"DB_QUEUE_FAILED_CONNECTION\": {{\"QUEUE_CONNECTION\", \"database\"}},\n\t\t\"SESSION_CONNECTION\":         {{\"SESSION_DRIVER\", \"database\"}},\n\t\t\"DB_CACHE_CONNECTION\":        {{\"CACHE_STORE\", \"database\"}},\n\t\t\"DB_CACHE_LOCK_CONNECTION\":   {{\"CACHE_STORE\", \"database\"}},\n\t}} {{\n\t\tt.Run(name, func(t *testing.T) {{\n\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\tt.Setenv(store[0], store[1])\n\t\t\tt.Setenv(name, {})\n\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\tif err != nil {{\n\t\t\t\tt.Fatal(err)\n\t\t\t}}\n\t\t\tif err := app.Close(); err != nil {{\n\t\t\t\tt.Fatal(err)\n\t\t\t}}\n\t\t}})\n\t}}\n}}\n",
+        quote(default_connection(driver))
+    );
+    test
+}
+
+/// The name of PHP's default database connection where `DB_CONNECTION` isn't set.
+fn default_connection(driver: Driver) -> &'static str {
+    match driver {
+        Driver::Sqlite => "sqlite",
+        Driver::Postgres => "pgsql",
+        Driver::MySql => "mysql",
+    }
+}
+
 /// `main_test.go`'s TestTheAppStarts (`boot_test_go`).
 fn boot_test_start(refuses_404: bool) -> String {
     let test = format!(
@@ -3268,6 +3314,12 @@ fn bootstrap(
         s.push_str("\tphp.FlashReaders = routes.FlashReaders\n");
         s.push_str("\tphp.SessionWriters = routes.SessionWriters\n");
         s.push_str("\tphp.GuestPages = routes.GuestPages\n");
+        if let Some(user) = &app.bridge.session_user {
+            s.push_str("\tphp.UserPages = routes.UserPages\n");
+            if user.checks_password {
+                s.push_str("\tphp.AlwaysAsks = true\n");
+            }
+        }
         for (name, set) in [
             ("GoesBack", app.redirect_session),
             ("PullsIntended", app.pulls_intended),
@@ -3400,11 +3452,7 @@ fn bootstrap(
     s.push_str("\t}\n}\n\n");
 
     // The database: PHP's DB_* names, as Laravel PHP reads them.
-    let (default_connection, sqlite_init) = match app.driver {
-        Driver::Sqlite => ("sqlite", true),
-        Driver::Postgres => ("pgsql", false),
-        Driver::MySql => ("mysql", false),
-    };
+    let default_connection = default_connection(app.driver);
     let url = if app.driver == Driver::MySql {
         "\tcfg.Database.URL = databaseURL(env)\n"
     } else {
@@ -3420,8 +3468,8 @@ fn bootstrap(
     if uses_bridge(app) {
         s.push_str("\tbridgeapp.Setup(env)\n");
     }
-    if tenancy(app) && app.driver == Driver::Postgres {
-        s.push_str("\t// A tenant's connection is the default one on the tenant's schema.\n\tbridgeapp.Database = cfg.Database.Connection\n");
+    if tenancy(app) && app.driver != Driver::Sqlite {
+        s.push_str("\t// A tenant's connection is the default one, in the tenant's schema or database.\n\tbridgeapp.Database = cfg.Database.Connection\n");
     }
     if let Some(name) = app.own_session_cookie() {
         let _ = writeln!(
@@ -3444,7 +3492,14 @@ fn bootstrap(
     } else if !jobs.is_empty() {
         s.push_str("\t// php/queueing.go reads env() as PHP does: the process environment, with .env's values.\n\t_ = env.Export()\n");
     }
-    if !jobs.is_empty() {
+    let _ = writeln!(
+        s,
+        "\t// PHP's default database connection has no name in Laravel Go, which would refuse to start.\n\tunnamed := func(connection *string) {{\n\t\tif *connection == env.String(\"DB_CONNECTION\", {}) {{\n\t\t\t*connection = \"\"\n\t\t}}\n\t}}\n\tunnamed(&cfg.Cache.Connection)\n\tunnamed(&cfg.Cache.LockConnection)\n\tif cfg.Session.Driver == \"database\" {{\n\t\tunnamed(&cfg.Session.Connection)\n\t}}",
+        quote(default_connection)
+    );
+    if jobs.is_empty() {
+        s.push_str("\t// The app sends no job: its queue's connection is never used.\n\tfor name, conn := range cfg.Queue.Connections {\n\t\tif conn.Driver == \"database\" {\n\t\t\tconn.Connection = \"\"\n\t\t\tcfg.Queue.Connections[name] = conn\n\t\t}\n\t}\n\tcfg.Queue.Failed.Connection = \"\"\n");
+    } else {
         let _ = writeln!(
             s,
             "\tphp.QueueConfigured(cfg, env, {})",
@@ -3491,7 +3546,7 @@ fn bootstrap(
             "\tcfg.Database.Init = append(cfg.Database.Init, mysqlSession({zone}, {collation}))"
         );
     }
-    if sqlite_init {
+    if app.driver == Driver::Sqlite {
         s.push_str(
             "\t// The diff harness copies a snapshot over the file between requests, and one connection\n\t// rereads it.\n\tcfg.Database.MaxConnections = 1\n",
         );
@@ -3553,7 +3608,7 @@ fn bootstrap(
     if forwards(app) {
         replay.push("Forward: bridgeapp.Replay".to_owned());
     }
-    if tenancy(app) && app.driver == Driver::Postgres {
+    if tenancy(app) && app.driver != Driver::Sqlite {
         replay.push("ReconnectTenants: bridgeapp.ReconnectTenants".to_owned());
     }
     replay.push("IdleConnections: 2".to_owned());

@@ -23,8 +23,8 @@
   "summary": {
     "units": 661,
     "by_status": {
-      "generated": 597,
-      "partial": 64
+      "generated": 599,
+      "partial": 62
     },
     "by_kind": {
       "config": {
@@ -40,8 +40,8 @@
         "generated": 36
       },
       "handler": {
-        "generated": 226,
-        "partial": 27
+        "generated": 227,
+        "partial": 26
       },
       "input": {
         "generated": 55,
@@ -57,8 +57,8 @@
         "generated": 28
       },
       "route": {
-        "generated": 227,
-        "partial": 29
+        "generated": 228,
+        "partial": 28
       },
       "service": {
         "generated": 17,
@@ -69,7 +69,7 @@
   "routes": {
     "total": 256,
     "registered": 256,
-    "complete": 227,
+    "complete": 228,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
@@ -77,7 +77,6 @@
       "not translated yet: condition that isn't a boolean": 1,
       "not translated yet: grouped where() of another shape": 1,
       "not translated yet: read of a column a create() wasn't given": 3,
-      "not translated yet: read of a model PHP soft-deletes that may show deleted rows": 1,
       "not translated yet: route parameter of an unsupported type": 1,
       "not translated yet: route parameters that don't equal the route's by position": 2,
       "not translated yet: unary Silence": 1,
@@ -90,9 +89,9 @@
   },
   "coverage": {
     "methods_total": 338,
-    "methods_translated": 304,
+    "methods_translated": 305,
     "expressions_total": 5008,
-    "expressions_translated": 4468
+    "expressions_translated": 4475
   },
   "lang": {
     "locales": [
@@ -1870,14 +1869,11 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD ledger-givers",
-      "status": "partial",
-      "reasons": [
-        "handler body is a 501 stub (see its handler unit)"
-      ],
+      "status": "generated",
       "file": "src/routes/web.rs",
       "source": "app/Http/Controllers/LedgerController.php:105",
       "details": {
-        "body": "stub",
+        "body": "translated",
         "diff_key": "GET ledger-givers",
         "php": "App\\Http\\Controllers\\LedgerController@givers"
       }
@@ -5321,25 +5317,14 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LedgerController@givers",
-      "status": "partial",
-      "reasons": [
-        "501 stub: not translated yet: read of a model PHP soft-deletes that may show deleted rows"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "read of a model PHP soft-deletes that may show deleted rows",
-          "location": "app/Http/Controllers/LedgerController.php:109",
-          "evidence": "`Crew` (`Badge::giver`)"
-        }
-      ],
+      "status": "generated",
       "file": "src/http/handlers/ledger_controller.rs",
       "source": "app/Http/Controllers/LedgerController.php:107",
       "details": {
         "expressions": 7,
-        "expressions_translated": 0,
+        "expressions_translated": 7,
         "methods": 1,
-        "methods_translated": 0
+        "methods_translated": 1
       }
     },
     {
@@ -9794,12 +9779,6 @@
       "construct": "property read on a non-model",
       "count": 1,
       "first": "app/Http/Controllers/BargeController.php:51"
-    },
-    {
-      "class": "not_yet",
-      "construct": "read of a model PHP soft-deletes that may show deleted rows",
-      "count": 1,
-      "first": "app/Http/Controllers/LedgerController.php:109"
     },
     {
       "class": "not_yet",

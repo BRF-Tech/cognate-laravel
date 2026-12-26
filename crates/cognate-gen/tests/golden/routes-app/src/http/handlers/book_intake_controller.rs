@@ -94,11 +94,11 @@ pub async fn change(Params(book_key): Params<String>, mut request: laravel::http
         let cognate_v2 = if crate::php::json_has(&cognate_sent_cognate_input1.clone(), "shelf_id") { Some(crate::http::rules::opt_int("shelf_id", cognate_input1.index("shelf_id")?)?) } else { None };
         if cognate_v0.clone().is_some_and(|cognate_v| cognate_v != book.title) || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != book.pages) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != book.shelf_id) {
             let mut cognate_update = Book::query().filter(Book::id.eq(book.id)).update();
-            if let Some(cognate_v) = &cognate_v0 { cognate_update = cognate_update.title(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.pages(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.shelf_id(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v0 && cognate_v.clone() != book.title { cognate_update = cognate_update.title(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != book.pages { cognate_update = cognate_update.pages(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != book.shelf_id { cognate_update = cognate_update.shelf_id(cognate_v.clone()); }
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            cognate_update = cognate_update.updated_at(cognate_now.clone());
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, book.updated_at) { cognate_now.clone() } else { book.updated_at.clone() });
             cognate_update.await?;
             if let Some(cognate_v) = cognate_v0 { book.title = cognate_v; }
             if let Some(cognate_v) = cognate_v1 { book.pages = cognate_v; }
@@ -129,7 +129,11 @@ pub async fn refile(Params(book_key): Params<String>, mut request: laravel::http
         let cognate_v1 = crate::http::rules::text("title", validated.index("title")?)?;
         if cognate_v0 != book.pages || cognate_v1 != book.title {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-            laravel::model::update!(Book::query().filter(Book::id.eq(book.id)) { pages: cognate_v0.clone(), title: cognate_v1.clone(), updated_at: cognate_now.clone() }).await?;
+            let mut cognate_update = Book::query().filter(Book::id.eq(book.id)).update();
+            if cognate_v0 != book.pages { cognate_update = cognate_update.pages(cognate_v0.clone()); }
+            if cognate_v1 != book.title { cognate_update = cognate_update.title(cognate_v1.clone()); }
+            cognate_update = cognate_update.updated_at(if crate::php::time_changed_opt(cognate_now, book.updated_at) { cognate_now.clone() } else { book.updated_at.clone() });
+            cognate_update.await?;
             book.pages = cognate_v0;
             book.title = cognate_v1;
             book.updated_at = cognate_now;

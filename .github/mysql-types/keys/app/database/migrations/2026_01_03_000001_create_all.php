@@ -12,6 +12,7 @@ return new class extends Migration
             $table->string('id')->primary();
             $table->string('name', 20);
             $table->char('code', 4)->nullable();
+            $table->string('type', 10)->nullable();
         });
         Schema::create('items', function (Blueprint $table) {
             $table->id();

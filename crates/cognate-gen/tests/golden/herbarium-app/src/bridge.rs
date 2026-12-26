@@ -31,8 +31,8 @@ pub fn routes(route: &mut laravel::routing::Router) {
 
 /// `tenancy()->initialize($tenant)` (stancl/tenancy): the PHP app resolves the tenant by its key
 /// (`cognate-bridge.contexts.tenant`, the `StanclTenancy` initializer) and says where its data is;
-/// the Rust app's own queries for it run on `<template connection>@<schema>`, which
-/// `cognate::context_connection` registers once (`SET search_path TO "<schema>", public`).
+/// the Rust app's own queries for it run on a connection to that schema or database, which
+/// `cognate::context_connection` registers once.
 ///
 /// Returns the context (later bridge calls run in it with `bridge.in_context(..)`) and the
 /// connection's name.
@@ -81,7 +81,7 @@ where
         let (context, connection) = resolve.await?;
         let scoped = cognate::with_context(
             context,
-            laravel::db::using_connection(connection, callback),
+            cognate::using_context_connection(connection, callback),
         );
         let (out, _) = keep_tenant(scoped).await;
         out
@@ -206,7 +206,11 @@ where
             let _ = COGNATE_KEPT_TENANT.try_with(|outer| {
                 *outer.borrow_mut() = Some((context.clone(), connection.clone()));
             });
-            cognate::with_context(context, laravel::db::using_connection(connection, future)).await
+            cognate::with_context(
+                context,
+                cognate::using_context_connection(connection, future),
+            )
+            .await
         }
         None => future.await,
     }

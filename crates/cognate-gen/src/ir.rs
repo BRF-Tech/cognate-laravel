@@ -467,6 +467,9 @@ pub struct BridgeWiring {
     pub session_user: Option<SessionUser>,
 }
 
+/// The Laravel Rust app's own `guest`, for a home other than `/`: a [`MiddlewareRef::Stub`].
+pub const GUEST_MIDDLEWARE: &str = "laravel_guest";
+
 /// What the generated app asks of the user in PHP's session (`session/touch` with `user`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionUser {
@@ -874,6 +877,9 @@ pub struct Field {
     /// The scale of a MySQL DECIMAL column with a float cast. PHP's model keeps the number it
     /// was given, the row the rounded one.
     pub scale: Option<u32>,
+    /// A MySQL column that holds numbers with a fraction: the scale of a DECIMAL, -1 for a DOUBLE
+    /// and -2 for a FLOAT (`body_number.rs`).
+    pub number: Option<i32>,
     /// A `json` or `jsonb` column without a cast: PHP's attribute is the column's text. An array
     /// given to it is `json_encode()`d by an update and refused by an insert, which isn't
     /// generated.

@@ -33,6 +33,32 @@ func TestTheAppStarts(t *testing.T) {
 	}
 }
 
+// TestPHPsConnectionNameStartsTheApp: PHP takes its default database connection's name in these
+// settings. Laravel Go has no connection of that name.
+func TestPHPsConnectionNameStartsTheApp(t *testing.T) {
+	for name, store := range map[string][2]string{
+		"DB_QUEUE_CONNECTION":        {"QUEUE_CONNECTION", "database"},
+		"DB_QUEUE_FAILED_CONNECTION": {"QUEUE_CONNECTION", "database"},
+		"SESSION_CONNECTION":         {"SESSION_DRIVER", "database"},
+		"DB_CACHE_CONNECTION":        {"CACHE_STORE", "database"},
+		"DB_CACHE_LOCK_CONNECTION":   {"CACHE_STORE", "database"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+			t.Setenv("COGNATE_BRIDGE_URL", "http://127.0.0.1:9")
+			t.Setenv(store[0], store[1])
+			t.Setenv(name, "sqlite")
+			app, err := laravel.New(bootstrap.Options())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := app.Close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 // TestTheModelsAreRead has Laravel Go read each model's fields and tags, as its first query
 // does: it panics on a tag it doesn't know.
 func TestTheModelsAreRead(t *testing.T) {

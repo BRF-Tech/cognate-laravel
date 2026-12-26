@@ -78,7 +78,7 @@ pub async fn save(Params(droplet_key): Params<String>) -> laravel::Result<Respon
     droplet.code = "b".to_owned();
     if droplet.code != cognate_was_droplet_code {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        laravel::model::update!(Droplet::query().filter(Droplet::id.eq(droplet.id)) { code: droplet.code.clone(), updated_at: cognate_now.clone() }).await?;
+        laravel::model::update!(Droplet::query().filter(Droplet::id.eq(droplet.id)) { code: droplet.code.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, droplet.updated_at) { cognate_now.clone() } else { droplet.updated_at.clone() } }).await?;
         droplet.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())
@@ -172,10 +172,7 @@ pub async fn restore(Params(id_text): Params<String>) -> laravel::Result<Respons
     droplet.deleted_at = crate::php::none::<crate::clock::DbTime>();
     if crate::php::time_changed_opt(droplet.deleted_at, cognate_was_droplet_deleted_at) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-        let mut cognate_update = Droplet::query().filter(Droplet::id.eq(droplet.id)).update();
-        if crate::php::time_changed_opt(droplet.deleted_at, cognate_was_droplet_deleted_at) { cognate_update = cognate_update.deleted_at(droplet.deleted_at.clone()); }
-        cognate_update = cognate_update.updated_at(cognate_now.clone());
-        cognate_update.await?;
+        laravel::model::update!(Droplet::query().filter(Droplet::id.eq(droplet.id)) { deleted_at: droplet.deleted_at.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, droplet.updated_at) { cognate_now.clone() } else { droplet.updated_at.clone() } }).await?;
         droplet.updated_at = cognate_now;
     }
     Ok(Json(serde_json::json!({ "ok": (true) })).checked()?.into_response())

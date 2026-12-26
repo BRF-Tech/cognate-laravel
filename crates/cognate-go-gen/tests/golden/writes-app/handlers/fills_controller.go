@@ -73,11 +73,13 @@ func FillsControllerFencedUpdate(r *web.Request, params []string) *web.Response 
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := php.Ptr("n")
-	cognate_go2["note"] = cognate_go5
-	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Note)
+	if !php.SameOpt(cognate_go5, row.Note) {
+		cognate_go2["note"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go6
+		cognate_go2["updated_at"] = php.OptStamp(cognate_go6, row.UpdatedAt)
 		if _, err := model.Query[models.Fenced]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
 		}
@@ -148,11 +150,13 @@ func FillsControllerMarkedUpdate(r *web.Request, params []string) *web.Response 
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := php.Ptr("n")
-	cognate_go2["note"] = cognate_go5
-	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Note)
+	if !php.SameOpt(cognate_go5, row.Note) {
+		cognate_go2["note"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go6
+		cognate_go2["updated_at"] = php.OptStamp(cognate_go6, row.UpdatedAt)
 		if _, err := model.Query[models.Marked]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
 		}
@@ -321,11 +325,13 @@ func FillsControllerNarrowForced(r *web.Request, params []string) *web.Response 
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := php.Ptr(int64(7))
-	cognate_go2["rank"] = cognate_go5
-	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Rank)
+	if !php.SameOpt(cognate_go5, row.Rank) {
+		cognate_go2["rank"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go6
+		cognate_go2["updated_at"] = php.OptStamp(cognate_go6, row.UpdatedAt)
 		if _, err := model.Query[models.Narrow]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
 		}
@@ -364,7 +370,7 @@ func FillsControllerNarrowInserted(r *web.Request, params []string) *web.Respons
 	_ = cognate_go4
 	if !cognate_go4 && (!php.SameOpt(cognate_go2, cognate_go3.Note)) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Narrow]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"note": cognate_go2, "updated_at": cognate_go5}); err != nil {
+		if _, err := model.Query[models.Narrow]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"note": cognate_go2, "updated_at": php.OptStamp(cognate_go5, cognate_go3.UpdatedAt)}); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go3.Note = cognate_go2
@@ -511,7 +517,7 @@ func FillsControllerNarrowSet(r *web.Request, params []string) *web.Response {
 	row.Rank = php.Ptr(int64(7))
 	if php.PtrChanged(row.Rank, cognate_go2) {
 		cognate_go3 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go4, err := model.Query[models.Narrow]().Where("id", "=", row.ID).Update(r, db.Values{"rank": row.Rank, "updated_at": cognate_go3})
+		cognate_go4, err := model.Query[models.Narrow]().Where("id", "=", row.ID).Update(r, db.Values{"rank": row.Rank, "updated_at": php.OptStamp(cognate_go3, row.UpdatedAt)})
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -585,11 +591,13 @@ func FillsControllerNarrowUpdate(r *web.Request, params []string) *web.Response 
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := php.Ptr("n")
-	cognate_go2["note"] = cognate_go5
-	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Note)
+	if !php.SameOpt(cognate_go5, row.Note) {
+		cognate_go2["note"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go6
+		cognate_go2["updated_at"] = php.OptStamp(cognate_go6, row.UpdatedAt)
 		if _, err := model.Query[models.Narrow]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
 		}
@@ -628,11 +636,13 @@ func FillsControllerNarrowUpdateArray(r *web.Request, params []string) *web.Resp
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := php.Ptr("n")
-	cognate_go2["note"] = cognate_go5
-	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Note)
+	if !php.SameOpt(cognate_go5, row.Note) {
+		cognate_go2["note"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go6
+		cognate_go2["updated_at"] = php.OptStamp(cognate_go6, row.UpdatedAt)
 		if _, err := model.Query[models.Narrow]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
 		}
@@ -671,7 +681,7 @@ func FillsControllerNarrowUpserted(r *web.Request, params []string) *web.Respons
 	_ = cognate_go4
 	if !cognate_go4 && (!php.SameOpt(cognate_go2, cognate_go3.Note)) {
 		cognate_go5 := php.Ptr(php.DBTime(php.Now(r)))
-		if _, err := model.Query[models.Narrow]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"note": cognate_go2, "updated_at": cognate_go5}); err != nil {
+		if _, err := model.Query[models.Narrow]().Where("id", "=", cognate_go3.ID).Update(r, db.Values{"note": cognate_go2, "updated_at": php.OptStamp(cognate_go5, cognate_go3.UpdatedAt)}); err != nil {
 			return web.Fail(err)
 		}
 		cognate_go3.Note = cognate_go2
@@ -775,14 +785,18 @@ func FillsControllerOpenedUpdate(r *web.Request, params []string) *web.Response 
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := php.Ptr("n")
-	cognate_go2["note"] = cognate_go5
-	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Note)
+	if !php.SameOpt(cognate_go5, row.Note) {
+		cognate_go2["note"] = cognate_go5
+		cognate_go3 = true
+	}
 	cognate_go7 := php.Ptr(int64(7))
-	cognate_go2["rank"] = cognate_go7
-	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go7, row.Rank)
+	if !php.SameOpt(cognate_go7, row.Rank) {
+		cognate_go2["rank"] = cognate_go7
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		cognate_go8 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go8
+		cognate_go2["updated_at"] = php.OptStamp(cognate_go8, row.UpdatedAt)
 		if _, err := model.Query[models.Opened]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
 		}
@@ -883,11 +897,13 @@ func FillsControllerWalledUpdate(r *web.Request, params []string) *web.Response 
 	cognate_go2 := db.Values{}
 	cognate_go3 := false
 	cognate_go5 := php.Ptr("n")
-	cognate_go2["note"] = cognate_go5
-	cognate_go3 = cognate_go3 || !php.SameOpt(cognate_go5, row.Note)
+	if !php.SameOpt(cognate_go5, row.Note) {
+		cognate_go2["note"] = cognate_go5
+		cognate_go3 = true
+	}
 	if cognate_go3 {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go2["updated_at"] = cognate_go6
+		cognate_go2["updated_at"] = php.OptStamp(cognate_go6, row.UpdatedAt)
 		if _, err := model.Query[models.Walled]().Where("id", "=", row.ID).Update(r, cognate_go2); err != nil {
 			return web.Fail(err)
 		}

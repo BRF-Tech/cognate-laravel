@@ -17,6 +17,10 @@ var SessionWriters = []string{}
 // for a guest (php.GuestPage).
 var GuestPages = []string{}
 
+// UserPages is this app's web routes that run `auth`, `guest` or `verified`: they ask who is logged
+// in (php.AsksUser).
+var UserPages = []string{}
+
 // ValidatesFirst is this app's web routes that validate the request before anything else: when
 // that refuses it, nothing has been written yet, and PHP can answer it instead.
 var ValidatesFirst = []string{}

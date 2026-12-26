@@ -2815,7 +2815,7 @@ fn method_call(methods: &[String]) -> (String, Option<String>) {
 }
 
 /// The `guest` middleware of this target: Laravel Rust's sends a logged-in user to `/`.
-const GUEST_MIDDLEWARE: &str = "laravel_guest";
+const GUEST_MIDDLEWARE: &str = crate::ir::GUEST_MIDDLEWARE;
 
 /// The model of the session guard.
 fn session_user(app: &App) -> Option<&str> {

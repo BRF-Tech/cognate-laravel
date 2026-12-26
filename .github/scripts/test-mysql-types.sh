@@ -15,7 +15,7 @@ repo=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
 : "${MYSQL_TEST_ROOT:?set an empty test parent on the build volume}" "${MYSQL_BASEDIR:?set the MySQL 8.4 installation prefix}"
 here=$repo/.github/mysql-types
 read -ra targets <<< "${MYSQL_TEST_TARGETS:-rust go}"
-read -ra apps <<< "${MYSQL_TYPE_APPS:-queries stores changes integers times numbers keys}"
+read -ra apps <<< "${MYSQL_TYPE_APPS:-queries stores changes integers times numbers keys secrets}"
 for target in "${targets[@]}"; do [[ $target == rust || $target == go ]]; done
 for app in "${apps[@]}"; do [[ -d $here/$app/app ]]; done
 unset MYSQL_PWD MYSQL_HOST MYSQL_TCP_PORT MYSQL_UNIX_PORT DATABASE_URL DB_URL DB_SOCKET DB_READ_HOSTS DB_WRITE_URL DB_TIMEZONE
@@ -201,11 +201,19 @@ one_app() {
             grep '^BY' "$out/$target.txt"
             grep '^SCORE' "$out/$target.txt" || failed=1
             # `kept`: a value that may be a number, held in a variable, is refused by name, and so is
-            # a write of a model with an event of its own.
-            except=kept/
+            # a write of a model with an event of its own, and a variable a loop or a list leaves a value in.
+            # A plain `where()` with a field of decoded JSON is refused by name (checked below).
+            except='(kept/|moored/name |moored/listed )'
             [[ $app$target != storesgo ]] || except=cached/
             # A query on a relation whose keys are text isn't translated for Laravel Go.
-            [[ $app$target != queriesgo ]] || except='(kept/|tagged/flag/)'
+            [[ $app$target != queriesgo ]] || except="($except|tagged/flag/|tagged/strike)"
+            if [[ $app == queries ]] && ! jq -e '
+                def gaps($name): [.units[] | select(.id == "handler:App\\Http\\Controllers\\MooringController@" + $name) | .gaps[]?.construct];
+                gaps("claimedName") == ["MySQL query of a text column with a value that may be a number"]
+                and gaps("listed") == ["call of `MooringController::among()`, not translated"]' "$made/cognate/report.json" > /dev/null; then
+                echo "moored/name and moored/listed are refused by another name on $target"
+                failed=1
+            fi
             if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -vE " $except"; then
                 grep '^501' "$out/$target.txt" | cut -c1-330 | sort -u -k3,3 | head -40
                 failed=1

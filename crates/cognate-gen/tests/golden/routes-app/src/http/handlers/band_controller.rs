@@ -191,7 +191,7 @@ pub async fn together(Params(band_key): Params<String>, mut request: laravel::ht
                 let cognate_v0 = "moved".to_owned();
                 if cognate_v0 != band.name {
                     let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
-                    laravel::model::update!(Band::query().filter(Band::id.eq(band.id)) { name: cognate_v0.clone(), updated_at: cognate_now.clone() }).await?;
+                    laravel::model::update!(Band::query().filter(Band::id.eq(band.id)) { name: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, band.updated_at) { cognate_now.clone() } else { band.updated_at.clone() } }).await?;
                     band.name = cognate_v0;
                     band.updated_at = cognate_now;
                 }

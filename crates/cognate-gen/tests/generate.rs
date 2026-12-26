@@ -2353,7 +2353,10 @@ fn the_v0_12_view_rules() {
     let front = &out["resources/views/cards/front.html"];
     assert!(front.contains("{% set tone = "), "{front}");
     assert!(front.contains("{{ (card)|php_js|safe }}"), "{front}");
-    assert!(front.contains("{{ (shelf.name)|php_js|safe }}"), "{front}");
+    assert!(
+        front.contains("{{ (php_held(shelf, \"name\").name)|php_js|safe }}"),
+        "{front}"
+    );
     assert_eq!(front.matches("cognate_call(").count(), 3, "{front}");
     // PHP prints the file's last newline, MiniJinja would drop it.
     assert!(front.ends_with("</html>{{ \"\\n\" }}"), "{front}");
@@ -7493,7 +7496,7 @@ fn a_cast_from_a_trait_is_read_as_model_show_reports_it() {
         match (
             at("if heirlet.hpin != cognate_was_heirlet_hpin {"),
             at("laravel::model::update!(Heirlet::query()"),
-            at("updated_at: cognate_now.clone()"),
+            at("updated_at: if crate::php::time_changed_opt(cognate_now, "),
             at("crate::app_code::heirlet_observer_updated("),
         ) {
             (Some(check), Some(write), Some(stamp), Some(observer))
@@ -10235,10 +10238,22 @@ fn bridge_with_a_checked_trait(dir: &Path) -> Options {
             "use Acme\\Attachments\\HasAttachments;",
             "use Stancl\\VirtualColumn\\VirtualColumn;",
         )
-        .replace("    use HasAttachments;", "    use VirtualColumn;");
+        .replace(
+            "    use HasAttachments;",
+            "    use VirtualColumn;\n\n    public static function getCustomColumns(): array\n    {\n        return ['id', 'reference', 'created_at', 'updated_at'];\n    }",
+        );
     assert!(!swapped.contains("HasAttachments"), "{swapped}");
     assert!(swapped.contains("    use VirtualColumn;"), "{swapped}");
     std::fs::write(&model, swapped).unwrap();
+    // PHP may show `reference` out of the `data` column: the handler reads the key alone.
+    let controller = app.join("app/Http/Controllers/OrderController.php");
+    let source = std::fs::read_to_string(&controller).unwrap();
+    let keyed = source.replace(
+        "['labelled' => $order->reference]",
+        "['labelled' => $order->id]",
+    );
+    assert_ne!(keyed, source);
+    std::fs::write(&controller, keyed).unwrap();
     let composer = app.join("composer.json");
     let json = std::fs::read_to_string(&composer).unwrap();
     let required = json.replace(
@@ -10321,6 +10336,65 @@ fn a_handlers_package_call_goes_through_the_bridge() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// `VirtualColumn` keeps every attribute but the columns `getCustomColumns()` names in `data`, and
+/// shows a key left there before the column it names since
+/// (examples/medialibrary/php/tests/Feature/TenantAttributesTest.php): the model reads its key
+/// alone, where a literal list names it. PHP writes the others into `data`, which no generated
+/// write does.
+#[test]
+fn a_virtual_column_model_is_read_by_its_key_alone() {
+    let named = "        return ['id', 'reference', 'created_at', 'updated_at'];";
+    let read = "return response()->json(['labelled' => $order->id]);";
+    let column = "return response()->json(['labelled' => $order->reference]);";
+    let mut bad = Vec::new();
+    for (list, body, want) in [
+        (named, read, true),
+        ("        return ['id'];", read, true),
+        (named, column, false),
+        ("        return config('orders.columns');", read, false),
+        // Without its key in the list no row is found by it.
+        ("        return ['reference'];", read, false),
+        (
+            named,
+            "$order->reference = 'x'; $order->save(); return response()->noContent();",
+            false,
+        ),
+        (
+            named,
+            "Order::create(['reference' => 'x']); return response()->noContent();",
+            false,
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let opts = bridge_with_a_checked_trait(dir.path());
+        for (path, from, to) in [
+            ("app/Models/Order.php", named, list),
+            (
+                "app/Http/Controllers/OrderController.php",
+                "$order->attachLabel('urgent', 3);\n\n        return response()->json(['labelled' => $order->id]);",
+                body,
+            ),
+        ] {
+            let path = opts.app_dir.join(path);
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(text.contains(from), "{from}");
+            std::fs::write(&path, text.replacen(from, to, 1)).unwrap();
+        }
+        let report = serde_json::to_value(cognate_gen::generate(&opts).unwrap().report).unwrap();
+        let id = "handler:App\\Http\\Controllers\\OrderController@label";
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap();
+        if (unit["status"] == "generated") != want {
+            bad.push(format!("{list} {body}: {}", unit["gaps"]));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
 }
 
 /// The text of the call whose `(` is at `open` in `text`, up to its `)`; a parenthesis inside a
@@ -10920,6 +10994,110 @@ fn app_with_php_range(name: &str, range: &str) -> BTreeMap<String, String> {
 
 fn tenant_with_php_range(range: &str) -> BTreeMap<String, String> {
     app_with_php_range("tenant-app", range)
+}
+
+/// PHP shows a stancl/tenancy tenant's attributes out of its `data` column, times included, and
+/// `data` itself as null (examples/medialibrary/php/tests/Feature/TenantAttributesTest.php): a
+/// handler that shows the columns answers 501.
+#[test]
+fn a_tenants_columns_are_not_its_attributes() {
+    let mut bad = Vec::new();
+    for body in [
+        "return response()->json(Tenant::findOrFail($tenant));",
+        "return response()->json(['at' => Tenant::findOrFail($tenant)->updated_at]);",
+        "return response()->json(['data' => Tenant::findOrFail($tenant)->data]);",
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("tenant-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        let path = app.join("app/Http/Controllers/NoteController.php");
+        let source = std::fs::read_to_string(&path).unwrap();
+        let start = source
+            .find("        $found = Tenant::find($tenant);")
+            .unwrap();
+        let end = start + source[start..].find("\n    }").unwrap();
+        let changed = format!("{}        {body}{}", &source[..start], &source[end..]);
+        std::fs::write(&path, changed).unwrap();
+        opts.app_dir = app;
+        let report = serde_json::to_value(cognate_gen::generate(&opts).unwrap().report).unwrap();
+        let id = "handler:App\\Http\\Controllers\\NoteController@board";
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap();
+        if unit["status"] == "generated" {
+            bad.push(body);
+        }
+    }
+    assert!(bad.is_empty(), "translated, unlike PHP: {bad:#?}");
+}
+
+/// The package's traits spread the `data` column of any model that uses them, not of its own
+/// tenant alone.
+#[test]
+fn a_model_with_a_data_column_is_not_shown_by_its_columns() {
+    let mut bad = Vec::new();
+    for used in [
+        r"Stancl\VirtualColumn\VirtualColumn",
+        r"Stancl\Tenancy\Database\Concerns\HasDataColumn",
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("tenant-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        std::fs::write(
+            app.join("app/Models/Tenant.php"),
+            format!(
+                "<?php\n\nnamespace App\\Models;\n\nclass Tenant extends \\Illuminate\\Database\\Eloquent\\Model\n{{\n    use \\{used};\n\n    public $incrementing = false;\n\n    protected $keyType = 'string';\n}}\n"
+            ),
+        )
+        .unwrap();
+        let path = app.join("app/Http/Controllers/NoteController.php");
+        let source = std::fs::read_to_string(&path).unwrap();
+        let start = source
+            .find("        $found = Tenant::find($tenant);")
+            .unwrap();
+        let end = start + source[start..].find("\n    }").unwrap();
+        let body = "return response()->json(Tenant::findOrFail($tenant));";
+        let changed = format!("{}        {body}{}", &source[..start], &source[end..]);
+        std::fs::write(&path, changed).unwrap();
+        opts.app_dir = app;
+        let report = serde_json::to_value(cognate_gen::generate(&opts).unwrap().report).unwrap();
+        let id = "handler:App\\Http\\Controllers\\NoteController@board";
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap();
+        if unit["status"] == "generated" {
+            bad.push(used);
+        }
+    }
+    assert!(bad.is_empty(), "translated, unlike PHP: {bad:#?}");
+}
+
+/// A tenant that is only found, named by its key, run in or initialized is translated in full.
+#[test]
+fn a_tenants_key_is_enough_to_run_in_it() {
+    for (fixture, handler) in [
+        ("tenant-app", "NoteController@board"),
+        ("run-app", "BoardController@index"),
+    ] {
+        let report = serde_json::to_value(cognate_gen::generate(&options(fixture)).unwrap().report);
+        let report = report.unwrap();
+        let id = format!("handler:App\\Http\\Controllers\\{handler}");
+        let unit = report["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["id"] == id)
+            .unwrap();
+        assert_eq!(unit["status"], "generated", "{id}: {}", unit["gaps"]);
+    }
 }
 
 /// The runtime answers for the versions the app's PHP range admits (`src/php_version.rs`), and for all of 8.3 to
@@ -13118,6 +13296,40 @@ fn a_page_reads_the_user_of_phps_session() {
         checks: "const CHECKS_PASSWORD: bool = true;",
     }
     .check(&|| options("diff-app"));
+}
+
+/// A remember-me cookie logs its user in when the request first asks who is logged in. So every read
+/// of the user says it asks, but the one a handler makes for its view, which asks for itself.
+#[test]
+fn every_read_of_the_user_says_it_asks() {
+    let generated = cognate_gen::generate(&options("lodge-app")).unwrap();
+    let file = |path: &str| {
+        let file = generated.files.iter().find(|f| f.path == path);
+        file.unwrap_or_else(|| panic!("no {path}")).contents.clone()
+    };
+    let mut asked = 0;
+    for f in &generated.files {
+        for line in f.contents.lines().filter(|l| l.contains("request.user::<")) {
+            let told = line.matches("crate::php::asks(request.user::<").count();
+            let given = usize::from(line.contains("\"cognate::user\": "));
+            let read = line.matches("request.user::<").count();
+            assert_eq!(read, told + given, "{line}");
+            asked += told;
+        }
+    }
+    assert!(asked > 0);
+    let view = file("src/views.rs");
+    let user = view.split("fn php_user(").nth(1).unwrap();
+    let user = user.split("\n}").next().unwrap();
+    assert!(user.contains("crate::php::user_asked()"));
+    let session = file("src/php_session.rs");
+    let pages = session.split("const USER_PAGES").nth(1).unwrap();
+    let pages = pages.split("];").next().unwrap();
+    let want = [("/desk", true), ("/login", true), ("/", false)];
+    for (uri, asks) in want {
+        assert_eq!(pages.contains(&format!("\"{uri}\"")), asks, "{uri}");
+    }
+    assert!(session.contains("const ALWAYS_ASKS: bool = true;"));
 }
 
 /// The touch keeps a guest's page only where nothing but `auth` decides the answer.

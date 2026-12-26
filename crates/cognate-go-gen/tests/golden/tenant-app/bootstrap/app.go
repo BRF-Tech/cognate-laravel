@@ -74,7 +74,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 	php.SetConnector(env.String("TRUSTED_PROXIES", ""), env.String("APP_KEY", ""))
 	bridgeapp.Setup(env)
-	// A tenant's connection is the default one on the tenant's schema.
+	// A tenant's connection is the default one, in the tenant's schema or database.
 	bridgeapp.Database = cfg.Database.Connection
 	// PHP keeps reads on replicas unless the connection enables sticky.
 	if _, set := env.Lookup("DB_STICKY"); !set && len(cfg.Database.ReadHosts) > 0 {
@@ -82,6 +82,17 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 	// The services read env() as PHP does: the process environment, with .env's values.
 	_ = env.Export()
+	// PHP's default database connection has no name in Laravel Go, which would refuse to start.
+	unnamed := func(connection *string) {
+		if *connection == env.String("DB_CONNECTION", "pgsql") {
+			*connection = ""
+		}
+	}
+	unnamed(&cfg.Cache.Connection)
+	unnamed(&cfg.Cache.LockConnection)
+	if cfg.Session.Driver == "database" {
+		unnamed(&cfg.Session.Connection)
+	}
 	php.QueueConfigured(cfg, env, "pgsql")
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	php.LaravelMajor = 13

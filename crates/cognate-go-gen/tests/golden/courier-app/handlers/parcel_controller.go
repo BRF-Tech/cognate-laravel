@@ -90,8 +90,10 @@ func ParcelControllerCall(r *web.Request, params []string) *web.Response {
 	cognate_go5 := db.Values{}
 	cognate_go6 := false
 	cognate_go8 := "called"
-	cognate_go5["status"] = cognate_go8
-	cognate_go6 = cognate_go6 || cognate_go8 != parcel.Status
+	if cognate_go8 != parcel.Status {
+		cognate_go5["status"] = cognate_go8
+		cognate_go6 = true
+	}
 	if cognate_go6 {
 		if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go5); err != nil {
 			return web.Fail(err)
@@ -131,8 +133,10 @@ func ParcelControllerDrop(r *web.Request, params []string) *web.Response {
 		cognate_go3 := db.Values{}
 		cognate_go4 := false
 		cognate_go6 := "dropped"
-		cognate_go3["status"] = cognate_go6
-		cognate_go4 = cognate_go4 || cognate_go6 != parcel.Status
+		if cognate_go6 != parcel.Status {
+			cognate_go3["status"] = cognate_go6
+			cognate_go4 = true
+		}
 		if cognate_go4 {
 			if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go3); err != nil {
 				return err
@@ -176,8 +180,10 @@ func ParcelControllerLater(r *web.Request, params []string) *web.Response {
 		cognate_go3 := db.Values{}
 		cognate_go4 := false
 		cognate_go6 := "first"
-		cognate_go3["status"] = cognate_go6
-		cognate_go4 = cognate_go4 || cognate_go6 != parcel.Status
+		if cognate_go6 != parcel.Status {
+			cognate_go3["status"] = cognate_go6
+			cognate_go4 = true
+		}
 		if cognate_go4 {
 			if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go3); err != nil {
 				return err
@@ -193,8 +199,10 @@ func ParcelControllerLater(r *web.Request, params []string) *web.Response {
 		cognate_go7 := db.Values{}
 		cognate_go8 := false
 		cognate_go10 := "last"
-		cognate_go7["status"] = cognate_go10
-		cognate_go8 = cognate_go8 || cognate_go10 != parcel.Status
+		if cognate_go10 != parcel.Status {
+			cognate_go7["status"] = cognate_go10
+			cognate_go8 = true
+		}
 		if cognate_go8 {
 			if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go7); err != nil {
 				return err
@@ -270,8 +278,10 @@ func ParcelControllerNested(r *web.Request, params []string) *web.Response {
 			cognate_go3 := db.Values{}
 			cognate_go4 := false
 			cognate_go6 := "inner"
-			cognate_go3["status"] = cognate_go6
-			cognate_go4 = cognate_go4 || cognate_go6 != parcel.Status
+			if cognate_go6 != parcel.Status {
+				cognate_go3["status"] = cognate_go6
+				cognate_go4 = true
+			}
 			if cognate_go4 {
 				if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go3); err != nil {
 					return err
@@ -288,8 +298,10 @@ func ParcelControllerNested(r *web.Request, params []string) *web.Response {
 		cognate_go7 := db.Values{}
 		cognate_go8 := false
 		cognate_go10 := "outer"
-		cognate_go7["status"] = cognate_go10
-		cognate_go8 = cognate_go8 || cognate_go10 != parcel.Status
+		if cognate_go10 != parcel.Status {
+			cognate_go7["status"] = cognate_go10
+			cognate_go8 = true
+		}
 		if cognate_go8 {
 			if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go7); err != nil {
 				return err
@@ -339,8 +351,10 @@ func ParcelControllerNotify(r *web.Request, params []string) *web.Response {
 	cognate_go5 := db.Values{}
 	cognate_go6 := false
 	cognate_go8 := "told"
-	cognate_go5["status"] = cognate_go8
-	cognate_go6 = cognate_go6 || cognate_go8 != parcel.Status
+	if cognate_go8 != parcel.Status {
+		cognate_go5["status"] = cognate_go8
+		cognate_go6 = true
+	}
 	if cognate_go6 {
 		if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go5); err != nil {
 			return web.Fail(err)
@@ -389,8 +403,10 @@ func ParcelControllerPoll(r *web.Request, params []string) *web.Response {
 	cognate_go5 := db.Values{}
 	cognate_go6 := false
 	cognate_go8 := "polled"
-	cognate_go5["status"] = cognate_go8
-	cognate_go6 = cognate_go6 || cognate_go8 != parcel.Status
+	if cognate_go8 != parcel.Status {
+		cognate_go5["status"] = cognate_go8
+		cognate_go6 = true
+	}
 	if cognate_go6 {
 		if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go5); err != nil {
 			return web.Fail(err)
@@ -429,8 +445,10 @@ func ParcelControllerReject(r *web.Request, params []string) *web.Response {
 	cognate_go3 := db.Values{}
 	cognate_go4 := false
 	cognate_go6 := "rejected"
-	cognate_go3["status"] = cognate_go6
-	cognate_go4 = cognate_go4 || cognate_go6 != parcel.Status
+	if cognate_go6 != parcel.Status {
+		cognate_go3["status"] = cognate_go6
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
@@ -494,8 +512,10 @@ func ParcelControllerRoute(r *web.Request, params []string) *web.Response {
 	cognate_go3 := db.Values{}
 	cognate_go4 := false
 	cognate_go6 := "routed"
-	cognate_go3["status"] = cognate_go6
-	cognate_go4 = cognate_go4 || cognate_go6 != parcel.Status
+	if cognate_go6 != parcel.Status {
+		cognate_go3["status"] = cognate_go6
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
@@ -554,8 +574,10 @@ func ParcelControllerSend(r *web.Request, params []string) *web.Response {
 	cognate_go3 := db.Values{}
 	cognate_go4 := false
 	cognate_go6 := "packed"
-	cognate_go3["status"] = cognate_go6
-	cognate_go4 = cognate_go4 || cognate_go6 != parcel.Status
+	if cognate_go6 != parcel.Status {
+		cognate_go3["status"] = cognate_go6
+		cognate_go4 = true
+	}
 	if cognate_go4 {
 		if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go3); err != nil {
 			return web.Fail(err)
@@ -568,8 +590,10 @@ func ParcelControllerSend(r *web.Request, params []string) *web.Response {
 	cognate_go7 := db.Values{}
 	cognate_go8 := false
 	cognate_go10 := "sent"
-	cognate_go7["status"] = cognate_go10
-	cognate_go8 = cognate_go8 || cognate_go10 != parcel.Status
+	if cognate_go10 != parcel.Status {
+		cognate_go7["status"] = cognate_go10
+		cognate_go8 = true
+	}
 	if cognate_go8 {
 		if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go7); err != nil {
 			return web.Fail(err)
@@ -636,8 +660,10 @@ func ParcelControllerStop(r *web.Request, params []string) *web.Response {
 		cognate_go3 := db.Values{}
 		cognate_go4 := false
 		cognate_go6 := "stopped"
-		cognate_go3["status"] = cognate_go6
-		cognate_go4 = cognate_go4 || cognate_go6 != parcel.Status
+		if cognate_go6 != parcel.Status {
+			cognate_go3["status"] = cognate_go6
+			cognate_go4 = true
+		}
 		if cognate_go4 {
 			if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go3); err != nil {
 				return err
@@ -684,8 +710,10 @@ func ParcelControllerUndo(r *web.Request, params []string) *web.Response {
 		cognate_go3 := db.Values{}
 		cognate_go4 := false
 		cognate_go6 := "undone"
-		cognate_go3["status"] = cognate_go6
-		cognate_go4 = cognate_go4 || cognate_go6 != parcel.Status
+		if cognate_go6 != parcel.Status {
+			cognate_go3["status"] = cognate_go6
+			cognate_go4 = true
+		}
 		if cognate_go4 {
 			if _, err := model.Query[models.Parcel]().Where("id", "=", parcel.ID).Update(r, cognate_go3); err != nil {
 				return err

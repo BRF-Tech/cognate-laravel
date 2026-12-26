@@ -27,14 +27,14 @@ pub async fn swap(Params(pannier_key): Params<String>, mut request: laravel::htt
     {
         let cognate_v0 = crate::http::rules::text("label", data.index("label")?)?;
         let cognate_v1 = if crate::php::json_has(&cognate_sent_data.clone(), "note") { Some(crate::http::rules::opt_text("note", data.index("note")?)?) } else { None };
-        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "depot_id") { Some(crate::http::rules::opt_int("depot_id", data.index("depot_id")?)?) } else { None };
+        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "depot_id") { Some(crate::http::rules::opt_column_int("depot_id", data.index("depot_id")?)?) } else { None };
         let cognate_v3 = crate::http::rules::text("clasp", data.index("clasp")?)?;
         if cognate_v0 != pannier.label || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != pannier.note) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != pannier.depot_id) || cognate_v3 != pannier.clasp {
             let mut cognate_update = Pannier::query().filter(Pannier::id.eq(pannier.id)).update();
-            cognate_update = cognate_update.label(cognate_v0.clone());
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.note(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.depot_id(cognate_v.clone()); }
-            cognate_update = cognate_update.clasp(cognate_v3.clone());
+            if cognate_v0 != pannier.label { cognate_update = cognate_update.label(cognate_v0.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != pannier.note { cognate_update = cognate_update.note(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != pannier.depot_id { cognate_update = cognate_update.depot_id(cognate_v.clone()); }
+            if cognate_v3 != pannier.clasp { cognate_update = cognate_update.clasp(cognate_v3.clone()); }
             cognate_update.await?;
             pannier.label = cognate_v0;
             if let Some(cognate_v) = cognate_v1 { pannier.note = cognate_v; }
@@ -42,7 +42,7 @@ pub async fn swap(Params(pannier_key): Params<String>, mut request: laravel::htt
             pannier.clasp = cognate_v3;
         }
     }
-    Ok(Json(crate::php::json_finite(&(pannier.clone()))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::php::json_given_sent(serde_json::json!(crate::php::json_leaf(&(pannier.clone()))?), "depot_id".to_owned(), data.value("depot_id")?, crate::php::json_has(&cognate_sent_data.clone(), "depot_id"))))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\SatchelController@strap` (app/Http/Controllers/SatchelController.php:69).
@@ -156,14 +156,14 @@ pub async fn change(Params(satchel_key): Params<String>, mut request: laravel::h
     {
         let cognate_v0 = crate::http::rules::text("label", data.index("label")?)?;
         let cognate_v1 = if crate::php::json_has(&cognate_sent_data.clone(), "note") { Some(crate::http::rules::opt_text("note", data.index("note")?)?) } else { None };
-        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "depot_id") { Some(crate::http::rules::opt_int("depot_id", data.index("depot_id")?)?) } else { None };
+        let cognate_v2 = if crate::php::json_has(&cognate_sent_data.clone(), "depot_id") { Some(crate::http::rules::opt_column_int("depot_id", data.index("depot_id")?)?) } else { None };
         let cognate_v3 = crate::http::rules::text("clasp", data.index("clasp")?)?;
         if cognate_v0 != satchel.label || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != satchel.note) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != satchel.depot_id) || cognate_v3 != satchel.clasp {
             let mut cognate_update = Satchel::query().filter(Satchel::id.eq(satchel.id)).update();
-            cognate_update = cognate_update.label(cognate_v0.clone());
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.note(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.depot_id(cognate_v.clone()); }
-            cognate_update = cognate_update.clasp(cognate_v3.clone());
+            if cognate_v0 != satchel.label { cognate_update = cognate_update.label(cognate_v0.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != satchel.note { cognate_update = cognate_update.note(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != satchel.depot_id { cognate_update = cognate_update.depot_id(cognate_v.clone()); }
+            if cognate_v3 != satchel.clasp { cognate_update = cognate_update.clasp(cognate_v3.clone()); }
             cognate_update.await?;
             satchel.label = cognate_v0;
             if let Some(cognate_v) = cognate_v1 { satchel.note = cognate_v; }
@@ -171,7 +171,7 @@ pub async fn change(Params(satchel_key): Params<String>, mut request: laravel::h
             satchel.clasp = cognate_v3;
         }
     }
-    Ok(Json(crate::php::json_finite(&(satchel.clone()))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::php::json_given_sent(serde_json::json!(crate::php::json_leaf(&(satchel.clone()))?), "depot_id".to_owned(), data.value("depot_id")?, crate::php::json_has(&cognate_sent_data.clone(), "depot_id"))))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\SatchelController@retag` (app/Http/Controllers/SatchelController.php:84).
@@ -193,10 +193,10 @@ pub async fn retag(Params(satchel_key): Params<String>, mut request: laravel::ht
         let cognate_v3 = crate::http::rules::text("clasp", cognate_input1.index("clasp")?)?;
         if cognate_v0 != satchel.label || cognate_v1.clone().is_some_and(|cognate_v| cognate_v != satchel.note) || cognate_v2.clone().is_some_and(|cognate_v| cognate_v != satchel.depot_id) || cognate_v3 != satchel.clasp {
             let mut cognate_update = Satchel::query().filter(Satchel::id.eq(satchel.id)).update();
-            cognate_update = cognate_update.label(cognate_v0.clone());
-            if let Some(cognate_v) = &cognate_v1 { cognate_update = cognate_update.note(cognate_v.clone()); }
-            if let Some(cognate_v) = &cognate_v2 { cognate_update = cognate_update.depot_id(cognate_v.clone()); }
-            cognate_update = cognate_update.clasp(cognate_v3.clone());
+            if cognate_v0 != satchel.label { cognate_update = cognate_update.label(cognate_v0.clone()); }
+            if let Some(cognate_v) = &cognate_v1 && cognate_v.clone() != satchel.note { cognate_update = cognate_update.note(cognate_v.clone()); }
+            if let Some(cognate_v) = &cognate_v2 && cognate_v.clone() != satchel.depot_id { cognate_update = cognate_update.depot_id(cognate_v.clone()); }
+            if cognate_v3 != satchel.clasp { cognate_update = cognate_update.clasp(cognate_v3.clone()); }
             cognate_update.await?;
             satchel.label = cognate_v0;
             if let Some(cognate_v) = cognate_v1 { satchel.note = cognate_v; }

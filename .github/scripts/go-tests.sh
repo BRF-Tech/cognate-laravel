@@ -87,6 +87,18 @@ elif ! CGO_ENABLED=1 "${tests[@]}" > "$log"; then
   exit 1
 fi
 
+# Every test of an overlay's directory is among the required ones. An overlay's test is asked for by
+# name, and one the list leaves out would never run.
+all_named() {
+  local test
+  while read -r test; do
+    if [[ " ${required[*]} " != *":$test "* ]]; then
+      echo "::error::$name: $test of $1 isn't in the list of the tests to run"
+      exit 1
+    fi
+  done < <(grep -rhoE --include='*_test.go' '^func Test[A-Za-z0-9_]+' "../../$1" | sed 's/^func //')
+}
+
 # Run the tenant overlay on a separate server after the ordinary package tests.
 if [[ $name == tenant-app ]]; then
   if [[ ${GITHUB_ACTIONS:-} == true ]]; then
@@ -100,7 +112,8 @@ if [[ $name == tenant-app ]]; then
   fi
   if [[ $without_pg == no ]]; then
     : "${COGNATE_TEST_PG_URL:?The tenant test needs PostgreSQL. COGNATE_SKIP_PG_TESTS=1 leaves it out.}"
-    tenant_tests=(php:TestTenantReplayReconnect bootstrap:TestQueuedJobsRunInTheirTenant
+    tenant_tests=(php:TestTenantReplayReconnect php:TestOnlyRecentTenantsKeepConnections
+      bootstrap:TestQueuedJobsRunInTheirTenant
       bootstrap:TestJobsSentBeforeTheCommit bootstrap:TestASyncJobWaitsForTheCommit bootstrap:TestAJobThatCantBeSentStopsBeforeTheMiddlewareWrites)
     for test in "${tenant_tests[@]}"; do
       required+=("app/$test")
@@ -114,6 +127,7 @@ if [[ $name == tenant-app ]]; then
         exit 1
       fi
     done
+    all_named tenant-tests
   else
     echo "PostgreSQL tenant pools not exercised (no test database configured)"
   fi
@@ -139,6 +153,7 @@ if [[ $name == courier-app ]]; then
   if [[ -n ${COGNATE_TEST_REDIS_PORT:-} ]]; then
     required+=(app/bootstrap:TestRedisQueuedJobsRunAsPHP)
     jobs='^Test(Redis)?QueuedJobs'
+    all_named courier-tests
   else
     echo "The redis queue not exercised (no COGNATE_TEST_REDIS_PORT)"
   fi

@@ -1,4 +1,7 @@
 <h1>The hall</h1>
-{% if php_user() is not none %}<p>Welcome back, {{ (php_user().name)|php }}.</p>
+{% if php_user() is not none %}<p>Welcome back, {{ (php_held(php_user(), "name").name)|php }}.</p>
+<form method="POST" action="/logout">
+    {{ csrf_field() }}    <button type="submit">Leave</button>
+</form>
 {% endif %}{% if php_user() is none %}<p>Welcome, guest.</p>
 {% endif %}

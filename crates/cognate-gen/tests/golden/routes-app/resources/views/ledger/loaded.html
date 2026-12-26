@@ -1,4 +1,4 @@
-<h1>{{ (barge.name)|php }}</h1>
-{% for anchor in (barge.anchors)|php_values %}<p>{{ (anchor.name)|php }}</p>
-{% endfor %}{% for anchor in (barge.moorings)|php_values %}<p>{{ (anchor.name)|php }} of {{ (anchor.barge.name)|php }}</p>
+<h1>{{ (php_held(barge, "name").name)|php }}</h1>
+{% for anchor in (php_held(barge, "anchors").anchors)|php_values %}<p>{{ (anchor.name)|php }}</p>
+{% endfor %}{% for anchor in (php_held(barge, "moorings").moorings)|php_values %}<p>{{ (anchor.name)|php }} of {{ (php_held(anchor.barge, "name").name)|php }}</p>
 {% endfor %}

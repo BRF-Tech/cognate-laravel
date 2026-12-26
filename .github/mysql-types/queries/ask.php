@@ -9,7 +9,10 @@ $tables = [
     'boats' => "(1,'alpha',3,1,'2024-01-02 03:04:05',1,NULL,NULL,NULL),(2,'Café',7,1,NULL,2,'2024-01-01 00:00:00','2024-01-01 00:00:00',NULL),(3,'5 oars',1,0,'2024-01-02 03:04:06',NULL,NULL,NULL,NULL),(4,'ALPHA ',7,1,NULL,NULL,NULL,NULL,NULL),(5,'gone',3,1,NULL,1,NULL,NULL,'2024-02-02 00:00:00')",
     'quays' => "(1,'north'),(2,'south')",
     'fares' => "(1,9.99,0.1,'2024-02-29'),(2,10,0.30000000000000004,NULL),(3,0,1e20,'2024-03-01'),(4,1,1,CURDATE()),(5,1,1,CURDATE() + INTERVAL 40 DAY)",
-    'flags' => "(1,'x','5th'),(2,'y','red')",
+    'entries' => "(1,'Café','cafe'),(2,'Beta','beta')",
+    'barges' => "(1,'Café'),(2,'Beta')",
+    'flags' => "(1,'x','5th'),(2,'y','red'),(3,'Z','Beta')",
+    'moorings' => "('0','zero'),('1','5 oars'),('1.5','0'),('5','5'),('abc','beta'),('','none'),('10','1.5'),('1.0E+25','1')",
     'guests' => "(1,'x','sail',9,NULL),(2,'x','sail',3,NULL),(3,'x','row',1,NULL),(4,'y','sail',0,NULL),(5,'x','sail',2,'2024-01-01 00:00:00'),(6,'z','sail',3,NULL),(7,'x','row',0,NULL)",
 ];
 $seed = function () use ($d, $tables) {
@@ -53,11 +56,26 @@ foreach (['seat', 'move'] as $x) { foreach (['x', 'X', 'y', 'new'] as $tag) { fo
 foreach (['x', 'X ', 'none', '0', 0, 5, 1.5, true, false, null] as $tag) { foreach (['tagged/select', 'tagged/delete', 'tagged/update', 'guests/leave', 'kept/leave', 'kept/given', 'kept/sent'] as $path) { $send('POST', $path, ['tag' => $tag]); } }
 
 foreach ([1, 2, 3, 4] as $id) { foreach (['ana', 0, 5, false, null] as $n) { $send('POST', "tagged/crew/$id", ['name' => $n]); } }
-foreach ([1, 4, 6] as $id) { foreach (['red', 0, 5, 7, false, null] as $n) { $send('POST', "tagged/flag/$id", ['note' => $n]); $send('POST', "tagged/unflag/$id", ['note' => $n]); } }
+foreach ([0, 5, false, 'BETA', '0', null] as $n) { $send('POST', 'tagged/strike', ['name' => $n]); }
+// The first of them binds a number, for a target that keeps its statements.
+foreach ([6, 3, 2, 4, 1] as $id) { foreach ([0, 'red', 'beta', 5, 7, false, null] as $n) { $send('POST', "tagged/flag/$id", ['note' => $n]); $send('POST', "tagged/unflag/$id", ['note' => $n]); } }
 foreach ([['a', 'b'], ['x', ['alpha']], [[['ALPHA']]], [['name' => 'cafe']], [[], ['a', 'b']]] as $v) { $send('POST', 'listed', ['names' => $v]); }
 foreach ([1.5, true, [5.0], [true, 1], [1.5, '1.5'], [false]] as $v) { $send('POST', 'newberth', ['berth' => 50, 'label' => $v]); if (is_array($v)) { $send('POST', 'allnamed', ['names' => $v]); } }
 foreach (['2024-01-02', 'y', '2024-01-03', '20240102', '0'] as $v) { $send('POST', 'since', ['from' => $v]); }
 foreach ([2.5, '3', 'x'] as $rate) { $send('POST', 'kept/fare', ['rate' => $rate]); }
+
+// A key of text: `moorings` holds one for the text of each value, and names each number matches.
+foreach (['0', 0, true, false, null, 1.5, 10.0, 1e25, 5, '5', '05', 'abc', 'ABC', 'abc ', '', 'none', ['0'], ['a' => 1], [], '-'] as $v) {
+    $given = $v === '-' ? [] : ['key' => $v];
+    foreach (['find', 'count', 'drop'] as $x) { $send('POST', "moored/$x", $given); }
+    $token = json_encode($v === '-' ? ['u' => 1] : ['t' => $v], JSON_PRESERVE_ZERO_FRACTION);
+    foreach (['claimed', 'here', 'orfail', 'name', 'carried', 'listed', 'strict'] as $x) { $send('POST', "moored/$x", ['token' => $token]); }
+}
+foreach (['not json', '5', 'null'] as $token) { $send('POST', 'moored/claimed', ['token' => $token]); }
+foreach (['0', '1', '01', 'x'] as $id) { $send('GET', "moored/number/$id"); $send('GET', "moored/asked?key=$id"); }
+$send('GET', 'moored/asked');
+
+foreach (['unpacked', 'last', 'again'] as $x) { foreach (['ana', '5'] as $v) { $send('POST', "kept/$x", ['name' => $v]); } }
 
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];

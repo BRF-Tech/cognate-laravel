@@ -5,17 +5,13 @@ package models
 
 import (
 	"slices"
-	"time"
 
 	"app/php"
 )
 
 // Tenant is `App\Models\Tenant` (table `tenants`).
 type Tenant struct {
-	ID               string     `db:"id"`
-	CreatedAt        *time.Time `db:"created_at"`
-	UpdatedAt        *time.Time `db:"updated_at"`
-	Data             *string    `db:"data"`
+	ID               string `db:"id"`
 	cognate_goLoaded []string
 }
 
@@ -38,9 +34,6 @@ func (m *Tenant) PHPLoaded(relations ...string) {
 func (m Tenant) PHPArray() php.Object {
 	out := php.Object{}
 	out = append(out, php.Pair{Key: "id", Value: m.ID})
-	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
-	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
-	out = append(out, php.Pair{Key: "data", Value: php.JSONColumnPtr(m.Data)})
 
 	return out
 }
