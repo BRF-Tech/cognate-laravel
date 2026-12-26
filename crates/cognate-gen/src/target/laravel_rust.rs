@@ -505,7 +505,7 @@ impl Target for LaravelRust {
             let php = out.iter_mut().find(|f| f.path == "src/php.rs");
             php.expect("src/php.rs is written above")
                 .contents
-                .push_str(&connection_settings(app));
+                .push_str(&setting_reader(app));
         }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         if app.queue.is_some() {
@@ -1663,7 +1663,7 @@ const PHP_ERRORS: &[(&str, &[&str])] = &[
 ];
 
 /// The call that reads a setting as text. An app with services has it over their configuration
-/// (`php_rs`), and one without them [`connection_settings`], where its code calls it.
+/// (`php_rs`), and one without them [`setting_reader`], where its code calls it.
 const CONFIG_TEXT: &str = "crate::php::config_text(";
 
 /// The name of the connection the setting `key` gives a model, checked when the query runs.
@@ -1674,7 +1674,7 @@ pub(super) fn setting_connection(key: &str) -> String {
 
 /// `config_text()` of an app without services, whose generated code reads only the settings that
 /// name a model's connection.
-fn connection_settings(app: &App) -> String {
+fn setting_reader(app: &App) -> String {
     use crate::ir::{PhpConfigValue, PhpLiteral};
     let text = |v: &PhpLiteral| match v {
         PhpLiteral::Null => Some(String::new()),
