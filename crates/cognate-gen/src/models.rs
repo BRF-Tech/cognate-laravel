@@ -742,9 +742,9 @@ struct CastLeftOut {
 }
 
 /// Whether the model is stancl/tenancy's tenant, or uses the traits it keeps its attributes with.
-/// `VirtualColumn` spreads the `data` column over the attributes the model reads: any but
-/// `named_columns` may differ from the column of its name. The package's source isn't read: each
-/// class that brings the trait is named here.
+/// `VirtualColumn` spreads the `data` column over the attributes the model reads: any but `id`
+/// (`key_in_its_column`) may differ from the column of its name. The package's source isn't read:
+/// each class that brings the trait is named here.
 pub(crate) fn tenant_model(facts: &Facts, class: &str) -> bool {
     let names = crate::hooks::lineage(facts, class);
     [
@@ -756,35 +756,26 @@ pub(crate) fn tenant_model(facts: &Facts, class: &str) -> bool {
     .any(|n| names.contains(*n))
 }
 
-/// The columns `VirtualColumn` never writes into `data`: what the app's `getCustomColumns()`
-/// returns, else the package's own `['id']`. `None`: not a literal list. The data column shows
-/// null, named or not.
-fn named_columns(facts: &Facts, class: &str) -> Option<Vec<String>> {
+/// Whether `VirtualColumn` keeps `id` out of `data`: the package's own `getCustomColumns()` names
+/// it, and the app's does in a literal list. Another column the app names isn't sure: PHP reads a
+/// key of its name left in `data` first, as a row written before the column was named has.
+fn key_in_its_column(facts: &Facts, class: &str) -> bool {
     use crate::hooks::{self, Found, Member};
-    let returned = |method: &str| {
-        let found = hooks::find(facts, class, Member::Method(method), hooks::MODEL);
-        if found == Found::Absent {
-            return Some(None);
+    const NAME: &str = "getCustomColumns";
+    let found = hooks::find(facts, class, Member::Method(NAME), hooks::MODEL);
+    if found == Found::Absent {
+        return true;
+    }
+    let [place] = found.places() else {
+        return false;
+    };
+    let method = hooks::method_at(facts, place, NAME);
+    match method.as_ref().map(|m| m.body.as_slice()) {
+        Some([php::Stmt::Return(_, Some(e))]) => {
+            crate::csrf::string_list(e).is_some_and(|names| names.iter().any(|n| n == "id"))
         }
-        let [place] = found.places() else {
-            return None;
-        };
-        let m = hooks::method_at(facts, place, method)?;
-        match m.body.as_slice() {
-            [php::Stmt::Return(_, Some(e))] => Some(Some(e.clone())),
-            _ => None,
-        }
-    };
-    let data = match returned("getDataColumn")? {
-        None => "data".to_owned(),
-        Some(e) => e.as_str()?.to_owned(),
-    };
-    let mut named = match returned("getCustomColumns")? {
-        None => vec!["id".to_owned()],
-        Some(e) => crate::csrf::string_list(&e)?,
-    };
-    named.retain(|c| *c != data);
-    Some(named)
+        _ => false,
+    }
 }
 
 struct Pending {
@@ -1614,15 +1605,9 @@ fn analyze_with(
                     && matches!(f.ty, FieldType::Timestamp | FieldType::DateTime)
             });
         if tenant_model(facts, &p.php.class) {
-            let named = named_columns(facts, &p.php.class).unwrap_or_default();
-            if named.iter().any(|c| c != "id") {
-                p.model.notes.push(
-                    "PHP reads a key left in the `data` column before the column of its name, until the row is saved again. The generated model reads the column: save such rows once in PHP."
-                        .to_owned(),
-                );
-            }
+            let key = key_in_its_column(facts, &p.php.class);
             for f in std::mem::take(&mut p.model.fields) {
-                if named.iter().any(|c| c == f.column.as_deref().unwrap_or(&f.name)) {
+                if key && f.name == "id" {
                     p.model.fields.push(f);
                 } else {
                     p.model.left_out.push((

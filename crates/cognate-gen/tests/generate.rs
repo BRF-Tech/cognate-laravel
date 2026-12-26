@@ -10242,6 +10242,15 @@ fn bridge_with_a_checked_trait(dir: &Path) -> Options {
     assert!(!swapped.contains("HasAttachments"), "{swapped}");
     assert!(swapped.contains("    use VirtualColumn;"), "{swapped}");
     std::fs::write(&model, swapped).unwrap();
+    // PHP may show `reference` out of the `data` column: the handler reads the key alone.
+    let controller = app.join("app/Http/Controllers/OrderController.php");
+    let source = std::fs::read_to_string(&controller).unwrap();
+    let keyed = source.replace(
+        "['labelled' => $order->reference]",
+        "['labelled' => $order->id]",
+    );
+    assert_ne!(keyed, source);
+    std::fs::write(&controller, keyed).unwrap();
     let composer = app.join("composer.json");
     let json = std::fs::read_to_string(&composer).unwrap();
     let required = json.replace(
@@ -10326,17 +10335,21 @@ fn a_handlers_package_call_goes_through_the_bridge() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// `VirtualColumn` keeps every attribute but the columns `getCustomColumns()` names in `data`: the
-/// model reads those alone, and only where the list is a literal one. PHP writes the others into
-/// `data`, which no generated write does.
+/// `VirtualColumn` keeps every attribute but the columns `getCustomColumns()` names in `data`, and
+/// shows a key left there before the column it names since
+/// (examples/medialibrary/php/tests/Feature/TenantAttributesTest.php): the model reads its key
+/// alone, where a literal list names it. PHP writes the others into `data`, which no generated
+/// write does.
 #[test]
-fn only_the_columns_a_virtual_column_model_names_are_read() {
+fn a_virtual_column_model_is_read_by_its_key_alone() {
     let named = "        return ['id', 'reference', 'created_at', 'updated_at'];";
-    let read = "return response()->json(['labelled' => $order->reference]);";
+    let read = "return response()->json(['labelled' => $order->id]);";
+    let column = "return response()->json(['labelled' => $order->reference]);";
     let mut bad = Vec::new();
     for (list, body, want) in [
         (named, read, true),
-        ("        return ['id'];", read, false),
+        ("        return ['id'];", read, true),
+        (named, column, false),
         ("        return config('orders.columns');", read, false),
         // Without its key in the list no row is found by it.
         ("        return ['reference'];", read, false),
@@ -10357,7 +10370,7 @@ fn only_the_columns_a_virtual_column_model_names_are_read() {
             ("app/Models/Order.php", named, list),
             (
                 "app/Http/Controllers/OrderController.php",
-                "$order->attachLabel('urgent', 3);\n\n        return response()->json(['labelled' => $order->reference]);",
+                "$order->attachLabel('urgent', 3);\n\n        return response()->json(['labelled' => $order->id]);",
                 body,
             ),
         ] {
