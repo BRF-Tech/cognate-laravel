@@ -1042,9 +1042,9 @@ fn php_config_fn(app: &App) -> String {
                 format!("php_env({}, {})", lit(name), php_literal(default))
             }
             crate::ir::PhpConfigValue::Literal(v) => php_literal(v),
-            crate::ir::PhpConfigValue::Missing => {
-                php_literal(&crate::ir::PhpLiteral::Str(crate::ir::UNREAD_SETTING.to_owned()))
-            }
+            crate::ir::PhpConfigValue::Missing => php_literal(&crate::ir::PhpLiteral::Str(
+                crate::ir::UNREAD_SETTING.to_owned(),
+            )),
         };
         let _ = writeln!(
             s,
