@@ -58,7 +58,7 @@ pub enum Visit<'a> {
     RowsOf { model: &'a str, path: &'a str },
     /// A read or a write of a model's rows that names no connection: it uses the current one.
     /// Everything here that holds a model says it, or names the field for why it doesn't
-    /// (`every_model_has_a_connection`). A guard's user is told by its class.
+    /// (`every_model_has_a_connection`).
     OwnConnection(&'a str),
     /// A variable read as a whole, not for one column of it.
     Var(&'a Ty),
@@ -703,9 +703,9 @@ fn each_call_in_app(a: &AppE, f: &mut OnCall<'_>) {
         AppE::ModelColl(op) => each_call_in_coll(op, f),
         AppE::GuardUser {
             guard: _,
-            class,
+            class: _asked_in_php,
             in_request: _,
-        } => f(Visit::OwnConnection(class)),
+        } => {}
         AppE::RawAttributes {
             var: _,
             attrs: _,
