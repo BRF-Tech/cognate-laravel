@@ -42,7 +42,7 @@ func Options() laravel.Options {
 
 	return laravel.Options{
 		Routes:           laravel.Routes{Web: routes.Web, API: routes.API, APIPrefix: "/api", Bare: routes.Bare},
-		Drivers:          []db.Driver{postgres.Driver},
+		Drivers:          []db.Driver{php.Postgres{Driver: postgres.Driver}},
 		Migrations:       migrations.All,
 		Morphs:           models.Morphs,
 		Jobs:             []any{handlers.JobMarkNoteSeen{}},
@@ -81,6 +81,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	default:
 		panic("config/database.php reads the connection's charset from DB_CHARSET, which this application supports only as utf8")
 	}
+	php.CheckServerZone(cfg.Database.Connection)
 	cfg.Database.Init = append(cfg.Database.Init, "SET search_path TO \"public\"")
 	// A tenant's connection is the default one, in the tenant's schema or database.
 	bridgeapp.Database = cfg.Database.Connection

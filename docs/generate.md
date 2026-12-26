@@ -3504,7 +3504,7 @@ the report. MySQL has [a list of its own](#mysql-connection-settings).
 | `pragmas` (SQLite) | One that only changes speed or durability is reported. Another one stops the generation |
 | `search_path`, `schema` (PostgreSQL) | Kept, with its `env()`. The first schema must be the first `--pg-schema` |
 | `charset` (PostgreSQL) | `utf8`. Another one, or none, stops the generation |
-| `timezone` (PostgreSQL) | `UTC`, or left out. Another one stops the generation |
+| `timezone` (PostgreSQL) | `UTC`. Another one stops the generation. Left out, the server's own zone must be UTC (below) |
 | `isolation_level` (PostgreSQL) | Left out. Any level stops the generation |
 | `sslmode` (PostgreSQL) | With `require`, `verify-ca` or `verify-full`, the application stops at startup when DATABASE_URL has a weaker mode |
 | `read`, `write` | Reported: set DB_READ_HOSTS or DB_WRITE_URL. A setting in them other than a server, a login or a database stops the generation |
@@ -3514,8 +3514,20 @@ Where `prefix`, `charset`, `timezone` or `isolation_level` is an `env()`, its de
 the application is generated and the variable when it starts. When the connection isn't written out as
 an array, the report says that these settings weren't compared.
 
-Without `timezone`, PHP's PostgreSQL session is in the server's zone and the generated application's is
-in UTC. A column default such as `CURRENT_TIMESTAMP` differs when the server's zone isn't UTC.
+Laravel's own file sets no `timezone`, so PHP's PostgreSQL session is in the zone of the server, the
+database or the role. The generated application's is in UTC. It asks for that zone before it uses a
+connection, a tenant's too:
+
+- UTC, under any of its names such as `Etc/UTC` or `GMT`: nothing changes.
+- Another zone: the application doesn't start, and the error names the zone. Write
+  `'timezone' => 'UTC'` in the PHP connection and generate again, or set the zone to UTC with
+  `ALTER DATABASE` or `ALTER ROLE`. Both change what PHP reads and writes, so check the stored times
+  first.
+- The server can't be reached at startup: the application starts, and the first connection asks.
+
+The question takes a statement on each new connection in Laravel Rust, and one short connection for
+each address in Laravel Go. A request adds none. When the zone of a running server changes, Laravel Go
+notices it after a restart.
 
 ### Reads after writes
 

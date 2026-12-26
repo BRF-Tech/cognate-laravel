@@ -149,6 +149,15 @@ impl Target for LaravelRust {
                 ),
             );
         }
+        if app.connection.server_zone != ServerZone::Unused {
+            add(
+                "src/postgres.rs",
+                format!(
+                    "{HEADER}\n{}",
+                    include_str!("../../templates/laravel-rust/postgres.rs")
+                ),
+            );
+        }
         add("src/route_check.rs", cognate_rs(app));
         if let Some(cors) = cors_module(&app.http.cors) {
             add("src/cors.rs", cors);
@@ -895,6 +904,9 @@ fn lib_rs(app: &App) -> String {
     }
     if app.driver == Driver::MySql {
         s.push_str("mod mysql;\n");
+    }
+    if app.connection.server_zone != ServerZone::Unused {
+        s.push_str("mod postgres;\n");
     }
     s.push_str("pub mod http;\n");
     if app.http_client {
@@ -1956,6 +1968,22 @@ fn connection_settings(app: &App) -> String {
             }
         }
         Driver::Postgres => {
+            const ASK: &str =
+                "*connection = connection.clone().initialize(crate::postgres::SERVER_ZONE);";
+            match &settings.server_zone {
+                ServerZone::Unused => {}
+                ServerZone::Kept => {
+                    let _ = writeln!(session, "                {ASK}");
+                }
+                ServerZone::KeptWithout(name) => {
+                    env = true;
+                    let _ = write!(
+                        session,
+                        "                if env.get::<String>({}).unwrap_or_default().is_empty() {{\n                    {ASK}\n                }}\n",
+                        lit(name)
+                    );
+                }
+            }
             if let Some(path) = &settings.search_path {
                 if let Some(name) = &path.env {
                     env = true;
@@ -2005,8 +2033,13 @@ fn connection_settings(app: &App) -> String {
     }
     let config = if session.is_empty() { "_" } else { "config" };
     let env = if env { "env" } else { "_" };
+    let asked = if settings.server_zone == ServerZone::Unused {
+        ""
+    } else {
+        "\n        // PHP's session is in the PostgreSQL server's zone (src/postgres.rs).\n        .booted(|_| crate::postgres::server_zone())"
+    };
     format!(
-        "\n        // The session PHP's connection opens (config/database.php).\n        .with_config(|{config}, {env}| {{\n{body}        }})"
+        "\n        // The session PHP's connection opens (config/database.php).\n        .with_config(|{config}, {env}| {{\n{body}        }}){asked}"
     )
 }
 

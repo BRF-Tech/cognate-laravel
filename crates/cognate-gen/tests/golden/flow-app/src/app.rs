@@ -42,9 +42,12 @@ pub fn configure() -> ApplicationBuilder {
             );
             let database = &mut config.database;
             if let Some(connection) = database.connections.get_mut(&database.default) {
+                *connection = connection.clone().initialize(crate::postgres::SERVER_ZONE);
                 *connection = connection.clone().initialize("SET search_path TO \"public\"");
             }
         })
+        // PHP's session is in the PostgreSQL server's zone (src/postgres.rs).
+        .booted(|_| crate::postgres::server_zone())
         // PHP's CORS headers (src/cors.rs).
         .with_middleware(|middleware, _| {
             middleware.remove::<laravel::http::middleware::HandleCors>();

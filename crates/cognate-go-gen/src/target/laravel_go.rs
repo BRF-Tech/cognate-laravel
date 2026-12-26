@@ -15,7 +15,7 @@ use cognate_gen::body::walk::reached;
 use cognate_gen::body::{Body, HParam, S};
 use cognate_gen::ir::{
     App, BridgeWiring, Cors, Driver, JournalMode, MiddlewareRef, MiddlewareStub, Route,
-    RouteTarget, RuleValues,
+    RouteTarget, RuleValues, ServerZone,
 };
 use cognate_gen::php_ir::member_key;
 use cognate_gen::report::{Gap, GapClass, Kind};
@@ -521,6 +521,12 @@ impl Target for LaravelGo {
             add(
                 "php/mysql_scan_test.go",
                 include_str!("../../templates/laravel-go/mysql_scan_test.go.inc").to_owned(),
+            );
+        }
+        if app.driver == Driver::Postgres {
+            add(
+                "php/postgres.go",
+                include_str!("../../templates/laravel-go/php/postgres.go").to_owned(),
             );
         }
         if app.driver == Driver::Sqlite {
@@ -1627,20 +1633,24 @@ impl LaravelGo {
             indirect = indirect.replacen("require (\n", "require (\n\tfilippo.io/edwards25519 v1.2.0 // indirect\n", 1)
                 .replace("\tgithub.com/google/uuid", "\tgithub.com/go-sql-driver/mysql v1.10.1 // indirect\n\tgithub.com/google/uuid");
         }
-        // php/sqlite.go opens the database with it.
-        if app.driver == Driver::Sqlite {
+        // php/sqlite.go opens the database with it, and php/postgres.go asks the server.
+        let direct = match app.driver {
+            Driver::Sqlite => Some("modernc.org/sqlite "),
+            Driver::Postgres => Some("github.com/jackc/pgx/v5 "),
+            Driver::MySql => None,
+        };
+        if let Some(module) = direct {
             let line = indirect
                 .lines()
-                .find(|l| l.contains("modernc.org/sqlite "))
-                .expect("the SQLite driver's module")
+                .find(|l| l.contains(module))
+                .expect("the driver's module")
                 .to_owned();
             indirect = indirect.replace(&format!("{line}\n"), "");
+            let mut direct = [LARAVEL_GO, line.trim().trim_end_matches(" // indirect")];
+            direct.sort_unstable();
             s = s.replace(
                 &format!("require {LARAVEL_GO}\n"),
-                &format!(
-                    "require (\n\t{LARAVEL_GO}\n\t{}\n)\n",
-                    line.trim().trim_end_matches(" // indirect")
-                ),
+                &format!("require (\n\t{}\n)\n", direct.join("\n\t")),
             );
         }
         // The modules go.laravel.com builds with, as `go mod tidy` lists them for an app
@@ -3093,6 +3103,20 @@ fn connection_settings(app: &App) -> String {
             }
         }
         Driver::Postgres => {
+            const ASK: &str = "php.CheckServerZone(cfg.Database.Connection)";
+            match &settings.server_zone {
+                ServerZone::Unused => {}
+                ServerZone::Kept => {
+                    let _ = writeln!(s, "\t{ASK}");
+                }
+                ServerZone::KeptWithout(name) => {
+                    let _ = write!(
+                        s,
+                        "\tif env.String({}) == \"\" {{\n\t\t{ASK}\n\t}}\n",
+                        quote(name)
+                    );
+                }
+            }
             if let Some(path) = &settings.search_path {
                 if let Some(name) = &path.env {
                     let _ = write!(
@@ -3500,7 +3524,7 @@ fn bootstrap(
     ]);
     let driver_var = match app.driver {
         Driver::Sqlite => "php.SQLite{Driver: sqlite.Driver}",
-        Driver::Postgres => "postgres.Driver",
+        Driver::Postgres => "php.Postgres{Driver: postgres.Driver}",
         Driver::MySql => "mysql.Driver",
     };
     fields.push(vec![

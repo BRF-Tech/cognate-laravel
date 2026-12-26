@@ -1530,8 +1530,21 @@ pub struct ConnectionSettings {
     pub search_path: Option<LangSetting>,
     /// PostgreSQL's `sslmode`, when it is one of [`SSL_MODES`] or a variable.
     pub sslmode: Option<LangSetting>,
+    /// Whether PHP's PostgreSQL session keeps the server's time zone.
+    pub server_zone: ServerZone,
     /// Variables a setting reads that the generated application supports only with some values.
     pub checks: Vec<EnvCheck>,
+}
+
+/// PHP's PostgreSQL connection sets no time zone of its own without `timezone`. The generated
+/// application's session is in UTC, so it has to ask the server for its zone.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum ServerZone {
+    #[default]
+    Unused,
+    Kept,
+    /// Kept when this variable has no value.
+    KeptWithout(String),
 }
 
 /// The modes that refuse a connection without TLS, the weakest first.

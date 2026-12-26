@@ -229,6 +229,7 @@ fn laravels_connection(driver: ir::Driver) -> ir::ConnectionSettings {
             key: "charset",
             accepted: UTF8,
         });
+        settings.server_zone = ir::ServerZone::Kept;
         settings.search_path = Some(ir::LangSetting {
             env: None,
             default: "public".to_owned(),
@@ -360,7 +361,10 @@ fn own_connection(
     };
     check("prefix", &[])?;
     if !sqlite {
-        check("timezone", UTC)?;
+        if !check("timezone", UTC)? {
+            let env = set("timezone").and_then(php_setting).and_then(|v| v.env);
+            settings.server_zone = env.map_or(ir::ServerZone::Kept, ir::ServerZone::KeptWithout);
+        }
         check("isolation_level", &[])?;
         if !check("charset", UTF8)? {
             return Err(bad("charset"));
@@ -1594,6 +1598,12 @@ mod connection_tests {
         assert_eq!(notes.len(), 1);
         let (settings, _) = read(ir::Driver::Postgres, "'timezone'=>env('DB_ZONE')").unwrap();
         assert_eq!(settings.checks.last().unwrap().env, "DB_ZONE");
+        let kept = ir::ServerZone::KeptWithout("DB_ZONE".to_owned());
+        assert_eq!(settings.server_zone, kept);
+        for zone in ["'UTC'", "env('DB_ZONE', 'UTC')"] {
+            let (settings, _) = read(ir::Driver::Postgres, &format!("'timezone'=>{zone}")).unwrap();
+            assert_eq!(settings.server_zone, ir::ServerZone::Unused, "{zone}");
+        }
         for (driver, options) in [
             (ir::Driver::Sqlite, "'prefix'=>'app_'"),
             (ir::Driver::Sqlite, "'prefix'=>prefix()"),

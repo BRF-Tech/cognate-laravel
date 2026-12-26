@@ -7,6 +7,7 @@
 pub mod config;
 pub mod cors;
 pub mod bridge;
+mod postgres;
 pub mod http;
 pub mod jobs;
 pub mod models;
