@@ -26,7 +26,7 @@ $seed = function () use ($d, $b, $pg) {
     $d->exec("INSERT INTO lanterns (id, name, active, spare, payload, lit_at) VALUES (1,'a',{$b(1)},{$b(0)},'{\"a\":1,\"b\":[]}','2026-01-02 03:04:05'),(2,'b',{$b(2)},{$b(5)},'{ \"a\" : 1, \"b\" : [ ] }','2026-01-02 03:04:05.500000'),(3,'c',{$b(-1)},{$b(null)},NULL,NULL),(4,'d',{$b(0)},{$b(-3)},'[1,  2]','2026-01-02 03:04:05.000001')");
     $d->exec("INSERT INTO crates (id, name, deleted_at) VALUES (1, 'a', NULL), (2, 'b', '2026-01-02 03:04:05')");
     $d->exec("INSERT INTO shelves (id, name, open) VALUES (1, 'a', {$b(1)}), (2, 'b', {$b(0)})");
-    $d->exec("INSERT INTO tags (id, lantern_id, keeper_id, crate_id, shelf_id) VALUES (1, 1, 'ada', 1, 1), (2, 9, 'Ada', 2, 2), (3, 4, 'gone', 1, 1)");
+    $d->exec("INSERT INTO tags (id, lantern_id, keeper_id, crate_id, shelf_id, type) VALUES (1, 1, 'ada', 1, 1, 'a'), (2, 9, 'Ada', 2, 2, NULL), (3, 4, 'gone', 1, 1, 'ş')");
     if ($pg) {
         $d->query("SELECT setval('lanterns_id_seq', 4)")->fetchAll();
     }
@@ -65,7 +65,7 @@ foreach (['ada', '7'] as $id) {
         $cases[] = ['POST', "keepers/$id/name", ['name' => $name]];
     }
 }
-foreach (['lantern', 'keeper', 'crate', 'holder', 'shelf'] as $to) {
+foreach (['lantern', 'keeper', 'crate', 'match', 'parent', 'holder', 'shelf'] as $to) {
     $cases[] = ['GET', "tags/$to", null];
     foreach ([1, 2, 3] as $id) {
         $cases[] = ['GET', "tags/$id/$to", null];

@@ -39,6 +39,7 @@ return new class extends Migration
             $table->string('keeper_id', 20);
             $table->foreignId('crate_id')->constrained();
             $table->foreignId('shelf_id')->constrained();
+            $table->string('type', 20)->nullable();
         });
     }
 };
