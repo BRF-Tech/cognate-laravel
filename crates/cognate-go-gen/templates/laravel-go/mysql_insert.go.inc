@@ -249,7 +249,7 @@ func FloatTextChanged(v, original *float64) bool {
 }
 
 // DayChanged is Eloquent's change check of a `date` cast, on the text it was given: `Y-m-d H:i:s`
-// of both, and the row's is the start of its day.
+// of both, and the row's is the start of its day: an hour later where the clocks skip midnight.
 func DayChanged(text *string, original *time.Time) bool {
 	if text == nil || original == nil {
 		return text != nil || original != nil
@@ -258,24 +258,21 @@ func DayChanged(text *string, original *time.Time) bool {
 	if err != nil {
 		return true
 	}
-	at = at.In(Zone)
-	y, m, d := original.In(Zone).Date()
-	year, month, day := at.Date()
 
-	return y != year || m != month || d != day || at.Hour() != 0 || at.Minute() != 0 || at.Second() != 0
+	return HeldTimeChanged(DBTime(at.In(Zone)), *original)
 }
 
 // DayFromText is text written to a `date`-cast attribute. Eloquent stores its `Y-m-d H:i:s`, a
-// DATE column keeps the day, and the cast reads that day's start in the app's zone.
+// DATE column keeps the day, and the cast reads that day's start in the app's zone: an hour later
+// where the clocks skip midnight.
 func DayFromText(text string) (time.Time, error) {
 	t, err := DateFromText(text)
 	if err != nil {
 		return t, err
 	}
-	t = t.In(Zone)
-	y, m, d := t.Date()
+	y, m, d := t.In(Zone).Date()
 
-	return time.Date(y, m, d, 0, 0, 0, 0, t.Location()), nil
+	return carbonResolve(carbonWall{y: int64(y), mo: int64(m), d: int64(d)}, false, false)
 }
 
 // OptDayFromText is DayFromText of text that may be null (null stays null).

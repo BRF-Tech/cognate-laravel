@@ -1496,17 +1496,13 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             self.depth += 1;
             let mut sets = Vec::new();
-            let mut alone = Vec::new();
-            for (((value, cmp), check), (_, col, ..)) in
-                values.into_iter().zip(&u.compare).zip(&dirty).zip(&written)
-            {
+            let mut changed = Vec::new();
+            for ((value, check), (_, col, ..)) in values.into_iter().zip(&dirty).zip(&written) {
                 let at = quote(col);
-                match value.strip_prefix(&format!("{at}: ")) {
-                    Some(bound) if cmp.alone() => {
-                        alone.push((at, bound.to_owned(), check.clone()));
-                    }
-                    _ => sets.push(value),
-                }
+                let Some(bound) = value.strip_prefix(&format!("{at}: ")) else {
+                    return unsupported("an updateOrCreate() value of another column", value);
+                };
+                changed.push((at, bound.to_owned(), check.clone()));
             }
             let mut touched = None;
             if let Some(t) = &u.touch {
@@ -1518,12 +1514,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                     return unsupported("a model field the IR doesn't list", "updated_at");
                 };
                 let now = self.hold(bare(code));
-                sets.push(format!("{}: {now}", quote(&col)));
+                let kept = self.stamp(&now, &ty, &format!("{mv}.{}", model_field(self.model(&model)?, "updated_at")));
+                sets.push(format!("{}: {kept}", quote(&col)));
                 touched = Some(now);
             }
             let m = self.model(&model)?;
             let rows = self.rows_to_update(m, &sets);
-            let sets = self.changed_values(&sets, &alone);
+            let sets = self.changed_values(sets, &changed);
             self.line(&format!(
                 "if _, err := {rows}.Where({}, \"=\", {mv}.{key_field}).Update(r, {sets}); err != nil {{",
                 quote(&key_column)
@@ -1975,9 +1972,6 @@ impl<'a, 'c> Gen<'a, 'c> {
                 };
                 let bound = self.float_param(held.clone(), &ty);
                 let set = format!("{values}[{}] = {bound}", quote(&model_column(m, f)));
-                if !cmp.alone() {
-                    self.line(&set);
-                }
                 let differs = match changed.get(f) {
                     Some(flag) => {
                         self.line(&format!("{flag} = {differs}"));
@@ -1985,14 +1979,11 @@ impl<'a, 'c> Gen<'a, 'c> {
                     }
                     None => differs,
                 };
-                if cmp.alone() {
-                    self.line(&format!("if {differs} {{"));
-                    self.line(&format!("\t{set}"));
-                    self.line(&format!("\t{dirty} = true"));
-                    self.line("}");
-                } else {
-                    self.line(&format!("{dirty} = {dirty} || {differs}"));
-                }
+                // Another request may have written a column this one leaves as it read it.
+                self.line(&format!("if {differs} {{"));
+                self.line(&format!("\t{set}"));
+                self.line(&format!("\t{dirty} = true"));
+                self.line("}");
                 // A time as Eloquent reads back what it wrote (php.FromDB).
                 let takes = if is_time(&ty) {
                     format!("php.FromDB({held})")
@@ -2027,8 +2018,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                     return unsupported("an updated_at that isn't a time", format!("{ty:?}"));
                 }
                 let now = self.hold(bare(code));
+                let kept = self.stamp(&now, &ty, &format!("{target}.{}", model_field(m, "updated_at")));
                 self.line(&format!(
-                    "{values}[{}] = {now}",
+                    "{values}[{}] = {kept}",
                     quote(&model_column(m, "updated_at"))
                 ));
                 takes.push(format!(
@@ -2238,9 +2230,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         let key_col = quote(&model_column(m, &key.name));
         let key_field = model_field(m, &key.name);
         let mut changed = Vec::new();
-        let mut values = Vec::new();
-        // The columns written only when they changed (`Cmp::alone`).
-        let mut alone = Vec::new();
+        // (column, value, check): the columns written are the ones that changed.
+        let mut columns = Vec::new();
         for (name, cmp) in fields {
             let Some(f) = m.fields.iter().find(|f| &f.name == name) else {
                 return unsupported("a model field the IR doesn't list", name.clone());
@@ -2302,12 +2293,8 @@ impl<'a, 'c> Gen<'a, 'c> {
                 (_, true, false) => format!("php.DBTime({cur})"),
                 _ => cur,
             };
-            if cmp.alone() {
-                let at = quote(&model_column(m, name));
-                alone.push((at, stored, changed[changed.len() - 1].clone()));
-            } else {
-                values.push(format!("{}: {stored}", quote(&model_column(m, name))));
-            }
+            let at = quote(&model_column(m, name));
+            columns.push((at, stored, changed[changed.len() - 1].clone()));
         }
         if changed.is_empty() {
             return unsupported("save() with no attribute to compare", model.to_owned());
@@ -2317,6 +2304,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.line(&format!("if {} {{", changed.join(" || ")));
         self.depth += 1;
         let mut touched = None;
+        let mut values = Vec::new();
         if let Some(now) = touch {
             let Some(updated) = m.fields.iter().find(|f| f.name == "updated_at") else {
                 return unsupported(
@@ -2324,16 +2312,17 @@ impl<'a, 'c> Gen<'a, 'c> {
                     model.to_owned(),
                 );
             };
-            let (code, _) = self.expr(now)?;
+            let (code, ty) = self.expr(now)?;
             let held = self.hold(bare(code));
+            let kept = self.stamp(&held, &ty, &format!("{target}.{}", model_field(m, &updated.name)));
             values.push(format!(
-                "{}: {held}",
+                "{}: {kept}",
                 quote(&model_column(m, &updated.name))
             ));
             touched = Some((model_field(m, &updated.name), held));
         }
         let rows = self.rows_to_update(m, &values);
-        let sets = self.changed_values(&values, &alone);
+        let sets = self.changed_values(values, &columns);
         let t = self.temp();
         self.line(&format!(
             "{t}, err := {rows}.Where({key_col}, \"=\", {target}.{key_field}).Update(r, {sets})"
@@ -2353,15 +2342,29 @@ impl<'a, 'c> Gen<'a, 'c> {
         Ok(())
     }
 
-    /// The values of an update: `values`, and the ones of `alone` (column, value, check) whose
-    /// column changed.
-    fn changed_values(&mut self, values: &[String], alone: &[(String, String, String)]) -> String {
-        let all = format!("db.Values{{{}}}", values.join(", "));
-        if alone.is_empty() {
-            return all;
+    /// `updated_at` as an update writes it: the time `now` holds, or the row's own in the second
+    /// it was written in (`php.Stamp`). Laravel Go's model query sets the column when the values
+    /// don't.
+    fn stamp(&mut self, now: &str, ty: &Ty, attribute: &str) -> String {
+        self.uses("app/php");
+        let f = if matches!(ty, Ty::Opt(_)) { "OptStamp" } else { "Stamp" };
+        format!("php.{f}({now}, {attribute})")
+    }
+
+    /// The values of an update: `values`, and the ones of `columns` (column, value, check) that
+    /// changed. Another request may have written the rest since the model was read.
+    fn changed_values(
+        &mut self,
+        mut values: Vec<String>,
+        columns: &[(String, String, String)],
+    ) -> String {
+        if let [(column, value, _)] = columns {
+            // The update runs because this one changed.
+            values.insert(0, format!("{column}: {value}"));
+            return format!("db.Values{{{}}}", values.join(", "));
         }
-        let sets = self.hold(all);
-        for (column, value, check) in alone {
+        let sets = self.hold(format!("db.Values{{{}}}", values.join(", ")));
+        for (column, value, check) in columns {
             self.line(&format!("if {check} {{"));
             self.line(&format!("\t{sets}[{column}] = {value}"));
             self.line("}");
