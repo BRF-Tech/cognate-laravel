@@ -1488,6 +1488,19 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
 /// observer has `created` and `updated` with this body. The model is a central one, or the
 /// controller names its connection with `on()`.
 fn observed_berth(central: bool, body: &str) -> [Generated; 2] {
+    observed_berth_on("mysql", central, body)
+}
+
+fn observed_berth_on(driver: &str, central: bool, body: &str) -> [Generated; 2] {
+    let (id, text, time) = if driver == "mysql" {
+        ("bigint unsigned", "varchar(255)", "timestamp")
+    } else {
+        (
+            "bigint",
+            "character varying(255)",
+            "timestamp(0) without time zone",
+        )
+    };
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
     let dir = tempfile::tempdir().unwrap();
@@ -1504,7 +1517,9 @@ fn observed_berth(central: bool, body: &str) -> [Generated; 2] {
     );
     write(
         "config/tenancy.php",
-        "<?php return ['bootstrappers' => [], 'database' => ['central_connection' => env('DB_CONNECTION', 'mysql')]];",
+        &format!(
+            "<?php return ['bootstrappers' => [], 'database' => ['central_connection' => env('DB_CONNECTION', '{driver}')]];"
+        ),
     );
     let (connection, berth) = if central {
         (
@@ -1663,21 +1678,26 @@ class BerthController {
     let path = app.join("facts.json");
     std::fs::write(&path, serde_json::to_vec(&facts).unwrap()).unwrap();
     let schema = app.join("schema.json");
-    let tables = serde_json::json!({
+    let mut tables = serde_json::json!({
         "schema": "cognate.db-schema/1",
-        "driver": "mysql",
+        "driver": driver,
         "tables": [{
             "name": "barges",
-            "mysql_collation": "utf8mb4_unicode_ci",
+            "schema": "public",
             "columns": [
-                {"name": "id", "type": "bigint unsigned", "nullable": false, "auto_increment": true},
-                {"name": "name", "type": "varchar(255)", "nullable": false},
-                {"name": "created_at", "type": "timestamp", "nullable": true},
-                {"name": "updated_at", "type": "timestamp", "nullable": true},
+                {"name": "id", "type": id, "nullable": false, "auto_increment": true},
+                {"name": "name", "type": text, "nullable": false},
+                {"name": "created_at", "type": time, "nullable": true},
+                {"name": "updated_at", "type": time, "nullable": true},
             ],
             "primary_key": ["id"],
         }],
     });
+    if driver == "mysql" {
+        let table = &mut tables["tables"][0];
+        table["mysql_collation"] = "utf8mb4_unicode_ci".into();
+        table.as_object_mut().unwrap().remove("schema");
+    }
     std::fs::write(&schema, serde_json::to_vec(&tables).unwrap()).unwrap();
     let options = Options {
         app_dir: app.to_owned(),
@@ -1736,6 +1756,15 @@ fn an_observer_of_a_central_model_writes_on_the_current_connection() {
         let found = gaps(out, STORE);
         if !found.is_empty() {
             bad.push(format!("target {n}: a service's array: {found:?}"));
+        }
+    }
+    // No test asks a PostgreSQL server which schema has the row, so the observer is a gap there.
+    for (n, out) in observed_berth_on("pgsql", true, WRITES).iter().enumerate() {
+        for id in [STORE, DRAFT] {
+            let found = gaps(out, id);
+            if !found.iter().any(|g| g.contains(MOVED)) {
+                bad.push(format!("target {n}: {id} on PostgreSQL: {found:?}"));
+            }
         }
     }
     // PHP's job waits for whichever transaction is open, the central one's too. A model on another
