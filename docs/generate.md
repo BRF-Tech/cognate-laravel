@@ -53,13 +53,26 @@ The migration preserves integer signedness, AUTO_INCREMENT, nullability, text le
 supported utf8mb4 collations, timestamp precision and referential actions. It omits Laravel's
 migration history. Use a fresh database. MySQL can commit DDL even when a later statement fails.
 Generated columns, mixed column collations, expression or prefix indexes, and unsupported
-types such as FLOAT and ENUM stop generation with a diagnostic.
+types such as ENUM and `FLOAT(7,3)` stop generation with a diagnostic. A JSON default is kept
+when it is a literal, as in `DEFAULT ('{}')`.
 A view is read but not created: MySQL keeps its text with the name of its own database, so
 the schema file has the view without its text. The report names every view that was left out, and a model on a view isn't
 generated.
 
-Model queries require an auto-incrementing unsigned BIGINT `id`, a complete supported row
-layout and `utf8mb4_unicode_ci`. Text key lookups, ordering and `LIKE` run on the server
+Model queries require an auto-incrementing integer `id`, a complete supported row layout
+and `utf8mb4_unicode_ci`. The other columns may be integers of any width, signed or not, with
+or without an `integer` cast. An integer column with a `boolean` cast reads as PHP's `(bool)`;
+without the cast it stays a number, `tinyint(1)` included. A number with a fraction, or text
+that isn't a whole number a signed 64-bit integer holds, answers a named 501 before it is
+written to an integer column: MySQL would round or convert it. So does a row whose BIGINT
+UNSIGNED is above the signed range. A timestamp or datetime column of any name reads and
+writes through its `datetime` cast, with 0 or 6 fractional digits. Without the cast PHP shows
+the stored text, so each use of that column answers a named 501 and the rest of the model
+works. TINYTEXT, TEXT, MEDIUMTEXT and LONGTEXT read alike. A model with a DECIMAL, FLOAT,
+DOUBLE or DATE column stays in PHP.
+
+`orderBy()` on an integer column and a `where()` that compares one with a whole number in the
+code run on the server, as `increment()` and `decrement()` do. Text key lookups, ordering and `LIKE` run on the server
 so its case, accent and trailing-space rules apply. Supported actions include form writes,
 single-key updates that return the number of changed rows, shared and exclusive locking
 reads, and literal batches for `upsert`. A batch needs complete rows, explicit positive

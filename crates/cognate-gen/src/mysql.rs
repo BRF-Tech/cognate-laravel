@@ -174,6 +174,9 @@ fn catalog(text: &str) -> Result<DbSchema> {
                     "DEFAULT_GENERATED"
                         if column.default.as_deref().is_some_and(current_timestamp)
                             && temporal(&column.ty) => {}
+                    "DEFAULT_GENERATED"
+                        if column.ty == "json"
+                            && column.default.as_deref().and_then(json_default).is_some() => {}
                     _ => return Err(unsupported(&table, &format!("{}: {extra}", column.name))),
                 }
                 t.columns.push(column);
@@ -287,8 +290,29 @@ pub(crate) fn field_type(ty: &str) -> Option<FieldType> {
         "text" | "longtext" | "mediumtext" | "tinytext" => FieldType::Text,
         _ if sized("varchar", 16383) || sized("char", 255) => FieldType::Text,
         _ if temporal(ty) => FieldType::Timestamp,
+        "date" => FieldType::Date,
+        "double" | "double unsigned" => FieldType::F64,
+        "float" | "float unsigned" => FieldType::F32,
+        _ if decimal(ty).is_some() => FieldType::Decimal,
         _ => return None,
     })
+}
+
+/// The precision and scale of `decimal(p,s)`, signed or not.
+pub(crate) fn decimal(ty: &str) -> Option<(u32, u32)> {
+    let ty = ty.strip_suffix(" unsigned").unwrap_or(ty);
+    let (p, s) = ty
+        .strip_prefix("decimal(")?
+        .strip_suffix(')')?
+        .split_once(',')?;
+    let number = |n: &str| {
+        n.bytes()
+            .all(|b| b.is_ascii_digit())
+            .then(|| n.parse::<u32>().ok())
+            .flatten()
+    };
+    let (p, s) = (number(p)?, number(s)?);
+    ((1..=65).contains(&p) && s <= 30 && s <= p).then_some((p, s))
 }
 
 /// A column that holds whole numbers, of any width and with or without a sign. The database
@@ -319,6 +343,13 @@ fn current_timestamp(value: &str) -> bool {
         value.to_ascii_lowercase().as_str(),
         "current_timestamp" | "current_timestamp()" | "current_timestamp(6)"
     )
+}
+
+/// The text of a JSON column's `DEFAULT ('..')`, which the catalog spells `_utf8mb4\'..\'`.
+/// Another expression, or text with an escape of its own, isn't read.
+fn json_default(value: &str) -> Option<&str> {
+    let text = value.strip_prefix("_utf8mb4\\'")?.strip_suffix("\\'")?;
+    (!text.contains(['\'', '\\']) && !text.chars().any(char::is_control)).then_some(text)
 }
 
 fn ident(s: &str) -> String {
@@ -353,9 +384,9 @@ fn column_sql(table: &Table, column: &Column) -> Result<String> {
     );
     if let Some(value) = &column.default {
         if ty == "json" {
-            return Err(bad("JSON default expression"));
-        }
-        if temporal(ty) && current_timestamp(value) {
+            let text = json_default(value).ok_or_else(|| bad("JSON default expression"))?;
+            sql.push_str(&format!(" DEFAULT (_utf8mb4'{text}')"));
+        } else if temporal(ty) && current_timestamp(value) {
             sql.push_str(&format!(" DEFAULT {value}"));
         } else {
             // The catalog supplies unquoted values. Keep them literal in either SQL escape mode.
@@ -1828,6 +1859,30 @@ class Lookup {
     }
 
     #[test]
+    fn mysql_number_date_and_json_columns_keep_their_type_and_default() {
+        let table = |ty: &str, default: &str| {
+            let mut schema = catalog(SAMPLE).unwrap();
+            let column = &mut schema.tables[0].columns[1];
+            column.ty = ty.into();
+            column.default = Some(default.into());
+            ddl(&schema)
+        };
+        for (ty, default, want) in [
+            ("decimal(8,2) unsigned", "0.50", "decimal(8,2) unsigned NOT NULL DEFAULT '0.50'"),
+            ("double", "0.91", "double NOT NULL DEFAULT '0.91'"),
+            ("float unsigned", "1.5", "float unsigned NOT NULL DEFAULT '1.5'"),
+            ("date", "2026-01-02", "date NOT NULL DEFAULT '2026-01-02'"),
+            ("json", r"_utf8mb4\'{}\'", "json NOT NULL DEFAULT (_utf8mb4'{}')"),
+        ] {
+            let sql = table(ty, default).unwrap();
+            assert!(sql[0].contains(&format!("`status` {want}")), "{want}: {sql:?}");
+        }
+        for value in [r"_utf8mb4\'a\\'b\'", "json_object()", r"_latin1\'{}\'"] {
+            assert!(table("json", value).is_err(), "{value}");
+        }
+    }
+
+    #[test]
     fn mysql_foreign_keys_follow_tables_and_keep_the_column_order() {
         let mut schema = catalog(SAMPLE).unwrap();
         let mut link = schema.tables[0].clone();
@@ -1861,7 +1916,9 @@ class Lookup {
             ("8.4.13", "10.6.0-MariaDB", "server"),
             ("InnoDB", "MyISAM", "posts"),
             ("varchar(255)", "enum('x','y')", "status"),
-            ("varchar(255)", "float", "status"),
+            ("varchar(255)", "float(7,3)", "status"),
+            ("varchar(255)", "decimal(5)", "status"),
+            ("varchar(255)", "decimal(2,3)", "status"),
             ("auto_increment", "on update CURRENT_TIMESTAMP", "id"),
             (
                 r#""unique":1,"supported":1"#,
