@@ -8104,11 +8104,7 @@ impl T<'_, '_> {
 
     /// `load(relations: ..)`: Laravel takes the names from the arguments in their places.
     pub(super) fn named_load(&mut self, line: u32) {
-        self.app_gap(
-            line,
-            "load() with named or spread arguments",
-            String::new(),
-        );
+        self.app_gap(line, "load() with named or spread arguments", String::new());
     }
 
     /// The first name `load()` is given that isn't a relation of `model`, nor of the model a
@@ -10392,11 +10388,7 @@ impl T<'_, '_> {
             // changes what the relation returns: a gap.
             ("with", _) => {
                 if !args.iter().all(php::Arg::plain) {
-                    self.app_gap(
-                        line,
-                        "with() with named or spread arguments",
-                        String::new(),
-                    );
+                    self.app_gap(line, "with() with named or spread arguments", String::new());
                     return None;
                 }
                 let paths = args.iter().flat_map(|a| match &a.value {

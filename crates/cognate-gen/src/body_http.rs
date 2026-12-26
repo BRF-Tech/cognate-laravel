@@ -523,7 +523,7 @@ impl T<'_, '_> {
                 return None;
             };
             let key = match steps.first() {
-                Some(("as", a)) if a.len() == 1 => match &a[0].value {
+                Some(("as", a)) if a.len() == 1 && a[0].plain() => match &a[0].value {
                     Expr::Str(s) => {
                         let s = s.clone();
                         steps.remove(0);
