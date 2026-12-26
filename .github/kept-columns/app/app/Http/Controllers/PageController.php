@@ -169,4 +169,9 @@ class PageController extends Controller
     {
         return response()->json(['year' => $lantern->lit_at->format('Y')]);
     }
+
+    public function readIso(Lantern $lantern)
+    {
+        return response()->json(['at' => $lantern->lit_at->toIso8601String()]);
+    }
 }
