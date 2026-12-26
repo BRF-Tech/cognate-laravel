@@ -605,8 +605,8 @@ Rust identifies routes by handler) and middleware chain:
 - `api` routes lose the API prefix (Laravel Rust adds it); a prefix other than `api` becomes
   `api_prefix`.
 - Domain routes go in `route.domain(..).group(..)`, before the others.
-- Redirect routes (`Route::redirect`, `Route::permanentRedirect`, found in the route files) get a
-  handler of their own that answers as PHP's `RedirectController` does ([below](#redirect-routes)).
+- Redirect routes (`Route::redirect`, `Route::permanentRedirect`; the destination and status are the
+  ones the router holds) get a handler of their own that answers as PHP's `RedirectController` does ([below](#redirect-routes)).
 - Laravel's health route `/up` renders the page PHP renders (below).
 
 **Matching like PHP.** Laravel compiles each route to a regex with Symfony's RouteCompiler: a

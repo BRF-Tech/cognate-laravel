@@ -468,9 +468,6 @@ fn raw_rules(value: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Vec<ir::Ph
             .filter(|s| !s.is_empty())
             .map(|s| ir::PhpRule::Text(s.to_owned()))
             .collect(),
-        Expr::Array(list) if php::writes_twice(list) => {
-            vec![ir::PhpRule::Unread("an array that writes a key twice".to_owned())]
-        }
         Expr::Array(list) => list.iter().map(|r| one(&r.value)).collect(),
         // `'required|unique:posts,slug,'.$post->id`: the last rule alone is computed.
         Expr::Binary(BinOp::Concat, head, _) if matches!(&**head, Expr::Str(_)) => {
@@ -530,7 +527,6 @@ fn object_rule(e: &Expr, facts: &Facts, ignored: &mut Vec<Expr>) -> Option<ir::P
             let list = || {
                 let items: Vec<&Expr> = match args.as_slice() {
                     [only] => match &only.value {
-                        Expr::Array(items) if php::writes_twice(items) => return None,
                         Expr::Array(items) => items.iter().map(|i| &i.value).collect(),
                         other => vec![other],
                     },
