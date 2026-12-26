@@ -10954,6 +10954,21 @@ fn a_tenants_columns_are_not_its_attributes() {
     assert!(bad.is_empty(), "translated, unlike PHP: {bad:#?}");
 }
 
+/// A tenant that is only found, named by its key, run in or initialized is translated in full.
+#[test]
+fn a_tenants_key_is_enough_to_run_in_it() {
+    for (fixture, handler) in [
+        ("tenant-app", "NoteController@board"),
+        ("run-app", "BoardController@index"),
+    ] {
+        let report = serde_json::to_value(cognate_gen::generate(&options(fixture)).unwrap().report);
+        let report = report.unwrap();
+        let id = format!("handler:App\\Http\\Controllers\\{handler}");
+        let unit = report["units"].as_array().unwrap().iter().find(|u| u["id"] == id).unwrap();
+        assert_eq!(unit["status"], "generated", "{id}: {}", unit["gaps"]);
+    }
+}
+
 /// The runtime answers for the versions the app's PHP range admits (`src/php_version.rs`), and for all of 8.3 to
 /// 8.6 where the range is missing or admits one that isn't measured; its 501 names the range.
 #[test]

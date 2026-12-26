@@ -741,6 +741,13 @@ struct CastLeftOut {
     why: String,
 }
 
+/// Whether the model is stancl/tenancy's tenant. Its `VirtualColumn` spreads the `data` column
+/// over the attributes it reads: any but `id` may differ from the column of its name, the times
+/// too once the tenant was updated.
+fn tenant_model(facts: &Facts, class: &str) -> bool {
+    crate::hooks::lineage(facts, class).contains("Stancl\\Tenancy\\Database\\Models\\Tenant")
+}
+
 struct Pending {
     php: PhpModel,
     name: String,
@@ -1499,6 +1506,19 @@ fn analyze_with(
                     && f.uncast_time.is_none()
                     && matches!(f.ty, FieldType::Timestamp | FieldType::DateTime)
             });
+        if tenant_model(facts, &p.php.class) {
+            for f in std::mem::take(&mut p.model.fields) {
+                if f.name == "id" {
+                    p.model.fields.push(f);
+                } else {
+                    p.model.left_out.push((
+                        f.name,
+                        "stancl/tenancy reads a tenant's attributes from its `data` column"
+                            .to_owned(),
+                    ));
+                }
+            }
+        }
     }
     pending.retain(|p| {
         match kept_by_attributes(facts, &p.php.class, &p.table.name)
