@@ -2474,7 +2474,8 @@ fn guard_prefix(
         return None;
     }
     stmts.truncate(keep);
-    if leaves(&stmts) {
+    // What is kept answers too.
+    if leaves(&stmts) || t.astray(line, &stmts) {
         return None;
     }
     stmts.push(S::NotTranslated(format!("{}:{line}", ctx.file)));

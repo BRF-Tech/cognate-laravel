@@ -329,7 +329,9 @@ impl T<'_, '_> {
         let Some((what, at)) = scan(app, &Asked::default(), stmts, false, false).0 else {
             return false;
         };
-        self.gap(at.unwrap_or(line), GapClass::NotYet, GAP, evidence(&what));
+        if self.gaps.iter().all(|g| g.construct != GAP) {
+            self.gap(at.unwrap_or(line), GapClass::NotYet, GAP, evidence(&what));
+        }
         true
     }
 }
