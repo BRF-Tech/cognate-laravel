@@ -173,4 +173,60 @@ class SilentController extends Controller
 
         return response()->json(['n' => $n]);
     }
+
+    // A component, an included view and the view's own code loop over what they are given.
+    public function givenRow(Tag $tag)
+    {
+        return view('pages.givenRow', ['tag' => $tag]);
+    }
+
+    public function givenModel(Tag $tag)
+    {
+        return view('pages.givenModel', ['tag' => $tag]);
+    }
+
+    public function givenThrough(Tag $tag)
+    {
+        return view('pages.givenThrough', ['tag' => $tag]);
+    }
+
+    public function givenPart(Tag $tag)
+    {
+        return view('pages.givenPart', ['tag' => $tag]);
+    }
+
+    public function givenCode(Tag $tag)
+    {
+        return view('pages.givenCode', ['tag' => $tag]);
+    }
+
+    public function givenItem()
+    {
+        return view('pages.givenItem', ['tags' => Tag::orderBy('id')->get()]);
+    }
+
+    public function givenItemHere()
+    {
+        return view('pages.givenItemHere', ['tags' => Tag::orderBy('id')->get()]);
+    }
+
+    public function givenList()
+    {
+        return view('pages.givenList', ['tags' => Tag::orderBy('id')->get()]);
+    }
+
+    public function givenListThrough()
+    {
+        return view('pages.givenListThrough', ['tags' => Tag::orderBy('id')->get()]);
+    }
+
+    public function givenListPart()
+    {
+        return view('pages.givenListPart', ['tags' => Tag::orderBy('id')->get()]);
+    }
+
+    public function givenColumn(Lantern $lantern)
+    {
+        return view('pages.givenColumn', ['lantern' => $lantern]);
+    }
 }

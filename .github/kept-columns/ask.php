@@ -169,7 +169,15 @@ foreach ([1, 3] as $id) {
     }
 }
 foreach ([1, 2] as $id) {
-    $cases[] = ['GET', "tags/$id/silent/eachRow", null];
+    foreach (['eachRow', 'givenRow', 'givenModel', 'givenThrough', 'givenPart', 'givenCode'] as $call) {
+        $cases[] = ['GET', "tags/$id/silent/$call", null];
+    }
+}
+foreach (['givenItem', 'givenItemHere', 'givenList', 'givenListThrough', 'givenListPart'] as $call) {
+    $cases[] = ['GET', "silent/$call", null];
+}
+foreach ([1, 3] as $id) {
+    $cases[] = ['GET', "lanterns/$id/silent/givenColumn", null];
 }
 // A time past the last one of year 9999 in every zone: read, shown, kept and sent.
 $late = "UPDATE lanterns SET lit_at = '9999-12-31 23:59:59' WHERE id = 1";

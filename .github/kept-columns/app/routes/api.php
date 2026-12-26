@@ -229,3 +229,14 @@ Route::get('lanterns/{lantern}/silent/eachElse', [SilentController::class, 'each
 Route::get('lanterns/{lantern}/silent/eachText', [SilentController::class, 'eachText']);
 Route::get('lanterns/{lantern}/silent/eachInCode', [SilentController::class, 'eachInCode']);
 Route::get('tags/{tag}/silent/eachRow', [SilentController::class, 'eachRow']);
+Route::get('tags/{tag}/silent/givenRow', [SilentController::class, 'givenRow']);
+Route::get('tags/{tag}/silent/givenModel', [SilentController::class, 'givenModel']);
+Route::get('tags/{tag}/silent/givenThrough', [SilentController::class, 'givenThrough']);
+Route::get('tags/{tag}/silent/givenPart', [SilentController::class, 'givenPart']);
+Route::get('tags/{tag}/silent/givenCode', [SilentController::class, 'givenCode']);
+Route::get('silent/givenItem', [SilentController::class, 'givenItem']);
+Route::get('silent/givenItemHere', [SilentController::class, 'givenItemHere']);
+Route::get('silent/givenList', [SilentController::class, 'givenList']);
+Route::get('silent/givenListThrough', [SilentController::class, 'givenListThrough']);
+Route::get('silent/givenListPart', [SilentController::class, 'givenListPart']);
+Route::get('lanterns/{lantern}/silent/givenColumn', [SilentController::class, 'givenColumn']);
