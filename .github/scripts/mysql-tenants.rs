@@ -57,6 +57,15 @@ mod tenants {
         Ok(id.unwrap())
     }
 
+    /// A query of each of these tenants, one after another.
+    async fn others(keys: std::ops::RangeInclusive<u32>) -> laravel::Result<()> {
+        for key in keys {
+            let key = key.to_string();
+            assert_eq!(run_in(&key, names()).await?, format!("tenant_many_{key}:m{key}"));
+        }
+        Ok(())
+    }
+
     /// Requests of one tenant while those of others start and end: queries with a pause between
     /// them, a transaction that commits, and one that rolls back.
     async fn requests(key: &'static str, worker: i64) -> laravel::Result<()> {
@@ -155,17 +164,55 @@ mod tenants {
             assert_eq!(run_in(key, names()).await?, want);
         }
 
-        // More tenants, one after another, than the server takes connections.
+        // A tenant in use is never closed, however many others come and go: between two queries,
+        // in a transaction and after it.
         run_in("1", async {
-            for key in 101..=160 {
-                let key = key.to_string();
-                assert_eq!(run_in(&key, names()).await?, format!("tenant_many_{key}:m{key}"));
-            }
+            let own = backend().await?;
+            others(101..=110).await?;
+            assert_eq!(backend().await?, own);
+            laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                assert_eq!(backend().await?, own);
+                others(101..=110).await?;
+                assert_eq!(backend().await?, own);
+                Ok(())
+            })
+            .await?;
+            assert_eq!(backend().await?, own);
+            // More of them than the server takes connections.
+            others(101..=160).await?;
             assert_eq!(names().await?, "tenant_north:n1,n2,n3");
             Ok(())
         })
         .await?;
         assert_eq!(run_in("101", names()).await?, "tenant_many_101:m101");
+
+        // Another tenant's write inside a transaction isn't part of it, and the way back is.
+        run_in("1", async {
+            let own = backend().await?;
+            let sent = laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                write("open").await?;
+                run_in("2", async {
+                    assert_eq!(names().await?, "tenant-South1:s1,s2,s3");
+                    write("apart").await
+                })
+                .await?;
+                assert_eq!(central(names()).await?, before);
+                assert_eq!(backend().await?, own);
+                assert_eq!(names().await?, "tenant_north:n1,n2,n3,open");
+                Err(laravel::abort(418))
+            })
+            .await;
+            assert_eq!(sent.unwrap_err().status().as_u16(), 418);
+            assert_eq!(names().await?, "tenant_north:n1,n2,n3");
+            Ok(())
+        })
+        .await?;
+        run_in("2", async {
+            assert_eq!(names().await?, "tenant-South1:s1,s2,s3,apart");
+            laravel::db::default_connection()?.query("DELETE FROM barges WHERE name = 'apart'").delete().await?;
+            Ok(())
+        })
+        .await?;
 
         // Twice as many tenants at once as keep unused connections.
         let two = |key| async move {

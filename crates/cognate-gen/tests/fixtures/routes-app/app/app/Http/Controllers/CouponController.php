@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Coupon;
 use App\Models\Fair;
+use App\Models\Roll;
 use App\Printing\CouponPrinter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -105,5 +106,15 @@ class CouponController
         }
 
         return response()->json(['left' => $left]);
+    }
+
+    /** A roll's quantity and gift, changed only where the request gives another number. */
+    public function resize(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate(['quantity' => 'required|integer|min:0|max:9', 'gift_id' => 'required|integer']);
+        $roll = Roll::findOrFail($id);
+        $roll->update(['quantity' => $data['quantity'], 'gift_id' => $data['gift_id']]);
+
+        return response()->json(['quantity' => $roll->quantity]);
     }
 }

@@ -1495,7 +1495,19 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.line(&format!("if !{cv} && ({}) {{", dirty.join(" || ")));
             }
             self.depth += 1;
-            let mut sets = values;
+            let mut sets = Vec::new();
+            let mut alone = Vec::new();
+            for (((value, cmp), check), (_, col, ..)) in
+                values.into_iter().zip(&u.compare).zip(&dirty).zip(&written)
+            {
+                let at = quote(col);
+                match value.strip_prefix(&format!("{at}: ")) {
+                    Some(bound) if cmp.alone() => {
+                        alone.push((at, bound.to_owned(), check.clone()));
+                    }
+                    _ => sets.push(value),
+                }
+            }
             let mut touched = None;
             if let Some(t) = &u.touch {
                 let (code, ty) = self.expr(t)?;
@@ -1511,10 +1523,10 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             let m = self.model(&model)?;
             let rows = self.rows_to_update(m, &sets);
+            let sets = self.changed_values(&sets, &alone);
             self.line(&format!(
-                "if _, err := {rows}.Where({}, \"=\", {mv}.{key_field}).Update(r, db.Values{{{}}}); err != nil {{",
-                quote(&key_column),
-                sets.join(", ")
+                "if _, err := {rows}.Where({}, \"=\", {mv}.{key_field}).Update(r, {sets}); err != nil {{",
+                quote(&key_column)
             ));
             self.depth += 1;
             self.fail_line("err");
@@ -1537,6 +1549,19 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             self.observers(&u.on_updated, &model, &mv)?;
             self.depth -= 1;
+            if u.compare.iter().any(|c| c.shown()) {
+                self.line(&if saves {
+                    "} else {".to_owned()
+                } else {
+                    format!("}} else if !{cv} {{")
+                });
+                for ((f, _, _, held, _), _) in
+                    written.iter().zip(&u.compare).filter(|(_, c)| c.shown())
+                {
+                    let go_field = model_field(self.model(&model)?, f);
+                    self.line(&format!("\t{mv}.{go_field} = php.FromDB({held})"));
+                }
+            }
             self.line("}");
         }
         if saves {
@@ -1702,6 +1727,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         for (key, field, kind) in attrs {
             let value = if *kind == "null" {
                 "nil".to_owned()
+            } else if *kind == "given_json" {
+                // The value as given: `field` names the variable that holds it.
+                self.expr(&E::Var(field.clone(), Ty::Json))?.0
             } else {
                 let Some(f) = m.fields.iter().find(|x| &x.name == field) else {
                     return unsupported("a model field the IR doesn't list", field.clone());
@@ -1861,6 +1889,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         }
         // How the model takes each value, run where the row was written.
         let mut takes = Vec::new();
+        // The ones it takes when nothing changed too (`Cmp::shown`).
+        let mut shown = Vec::new();
         for (f, v, cmp) in sets {
             let Some(field) = m.fields.iter().find(|x| x.name == *f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
@@ -1907,16 +1937,24 @@ impl<'a, 'c> Gen<'a, 'c> {
                 };
                 let differs = change_check(field, &ty, *cmp, &held, &go_field)?;
                 let bound = self.float_param(held.clone(), &ty);
-                self.line(&format!(
-                    "{values}[{}] = {bound}",
-                    quote(&model_column(m, f))
-                ));
-                match changed.get(f) {
+                let set = format!("{values}[{}] = {bound}", quote(&model_column(m, f)));
+                if !cmp.alone() {
+                    self.line(&set);
+                }
+                let differs = match changed.get(f) {
                     Some(flag) => {
                         self.line(&format!("{flag} = {differs}"));
-                        self.line(&format!("{dirty} = {dirty} || {flag}"));
+                        flag.clone()
                     }
-                    None => self.line(&format!("{dirty} = {dirty} || {differs}")),
+                    None => differs,
+                };
+                if cmp.alone() {
+                    self.line(&format!("if {differs} {{"));
+                    self.line(&format!("\t{set}"));
+                    self.line(&format!("\t{dirty} = true"));
+                    self.line("}");
+                } else {
+                    self.line(&format!("{dirty} = {dirty} || {differs}"));
                 }
                 // A time as Eloquent reads back what it wrote (php.FromDB).
                 let takes = if is_time(&ty) {
@@ -1937,6 +1975,9 @@ impl<'a, 'c> Gen<'a, 'c> {
                 takes.push(format!("{go_field} = {kept}"));
             } else {
                 takes.push(format!("{go_field} = {taken}"));
+            }
+            if cmp.shown() {
+                shown.extend(takes.last().cloned());
             }
         }
         self.line(&format!("if {dirty} {{"));
@@ -1983,6 +2024,12 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.pop_scope();
         self.depth -= 1;
         result?;
+        if !shown.is_empty() {
+            self.line("} else {");
+            for t in &shown {
+                self.line(&format!("\t{t}"));
+            }
+        }
         self.line("}");
         Ok(())
     }
@@ -2155,6 +2202,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         let key_field = model_field(m, &key.name);
         let mut changed = Vec::new();
         let mut values = Vec::new();
+        // The columns written only when they changed (`Cmp::alone`).
+        let mut alone = Vec::new();
         for (name, cmp) in fields {
             let Some(f) = m.fields.iter().find(|f| &f.name == name) else {
                 return unsupported("a model field the IR doesn't list", name.clone());
@@ -2176,7 +2225,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 );
             }
             let json = match cmp {
-                Cmp::Eq | Cmp::Time | Cmp::TimeOpt => false,
+                Cmp::Eq | Cmp::Bool | Cmp::Time | Cmp::TimeOpt => false,
                 Cmp::Json | Cmp::JsonOpt if f.ty == FieldType::Json => true,
                 _ => {
                     return unsupported("save()'s change check of a JSON attribute", name.clone());
@@ -2208,7 +2257,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                 (_, true, false) => format!("php.DBTime({cur})"),
                 _ => cur,
             };
-            values.push(format!("{}: {stored}", quote(&model_column(m, name))));
+            if cmp.alone() {
+                let at = quote(&model_column(m, name));
+                alone.push((at, stored, changed[changed.len() - 1].clone()));
+            } else {
+                values.push(format!("{}: {stored}", quote(&model_column(m, name))));
+            }
         }
         if changed.is_empty() {
             return unsupported("save() with no attribute to compare", model.to_owned());
@@ -2234,10 +2288,10 @@ impl<'a, 'c> Gen<'a, 'c> {
             touched = Some((model_field(m, &updated.name), held));
         }
         let rows = self.rows_to_update(m, &values);
+        let sets = self.changed_values(&values, &alone);
         let t = self.temp();
         self.line(&format!(
-            "{t}, err := {rows}.Where({key_col}, \"=\", {target}.{key_field}).Update(r, db.Values{{{}}})",
-            values.join(", ")
+            "{t}, err := {rows}.Where({key_col}, \"=\", {target}.{key_field}).Update(r, {sets})"
         ));
         self.line("if err != nil {");
         self.depth += 1;
@@ -2252,6 +2306,22 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.depth -= 1;
         self.line("}");
         Ok(())
+    }
+
+    /// The values of an update: `values`, and the ones of `alone` (column, value, check) whose
+    /// column changed.
+    fn changed_values(&mut self, values: &[String], alone: &[(String, String, String)]) -> String {
+        let all = format!("db.Values{{{}}}", values.join(", "));
+        if alone.is_empty() {
+            return all;
+        }
+        let sets = self.hold(all);
+        for (column, value, check) in alone {
+            self.line(&format!("if {check} {{"));
+            self.line(&format!("\t{sets}[{column}] = {value}"));
+            self.line("}");
+        }
+        sets
     }
 
     /// The query a row's update runs on. Laravel Go's model query sets `updated_at` itself when
@@ -2495,8 +2565,11 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn tiny_slot(&mut self, m: &Model, field: &str) -> Option<String> {
         let f = m.fields.iter().find(|f| f.name == field)?;
         let slot = super::models::tiny_slot(self.cx.app, m, f)?;
-        self.tiny
-            .get_or_insert_with(|| format!("{}.{}", m.table, model_column(m, field)));
+        // MySQL holds a whole number in the column, whatever it is: every one reads.
+        if self.cx.app.driver == cognate_gen::ir::Driver::Sqlite {
+            self.tiny
+                .get_or_insert_with(|| format!("{}.{}", m.table, model_column(m, field)));
+        }
         Some(slot)
     }
 
@@ -5059,6 +5132,13 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 (format!("php.JSONOr({}, {})", code(0), code(1)), Ty::Json)
             }
+            ("json_given", [Ty::Json, Ty::Str, Ty::Json]) => {
+                self.uses("app/php");
+                (
+                    format!("php.JSONGiven({}, {}, {})", code(0), code(1), code(2)),
+                    Ty::Json,
+                )
+            }
             ("opt_text_json" | "opt_int_json" | "opt_json", [Ty::Opt(_)]) => {
                 self.uses("app/php");
                 (format!("php.OptJSON({})", code(0)), Ty::Json)
@@ -5102,6 +5182,26 @@ impl<'a, 'c> Gen<'a, 'c> {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.OptRouteInt({}, {})", code(0), code(1)));
                 (t, Ty::Opt(Box::new(Ty::Int)))
+            }
+            ("fits_char", [Ty::Str]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.FitsChar({})", code(0)));
+                (t, Ty::Str)
+            }
+            ("opt_fits_char", [Ty::Opt(x)]) if **x == Ty::Str => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptFitsChar({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Str)))
+            }
+            ("fits_decimal", [Ty::Float, Ty::Int]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.FitsDecimal({}, {})", code(0), code(1)));
+                (t, Ty::Float)
+            }
+            ("opt_fits_decimal", [Ty::Opt(x), Ty::Int]) if **x == Ty::Float => {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptFitsDecimal({}, {})", code(0), code(1)));
+                (t, Ty::Opt(Box::new(Ty::Float)))
             }
             ("opt_float_text", [Ty::Opt(x)]) if **x == Ty::Float => {
                 self.uses("app/php");
@@ -5324,6 +5424,21 @@ impl<'a, 'c> Gen<'a, 'c> {
             ("opt_uncast_time_text", [Ty::Opt(v), Ty::Str]) if **v == Ty::Str => {
                 self.uses("app/php");
                 let t = self.fallible(format!("php.OptUncastTimeText({})", code(0)));
+                (t, Ty::Opt(Box::new(Ty::Time)))
+            }
+            // A MySQL DATE column keeps the day of the text Eloquent stores.
+            ("date_cast_from_text", [Ty::Str])
+                if self.cx.app.driver == cognate_gen::ir::Driver::MySql =>
+            {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.DayFromText({})", code(0)));
+                (t, Ty::Time)
+            }
+            ("opt_date_cast_from_text", [Ty::Opt(v)])
+                if **v == Ty::Str && self.cx.app.driver == cognate_gen::ir::Driver::MySql =>
+            {
+                self.uses("app/php");
+                let t = self.fallible(format!("php.OptDayFromText({})", code(0)));
                 (t, Ty::Opt(Box::new(Ty::Time)))
             }
             ("int_from_text", [Ty::Str]) => {
@@ -7364,7 +7479,6 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn clause(&mut self, m: &Model, f: &str, op: &str, v: &E, or: bool) -> R<String> {
         let col = model_column(m, f);
         let qcol = quote(&col);
-        let raw = |what: &str| quote(&format!("\"{}\" {what}", col.replace('"', "\"\"")));
         let (vc, vt) = if matches!(op, "is_null" | "is_not_null") {
             ("nil".to_owned(), Ty::Null)
         } else {
@@ -7420,8 +7534,16 @@ impl<'a, 'c> Gen<'a, 'c> {
             }
             ("is_null", false) => format!(".WhereNull({qcol})"),
             ("is_not_null", false) => format!(".WhereNotNull({qcol})"),
-            ("is_null", true) => format!(".OrWhereRaw({})", raw("is null")),
-            ("is_not_null", true) => format!(".OrWhereRaw({})", raw("is not null")),
+            // Laravel Go has no OrWhereNull. A group of its own quotes the column as the driver
+            // does: MySQL reads a name in double quotes as text, which is never null.
+            ("is_null", true) => format!(
+                ".OrWhereGroup({})",
+                self.query_closure(&m.name, &format!(".WhereNull({qcol})"))
+            ),
+            ("is_not_null", true) => format!(
+                ".OrWhereGroup({})",
+                self.query_closure(&m.name, &format!(".WhereNotNull({qcol})"))
+            ),
             ("is_in", false) => format!(".WhereIn({qcol}, {})", bare(vc)),
             ("is_not_in", false) => format!(".WhereNotIn({qcol}, {})", bare(vc)),
             ("like", _) => {
@@ -8448,8 +8570,8 @@ fn change_check(
     let opt =
         matches!(ty, Ty::Opt(inner) if matches!(**inner, Ty::Str | Ty::Int | Ty::Float | Ty::Bool));
     Ok(match cmp {
-        Cmp::Eq if plain && !nullable => format!("{held} != {attribute}"),
-        Cmp::Eq if opt && nullable => format!("!php.SameOpt({held}, {attribute})"),
+        Cmp::Eq | Cmp::Bool if plain && !nullable => format!("{held} != {attribute}"),
+        Cmp::Eq | Cmp::Bool if opt && nullable => format!("!php.SameOpt({held}, {attribute})"),
         Cmp::Json if json && *ty == Ty::Str && !nullable => {
             format!("php.JSONChanged({held}, {attribute})")
         }

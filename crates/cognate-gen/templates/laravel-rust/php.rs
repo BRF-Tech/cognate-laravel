@@ -688,6 +688,15 @@ pub fn json_moved(mut row: Value, key: &str, before: &[&str], there: bool) -> Va
     row
 }
 
+/// A created model's JSON with `value`, which the request sent for the column `key`: PHP's model
+/// keeps text of a number as text.
+pub fn json_given(mut row: Value, key: String, value: Value) -> Value {
+    if let Some(held) = row.get_mut(&key) {
+        *held = value;
+    }
+    row
+}
+
 /// A model's JSON without the columns the request left out.
 pub fn json_sent(mut row: Value, sent: &[(&str, bool)]) -> Value {
     if let Value::Object(map) = &mut row {
@@ -1986,6 +1995,7 @@ fn checked_finite<T: ?Sized + serde::Serialize>(value: &T) -> laravel::Result<bo
     match value.serialize(FiniteProbe) {
         Err(ProbeError::SqliteDate) => Err(not_translated(SQLITE_DATE_GAP)),
         Err(ProbeError::SqliteTiny) => Err(not_translated(SQLITE_TINY_GAP)),
+        Err(ProbeError::DateRange) => Err(not_translated(DATE_RANGE_GAP)),
         // A later field may have unsupported storage. Never hand a value that
         // fails serialization to json!, even after marking a non-finite float.
         Err(ProbeError::NotFinite) if serde_json::to_value(value).is_err() => {

@@ -94,13 +94,13 @@ func BuoyControllerCaught(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = data
-	_ = php.InputColumnPtr[string](data, "name", true)
+	_ = php.InputExactPtr[string](data, "name", true)
 	if err := php.Transaction(r, func(ctx context.Context) error {
 		r := r.WithContext(ctx)
 		_ = r
 		if cognate_error_43 := func() (cognate_raised error) {
 			defer php.Raised(&cognate_raised)
-			cognate_go1 := php.InputColumn[string](data, "name", false)
+			cognate_go1 := php.InputExact[string](data, "name", false)
 			cognate_go2 := cognate_go1
 			cognate_go3 := php.Ptr(int64(4))
 			cognate_go5 := func(ctx context.Context) error {
@@ -285,7 +285,7 @@ func BuoyControllerInside(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = data
-	_ = php.InputColumnPtr[string](data, "name", true)
+	_ = php.InputExactPtr[string](data, "name", true)
 	cognate_go13, err := php.TransactionValue(r, func(ctx context.Context) (int64, error) {
 		r := r.WithContext(ctx)
 		_ = r
@@ -295,7 +295,7 @@ func BuoyControllerInside(r *web.Request, params []string) *web.Response {
 			return 0, err
 		}
 		_ = cognate_go2
-		cognate_go3 := php.InputColumn[string](data, "name", false)
+		cognate_go3 := php.InputExact[string](data, "name", false)
 		cognate_go4 := cognate_go3
 		cognate_go5 := php.Ptr(int64(4))
 		cognate_go7 := func(ctx context.Context) error {
@@ -349,8 +349,8 @@ func BuoyControllerMoor(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = data
-	_ = php.InputColumnPtr[string](data, "name", true)
-	cognate_go1 := php.InputColumn[string](data, "name", false)
+	_ = php.InputExactPtr[string](data, "name", true)
+	cognate_go1 := php.InputExact[string](data, "name", false)
 	cognate_go2 := cognate_go1
 	cognate_go3 := php.Ptr("A")
 	cognate_go5 := func(ctx context.Context) error {
@@ -465,8 +465,8 @@ func BuoyControllerMark(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	_ = data
-	_ = php.InputColumnPtr[string](data, "name", true)
-	cognate_go1 := php.InputColumn[string](data, "name", false)
+	_ = php.InputExactPtr[string](data, "name", true)
+	cognate_go1 := php.InputExact[string](data, "name", false)
 	cognate_go2 := cognate_go1
 	cognate_go3 := php.Ptr("seen")
 	cognate_go5 := func(ctx context.Context) error {

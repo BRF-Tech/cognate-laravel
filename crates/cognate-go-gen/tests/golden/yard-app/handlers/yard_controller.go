@@ -99,11 +99,15 @@ func YardControllerBasinSave(r *web.Request, params []string) *web.Response {
 	row.Tags = cognate_go5
 	if php.JSONChangedPtr(row.Tags, cognate_go4) {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go7, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, db.Values{"tags": row.Tags, "updated_at": cognate_go6})
+		cognate_go7 := db.Values{"updated_at": cognate_go6}
+		if php.JSONChangedPtr(row.Tags, cognate_go4) {
+			cognate_go7["tags"] = row.Tags
+		}
+		cognate_go8, err := model.Query[models.Basin]().Where("id", "=", row.ID).Update(r, cognate_go7)
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go7
+		_ = cognate_go8
 		row.UpdatedAt = php.FromDB(cognate_go6)
 	}
 	return php.JSONResponse(php.Object{{Key: "tags", Value: php.JSONColumnPtr(row.Tags)}}, 200)
@@ -161,8 +165,10 @@ func YardControllerBasinUpdate(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go8 := cognate_go7
-	cognate_go4["tags"] = cognate_go8
-	cognate_go5 = cognate_go5 || php.JSONChangedPtr(cognate_go8, row.Tags)
+	if php.JSONChangedPtr(cognate_go8, row.Tags) {
+		cognate_go4["tags"] = cognate_go8
+		cognate_go5 = true
+	}
 	if cognate_go5 {
 		cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
 		cognate_go4["updated_at"] = cognate_go9
@@ -370,11 +376,15 @@ func YardControllerDeckSave(r *web.Request, params []string) *web.Response {
 	row.Tags = cognate_go5
 	if php.JSONChangedPtr(row.Tags, cognate_go4) {
 		cognate_go6 := php.Ptr(php.DBTime(php.Now(r)))
-		cognate_go7, err := model.Query[models.Deck]().Where("id", "=", row.ID).Update(r, db.Values{"tags": row.Tags, "updated_at": cognate_go6})
+		cognate_go7 := db.Values{"updated_at": cognate_go6}
+		if php.JSONChangedPtr(row.Tags, cognate_go4) {
+			cognate_go7["tags"] = row.Tags
+		}
+		cognate_go8, err := model.Query[models.Deck]().Where("id", "=", row.ID).Update(r, cognate_go7)
 		if err != nil {
 			return web.Fail(err)
 		}
-		_ = cognate_go7
+		_ = cognate_go8
 		row.UpdatedAt = php.FromDB(cognate_go6)
 	}
 	return php.JSONResponse(php.Object{{Key: "tags", Value: php.JSONColumnPtr(row.Tags)}}, 200)
@@ -432,8 +442,10 @@ func YardControllerDeckUpdate(r *web.Request, params []string) *web.Response {
 		return web.Fail(err)
 	}
 	cognate_go8 := cognate_go7
-	cognate_go4["tags"] = cognate_go8
-	cognate_go5 = cognate_go5 || php.JSONChangedPtr(cognate_go8, row.Tags)
+	if php.JSONChangedPtr(cognate_go8, row.Tags) {
+		cognate_go4["tags"] = cognate_go8
+		cognate_go5 = true
+	}
 	if cognate_go5 {
 		cognate_go9 := php.Ptr(php.DBTime(php.Now(r)))
 		cognate_go4["updated_at"] = cognate_go9
@@ -2164,7 +2176,7 @@ func YardControllerKValid(r *web.Request, params []string) *web.Response {
 		cognate_go4["kind"] = php.InputExactPtr[string](data, "kind", false)
 	}
 	if php.JSONHas(cognate_sent_data, "qty") {
-		cognate_go5, err := php.OptToI32(php.InputExactPtr[int64](data, "qty", false))
+		cognate_go5, err := php.OptToI32(php.InputColumnPtr[int64](data, "qty", false))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -2176,7 +2188,7 @@ func YardControllerKValid(r *web.Request, params []string) *web.Response {
 	}
 	row := cognate_go6
 	_ = row
-	return php.JSONResponse(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "updated_at", "created_at", "id"}, []string{"ok", "due", "opts", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty")}), 201)
+	return php.JSONResponse(php.JSONGiven(php.HeldSent(php.Held(row, true, []string{"name", "kind", "qty", "updated_at", "created_at", "id"}, []string{"ok", "due", "opts", "state"}), map[string]bool{"kind": php.JSONHas(cognate_sent_data, "kind"), "qty": php.JSONHas(cognate_sent_data, "qty")}), "qty", php.InputRaw(data, "qty", true)), 201)
 }
 
 // YardControllerOMake is PHP's `App\Http\Controllers\YardController@oMake` (app/Http/Controllers/YardController.php:792).

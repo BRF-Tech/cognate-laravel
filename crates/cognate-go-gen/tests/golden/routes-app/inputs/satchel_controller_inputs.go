@@ -11,7 +11,7 @@ import (
 	"app/php"
 )
 
-// SatchelSwapInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@swap` (app/Http/Controllers/SatchelController.php:46).
+// SatchelSwapInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@swap` (app/Http/Controllers/SatchelController.php:47).
 //
 // Who may submit it: anyone (decision `D-32`, an explicit answer, never a default).
 type SatchelSwapInput = php.Validated
@@ -30,7 +30,7 @@ var satchelSwapInputRules = php.RuleSet{
 	},
 }
 
-// SatchelStrapInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@strap` (app/Http/Controllers/SatchelController.php:70).
+// SatchelStrapInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@strap` (app/Http/Controllers/SatchelController.php:71).
 //
 // Who may submit it: anyone (decision `D-35`, an explicit answer, never a default).
 type SatchelStrapInput = php.Validated
@@ -49,7 +49,7 @@ var satchelStrapInputRules = php.RuleSet{
 	},
 }
 
-// SatchelStoreInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@store` (app/Http/Controllers/SatchelController.php:14).
+// SatchelStoreInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@store` (app/Http/Controllers/SatchelController.php:15).
 //
 // Who may submit it: anyone (decision `D-28`, an explicit answer, never a default).
 type SatchelStoreInput = php.Validated
@@ -68,7 +68,7 @@ var satchelStoreInputRules = php.RuleSet{
 	},
 }
 
-// SatchelCarryInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@carry` (app/Http/Controllers/SatchelController.php:62).
+// SatchelCarryInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@carry` (app/Http/Controllers/SatchelController.php:63).
 //
 // Who may submit it: anyone (decision `D-34`, an explicit answer, never a default).
 type SatchelCarryInput = php.Validated
@@ -87,7 +87,7 @@ var satchelCarryInputRules = php.RuleSet{
 	},
 }
 
-// SatchelOpenInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@open` (app/Http/Controllers/SatchelController.php:22).
+// SatchelOpenInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@open` (app/Http/Controllers/SatchelController.php:23).
 //
 // Who may submit it: anyone (decision `D-29`, an explicit answer, never a default).
 type SatchelOpenInput = php.Validated
@@ -105,7 +105,7 @@ var satchelOpenInputRules = php.RuleSet{
 	},
 }
 
-// SatchelSendInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@send` (app/Http/Controllers/SatchelController.php:54).
+// SatchelSendInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@send` (app/Http/Controllers/SatchelController.php:55).
 //
 // Who may submit it: anyone (decision `D-33`, an explicit answer, never a default).
 type SatchelSendInput = php.Validated
@@ -124,7 +124,26 @@ var satchelSendInputRules = php.RuleSet{
 	},
 }
 
-// SatchelWearInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@wear` (app/Http/Controllers/SatchelController.php:30).
+// SatchelTagInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@tag` (app/Http/Controllers/SatchelController.php:79).
+//
+// Who may submit it: anyone (decision `D-52`, an explicit answer, never a default).
+type SatchelTagInput = php.Validated
+
+// ValidateSatchelTagInput validates the request's input as PHP's validate() does.
+func ValidateSatchelTagInput(r *web.Request) (SatchelTagInput, error) {
+	return satchelTagInputRules.Validate(r)
+}
+
+var satchelTagInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "label", Rules: []string{"required", "string"}},
+		{Key: "note", Rules: []string{"nullable", "string"}},
+		{Key: "depot_id", Rules: []string{"nullable", "integer"}},
+		{Key: "clasp", Rules: []string{"required", "string"}},
+	},
+}
+
+// SatchelWearInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@wear` (app/Http/Controllers/SatchelController.php:31).
 //
 // Who may submit it: anyone (decision `D-30`, an explicit answer, never a default).
 type SatchelWearInput = php.Validated
@@ -143,7 +162,7 @@ var satchelWearInputRules = php.RuleSet{
 	},
 }
 
-// SatchelChangeInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@change` (app/Http/Controllers/SatchelController.php:38).
+// SatchelChangeInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@change` (app/Http/Controllers/SatchelController.php:39).
 //
 // Who may submit it: anyone (decision `D-31`, an explicit answer, never a default).
 type SatchelChangeInput = php.Validated
@@ -154,6 +173,25 @@ func ValidateSatchelChangeInput(r *web.Request) (SatchelChangeInput, error) {
 }
 
 var satchelChangeInputRules = php.RuleSet{
+	Fields: []php.RuleField{
+		{Key: "label", Rules: []string{"required", "string"}},
+		{Key: "note", Rules: []string{"nullable", "string"}},
+		{Key: "depot_id", Rules: []string{"nullable", "integer"}},
+		{Key: "clasp", Rules: []string{"required", "string"}},
+	},
+}
+
+// SatchelRetagInput is from `$request->validate([...])` in `App\Http\Controllers\SatchelController@retag` (app/Http/Controllers/SatchelController.php:86).
+//
+// Who may submit it: anyone (decision `D-53`, an explicit answer, never a default).
+type SatchelRetagInput = php.Validated
+
+// ValidateSatchelRetagInput validates the request's input as PHP's validate() does.
+func ValidateSatchelRetagInput(r *web.Request) (SatchelRetagInput, error) {
+	return satchelRetagInputRules.Validate(r)
+}
+
+var satchelRetagInputRules = php.RuleSet{
 	Fields: []php.RuleField{
 		{Key: "label", Rules: []string{"required", "string"}},
 		{Key: "note", Rules: []string{"nullable", "string"}},

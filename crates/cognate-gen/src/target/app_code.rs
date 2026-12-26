@@ -15,6 +15,10 @@ const FALLIBLE: &[&str] = &[
     "sent",
     "tiny_read",
     "opt_tiny_read",
+    "fits_decimal",
+    "opt_fits_decimal",
+    "fits_char",
+    "opt_fits_char",
     "config_json",
     "int_from_text",
     "opt_int_from_text",
@@ -465,22 +469,24 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
                 None => dirty,
             };
             let _ = writeln!(s, "{ind}if {} {{", dirty.join(" || "));
-            let mut sets: Vec<String> = fields
+            let mut sets: Vec<_> = fields
                 .iter()
-                .map(|(f, _)| format!("{f}: {v}.{f}.clone()"))
+                .zip(&dirty)
+                .map(|((f, c), d)| {
+                    let check = c.alone().then(|| d.clone());
+                    (f.clone(), format!("{v}.{f}.clone()"), check)
+                })
                 .collect();
             if let Some(now) = touch {
                 let _ = writeln!(s, "{ind}    let cognate_now = {};", top(now));
                 if changes.is_some() {
                     let _ = writeln!(s, "{ind}    {}", super::upsert::touched(&v));
                 }
-                sets.push("updated_at: cognate_now.clone()".to_owned());
+                sets.push(super::upsert::stamp());
             }
-            let _ = writeln!(
-                s,
-                "{ind}    laravel::model::update!({model}::query().filter({model}::id.eq({v}.id)) {{ {} }}).await?;",
-                sets.join(", ")
-            );
+            for line in super::upsert::write_row(model, &v, &sets) {
+                let _ = writeln!(s, "{ind}    {line}");
+            }
             if touch.is_some() {
                 let _ = writeln!(s, "{ind}    {v}.updated_at = cognate_now;");
             }

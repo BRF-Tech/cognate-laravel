@@ -197,6 +197,9 @@ fn catalog(text: &str) -> Result<DbSchema> {
                     "DEFAULT_GENERATED"
                         if column.default.as_deref().is_some_and(current_timestamp)
                             && temporal(&column.ty) => {}
+                    "DEFAULT_GENERATED"
+                        if column.ty == "json"
+                            && column.default.as_deref().and_then(json_default).is_some() => {}
                     _ => return Err(unsupported(&table, &format!("{}: {extra}", column.name))),
                 }
                 t.columns.push(column);
@@ -310,8 +313,38 @@ pub(crate) fn field_type(ty: &str) -> Option<FieldType> {
         "text" | "longtext" | "mediumtext" | "tinytext" => FieldType::Text,
         _ if sized("varchar", 16383) || sized("char", 255) => FieldType::Text,
         _ if temporal(ty) => FieldType::Timestamp,
+        "date" => FieldType::Date,
+        "double" | "double unsigned" => FieldType::F64,
+        "float" | "float unsigned" => FieldType::F32,
+        _ if decimal(ty).is_some() => FieldType::Decimal,
         _ => return None,
     })
+}
+
+/// The precision and scale of `decimal(p,s)`, signed or not.
+pub(crate) fn decimal(ty: &str) -> Option<(u32, u32)> {
+    let ty = ty.strip_suffix(" unsigned").unwrap_or(ty);
+    let (p, s) = ty
+        .strip_prefix("decimal(")?
+        .strip_suffix(')')?
+        .split_once(',')?;
+    let number = |n: &str| {
+        n.bytes()
+            .all(|b| b.is_ascii_digit())
+            .then(|| n.parse::<u32>().ok())
+            .flatten()
+    };
+    let (p, s) = (number(p)?, number(s)?);
+    ((1..=65).contains(&p) && s <= 30 && s <= p).then_some((p, s))
+}
+
+/// A column that holds whole numbers, of any width and with or without a sign. The database
+/// checks the range of what is written.
+pub(crate) fn integer(ty: &str) -> bool {
+    matches!(
+        field_type(ty),
+        Some(FieldType::I16 | FieldType::I32 | FieldType::I64)
+    )
 }
 
 pub(crate) fn supported_collation(collation: &str) -> bool {
@@ -321,7 +354,7 @@ pub(crate) fn supported_collation(collation: &str) -> bool {
     )
 }
 
-fn temporal(ty: &str) -> bool {
+pub(crate) fn temporal(ty: &str) -> bool {
     matches!(
         ty,
         "timestamp" | "datetime" | "timestamp(0)" | "datetime(0)" | "timestamp(6)" | "datetime(6)"
@@ -333,6 +366,13 @@ fn current_timestamp(value: &str) -> bool {
         value.to_ascii_lowercase().as_str(),
         "current_timestamp" | "current_timestamp()" | "current_timestamp(6)"
     )
+}
+
+/// The text of a JSON column's `DEFAULT ('..')`, which the catalog spells `_utf8mb4\'..\'`.
+/// Another expression, or text with an escape of its own, isn't read.
+fn json_default(value: &str) -> Option<&str> {
+    let text = value.strip_prefix("_utf8mb4\\'")?.strip_suffix("\\'")?;
+    (!text.contains(['\'', '\\']) && !text.chars().any(char::is_control)).then_some(text)
 }
 
 fn ident(s: &str) -> String {
@@ -367,9 +407,9 @@ fn column_sql(table: &Table, column: &Column) -> Result<String> {
     );
     if let Some(value) = &column.default {
         if ty == "json" {
-            return Err(bad("JSON default expression"));
-        }
-        if temporal(ty) && current_timestamp(value) {
+            let text = json_default(value).ok_or_else(|| bad("JSON default expression"))?;
+            sql.push_str(&format!(" DEFAULT (_utf8mb4'{text}')"));
+        } else if temporal(ty) && current_timestamp(value) {
             sql.push_str(&format!(" DEFAULT {value}"));
         } else {
             // The catalog supplies unquoted values. Keep them literal in either SQL escape mode.
@@ -535,6 +575,32 @@ pub(crate) fn validation_query(
         })
 }
 
+/// The field of a column that holds whole numbers, with a `boolean` cast or without one.
+fn whole_field<'a>(model: &'a crate::ir::Model, name: &str) -> Option<&'a crate::ir::Field> {
+    model.fields.iter().find(|f| {
+        f.name == name
+            && f.column.is_none()
+            && matches!(
+                f.ty,
+                FieldType::I16 | FieldType::I32 | FieldType::I64 | FieldType::Bool
+            )
+    })
+}
+
+/// A whole number compared with a column of whole numbers, or `true` and `false` with one that
+/// has a `boolean` cast: PHP binds both as integers.
+fn compared(model: &crate::ir::Model, col: &crate::php::Arg, value: &crate::php::Expr) -> bool {
+    use crate::php::Expr;
+    let Some(field) = col.value.as_str().and_then(|name| whole_field(model, name)) else {
+        return false;
+    };
+    match value {
+        Expr::Int(_) => field.ty != FieldType::Bool,
+        Expr::Bool(_) => field.ty == FieldType::Bool,
+        _ => false,
+    }
+}
+
 /// Check the complete chain, including literal argument kinds. A nested
 /// expression may issue unrelated queries or mutate a row.
 fn verified_collection(
@@ -579,15 +645,30 @@ fn verified_collection(
                 && !field.json_text
         })
     };
+    let integer = |col: &crate::php::Arg| {
+        col.value
+            .as_str()
+            .is_some_and(|name| whole_field(model, name).is_some())
+    };
     match (locked, method.as_str(), end, args.as_slice()) {
-        (false, "orderBy", "get", [col]) => col.value.as_str().is_some_and(text),
+        (false, "orderBy", "get", [col]) => col.value.as_str().is_some_and(text) || integer(col),
+        (false, "where", "get" | "first", [col, value]) if compared(model, col, &value.value) => {
+            true
+        }
+        (false, "where", "get" | "first", [col, op, value]) => {
+            integer(col)
+                && matches!(
+                    op.value.as_str(),
+                    Some("<" | "<=" | ">" | ">=" | "!=" | "=")
+                )
+                && matches!(value.value, Expr::Int(_))
+                || end == "get"
+                    && col.value.as_str().is_some_and(text)
+                    && op.value.as_str() == Some("like")
+                    && matches!(value.value, Expr::Str(_))
+        }
         (false, "where", "first", [col, value]) => {
             col.value.as_str().is_some_and(text) && matches!(value.value, Expr::Str(_))
-        }
-        (false, "where", "get", [col, op, value]) => {
-            col.value.as_str().is_some_and(text)
-                && op.value.as_str() == Some("like")
-                && matches!(value.value, Expr::Str(_))
         }
         (true, "where", "get", [col, value]) => {
             col.value.as_str() == Some("id") && matches!(value.value, Expr::Int(_))
@@ -1500,6 +1581,13 @@ pub(crate) fn controller(
                     "withCount" | "with" | "count" | "onlyTrashed" | "published" => (),
                     "where"
                         if args.len() == 2
+                            && app
+                                .structs
+                                .get(class)
+                                .and_then(|name| app.models.get(name))
+                                .is_some_and(|m| compared(m, &args[0], &args[1].value)) => {}
+                    "where"
+                        if args.len() == 2
                             && matches!(args[0].value.as_str(), Some("email" | "name"))
                             && match &args[1].value {
                                 Expr::Str(_) | Expr::Index(..) | Expr::Prop { .. } => true,
@@ -1568,6 +1656,18 @@ pub(crate) fn controller(
                     if method != "fill" {
                         writes += 1;
                     }
+                    measured = true;
+                }
+                // The database adds to the column of the row the model was read from.
+                "increment" | "decrement"
+                    if matches!(object.as_ref(), Expr::Var(_))
+                        && matches!(args.first().map(|a| &a.value), Some(Expr::Str(_)))
+                        && (args.len() == 1
+                            || args.len() == 2
+                                && matches!(&args[1].value, Expr::Int(n) if *n >= 0))
+                        && args.iter().all(|a| !a.spread && a.name.is_none()) =>
+                {
+                    writes += 1;
                     measured = true;
                 }
                 "load" | "paginate" | "findOrFail" | "sync" | "create" | "comments" | "posts"
@@ -1804,6 +1904,45 @@ class Lookup {
     }
 
     #[test]
+    fn mysql_number_date_and_json_columns_keep_their_type_and_default() {
+        let table = |ty: &str, default: &str| {
+            let mut schema = catalog(SAMPLE).unwrap();
+            let column = &mut schema.tables[0].columns[1];
+            column.ty = ty.into();
+            column.default = Some(default.into());
+            ddl(&schema)
+        };
+        for (ty, default, want) in [
+            (
+                "decimal(8,2) unsigned",
+                "0.50",
+                "decimal(8,2) unsigned NOT NULL DEFAULT '0.50'",
+            ),
+            ("double", "0.91", "double NOT NULL DEFAULT '0.91'"),
+            (
+                "float unsigned",
+                "1.5",
+                "float unsigned NOT NULL DEFAULT '1.5'",
+            ),
+            ("date", "2026-01-02", "date NOT NULL DEFAULT '2026-01-02'"),
+            (
+                "json",
+                r"_utf8mb4\'{}\'",
+                "json NOT NULL DEFAULT (_utf8mb4'{}')",
+            ),
+        ] {
+            let sql = table(ty, default).unwrap();
+            assert!(
+                sql[0].contains(&format!("`status` {want}")),
+                "{want}: {sql:?}"
+            );
+        }
+        for value in [r"_utf8mb4\'a\\'b\'", "json_object()", r"_latin1\'{}\'"] {
+            assert!(table("json", value).is_err(), "{value}");
+        }
+    }
+
+    #[test]
     fn a_tenants_tables_stay_apart_from_the_central_ones() {
         let mut schema = catalog(SAMPLE).unwrap();
         let alone = ddl(&schema).unwrap();
@@ -1875,7 +2014,9 @@ class Lookup {
             ("8.4.13", "10.6.0-MariaDB", "server"),
             ("InnoDB", "MyISAM", "posts"),
             ("varchar(255)", "enum('x','y')", "status"),
-            ("varchar(255)", "float", "status"),
+            ("varchar(255)", "float(7,3)", "status"),
+            ("varchar(255)", "decimal(5)", "status"),
+            ("varchar(255)", "decimal(2,3)", "status"),
             ("auto_increment", "on update CURRENT_TIMESTAMP", "id"),
             (
                 r#""unique":1,"supported":1"#,

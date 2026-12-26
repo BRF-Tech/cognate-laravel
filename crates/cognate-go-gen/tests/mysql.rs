@@ -343,6 +343,17 @@ fn reports(
     actions: &[(&str, &str)],
     views: &[(&str, &str)],
 ) -> [Generated; 2] {
+    reports_of(driver, middleware, actions, views, None)
+}
+
+/// `required`: `entries.barge_id` holds a value in every row, with a constraint or without one.
+fn reports_of(
+    driver: &str,
+    middleware: &[(&str, &str)],
+    actions: &[(&str, &str)],
+    views: &[(&str, &str)],
+    required: Option<bool>,
+) -> [Generated; 2] {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
     let dir = tempfile::tempdir().unwrap();
@@ -543,11 +554,22 @@ class {class} {{
         }
         table
     };
+    let mut entries = table("entries", &[("barge_id", key), ("payload", json)]);
+    if let Some(constraint) = required {
+        entries["columns"][2]["nullable"] = false.into();
+        if constraint {
+            entries["foreign_keys"] = serde_json::json!([{
+                "name": "entries_barge_id_foreign", "columns": ["barge_id"],
+                "foreign_table": "barges", "foreign_columns": ["id"],
+                "on_delete": "cascade", "on_update": "no action",
+            }]);
+        }
+    }
     let schema = app.join("schema.json");
     let tables = serde_json::json!({
         "schema": "cognate.db-schema/1",
         "driver": driver,
-        "tables": [table("barges", &[]), table("entries", &[("barge_id", key), ("payload", json)])],
+        "tables": [table("barges", &[]), entries],
     });
     std::fs::write(&schema, serde_json::to_vec(&tables).unwrap()).unwrap();
     let options = Options {
@@ -940,4 +962,178 @@ fn a_created_model_keeps_the_json_the_request_left_optional() {
         .map(|f| f.contents.as_str())
         .collect();
     assert_eq!(code.matches("cognate_row.payload = ").count(), 2, "{code}");
+}
+
+/// Why `App\Models\Barge` stays in PHP on both targets, with one more column of type `ty` and
+/// the cast `cast`; `None`: both generate the model and the action that shows it.
+fn column_kept(ty: &str, shown: &str, cast: Option<&str>) -> Option<String> {
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path();
+    strict(app);
+    for path in ["app/Http/Controllers", "app/Models"] {
+        std::fs::create_dir_all(app.join(path)).unwrap();
+    }
+    let casts = cast.map_or(String::new(), |c| {
+        format!("protected $casts = ['level' => '{c}'];")
+    });
+    for (path, text) in [
+        (
+            "composer.json",
+            r#"{"autoload":{"psr-4":{"App\\":"app/"}}}"#.to_owned(),
+        ),
+        (
+            "app/Models/Barge.php",
+            format!(
+                "<?php\nnamespace App\\Models;\nclass Barge extends \\Illuminate\\Database\\Eloquent\\Model {{ {casts} }}\n"
+            ),
+        ),
+        (
+            "app/Http/Controllers/BargeController.php",
+            "<?php\nnamespace App\\Http\\Controllers;\nuse App\\Models\\Barge;\nclass BargeController {\npublic function show(Barge $barge) { return response()->json($barge); }\n}\n".to_owned(),
+        ),
+    ] {
+        std::fs::write(app.join(path), text).unwrap();
+    }
+    let mut facts: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture.join("php-facts.json")).unwrap()).unwrap();
+    let mut route = facts["laravel"]["routes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["action"] == r"App\Http\Controllers\BargeController@rename")
+        .unwrap()
+        .clone();
+    route["action"] = r"App\Http\Controllers\BargeController@show".into();
+    route["method"] = "GET|HEAD".into();
+    facts["laravel"]["routes"] = serde_json::json!([route]);
+    let models = facts["laravel"]["models"].as_array_mut().unwrap();
+    models.retain(|m| m["class"] == r"App\Models\Barge");
+    let columns = models[0]["raw"]["attributes"].as_array_mut().unwrap();
+    let mut column = columns
+        .iter()
+        .find(|c| c["name"] == "name")
+        .unwrap()
+        .clone();
+    column["name"] = "level".into();
+    column["type"] = shown.into();
+    column["nullable"] = true.into();
+    column["cast"] = serde_json::json!(cast);
+    columns.push(column);
+    let path = app.join("facts.json");
+    std::fs::write(&path, serde_json::to_vec(&facts).unwrap()).unwrap();
+    let schema = app.join("schema.json");
+    let tables = serde_json::json!({"schema":"cognate.db-schema/1","driver":"mysql","tables":[{
+        "name":"barges","mysql_collation":"utf8mb4_unicode_ci","columns":[
+            {"name":"id","type":"bigint unsigned","nullable":false,"auto_increment":true},
+            {"name":"name","type":"varchar(255)","nullable":false},
+            {"name":"level","type":ty,"nullable":true},
+            {"name":"created_at","type":"timestamp","nullable":true},
+            {"name":"updated_at","type":"timestamp","nullable":true}],"primary_key":["id"]}]});
+    std::fs::write(&schema, serde_json::to_vec(&tables).unwrap()).unwrap();
+    let options = Options {
+        app_dir: app.to_owned(),
+        php_facts: path,
+        schema: SchemaSource::File(schema),
+        audit: None,
+        package: Some("checked-columns".into()),
+        cognate: Default::default(),
+        decisions: None,
+        php_session: false,
+        diff: None,
+    };
+    let rust = cognate_gen::generate(&options).unwrap();
+    let (facts, db) = cognate_gen::load(&options).unwrap();
+    let go = cognate_go_gen::render(
+        cognate_gen::analyze(&options, facts, db).unwrap(),
+        &LaravelGo::new(None),
+    );
+    let [rust, go] = [rust, go].map(|out| {
+        let unit = |id: &str| out.report.units.iter().find(|u| u.id == id).unwrap();
+        let model = unit(r"model:App\Models\Barge");
+        let shown = unit(r"handler:App\Http\Controllers\BargeController@show");
+        let kept = model.status == cognate_gen::report::Status::KeptInPhp;
+        if kept {
+            assert_ne!(shown.status, cognate_gen::report::Status::Generated);
+        }
+        kept.then(|| format!("{:?} {:?}", model.reasons, model.gaps))
+    });
+    assert_eq!(rust.is_some(), go.is_some(), "{ty} {cast:?}");
+    rust
+}
+
+// PHP answers `null` for the related row that isn't there. Laravel Rust fails to load it, unless
+// the relation is an `Option`: only a constraint on whole numbers rules it out.
+#[test]
+fn a_required_foreign_key_without_a_constraint_may_have_no_row() {
+    let action = (
+        "loaded",
+        "public function loaded() { return Entry::with('barge')->with('named')->orderBy('id')->get(); }\n",
+    );
+    for (constraint, barge) in [
+        (false, "BelongsTo<Option<Barge>>"),
+        (true, "BelongsTo<Barge>"),
+    ] {
+        let [rust, go] = reports_of("mysql", &[], &[action], &[], Some(constraint));
+        for out in [&rust, &go] {
+            let found = gaps(out, r"handler:App\Http\Controllers\BargeController@loaded");
+            assert!(found.is_empty(), "{constraint}: {found:?}");
+        }
+        let code: String = rust
+            .files
+            .iter()
+            .filter(|f| f.path.ends_with(".rs"))
+            .map(|f| f.contents.as_str())
+            .collect();
+        for line in [
+            format!("pub barge: {barge},"),
+            "pub named: BelongsTo<Option<Barge>>,".to_owned(),
+        ] {
+            assert!(code.contains(&line), "{constraint}: {line}");
+        }
+    }
+}
+
+#[test]
+fn mysql_reads_whole_number_and_boolean_columns() {
+    for ty in ["tinyint", "smallint", "mediumint", "int", "bigint"] {
+        for ty in [ty.to_owned(), format!("{ty} unsigned")] {
+            for cast in [None, Some("integer"), Some("boolean")] {
+                assert_eq!(column_kept(&ty, &ty, cast), None, "{ty} {cast:?}");
+            }
+        }
+    }
+    for cast in [None, Some("boolean")] {
+        assert_eq!(column_kept("tinyint(1)", "tinyint(1)", cast), None);
+    }
+}
+
+#[test]
+fn mysql_reads_times_and_long_text_columns_of_any_name() {
+    for ty in ["timestamp", "timestamp(6)", "datetime", "datetime(6)"] {
+        for cast in [None, Some("datetime")] {
+            assert_eq!(column_kept(ty, ty, cast), None, "{ty} {cast:?}");
+        }
+    }
+    for ty in ["tinytext", "text", "mediumtext", "longtext", "char(36)"] {
+        assert_eq!(column_kept(ty, ty, None), None, "{ty}");
+    }
+}
+
+#[test]
+fn mysql_reads_decimal_float_and_date_columns() {
+    for (ty, casts) in [
+        (
+            "decimal(8,2)",
+            &[None, Some("float"), Some("decimal:2")][..],
+        ),
+        ("double", &[None, Some("float")]),
+        ("float", &[None, Some("float")]),
+        ("date", &[None, Some("date")]),
+    ] {
+        for cast in casts {
+            assert_eq!(column_kept(ty, ty, *cast), None, "{ty} {cast:?}");
+        }
+    }
 }
