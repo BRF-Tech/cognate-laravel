@@ -114,6 +114,15 @@ func JSONGiven(row any, key string, value any) any {
 	return o
 }
 
+// JSONGivenSent is JSONGiven for a column the request may leave out.
+func JSONGivenSent(row any, key string, value any, sent bool) any {
+	if !sent {
+		return row
+	}
+
+	return JSONGiven(row, key, value)
+}
+
 // HeldSent is a model's JSON without the columns the request left out.
 func HeldSent(row Object, sent map[string]bool) Object {
 	return slices.DeleteFunc(row, func(p Pair) bool {

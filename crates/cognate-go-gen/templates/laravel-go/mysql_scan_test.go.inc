@@ -3,6 +3,7 @@
 package php
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -57,6 +58,56 @@ func TestMySQLFloats(t *testing.T) {
 	for _, f := range []float64{math.Copysign(0, -1), 1.005, 12.345, 0.001, math.NaN(), math.Inf(1), 1234567890123.45} {
 		if _, err := FitsDecimal(f, 2); err == nil || !Of(nil, err).InstanceOf(NotTranslatedClass) {
 			t.Errorf("%v: expected a named refusal, got %v", f, err)
+		}
+	}
+}
+
+func TestMySQLNumbersARequestSent(t *testing.T) {
+	for text, want := range map[string]string{
+		"1": "1.00", "+1.5": "1.50", ".5": "0.50", "5.": "5.00", "01.5": "1.50", "1e2": "100.00",
+		"12.345": "12.35", "12.344": "12.34", "0.005": "0.01", "9.995": "10.00", "-0": "0.00",
+		"-1.5": "-1.50", "1.0E-7": "0.00", "-0.001": "", "x": "", "": "", "1e999": "",
+	} {
+		if got, ok := decimalText(text, 2); got != want || ok != (want != "") {
+			t.Errorf("%q: %q, want %q", text, got, want)
+		}
+	}
+	if got, _ := decimalText("12.5", 0); got != "13" {
+		t.Errorf("12.5: %q", got)
+	}
+	for _, x := range []struct {
+		v     any
+		scale int64
+		exact bool
+		want  string
+	}{{1.5, 2, false, "1.50"}, {json.Number("1.5"), 2, false, "1.50"}, {"1.50", 2, true, "1.50"}, {1.5, 2, true, ""}, {true, 2, false, ""}} {
+		got, err := DecimalSent(x.v, x.scale, x.exact)
+		if got != x.want || (err != nil) != (x.want == "") {
+			t.Errorf("%v: %q, %v", x.v, got, err)
+		}
+	}
+	for _, x := range []struct {
+		v    any
+		kind int64
+		ok   bool
+	}{
+		{int64(1), 2, true}, {"12.3", 2, true}, {0.1, -1, true}, {"1e3", -1, true}, {12.345, -2, true},
+		{12.345, 2, false}, {0.30000000000000004, -1, false}, {math.Copysign(0, -1), -1, false},
+		{1234567.891, -2, false}, {"x", -1, false},
+	} {
+		if _, err := FloatSent(x.v, x.kind, false); (err == nil) != x.ok {
+			t.Errorf("%v into %d: %v", x.v, x.kind, err)
+		}
+	}
+	for _, x := range []struct {
+		v, original any
+		want        bool
+	}{
+		{1.5, "1.50", true}, {"1.50", "1.50", false}, {"5", int64(5), false}, {true, int64(1), true},
+		{int64(1), 1.0, false}, {nil, nil, false}, {nil, int64(0), true},
+	} {
+		if SentChanged(x.v, x.original) != x.want {
+			t.Errorf("%v over %v: want %v", x.v, x.original, x.want)
 		}
 	}
 }

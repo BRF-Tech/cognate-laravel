@@ -157,7 +157,22 @@ impl T<'_, '_> {
         self.json_uncast_time.borrow_mut().truncate(marks.3);
         self.json_sqlite_dates.borrow_mut().truncate(marks.4);
         self.sqlite_tiny_reads.borrow_mut().truncate(marks.5);
-        kind.map(|_| ())
+        match kind {
+            // Shown as the request sent it, or only as the row gives it back.
+            Err(_) if self.held_converted(line, m, column, value) => Ok(()),
+            kind => kind.map(|_| ()),
+        }
+    }
+
+    /// Whether the column takes the value by a conversion of its own (`body_number.rs`).
+    fn held_converted(&mut self, line: u32, m: &ir::Model, column: &str, value: &Expr) -> bool {
+        let Some(f) = m.fields.iter().find(|f| column_of(f) == column).cloned() else {
+            return false;
+        };
+        let mark = self.gaps.len();
+        let probe = self.expr(line, value);
+        self.gaps.truncate(mark);
+        probe.is_some_and(|(_, ty)| self.converts(m, &f, &ty))
     }
 
     /// The attributes a create of `m` leaves: `items` filled in order (a key given again keeps
