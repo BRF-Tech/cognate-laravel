@@ -2644,7 +2644,7 @@ fn version_numbers(version: &str) -> Option<Vec<u64>> {
 
 /// Whether `version` is inside a `MODEL_CLASSES` range: `any`, `supported` (`SUPPORTED_LARAVEL`),
 /// `>=a <b` or `>=a <=b`. `None`: the version or the range doesn't parse.
-fn in_range(range: &str, version: &str) -> Option<bool> {
+pub(crate) fn in_range(range: &str, version: &str) -> Option<bool> {
     let range = match range {
         "any" => return Some(true),
         "supported" => SUPPORTED_LARAVEL,

@@ -243,12 +243,11 @@ SQL
         check POST check/optional 200 '{"payload":null}' '{"payload":null}'
         sql "$schema" -e 'DELETE FROM samples WHERE id>3'
     fi
-    check POST check/helper 200 2 '{"name":0}'
-    [[ $(sql "$schema" -e 'SELECT COUNT(*) FROM entries') == 0 ]]
-    sql "$schema" -e "INSERT INTO entries VALUES (1,'Café','cafe'), (2,'Beta','beta')"
-    check POST check/relation 200 1 '{"name":0}'
-    [[ $(sql "$schema" -e 'SELECT id FROM entries') == 1 ]]
-    sql "$schema" -e "INSERT INTO entries VALUES (2,'Beta','beta')"
+    # A strict session refuses a delete that reads the names as numbers.
+    for action in helper relation; do
+        check POST "check/$action" 500 '' '{"name":0}'
+        [[ $(sql "$schema" -e 'SELECT COUNT(*) FROM entries') == 2 ]]
+    done
     for action in pattern shared exclusive; do check GET "check/$action" 200 "[$row]"; done
     check GET check/raw 200 '[{"id":1,"payload":"{\"a\": 1, \"long\": 2}","created_at":null,"updated_at":null},{"id":2,"payload":"{}","created_at":null,"updated_at":null},{"id":3,"payload":null,"created_at":null,"updated_at":null}]'
     # MySQL reads a column name in double quotes as text, which is never null.

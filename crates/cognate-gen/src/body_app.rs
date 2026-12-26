@@ -1200,12 +1200,13 @@ pub enum QEnd {
     /// `pluck('col')->all()`: a JSON list.
     Pluck(String),
     /// `pluck()` of a column whose cast PHP runs on each value: `"decrypt"` (`encrypted`),
-    /// `"hash"` (`hashed`).
+    /// `"hash"` (`hashed`), `"date"` (`date`, whose JSON is a time).
     PluckCast(String, &'static str),
     /// `get(['id', 'title'])`: only those fields, as JSON objects: each field and its column, the
-    /// JSON's key. `true`: the statement selects these columns alone, as PHP's does (MySQL, where
-    /// an index that holds them may give the rows another order).
-    GetFields(Vec<(String, String)>, bool),
+    /// JSON's key, and whether a `date` cast shows it as a time. `true`: the statement selects
+    /// these columns alone, as PHP's does (MySQL, where an index that holds them may give the rows
+    /// another order).
+    GetFields(Vec<(String, String, bool)>, bool),
     /// `delete()` on a query: the rows it matches deleted, how many (v0.11).
     Delete,
     /// `update([...])` on a query: `(field, value)` written to every row it matches, `updated_at`
@@ -8728,6 +8729,16 @@ impl T<'_, '_> {
         }
     }
 
+    /// Whether PHP's JSON shows the column as a time where the column's own type is a day. SQLite's
+    /// type of a day keeps the text it holds.
+    fn dated(&self, f: &ir::Field) -> bool {
+        f.ty == FieldType::Date
+            && f.uncast_time.is_none()
+            && self
+                .app()
+                .is_some_and(|app| app.driver != Some(ir::Driver::Sqlite))
+    }
+
     fn sqlite_date_projection(&self, model: &ir::Model, field: &ir::Field) {
         if field.sqlite_tiny {
             self.sqlite_tiny_reads.borrow_mut().push(format!(
@@ -10127,7 +10138,8 @@ impl T<'_, '_> {
                     }
                     self.sqlite_date_projection(m, &f);
                     let column = column_of(&f).to_owned();
-                    cols.push((f.name, column));
+                    let dated = self.dated(&f);
+                    cols.push((f.name, column, dated));
                 }
                 // A row of laravel-rust's is a tuple of at most 16 columns.
                 alone &= (1..=16).contains(&cols.len());
@@ -10225,6 +10237,7 @@ impl T<'_, '_> {
                         );
                         return None;
                     }
+                    None if self.dated(&f) => q.end = QEnd::PluckCast(f.name.clone(), "date"),
                     None => q.end = QEnd::Pluck(f.name.clone()),
                 }
                 self.sqlite_date_projection(m, &f);

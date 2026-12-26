@@ -43,6 +43,23 @@ class GuestController extends Controller
         return response()->json($this->drop($request->input('tag')));
     }
 
+    // The same comparison in each statement: a strict session refuses in a write what a read only
+    // warns about.
+    public function tagged(Request $request)
+    {
+        return response()->json(Guest::where('tag', $request->input('tag'))->orderBy('id')->pluck('id'));
+    }
+
+    public function untag(Request $request)
+    {
+        return response()->json(Guest::where('tag', $request->input('tag'))->delete());
+    }
+
+    public function retag(Request $request)
+    {
+        return response()->json(Guest::where('tag', $request->input('tag'))->update(['score' => 8]));
+    }
+
     // The value in a variable of its own, and from a method.
     public function leaveKept(Request $request)
     {

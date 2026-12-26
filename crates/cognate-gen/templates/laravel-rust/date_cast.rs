@@ -13,3 +13,12 @@ where
         .map_err(serde::ser::Error::custom)?;
     serde::Serialize::serialize(&time_json(at.at()), s)
 }
+
+/// [`date_cast_json`] of a value on its own: a column a query picks.
+pub fn date_cast_value<D>(day: D) -> laravel::Result<Value>
+where
+    D: Copy + Into<Option<laravel::time::civil::Date>>,
+{
+    date_cast_json(&day, serde_json::value::Serializer)
+        .map_err(|e| laravel::Error::new(laravel::http::StatusCode::INTERNAL_SERVER_ERROR, e))
+}

@@ -1017,6 +1017,17 @@ pub struct MorphEnum {
 pub struct MySqlMigration {
     pub statements: Vec<String>,
     pub settings: MySqlSettings,
+    pub rule_values: RuleValues,
+}
+
+/// How `exists` and `unique` bind a number or a bool: `DatabasePresenceVerifier` gives it to the
+/// query as it is before Laravel 12.73 and 13.43, and as its text since.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RuleValues {
+    AsText,
+    AsSent,
+    /// php-facts records no version that says which.
+    Unknown,
 }
 
 #[derive(Debug, Clone, Default)]

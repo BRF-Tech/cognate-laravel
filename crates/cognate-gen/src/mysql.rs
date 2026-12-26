@@ -5,7 +5,8 @@ use std::process::Command;
 
 use serde::Deserialize;
 
-use crate::ir::FieldType;
+use crate::ir::{FieldType, RuleValues};
+use crate::models::in_range;
 use crate::schema::{Column, DbSchema, ForeignKey, Index, SCHEMA, Table, View};
 use crate::{Error, Result};
 
@@ -411,6 +412,16 @@ fn column_sql(table: &Table, column: &Column) -> Result<String> {
     Ok(sql)
 }
 
+/// What `exists` and `unique` bind in this version of Laravel (12.73 and 13.43 changed it).
+pub(crate) fn rule_values(laravel: Option<&str>) -> RuleValues {
+    let inside = |range| laravel.and_then(|v| in_range(range, v));
+    match (inside(">=12.73 <13"), inside(">=13.43 <14"), inside("supported")) {
+        (Some(true), ..) | (_, Some(true), _) => RuleValues::AsText,
+        (_, _, Some(true)) => RuleValues::AsSent,
+        _ => RuleValues::Unknown,
+    }
+}
+
 /// Emit keys with each table, then foreign keys after all the referenced tables exist. Views stay
 /// out: MySQL stores a view's text with the name of its own database in it.
 pub(crate) fn ddl(schema: &DbSchema) -> Result<Vec<String>> {
@@ -641,6 +652,22 @@ mod tests {
 {"kind":"key","table":"posts","name":"PRIMARY","column":"id","unique":1,"supported":1}
 {"kind":"key","table":"posts","name":"by_status","column":"status","unique":0,"supported":1}
 {"kind":"key","table":"posts","name":"by_status","column":"id","unique":0,"supported":1}"#;
+
+    #[test]
+    fn a_rule_binds_a_number_as_the_app_s_laravel_does() {
+        for (laravel, bound) in [
+            (Some("13.49.0"), RuleValues::AsText),
+            (Some("v13.43.0"), RuleValues::AsText),
+            (Some("13.42.0"), RuleValues::AsSent),
+            (Some("12.73.0"), RuleValues::AsText),
+            (Some("12.72.0"), RuleValues::AsSent),
+            (Some("14.0.0"), RuleValues::Unknown),
+            (Some("dev-main"), RuleValues::Unknown),
+            (None, RuleValues::Unknown),
+        ] {
+            assert_eq!(rule_values(laravel), bound, "{laravel:?}");
+        }
+    }
 
     #[test]
     fn mysql_catalog_round_trip_preserves_keys_and_defaults() {

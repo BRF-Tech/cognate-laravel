@@ -109,7 +109,7 @@ serve() {
 # make them in an empty database, beside the application's.
 queue_tables() {
     root -e 'DROP DATABASE IF EXISTS types_empty; CREATE DATABASE types_empty CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
-    (use empty && cd "$2" && CACHE_STORE=memory timeout 120 "$3" migrate)
+    (use empty && cd "$2" && CACHE_STORE=memory timeout 120 "$3" migrate --force)
     local t
     for t in jobs failed_jobs job_batches job_batch_jobs; do root -e "CREATE TABLE types_$1.cognate_$t LIKE types_empty.cognate_$t"; done
 }
@@ -162,6 +162,11 @@ one_app() {
             php "$repo/php/bin/cognate-facts" "$laravel" --work-dir "$out/facts" --out "$out/facts.json" --skip phpstan,lazy_loading
         )
         serve php 18501 "$laravel" php -S 127.0.0.1:18501 -t public public/index.php
+        if [[ $app == queries ]]; then
+            # What PHP answers a number compared with text, by statement.
+            jq -r '.[] | select(.case | test("^POST (tagged/|guests/leave)"))
+                | "PHP \(.code) \(.case) body=\(.body[0:60] | gsub("\\s+"; " ")) guests=\(.rows | fromjson | .guests | length)"' "$out/php.json"
+        fi
         for target in "${targets[@]}"; do
             use php
             made=$work/made/$target
@@ -180,6 +185,8 @@ one_app() {
             jq '.decisions | .decisions |= map(if .unit | startswith("input:") then .answer = "anyone" | del(.middleware, .binds.middleware) else . end)' \
                 "$made-review/cognate/review.json" > "$out/decisions.json"
             "${command[@]}" --out "$made" --decisions "$out/decisions.json"
+            jq -r --arg at "$app-$zone-$target" '.units[] | select(.kind == "handler") | .id as $id | .gaps[]? | "GAP \($at) \($id): \(.construct)"' \
+                "$made/cognate/report.json" | sort | uniq -c
             if [[ $target == rust ]]; then
                 (cd "$made" && cargo build --bin types-rust)
                 [[ $app != stores ]] || queue_tables rust "$made" "$CARGO_TARGET_DIR/debug/types-rust"

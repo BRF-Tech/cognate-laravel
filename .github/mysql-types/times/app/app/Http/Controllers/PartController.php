@@ -28,6 +28,16 @@ class PartController extends Controller
         ]);
     }
 
+    public function stampBound()
+    {
+        return response()->json(Stamp::where('id', '>', 0)->orderBy('id')->get(['id', 'expires_at', 'starts_on', 'exact_at', 'exact_on']));
+    }
+
+    public function stampList()
+    {
+        return response()->json(Stamp::orderBy('id')->pluck('exact_at'));
+    }
+
     public function stampOne()
     {
         return response()->json(['body' => Stamp::where('id', '!=', 'x')->value('body'), 'small' => Stamp::where('id', '!=', 'x')->value('small'), 'big' => Stamp::where('id', '!=', 'x')->value('big')]);

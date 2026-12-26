@@ -14,7 +14,8 @@ use std::fmt::Write as _;
 use cognate_gen::body::walk::reached;
 use cognate_gen::body::{Body, HParam, S};
 use cognate_gen::ir::{
-    App, BridgeWiring, Cors, Driver, JournalMode, MiddlewareRef, MiddlewareStub, Route, RouteTarget,
+    App, BridgeWiring, Cors, Driver, JournalMode, MiddlewareRef, MiddlewareStub, Route,
+    RouteTarget, RuleValues,
 };
 use cognate_gen::php_ir::member_key;
 use cognate_gen::report::{Gap, GapClass, Kind};
@@ -399,6 +400,29 @@ impl Target for LaravelGo {
                         "\t\t\tq = where(q, idColumn, \"<>\", id)\n",
                         "\t\t\t// prepareUniqueId(): the text of a whole number is that number.\n\t\t\tvar ignored any = id\n\t\t\tif number, err := strconv.ParseInt(id, 10, 64); err == nil {\n\t\t\t\tignored = number\n\t\t\t}\n\t\t\tq = where(q, idColumn, \"<>\", ignored)\n",
                     );
+                let rule = app.migration.mysql.as_ref().map(|m| m.rule_values);
+                if rule != Some(RuleValues::AsSent) {
+                    for asked in [
+                        "where(q, column, \"=\", value).Count(ctx)",
+                        "bound[i] = v.bound(item)",
+                    ] {
+                        assert!(source.contains(asked), "php/validate_database.go changed");
+                    }
+                    source = source
+                        .replace(
+                            "where(q, column, \"=\", value).Count(ctx)",
+                            "where(q, column, \"=\", v.asked(call, value)).Count(ctx)",
+                        )
+                        .replace(
+                            "bound[i] = v.bound(item)",
+                            "bound[i] = v.bound(v.asked(call, item))",
+                        );
+                    source.push_str(if rule == Some(RuleValues::AsText) {
+                        "\n// asked is a rule's value as DatabasePresenceVerifier::prepareValue() has it: a number and a bool\n// as their text.\nfunc (v *validator) asked(_ ruleCall, value any) any {\n\tswitch value.(type) {\n\tcase bool, int64:\n\t\treturn Str(v.bound(value))\n\t}\n\n\treturn value\n}\n"
+                    } else {
+                        "\n// asked is a rule's value. Laravel's version says whether a number or a bool is compared as its\n// text, and php-facts records none.\nfunc (v *validator) asked(call ruleCall, value any) any {\n\tswitch value.(type) {\n\tcase bool, int64, float64:\n\t\tuntranslatedValue(call, value)\n\t}\n\n\treturn value\n}\n"
+                    });
+                }
             }
             if *path == "php/models.go" && app.driver == cognate_gen::ir::Driver::MySql {
                 source.push_str(include_str!(

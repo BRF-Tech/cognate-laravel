@@ -318,6 +318,7 @@ fn analyze_with_models(
         Some(ir::MySqlMigration {
             statements: mysql::ddl(&db)?,
             settings: config::mysql_settings(&facts)?,
+            rule_values: mysql::rule_values(facts.laravel_version.as_deref()),
         })
     } else {
         None

@@ -49,8 +49,12 @@ foreach (['0.1', 0.1, 0.30000000000000004, 1e20, '1e20', 0.3] as $v) { $send('PO
 foreach (['2024-02-29', '2024-02-29 00:00:00', '29.02.2024', 20240229] as $v) { $send('POST', 'priced', ['price' => -1, 'rate' => -1, 'day' => $v]); }
 foreach (['first', 'one', 'all', 'some', 'names', 'kinds'] as $way) { foreach (['x', 'X ', 'y', 'none'] as $tag) { $send('GET', "guests/$way/".rawurlencode($tag)); } }
 foreach (['seat', 'move'] as $x) { foreach (['x', 'X', 'y', 'new'] as $tag) { foreach (['sail', 'row'] as $kind) { $send('POST', "guests/$x", ['tag' => $tag, 'kind' => $kind]); } } }
-foreach (['x', 'X ', 'none', '0', 0, 5, 1.5, true, false, null] as $tag) { foreach (['guests/leave', 'kept/leave', 'kept/given', 'kept/sent'] as $path) { $send('POST', $path, ['tag' => $tag]); } }
+foreach (['x', 'X ', 'none', '0', 0, 5, 1.5, true, false, null] as $tag) { foreach (['tagged/select', 'tagged/delete', 'tagged/update', 'guests/leave', 'kept/leave', 'kept/given', 'kept/sent'] as $path) { $send('POST', $path, ['tag' => $tag]); } }
 
+foreach ([1, 2, 3, 4] as $id) { foreach (['ana', 0, 5, false, null] as $n) { $send('POST', "tagged/crew/$id", ['name' => $n]); } }
+foreach ([['a', 'b'], ['x', ['alpha']], [[['ALPHA']]], [['name' => 'cafe']], [[], ['a', 'b']]] as $v) { $send('POST', 'listed', ['names' => $v]); }
+foreach ([1.5, true, [5.0], [true, 1], [1.5, '1.5'], [false]] as $v) { $send('POST', 'newberth', ['berth' => 50, 'label' => $v]); if (is_array($v)) { $send('POST', 'allnamed', ['names' => $v]); } }
+foreach (['2024-01-02', 'y', '2024-01-03', '20240102', '0'] as $v) { $send('POST', 'since', ['from' => $v]); }
 foreach ([2.5, '3', 'x'] as $rate) { $send('POST', 'kept/fare', ['rate' => $rate]); }
 
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);

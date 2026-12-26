@@ -67,6 +67,11 @@ class WriteController extends Controller
         return response()->json(['gone' => $gone]);
     }
 
+    public function dismissFrom(Request $request, Boat $boat)
+    {
+        return response()->json($boat->hands()->where('name', $request->input('name'))->delete());
+    }
+
     public function raise(Boat $boat)
     {
         $boat->increment('berth');
