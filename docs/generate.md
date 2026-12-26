@@ -2157,6 +2157,8 @@ that request's future, so two requests never see each other's time).
   holds (`now()`, `Carbon::now()`, `->copy()`, or a chain of them); on a variable it is a gap
   ("Carbon method that changes a date another variable holds"). A count that isn't an integer
   (Carbon adds fractions by its own rules), a date given as text, named arguments: gaps.
+- A time after 9999-12-30T22:00:00Z that a column holds (the last one jiff's `Timestamp` has)
+  answers 501 on the Rust target where the row is read. The Go target reads it as PHP does.
 - A date beyond the years -9999..9999 (jiff's range; PHP goes on) answers 501 at run time (a
   [run-time guard](#run-time-guards)).
 
