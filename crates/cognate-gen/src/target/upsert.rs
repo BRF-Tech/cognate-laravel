@@ -568,7 +568,10 @@ pub fn fill_sent(
     for (i, (f, _, c)) in sets.iter().enumerate() {
         if sent.iter().any(|(x, _)| x == f) {
             let check = if c.alone() {
-                format!(" && {}", differs("cognate_v.clone()", &format!("{v}.{f}"), *c))
+                format!(
+                    " && {}",
+                    differs("cognate_v.clone()", &format!("{v}.{f}"), *c)
+                )
             } else {
                 String::new()
             };
