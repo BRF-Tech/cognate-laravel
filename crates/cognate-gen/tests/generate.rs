@@ -13501,11 +13501,6 @@ const DROPPED: &[(&str, &str, &str)] = &[
     ("*", "query/0", "Model::query()"),
     ("*", "remove/1", "Store::remove($key)"),
     (
-        "*",
-        "update/2",
-        "Model::update(array $attributes = [], array $options = [])",
-    ),
-    (
         "False",
         "boolean/1",
         "InteractsWithData::boolean($key = null, $default = false)",
@@ -13535,15 +13530,69 @@ const DROPPED: &[(&str, &str, &str)] = &[
         "retry/2",
         "PendingRequest::retry($times, $sleepMilliseconds = 0, ?callable $when = null, ..)",
     ),
+    (
+        "Null",
+        "belongsTo/1",
+        "HasRelationships::belongsTo($related, $foreignKey = null, ..)",
+    ),
+    (
+        "Null",
+        "belongsTo/2",
+        "HasRelationships::belongsTo($related, $foreignKey = null, $ownerKey = null, ..)",
+    ),
+    (
+        "Null",
+        "belongsToMany/1",
+        "HasRelationships::belongsToMany($related, $table = null, ..)",
+    ),
+    (
+        "Null",
+        "belongsToMany/2",
+        "HasRelationships::belongsToMany($related, $table = null, $foreignPivotKey = null, ..)",
+    ),
+    (
+        "Null",
+        "hasMany/1",
+        "HasRelationships::hasMany($related, $foreignKey = null, ..)",
+    ),
+    (
+        "Null",
+        "morphMany/2",
+        "HasRelationships::morphMany($related, $name, $type = null, ..)",
+    ),
+    (
+        "Null",
+        "morphTo/0",
+        "HasRelationships::morphTo($name = null, ..)",
+    ),
+    (
+        "Null",
+        "withTimestamps/0",
+        "BelongsToMany::withTimestamps($createdAt = null, ..)",
+    ),
+];
+
+/// Calls that are read by their name alone, to refuse what they change, whatever they are given.
+const REFUSING: &[&str] = &[
+    // The model's queries: `global_scope`.
+    "addGlobalScope/1",
+    "addGlobalScope/2",
+    // Its casts.
+    "mergeCasts/1",
+    // What `fill()` keeps.
+    "mergeFillable/1",
+    // `update() with options`.
+    "update/2",
 ];
 
 /// `show`: `Text Rule->enum/1`, `Null enum/1`.
 fn dropped_as_php_does(show: &str) -> bool {
     let (change, call) = show.split_once(' ').unwrap();
     let call = call.rsplit("->").next().unwrap();
-    DROPPED.iter().any(|(any, known, _)| {
+    let known = DROPPED.iter().any(|(any, known, _)| {
         *known == call && (*any == change || *any == "*" && change != "Name")
-    })
+    });
+    known || REFUSING.contains(&call)
 }
 
 /// The methods an app's classes declare, with whether each may read an argument it has no
@@ -13690,6 +13739,7 @@ fn translated(app: &cognate_gen::ir::App) -> BTreeMap<String, Shown> {
     for input in app.inputs.iter().flat_map(|m| &m.inputs) {
         if let Some(body) = out.get_mut(&input.php.replace('@', "::")) {
             body.text.push_str(&format!("{input:?}"));
+            body.stop.push_str(&format!("{:?}", input.untranslated));
         }
     }
     out
@@ -13889,10 +13939,10 @@ fn a_dropped_argument_is_found() {
                                 }
                             });
                         }
-                        let stop = refuses.then(|| body.clone()).unwrap_or_default();
+                        let stop = if refuses { body.as_str() } else { "" };
                         let shown = Shown {
+                            stop: stop.to_owned(),
                             text: body,
-                            stop,
                             whole: true,
                         };
                         bodies.insert(format!("{}::{}", class.fqn, method.name), shown);
@@ -13937,7 +13987,8 @@ fn a_translated_call_reads_all_of_its_arguments() {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let all = Mutex::new(Asked::default());
     let seen = Mutex::default();
-    // The second round changes the calls of what other bodies run: resources, requests, models.
+    // The second round changes what the first had no call of, in what other bodies run: resources,
+    // requests, models.
     let work = |round: usize| {
         loop {
             let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -13967,14 +14018,20 @@ fn a_translated_call_reads_all_of_its_arguments() {
                 let (bodies, called) =
                     cognate_gen::php_args::probed(cognate_gen::php_args::Changes::new(), analyze);
                 for (method, calls) in &called {
-                    if !run(method) || bodies.contains_key(method) || calls.is_empty() {
+                    let asked = || {
+                        let all = all.lock().unwrap();
+                        calls.iter().all(|call| all.names.contains(&call.method))
+                    };
+                    if !run(method) || bodies.contains_key(method) || asked() {
                         continue;
                     }
                     let whole = || {
                         let (facts, db) = cognate_gen::load(&opts).unwrap();
                         let app = cognate_gen::analyze(&opts, facts, db).unwrap().app;
-                        let bodies = translated(&app);
-                        let text = format!("{bodies:?} {:?} {:?}", app.inputs, app.models);
+                        let mut text = format!("{:?} {:?}", app.inputs, app.models);
+                        for (method, body) in translated(&app) {
+                            text.push_str(&format!("{method} {} {} ", body.text, body.stop));
+                        }
                         let stop = text.clone();
                         let shown = Shown {
                             text,
