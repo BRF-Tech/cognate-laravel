@@ -548,7 +548,10 @@ contexts: two tenants can use the same key.
 
 `describe` tells Rust where the tenant's data is, never how to log in to it: for stancl,
 `{driver, connection, schema}` with the PostgreSQL schema manager (one schema per tenant in one
-database) or `{driver, connection, database}` otherwise. Whatever an initializer returns, keys that
+database) or `{driver, connection, database}` otherwise. `own_connection: true` says that the tenant
+has connection settings of its own (`tenancy_db_host`, `tenancy_db_username`): the generated app
+has no such connection and refuses the tenant. On MySQL it also refuses one without the key, as an
+older version of the package answers. Whatever an initializer returns, keys that
 look like credentials (`pass`, `secret`, `token`, `credential`, `dsn`, `url`, `user`, `host`,
 `port`, `...key`) and non-scalar values are dropped before the answer leaves PHP.
 
@@ -566,12 +569,12 @@ pool's `after_connect`), and the per-checkout hook is internal (`before_acquire`
 It can choose a connection per request: `DatabaseManager::add_connection` registers a connection at
 run time ("in boot hooks, in `booted` callbacks, and during requests"), and
 `db::using_connection(name, future)` makes it the default for one future (a task-local override
-that the framework's own spawned tasks inherit). `cognate::context_connection` (feature `postgres`)
-puts them together:
+that the framework's own spawned tasks inherit). `cognate::context_connection` (features `postgres`
+and `mysql`) puts them together:
 
 ```rust
 let connection = cognate::context_connection(&tenant, "pgsql")?;   // "pgsql@tenant_acme", once
-let open = laravel::db::using_connection(connection, async {
+let open = cognate::using_context_connection(connection, async {
     Invoice::query().filter(col("paid").eq(false)).count().await
 })
 .await?;
@@ -583,6 +586,18 @@ schema must be a plain lowercase identifier (`PhpContext::schema` checks it). Ea
 own pool with `base`'s `max_connections`, opened lazily and closed when idle; lower
 `max_connections` for apps with many tenants. Inside a transaction, `SET LOCAL search_path` on the
 transaction's connection is the alternative that needs no pool per tenant.
+
+On MySQL each tenant has a database (`driver` is `mysql`). The connection is `<base>@<database>`, and
+every new one runs ``USE `<database>` `` after `base`'s own statements. When it fails, the connection
+isn't opened: a query for a tenant never runs in the central database. Its name may have ASCII
+letters, digits, `_`, `-` and `$`. MySQL has no fallback like `public`, so a table that only the
+central database has isn't found in a tenant, as in PHP.
+
+MySQL counts the connections of every tenant against one limit (`max_connections`, 151 by default),
+and PHP closes a tenant's with its request. So on MySQL only a few tenants keep
+unused connections, and those close after ten seconds: the four asked for last in Go, and the last
+four that `cognate::using_context_connection` is done with in Rust. The limit still has to fit the requests that
+run at the same time: each uses one connection to the central database and one to its tenant's.
 
 ## Calls as the PHP user: `acting_as`
 
@@ -1453,7 +1468,7 @@ bytes. The golden test checks it on the example's schema.
 - Laravel Rust 0.1.4 serves on TCP only, so the callback route sees a peer address; a Rust app
   behind a Unix socket server of its own allows `unix` in `COGNATE_BRIDGE_CALLBACK_ALLOW`.
 - Callback nonces are per process with Laravel Rust's default `memory` cache store.
-- `context_connection` is PostgreSQL only, one pool per schema.
+- `context_connection` has a pool for each PostgreSQL schema or MySQL database.
 - Dates cross as strings: the generated type is `String`, holding RFC 3339.
 - A `None` for an optional parameter leaves it out, so it can't pass an explicit `null` to a
   parameter that is both nullable and has a default.

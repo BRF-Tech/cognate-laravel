@@ -17,7 +17,7 @@ fn rust_terms() -> Regex {
         r"\bRust\b|\blaravel[-_]rust\b|\blaravel/rust-framework\b|\.rs\b|\bCargo\.(?:toml|lock)\b",
         r"|\bcargo[ \t]+(?:cognate[ \t]+generate|build|test|check|run)\b",
         r"|\b(?:rustc|rustfmt)\b|crate::|(?i:MiniJinja)|#\[job\b",
-        r"|cognate::(?:[A-Z]\w*|forward\w*|context_connection|(?:current|with|without)_context)\b",
+        r"|cognate::(?:[A-Z]\w*|forward\w*|(?:using_)?context_connection|(?:current|with|without)_context)\b",
         r"|\bcrates?\b|\b[Cc]argo\b",
     ))
     .unwrap()
@@ -443,6 +443,7 @@ fn patterns_distinguish_target_terms_from_shared_commands_and_view_keys() {
         "crate::bridge",
         "cognate::forward_routes",
         "cognate::context_connection",
+        "cognate::using_context_connection",
         "MiniJinja",
         "#[job(backoff = [1])]",
     ] {
