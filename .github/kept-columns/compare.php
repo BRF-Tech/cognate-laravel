@@ -35,7 +35,8 @@ foreach ($a as $i => $x) {
         foreach (['body', 'rows'] as $part) {
             if ($x[$part] !== $y[$part]) {
                 $from = max(0, strspn($x[$part] ^ $y[$part], "\0") - 60);
-                echo "   PHP    $x[code] ".substr($x[$part], $from, 260)."\n   target $y[code] ".substr($y[$part], $from, 260)."\n";
+                [$php, $target] = array_map(fn ($a) => preg_replace('/\s+/', ' ', substr($a[$part], $from, 260)), [$x, $y]);
+                echo "   PHP    $x[code] $php\n   target $y[code] $target\n";
             }
         }
     }

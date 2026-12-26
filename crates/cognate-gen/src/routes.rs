@@ -1042,7 +1042,7 @@ pub(crate) fn analyze_with_tables(
         let target = if refused {
             None
         } else if r.action == "Illuminate\\Routing\\RedirectController" {
-            match find_redirect(&redirects, &r.uri).map(|s| (s.status, s)) {
+            match redirect_of(&redirects, r).map(|s| (s.status, s)) {
                 Some((Some(status), source)) => {
                     // PHP's `RedirectController`, written out: laravel-rust's `route.redirect`
                     // answers with another `Location` and no body.
@@ -4648,6 +4648,36 @@ fn redirect_sources(facts: &Facts) -> Vec<RedirectSource> {
         }
     }
     out
+}
+
+/// Where a redirect route goes: the destination and status its route holds, as `Route::redirect()`
+/// left them in its `defaults()`. The call in the route files gives only its place then: two groups
+/// may each write the same one. It gives all of it for php-facts files without the defaults.
+fn redirect_of(sources: &[RedirectSource], r: &PhpRoute) -> Option<RedirectSource> {
+    let Some(defaults) = &r.defaults else {
+        return find_redirect(sources, &r.uri);
+    };
+    let held = |key: &str| defaults.iter().find(|(k, _)| k == key).map(|(_, v)| v);
+    let to = held("destination")?.as_str()?.to_owned();
+    let status = u16::try_from(held("status")?.as_u64()?).ok()?;
+    let uri = r.uri.trim_matches('/');
+    let mut written = sources.iter().filter(|s| {
+        s.to == to
+            && s.status.is_none_or(|written| written == status)
+            && (s.from == uri || uri.ends_with(&format!("/{}", s.from)))
+    });
+    // The router holds what a computed status was when the facts were written.
+    let computed = written.clone().any(|s| s.status.is_none());
+    let at = match (written.next(), written.next()) {
+        (Some(one), None) => one.at.clone(),
+        _ => None,
+    };
+    Some(RedirectSource {
+        from: uri.to_owned(),
+        to,
+        status: (!computed).then_some(status),
+        at,
+    })
 }
 
 fn find_redirect(sources: &[RedirectSource], uri: &str) -> Option<RedirectSource> {

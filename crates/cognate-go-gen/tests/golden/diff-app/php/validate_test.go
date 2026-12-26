@@ -103,3 +103,13 @@ func TestARulesArgumentsAreCSV(t *testing.T) {
 		}
 	}
 }
+
+// A rule that takes a value from the call stops with a 501 when the call gives none.
+func TestARuleWithoutItsValueStops(t *testing.T) {
+	for _, rule := range []string{"unique:users,email", "current_password"} {
+		field := RuleField{Rules: []string{rule}, Ignoring: map[int]RuleIgnoring{0: {Column: "id"}}}
+		if _, why := read(func() any { return (&validator{}).calls(field) }); why == "" {
+			t.Errorf("%s: read without its value", rule)
+		}
+	}
+}

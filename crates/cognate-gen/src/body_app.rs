@@ -1404,6 +1404,49 @@ impl T<'_, '_> {
             .and_then(|a| a.ignored.borrow().get(name).cloned());
         let mut out = Vec::new();
         for e in list.unwrap_or_default() {
+            let (e, by) = match e {
+                Expr::Call(name, args) if name == crate::inputs::IGNORED_BY => match &args[..] {
+                    [value, column] => match &column.value {
+                        Expr::Str(column) => (value.value.clone(), Some(column.clone())),
+                        _ => return None,
+                    },
+                    _ => return None,
+                },
+                e => (e, None),
+            };
+            let model = match &e {
+                Expr::Var(v) => match self.vars.get(v) {
+                    Some(Ty::Model(m)) => self.app().and_then(|a| a.model(m)),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let e = match (e, model, by) {
+                // Laravel leaves no row out for a value PHP takes as false.
+                (e, model, Some(column)) => {
+                    let value = if model.is_some() {
+                        Expr::Prop {
+                            object: Box::new(e),
+                            name: column,
+                            nullsafe: false,
+                        }
+                    } else {
+                        e
+                    };
+                    Expr::Ternary {
+                        cond: Box::new(Expr::Unary(UnOp::CastString, Box::new(value))),
+                        then: None,
+                        otherwise: Box::new(Expr::Str("NULL".to_owned())),
+                    }
+                }
+                // The rule compares the model's key with `id`.
+                (_, Some(m), None) if m.fields.iter().any(|f| f.key && column_of(f) != "id") => {
+                    let what = format!("a key other than `id` of `{}`", m.name);
+                    self.app_gap(line, "the row a `unique` rule leaves out", what);
+                    return None;
+                }
+                (e, _, None) => e,
+            };
             let e = match e {
                 Expr::Var(ref v) => match self.vars.get(v) {
                     Some(Ty::Model(m))
