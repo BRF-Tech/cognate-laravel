@@ -84,8 +84,11 @@ A view that reads a relation joined on text needs that relation loaded with `wit
 otherwise the page answers 501. PHP looks up each row by the column's collation there, and the
 generated app would match the rows by their exact text.
 
-The isolated [.github/scripts/test-mysql.sh](../.github/scripts/test-mysql.sh) test needs
-a MySQL 8.4 installation at `MYSQL_BASEDIR` and a short, writable `MYSQL_TEST_ROOT` path.
+The isolated [.github/scripts/test-mysql.sh](../.github/scripts/test-mysql.sh) test runs in
+CI for each target. It needs a MySQL 8.4 installation at `MYSQL_BASEDIR` and a short, writable
+`MYSQL_TEST_ROOT` path. [install-mysql.sh](../.github/scripts/install-mysql.sh) puts MySQL's own
+8.4.13 archive, checked by its checksum, in a directory. `MYSQL_TEST_TARGETS=rust` or `go` tests one
+target; the default is both.
 It starts its own server, builds both generated applications, runs migrations twice and
 compares catalog records. It also checks simultaneous and replacement connections,
 HTTP responses, affected-row counts and stored values.
