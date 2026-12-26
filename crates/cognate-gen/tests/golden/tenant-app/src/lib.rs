@@ -16,6 +16,7 @@ pub mod queue_within;
 pub mod queueing;
 pub mod queue_redis;
 pub mod queue_tables;
+pub mod app_code;
 pub mod clock;
 pub mod route_check;
 pub mod errors;

@@ -69,6 +69,28 @@ func NoteControllerSeenCentral(r *web.Request, params []string) *web.Response {
 	return php.NoContent()
 }
 
+// NoteControllerCounted is PHP's `App\Http\Controllers\NoteController@counted` (app/Http/Controllers/NoteController.php:54).
+//
+// Routes: `GET|HEAD api/v1/note-counts`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: query inside one on a named connection).
+// - query inside one on a named connection at app/Http/Controllers/NoteController.php:56
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func NoteControllerCounted(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
+// NoteControllerCountedApart is PHP's `App\Http\Controllers\NoteController@countedApart` (app/Http/Controllers/NoteController.php:60).
+//
+// Routes: `GET|HEAD api/v1/note-counts/apart`.
+//
+// cognate-go: body not translated by Cognate (not translated yet: query inside one on a named connection).
+// - query inside one on a named connection at app/Http/Controllers/NoteController.php:62
+// Until it is, the handler answers 501 Not Implemented (fails closed).
+func NoteControllerCountedApart(r *web.Request, params []string) *web.Response {
+	return php.NotTranslated()
+}
+
 // NoteControllerIndex is PHP's `App\Http\Controllers\NoteController@index` (app/Http/Controllers/NoteController.php:11).
 //
 // Routes: `GET|HEAD api/v1/notes`.
@@ -117,6 +139,37 @@ func NoteControllerArchive(r *web.Request, params []string) *web.Response {
 	}
 	_ = cognate_go4
 	return php.NoContent()
+}
+
+// NoteControllerFollowing is PHP's `App\Http\Controllers\NoteController@following` (app/Http/Controllers/NoteController.php:66).
+//
+// Routes: `GET|HEAD api/v1/notes/{id}/following`.
+//
+// cognate-go: translated by rules; accepted once it passes `cargo cognate diff`.
+func NoteControllerFollowing(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\NoteController::following(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
+	cognate_go4, err := php.OnCentral(r, func(r *web.Request) (*models.Note, error) {
+		cognate_go2, err := AppNoteControllerNext(r, id)
+		if err != nil {
+			return nil, err
+		}
+		cognate_go3, err := php.First(r, model.Query[models.Note]().Where("id", "=", cognate_go2))
+		if err != nil {
+			return nil, err
+		}
+		return cognate_go3, nil
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	return php.JSONResponse(cognate_go4, 200)
 }
 
 // NoteControllerSeen is PHP's `App\Http\Controllers\NoteController@seen` (app/Http/Controllers/NoteController.php:27).

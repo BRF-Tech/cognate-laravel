@@ -182,6 +182,8 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 		"GET|HEAD api/v1/meters/{id}/reading",
 		"GET|HEAD api/v1/murals/{id}",
 		"GET|HEAD api/v1/murals/{id}/layers",
+		"GET|HEAD api/v1/note-counts",
+		"GET|HEAD api/v1/note-counts/apart",
 		"GET|HEAD api/v1/pennons/{id}",
 		"GET|HEAD api/v1/prisms/{id}",
 		"GET|HEAD api/v1/quills/{id}",

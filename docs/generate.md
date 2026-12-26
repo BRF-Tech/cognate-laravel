@@ -425,8 +425,9 @@ One `#[model]` struct per PHP model:
   model exactly on the column's type (`object`, `collection`, Eloquent's `AsArrayObject` and
   `AsCollection`, a date cast with a format, `json:unicode`, an integer-backed enum, a custom cast class, `string` on an integer column, ...) leaves the
   column out, the gap naming the cast and the column type; the column never keeps its bare type
-  under a cast PHP applies. `encrypted` casts are kept as stored text and left out of JSON
-  (decrypting them isn't generated yet). A `json`/`jsonb` column without a cast is the text the
+  under a cast PHP applies. `encrypted` casts are kept as stored text and left out of JSON:
+  a statement that writes the model as JSON, or one with a relation to it, answers 501 unless
+  `$hidden` keeps the column out of PHP's JSON too. A `json`/`jsonb` column without a cast is the text the
   database returns, as in PHP; writing anything but text or null to it answers 501.
 - **Casts model:show didn't confirm.** `model:show` lists no attributes for a table it can't
   read (a tenant's), and may miss a column. A column it didn't list takes the cast the model's
@@ -530,6 +531,12 @@ One `#[model]` struct per PHP model:
 - **Soft deletes** and **tenancy**: noted on the struct. Laravel Rust has no query-level soft
   delete, so the generated code adds the condition to each query ([Soft deletes](#soft-deletes)).
   stancl/tenancy has no counterpart.
+- **A query inside one that names its connection** (`Quay::on('pgsql')->where('id',
+  Barge::query()->count())`, or a model on stancl/tenancy's central connection) is a gap,
+  `query inside one on a named connection`: PHP reads the inner rows on the current connection
+  first, and the generated query would read them on the named one. So is a call of one of the app's
+  functions there, unless its body shows that it uses no database. Read the value into a variable
+  before the query, and it is translated.
 - **A tenant's attributes** (stancl/tenancy's tenant model, or an app model with its
   `VirtualColumn` or `HasDataColumn`): PHP spreads the row's `data` column over the attributes, so
   the generated model keeps only `id`, where `getCustomColumns()` is the package's own or a literal
@@ -4976,8 +4983,8 @@ differential test covers behaviour, on the same requests.
   the model takes from a trait or a parent class included; for a column model:show didn't list,
   the one the provable cast set gives it). The model's own `casts()` or `$casts` only guards it:
   a source that declares another cast, or one where model:show reported none, is a gap naming
-  both. A model passed to a view carries the stored (encrypted) value: a view that prints an
-  encrypted column isn't checked yet.
+  both. A view that reads an encrypted or a `$hidden` column of a model is a gap: its data has
+  neither.
 - Tenant schemas (stancl/tenancy) aren't created by the base migration; tenant models are typed
   from the schema given after the default one.
 - Served disks: PHP asks libmagic for a file's type; the generated handler knows the signatures of
