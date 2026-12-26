@@ -20,6 +20,7 @@ use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\NullSessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -55,6 +56,9 @@ use Throwable;
 final class SessionLogin
 {
     private const KEPT = 'cognate-bridge session/write remembered';
+
+    /** How long a request may take between its touch and its close. */
+    private const KEPT_SECONDS = 300;
 
     private const ASK = ['id' => null, 'ask' => true, 'password' => null];
 
@@ -125,16 +129,36 @@ final class SessionLogin
     }
 
     /**
-     * The password hash the session still keeps from another login, when it isn't this user's: Laravel logs
-     * the user in from the cookie, and AuthenticateSession then ends the session. The caller finds the same
-     * and asks for that with `end`.
+     * Whether AuthenticateSession refuses the cookie that logs `remembered()`'s user in: it was made with
+     * another password. Laravel's guard sees that itself from 12.69.0 and 13.30.1 on; before those it logs
+     * the user in, and only the middleware ends the session (`AuthenticateSession::handle()`, `viaRemember()`).
+     */
+    public function refuses(SessionGuard $guard, Authenticatable $user, Request $visitor): bool
+    {
+        $password = (string) $user->getAuthPassword();
+        if (! $password || $this->checksPassword() !== true) {
+            return false;
+        }
+        $hash = explode('|', (string) $visitor->cookies->get($guard->getRecallerName()))[2] ?? '';
+
+        return ! $hash || ! self::isHashOf($guard, $password, $hash);
+    }
+
+    /**
+     * The password hash that makes AuthenticateSession end the session of a user Laravel logs in from the
+     * cookie: the one the session still keeps from another login, or an empty one, which is nobody's, for a
+     * cookie it `refuses()`. The caller finds that it isn't the user's and asks for the end with `end`.
      *
      * @return array{hash: string, mac: bool}|null
      */
-    public function outdated(Store $store, string $name, SessionGuard $guard, Authenticatable $user): ?array
+    public function outdated(Store $store, string $name, SessionGuard $guard, Authenticatable $user, Request $visitor): ?array
     {
-        $kept = $store->get('password_hash_'.$name);
-        if ($this->checksPassword() !== true || $kept === null || (is_string($kept) && self::isHashOf($guard, (string) $user->getAuthPassword(), $kept))) {
+        $password = (string) $user->getAuthPassword();
+        if (! $password || $this->checksPassword() !== true) {
+            return null;
+        }
+        $kept = $this->refuses($guard, $user, $visitor) ? '' : $store->get('password_hash_'.$name);
+        if ($kept === null || (is_string($kept) && self::isHashOf($guard, $password, $kept))) {
             return null;
         }
 
@@ -151,7 +175,7 @@ final class SessionLogin
      * Logs `remembered()`'s user in, as the first `auth()->user()` of a request does
      * (`SessionGuard::updateSession()`, `fireLoginEvent()`): the session gets the user, another ID and
      * another token, the old one is gone, and Login fires. AuthenticateSession, where the `web` group has
-     * it, then keeps the password hash. `$token` is the one `keep()` told.
+     * it, then keeps the password hash, if the user has one. `$token` is the one `keep()` told.
      */
     public function enter(Store $store, string $name, SessionGuard $guard, Authenticatable $user, ?string $token = null): void
     {
@@ -161,8 +185,8 @@ final class SessionLogin
         if ($token !== null) {
             $store->put('_token', $token);
         }
-        if ($this->checksPassword() === true) {
-            $password = (string) $user->getAuthPassword();
+        $password = (string) $user->getAuthPassword();
+        if ($password && $this->checksPassword() === true) {
             $store->put('password_hash_'.$name, method_exists($guard, 'hashPasswordForCookie') ? $guard->hashPasswordForCookie($password) : $password);
         }
     }
@@ -175,7 +199,8 @@ final class SessionLogin
      *
      * No login is in it: not another guard's, no password hash and no confirmed password, which a logout in
      * between would otherwise not end. A session that would fill more than half of a bridge request
-     * (`cognate-bridge.max_body`) stays out, and `restore()` says so when it is needed.
+     * (`cognate-bridge.max_body`) stays out, and `restore()` says so when it is needed. It is good for one
+     * request: `kept()` refuses it after KEPT_SECONDS.
      *
      * @return array{next_token: string, kept: string}
      */
@@ -186,6 +211,7 @@ final class SessionLogin
         Arr::forget($data, 'auth.password_confirmed_at');
         $seal = fn (?array $data): string => $this->app->make('encrypter')->encrypt([
             'for' => self::KEPT,
+            'until' => Date::now()->getTimestamp() + self::KEPT_SECONDS,
             'guard' => $name,
             'id' => $store->getId(),
             'cookie' => self::digest($guard, $visitor),
@@ -231,6 +257,9 @@ final class SessionLogin
             || ($guard = $this->guard($left['guard'])) === null || ! hash_equals($left['cookie'], self::digest($guard, $visitor))) {
             throw BridgeException::badRequest('`kept` is not what the touch answered for this session and its remember-me cookie.');
         }
+        if ($left['until'] < Date::now()->getTimestamp()) {
+            throw new BridgeException(409, 'kept_expired', 'The request took longer than '.self::KEPT_SECONDS.' seconds, and what the touch kept of the session is no longer good.');
+        }
 
         return $left;
     }
@@ -249,13 +278,13 @@ final class SessionLogin
      *
      * The caller asks after it saw a login with another password. A session without one by now was ended by
      * another request in between: PHP still has the copy it read, and ends that one too. What the other
-     * request left stays.
+     * request left stays. A cookie AuthenticateSession `refuses()` ends the session like an outdated hash.
      */
     public function ends(Store $store, string $name, ?SessionGuard $guard, Request $visitor): bool
     {
         $user = $this->remembered($store, $name, $guard, $visitor);
         if ($guard !== null && $user instanceof Authenticatable) {
-            if ($this->outdated($store, $name, $guard, $user) === null) {
+            if ($this->outdated($store, $name, $guard, $user, $visitor) === null) {
                 return false;
             }
             $store->migrate(true);

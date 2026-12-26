@@ -241,7 +241,7 @@ final class SessionToucher
                 $visitor->cookies = new InputBag;
             } elseif ($enter !== null && $user['ask'] && $guard !== null && ($who = $login->remembered($store, (string) $input['user'], $guard, $visitor)) !== false) {
                 $user = ['id' => $who?->getAuthIdentifier(), 'ask' => false, 'password' => null];
-                if ($who !== null && ($hash = $login->outdated($store, (string) $input['user'], $guard, $who)) !== null) {
+                if ($who !== null && ($hash = $login->outdated($store, (string) $input['user'], $guard, $who, $visitor)) !== null) {
                     // The caller asks again with `end`; until then nobody is logged in.
                     $user['password'] = $hash;
                     $visitor = clone $visitor;

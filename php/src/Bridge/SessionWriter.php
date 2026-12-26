@@ -13,6 +13,7 @@ use Illuminate\Session\Store;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
 use Symfony\Component\HttpFoundation\Cookie;
+use Symfony\Component\HttpFoundation\InputBag;
 use Throwable;
 
 /**
@@ -117,6 +118,12 @@ final class SessionWriter
         $store->put('_token', '');
         $store->start();
         $who = $kept === null ? null : $login->remembered($store, $kept['guard'], $guard, $visitor);
+        if ($guard !== null && $who instanceof Authenticatable && $login->refuses($guard, $who, $visitor)) {
+            // The password changed since the touch: nobody is logged in, by the save neither.
+            $who = null;
+            $visitor = clone $visitor;
+            $visitor->cookies = new InputBag;
+        }
         if ($store->token() === '') {
             $store->regenerateToken();
         }

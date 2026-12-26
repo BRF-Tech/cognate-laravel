@@ -1101,7 +1101,8 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
     this cookie. The handler or its view marks the request when it asks, and prints `next_token` from
     there on. The close starts with `{"op": "remembered", "kept", "login": bool}`, where `login` says the
     page asked, and PHP checks the cookie again. No user and no readable token is taken from the body,
-    and a `kept` of another session or cookie is `400`.
+    and a `kept` of another session or cookie is `400`. It is good for 300 seconds: a request that took longer
+    is refused, `409 kept_expired`, after its action has run, and nothing of it is saved in the session.
   - When another request with the same cookies logs the visitor in between the two calls, the old session
     is gone. Laravel still has it in memory and saves its data in the session it makes; the close takes
     the data from `kept`. Both requests then have their own session with the visitor's data, as in PHP.
@@ -1123,6 +1124,13 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
     `AuthenticateSession`, Laravel logs the user in from the cookie and then ends the session when that
     hash isn't the user's. The touch logs nobody in then, and answers the hash in `password`; the app finds
     the difference and asks with `"end": true`, as for any other session from before a password change.
+  - A remember-me cookie holds the user's password hash too. Laravel's guard compares it from 12.69.0 and 13.30.1
+    on, and the cookie then logs nobody in after a password change. On an older version only `AuthenticateSession`
+    compares it, and ends the session. The bridge does the same: the touch logs nobody in and answers an empty
+    hash in `password`, which is no user's, and the app asks with `"end": true`; a close logs nobody in.
+    Where such a version runs without `AuthenticateSession`, the cookie outlives the password, in PHP and here.
+  - A user without a password is logged in without a password hash in the session, as `AuthenticateSession`
+    leaves such a user alone.
   - When the cookie stops being good between the two calls (a changed password, a logout elsewhere), the
     close logs nobody in and saves the session without a login. The page is answered all the same, as it
     was made for a user who was good when it asked; the browser keeps its old session cookie, the next
@@ -1154,7 +1162,8 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   `cognate-bridge.session.flash`; any other key is `403 session_key_not_allowed`. An object, or a value the
   session keeps under such a key without a flash, isn't told: the answer then has no `flash`, and
   `flash_consumed` is true. A page that may show a flash it wasn't told answers `500` instead ([generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes),
-  fail closed).
+  fail closed). Its session cookie goes out with the error, as the touch may have logged a remembered visitor in
+  and given the session another ID.
 - **A held session** (`"hold": true`), for a request that may write it. Laravel saves the session once,
   after the action and its error page (`StartSession::handleStatefulRequest`), so the touch opens the
   session and answers, and saves nothing; `session/write` with `close` saves it. A new session is the
@@ -1440,7 +1449,7 @@ failure.
 | 404 | `not_exposed`, `model_not_found`, `not_found` (also: an unsigned request), `not_forwarded`, `context_unknown`, `context_not_found`, `acting_as_not_found` |
 | 4xx, 5xx | `http_error` (the method called `abort()` or threw an `HttpExceptionInterface`: its status and message) |
 | 405 | `method_not_allowed` |
-| 409 | `schema_mismatch`, `idempotency_in_progress` |
+| 409 | `schema_mismatch`, `idempotency_in_progress`, `session_moved`, `kept_expired` |
 | 413 | `body_too_large` |
 | 422 | `invalid_arguments`, `validation_failed` (the method threw a `ValidationException`; `details` holds its errors), `idempotency_key_reused`, `invalid_context`, `context_key_unknown`, `invalid_acting_as`, `idempotency_unsupported` (a Download or a batch with an `Idempotency-Key`), `not_queueable`, `not_batchable`, `invalid_job` |
 | 500 | `application_error` (the method threw), `reentry_refused` (it sent a callback to the Rust app while the Rust app waits for it), `result_not_serializable`, `schema_invalid`, `bridge_misconfigured` (also: queued calls on `sync`), `internal_error` |
@@ -1569,7 +1578,8 @@ Laravel 13 with PHP 8.4:
   (remembered, expired, the password changed elsewhere, the email not verified, the user deleted,
   and so on) is asked of all three, with the sessions in the database and in files, with and
   without `AuthenticateSession`: the same answer, cookies and session afterwards, no more calls
-  than the state needs, and `502` without PHP.
+  than the state needs, and `502` without PHP. The workflow runs it on the newest Laravel, and in part on an
+  older 12 and 13 whose guard doesn't compare the remember-me cookie's password hash.
 - **End to end** ([`examples/medialibrary/e2e.sh`](../examples/medialibrary/e2e.sh)): the PHP app
   runs under `php artisan serve` on TCP, then under FrankenPHP on a Unix socket. Against each, the
   Rust app's tests log in to PHP, read the user through `PhpUser`, attach a file through

@@ -130,9 +130,10 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	if _, _, replayed := php.BridgedActAs(r); AskedGuard != "" && !replayed {
 		// A page that only reads and certainly asks who is logged in logs a remembered visitor in with
-		// the touch, any other with the close, once it asked.
+		// the touch, any other with the close, once it asked. So does one the connector may still send to
+		// PHP, which logs the visitor in itself.
 		ask.Login = bridge.LoginLater
-		if !left.held && php.AsksUser(r) {
+		if !left.held && php.AsksUser(r) && !php.MayReroute(r) {
 			ask.Login = bridge.LoginNow
 		}
 	}
@@ -140,20 +141,33 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// PHP holds the session of a remembered visitor too.
+	left.held = left.held || touched.Held
+	// An error before the action. The touch has saved the session, under another ID when it logged a
+	// remembered visitor in, so its cookie goes out with it; a held one is as it was.
+	failed := func(err error) *web.Response {
+		res := web.Fail(err)
+		if left.held || touched.Config == nil {
+			return res
+		}
+		cfg := sessionConfig(*touched.Config)
+		if touched.XSRF && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			res = res.WithCookie(php.XSRFCookie(r, cfg, touched.Token))
+		}
+
+		return res.WithCookie(php.SessionCookie(r, cfg, touched.ID))
+	}
 	switch php.AfterTouch(touched.FlashConsumed && touched.Flash == nil, touched.FlashPending, peek, reader) {
 	case php.FlashReroute:
 		// Behind the connector: PHP answers this request, with its flash.
 		return flashReroute(php.CognateNonce(r))
 	case php.FlashFail:
 		// PHP's flash was there and this page may show it: an explicit 500, as PHP answers
-		// when its session can't be read (the error page, a JSON body for a JSON request), with
-		// no session cookie.
+		// when its session can't be read (the error page, a JSON body for a JSON request).
 		log.Printf("cognate-go: %s %s may show PHP's flash, which this app can't read: answering 500 rather than the page without it (routes/flash.go)", r.Method, r.URL.Path)
 
-		return web.Fail(php.HTTP(http.StatusInternalServerError, "Server Error"))
+		return failed(php.HTTP(http.StatusInternalServerError, "Server Error"))
 	}
-	// PHP holds the session of a remembered visitor too.
-	left.held = left.held || touched.Held
 	ctx := context.WithValue(context.WithValue(r.Context(), touchedKey{}, touched), closingKey{}, left)
 	r = php.WithFirstValidation(r.WithContext(ctx))
 	if touched.Config != nil {
@@ -168,7 +182,7 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	if r.HasSession() && len(touched.Flash) > 0 {
 		if err := php.ShowFlash(r.Session(), touched.Flash); err != nil {
-			return web.Fail(err)
+			return failed(err)
 		}
 	}
 	if touched.Config != nil {

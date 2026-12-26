@@ -831,6 +831,83 @@ class BridgeSessionTouchTest extends TestCase
         $this->assertSame($user->id, $this->sessionData($in['id'])[auth()->guard('web')->getName()]);
     }
 
+    /** Whether Laravel's guard finds the old password in the cookie itself or leaves it to AuthenticateSession. */
+    public function test_a_cookie_from_before_a_password_change_never_logs_in_where_sessions_are_authenticated(): void
+    {
+        app('router')->pushMiddlewareToGroup('web', \Illuminate\Session\Middleware\AuthenticateSession::class);
+        $this->sessionsTable();
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        $name = auth()->guard('web')->getName();
+        $recaller = auth()->guard('web')->getRecallerName();
+        config(['cognate-bridge.session.keys' => ['desk']]);
+        $saved = fn (string $id): array => unserialize(base64_decode((string) DB::table('sessions')->where('id', $id)->value('payload')));
+        $close = $this->closing($cookies);
+        User::query()->update(['password' => bcrypt('another one')]);
+
+        // Changed while the request ran: what the handler wrote stays, and nobody is logged in.
+        $close['ops'][] = ['op' => 'put', 'key' => 'desk', 'value' => 7];
+        $done = $this->bridge('POST', 'session/write', $close)->assertOk()->json('result');
+        $data = $saved($id);
+        $this->assertSame([$id, 0, 7, 'kept'], [$done['id'], $logins, $data['desk'], $data['cart']]);
+        $this->assertArrayNotHasKey($name, $data);
+        $this->assertNull(DB::table('sessions')->where('id', $id)->value('user_id'));
+
+        // Changed before: a guest, or a user whose password the caller finds to be another.
+        foreach (['now', 'later'] as $login) {
+            $told = $this->touchRaw(['cookies' => $cookies, 'login' => $login] + self::REMEMBERING)->assertOk()->json('result');
+            $this->assertSame([$id, 0, false], [$told['id'], $logins, $told['user']['ask']]);
+            $this->assertArrayNotHasKey('held', $told);
+            $this->assertTrue($told['user']['id'] === null || ($told['user']['password']['hash'] ?? null) === '');
+            $this->assertArrayNotHasKey($name, $saved($id));
+        }
+        $ended = $this->touchRaw(['cookies' => $cookies, 'end' => true] + self::REMEMBERING)->assertOk()->json('result');
+        $this->assertSame([true, $recaller, null], [$ended['user']['ended'], $ended['user']['forget'], $ended['user']['id']]);
+        $this->assertArrayNotHasKey($name, $saved($ended['id']));
+        $this->assertSame(0, DB::table('sessions')->whereNotNull('user_id')->count());
+    }
+
+    public function test_a_user_without_a_password_stays_logged_in(): void
+    {
+        app('router')->pushMiddlewareToGroup('web', \Illuminate\Session\Middleware\AuthenticateSession::class);
+        \Illuminate\Support\Facades\Schema::table('users', fn ($table) => $table->string('password')->nullable()->change());
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        User::query()->toBase()->update(['password' => null]);
+        $user = User::query()->firstOrFail();
+        $cookies[auth()->guard('web')->getRecallerName()] = $user->id.'|'.$user->getRememberToken().'|'.hash_hmac('sha256', '', (string) config('app.key'));
+        $old = file_get_contents(config('session.files').'/'.$id);
+
+        foreach (['now', 'later'] as $login) {
+            file_put_contents(config('session.files').'/'.$id, $old);
+            // AuthenticateSession leaves such a user alone, whatever the session keeps.
+            $this->putInSession($id, 'password_hash_web', $login === 'now' ? null : 'an older hash');
+            $in = $login === 'now'
+                ? $this->touchRaw(['cookies' => $cookies, 'login' => 'now'] + self::REMEMBERING)->assertOk()->json('result.id')
+                : $this->bridge('POST', 'session/write', $this->closing($cookies))->assertOk()->json('result.id');
+            $data = $this->sessionData($in);
+            $this->assertSame([$user->id, $login === 'now' ? null : 'an older hash'], [$data[auth()->guard('web')->getName()], $data['password_hash_web'] ?? null]);
+        }
+        $this->assertSame(2, $logins);
+    }
+
+    public function test_what_the_touch_kept_is_good_for_one_requests_time(): void
+    {
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        Carbon::setTestNow(Carbon::now()->startOfSecond());
+        $close = $this->closing($cookies);
+        $before = $this->sessionData($id);
+
+        Carbon::setTestNow(Carbon::now()->addSeconds(301));
+        $this->bridge('POST', 'session/write', $close)->assertStatus(409)->assertJsonPath('error.code', 'kept_expired');
+        $this->assertSame([$before, 0], [$this->sessionData($id), $logins]);
+
+        Carbon::setTestNow(Carbon::now()->subSecond());
+        $this->bridge('POST', 'session/write', $close)->assertOk();
+        $this->assertSame(1, $logins);
+    }
+
     public function test_the_user_the_touch_names_is_the_one_it_logs_in(): void
     {
         $logins = 0;

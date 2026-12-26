@@ -299,13 +299,14 @@ fn asks_user(request: &Request) -> bool {
 }
 
 /// When PHP logs in a visitor it remembers: in the touch for a page that only reads and certainly asks,
-/// in the close for any other. A replay acts as a user of its own.
+/// in the close for any other, and for one the connector may still send to PHP, which logs it in itself.
+/// A replay acts as a user of its own.
 fn remembered_login(request: &Request, held: bool) -> Option<cognate::SessionLogin> {
     if request.extension::<cognate::ReplayActAs>().is_some() {
         return None;
     }
     ASKED_GUARD.map(|_| {
-        if !held && asks_user(request) {
+        if !held && asks_user(request) && !(replayable(request) && validates_first(request)) {
             cognate::SessionLogin::Now
         } else {
             cognate::SessionLogin::Later
@@ -417,6 +418,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let touched = bridge
         .session_touch_user(&cookies, previous.clone(), peek, visitor.clone(), ask)
         .await?;
+    let mut unread = None;
     match after_touch(&touched, peek, reader) {
         Flash::Shown => {}
         // Behind the connector: PHP answers this request, with its flash.
@@ -426,14 +428,19 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         }
         // PHP's flash was there and this page may show it: an explicit 500, as PHP answers when
         // its session can't be read (the exception handler's `Server Error`, a JSON body for a
-        // JSON request), with no session cookie.
+        // JSON request). The touch has saved the session, under another ID when it logged a remembered
+        // visitor in, so its cookie goes out with the error; a held one is as it was.
         Flash::Fail => {
             eprintln!(
                 "the php-session-csrf fix: {} {} may show PHP's flash, which this app can't read: answering 500 rather than the page without it (src/php_session.rs FLASH_READERS)",
                 request.method(),
                 request.uri().path()
             );
-            return Err(crate::errors::Exception::http(500, "Server Error"));
+            let error = crate::errors::Exception::http(500, "Server Error");
+            if held || touched.held {
+                return Err(error);
+            }
+            unread = Some(error);
         }
     }
     request
@@ -487,7 +494,15 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     } else {
         std::sync::Arc::new(|| {})
     };
-    let mut response = crate::php::on_user_asked(asked, next.run(request)).await;
+    let mut response = if let Some(error) = unread {
+        let mut response = laravel::http::IntoResponse::into_response(error);
+        if touched.xsrf && matches!(*request.method(), Method::GET | Method::HEAD) {
+            response.extensions_mut().insert(XsrfDue);
+        }
+        response
+    } else {
+        crate::php::on_user_asked(asked, next.run(request)).await
+    };
     if let Some(page) = page.filter(|_| response.status().is_success()) {
         page.remember();
     }
@@ -568,10 +583,17 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         // The touch saved the session, and its answer sends a guest away: the page asked for is kept
         // in a save of its own, which leaves the flash for the page it was meant for.
         let named = format!("{}={id}", settings.cookie);
-        let saved = bridge
+        match bridge
             .session_close(&named, ops, None, visitor.clone(), Some(Vec::new()))
-            .await?;
-        (saved.id.unwrap_or(id), saved.token.unwrap_or(token))
+            .await
+        {
+            Ok(saved) => (saved.id.unwrap_or(id), saved.token.unwrap_or(token)),
+            // The error names the session the touch saved: it may have another ID by then.
+            Err(error) => {
+                fail(&mut response, error.into());
+                (id, token)
+            }
+        }
     } else {
         (id, token)
     };

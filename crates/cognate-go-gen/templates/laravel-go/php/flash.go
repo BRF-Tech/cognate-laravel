@@ -487,7 +487,7 @@ func invalidRedirect(r *web.Request, e *Exception) *web.Response {
 		return RedirectResponse(to, 302)
 	}
 	if !OwnSession && !flashesToPHP(r) {
-		switch InvalidForm(ownPage(r), firstRefused(r), CognateNonce(r) != "" && Replayable(r) && validatesFirst(r)) {
+		switch InvalidForm(ownPage(r), firstRefused(r), MayReroute(r)) {
 		case InvalidReroute:
 			return RerouteToPHP(r)
 		case InvalidNotHere:
@@ -553,6 +553,12 @@ var RerouteToPHP func(*web.Request) *web.Response
 // ValidatesFirst is the web routes, by PHP route, that validate the request before anything else
 // (routes.ValidatesFirst): when that refuses it, nothing has been written yet.
 var ValidatesFirst []string
+
+// MayReroute says PHP can still answer the request when its first validation refuses it: the connector
+// holds it.
+func MayReroute(r *web.Request) bool {
+	return CognateNonce(r) != "" && Replayable(r) && validatesFirst(r)
+}
 
 func validatesFirst(r *web.Request) bool {
 	id := cognateOwn(r)

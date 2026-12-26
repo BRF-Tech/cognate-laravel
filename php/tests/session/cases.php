@@ -157,6 +157,10 @@ $both = fn (Closure $a, Closure $z) => function (Browser $b, string $email) use 
     $z($b, $email);
 };
 $none = fn () => null;
+// Laravel compares the password hash in the remember cookie itself from 12.69.0 and 13.30.1 on. Before those only
+// AuthenticateSession does, and without it the cookie outlives the password.
+$guarded = str_contains(file_get_contents($options['app'].'/vendor/laravel/framework/src/Illuminate/Auth/SessionGuard.php'), '$recaller->hash()');
+echo "$mode: Laravel's guard ".($guarded ? 'compares' : "doesn't compare")." the remember cookie's password hash\n";
 
 // Name; logs in, asks to be remembered; what happens then; who PHP takes the visitor for, without and with
 // AuthenticateSession; the calls a page takes (session/touch + auth/user), without and with it.
@@ -182,7 +186,7 @@ $states = [
     ['deleted user, remembered', true, true, $deleted, 'out', 'out', '1+1', '1+1'],
     ['only the remember cookie', true, true, $noSession, 'in', 'in', '1+0', '1+0'],
     ['only the remember cookie, email not verified', true, true, $both($noSession, $set('email_verified_at', null)), 'unverified', 'unverified', '1+0', '1+0'],
-    ['only the remember cookie, password changed', true, true, $both($noSession, $changed), 'out', 'out', '1+0', '1+0'],
+    ['only the remember cookie, password changed', true, true, $both($noSession, $changed), $guarded ? 'out' : 'in', $guarded ? 'out' : 'ended', '1+0', $guarded ? '1+0' : '2+0'],
 ];
 // What PHP answers each visitor: a state that wasn't really made is found out.
 $pages = [
@@ -323,7 +327,7 @@ $owner = function (?array $row, string $id): ?array {
 foreach ($states as $state) {
     [$name, $login] = $state;
     $ended = $authed && $state[5] === 'ended';
-    if ($name !== 'logged in' && ! $ended) {
+    if (($name !== 'logged in' && ! $ended) || str_starts_with($name, 'only the')) {
         continue;
     }
     foreach (['/', '/desk'] as $page) {
@@ -585,6 +589,10 @@ $bad = [
     ['of another member', null],
 ];
 foreach ($bad as [$name, $spoil]) {
+    // Whose cookie still logs in, and whose AuthenticateSession ends the session.
+    $old = ! $guarded && $spoil === $changed;
+    $in = $spoil === null || ($old && ! $authed);
+    $ends = $old && $authed;
     foreach ([['/', false], ['/desk', false], ['/me', true], ['/back', false]] as [$page, $json]) {
         $want = null;
         foreach (['php' => [$php]] + $programs as $program => [$port]) {
@@ -610,13 +618,13 @@ foreach ($bad as [$name, $spoil]) {
             $forget($mail);
             if ($want === null) {
                 $want = $got;
-                $check($got[3]['status'] === ($spoil === null ? 200 : 401) && ($spoil === null || $got[2]), "$what: ".json_encode($got));
+                $check($got[3]['status'] === ($in ? 200 : 401) && ($in || $got[2] === ! $ends) && $deletes($first['cookies']) === $ends, "$what: ".json_encode($got));
 
                 continue;
             }
             $check($got === $want, "$what: ".json_encode($got).', PHP '.json_encode($want));
-            $late = $spoil === null && ! $authed && in_array($page, ['/', '/back'], true);
-            $check($made === ($late ? '1+0 and 1 others' : '1+0'), "$what: $made calls");
+            $late = $in && ! $authed && in_array($page, ['/', '/back'], true);
+            $check($made === ($ends ? '2+0' : ($late ? '1+0 and 1 others' : '1+0')), "$what: $made calls");
         }
     }
 }
@@ -681,6 +689,23 @@ foreach ($authed ? [$states[8], $states[9]] : [] as $state) {
             $check($made === '2+0', "$what: $made calls");
         }
     }
+}
+// A page that can't be shown, after the touch logged the visitor in: the error names the new session, which has
+// the visitor's data.
+foreach ($programs as $program => [$port]) {
+    $what = "remembered, on a page that answers 500, $program";
+    [$browser, $email] = $visitor($states[1]);
+    foreach (['mark', 'unread', 'out'] as $how) {
+        $tamper($how)($browser);
+    }
+    $before = $named($browser);
+    $failed = $browser->ask($port, '/board', keep: true);
+    $left = json_decode($store($browser, 'dump'), true);
+    $in = array_filter($left['keys'], fn ($k) => str_starts_with($k, 'login_web_')) !== [];
+    $check($failed['status'] === 500 && $failed['cookies'] === ['XSRF-TOKEN', SESSION_COOKIE] && $failed['xsrf'] === "the session's", "$what: {$short($failed)}");
+    $check($named($browser) !== $before && $in && in_array('cart', $left['keys'], true), "$what: the session has ".implode(' ', $left['keys']));
+    $check($browser->ask($port, '/me', true)['status'] === 200, "$what, then /me");
+    $forget($email);
 }
 // A session an attacker planted: the login leaves it, whoever answers.
 foreach (['php' => [$php]] + $programs as $program => [$port]) {

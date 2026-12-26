@@ -7,6 +7,7 @@
 #
 #   bash php/tests/session/run.sh
 #   COGNATE_SESSION_MODES="database-auth" bash php/tests/session/run.sh
+#   COGNATE_SESSION_LARAVEL="13.20.0" bash php/tests/session/run.sh
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -97,6 +98,11 @@ export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1
 (
   cd "$work/app"
   composer config repositories.cognate "{\"type\":\"path\",\"url\":\"$repo\",\"options\":{\"symlink\":false}}"
+  if [ -n "${COGNATE_SESSION_LARAVEL:-}" ]; then
+    # An older version has security advisories, which Composer refuses; it is only tested here.
+    composer config audit.block-insecure false
+    composer require "laravel/framework:$COGNATE_SESSION_LARAVEL" --no-progress --prefer-dist --with-all-dependencies --no-scripts
+  fi
   composer require 'brf-tech/cognate-laravel:@dev' --no-progress --prefer-dist --with-dependencies --no-scripts
   php artisan --version
 )
