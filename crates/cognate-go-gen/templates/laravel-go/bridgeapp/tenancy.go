@@ -85,11 +85,7 @@ func resolveTenant(r *web.Request, key string) (*bridge.PhpContext, *db.DB, erro
 }
 
 func inTenant(r *web.Request, tenant *bridge.PhpContext, conn *db.DB) *web.Request {
-	ctx := r.Context()
-	if _, ok := ctx.Value(tenantKey{}).(*bridge.PhpContext); !ok {
-		ctx = php.WithCentral(ctx, db.From(r))
-	}
-	ctx = bridge.InContext(ctx, tenant)
+	ctx := bridge.InContext(php.KeepCentral(r.Context()), tenant)
 	ctx = context.WithValue(ctx, tenantKey{}, tenant)
 
 	return r.WithContext(conn.Context(ctx))

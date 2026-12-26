@@ -65,6 +65,16 @@ func onCentral(ctx context.Context) bool {
 	return !ok || db.From(ctx).Pool() == central.Pool()
 }
 
+// KeepCentral returns ctx remembering the connection it is on as the central one, if it is there: a
+// tenant's code uses that one for a central model, with the transaction that may be open on it.
+func KeepCentral(ctx context.Context) context.Context {
+	if !onCentral(ctx) {
+		return ctx
+	}
+
+	return WithCentral(ctx, db.From(ctx))
+}
+
 // InCurrent is r on the connection of current, the request before OnCentral ran a write of a model
 // on the central database: PHP runs the model's observers with the connection that was current. If
 // that was the central one, r stays in the savepoint the write may have opened, and so does the write
