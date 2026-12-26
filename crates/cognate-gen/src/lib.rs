@@ -119,8 +119,11 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum SchemaSource {
     /// A `cognate.db-schema/1` file.
     File(PathBuf),
-    /// A MySQL 8.4 database, through the mysql client.
-    MySql(String),
+    /// A MySQL 8.4 database, through the mysql client, and the database of one tenant.
+    MySql {
+        database: String,
+        tenant: Option<String>,
+    },
     /// A SQLite database file (opened read-only).
     Sqlite(PathBuf),
     /// A PostgreSQL database, through `psql` and the `DB_*` variables; schemas in order.
@@ -187,7 +190,7 @@ pub fn load(options: &Options) -> Result<(facts::Facts, schema::DbSchema)> {
     )?;
     let db = match &options.schema {
         SchemaSource::File(p) => schema::from_file(p)?,
-        SchemaSource::MySql(database) => mysql::read(database)?,
+        SchemaSource::MySql { database, tenant } => mysql::read(database, tenant.as_deref())?,
         SchemaSource::Sqlite(p) => schema::from_sqlite(p)?,
         SchemaSource::Postgres { database, schemas } => {
             schema::from_pgsql(&schema::PgConn::from_env(), database, schemas)?
