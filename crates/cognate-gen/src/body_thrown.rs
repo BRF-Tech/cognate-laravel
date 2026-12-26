@@ -74,8 +74,10 @@ pub(crate) fn after_failure(app: &AppCtx<'_>, handle: &[S], failed: &[S]) -> Opt
 }
 
 /// Whether an error may leave `stmts` from inside such a callback: one of theirs, or of what they
-/// call. A job may run in place, and another command's code isn't asked.
+/// call. Any callback may throw, whatever it holds: a query can fail. Where the app has a tenancy a
+/// job may run in place, and another command's code isn't asked.
 pub(crate) fn throws(app: &AppCtx<'_>, stmts: &[S]) -> bool {
+    let tenancy = crate::cache_store::tenancy(app.facts).is_some();
     let mut seen = BTreeSet::new();
     let mut found = false;
     let mut next = Vec::new();
@@ -86,11 +88,13 @@ pub(crate) fn throws(app: &AppCtx<'_>, stmts: &[S]) -> bool {
                     AppS::Transaction {
                         tenant: Some(t), ..
                     } => changes_tenant(t),
-                    AppS::Dispatch { .. } => true,
+                    AppS::Dispatch { .. } => tenancy,
                     _ => false,
                 };
             }
-            Visit::Stmt(S::Worker(w)) => found |= matches!(**w, WorkerS::CallCommand { .. }),
+            Visit::Stmt(S::Worker(w)) => {
+                found |= tenancy && matches!(**w, WorkerS::CallCommand { .. });
+            }
             Visit::Call { function, .. } if seen.insert(function.to_owned()) => {
                 next.push(function.to_owned());
             }
@@ -323,7 +327,7 @@ impl T<'_, '_> {
     /// Adds the gap of a whole translated body that does something else after such an error than
     /// PHP; whether it has one.
     pub(super) fn astray(&mut self, line: u32, stmts: &[S]) -> bool {
-        let Some(app) = self.ctx.app.filter(|_| self.app_has_tenancy()) else {
+        let Some(app) = self.ctx.app else {
             return false;
         };
         let Some((what, at)) = scan(app, &Asked::default(), stmts, false, false).0 else {
