@@ -195,6 +195,8 @@ const ACTIONS: &[&str] = &[
     "return ['v' => now()->addDays(2)->toDateString()];",
     "return ['v' => now()->subDays(2)->toDateString()];",
     "return ['v' => now()->addMinutes(2)->toIso8601String()];",
+    "return ['v' => now()->subMinutes(2)->toIso8601String()];",
+    "return ['v' => now()->subSeconds(2)->toIso8601String()];",
     "return ['v' => now()->startOfDay()->toIso8601String()];",
     "return ['v' => now()->diffInDays(now()->addDays(2))];",
     // The cache.
