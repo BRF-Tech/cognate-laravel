@@ -16,6 +16,7 @@ use super::{
     Counts, Ctx, E, InputRead, Mode, ORDER_DIRECTION, S, T, Ty, descending, field_ty,
     strict_argument,
 };
+use crate::config::{self, ConnectionName};
 use crate::hooks;
 use crate::ir::{self, FieldType, RelationKind};
 use crate::names;
@@ -9425,6 +9426,9 @@ impl T<'_, '_> {
             Some(table) => table,
             None => app.model(&model)?.clone(),
         };
+        if connection.is_none() {
+            self.connection_is_known(line, &m.class)?;
+        }
         let mut q = AppQuery {
             model: model.clone(),
             class: m.class.clone(),
@@ -9671,29 +9675,58 @@ impl T<'_, '_> {
     }
 
     /// The connection a model always reads (`getConnectionName()` returning a constant), if any.
+    /// A name that is null or empty is none: PHP reads the current connection.
     pub(super) fn pinned_connection(&self, class: &str) -> Option<String> {
         let app = self.app()?;
+        match self.connection_source(class)? {
+            Ok(name) => (!name.is_empty()).then_some(name),
+            Err(key) => {
+                if config::connection_name(app.facts, &key) == ConnectionName::Current {
+                    return None;
+                }
+                let name = format!("config:{key}");
+                app.config_keys.borrow_mut().insert(key);
+                Some(name)
+            }
+        }
+    }
+
+    /// The connection a model always reads: its name, or the setting that has it.
+    fn connection_source(&self, class: &str) -> Option<Result<String, String>> {
+        let app = self.app()?;
         if app.structs.get(class).is_some_and(|m| self.central(m)) {
-            let key = crate::models::CENTRAL_KEY;
-            app.config_keys.borrow_mut().insert(key.to_owned());
-            return Some(format!("config:{key}"));
+            return Some(Err(crate::models::CENTRAL_KEY.to_owned()));
         }
         let name = "getConnectionName";
         let found = hooks::find(app.facts, class, hooks::Member::Method(name), hooks::MODEL);
         let m = hooks::method_at(app.facts, found.places().first()?, name)?;
         match m.body.first() {
-            Some(Stmt::Return(_, Some(Expr::Str(s)))) => Some(s.clone()),
+            Some(Stmt::Return(_, Some(Expr::Str(s)))) => Some(Ok(s.clone())),
             Some(Stmt::Return(_, Some(Expr::Call(n, a)))) if n == "config" && a.len() == 1 => {
                 match Expr::positional(a, 0) {
-                    Some(Expr::Str(key)) => {
-                        app.config_keys.borrow_mut().insert(key.clone());
-                        Some(format!("config:{key}"))
-                    }
+                    Some(Expr::Str(key)) => Some(Err(key.clone())),
                     _ => None,
                 }
             }
             _ => None,
         }
+    }
+
+    /// A gap where the setting that names the model's connection may have no name when the
+    /// application runs.
+    pub(super) fn connection_is_known(&mut self, line: u32, class: &str) -> Option<()> {
+        let Some(Err(key)) = self.connection_source(class) else {
+            return Some(());
+        };
+        if config::connection_name(self.app()?.facts, &key) == ConnectionName::Unsure {
+            self.app_gap(
+                line,
+                "a model whose connection may have no name",
+                format!("`config('{key}')` is an `env()` without a default"),
+            );
+            return None;
+        }
+        Some(())
     }
 
     /// `$model->relation()` (or `?->`): the related model and the filter that ties it.
