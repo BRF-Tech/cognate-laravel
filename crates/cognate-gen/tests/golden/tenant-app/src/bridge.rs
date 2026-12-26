@@ -29,8 +29,8 @@ pub fn routes(route: &mut laravel::routing::Router) {
 
 /// `tenancy()->initialize($tenant)` (stancl/tenancy): the PHP app resolves the tenant by its key
 /// (`cognate-bridge.contexts.tenant`, the `StanclTenancy` initializer) and says where its data is;
-/// the Rust app's own queries for it run on `<template connection>@<schema>`, which
-/// `cognate::context_connection` registers once (`SET search_path TO "<schema>", public`).
+/// the Rust app's own queries for it run on a connection to that schema or database, which
+/// `cognate::context_connection` registers once.
 ///
 /// Returns the context (later bridge calls run in it with `bridge.in_context(..)`) and the
 /// connection's name.

@@ -69,7 +69,9 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 	names := func(r *web.Request) (string, error) {
 		return db.SelectOne[string](r, "SELECT CONCAT(DATABASE(), ':', GROUP_CONCAT(name ORDER BY id)) FROM barges")
 	}
-	backend := func(r *web.Request) (string, error) { return db.SelectOne[string](r, "SELECT CAST(CONNECTION_ID() AS CHAR)") }
+	backend := func(r *web.Request) (string, error) {
+		return db.SelectOne[string](r, "SELECT CAST(CONNECTION_ID() AS CHAR)")
+	}
 	reads := func(r *web.Request, want string) {
 		t.Helper()
 		if got, err := names(r); err != nil || got != want {
