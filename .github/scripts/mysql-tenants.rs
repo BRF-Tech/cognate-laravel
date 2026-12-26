@@ -201,7 +201,7 @@ mod tenants {
                 assert_eq!(got, want);
                 tokio::task::yield_now().await;
             }
-            laravel::Result::Ok(())
+            Ok::<(), laravel::Error>(())
         };
         let (north, south) = ("tenant_north:n1,n2,n3", "tenant-South1:s1,s2,s3");
         let all = tokio::join!(
