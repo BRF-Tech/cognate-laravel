@@ -19,12 +19,12 @@ use laravel::db::{AssertSqlSafe, DatabaseManager};
 
 use crate::bridge::PhpContext;
 
-/// How many tenants that nothing runs in keep their MySQL connections. The server has one limit
-/// for all of them (`max_connections`, 151 by default), and PHP closes a tenant's connection with
-/// its request.
+/// How many tenants that nothing runs in keep their connections. The server has one limit for all
+/// of them (`max_connections`: 100 by default on PostgreSQL, 151 on MySQL), and PHP closes a
+/// tenant's connection with its request.
 const OPEN_TENANTS: usize = 4;
 
-/// How long an unused connection to a tenant's MySQL database stays open.
+/// How long an unused connection to a tenant's schema or database stays open.
 const TENANT_IDLE: Duration = Duration::from_secs(10);
 
 static TENANTS: Mutex<Tenants> = Mutex::new(Tenants {
@@ -32,7 +32,7 @@ static TENANTS: Mutex<Tenants> = Mutex::new(Tenants {
     unused: Vec::new(),
 });
 
-/// The MySQL tenants' connections by name.
+/// The tenants' connections by name.
 struct Tenants {
     /// How many futures run on each ([`using_context_connection`]).
     users: BTreeMap<String, usize>,
@@ -84,7 +84,7 @@ impl Drop for Use {
 }
 
 /// Runs `future` with the connection of [`context_connection`] as the default one
-/// (`laravel::db::using_connection`). A MySQL tenant's stays open while a future runs on it;
+/// (`laravel::db::using_connection`). A tenant's stays open while a future runs on it;
 /// afterwards only the last few tenants keep theirs.
 ///
 /// # Panics
@@ -119,8 +119,7 @@ pub async fn using_context_connection<F: Future>(connection: String, future: F) 
 /// ```
 ///
 /// Each schema gets its own pool, with `base`'s `max_connections`: lower it for an app with
-/// many tenants (each pool only opens connections when it is used, and closes idle ones after
-/// `idle_timeout`). On MySQL only the last four tenants that [`using_context_connection`] is
+/// many tenants. Only the last four tenants that [`using_context_connection`] is
 /// done with keep unused connections, for ten seconds at most: the server's `max_connections`
 /// counts every tenant's.
 ///
@@ -139,24 +138,20 @@ pub fn context_connection(context: &PhpContext, base: &str) -> laravel::Result<S
         )))
     })?;
     let name = format!("{base}@{place}");
-    let limited = is_mysql(context);
     let manager = laravel::db::manager();
     if !manager.connection_names().contains(&name) {
         let mut config = manager
             .configuration(base)?
             .initialize(AssertSqlSafe(start));
-        if limited
-            && config
-                .idle_timeout
-                .is_none_or(|t| Duration::from(t) > TENANT_IDLE)
+        if config
+            .idle_timeout
+            .is_none_or(|t| Duration::from(t) > TENANT_IDLE)
         {
             config.idle_timeout = Some(TENANT_IDLE.into());
         }
         manager.add_connection(name.clone(), config);
     }
-    if limited {
-        Tenants::lock().users.entry(name.clone()).or_default();
-    }
+    Tenants::lock().users.entry(name.clone()).or_default();
 
     Ok(name)
 }
