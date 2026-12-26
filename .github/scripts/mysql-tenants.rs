@@ -403,6 +403,9 @@ mod tenants {
                 ("quaybargeold", 204, all),
                 // No tenant is current in central().
                 ("quayoutside", 204, all),
+                // PHP is still in no tenant in the catch, where it writes the central database.
+                ("quaylost", 501, all),
+                ("quaycaught", 418, all),
             ] {
                 let request = app.request(Method::POST, &format!("/api/check/{route}")).header("host", "localhost").header("accept", "application/json").header("x-harbor", "north");
                 let answered = request.await.status().as_u16();

@@ -1309,6 +1309,11 @@ fn mysql_reads_columns_whose_name_is_no_rust_field_name() {
 /// stancl/tenancy `version` in the lock file. The app has no `vendor`: the package's source is
 /// never read.
 fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
+    tenant_board_and_job(parent, version, body, "")
+}
+
+/// The same with `job` before the statements of the fixture's job.
+fn tenant_board_and_job(parent: &str, version: &str, body: &str, job: &str) -> [Generated; 2] {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/tenant-app");
     let dir = tempfile::tempdir().unwrap();
@@ -1343,6 +1348,12 @@ fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
         "Tenant::on('pgsql')",
         "Tenant::on('mysql')",
     );
+    let handle = "        $note = Note::query()->find($this->noteId);";
+    change(
+        "app/Jobs/MarkNoteSeen.php",
+        handle,
+        &format!("{job}{handle}"),
+    );
     let controller = app_dir.join("app/Http/Controllers/NoteController.php");
     let text = std::fs::read_to_string(&controller).unwrap();
     let start = text
@@ -1351,7 +1362,11 @@ fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
     let end = start + text[start..].find("\n    }").unwrap();
     std::fs::write(
         &controller,
-        format!("{}        {body}{}", &text[..start], &text[end..]),
+        format!("{}        {body}{}", &text[..start], &text[end..]).replacen(
+            "use App\\Models\\Tenant;",
+            "use App\\Models\\Tenant;\nuse Illuminate\\Support\\Facades\\DB;",
+            1,
+        ),
     )
     .unwrap();
     let times =
@@ -1478,6 +1493,129 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
             let found = gaps(out, BOARD);
             if !found.iter().any(|g| g.contains(why)) {
                 bad.push(format!("target {n}: {parent} {version}: {body}: {found:?}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// After an error left the callback of `$tenant->run()` or `tenancy()->central()`, stancl/tenancy
+/// stays in the callback's tenant (`cognate-gen/tests/fixtures/tenant-errors.json`) and the
+/// generated scope doesn't. What may read the tenant then is a gap: in the `catch`, after a method
+/// that caught it, in a middleware around the request, in a job's `failed()`. The rest translates.
+#[test]
+fn what_reads_the_tenant_after_a_caught_error_of_another_tenants_callback_is_a_gap() {
+    const PACKAGE: &str = r"Stancl\Tenancy\Database\Models\Tenant";
+    const BOARD: &str = r"handler:App\Http\Controllers\NoteController@board";
+    const JOB: &str = r"job:App\Jobs\MarkNoteSeen";
+    const GAP: &str = "code after a caught error of $tenant->run() or tenancy()->central()";
+    const FAIL: &str = "abort_if($tenant === 'gone', 409);";
+    let central = format!("tenancy()->central(function () use ($tenant) {{ {FAIL} }});");
+    let run = format!("$other->run(function () use ($tenant) {{ {FAIL} }});");
+    let transaction = format!(
+        "tenancy()->central(function () use ($tenant) {{ DB::transaction(function () use ($tenant) {{ {FAIL} }}); }});"
+    );
+    let reads = "return response()->json(['notes' => Note::query()->count()]);";
+    let quiet = "return response()->json(['tenant' => $tenant]);";
+    let caught = |inside: &str, then: &str| {
+        format!(
+            "$other = Tenant::findOrFail($tenant); try {{ {inside} }} catch (\\Throwable $e) {{ {then} }} return response()->noContent();"
+        )
+    };
+    let method = |then: &str| {
+        format!(
+            "$gone = $this->gone($tenant); {then}\n    }}\n\n    private function gone(string $tenant): bool\n    {{\n        try {{ {central} }} catch (\\Throwable $e) {{ return true; }} return false;"
+        )
+    };
+    let mut bad = Vec::new();
+    for (name, body, gap) in [
+        ("central(), a query", caught(&central, reads), true),
+        ("central(), nothing", caught(&central, quiet), false),
+        ("run(), a query", caught(&run, reads), true),
+        ("run(), nothing", caught(&run, quiet), false),
+        (
+            "a transaction in central()",
+            caught(&transaction, reads),
+            true,
+        ),
+        (
+            "a transaction in central(), nothing",
+            caught(&transaction, quiet),
+            false,
+        ),
+        ("no other tenant", caught(FAIL, reads), false),
+        (
+            "the tenant's key",
+            caught(
+                &central,
+                "return response()->json(['key' => tenant()?->getTenantKey()]);",
+            ),
+            true,
+        ),
+        (
+            "a job",
+            caught(
+                &central,
+                "MarkNoteSeen::dispatch(1); return response()->noContent();",
+            ),
+            true,
+        ),
+        (
+            "back in a tenant",
+            caught(
+                &central,
+                "$n = $other->run(function () { return Note::query()->count(); }); return response()->json(['notes' => $n]);",
+            ),
+            false,
+        ),
+        ("a method caught it", method(reads), true),
+        ("a method caught it, nothing", method(quiet), false),
+        ("not caught", format!("{central} {reads}"), false),
+    ] {
+        for (n, out) in tenant_board(PACKAGE, "v3.10.1", &body).iter().enumerate() {
+            let found = gaps(out, BOARD);
+            let ok = if gap {
+                found.iter().any(|g| g.starts_with(GAP))
+            } else {
+                found.is_empty()
+            };
+            if !ok {
+                bad.push(format!("target {n}: {name}: {found:?}"));
+            }
+        }
+    }
+    // The route's middleware counts the tenant's notes after the handler; the job's `failed()`
+    // reads one.
+    for (body, job, gap) in [
+        (
+            format!("{central} {quiet}"),
+            "tenancy()->central(function () { \\App\\Models\\Tenant::findOrFail('gone'); });",
+            true,
+        ),
+        (quiet.to_owned(), "", false),
+    ] {
+        for (n, out) in tenant_board_and_job(PACKAGE, "v3.10.1", &body, job)
+            .iter()
+            .enumerate()
+        {
+            let routes: Vec<&str> = out
+                .report
+                .routes
+                .route_gaps
+                .iter()
+                .filter(|g| g.route.contains("v1/boards/"))
+                .map(|g| g.gap.as_str())
+                .collect();
+            if routes
+                .iter()
+                .any(|g| g.contains("StampNoteTitles after an error of"))
+                != gap
+            {
+                bad.push(format!("target {n}: the middleware, {gap}: {routes:?}"));
+            }
+            let found = gaps(out, JOB);
+            if found.iter().any(|g| g.starts_with(GAP)) != gap || (!gap && !found.is_empty()) {
+                bad.push(format!("target {n}: failed(), {gap}: {found:?}"));
             }
         }
     }
