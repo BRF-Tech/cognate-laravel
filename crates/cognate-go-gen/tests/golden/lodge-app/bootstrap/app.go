@@ -85,6 +85,25 @@ func configure(cfg *config.Config, env *config.Env) {
 	if _, set := env.Lookup("DB_STICKY"); !set && len(cfg.Database.ReadHosts) > 0 {
 		cfg.Database.Sticky = config.NeverSticky
 	}
+	// PHP's default database connection has no name in Laravel Go, which would refuse to start.
+	unnamed := func(connection *string) {
+		if *connection == env.String("DB_CONNECTION", "sqlite") {
+			*connection = ""
+		}
+	}
+	unnamed(&cfg.Cache.Connection)
+	unnamed(&cfg.Cache.LockConnection)
+	if cfg.Session.Driver == "database" {
+		unnamed(&cfg.Session.Connection)
+	}
+	// The app sends no job: its queue's connection is never used.
+	for name, conn := range cfg.Queue.Connections {
+		if conn.Driver == "database" {
+			conn.Connection = ""
+			cfg.Queue.Connections[name] = conn
+		}
+	}
+	cfg.Queue.Failed.Connection = ""
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	php.LaravelMajor = 13
 	php.DontFlash = []string{"current_password", "password", "password_confirmation", "pin", "card.cvc"}
