@@ -582,10 +582,26 @@ func QueueConfigured(cfg *config.Config, env *config.Env, database string) {
 	cfg.Queue.Batches.JobsTable = prefix + "job_batch_jobs"
 	all := maps.Clone(cfg.Queue.Connections)
 	for name, conn := range all {
-		// Laravel Go would refuse to start; here the request that sends a job there answers (ready).
+		// Laravel Go would refuse to start; here the request that sends a job there answers (ready). The
+		// default connection stops the start below.
 		if _, known := cfg.Database.Connections[conn.Connection]; conn.Driver == "database" && conn.Connection != "" && !known {
 			delete(cfg.Queue.Connections, name)
 		}
+	}
+	known := func(connection string) bool {
+		_, ok := cfg.Database.Connections[connection]
+
+		return connection == "" || ok
+	}
+	standard, failed := all[cfg.Queue.Default], cfg.Queue.Failed
+	if standard.Driver == "database" && !known(standard.Connection) {
+		env.Value("DB_QUEUE_CONNECTION", "", func(string) (string, error) {
+			return "", errors.New("isn't a database connection this app sets up: it has the one DB_CONNECTION names")
+		})
+	}
+	if standard.Driver != "database" && standard.Driver != "redis" && !known(failed.Connection) {
+		// The jobs run in place, and none fails into the table.
+		cfg.Queue.Failed.Connection = ""
 	}
 	if _, ok := cfg.Queue.Connections[cfg.Queue.Default]; !ok {
 		cfg.Queue.Default = "sync"
@@ -593,7 +609,7 @@ func QueueConfigured(cfg *config.Config, env *config.Env, database string) {
 	queueTables.mu.Lock()
 	defer queueTables.mu.Unlock()
 	queueTables.connections = all
-	queueTables.failed = cfg.Queue.Failed
+	queueTables.failed = failed
 	queueTables.databases = cfg.Database.Connections
 	queueTables.database = database
 	queueTables.own = map[string]bool{}

@@ -58,6 +58,53 @@ pub fn connection_name(name: String, setting: &str) -> laravel::Result<String> {
     Ok(name)
 }
 
+/// Stops the start where the sessions, the cache or the queue are kept in the database
+/// (`SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION`) on a connection this app doesn't have: the
+/// first request to use it would fail after what it had written. `jobs`: the app sends jobs. `store`:
+/// the connection of PHP's cache store (src/php_cache.rs).
+pub fn known_connections(jobs: bool, store: Option<String>) -> laravel::Result<()> {
+    use laravel::config::cache::StoreConfig;
+    use laravel::config::queue::{ConnectionConfig, FailedJobs};
+    let config = laravel::config();
+    let mut asked: Vec<(&str, Option<String>)> = Vec::new();
+    let laravel::config::session::Session { driver, connection, .. } = &config.session;
+    if matches!(driver, laravel::config::session::Driver::Database) {
+        asked.push(("SESSION_CONNECTION", connection.clone()));
+    }
+    let stores = &config.cache.stores;
+    let kept = match stores.get(&config.cache.default) {
+        Some(StoreConfig::Failover(_)) => stores.get("database"),
+        kept => kept,
+    };
+    if let Some(StoreConfig::Database(kept)) = kept {
+        asked.push(("DB_CACHE_CONNECTION", kept.connection.clone()));
+        asked.push(("DB_CACHE_LOCK_CONNECTION", kept.lock_connection.clone()));
+    }
+    asked.push(("the cache store in config/cache.php", store));
+    let queue = config.queue.connections.get(&config.queue.default);
+    if jobs {
+        if let Some(ConnectionConfig::Database(queue)) = queue {
+            asked.push(("DB_QUEUE_CONNECTION", queue.connection.clone()));
+        }
+        if let Some(ConnectionConfig::Database(_) | ConnectionConfig::Redis(_)) = queue
+            && let FailedJobs::Database(failed) = &config.queue.failed
+        {
+            asked.push(("DB_QUEUE_FAILED_CONNECTION", failed.connection.clone()));
+        }
+    }
+    let database = &config.database;
+    for (setting, name) in asked {
+        let name = name.unwrap_or_default();
+        if !name.is_empty() && name != database.default && !database.connections.contains_key(&name) {
+            return Err(laravel::Error::msg(format!(
+                "{setting} names the database connection `{name}`, which this app doesn't set up: it has the one DB_CONNECTION names, `{}`",
+                database.default
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// What `answer` stops the generated code for ([`not_translated`]), before the app's first write.
 /// Any other error is PHP's, which the write itself raises.
 pub fn only_stops<T>(answer: laravel::Result<T>) -> laravel::Result<()> {

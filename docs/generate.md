@@ -1864,6 +1864,18 @@ Tests: each generated file that raises a guard asserts it with `src/errors.rs`'s
 `guard_tests::assert_guard`, and `what_isnt_translated_answers_through_one_helper` (both targets)
 reads every golden app's source for a guard raised another way.
 
+<a id="connections-a-setting-names"></a>
+
+### Connections a setting names
+
+The generated app has the one database connection `DB_CONNECTION` names. With `SESSION_DRIVER`,
+`CACHE_STORE` or `QUEUE_CONNECTION` on the database, `SESSION_CONNECTION`, `DB_CACHE_CONNECTION`,
+`DB_CACHE_LOCK_CONNECTION`, `DB_QUEUE_CONNECTION` and `DB_QUEUE_FAILED_CONNECTION` may name another. PHP
+opens it; the generated app doesn't start, on both targets, and the error has the setting and the
+connection: a request would fail there after its first write. An empty name is the default connection.
+The queue's settings count in an app that sends jobs. A job sent to another queue connection than the
+default one is asked for before the request writes, and answers 501.
+
 ### A 501 after a write
 
 A known limit. The generated code doesn't put a handler's writes into a transaction PHP doesn't
@@ -3765,6 +3777,9 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
   middleware runs. While the queue can't be used, such a route answers 501 also to a request the
   middleware would refuse. A job that a later middleware sends is checked where that middleware
   starts.
+- `QUEUE_CONNECTION` on a queue in the database whose `DB_QUEUE_CONNECTION` or
+  `DB_QUEUE_FAILED_CONNECTION` names a connection the app doesn't have [stops the
+  start](#connections-a-setting-names).
 - What fails after that fails as in PHP: an after-commit job whose push fails leaves
   `DB::transaction()` as an error, with the rows committed.
 

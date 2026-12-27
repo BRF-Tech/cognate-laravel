@@ -171,6 +171,9 @@ test_rust() (
     tenant_rows rust_schema
     export QUEUE_CONNECTION=database DB_QUEUE_CONNECTION=mysql
     cargo test --lib mysql:: -- --nocapture
+    # A setting that names a connection the application doesn't have stops its start.
+    env -u DB_QUEUE_CONNECTION cargo test --lib -- --exact boot::a_connection_the_app_does_not_have_stops_the_start | tee "$work/start.rust"
+    grep -q '^test result: ok. 1 passed' "$work/start.rust"
     sql rust_schema -e 'TRUNCATE barges'
 )
 test_go() (
@@ -185,6 +188,8 @@ test_go() (
     tenant_rows go_schema
     export QUEUE_CONNECTION=database DB_QUEUE_CONNECTION=mysql
     go test -count=1 -v ./bootstrap
+    env -u DB_QUEUE_CONNECTION go test -count=1 -v . -run '^(TestAConnectionTheAppDoesNotHaveStopsTheStart|TestPHPsConnectionNameStartsTheApp)$' | tee "$work/start.go"
+    [[ $(grep -c '^--- PASS: Test' "$work/start.go") == 2 ]]
     sql go_schema -e 'TRUNCATE barges'
     go test -count=1 -v ./php -run '^TestMySQLColumnValues$'
 )

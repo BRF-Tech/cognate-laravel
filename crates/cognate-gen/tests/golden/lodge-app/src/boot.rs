@@ -27,6 +27,57 @@ async fn boot(app: laravel::Application) {
     app.get("/cognate-boot-check").await.assert_status(404_u16);
 }
 
+/// The app sends jobs.
+const SENDS_JOBS: bool = false;
+/// It does, and config/queue.php reads `DB_QUEUE_CONNECTION`.
+const QUEUE_NAMED: bool = false;
+
+/// Sessions, a cache or a queue in the database, on a connection the app doesn't have, stop the start,
+/// and the error has both names. No name, the default connection's one and another driver start it.
+#[laravel::test(app = boot_app)]
+async fn a_connection_the_app_does_not_have_stops_the_start(app: laravel::Application) {
+    let default = app.config().database.default.clone();
+    let mut wrong = Vec::new();
+    for (setting, driver, other, stops) in [
+        ("SESSION_CONNECTION", "SESSION_DRIVER", "memory", true),
+        ("DB_CACHE_CONNECTION", "CACHE_STORE", "memory", true),
+        ("DB_CACHE_LOCK_CONNECTION", "CACHE_STORE", "memory", true),
+        ("DB_QUEUE_CONNECTION", "QUEUE_CONNECTION", "sync", QUEUE_NAMED),
+        ("DB_QUEUE_FAILED_CONNECTION", "QUEUE_CONNECTION", "sync", SENDS_JOBS),
+    ] {
+        for (driven, name, stops) in [
+            ("database", "nowhere", stops),
+            ("database", "", false),
+            ("database", default.as_str(), false),
+            (other, "nowhere", false),
+        ] {
+            let started = crate::configure()
+                .for_testing(env!("CARGO_MANIFEST_DIR"))
+                .with_envs([
+                    ("COGNATE_BRIDGE_URL", "http://127.0.0.1:9"),
+                    ("QUEUE_CONNECTION", "sync"),
+                    ("CACHE_STORE", "memory"),
+                    ("SESSION_DRIVER", "memory"),
+                ])
+                .with_envs([(driver, driven), (setting, name)])
+                .create()
+                .boot()
+                .await;
+            let right = match &started {
+                Ok(()) => !stops,
+                Err(error) => {
+                    let text = format!("{error:#}");
+                    stops && text.contains(setting) && text.contains("`nowhere`")
+                }
+            };
+            if !right {
+                wrong.push(format!("{driver}={driven} {setting}={name}: {started:?}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// The `errors::` views whose page the app refuses (`REFUSED_VIEWS` in `src/errors.rs`: the
 /// generator has no copy of its Laravel major's): such a page answers 501.
 const REFUSED_PAGES: &[&str] = &[];

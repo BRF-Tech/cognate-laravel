@@ -582,6 +582,9 @@ pub fn render(c: &Config) -> String {
     s.push_str(
         "        // `CacheManager::resolve()`.\n        other => Err(crate::errors::Exception::app(\n            &[\"InvalidArgumentException\", \"LogicException\", \"Exception\", \"Throwable\"],\n            format!(\"Cache store [{other}] is not defined.\"),\n            Vec::new(),\n        )),\n    }\n}\n",
     );
+    s.push_str(
+        "\n/// The database connection the store names, if it is kept there: one the app doesn't have stops its\n/// start (`crate::php::known_connections`).\npub fn connection() -> Option<String> {\n    match store() {\n        Ok(Store::Database { connection, .. }) => connection,\n        _ => None,\n    }\n}\n",
+    );
     s
 }
 

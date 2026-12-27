@@ -89,8 +89,13 @@ func configure(cfg *config.Config, env *config.Env) {
 			*connection = ""
 		}
 	}
-	unnamed(&cfg.Cache.Connection)
-	unnamed(&cfg.Cache.LockConnection)
+	if cfg.Cache.Store == "database" || cfg.Cache.Store == "failover" {
+		unnamed(&cfg.Cache.Connection)
+		unnamed(&cfg.Cache.LockConnection)
+	} else {
+		// Nothing is kept there.
+		cfg.Cache.Connection, cfg.Cache.LockConnection = "", ""
+	}
 	if cfg.Session.Driver == "database" {
 		unnamed(&cfg.Session.Connection)
 	}
