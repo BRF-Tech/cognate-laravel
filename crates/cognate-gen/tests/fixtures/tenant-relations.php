@@ -79,7 +79,7 @@ namespace {
     $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
     $cases = [];
     foreach ([['/api/v1/central/key-owners', null], ['/api/v1/key-owners', 'south'], ['/api/v1/key-owners', 'north']] as [$at, $tenant]) {
-        foreach (['', '/1/tenant', '/2/tenant', '/5/tenant', '/8/tenant', '/9/tenant', '/1/keys', '/2/keys', '/8/keys'] as $path) {
+        foreach (['', '/1/tenant', '/2/tenant', '/5/tenant', '/8/tenant', '/9/tenant', '/1/keys', '/2/keys', '/8/keys', '/9/keys'] as $path) {
             $server = ['HTTP_ACCEPT' => 'application/json'] + ($tenant === null ? [] : ['HTTP_X_ACCESS_KEY' => $tenant]);
             $request = Illuminate\Http\Request::create($at.$path, 'GET', server: $server);
             $response = $kernel->handle($request);

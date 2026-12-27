@@ -12,12 +12,33 @@ use crate::tenant_jobs::{admin, run, tenant_app};
 
 const DATABASE: &str = "cognate_tenant_relations_rust";
 
+/// The variable config/tenancy.php names the central connection with. The generated code reads it
+/// from the process, as PHP does.
+const CENTRAL: &str = "DB_CONNECTION";
+
 #[laravel::test(app = admin)]
 async fn central_models_are_related_on_the_central_connection_on_postgres() -> laravel::Result<()> {
     let Some(given) = postgres_url() else {
         eprintln!("not checked: COGNATE_SKIP_PG_TESTS leaves PostgreSQL out");
         return Ok(());
     };
+    if std::env::var(CENTRAL).as_deref() != Ok("pgsql") {
+        let out = std::process::Command::new(std::env::current_exe()?)
+            .args([
+                "--exact",
+                "--nocapture",
+                "tenant_relations::central_models_are_related_on_the_central_connection_on_postgres",
+            ])
+            .env(CENTRAL, "pgsql")
+            .output()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            out.status.success() && text.contains("1 passed"),
+            "{text}\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        return Ok(());
+    }
     let url = regex::Regex::new(r"^(postgres(?:ql)?://[^/?]*/)[A-Za-z0-9_-]+")
         .unwrap()
         .replace(&given, format!("${{1}}{DATABASE}"))
@@ -28,7 +49,7 @@ async fn central_models_are_related_on_the_central_connection_on_postgres() -> l
         serde_json::from_str(include_str!("../../fixtures/tenant-relations-rows.json")).unwrap();
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/tenant-relations.json")).unwrap();
-    assert_eq!(cases.len(), 27);
+    assert_eq!(cases.len(), 30);
 
     let drop = format!("DROP DATABASE IF EXISTS {DATABASE} WITH (FORCE)");
     run(&drop).await?;

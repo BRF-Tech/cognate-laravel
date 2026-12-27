@@ -20,7 +20,7 @@ func TestCentralModelsAreRelatedOnTheCentralConnection(t *testing.T) {
 		Status             int
 	}
 	read(t, "tenant-relations.json", &cases)
-	if len(cases) != 27 {
+	if len(cases) != 30 {
 		t.Fatalf("%d cases", len(cases))
 	}
 	for _, want := range cases {
