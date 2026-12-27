@@ -825,8 +825,9 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
             // route-methods table's rows, the barges routes', for validate-order.json's, the
             // chests routes', for row-routes.json's, the shelves routes', for api-resources.json's,
             // the hampers routes', for typed-reads.json's, the satchels routes', for
-            // written-models.json's, the skeins routes', for skein-values.json's, and the coupons
-            // routes', for coupon-rolls.json's.
+            // written-models.json's, the skeins routes', for skein-values.json's, the logbook
+            // routes', for named-connections.json's, and the coupons routes', for
+            // coupon-rolls.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
                 [
@@ -863,6 +864,21 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "HamperStoreInput",
                     "HamperWeighInput",
                     "LedgerStoreInput",
+                    "LogbookAddInput",
+                    "LogbookChangeInput",
+                    "LogbookDeepenInput",
+                    "LogbookDropInput",
+                    "LogbookEraseInput",
+                    "LogbookKeepInput",
+                    "LogbookLowerInput",
+                    "LogbookMakeInput",
+                    "LogbookOpenInput",
+                    "LogbookRenewInput",
+                    "LogbookReopenInput",
+                    "LogbookRereadInput",
+                    "LogbookShowInput",
+                    "LogbookSinkInput",
+                    "LogbookWriteInput",
                     "RaftShowInput",
                     "SatchelCarryInput",
                     "SatchelChangeInput",
@@ -1022,6 +1038,21 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "HamperStoreInput",
             "HamperWeighInput",
             "LedgerStoreInput",
+            "LogbookAddInput",
+            "LogbookChangeInput",
+            "LogbookDeepenInput",
+            "LogbookDropInput",
+            "LogbookEraseInput",
+            "LogbookKeepInput",
+            "LogbookLowerInput",
+            "LogbookMakeInput",
+            "LogbookOpenInput",
+            "LogbookRenewInput",
+            "LogbookReopenInput",
+            "LogbookRereadInput",
+            "LogbookShowInput",
+            "LogbookSinkInput",
+            "LogbookWriteInput",
             "SatchelCarryInput",
             "SatchelChangeInput",
             "SatchelOpenInput",
