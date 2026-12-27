@@ -17,6 +17,7 @@ use super::try_::TryS;
 use super::walk::{OnCall, Visit, each_call, each_call_in_stmt, each_call_in_stmts};
 use super::worker::WorkerS;
 use super::{E, S, T};
+use crate::php_ir::{ExprKind, RtFn};
 use crate::report::{Gap, GapClass};
 
 pub(crate) const GAP: &str =
@@ -440,6 +441,8 @@ fn quiet(v: Visit<'_>) -> bool {
             | E::Input(_)
             | E::JsonTruthy(_)
             | E::JsonGet { .. } => true,
+            // What its parts bind is asked by itself, and so is a member of the app's it runs.
+            E::Island { value, .. } => value.every(&only_computes),
             E::App(a) => matches!(
                 **a,
                 AppE::Call { .. }
@@ -499,5 +502,176 @@ fn quiet(v: Visit<'_>) -> bool {
         | Visit::ViewComputed { .. }
         | Visit::Login
         | Visit::Dispatch(_) => false,
+    }
+}
+
+/// Whether a part of an expression over PHP's values only computes from the ones it is given: a
+/// literal, a variable, an operator, a `match`, a built-in function. `config()` isn't one, since
+/// a tenant may have settings of its own; nor is a call of the app's code.
+fn only_computes(kind: &ExprKind) -> bool {
+    match kind {
+        ExprKind::Str(_)
+        | ExprKind::Int(_)
+        | ExprKind::Float(_)
+        | ExprKind::Bool(_)
+        | ExprKind::Null
+        | ExprKind::RawInt(_)
+        | ExprKind::Const(_)
+        | ExprKind::Var(_)
+        | ExprKind::Prop { .. }
+        | ExprKind::NonNull(_)
+        | ExprKind::EnumCase { .. }
+        | ExprKind::EnumValue(_)
+        | ExprKind::EnumFrom { .. }
+        | ExprKind::ClassConst { .. }
+        | ExprKind::Owned(_)
+        | ExprKind::Cloned(_)
+        | ExprKind::Widen(_)
+        | ExprKind::SomeOf(_)
+        | ExprKind::Upcast(_)
+        | ExprKind::ToValue { .. }
+        | ExprKind::FromValue { .. }
+        | ExprKind::Truthy(_)
+        | ExprKind::ToStr(_)
+        | ExprKind::IntValue(_)
+        | ExprKind::Not(_)
+        | ExprKind::Logic { .. }
+        | ExprKind::FloatArith { .. }
+        | ExprKind::Cmp { .. }
+        | ExprKind::Bit { .. }
+        | ExprKind::FloatNeg(_)
+        | ExprKind::BitNot(_)
+        | ExprKind::IntFrom(_)
+        | ExprKind::FloatMath { .. }
+        | ExprKind::IsNone(_)
+        | ExprKind::ValueIsNull(_)
+        | ExprKind::IsInstance { .. }
+        | ExprKind::ArrayLit(_)
+        | ExprKind::Closure(_)
+        | ExprKind::Ternary { .. }
+        | ExprKind::Elvis { .. }
+        | ExprKind::Bound
+        | ExprKind::Match(_)
+        | ExprKind::Coalesce { .. }
+        | ExprKind::Isset(_)
+        | ExprKind::Empty(_)
+        | ExprKind::Throw(_)
+        | ExprKind::ArrExcept { .. } => true,
+        ExprKind::Rt { f, .. } => computes(*f),
+        ExprKind::This
+        | ExprKind::Ref { .. }
+        | ExprKind::DerefRef(_)
+        | ExprKind::OptRef(_)
+        | ExprKind::New { .. }
+        | ExprKind::StaticCall { .. }
+        | ExprKind::MethodCall { .. }
+        | ExprKind::NullsafeCall { .. }
+        | ExprKind::IncDec { .. }
+        | ExprKind::ContainerBuild(_)
+        | ExprKind::Scoped { .. }
+        | ExprKind::Hole => false,
+    }
+}
+
+/// Whether a runtime function only computes from its arguments, or gives a random number or the
+/// time.
+fn computes(f: RtFn) -> bool {
+    match f {
+        RtFn::Strlen
+        | RtFn::Substr
+        | RtFn::Strtoupper
+        | RtFn::Strtolower
+        | RtFn::Ucfirst
+        | RtFn::Bin2hex
+        | RtFn::Base64Encode
+        | RtFn::Base64Decode
+        | RtFn::Trim
+        | RtFn::Rtrim
+        | RtFn::Ltrim
+        | RtFn::Strtr
+        | RtFn::StrReplace
+        | RtFn::StrContains
+        | RtFn::StrStartsWith
+        | RtFn::StrEndsWith
+        | RtFn::StrPad
+        | RtFn::StrRepeat
+        | RtFn::Implode
+        | RtFn::Explode
+        | RtFn::Sprintf
+        | RtFn::NumberFormat
+        | RtFn::NumberFormatLong
+        | RtFn::NumberFormatValue
+        | RtFn::Hexdec
+        | RtFn::Dechex
+        | RtFn::Hash
+        | RtFn::HashHmac
+        | RtFn::HashEquals
+        | RtFn::JsonEncode
+        | RtFn::JsonDecodeAssoc
+        | RtFn::Concat
+        | RtFn::IntToStr
+        | RtFn::FloatToStr
+        | RtFn::BoolToStr
+        | RtFn::ToStr
+        | RtFn::Count
+        | RtFn::ArrayRand
+        | RtFn::ArrayValues
+        | RtFn::ArrayKeys
+        | RtFn::ArraySum
+        | RtFn::ArrayFlip
+        | RtFn::ArrayDiffKey
+        | RtFn::ArrayFill
+        | RtFn::InArray
+        | RtFn::ArrayKeyExists
+        | RtFn::ArrayIsList
+        | RtFn::ArrayMerge
+        | RtFn::ArrayMap
+        | RtFn::ArrayFilter
+        | RtFn::ArrayFilterTruthy
+        | RtFn::IsArray
+        | RtFn::IsInt
+        | RtFn::IsString
+        | RtFn::IsNumeric
+        | RtFn::Get
+        | RtFn::ToArray
+        | RtFn::IntAdd
+        | RtFn::IntSub
+        | RtFn::IntMul
+        | RtFn::IntMod
+        | RtFn::Intdiv
+        | RtFn::Add
+        | RtFn::Sub
+        | RtFn::Mul
+        | RtFn::Div
+        | RtFn::Fdiv
+        | RtFn::Modulo
+        | RtFn::Pow
+        | RtFn::Neg
+        | RtFn::Shl
+        | RtFn::Shr
+        | RtFn::Round
+        | RtFn::RoundValue
+        | RtFn::Abs
+        | RtFn::Min
+        | RtFn::Max
+        | RtFn::FloatToInt
+        | RtFn::ToInt
+        | RtFn::ToFloat
+        | RtFn::Compare
+        | RtFn::Lt
+        | RtFn::Le
+        | RtFn::Gt
+        | RtFn::Ge
+        | RtFn::Identical
+        | RtFn::LooseEq
+        | RtFn::MtSrand
+        | RtFn::MtRand
+        | RtFn::MtRandRange
+        | RtFn::MtGetrandmax
+        | RtFn::RandomInt
+        | RtFn::RandomBytes
+        | RtFn::Time
+        | RtFn::NowTimestamp => true,
+        RtFn::Config => false,
     }
 }

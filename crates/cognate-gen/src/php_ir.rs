@@ -1200,6 +1200,23 @@ impl Expr {
     }
 }
 
+impl Expr {
+    /// Whether `test` holds for the expression and every one inside it, closures and nested
+    /// statements included.
+    pub fn every(&self, test: &dyn Fn(&ExprKind) -> bool) -> bool {
+        fn stmt(s: &mut Stmt, ok: &std::cell::Cell<bool>, test: &dyn Fn(&ExprKind) -> bool) {
+            s.for_each_child_mut(&mut |s| stmt(s, ok, test), &mut |x| expr(x, ok, test));
+        }
+        fn expr(e: &mut Expr, ok: &std::cell::Cell<bool>, test: &dyn Fn(&ExprKind) -> bool) {
+            ok.set(ok.get() && test(&e.kind));
+            e.for_each_child_mut(&mut |s| stmt(s, ok, test), &mut |x| expr(x, ok, test));
+        }
+        let ok = std::cell::Cell::new(true);
+        expr(&mut self.clone(), &ok, test);
+        ok.get()
+    }
+}
+
 impl Block {
     /// The members of the app's classes the statements run ([`member_key`]).
     pub fn callees(&self) -> Vec<String> {
