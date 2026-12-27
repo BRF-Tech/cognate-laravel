@@ -336,17 +336,14 @@ func TestForwardTimeoutCoversTheHeadersOnly(t *testing.T) {
 	})
 	ctx := context.Background()
 
-	s.forward = func(w http.ResponseWriter, _ *http.Request, nonce string) {
-		time.Sleep(500 * time.Millisecond)
-		s.signForward(w, nonce, http.StatusOK)
-	}
-	_, err := client.Forward(ctx, browser("GET", "/admin", nil), visitor)
-	if timeout, ok := errors.AsType[*TimeoutError](err); !ok || timeout.Queued {
-		t.Errorf("slow headers: %v", err)
-	}
+	// One answer for both requests: the first one's handler still runs when the second is sent.
+	s.forward = func(w http.ResponseWriter, r *http.Request, nonce string) {
+		if strings.HasSuffix(r.URL.Path, "/slow") {
+			time.Sleep(500 * time.Millisecond)
+			s.signForward(w, nonce, http.StatusOK)
 
-	// Headers in time, then a body slower than the timeout: it streams to the end.
-	s.forward = func(w http.ResponseWriter, _ *http.Request, nonce string) {
+			return
+		}
 		s.signForward(w, nonce, http.StatusOK)
 		for range 5 {
 			w.Write([]byte("tick "))
@@ -354,7 +351,13 @@ func TestForwardTimeoutCoversTheHeadersOnly(t *testing.T) {
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
-	answer, err := client.Forward(ctx, browser("GET", "/admin", nil), visitor)
+	_, err := client.Forward(ctx, browser("GET", "/admin/slow", nil), visitor)
+	if timeout, ok := errors.AsType[*TimeoutError](err); !ok || timeout.Queued {
+		t.Errorf("slow headers: %v", err)
+	}
+
+	// Headers in time, then a body slower than the timeout: it streams to the end.
+	answer, err := client.Forward(ctx, browser("GET", "/admin/ticks", nil), visitor)
 	if err != nil {
 		t.Fatal(err)
 	}
