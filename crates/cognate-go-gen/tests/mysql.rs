@@ -1527,8 +1527,40 @@ fn what_reads_the_tenant_after_a_caught_error_of_another_tenants_callback_is_a_g
             "$gone = $this->gone($tenant); {then}\n    }}\n\n    private function gone(string $tenant): bool\n    {{\n        try {{ {central} }} catch (\\Throwable $e) {{ return true; }} return false;"
         )
     };
+    // The `catch` throws the exception a method makes of the caught one.
+    let mapped = |first: &str, text: &str| {
+        format!(
+            r#"try {{ {central} }} catch (\RuntimeException $e) {{ throw $this->refused($e); }} {quiet}
+    }}
+
+    private function refused(\RuntimeException $e): \App\Exceptions\NoteException
+    {{
+        {first}
+        $code = $e->getMessage();
+        $status = $code === 'closed' || $code === 'used_up' ? 409 : 422;
+
+        return new \App\Exceptions\NoteException({text}, $code, $status);"#
+        )
+    };
+    let words = "match ($code) { 'closed' => 'It is closed.', 'used_up' => 'None is left.', default => 'It failed.' }";
     let mut bad = Vec::new();
     for (name, body, gap) in [
+        ("an exception of the caught one", mapped("", words), false),
+        (
+            "an exception of the caught one, after a query",
+            mapped("$left = Note::query()->count();", words),
+            true,
+        ),
+        (
+            "an exception of the caught one, with a query",
+            mapped("", "'Of '.Note::query()->count()"),
+            true,
+        ),
+        (
+            "an exception of the caught one, after the tenant's key",
+            mapped("$key = tenant()?->getTenantKey();", words),
+            true,
+        ),
         ("central(), a query", caught(&central, reads), true),
         ("central(), nothing", caught(&central, quiet), false),
         ("run(), a query", caught(&run, reads), true),
