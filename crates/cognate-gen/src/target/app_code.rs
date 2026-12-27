@@ -2066,6 +2066,12 @@ fn clauses(q: &AppQuery) -> String {
             }
             "eq_raw" => {
                 let _ = write!(s, ".filter({m}::{f}.eq({}))", top(v));
+                // A relation's query also asks for a foreign key that isn't null, so a null key
+                // finds no row.
+                if matches!(v, E::App(a) if matches!(&**a, AppE::Column { col, .. } if col.from_opt))
+                {
+                    let _ = write!(s, ".filter({m}::{f}.is_not_null())");
+                }
             }
             "like" => {
                 let _ = write!(s, ".filter({})", clause(m, f, op, &top(v)));

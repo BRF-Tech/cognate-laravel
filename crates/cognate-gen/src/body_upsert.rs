@@ -718,6 +718,16 @@ impl T<'_, '_> {
             return None;
         }
         for (f, _, v) in q.filters.iter().filter(|(_, op, _)| *op == "eq_raw") {
+            // PHP's query asks for a foreign key that isn't null too, so it never finds a row by a
+            // null key, and creates one.
+            if matches!(v, E::App(a) if matches!(&**a, AppE::Column { col, .. } if col.from_opt)) {
+                gap(
+                    self,
+                    "on a relation keyed on a column that may be null",
+                    format!("`{f}`"),
+                );
+                return None;
+            }
             find.push((f.clone(), v.clone()));
         }
         let mut stamps = Vec::new();

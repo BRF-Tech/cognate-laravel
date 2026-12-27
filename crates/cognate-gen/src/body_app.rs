@@ -9943,11 +9943,18 @@ impl T<'_, '_> {
             );
             return Some(None);
         }
-        if local.nullable {
-            // Laravel asks for no row where the key is null.
+        let Some(key) = field_ty(&local.ty) else {
             self.app_gap(
                 line,
-                "query on a relation keyed on a column that may be null",
+                "query on a relation keyed on a column of this type",
+                format!("`{model}::{method}()`: `{local_col}`"),
+            );
+            return Some(None);
+        };
+        if local.nullable && !fk.nullable {
+            self.app_gap(
+                line,
+                "query on a relation whose key may be null and whose foreign key may not",
                 format!("`{model}::{method}()`: `{local_col}`"),
             );
             return Some(None);
@@ -9970,14 +9977,18 @@ impl T<'_, '_> {
         } else {
             o.clone()
         };
-        let key = field_ty(&local.ty).unwrap_or(Ty::Int);
+        let key = if local.nullable {
+            Ty::Opt(Box::new(key))
+        } else {
+            key
+        };
         let parent_key = E::Field(Box::new(base), local.name.clone(), key);
         let value = E::App(Box::new(AppE::Column {
             value: Box::new(parent_key),
             col: ColTy {
                 ty: fk.ty.clone(),
-                nullable: false,
-                from_opt: false,
+                nullable: local.nullable,
+                from_opt: local.nullable,
                 encrypted: false,
             },
         }));
