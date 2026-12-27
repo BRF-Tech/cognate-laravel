@@ -2,7 +2,7 @@
 
 **Run one Laravel app across PHP, Rust and Go.** Cognate connects a Laravel PHP app to Laravel Rust and Laravel Go, and translates PHP code to either of them by rules. No LLM is involved.
 
-> **Status: beta (VERSION).** Run generated code against test data, and compare every route with PHP before you rely on it. The packages aren't on crates.io or Packagist yet, so you [build it from source](docs/getting-started.md).
+> **Status: beta (0.1.0-beta.1).** Run generated code against test data, and compare every route with PHP before you rely on it. The packages aren't on crates.io or Packagist yet, so you [build it from source](docs/getting-started.md).
 
 You don't have to rewrite an app, or wait until every Composer package exists in another language. The PHP app keeps running, and you move the parts you want to move.
 
