@@ -2263,10 +2263,7 @@ fn query(q: &AppQuery) -> String {
     let run = match &q.connection {
         None => run,
         Some(c) => {
-            let conn = match c.strip_prefix("config:") {
-                Some(key) => super::setting_connection(key),
-                None => format!("{}.to_owned()", lit(c)),
-            };
+            let conn = super::connection(c);
             format!(
                 "laravel::db::using_connection({conn}, async {{ Ok::<_, laravel::Error>({run}) }}).await?"
             )

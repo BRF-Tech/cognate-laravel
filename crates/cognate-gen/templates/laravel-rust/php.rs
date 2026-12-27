@@ -47,6 +47,11 @@ pub fn connection_name(name: String, setting: &str) -> laravel::Result<String> {
             "a model whose connection has no name: `config('{setting}')` is empty"
         )));
     }
+    if laravel::db::connection(&name).is_err() {
+        return Err(not_translated(format!(
+            "a query on the connection `{name}`, which `config('{setting}')` names: this app has the one DB_CONNECTION names"
+        )));
+    }
     Ok(name)
 }
 

@@ -137,13 +137,9 @@ var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 	switch own {
 	case "GET|HEAD //{account}.params.test/params/host/{id}",
 		"GET|HEAD api/counts/odd",
-		"GET|HEAD api/logbook/above/{id}",
-		"GET|HEAD api/logbook/below/{id}",
-		"GET|HEAD api/logbook/beside/{id}",
 		"GET|HEAD api/logbook/count",
 		"GET|HEAD api/logbook/list",
 		"GET|HEAD api/logbook/pairs",
-		"GET|HEAD api/logbook/read/{id}",
 		"GET|HEAD api/pages/counted",
 		"GET|HEAD ledger-givers",
 		"GET|HEAD params/swap/{a}/{b}",

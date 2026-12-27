@@ -17,7 +17,7 @@ pub async fn tenant_from_access_key(mut request: Request, next: Next) -> laravel
         return Err(crate::errors::Exception::http(401, "Send an access key.".to_owned()));
     };
     let digest = crate::http::middleware::sha256_hex(&given.clone());
-    let entry = laravel::db::using_connection("pgsql", async { Ok::<_, laravel::Error>(KeyIndex::query().filter(KeyIndex::digest.eq(digest.clone())).first().await?) }).await?;
+    let entry = laravel::db::using_connection(laravel::config().database.default.clone(), async { Ok::<_, laravel::Error>(KeyIndex::query().filter(KeyIndex::digest.eq(digest.clone())).first().await?) }).await?;
     let Some(entry) = entry.clone() else {
         return Err(crate::errors::Exception::http(401, "Unknown access key.".to_owned()));
     };

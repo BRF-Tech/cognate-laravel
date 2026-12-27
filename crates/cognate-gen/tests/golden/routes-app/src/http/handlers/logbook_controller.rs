@@ -16,22 +16,28 @@ use crate::http::inputs::logbook_controller_inputs::*;
 ///
 /// Routes: `GET|HEAD api/logbook/above/{id}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:177` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:177
+/// - undefined variable at app/Http/Controllers/LogbookController.php:178
+/// - undefined variable at app/Http/Controllers/LogbookController.php:178
+/// - undefined variable at app/Http/Controllers/LogbookController.php:182
+/// - undefined variable at app/Http/Controllers/LogbookController.php:182
+/// - ->name at app/Http/Controllers/LogbookController.php:182
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn above(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LogbookController::above(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    let book = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(Logbook::query().filter(Logbook::id.eq(id)).first().await?) }).await?;
-    let Some(book) = book.clone() else {
-        return Err(crate::errors::Exception::http(404, String::new()));
-    };
-    Ok(Json(serde_json::json!({ "above": (crate::php::json_finite(&(laravel::db::using_connection("reporting", async { Ok::<_, laravel::Error>({ let cognate_of = book.clone(); match cognate_of.barge_id { Some(key) => Logbook::query().filter(Logbook::id.eq(key)).first().await?, None => None } }) }).await?.map(|m| m.name)))?) })).checked()?.into_response())
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LogbookController.php:177, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@add` (app/Http/Controllers/LogbookController.php:167).
 ///
 /// Routes: `POST api/logbook/add`.
 ///
-/// cognate: body not translated (not translated yet: use of a model with a connection of its own without a query of its own).
-/// - use of a model with a connection of its own without a query of its own at app/Http/Controllers/LogbookController.php:170: `Logbook`
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:170: `Logbook` on `reporting`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:172: `$book`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:172: `$book`
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn add() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@add isn't translated (see cognate/report.json)"))
@@ -55,81 +61,84 @@ pub async fn apart(Params(id_text): Params<String>) -> laravel::Result<Response>
 ///
 /// Routes: `GET|HEAD api/logbook/below/{id}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:187` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:187
+/// - undefined variable at app/Http/Controllers/LogbookController.php:188
+/// - undefined variable at app/Http/Controllers/LogbookController.php:188
+/// - ->…->count() at app/Http/Controllers/LogbookController.php:192
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn below(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LogbookController::below(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    let book = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(Logbook::query().filter(Logbook::id.eq(id)).first().await?) }).await?;
-    let Some(book) = book.clone() else {
-        return Err(crate::errors::Exception::http(404, String::new()));
-    };
-    Ok(Json(serde_json::json!({ "below": (crate::php::json_finite(&(laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(i64::try_from(Logbook::query().filter(Logbook::barge_id.eq(book.id)).count().await?).unwrap_or(i64::MAX)) }).await?))?) })).checked()?.into_response())
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LogbookController.php:187, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@beside` (app/Http/Controllers/LogbookController.php:211).
 ///
 /// Routes: `GET|HEAD api/logbook/beside/{id}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:213` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:213
+/// - undefined variable at app/Http/Controllers/LogbookController.php:214
+/// - undefined variable at app/Http/Controllers/LogbookController.php:214
+/// - ->…->count() at app/Http/Controllers/LogbookController.php:218
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn beside(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LogbookController::beside(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    let book = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(Logbook::query().filter(Logbook::id.eq(id)).first().await?) }).await?;
-    let Some(book) = book.clone() else {
-        return Err(crate::errors::Exception::http(404, String::new()));
-    };
-    Ok(Json(serde_json::json!({ "beside": (crate::php::json_finite(&(laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(i64::try_from(Logbook::query().filter(Logbook::barge_id.eq(book.barge_id.clone())).filter(Logbook::barge_id.is_not_null()).count().await?).unwrap_or(i64::MAX)) }).await?))?) })).checked()?.into_response())
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LogbookController.php:213, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@change` (app/Http/Controllers/LogbookController.php:96).
 ///
 /// Routes: `POST api/logbook/change`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:100` (its first write); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:100
-#[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn change(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookChangeInput>(&mut request, &[]).await?;
-    let twin = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(match Twin::query().filter(Twin::name.eq(crate::http::rules::text("name", data.index("name")?)?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Twin", Vec::new())) }) }).await?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LogbookController.php:100, isn't translated (see cognate/report.json)"));
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:99: `Twin` on `reporting`
+/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:100: `$twin->update()`: PHP does it there
+/// - undefined variable at app/Http/Controllers/LogbookController.php:102: `$twin`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:102: `$twin`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn change() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@change isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@count` (app/Http/Controllers/LogbookController.php:152).
 ///
 /// Routes: `GET|HEAD api/logbook/count`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:154: `Logbook` on `reporting`
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn count() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(i64::try_from(Logbook::query().filter(Logbook::depth.eq(5_i64)).count().await?).unwrap_or(i64::MAX)) }).await?))?) })).checked()?.into_response())
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@count isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@deepen` (app/Http/Controllers/LogbookController.php:86).
 ///
 /// Routes: `POST api/logbook/deepen`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:91` (its first write); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:91
-#[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn deepen(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookDeepenInput>(&mut request, &[]).await?;
-    let mut twin = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(match Twin::query().filter(Twin::name.eq(crate::http::rules::text("name", data.index("name")?)?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Twin", Vec::new())) }) }).await?;
-    let cognate_was_twin_depth = twin.depth.clone();
-    twin.depth = Some(9_i64);
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LogbookController.php:91, isn't translated (see cognate/report.json)"));
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:89: `Twin` on `reporting`
+/// - assignment to a property or array element at app/Http/Controllers/LogbookController.php:90: only `$var = ...` is translated so far
+/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:91: `$twin->save()`: PHP does it there
+/// - undefined variable at app/Http/Controllers/LogbookController.php:93: `$twin`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:93: `$twin`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn deepen() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@deepen isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@drop` (app/Http/Controllers/LogbookController.php:114).
 ///
 /// Routes: `POST api/logbook/drop`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:118` (its first write); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:118
-#[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn drop(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookDropInput>(&mut request, &[]).await?;
-    let twin = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(match Twin::query().filter(Twin::name.eq(crate::http::rules::text("name", data.index("name")?)?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Twin", Vec::new())) }) }).await?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LogbookController.php:118, isn't translated (see cognate/report.json)"));
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:117: `Twin` on `reporting`
+/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:118: `$twin->delete()`: PHP does it there
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn drop() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@drop isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@each` (app/Http/Controllers/LogbookController.php:132).
@@ -147,23 +156,25 @@ pub async fn each() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/logbook/erase`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn erase(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookEraseInput>(&mut request, &[]).await?;
-    let book = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(match Logbook::query().filter(Logbook::name.eq(crate::http::rules::text("name", data.index("name")?)?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Logbook", Vec::new())) }) }).await?;
-    let _ = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(i64::try_from(Logbook::query().filter(Logbook::id.eq(book.id)).delete().await?).unwrap_or(i64::MAX)) }).await?;
-    Ok(Json(serde_json::json!({ "gone": (true) })).checked()?.into_response())
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:205: `Logbook` on `reporting`
+/// - ->delete() at app/Http/Controllers/LogbookController.php:206
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn erase() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@erase isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@keep` (app/Http/Controllers/LogbookController.php:36).
 ///
 /// Routes: `POST api/logbook/keep`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn keep(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookKeepInput>(&mut request, &[]).await?;
-    let twin = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>({ let cognate_f0 = crate::http::rules::text("name", data.index("name")?)?; let cognate_v0 = Some(4_i64); let (cognate_upserted, _) = match Twin::first_or_create(Twin::name.eq(cognate_f0.clone()), laravel::model::create!(Twin { depth: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; cognate_upserted }) }).await?;
-    Ok(Json(serde_json::json!({ "name": (crate::php::json_finite(&(twin.name.clone()))?), "depth": (crate::php::json_finite(&(twin.depth.clone()))?) })).checked()?.into_response())
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:39: `Twin` on `reporting`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:41: `$twin`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:41: `$twin`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn keep() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@keep isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@keyed` (app/Http/Controllers/LogbookController.php:233).
@@ -184,32 +195,34 @@ pub async fn keyed(Params(id_text): Params<String>) -> laravel::Result<Response>
 ///
 /// Routes: `GET|HEAD api/logbook/list`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:73: `Twin` on `reporting`
+/// - ->map() at app/Http/Controllers/LogbookController.php:75
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn list() -> laravel::Result<Response> {
-    let twins = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(Twin::query().order_by(Twin::id).get().await?) }).await?;
-    Ok(Json(serde_json::json!({ "twins": (crate::php::json_finite(&({ let mut cognate_out = Vec::new(); for (cognate_k, t) in (&twins.clone()).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "name": (crate::php::json_leaf(&(t.name.clone()))?), "depth": (crate::php::json_leaf(&(t.depth.clone()))?) }))); } crate::php::keyed_array(cognate_out) }))?) })).checked()?.into_response())
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@list isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@lower` (app/Http/Controllers/LogbookController.php:105).
 ///
 /// Routes: `POST api/logbook/lower`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:109` (its first write); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:109
-#[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn lower(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookLowerInput>(&mut request, &[]).await?;
-    let twin = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(match Twin::query().filter(Twin::name.eq(crate::http::rules::text("name", data.index("name")?)?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Twin", Vec::new())) }) }).await?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LogbookController.php:109, isn't translated (see cognate/report.json)"));
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:108: `Twin` on `reporting`
+/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:109: `$twin->increment()`: PHP does it there
+/// - undefined variable at app/Http/Controllers/LogbookController.php:111: `$twin`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:111: `$twin`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn lower() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@lower isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@make` (app/Http/Controllers/LogbookController.php:52).
 ///
 /// Routes: `POST api/logbook/make`.
 ///
-/// cognate: body not translated (not translated yet: create() on a named connection).
-/// - create() on a named connection at app/Http/Controllers/LogbookController.php:55: `Twin` on `reporting`
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:55: `Twin` on `reporting`
 /// - undefined variable at app/Http/Controllers/LogbookController.php:57: `$twin`
 /// - undefined variable at app/Http/Controllers/LogbookController.php:57: `$twin`
 /// Until it is, the handler answers `501 Not Implemented`.
@@ -221,194 +234,128 @@ pub async fn make() -> laravel::Result<Response> {
 ///
 /// Routes: `POST api/logbook/open`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn open(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookOpenInput>(&mut request, &[]).await?;
-    let cognate_new_twin_0 = crate::http::rules::text("name", data.index("name")?)?;
-    #[allow(unused_mut)]
-    let (mut twin, mut cognate_exists_twin) = match laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(Twin::query().filter(Twin::name.eq(cognate_new_twin_0.clone())).first().await?) }).await? { Some(cognate_row) => (cognate_row, true), None => (Twin { name: cognate_new_twin_0.clone(), id: Default::default(), slot: Default::default(), depth: Default::default(), lit: Default::default(), marks: Default::default(), barge_id: Default::default(), created_at: Default::default(), updated_at: Default::default(), beside: Default::default(), alike: Default::default(), moored: Default::default(), owner: Default::default(), __connection: Default::default() }, false) };
-    #[allow(unused_variables)]
-    let cognate_was_twin_id = twin.id.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_id = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_name = twin.name.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_name = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_slot = twin.slot.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_slot = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_depth = twin.depth.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_depth = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_lit = twin.lit.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_lit = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_marks = twin.marks.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_marks = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_barge_id = twin.barge_id.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_barge_id = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_created_at = twin.created_at.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_created_at = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_updated_at = twin.updated_at.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_updated_at = false;
-    twin.depth = Some(7_i64);
-    cognate_set_twin_depth = true;
-    laravel::db::using_connection("reporting".to_owned(), async { if cognate_exists_twin { if twin.depth != cognate_was_twin_depth { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Twin::query().filter(Twin::id.eq(twin.id)) { depth: twin.depth.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, twin.updated_at) { cognate_now.clone() } else { twin.updated_at.clone() } }).await?; twin.updated_at = cognate_now; } } else { let mut cognate_create = Twin::create(); cognate_create = cognate_create.name(twin.name.clone()); if cognate_set_twin_depth { cognate_create = cognate_create.depth(twin.depth.clone()); } cognate_create = cognate_create.created_at(Some(crate::clock::db_time(crate::clock::now()))); cognate_create = cognate_create.updated_at(Some(crate::clock::db_time(crate::clock::now()))); twin = cognate_create.await?; }  Ok::<_, laravel::Error>(()) }).await?;
-    Ok(Json(serde_json::json!({ "name": (crate::php::json_finite(&(twin.name.clone()))?), "depth": (crate::php::json_finite(&(twin.depth.clone()))?) })).checked()?.into_response())
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:16: `Twin` on `reporting`
+/// - assignment to a property or array element at app/Http/Controllers/LogbookController.php:17: only `$var = ...` is translated so far
+/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:18: `$twin->save()`: PHP does it there
+/// - undefined variable at app/Http/Controllers/LogbookController.php:20: `$twin`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:20: `$twin`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn open() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@open isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@pairs` (app/Http/Controllers/LogbookController.php:195).
 ///
 /// Routes: `GET|HEAD api/logbook/pairs`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:197: `Logbook` on `reporting`
+/// - ->map() at app/Http/Controllers/LogbookController.php:199
+/// Until it is, the handler answers `501 Not Implemented`.
 pub async fn pairs() -> laravel::Result<Response> {
-    let books = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(Logbook::query().order_by(Logbook::id).with(Logbook::above).get().await?) }).await?;
-    Ok(Json(serde_json::json!({ "pairs": (crate::php::json_finite(&({ let mut cognate_out = Vec::new(); for (cognate_k, b) in (&books.clone()).iter().cloned().enumerate().map(|(cognate_i, cognate_m)| (serde_json::Value::from(cognate_i as i64), cognate_m)) { cognate_out.push((cognate_k, serde_json::json!({ "name": (crate::php::json_leaf(&(b.name.clone()))?), "above": (crate::php::json_leaf(&({ let cognate_of = b.clone(); (*cognate_of.above).clone() }.map(|m| m.name)))?) }))); } crate::php::keyed_array(cognate_out) }))?) })).checked()?.into_response())
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@pairs isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@read` (app/Http/Controllers/LogbookController.php:142).
 ///
 /// Routes: `GET|HEAD api/logbook/read/{id}`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
+/// cognate: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:144` (its first gap); from there it answers
+/// 501 (fails closed): nothing before it writes. Gaps from there:
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:144
+/// - undefined variable at app/Http/Controllers/LogbookController.php:145
+/// - undefined variable at app/Http/Controllers/LogbookController.php:145
+/// - undefined variable at app/Http/Controllers/LogbookController.php:149
+/// - undefined variable at app/Http/Controllers/LogbookController.php:149
+#[allow(unused_variables, unused_mut, unreachable_code)]
 pub async fn read(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LogbookController::read(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    let book = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(Logbook::query().filter(Logbook::id.eq(id)).first().await?) }).await?;
-    let Some(book) = book.clone() else {
-        return Err(crate::errors::Exception::http(404, String::new()));
-    };
-    Ok(Json(serde_json::json!({ "name": (crate::php::json_finite(&(book.name.clone()))?), "depth": (crate::php::json_finite(&(book.depth.clone()))?) })).checked()?.into_response())
+    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LogbookController.php:144, isn't translated (see cognate/report.json)"));
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@renew` (app/Http/Controllers/LogbookController.php:44).
 ///
 /// Routes: `POST api/logbook/renew`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn renew(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookRenewInput>(&mut request, &[]).await?;
-    let twin = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>({ let cognate_f0 = crate::http::rules::text("name", data.index("name")?)?; let cognate_v0 = Some(4_i64); let (mut cognate_upserted, cognate_created) = match Twin::first_or_create(Twin::name.eq(cognate_f0.clone()), laravel::model::create!(Twin { depth: cognate_v0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. })).found_or_created().await? { laravel::model::FoundOrCreated::Found(cognate_row) => (cognate_row, false), laravel::model::FoundOrCreated::Created(cognate_row) => (cognate_row, true) }; if !cognate_created { if cognate_v0 != cognate_upserted.depth { let cognate_now = Some(crate::clock::db_time(crate::clock::now())); laravel::model::update!(Twin::query().filter(Twin::id.eq(cognate_upserted.id)) { depth: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, cognate_upserted.updated_at) { cognate_now.clone() } else { cognate_upserted.updated_at.clone() } }).await?; cognate_upserted.depth = cognate_v0; cognate_upserted.updated_at = cognate_now; } } cognate_upserted }) }).await?;
-    Ok(Json(serde_json::json!({ "name": (crate::php::json_finite(&(twin.name.clone()))?), "depth": (crate::php::json_finite(&(twin.depth.clone()))?) })).checked()?.into_response())
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:47: `Twin` on `reporting`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:49: `$twin`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:49: `$twin`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn renew() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@renew isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@reopen` (app/Http/Controllers/LogbookController.php:24).
 ///
 /// Routes: `POST api/logbook/reopen`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:29` (its first write); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:31
-#[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn reopen(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookReopenInput>(&mut request, &[]).await?;
-    let cognate_new_twin_0 = crate::http::rules::text("name", data.index("name")?)?;
-    #[allow(unused_mut)]
-    let (mut twin, mut cognate_exists_twin) = match laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(Twin::query().filter(Twin::name.eq(cognate_new_twin_0.clone())).first().await?) }).await? { Some(cognate_row) => (cognate_row, true), None => (Twin { name: cognate_new_twin_0.clone(), id: Default::default(), slot: Default::default(), depth: Default::default(), lit: Default::default(), marks: Default::default(), barge_id: Default::default(), created_at: Default::default(), updated_at: Default::default(), beside: Default::default(), alike: Default::default(), moored: Default::default(), owner: Default::default(), __connection: Default::default() }, false) };
-    #[allow(unused_variables)]
-    let cognate_was_twin_id = twin.id.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_id = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_name = twin.name.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_name = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_slot = twin.slot.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_slot = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_depth = twin.depth.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_depth = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_lit = twin.lit.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_lit = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_marks = twin.marks.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_marks = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_barge_id = twin.barge_id.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_barge_id = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_created_at = twin.created_at.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_created_at = false;
-    #[allow(unused_variables)]
-    let cognate_was_twin_updated_at = twin.updated_at.clone();
-    #[allow(unused_mut, unused_variables, unused_assignments)]
-    let mut cognate_set_twin_updated_at = false;
-    twin.depth = Some(7_i64);
-    cognate_set_twin_depth = true;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LogbookController.php:29, isn't translated (see cognate/report.json)"));
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:27: `Twin` on `reporting`
+/// - assignment to a property or array element at app/Http/Controllers/LogbookController.php:28: only `$var = ...` is translated so far
+/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:29: `$twin->save()`: PHP does it there
+/// - assignment to a property or array element at app/Http/Controllers/LogbookController.php:30: only `$var = ...` is translated so far
+/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:31: `$twin->save()`: PHP does it there
+/// - undefined variable at app/Http/Controllers/LogbookController.php:33: `$twin`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:33: `$twin`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn reopen() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@reopen isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@reread` (app/Http/Controllers/LogbookController.php:123).
 ///
 /// Routes: `POST api/logbook/reread`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:127` (its first gap); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:127
-#[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn reread(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookRereadInput>(&mut request, &[]).await?;
-    let twin = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(match Twin::query().filter(Twin::name.eq(crate::http::rules::text("name", data.index("name")?)?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Twin", Vec::new())) }) }).await?;
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LogbookController.php:127, isn't translated (see cognate/report.json)"));
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:126: `Twin` on `reporting`
+/// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:127: `$twin->refresh()`: PHP does it there
+/// - undefined variable at app/Http/Controllers/LogbookController.php:129: `$twin`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:129: `$twin`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn reread() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@reread isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@show` (app/Http/Controllers/LogbookController.php:60).
 ///
 /// Routes: `POST api/logbook/show`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn show(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookShowInput>(&mut request, &[]).await?;
-    let twin = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(Twin::query().filter(Twin::name.eq(crate::http::rules::text("name", data.index("name")?)?)).first().await?) }).await?;
-    let Some(twin) = twin.clone() else {
-        return Err(crate::errors::Exception::http(404, String::new()));
-    };
-    Ok(Json(serde_json::json!({ "depth": (crate::php::json_finite(&(twin.depth.clone()))?) })).checked()?.into_response())
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:63: `Twin` on `reporting`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:64: `$twin`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:64: `$twin`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:68: `$twin`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:68: `$twin`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn show() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@show isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@sink` (app/Http/Controllers/LogbookController.php:78).
 ///
 /// Routes: `POST api/logbook/sink`.
 ///
-/// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
-pub async fn sink(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookSinkInput>(&mut request, &[]).await?;
-    let sunk = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(i64::try_from(Twin::query().filter(Twin::name.eq(crate::http::rules::text("name", data.index("name")?)?)).update_values(laravel::db::Values::new().set(Twin::depth.name(), Some(1_i64)).set(Twin::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX)) }).await?;
-    Ok(Json(serde_json::json!({ "sunk": (crate::php::json_finite(&(sunk))?) })).checked()?.into_response())
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:81: `Twin` on `reporting`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:83: `$sunk`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn sink() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@sink isn't translated (see cognate/report.json)"))
 }
 
 /// PHP: `App\Http\Controllers\LogbookController@write` (app/Http/Controllers/LogbookController.php:157).
 ///
 /// Routes: `POST api/logbook/write`.
 ///
-/// cognate: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:162` (its first write); from there it answers
-/// 501 (fails closed): nothing before it writes. Gaps from there:
-/// - use of a model with a connection of its own without a query of its own at app/Http/Controllers/LogbookController.php:162
-#[allow(unused_variables, unused_mut, unreachable_code)]
-pub async fn write(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let data = crate::http::rules::validate::<LogbookWriteInput>(&mut request, &[]).await?;
-    let mut book = laravel::db::using_connection("reporting".to_owned(), async { Ok::<_, laravel::Error>(match Logbook::query().filter(Logbook::name.eq(crate::http::rules::text("name", data.index("name")?)?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Logbook", Vec::new())) }) }).await?;
-    let cognate_was_book_depth = book.depth.clone();
-    book.depth = Some(9_i64);
-    return Err(crate::php::not_translated("the rest of the body, from app/Http/Controllers/LogbookController.php:162, isn't translated (see cognate/report.json)"));
+/// cognate: body not translated (not translated yet: query on a connection the generated application doesn't set up).
+/// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:160: `Logbook` on `reporting`
+/// - assignment to a property or array element at app/Http/Controllers/LogbookController.php:161: only `$var = ...` is translated so far
+/// - ->save() at app/Http/Controllers/LogbookController.php:162
+/// - undefined variable at app/Http/Controllers/LogbookController.php:164: `$book`
+/// - undefined variable at app/Http/Controllers/LogbookController.php:164: `$book`
+/// Until it is, the handler answers `501 Not Implemented`.
+pub async fn write() -> laravel::Result<Response> {
+    Err(crate::php::not_translated("App\\Http\\Controllers\\LogbookController@write isn't translated (see cognate/report.json)"))
 }

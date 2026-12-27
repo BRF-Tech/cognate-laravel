@@ -1666,10 +1666,16 @@ const PHP_ERRORS: &[(&str, &[&str])] = &[
 /// (`php_rs`), and one without them [`setting_reader`], where its code calls it.
 const CONFIG_TEXT: &str = "crate::php::config_text(";
 
-/// The name of the connection the setting `key` gives a model, checked when the query runs.
-pub(super) fn setting_connection(key: &str) -> String {
-    let key = lit(key);
-    format!("crate::php::connection_name({CONFIG_TEXT}{key})?, {key})?")
+/// The connection a query names (`config::sets_up`): the one a setting gives a model, checked when
+/// the query runs, or PHP's default one, which has the name DB_CONNECTION gives it here.
+pub(super) fn connection(name: &str) -> String {
+    match name.strip_prefix("config:") {
+        Some(key) => {
+            let key = lit(key);
+            format!("crate::php::connection_name({CONFIG_TEXT}{key})?, {key})?")
+        }
+        None => "laravel::config().database.default.clone()".to_owned(),
+    }
 }
 
 /// `config_text()` of an app without services, whose generated code reads only the settings that
@@ -7279,12 +7285,9 @@ fn expr(e: &E) -> String {
         }
         E::Sha256(x) => format!("crate::http::middleware::sha256_hex(&{})", expr(x)),
         E::Now => "crate::clock::now()".to_owned(),
-        E::OnConnection(connection, inner) => format!(
+        E::OnConnection(name, inner) => format!(
             "laravel::db::using_connection({}, async {{ Ok::<_, laravel::Error>({}) }}).await?",
-            match connection.strip_prefix("config:") {
-                Some(key) => setting_connection(key),
-                None => lit(connection),
-            },
+            connection(name),
             expr(inner)
         ),
         E::Trans {

@@ -19,6 +19,8 @@ use crate::models::OwnConnection;
 use crate::php::{Arg, Expr};
 use crate::report::GapClass;
 
+const NOT_SET_UP: &str = "query on a connection the generated application doesn't set up";
+
 /// `Model::query()->find($id)` for `Model::find($id)`, and `get()` for `all()`: a query, which
 /// names the connection.
 pub(super) fn query(class: &str, method: &str, args: &[Arg]) -> Expr {
@@ -45,10 +47,33 @@ impl T<'_, '_> {
 
     /// Whether PHP uses a connection of the model's own.
     pub(super) fn pinned(&self, model: &str) -> bool {
-        self.ctx
-            .app
-            .and_then(|a| a.model(model))
-            .is_some_and(|m| m.pinned)
+        self.policy_pinned.contains(model)
+            || (self.ctx.app)
+                .and_then(|a| a.model(model))
+                .is_some_and(|m| m.pinned)
+    }
+
+    /// A gap where the generated application doesn't set the connection up (`config::sets_up`):
+    /// the query would fail when it runs, after what the action wrote before it.
+    pub(super) fn is_set_up(&mut self, line: u32, class: &str, connection: &str) -> Option<()> {
+        let set_up = self.app().is_some_and(|a| {
+            a.driver
+                .is_some_and(|driver| crate::config::sets_up(a.facts, driver, connection))
+        });
+        if set_up {
+            return Some(());
+        }
+        let named = match connection.strip_prefix("config:") {
+            Some(key) => format!("`config('{key}')`"),
+            None => format!("`{connection}`"),
+        };
+        self.gap(
+            line,
+            GapClass::NotYet,
+            NOT_SET_UP,
+            format!("`{}` on {named}", crate::names::basename(class)),
+        );
+        None
     }
 
     /// The connection `Model::on($name)` reads: the one its `getConnectionName()` answers, whatever
@@ -69,6 +94,7 @@ impl T<'_, '_> {
             self.gap(line, GapClass::NotYet, what, format!("`{class}`"));
             return None;
         }
+        self.is_set_up(line, class, &read)?;
         Some(read)
     }
 

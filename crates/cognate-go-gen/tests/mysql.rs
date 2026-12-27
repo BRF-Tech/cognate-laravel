@@ -926,7 +926,8 @@ fn a_model_that_names_the_default_connection_stays_there_in_a_tenant() {
                 let listed = gaps(out, &format!("{HANDLER}@listed"));
                 let made = gaps(out, &format!("{HANDLER}@made"));
                 let on = [
-                    format!("laravel::db::using_connection(\"{driver}\".to_owned(), "),
+                    "laravel::db::using_connection(laravel::config().database.default.clone(), "
+                        .to_owned(),
                     "php.OnCentral(r, ".to_owned(),
                 ];
                 let named = out
@@ -1940,14 +1941,6 @@ fn what_reads_the_tenant_after_a_caught_error_of_another_tenants_callback_is_a_g
             ),
             true,
         ),
-        (
-            "central(), the tenant's connection by its name",
-            caught(
-                &central,
-                "return response()->json(['notes' => Note::on('tenant')->count()]);",
-            ),
-            true,
-        ),
         ("central(), a query", caught(&central, reads), true),
         ("central(), nothing", caught(&central, quiet), false),
         ("run(), a query", caught(&run, reads), true),
@@ -2012,7 +2005,10 @@ fn what_reads_the_tenant_after_a_caught_error_of_another_tenants_callback_is_a_g
         for (n, out) in tenant_board(PACKAGE, "v3.10.1", &body).iter().enumerate() {
             let found = gaps(out, BOARD);
             let runs = out.files.iter().any(|f| {
-                f.path.contains("note_controller") && f.contents.contains("Translated up to `")
+                f.path.contains("note_controller")
+                    && f.contents
+                        .split("NoteController@")
+                        .any(|of| of.starts_with("board`") && of.contains("Translated up to `"))
             });
             if found.is_empty() || found.iter().any(|g| g.starts_with(GAP)) == kept || runs != kept
             {
@@ -2061,9 +2057,9 @@ fn what_reads_the_tenant_after_a_caught_error_of_another_tenants_callback_is_a_g
 }
 
 /// After such an error a query on a connection the model names itself (`$connection`) is the same in
-/// every tenant, and so is one on a connection `on()` names: both translate. One on a connection a
-/// setting names is a gap, since a tenant may have its own value of the setting. On MySQL a model
-/// may name `mysql`, and one with another connection is refused with or without such an error.
+/// every tenant, and so is one on a connection `on()` names: both translate. The tenant's own
+/// connection by its name, one a setting names and, on MySQL, any other than `mysql` are refused with
+/// or without such an error: the generated application doesn't set them up.
 #[test]
 fn a_query_on_a_named_connection_after_a_caught_error_of_another_tenants_callback() {
     const PACKAGE: &str = r"Stancl\Tenancy\Database\Models\Tenant";
@@ -2082,46 +2078,28 @@ fn a_query_on_a_named_connection_after_a_caught_error_of_another_tenants_callbac
     let (mysql, pgsql) = (on("mysql"), on("pgsql"));
     let mut bad = Vec::new();
     // One application for each class of the notes, with an action for each question. The last value
-    // says which targets refuse the same query without such an error.
+    // says whether both targets refuse the same query without such an error.
     let own = "the model's own connection";
     let named = "a connection on() names";
     for (database, note, asked, refused) in [
-        ("pgsql", FIXED, &[(own, reads, false)][..], None),
-        ("pgsql", "", &[(named, pgsql.as_str(), false)][..], None),
-        ("mysql", "", &[(named, mysql.as_str(), false)][..], None),
-        (
-            "mysql",
-            ON_MYSQL,
-            &[(own, reads, false)][..],
-            Some([false, false]),
-        ),
-        (
-            "pgsql",
-            TENANTS,
-            &[("the tenant's as its own", reads, true)][..],
-            None,
-        ),
-        // Without such an error the setting's connection is no such gap: Rust reads it, and Go has
-        // the app's default connection alone.
-        (
-            "pgsql",
-            SETTING,
-            &[("a setting's connection", reads, true)][..],
-            Some([false, true]),
-        ),
-        // MySQL takes no model that a setting or another name moves.
-        ("mysql", TENANTS, &[][..], Some([true, true])),
-        ("mysql", SETTING, &[][..], Some([true, true])),
+        ("pgsql", FIXED, &[(own, reads)][..], None),
+        ("pgsql", "", &[(named, pgsql.as_str())][..], None),
+        ("mysql", "", &[(named, mysql.as_str())][..], None),
+        ("mysql", ON_MYSQL, &[(own, reads)][..], Some(false)),
+        ("pgsql", TENANTS, &[][..], Some(true)),
+        ("pgsql", SETTING, &[][..], Some(true)),
+        ("mysql", TENANTS, &[][..], Some(true)),
+        ("mysql", SETTING, &[][..], Some(true)),
     ] {
         // The query itself is the first action.
         let mut bodies = vec![reads.to_owned()];
         let mut cases = Vec::new();
-        for (name, then, gap) in asked {
+        for (name, then) in asked {
             for (callback, open) in [
                 ("central()", "tenancy()->central("),
                 ("run()", "$other->run("),
             ] {
-                cases.push((*name, callback, *gap));
+                cases.push((*name, callback));
                 bodies.push(format!(
                     "$other = Tenant::findOrFail($tenant); try {{ {open}function () use ($tenant) {{ abort_if($tenant === 'gone', 409); }}); }} catch (\\Throwable $e) {{ {then} }} return response()->noContent();"
                 ));
@@ -2130,14 +2108,9 @@ fn a_query_on_a_named_connection_after_a_caught_error_of_another_tenants_callbac
         let bodies: Vec<&str> = bodies.iter().map(String::as_str).collect();
         let outs = tenant_board_on(database, PACKAGE, "v3.10.1", &bodies, "", note);
         for (n, out) in outs.iter().enumerate() {
-            for (i, (name, callback, gap)) in cases.iter().enumerate() {
+            for (i, (name, callback)) in cases.iter().enumerate() {
                 let found = gaps(out, &format!("{BOARD}{}", i + 1));
-                let ok = if *gap {
-                    found.iter().any(|g| g.starts_with(GAP))
-                } else {
-                    found.is_empty()
-                };
-                if !ok {
+                if !found.is_empty() {
                     bad.push(format!(
                         "target {n}: {callback}, {name}, {database}: {found:?}"
                     ));
@@ -2145,7 +2118,7 @@ fn a_query_on_a_named_connection_after_a_caught_error_of_another_tenants_callbac
             }
             let found = gaps(out, BOARD);
             if let Some(refused) = refused
-                && (found.is_empty() == refused[n] || found.iter().any(|g| g.starts_with(GAP)))
+                && (found.is_empty() == refused || found.iter().any(|g| g.starts_with(GAP)))
             {
                 bad.push(format!(
                     "target {n}: no error, {database}, {note}: {found:?}"

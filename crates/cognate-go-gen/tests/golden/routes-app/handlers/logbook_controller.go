@@ -16,10 +16,17 @@ import (
 //
 // Routes: `GET|HEAD api/logbook/above/{id}`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Logbook (reporting)
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:177` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LogbookControllerAbove(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LogbookController::above(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -27,8 +34,10 @@ func LogbookControllerAbove(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/add`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: use of a model with a connection of its own without a query of its own).
-// - use of a model with a connection of its own without a query of its own at app/Http/Controllers/LogbookController.php:170
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:170
+// - undefined variable at app/Http/Controllers/LogbookController.php:172
+// - undefined variable at app/Http/Controllers/LogbookController.php:172
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerAdd(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -70,10 +79,17 @@ func LogbookControllerApart(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/logbook/below/{id}`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Logbook (reporting)
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:187` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LogbookControllerBelow(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LogbookController::below(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -81,10 +97,17 @@ func LogbookControllerBelow(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/logbook/beside/{id}`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Logbook (reporting)
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:213` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LogbookControllerBeside(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LogbookController::beside(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -92,8 +115,11 @@ func LogbookControllerBeside(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/change`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Twin (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:99
+// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:100
+// - undefined variable at app/Http/Controllers/LogbookController.php:102
+// - undefined variable at app/Http/Controllers/LogbookController.php:102
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerChange(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -103,8 +129,8 @@ func LogbookControllerChange(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/logbook/count`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Logbook (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:154
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerCount(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -114,8 +140,12 @@ func LogbookControllerCount(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/deepen`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Twin (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:89
+// - assignment to a property or array element at app/Http/Controllers/LogbookController.php:90
+// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:91
+// - undefined variable at app/Http/Controllers/LogbookController.php:93
+// - undefined variable at app/Http/Controllers/LogbookController.php:93
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerDeepen(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -125,8 +155,9 @@ func LogbookControllerDeepen(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/drop`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Twin (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:117
+// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:118
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerDrop(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -147,8 +178,9 @@ func LogbookControllerEach(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/erase`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Logbook (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:205
+// - ->delete() at app/Http/Controllers/LogbookController.php:206
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerErase(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -158,8 +190,10 @@ func LogbookControllerErase(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/keep`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an upsert on a connection other than the app's default: Twin (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:39
+// - undefined variable at app/Http/Controllers/LogbookController.php:41
+// - undefined variable at app/Http/Controllers/LogbookController.php:41
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerKeep(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -225,8 +259,9 @@ func LogbookControllerKeyed(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/logbook/list`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Twin (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:73
+// - ->map() at app/Http/Controllers/LogbookController.php:75
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerList(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -236,8 +271,11 @@ func LogbookControllerList(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/lower`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Twin (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:108
+// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:109
+// - undefined variable at app/Http/Controllers/LogbookController.php:111
+// - undefined variable at app/Http/Controllers/LogbookController.php:111
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerLower(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -247,8 +285,8 @@ func LogbookControllerLower(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/make`.
 //
-// cognate-go: body not translated by Cognate (not translated yet: create() on a named connection).
-// - create() on a named connection at app/Http/Controllers/LogbookController.php:55
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:55
 // - undefined variable at app/Http/Controllers/LogbookController.php:57
 // - undefined variable at app/Http/Controllers/LogbookController.php:57
 // Until it is, the handler answers 501 Not Implemented (fails closed).
@@ -260,8 +298,12 @@ func LogbookControllerMake(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/open`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::DraftNew
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:16
+// - assignment to a property or array element at app/Http/Controllers/LogbookController.php:17
+// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:18
+// - undefined variable at app/Http/Controllers/LogbookController.php:20
+// - undefined variable at app/Http/Controllers/LogbookController.php:20
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerOpen(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -271,8 +313,9 @@ func LogbookControllerOpen(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/logbook/pairs`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Logbook (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:197
+// - ->map() at app/Http/Controllers/LogbookController.php:199
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerPairs(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -282,10 +325,17 @@ func LogbookControllerPairs(r *web.Request, params []string) *web.Response {
 //
 // Routes: `GET|HEAD api/logbook/read/{id}`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Logbook (reporting)
-// Until it is, the handler answers 501 Not Implemented (fails closed).
+// cognate-go: guard prefix. Translated up to `app/Http/Controllers/LogbookController.php:144` (its first gap); from there it answers
+// 501 (fails closed): nothing before it writes.
 func LogbookControllerRead(r *web.Request, params []string) *web.Response {
+	id_text := params[0]
+	_ = id_text
+	cognate_go1, err := php.RouteInt(id_text, "App\\Http\\Controllers\\LogbookController::read(): Argument #1 ($id) must be of type int, string given")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id := cognate_go1
+	_ = id
 	return php.NotTranslated()
 }
 
@@ -293,8 +343,10 @@ func LogbookControllerRead(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/renew`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an upsert on a connection other than the app's default: Twin (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:47
+// - undefined variable at app/Http/Controllers/LogbookController.php:49
+// - undefined variable at app/Http/Controllers/LogbookController.php:49
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerRenew(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -304,8 +356,14 @@ func LogbookControllerRenew(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/reopen`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - an app-level statement (body_app): AppS::DraftNew
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:27
+// - assignment to a property or array element at app/Http/Controllers/LogbookController.php:28
+// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:29
+// - assignment to a property or array element at app/Http/Controllers/LogbookController.php:30
+// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:31
+// - undefined variable at app/Http/Controllers/LogbookController.php:33
+// - undefined variable at app/Http/Controllers/LogbookController.php:33
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerReopen(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -315,8 +373,11 @@ func LogbookControllerReopen(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/reread`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Twin (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:126
+// - use of a model read on a named connection at app/Http/Controllers/LogbookController.php:127
+// - undefined variable at app/Http/Controllers/LogbookController.php:129
+// - undefined variable at app/Http/Controllers/LogbookController.php:129
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerReread(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -326,8 +387,12 @@ func LogbookControllerReread(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/show`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Twin (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:63
+// - undefined variable at app/Http/Controllers/LogbookController.php:64
+// - undefined variable at app/Http/Controllers/LogbookController.php:64
+// - undefined variable at app/Http/Controllers/LogbookController.php:68
+// - undefined variable at app/Http/Controllers/LogbookController.php:68
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerShow(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -337,8 +402,9 @@ func LogbookControllerShow(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/sink`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Twin (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:81
+// - undefined variable at app/Http/Controllers/LogbookController.php:83
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerSink(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -348,8 +414,12 @@ func LogbookControllerSink(r *web.Request, params []string) *web.Response {
 //
 // Routes: `POST api/logbook/write`.
 //
-// cognate-go: the Laravel Go target can't render this body yet:
-// - a query on a connection other than the app's default: Logbook (reporting)
+// cognate-go: body not translated by Cognate (not translated yet: query on a connection the generated application doesn't set up).
+// - query on a connection the generated application doesn't set up at app/Http/Controllers/LogbookController.php:160
+// - assignment to a property or array element at app/Http/Controllers/LogbookController.php:161
+// - ->save() at app/Http/Controllers/LogbookController.php:162
+// - undefined variable at app/Http/Controllers/LogbookController.php:164
+// - undefined variable at app/Http/Controllers/LogbookController.php:164
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func LogbookControllerWrite(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

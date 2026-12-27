@@ -23,8 +23,8 @@
   "summary": {
     "units": 727,
     "by_status": {
-      "generated": 645,
-      "partial": 82
+      "generated": 619,
+      "partial": 108
     },
     "by_kind": {
       "config": {
@@ -40,8 +40,8 @@
         "generated": 36
       },
       "handler": {
-        "generated": 242,
-        "partial": 36
+        "generated": 229,
+        "partial": 49
       },
       "input": {
         "generated": 70,
@@ -57,8 +57,8 @@
         "generated": 29
       },
       "route": {
-        "generated": 243,
-        "partial": 38
+        "generated": 230,
+        "partial": 51
       },
       "service": {
         "generated": 17,
@@ -69,20 +69,19 @@
   "routes": {
     "total": 281,
     "registered": 281,
-    "complete": 243,
+    "complete": 230,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 14,
+      "guard prefix": 11,
       "not translated yet: condition that isn't a boolean": 1,
-      "not translated yet: create() on a named connection": 1,
       "not translated yet: grouped where() of another shape": 1,
+      "not translated yet: query on a connection the generated application doesn't set up": 18,
       "not translated yet: read of a column a create() wasn't given": 3,
       "not translated yet: route parameter of an unsupported type": 1,
       "not translated yet: route parameters that don't equal the route's by position": 2,
       "not translated yet: unary Silence": 1,
       "not translated yet: use of a model read on a named connection": 1,
-      "not translated yet: use of a model with a connection of its own without a query of its own": 1,
       "not translated yet: validate() after a write": 1,
       "not translated yet: withCount() whose JSON has another order than PHP's": 1,
       "not translated yet: write to a model with observers or model events": 1,
@@ -92,9 +91,9 @@
   },
   "coverage": {
     "methods_total": 363,
-    "methods_translated": 320,
+    "methods_translated": 307,
     "expressions_total": 5591,
-    "expressions_translated": 4972
+    "expressions_translated": 4513
   },
   "lang": {
     "locales": [
@@ -270,7 +269,7 @@
       "id": "model:App\\Models\\Logbook",
       "status": "generated",
       "reasons": [
-        "PHP reads it on the `reporting` connection; the struct uses the default connection. A translated query names the model's own connection, any other use of the model answers 501."
+        "PHP reads it on the `reporting` connection; the struct uses the default connection. A use of the model on a connection the generated application doesn't set up answers 501."
       ],
       "file": "src/models/logbook.rs",
       "source": "app/Models/Logbook.php",
@@ -1287,11 +1286,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/above/{id}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:175",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/logbook/above/{id}",
         "php": "App\\Http\\Controllers\\LogbookController@above"
       }
@@ -1311,11 +1313,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/below/{id}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:185",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/logbook/below/{id}",
         "php": "App\\Http\\Controllers\\LogbookController@below"
       }
@@ -1323,11 +1328,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/beside/{id}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:211",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/logbook/beside/{id}",
         "php": "App\\Http\\Controllers\\LogbookController@beside"
       }
@@ -1335,11 +1343,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/count",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:152",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/logbook/count",
         "php": "App\\Http\\Controllers\\LogbookController@count"
       }
@@ -1359,11 +1370,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/list",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:71",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/logbook/list",
         "php": "App\\Http\\Controllers\\LogbookController@list"
       }
@@ -1371,11 +1385,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/pairs",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:195",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/logbook/pairs",
         "php": "App\\Http\\Controllers\\LogbookController@pairs"
       }
@@ -1383,11 +1400,14 @@
     {
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/read/{id}",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:142",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "GET api/logbook/read/{id}",
         "php": "App\\Http\\Controllers\\LogbookController@read"
       }
@@ -3235,11 +3255,14 @@
     {
       "kind": "route",
       "id": "route:POST api/logbook/erase",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:202",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/logbook/erase",
         "php": "App\\Http\\Controllers\\LogbookController@erase"
       }
@@ -3247,11 +3270,14 @@
     {
       "kind": "route",
       "id": "route:POST api/logbook/keep",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:36",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/logbook/keep",
         "php": "App\\Http\\Controllers\\LogbookController@keep"
       }
@@ -3289,11 +3315,14 @@
     {
       "kind": "route",
       "id": "route:POST api/logbook/open",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:13",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/logbook/open",
         "php": "App\\Http\\Controllers\\LogbookController@open"
       }
@@ -3301,11 +3330,14 @@
     {
       "kind": "route",
       "id": "route:POST api/logbook/renew",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:44",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/logbook/renew",
         "php": "App\\Http\\Controllers\\LogbookController@renew"
       }
@@ -3343,11 +3375,14 @@
     {
       "kind": "route",
       "id": "route:POST api/logbook/show",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:60",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/logbook/show",
         "php": "App\\Http\\Controllers\\LogbookController@show"
       }
@@ -3355,11 +3390,14 @@
     {
       "kind": "route",
       "id": "route:POST api/logbook/sink",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
       "file": "src/routes/api.rs",
       "source": "app/Http/Controllers/LogbookController.php:78",
       "details": {
-        "body": "translated",
+        "body": "stub",
         "diff_key": "POST api/logbook/sink",
         "php": "App\\Http\\Controllers\\LogbookController@sink"
       }
@@ -6275,14 +6313,57 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@above",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:177 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:177",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:178",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:178",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:182",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:182",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->name",
+          "location": "app/Http/Controllers/LogbookController.php:182",
+          "evidence": ""
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:175",
       "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:177",
+        "cut_reason": "gap",
         "expressions": 15,
-        "expressions_translated": 15,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -6290,14 +6371,26 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@add",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: use of a model with a connection of its own without a query of its own"
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "use of a model with a connection of its own without a query of its own",
+          "construct": "query on a connection the generated application doesn't set up",
           "location": "app/Http/Controllers/LogbookController.php:170",
-          "evidence": "`Logbook`"
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:172",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:172",
+          "evidence": "`$book`"
         }
       ],
       "file": "src/http/handlers/logbook_controller.rs",
@@ -6325,27 +6418,89 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@below",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:187 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:187",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:188",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:188",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->…->count()",
+          "location": "app/Http/Controllers/LogbookController.php:192",
+          "evidence": ""
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:185",
       "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:187",
+        "cut_reason": "gap",
         "expressions": 15,
-        "expressions_translated": 15,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@beside",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:213 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:213",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:214",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:214",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->…->count()",
+          "location": "app/Http/Controllers/LogbookController.php:218",
+          "evidence": ""
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:211",
       "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:213",
+        "cut_reason": "gap",
         "expressions": 15,
-        "expressions_translated": 15,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -6353,23 +6508,39 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@change",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:100 (its first write), 501 from there; nothing before it writes"
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:99",
+          "evidence": "`Twin` on `reporting`"
+        },
         {
           "class": "not_yet",
           "construct": "use of a model read on a named connection",
           "location": "app/Http/Controllers/LogbookController.php:100",
           "evidence": "`$twin->update()`: PHP does it there"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:102",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:102",
+          "evidence": "`$twin`"
         }
       ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:96",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:100",
-        "cut_reason": "write",
         "expressions": 28,
-        "expressions_translated": 23,
+        "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
       }
@@ -6377,14 +6548,25 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@count",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:154",
+          "evidence": "`Logbook` on `reporting`"
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:152",
       "details": {
         "expressions": 9,
-        "expressions_translated": 9,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -6392,23 +6574,45 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@deepen",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:91 (its first write), 501 from there; nothing before it writes"
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:89",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "assignment to a property or array element",
+          "location": "app/Http/Controllers/LogbookController.php:90",
+          "evidence": "only `$var = ...` is translated so far"
+        },
         {
           "class": "not_yet",
           "construct": "use of a model read on a named connection",
           "location": "app/Http/Controllers/LogbookController.php:91",
           "evidence": "`$twin->save()`: PHP does it there"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:93",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:93",
+          "evidence": "`$twin`"
         }
       ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:86",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:91",
-        "cut_reason": "write",
         "expressions": 29,
-        "expressions_translated": 27,
+        "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
       }
@@ -6418,9 +6622,15 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@drop",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:118 (its first write), 501 from there; nothing before it writes"
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:117",
+          "evidence": "`Twin` on `reporting`"
+        },
         {
           "class": "not_yet",
           "construct": "use of a model read on a named connection",
@@ -6431,10 +6641,8 @@
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:114",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:118",
-        "cut_reason": "write",
         "expressions": 24,
-        "expressions_translated": 22,
+        "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
       }
@@ -6466,27 +6674,67 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@erase",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:205",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->delete()",
+          "location": "app/Http/Controllers/LogbookController.php:206",
+          "evidence": ""
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:202",
       "details": {
         "expressions": 23,
-        "expressions_translated": 23,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@keep",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:39",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:41",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:41",
+          "evidence": "`$twin`"
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:36",
       "details": {
         "expressions": 29,
-        "expressions_translated": 29,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -6505,14 +6753,31 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@list",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:73",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->map()",
+          "location": "app/Http/Controllers/LogbookController.php:75",
+          "evidence": ""
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:71",
       "details": {
         "expressions": 21,
-        "expressions_translated": 21,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -6520,23 +6785,39 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@lower",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:109 (its first write), 501 from there; nothing before it writes"
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:108",
+          "evidence": "`Twin` on `reporting`"
+        },
         {
           "class": "not_yet",
           "construct": "use of a model read on a named connection",
           "location": "app/Http/Controllers/LogbookController.php:109",
           "evidence": "`$twin->increment()`: PHP does it there"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:111",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:111",
+          "evidence": "`$twin`"
         }
       ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:105",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:109",
-        "cut_reason": "write",
         "expressions": 26,
-        "expressions_translated": 23,
+        "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
       }
@@ -6546,12 +6827,12 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@make",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: create() on a named connection"
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "create() on a named connection",
+          "construct": "query on a connection the generated application doesn't set up",
           "location": "app/Http/Controllers/LogbookController.php:55",
           "evidence": "`Twin` on `reporting`"
         },
@@ -6580,53 +6861,165 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@open",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:16",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "assignment to a property or array element",
+          "location": "app/Http/Controllers/LogbookController.php:17",
+          "evidence": "only `$var = ...` is translated so far"
+        },
+        {
+          "class": "not_yet",
+          "construct": "use of a model read on a named connection",
+          "location": "app/Http/Controllers/LogbookController.php:18",
+          "evidence": "`$twin->save()`: PHP does it there"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:20",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:20",
+          "evidence": "`$twin`"
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:13",
       "details": {
         "expressions": 32,
-        "expressions_translated": 32,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@pairs",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:197",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->map()",
+          "location": "app/Http/Controllers/LogbookController.php:199",
+          "evidence": ""
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:195",
       "details": {
         "expressions": 22,
-        "expressions_translated": 22,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@read",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:144 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:144",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:145",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:145",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:149",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:149",
+          "evidence": "`$book`"
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:142",
       "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:144",
+        "cut_reason": "gap",
         "expressions": 17,
-        "expressions_translated": 17,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@renew",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:47",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:49",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:49",
+          "evidence": "`$twin`"
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:44",
       "details": {
         "expressions": 29,
-        "expressions_translated": 29,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -6634,23 +7027,57 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@reopen",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:29 (its first write), 501 from there; nothing before it writes"
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:27",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "assignment to a property or array element",
+          "location": "app/Http/Controllers/LogbookController.php:28",
+          "evidence": "only `$var = ...` is translated so far"
+        },
+        {
+          "class": "not_yet",
+          "construct": "use of a model read on a named connection",
+          "location": "app/Http/Controllers/LogbookController.php:29",
+          "evidence": "`$twin->save()`: PHP does it there"
+        },
+        {
+          "class": "not_yet",
+          "construct": "assignment to a property or array element",
+          "location": "app/Http/Controllers/LogbookController.php:30",
+          "evidence": "only `$var = ...` is translated so far"
+        },
         {
           "class": "not_yet",
           "construct": "use of a model read on a named connection",
           "location": "app/Http/Controllers/LogbookController.php:31",
           "evidence": "`$twin->save()`: PHP does it there"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:33",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:33",
+          "evidence": "`$twin`"
         }
       ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:24",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:29",
-        "cut_reason": "write",
         "expressions": 38,
-        "expressions_translated": 36,
+        "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
       }
@@ -6660,23 +7087,39 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@reread",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:127 (its first gap), 501 from there; nothing before it writes"
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:126",
+          "evidence": "`Twin` on `reporting`"
+        },
         {
           "class": "not_yet",
           "construct": "use of a model read on a named connection",
           "location": "app/Http/Controllers/LogbookController.php:127",
           "evidence": "`$twin->refresh()`: PHP does it there"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:129",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:129",
+          "evidence": "`$twin`"
         }
       ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:123",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:127",
-        "cut_reason": "gap",
         "expressions": 25,
-        "expressions_translated": 23,
+        "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
       }
@@ -6684,27 +7127,79 @@
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@show",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:63",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:64",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:64",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:68",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:68",
+          "evidence": "`$twin`"
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:60",
       "details": {
         "expressions": 27,
-        "expressions_translated": 27,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@sink",
-      "status": "generated",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:81",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:83",
+          "evidence": "`$sunk`"
+        }
+      ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:78",
       "details": {
         "expressions": 25,
-        "expressions_translated": 25,
+        "expressions_translated": 0,
         "methods": 1,
-        "methods_translated": 1
+        "methods_translated": 0
       }
     },
     {
@@ -6712,23 +7207,45 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@write",
       "status": "partial",
       "reasons": [
-        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:162 (its first write), 501 from there; nothing before it writes"
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "use of a model with a connection of its own without a query of its own",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:160",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "assignment to a property or array element",
+          "location": "app/Http/Controllers/LogbookController.php:161",
+          "evidence": "only `$var = ...` is translated so far"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->save()",
           "location": "app/Http/Controllers/LogbookController.php:162",
-          "evidence": "`Logbook`"
+          "evidence": ""
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:164",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:164",
+          "evidence": "`$book`"
         }
       ],
       "file": "src/http/handlers/logbook_controller.rs",
       "source": "app/Http/Controllers/LogbookController.php:157",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:162",
-        "cut_reason": "write",
         "expressions": 28,
-        "expressions_translated": 26,
+        "expressions_translated": 0,
         "methods": 1,
         "methods_translated": 0
       }
@@ -10739,8 +11256,20 @@
     {
       "class": "not_yet",
       "construct": "undefined variable",
-      "count": 11,
+      "count": 48,
       "first": "app/Http/Controllers/BookPageController.php:77"
+    },
+    {
+      "class": "not_yet",
+      "construct": "query on a connection the generated application doesn't set up",
+      "count": 22,
+      "first": "app/Http/Controllers/LogbookController.php:177"
+    },
+    {
+      "class": "not_yet",
+      "construct": "use of a model read on a named connection",
+      "count": 9,
+      "first": "app/Http/Controllers/LogbookController.php:100"
     },
     {
       "class": "not_yet",
@@ -10750,15 +11279,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "use of a model read on a named connection",
-      "count": 7,
-      "first": "app/Http/Controllers/LogbookController.php:100"
-    },
-    {
-      "class": "not_yet",
       "construct": "SQLite date cast outside the supported JSON forms",
       "count": 6,
       "first": "app/Http/Controllers/BandController.php:14"
+    },
+    {
+      "class": "not_yet",
+      "construct": "assignment to a property or array element",
+      "count": 5,
+      "first": "app/Http/Controllers/LogbookController.php:90"
     },
     {
       "class": "not_yet",
@@ -10806,6 +11335,18 @@
     },
     {
       "class": "not_yet",
+      "construct": "->map()",
+      "count": 2,
+      "first": "app/Http/Controllers/LogbookController.php:75"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->…->count()",
+      "count": 2,
+      "first": "app/Http/Controllers/LogbookController.php:192"
+    },
+    {
+      "class": "not_yet",
       "construct": "JSON of a model that hides a relation loaded on it",
       "count": 2,
       "first": "app/Http/Controllers/SatchelController.php:66"
@@ -10836,15 +11377,27 @@
     },
     {
       "class": "not_yet",
-      "construct": "use of a model with a connection of its own without a query of its own",
-      "count": 2,
-      "first": "app/Http/Controllers/LogbookController.php:170"
-    },
-    {
-      "class": "not_yet",
       "construct": "validation rule",
       "count": 2,
       "first": "app/Http/Controllers/CouponController.php:18"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->delete()",
+      "count": 1,
+      "first": "app/Http/Controllers/LogbookController.php:206"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->name",
+      "count": 1,
+      "first": "app/Http/Controllers/LogbookController.php:182"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->save()",
+      "count": 1,
+      "first": "app/Http/Controllers/LogbookController.php:162"
     },
     {
       "class": "not_yet",
@@ -10857,12 +11410,6 @@
       "construct": "condition that isn't a boolean",
       "count": 1,
       "first": "app/Http/Controllers/BookIntakeController.php:31"
-    },
-    {
-      "class": "not_yet",
-      "construct": "create() on a named connection",
-      "count": 1,
-      "first": "app/Http/Controllers/LogbookController.php:55"
     },
     {
       "class": "not_yet",

@@ -952,15 +952,6 @@ impl<'a, 'c> Gen<'a, 'c> {
         g
     }
 
-    /// The name of the PHP app's default connection (`DB_CONNECTION`).
-    fn default_connection(&self) -> &'static str {
-        match self.cx.app.driver {
-            cognate_gen::ir::Driver::Sqlite => "sqlite",
-            cognate_gen::ir::Driver::Postgres => "pgsql",
-            cognate_gen::ir::Driver::MySql => "mysql",
-        }
-    }
-
     /// The environment variable a setting is read from.
     fn setting_variable(&self, key: &str) -> Option<&'a str> {
         let (_, value) = self.cx.app.php_config.iter().find(|(k, _)| k == key)?;
@@ -1354,22 +1345,15 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// and the model takes them (Cognate's `upsert.rs`). A JSON column is written as its
     /// cast encodes it (`json_column`), and a created model holds that text. The model and
     /// whether this call created it. The observers of a create run in php.FirstOrCreateWith
-    /// (`upsert_hooks`), the ones of a found row's save after its update. A named connection other
-    /// than the app's default or the central one, a JSON column to find by, an array value of
-    /// another column, a change check of another kind and an observer that reads `getChanges()`
-    /// fail closed.
+    /// (`upsert_hooks`), the ones of a found row's save after its update. A JSON column to find
+    /// by, an array value of another column, a change check of another kind and an observer that
+    /// reads `getChanges()` fail closed.
     fn upsert(&mut self, u: &Upsert) -> R<(String, String)> {
         if let Some(c) = &u.connection {
             let central_key = c == "config:tenancy.database.central_connection";
             let observed = [&u.before, &u.on_created, &u.on_updated, &u.on_saved]
                 .iter()
                 .any(|calls| !calls.is_empty());
-            if c != self.default_connection() && !central_key {
-                return unsupported(
-                    "an upsert on a connection other than the app's default",
-                    format!("{} ({c})", u.model),
-                );
-            }
             let mut central = u.clone();
             central.connection = None;
             let current = observed.then(|| self.hold("r".to_owned()));
@@ -4332,17 +4316,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                 args,
                 returns,
             } => self.service(&class.name, ctor, &method.name, args, returns)?,
-            E::OnConnection(name, inner) => {
-                if name != self.default_connection()
-                    && name != "config:tenancy.database.central_connection"
-                {
-                    return unsupported(
-                        "a query on a connection other than the app's default",
-                        name.clone(),
-                    );
-                }
-                self.central(inner, name.strip_prefix("config:"))?
-            }
+            E::OnConnection(name, inner) => self.central(inner, name.strip_prefix("config:"))?,
             E::Island { binds, value, back } => self.island_value(binds, value, *back)?,
             E::App(a) => match &**a {
                 AppE::Query(q) => self.app_query(q)?,
@@ -7958,15 +7932,9 @@ impl<'a, 'c> Gen<'a, 'c> {
     /// lock and eager loads, and what it returns.
     fn app_query(&mut self, q: &AppQuery) -> R<(String, Ty)> {
         if let Some(c) = &q.connection {
-            // stancl/tenancy's CentralConnection: config('tenancy.database.central_connection'),
-            // the app's central (default) database.
+            // The app's default database (cognate-gen's `config::sets_up`), which is the central one:
+            // stancl/tenancy's CentralConnection, config('tenancy.database.central_connection').
             let central_key = c == "config:tenancy.database.central_connection";
-            if c != self.default_connection() && !central_key {
-                return unsupported(
-                    "a query on a connection other than the app's default",
-                    format!("{} ({c})", q.model),
-                );
-            }
             // The model's own connection is the app's default one: inside a tenant it is the
             // central database (php.OnCentral).
             let mut central = q.clone();
