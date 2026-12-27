@@ -10,6 +10,8 @@ authors.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
+# Read only by the tests, which also need files outside the package.
+exclude = ["/tests/golden"]
 
 [dependencies]
 cognate-gen.workspace = true
