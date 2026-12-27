@@ -106,6 +106,7 @@ func TestTheModelsAreRead(t *testing.T) {
 	model.Query[models.Gift]()
 	model.Query[models.Hamper]()
 	model.Query[models.Locket]()
+	model.Query[models.Logbook]()
 	model.Query[models.Logline]()
 	model.Query[models.Marker]()
 	model.Query[models.Pannier]()

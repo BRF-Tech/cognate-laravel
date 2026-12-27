@@ -5727,3 +5727,29 @@ pub fn current_tenant_key() -> Option<String> {
 pub fn tenancy_initialized() -> bool {
     cognate::current_context("tenant").is_some()
 }
+
+/// `config($key)` as text, for the settings that name a model's connection, as the PHP app's
+/// config files set them.
+pub fn config_text(key: &str) -> laravel::Result<String> {
+    Ok(match key {
+        "tenancy.database.central_connection" => env_text("DB_CONNECTION", "pgsql"),
+        _ => return Err(not_translated(format!("config('{key}') as the name of a connection"))),
+    })
+}
+
+/// PHP's `env($name, $default)` as text: the words `true`, `false`, `empty` and `null` (bare or in
+/// parentheses) become values, quotes around the value are dropped.
+fn env_text(name: &str, default: &str) -> String {
+    let Ok(raw) = std::env::var(name) else {
+        return default.to_owned();
+    };
+    match raw.to_ascii_lowercase().as_str() {
+        "true" | "(true)" => "1".to_owned(),
+        "false" | "(false)" | "empty" | "(empty)" | "null" | "(null)" => String::new(),
+        _ => raw
+            .strip_prefix('"')
+            .and_then(|r| r.strip_suffix('"'))
+            .unwrap_or(&raw)
+            .to_owned(),
+    }
+}

@@ -14,7 +14,7 @@ use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\HerbariumController::openShelf` (app/Http/Controllers/HerbariumController.php:35).
 pub async fn herbarium_controller_open_shelf(mut herbarium: String) -> laravel::Result<Response> {
-    let found = Herbarium::query().filter(Herbarium::id.eq(herbarium.clone())).first().await?;
+    let found = laravel::db::using_connection(crate::php::connection_name(crate::php::config_text("tenancy.database.central_connection")?, "tenancy.database.central_connection")?, async { Ok::<_, laravel::Error>(Herbarium::query().filter(Herbarium::id.eq(herbarium.clone())).first().await?) }).await?;
     let Some(found) = found.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };

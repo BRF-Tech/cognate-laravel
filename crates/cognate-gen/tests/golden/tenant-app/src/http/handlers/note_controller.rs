@@ -17,7 +17,7 @@ use crate::php::Json;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn board(Params(tenant): Params<String>) -> laravel::Result<Response> {
-    let found = Tenant::query().filter(Tenant::id.eq(tenant.clone())).first().await?;
+    let found = laravel::db::using_connection(crate::php::connection_name(crate::php::config_text("tenancy.database.central_connection")?, "tenancy.database.central_connection")?, async { Ok::<_, laravel::Error>(Tenant::query().filter(Tenant::id.eq(tenant.clone())).first().await?) }).await?;
     let Some(found) = found.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };

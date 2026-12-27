@@ -25,13 +25,16 @@
     }
   },
   "summary": {
-    "units": 9,
+    "units": 10,
     "by_status": {
-      "generated": 7,
+      "generated": 8,
       "partial": 2
     },
     "by_kind": {
       "command": {
+        "generated": 1
+      },
+      "config": {
         "generated": 1
       },
       "error_pages": {
@@ -122,6 +125,17 @@
       "details": {
         "tables": 3,
         "views": 0
+      }
+    },
+    {
+      "kind": "config",
+      "id": "config:tenancy",
+      "status": "generated",
+      "file": "src/config/tenancy.rs",
+      "source": "config/tenancy.php",
+      "details": {
+        "constants": 0,
+        "settings": 1
       }
     },
     {

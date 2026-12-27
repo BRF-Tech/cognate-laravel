@@ -32,6 +32,7 @@ pub mod hauberk_controller;
 pub mod hood_controller;
 pub mod ingot_controller;
 pub mod jupon_controller;
+pub mod key_owner_controller;
 pub mod ledger_controller;
 pub mod mantle_controller;
 pub mod mask_controller;

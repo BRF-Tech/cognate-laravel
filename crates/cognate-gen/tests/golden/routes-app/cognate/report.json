@@ -21,10 +21,10 @@
     }
   },
   "summary": {
-    "units": 661,
+    "units": 727,
     "by_status": {
-      "generated": 599,
-      "partial": 62
+      "generated": 645,
+      "partial": 82
     },
     "by_kind": {
       "config": {
@@ -40,11 +40,11 @@
         "generated": 36
       },
       "handler": {
-        "generated": 227,
-        "partial": 26
+        "generated": 242,
+        "partial": 36
       },
       "input": {
-        "generated": 55,
+        "generated": 70,
         "partial": 2
       },
       "lang": {
@@ -54,11 +54,11 @@
         "generated": 1
       },
       "model": {
-        "generated": 28
+        "generated": 29
       },
       "route": {
-        "generated": 228,
-        "partial": 28
+        "generated": 243,
+        "partial": 38
       },
       "service": {
         "generated": 17,
@@ -67,19 +67,22 @@
     }
   },
   "routes": {
-    "total": 256,
-    "registered": 256,
-    "complete": 228,
+    "total": 281,
+    "registered": 281,
+    "complete": 243,
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 7,
+      "guard prefix": 14,
       "not translated yet: condition that isn't a boolean": 1,
+      "not translated yet: create() on a named connection": 1,
       "not translated yet: grouped where() of another shape": 1,
       "not translated yet: read of a column a create() wasn't given": 3,
       "not translated yet: route parameter of an unsupported type": 1,
       "not translated yet: route parameters that don't equal the route's by position": 2,
       "not translated yet: unary Silence": 1,
+      "not translated yet: use of a model read on a named connection": 1,
+      "not translated yet: use of a model with a connection of its own without a query of its own": 1,
       "not translated yet: validate() after a write": 1,
       "not translated yet: withCount() whose JSON has another order than PHP's": 1,
       "not translated yet: write to a model with observers or model events": 1,
@@ -88,10 +91,10 @@
     "route_gaps": []
   },
   "coverage": {
-    "methods_total": 338,
-    "methods_translated": 305,
-    "expressions_total": 5008,
-    "expressions_translated": 4475
+    "methods_total": 363,
+    "methods_translated": 320,
+    "expressions_total": 5591,
+    "expressions_translated": 4972
   },
   "lang": {
     "locales": [
@@ -264,6 +267,20 @@
     },
     {
       "kind": "model",
+      "id": "model:App\\Models\\Logbook",
+      "status": "generated",
+      "reasons": [
+        "PHP reads it on the `reporting` connection; the struct uses the default connection. A translated query names the model's own connection, any other use of the model answers 501."
+      ],
+      "file": "src/models/logbook.rs",
+      "source": "app/Models/Logbook.php",
+      "details": {
+        "fields": 9,
+        "relations": 3
+      }
+    },
+    {
+      "kind": "model",
       "id": "model:App\\Models\\Logline",
       "status": "generated",
       "file": "src/models/logline.rs",
@@ -416,7 +433,7 @@
       "source": "app/Models/Twin.php",
       "details": {
         "fields": 9,
-        "relations": 0
+        "relations": 4
       }
     },
     {
@@ -1265,6 +1282,114 @@
         "body": "translated",
         "diff_key": "GET api/lockets/wrapped",
         "php": "App\\Http\\Controllers\\LocketController@wrapped"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/logbook/above/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:175",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/logbook/above/{id}",
+        "php": "App\\Http\\Controllers\\LogbookController@above"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/logbook/apart/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:222",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/logbook/apart/{id}",
+        "php": "App\\Http\\Controllers\\LogbookController@apart"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/logbook/below/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:185",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/logbook/below/{id}",
+        "php": "App\\Http\\Controllers\\LogbookController@below"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/logbook/beside/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:211",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/logbook/beside/{id}",
+        "php": "App\\Http\\Controllers\\LogbookController@beside"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/logbook/count",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:152",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/logbook/count",
+        "php": "App\\Http\\Controllers\\LogbookController@count"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/logbook/keyed/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:233",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/logbook/keyed/{id}",
+        "php": "App\\Http\\Controllers\\LogbookController@keyed"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/logbook/list",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:71",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/logbook/list",
+        "php": "App\\Http\\Controllers\\LogbookController@list"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/logbook/pairs",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:195",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/logbook/pairs",
+        "php": "App\\Http\\Controllers\\LogbookController@pairs"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/logbook/read/{id}",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:142",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/logbook/read/{id}",
+        "php": "App\\Http\\Controllers\\LogbookController@read"
       }
     },
     {
@@ -3030,6 +3155,228 @@
         "body": "translated",
         "diff_key": "POST api/hampers/weigh",
         "php": "App\\Http\\Controllers\\HamperController@weigh"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/add",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:167",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/logbook/add",
+        "php": "App\\Http\\Controllers\\LogbookController@add"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/change",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:96",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/logbook/change",
+        "php": "App\\Http\\Controllers\\LogbookController@change"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/deepen",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:86",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/logbook/deepen",
+        "php": "App\\Http\\Controllers\\LogbookController@deepen"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/drop",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:114",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/logbook/drop",
+        "php": "App\\Http\\Controllers\\LogbookController@drop"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/each",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:132",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/logbook/each",
+        "php": "App\\Http\\Controllers\\LogbookController@each"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/erase",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:202",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/logbook/erase",
+        "php": "App\\Http\\Controllers\\LogbookController@erase"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/keep",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:36",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/logbook/keep",
+        "php": "App\\Http\\Controllers\\LogbookController@keep"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/lower",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:105",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/logbook/lower",
+        "php": "App\\Http\\Controllers\\LogbookController@lower"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/make",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:52",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/logbook/make",
+        "php": "App\\Http\\Controllers\\LogbookController@make"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/open",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:13",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/logbook/open",
+        "php": "App\\Http\\Controllers\\LogbookController@open"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/renew",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:44",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/logbook/renew",
+        "php": "App\\Http\\Controllers\\LogbookController@renew"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/reopen",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:24",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/logbook/reopen",
+        "php": "App\\Http\\Controllers\\LogbookController@reopen"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/reread",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:123",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/logbook/reread",
+        "php": "App\\Http\\Controllers\\LogbookController@reread"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/show",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:60",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/logbook/show",
+        "php": "App\\Http\\Controllers\\LogbookController@show"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/sink",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:78",
+      "details": {
+        "body": "translated",
+        "diff_key": "POST api/logbook/sink",
+        "php": "App\\Http\\Controllers\\LogbookController@sink"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:POST api/logbook/write",
+      "status": "partial",
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
+      ],
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/LogbookController.php:157",
+      "details": {
+        "body": "stub",
+        "diff_key": "POST api/logbook/write",
+        "php": "App\\Http\\Controllers\\LogbookController@write"
       }
     },
     {
@@ -5927,6 +6274,467 @@
     },
     {
       "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@above",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:175",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@add",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: use of a model with a connection of its own without a query of its own"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "use of a model with a connection of its own without a query of its own",
+          "location": "app/Http/Controllers/LogbookController.php:170",
+          "evidence": "`Logbook`"
+        }
+      ],
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:167",
+      "details": {
+        "expressions": 23,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@apart",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:222",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@below",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:185",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@beside",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:211",
+      "details": {
+        "expressions": 15,
+        "expressions_translated": 15,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@change",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:100 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "use of a model read on a named connection",
+          "location": "app/Http/Controllers/LogbookController.php:100",
+          "evidence": "`$twin->update()`: PHP does it there"
+        }
+      ],
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:96",
+      "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:100",
+        "cut_reason": "write",
+        "expressions": 28,
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@count",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:152",
+      "details": {
+        "expressions": 9,
+        "expressions_translated": 9,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@deepen",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:91 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "use of a model read on a named connection",
+          "location": "app/Http/Controllers/LogbookController.php:91",
+          "evidence": "`$twin->save()`: PHP does it there"
+        }
+      ],
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:86",
+      "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:91",
+        "cut_reason": "write",
+        "expressions": 29,
+        "expressions_translated": 27,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@drop",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:118 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "use of a model read on a named connection",
+          "location": "app/Http/Controllers/LogbookController.php:118",
+          "evidence": "`$twin->delete()`: PHP does it there"
+        }
+      ],
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:114",
+      "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:118",
+        "cut_reason": "write",
+        "expressions": 24,
+        "expressions_translated": 22,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@each",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: use of a model read on a named connection"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "use of a model read on a named connection",
+          "location": "app/Http/Controllers/LogbookController.php:134",
+          "evidence": "`$twin->save()`: PHP does it there"
+        }
+      ],
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:132",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@erase",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:202",
+      "details": {
+        "expressions": 23,
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@keep",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:36",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@keyed",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:233",
+      "details": {
+        "expressions": 23,
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@list",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:71",
+      "details": {
+        "expressions": 21,
+        "expressions_translated": 21,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@lower",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:109 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "use of a model read on a named connection",
+          "location": "app/Http/Controllers/LogbookController.php:109",
+          "evidence": "`$twin->increment()`: PHP does it there"
+        }
+      ],
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:105",
+      "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:109",
+        "cut_reason": "write",
+        "expressions": 26,
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@make",
+      "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: create() on a named connection"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "create() on a named connection",
+          "location": "app/Http/Controllers/LogbookController.php:55",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:57",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:57",
+          "evidence": "`$twin`"
+        }
+      ],
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:52",
+      "details": {
+        "expressions": 28,
+        "expressions_translated": 0,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@open",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:13",
+      "details": {
+        "expressions": 32,
+        "expressions_translated": 32,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@pairs",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:195",
+      "details": {
+        "expressions": 22,
+        "expressions_translated": 22,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@read",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:142",
+      "details": {
+        "expressions": 17,
+        "expressions_translated": 17,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@renew",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:44",
+      "details": {
+        "expressions": 29,
+        "expressions_translated": 29,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@reopen",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:29 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "use of a model read on a named connection",
+          "location": "app/Http/Controllers/LogbookController.php:31",
+          "evidence": "`$twin->save()`: PHP does it there"
+        }
+      ],
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:24",
+      "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:29",
+        "cut_reason": "write",
+        "expressions": 38,
+        "expressions_translated": 36,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@reread",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:127 (its first gap), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "use of a model read on a named connection",
+          "location": "app/Http/Controllers/LogbookController.php:127",
+          "evidence": "`$twin->refresh()`: PHP does it there"
+        }
+      ],
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:123",
+      "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:127",
+        "cut_reason": "gap",
+        "expressions": 25,
+        "expressions_translated": 23,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@show",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:60",
+      "details": {
+        "expressions": 27,
+        "expressions_translated": 27,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@sink",
+      "status": "generated",
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:78",
+      "details": {
+        "expressions": 25,
+        "expressions_translated": 25,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\LogbookController@write",
+      "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:162 (its first write), 501 from there; nothing before it writes"
+      ],
+      "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "use of a model with a connection of its own without a query of its own",
+          "location": "app/Http/Controllers/LogbookController.php:162",
+          "evidence": "`Logbook`"
+        }
+      ],
+      "file": "src/http/handlers/logbook_controller.rs",
+      "source": "app/Http/Controllers/LogbookController.php:157",
+      "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:162",
+        "cut_reason": "write",
+        "expressions": 28,
+        "expressions_translated": 26,
+        "methods": 1,
+        "methods_translated": 0
+      }
+    },
+    {
+      "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LoomController@late",
       "status": "generated",
       "file": "src/http/handlers/loom_controller.rs",
@@ -7848,6 +8656,201 @@
     },
     {
       "kind": "input",
+      "id": "input:LogbookAddInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-67` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:169",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookChangeInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-62` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:98",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookDeepenInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-61` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:88",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookDropInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-64` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:116",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookEraseInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-68` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:204",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookKeepInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-56` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:38",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookLowerInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-63` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:107",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookMakeInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-58` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:54",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookOpenInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-54` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:15",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookRenewInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-57` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:46",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookReopenInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-55` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:26",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookRereadInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-65` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:125",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookShowInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-59` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:62",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookSinkInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-60` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:80",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
+      "id": "input:LogbookWriteInput",
+      "status": "generated",
+      "reasons": [
+        "authorization from decision `D-66` (fixture at 2026-12-26): anyone"
+      ],
+      "file": "src/http/inputs/logbook_controller_inputs.rs",
+      "source": "app/Http/Controllers/LogbookController.php:159",
+      "details": {
+        "fields": 1
+      }
+    },
+    {
+      "kind": "input",
       "id": "input:ParcelFormChangeInput",
       "status": "generated",
       "reasons": [
@@ -9460,6 +10463,111 @@
       "at": "2026-12-23"
     },
     {
+      "unit": "input:LogbookAddInput",
+      "decision": "D-67",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookChangeInput",
+      "decision": "D-62",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookDeepenInput",
+      "decision": "D-61",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookDropInput",
+      "decision": "D-64",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookEraseInput",
+      "decision": "D-68",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookKeepInput",
+      "decision": "D-56",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookLowerInput",
+      "decision": "D-63",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookMakeInput",
+      "decision": "D-58",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookOpenInput",
+      "decision": "D-54",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookRenewInput",
+      "decision": "D-57",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookReopenInput",
+      "decision": "D-55",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookRereadInput",
+      "decision": "D-65",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookShowInput",
+      "decision": "D-59",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookSinkInput",
+      "decision": "D-60",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
+      "unit": "input:LogbookWriteInput",
+      "decision": "D-66",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26"
+    },
+    {
       "unit": "input:RaftShowInput",
       "decision": "D-1",
       "answer": "anyone",
@@ -9631,7 +10739,7 @@
     {
       "class": "not_yet",
       "construct": "undefined variable",
-      "count": 9,
+      "count": 11,
       "first": "app/Http/Controllers/BookPageController.php:77"
     },
     {
@@ -9639,6 +10747,12 @@
       "construct": "parameter or return type",
       "count": 7,
       "first": "app/Printing/CouponPrinter.php:54"
+    },
+    {
+      "class": "not_yet",
+      "construct": "use of a model read on a named connection",
+      "count": 7,
+      "first": "app/Http/Controllers/LogbookController.php:100"
     },
     {
       "class": "not_yet",
@@ -9722,6 +10836,12 @@
     },
     {
       "class": "not_yet",
+      "construct": "use of a model with a connection of its own without a query of its own",
+      "count": 2,
+      "first": "app/Http/Controllers/LogbookController.php:170"
+    },
+    {
+      "class": "not_yet",
       "construct": "validation rule",
       "count": 2,
       "first": "app/Http/Controllers/CouponController.php:18"
@@ -9737,6 +10857,12 @@
       "construct": "condition that isn't a boolean",
       "count": 1,
       "first": "app/Http/Controllers/BookIntakeController.php:31"
+    },
+    {
+      "class": "not_yet",
+      "construct": "create() on a named connection",
+      "count": 1,
+      "first": "app/Http/Controllers/LogbookController.php:55"
     },
     {
       "class": "not_yet",
@@ -9880,6 +11006,21 @@
     "decision `D-21` (fixture at 2026-12-23) lets anyone submit `input:HamperShipInput`: an explicit human answer, never a default",
     "decision `D-20` (fixture at 2026-12-23) lets anyone submit `input:HamperWeighInput`: an explicit human answer, never a default",
     "decision `D-15` (fixture at 2026-12-23) lets anyone submit `input:LedgerStoreInput`: an explicit human answer, never a default",
+    "decision `D-67` (fixture at 2026-12-26) lets anyone submit `input:LogbookAddInput`: an explicit human answer, never a default",
+    "decision `D-62` (fixture at 2026-12-26) lets anyone submit `input:LogbookChangeInput`: an explicit human answer, never a default",
+    "decision `D-61` (fixture at 2026-12-26) lets anyone submit `input:LogbookDeepenInput`: an explicit human answer, never a default",
+    "decision `D-64` (fixture at 2026-12-26) lets anyone submit `input:LogbookDropInput`: an explicit human answer, never a default",
+    "decision `D-68` (fixture at 2026-12-26) lets anyone submit `input:LogbookEraseInput`: an explicit human answer, never a default",
+    "decision `D-56` (fixture at 2026-12-26) lets anyone submit `input:LogbookKeepInput`: an explicit human answer, never a default",
+    "decision `D-63` (fixture at 2026-12-26) lets anyone submit `input:LogbookLowerInput`: an explicit human answer, never a default",
+    "decision `D-58` (fixture at 2026-12-26) lets anyone submit `input:LogbookMakeInput`: an explicit human answer, never a default",
+    "decision `D-54` (fixture at 2026-12-26) lets anyone submit `input:LogbookOpenInput`: an explicit human answer, never a default",
+    "decision `D-57` (fixture at 2026-12-26) lets anyone submit `input:LogbookRenewInput`: an explicit human answer, never a default",
+    "decision `D-55` (fixture at 2026-12-26) lets anyone submit `input:LogbookReopenInput`: an explicit human answer, never a default",
+    "decision `D-65` (fixture at 2026-12-26) lets anyone submit `input:LogbookRereadInput`: an explicit human answer, never a default",
+    "decision `D-59` (fixture at 2026-12-26) lets anyone submit `input:LogbookShowInput`: an explicit human answer, never a default",
+    "decision `D-60` (fixture at 2026-12-26) lets anyone submit `input:LogbookSinkInput`: an explicit human answer, never a default",
+    "decision `D-66` (fixture at 2026-12-26) lets anyone submit `input:LogbookWriteInput`: an explicit human answer, never a default",
     "decision `D-1` (fixture at 2026-12-10) lets anyone submit `input:RaftShowInput`: an explicit human answer, never a default",
     "decision `D-32` (fixture at 2026-12-24) lets anyone submit `input:SatchelSwapInput`: an explicit human answer, never a default",
     "decision `D-35` (fixture at 2026-12-24) lets anyone submit `input:SatchelStrapInput`: an explicit human answer, never a default",

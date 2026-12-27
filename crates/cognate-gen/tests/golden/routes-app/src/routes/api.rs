@@ -242,6 +242,56 @@ pub fn routes(route: &mut Router) {
     route.get("/lockets/some", handlers::locket_controller::some);
     // GET|HEAD api/lockets/wrapped
     route.get("/lockets/wrapped", handlers::locket_controller::wrapped);
+    // GET|HEAD api/logbook/above/{id}
+    route.get("/logbook/above/{id}", handlers::logbook_controller::above);
+    // POST api/logbook/add
+    route.post("/logbook/add", handlers::logbook_controller::add);
+    // GET|HEAD api/logbook/apart/{id}
+    route.get("/logbook/apart/{id}", handlers::logbook_controller::apart);
+    // GET|HEAD api/logbook/below/{id}
+    route.get("/logbook/below/{id}", handlers::logbook_controller::below);
+    // GET|HEAD api/logbook/beside/{id}
+    route.get("/logbook/beside/{id}", handlers::logbook_controller::beside);
+    // POST api/logbook/change
+    route.post("/logbook/change", handlers::logbook_controller::change);
+    // GET|HEAD api/logbook/count
+    route.get("/logbook/count", handlers::logbook_controller::count);
+    // POST api/logbook/deepen
+    route.post("/logbook/deepen", handlers::logbook_controller::deepen);
+    // POST api/logbook/drop
+    route.post("/logbook/drop", handlers::logbook_controller::drop);
+    // POST api/logbook/each
+    route.post("/logbook/each", handlers::logbook_controller::each);
+    // POST api/logbook/erase
+    route.post("/logbook/erase", handlers::logbook_controller::erase);
+    // POST api/logbook/keep
+    route.post("/logbook/keep", handlers::logbook_controller::keep);
+    // GET|HEAD api/logbook/keyed/{id}
+    route.get("/logbook/keyed/{id}", handlers::logbook_controller::keyed);
+    // GET|HEAD api/logbook/list
+    route.get("/logbook/list", handlers::logbook_controller::list);
+    // POST api/logbook/lower
+    route.post("/logbook/lower", handlers::logbook_controller::lower);
+    // POST api/logbook/make
+    route.post("/logbook/make", handlers::logbook_controller::make);
+    // POST api/logbook/open
+    route.post("/logbook/open", handlers::logbook_controller::open);
+    // GET|HEAD api/logbook/pairs
+    route.get("/logbook/pairs", handlers::logbook_controller::pairs);
+    // GET|HEAD api/logbook/read/{id}
+    route.get("/logbook/read/{id}", handlers::logbook_controller::read);
+    // POST api/logbook/renew
+    route.post("/logbook/renew", handlers::logbook_controller::renew);
+    // POST api/logbook/reopen
+    route.post("/logbook/reopen", handlers::logbook_controller::reopen);
+    // POST api/logbook/reread
+    route.post("/logbook/reread", handlers::logbook_controller::reread);
+    // POST api/logbook/show
+    route.post("/logbook/show", handlers::logbook_controller::show);
+    // POST api/logbook/sink
+    route.post("/logbook/sink", handlers::logbook_controller::sink);
+    // POST api/logbook/write
+    route.post("/logbook/write", handlers::logbook_controller::write);
     // POST api/looms/late
     route.post("/looms/late", handlers::loom_controller::late);
     // POST api/looms/line

@@ -20,27 +20,33 @@ import (
 // It may start a tenant (`tenancy()->initialize()`), which PHP keeps for the rest of the
 // request: it returns the request its caller goes on with.
 func AppHerbariumControllerOpenShelf(r *web.Request, herbarium string) (*web.Request, *web.Response, error) {
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Herbarium](), herbarium)
+	cognate_go2, err := php.OnNamed(r, "tenancy.database.central_connection", "DB_CONNECTION", func(r *web.Request) (*models.Herbarium, error) {
+		cognate_go1, err := php.QueryFind(r, model.Query[models.Herbarium](), herbarium)
+		if err != nil {
+			return nil, err
+		}
+		return cognate_go1, nil
+	})
 	if err != nil {
 		return r, nil, err
 	}
-	found := cognate_go1
+	found := cognate_go2
 	_ = found
 	if found == nil {
 		return r, nil, php.HTTP(404, "")
 	}
-	cognate_go2 := *found
-	_ = cognate_go2
-	cognate_go3, err := bridgeapp.InTenant(r, cognate_go2.ID)
+	cognate_go3 := *found
+	_ = cognate_go3
+	cognate_go4, err := bridgeapp.InTenant(r, cognate_go3.ID)
 	if err != nil {
 		return r, nil, err
 	}
-	r = cognate_go3
-	cognate_go4, err := php.Count(r, model.Query[models.Specimen]())
+	r = cognate_go4
+	cognate_go5, err := php.Count(r, model.Query[models.Specimen]())
 	if err != nil {
 		return r, nil, err
 	}
-	return r, php.JSONResponse(php.Object{{Key: "herbarium", Value: cognate_go2.ID}, {Key: "specimens", Value: cognate_go4}}, 200), nil
+	return r, php.JSONResponse(php.Object{{Key: "herbarium", Value: cognate_go3.ID}, {Key: "specimens", Value: cognate_go5}}, 200), nil
 }
 
 // AppTaxonControllerAllowed is PHP's `App\Http\Controllers\TaxonController::allowed` (app/Http/Controllers/TaxonController.php:64), one of the app's own methods its handlers call.

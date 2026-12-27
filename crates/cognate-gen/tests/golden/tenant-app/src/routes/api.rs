@@ -69,6 +69,12 @@ pub fn routes(route: &mut Router) {
     // GET|HEAD api/v1/camails/{id}/code
     route.get("/v1/camails/{id}/code", handlers::camail_controller::code)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/central/key-owners
+    route.get("/v1/central/key-owners", handlers::key_owner_controller::index);
+    // GET|HEAD api/v1/central/key-owners/{id}/keys
+    route.get("/v1/central/key-owners/{id}/keys", handlers::key_owner_controller::keys);
+    // GET|HEAD api/v1/central/key-owners/{id}/tenant
+    route.get("/v1/central/key-owners/{id}/tenant", handlers::key_owner_controller::tenant);
     // POST api/v1/central/notes/{id}/seen
     route.post("/v1/central/notes/{id}/seen", handlers::note_controller::seen_central);
     // GET|HEAD api/v1/cloaks/{id}
@@ -345,6 +351,15 @@ pub fn routes(route: &mut Router) {
     route.get("/v1/kelpbeds/by-serial/{serial}", handlers::tide_controller::kelp_by_serial);
     // GET|HEAD api/v1/kelpbeds/{id}
     route.get("/v1/kelpbeds/{id}", handlers::tide_controller::kelp_show);
+    // GET|HEAD api/v1/key-owners
+    route.get("/v1/key-owners", handlers::key_owner_controller::index)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/key-owners/{id}/keys
+    route.get("/v1/key-owners/{id}/keys", handlers::key_owner_controller::keys)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
+    // GET|HEAD api/v1/key-owners/{id}/tenant
+    route.get("/v1/key-owners/{id}/tenant", handlers::key_owner_controller::tenant)
+        .middleware(middleware::tenant_from_access_key::tenant_from_access_key);
     // POST api/v1/ledgers/closed-at
     route.post("/v1/ledgers/closed-at", handlers::ledger_controller::store_closed_at)
         .middleware(middleware::tenant_from_access_key::tenant_from_access_key);

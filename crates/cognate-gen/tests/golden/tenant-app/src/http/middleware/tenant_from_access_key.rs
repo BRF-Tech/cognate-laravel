@@ -21,7 +21,7 @@ pub async fn tenant_from_access_key(mut request: Request, next: Next) -> laravel
     let Some(entry) = entry.clone() else {
         return Err(crate::errors::Exception::http(401, "Unknown access key.".to_owned()));
     };
-    let tenant = laravel::db::using_connection("pgsql", async { Ok::<_, laravel::Error>(Tenant::find(entry.tenant_id.clone()).await?) }).await?;
+    let tenant = laravel::db::using_connection(crate::php::connection_name(crate::php::config_text("tenancy.database.central_connection")?, "tenancy.database.central_connection")?, async { Ok::<_, laravel::Error>(Tenant::find(entry.tenant_id.clone()).await?) }).await?;
     let Some(tenant) = tenant.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };

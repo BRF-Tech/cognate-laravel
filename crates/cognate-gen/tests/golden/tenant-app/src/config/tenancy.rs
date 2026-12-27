@@ -3,8 +3,15 @@
 
 //! From `config/tenancy.php`.
 
-/// The `tenancy` settings PHP reads with `config('tenancy.…')`: constants only.
-pub struct Tenancy;
+use laravel::config::Section;
+
+/// The `tenancy` settings PHP reads with `config('tenancy.…')`.
+#[derive(Clone, Section)]
+pub struct Tenancy {
+    /// PHP `config('tenancy.database.central_connection')`.
+    #[env("DB_CONNECTION", default = "central")]
+    pub database_central_connection: String,
+}
 
 impl Tenancy {
     /// PHP `config('tenancy.tenant_model')`, a constant.

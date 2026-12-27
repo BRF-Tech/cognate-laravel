@@ -4,3 +4,4 @@
 //! The app's own configuration sections, from `config/*.php`.
 
 pub mod exports;
+pub mod tenancy;

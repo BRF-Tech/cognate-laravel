@@ -102,6 +102,9 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
         | "POST api/books/page"
         | "POST api/books/plain"
         | "POST api/hampers/recheck"
+        | "POST api/logbook/add"
+        | "POST api/logbook/each"
+        | "POST api/logbook/make"
         | "POST api/skeins/hush"
         | "POST api/slips"
     )) {
@@ -1010,6 +1013,31 @@ pub static ROUTES: &[(&[&str], &str, Option<&str>, Owner)] = &[
     (&["GET", "HEAD"], "/api/lockets/returned-text", None, Owner::Route("GET|HEAD api/lockets/returned-text")),
     (&["GET", "HEAD"], "/api/lockets/some", None, Owner::Route("GET|HEAD api/lockets/some")),
     (&["GET", "HEAD"], "/api/lockets/wrapped", None, Owner::Route("GET|HEAD api/lockets/wrapped")),
+    (&["GET", "HEAD"], "/api/logbook/above/{id}", None, Owner::Route("GET|HEAD api/logbook/above/{id}")),
+    (&["POST"], "/api/logbook/add", None, Owner::Route("POST api/logbook/add")),
+    (&["GET", "HEAD"], "/api/logbook/apart/{id}", None, Owner::Route("GET|HEAD api/logbook/apart/{id}")),
+    (&["GET", "HEAD"], "/api/logbook/below/{id}", None, Owner::Route("GET|HEAD api/logbook/below/{id}")),
+    (&["GET", "HEAD"], "/api/logbook/beside/{id}", None, Owner::Route("GET|HEAD api/logbook/beside/{id}")),
+    (&["POST"], "/api/logbook/change", None, Owner::Route("POST api/logbook/change")),
+    (&["GET", "HEAD"], "/api/logbook/count", None, Owner::Route("GET|HEAD api/logbook/count")),
+    (&["POST"], "/api/logbook/deepen", None, Owner::Route("POST api/logbook/deepen")),
+    (&["POST"], "/api/logbook/drop", None, Owner::Route("POST api/logbook/drop")),
+    (&["POST"], "/api/logbook/each", None, Owner::Route("POST api/logbook/each")),
+    (&["POST"], "/api/logbook/erase", None, Owner::Route("POST api/logbook/erase")),
+    (&["POST"], "/api/logbook/keep", None, Owner::Route("POST api/logbook/keep")),
+    (&["GET", "HEAD"], "/api/logbook/keyed/{id}", None, Owner::Route("GET|HEAD api/logbook/keyed/{id}")),
+    (&["GET", "HEAD"], "/api/logbook/list", None, Owner::Route("GET|HEAD api/logbook/list")),
+    (&["POST"], "/api/logbook/lower", None, Owner::Route("POST api/logbook/lower")),
+    (&["POST"], "/api/logbook/make", None, Owner::Route("POST api/logbook/make")),
+    (&["POST"], "/api/logbook/open", None, Owner::Route("POST api/logbook/open")),
+    (&["GET", "HEAD"], "/api/logbook/pairs", None, Owner::Route("GET|HEAD api/logbook/pairs")),
+    (&["GET", "HEAD"], "/api/logbook/read/{id}", None, Owner::Route("GET|HEAD api/logbook/read/{id}")),
+    (&["POST"], "/api/logbook/renew", None, Owner::Route("POST api/logbook/renew")),
+    (&["POST"], "/api/logbook/reopen", None, Owner::Route("POST api/logbook/reopen")),
+    (&["POST"], "/api/logbook/reread", None, Owner::Route("POST api/logbook/reread")),
+    (&["POST"], "/api/logbook/show", None, Owner::Route("POST api/logbook/show")),
+    (&["POST"], "/api/logbook/sink", None, Owner::Route("POST api/logbook/sink")),
+    (&["POST"], "/api/logbook/write", None, Owner::Route("POST api/logbook/write")),
     (&["POST"], "/api/looms/late", None, Owner::Route("POST api/looms/late")),
     (&["POST"], "/api/looms/line", None, Owner::Route("POST api/looms/line")),
     (&["POST"], "/api/looms/loud", None, Owner::Route("POST api/looms/loud")),
