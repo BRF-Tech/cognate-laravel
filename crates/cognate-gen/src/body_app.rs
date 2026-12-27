@@ -6295,6 +6295,9 @@ impl T<'_, '_> {
             }
         }
         app.busy.borrow_mut().remove(&key);
+        if ok && t.gaps.is_empty() {
+            t.astray(m.line, &stmts);
+        }
         let counts = t.counts;
         let mut loads = t.body_loads(&params, &m.body);
         t.held_loads(&params, &mut loads);

@@ -158,6 +158,7 @@ snapshot() {
 snapshot source_schema > "$work/expected"
 grep -q '"table":"posts"' "$work/expected"
 test_rust() (
+    set -e
     cd "$work/rust"
     export DB_DATABASE=rust_schema
     echo 'Building the Rust application'
@@ -170,6 +171,7 @@ test_rust() (
     sql rust_schema -e 'TRUNCATE barges'
 )
 test_go() (
+    set -e
     cd "$work/go"
     export DB_DATABASE=go_schema
     echo 'Building the Go application'
@@ -183,16 +185,34 @@ test_go() (
     sql go_schema -e 'TRUNCATE barges'
     go test -count=1 -v ./php -run '^TestMySQLColumnValues$'
 )
-for target in "${targets[@]}"; do
-    "test_$target"
-    snapshot "${target}_schema" > "$work/$target.catalog"
-    diff -u "$work/expected" "$work/$target.catalog"
-done
-for target in "${targets[@]}"; do
-    case $target in
+catalog() (
+    set -e
+    snapshot "$1_schema" > "$work/$1.catalog"
+    diff -u "$work/expected" "$work/$1.catalog"
+)
+values() (
+    set -e
+    case $1 in
     rust) mysql_values rust "$CARGO_TARGET_DIR/debug/clock-rust" 18101 rust_schema ;;
     go) mysql_values go "$work/clock-go" 18102 go_schema ;;
     esac
+)
+# A target that fails doesn't keep the other one from being asked. What comes after a failure of its
+# own isn't: the rows aren't the ones it starts from.
+failed=()
+for target in "${targets[@]}"; do
+    for step in "test_$target" "catalog $target" "values $target"; do
+        # Behind `||` the function would go on past a command that fails.
+        set +e
+        $step
+        status=$?
+        set -e
+        if [[ $status != 0 ]]; then
+            echo "MySQL $target: $step failed."
+            failed+=("$target")
+            break
+        fi
+    done
 done
 # The same application without a setting that names the central connection, and with one whose
 # environment variable is empty when the application runs.
@@ -220,6 +240,7 @@ unnamed_go() (
 )
 wrong=()
 for target in "${targets[@]}"; do
+    if [[ " ${failed[*]} " == *" $target "* ]]; then continue; fi
     for app in unnamed blank; do
         export DB_DATABASE=${target}_schema APP_DEBUG=true CENTRAL_DB=
         sql "$DB_DATABASE" -e 'TRUNCATE barges'
@@ -233,6 +254,9 @@ for target in "${targets[@]}"; do
 done
 if [[ ${#wrong[@]} != 0 ]]; then
     echo "A connection without a name: ${wrong[*]} isn't PHP's."
+fi
+if [[ ${#wrong[@]} != 0 || ${#failed[@]} != 0 ]]; then
+    echo "MySQL failed for: ${failed[*]} ${wrong[*]}"
     exit 1
 fi
 echo "MySQL catalog, migrations, connection pools and values agree: ${targets[*]}."

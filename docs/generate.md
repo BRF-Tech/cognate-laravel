@@ -4395,8 +4395,12 @@ command uses (`src/body_console.rs`, `target/console.rs`); each follows Laravel 
   for its effect: the closure's statements run outside the tenant, on the app's default (central)
   connection and with no tenant context (`crate::bridge::central`, `cognate::without_context`),
   and the tenant around it is current again afterwards. A callback that takes the previous tenant
-  is a gap. PHP doesn't initialize the tenant again when the callback throws; the generated scope
-  ends either way.
+  is a gap. PHP doesn't initialize the tenant again when the callback throws (nor does
+  `$tenant->run(fn)`: PHP stays in that tenant); the generated scope ends either way. So what may
+  read the tenant after such an error was caught is a gap: a query on the current connection, a job,
+  a bridge call or `tenant()` in the `catch`, after a method that caught it, or in a job's
+  `failed()`. A route answers 501 when one of its middleware does that after `$next` and what runs
+  inside it may throw from such a callback. A `catch` that doesn't depend on the tenant translates.
 - **`#[ObservedBy(X::class)]`** (and a list) on a model is read as Laravel 13's
   `HasEvents::bootHasEvents` registers it: those observers first, then the providers'
   `observe()` calls. An observer method that runs before a write (`creating`, `updating`,

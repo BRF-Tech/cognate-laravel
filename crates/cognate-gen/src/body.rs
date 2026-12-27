@@ -75,6 +75,8 @@ pub mod seed;
 pub mod session;
 #[path = "body_soft.rs"]
 pub mod soft;
+#[path = "body_thrown.rs"]
+pub(crate) mod thrown;
 #[path = "body_try.rs"]
 pub mod try_;
 #[path = "body_tx.rs"]
@@ -2310,7 +2312,7 @@ pub fn translate(
         }
     }
     stmts.append(&mut int_lets);
-    if ok && t.gaps.is_empty() {
+    if ok && t.gaps.is_empty() && !t.astray(f.line, &stmts) {
         first_gap = t.renewed_token(&stmts).map(|line| (line, 0, 0));
     }
     let counts = t.counts;
@@ -2477,7 +2479,8 @@ fn guard_prefix(
         return None;
     }
     stmts.truncate(keep);
-    if leaves(&stmts) {
+    // What is kept answers too.
+    if leaves(&stmts) || t.astray(line, &stmts) {
         return None;
     }
     stmts.push(S::NotTranslated(format!("{}:{line}", ctx.file)));
@@ -2676,6 +2679,9 @@ fn translate_unit_with(
             format!("it stops at {} ({})", cut.location, cut.reason),
         );
     }
+    if ok && t.gaps.is_empty() {
+        t.astray(f.line, &stmts);
+    }
     let counts = t.counts;
     mark_mutable_with(&mut stmts, &t.force_mut);
     if ok && t.gaps.is_empty() {
@@ -2767,6 +2773,7 @@ pub fn translate_middleware(
     let mut stmts = t.middleware_block(&f.body);
     if let Some(s) = stmts.as_mut() {
         t.mysql_refused(f.line, s);
+        t.astray(f.line, s);
         mark_mutable(s);
         mark_changed_responses(s);
     }

@@ -514,6 +514,12 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		{"quaybargeold", 204, unchanged},
 		// No tenant is current in central().
 		{"quayoutside", 204, unchanged},
+		// PHP is still in no tenant in the catch, where it writes the central database.
+		{"quaylost", 501, unchanged},
+		{"quaylostnew", 501, unchanged},
+		{"quaylostsave", 501, unchanged},
+		{"quaylostdrop", 501, unchanged},
+		{"quaycaught", 418, unchanged},
 	} {
 		req := httptest.NewRequest(http.MethodPost, "/api/check/"+want.route, strings.NewReader(""))
 		req.Header.Set("Accept", "application/json")

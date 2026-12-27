@@ -890,6 +890,7 @@ pub(crate) fn analyze_with_tables(
             None => Vec::new(),
         };
         let mut bind_at = None;
+        let mut around: Vec<&String> = globals.iter().collect();
         for m in &r.middleware {
             if m == "web"
                 || m == "api"
@@ -1003,6 +1004,7 @@ pub(crate) fn analyze_with_tables(
                             global: &globals,
                         },
                     );
+                    around.push(m);
                     if !translated {
                         stubbed.push((m.clone(), reason.clone(), class));
                     }
@@ -1139,6 +1141,19 @@ pub(crate) fn analyze_with_tables(
             };
             order_facts.runs(&module_fn);
             middleware.insert(at, MiddlewareRef::Stub(module_fn));
+        }
+        if let Some((m, what)) = b.sees_an_error_leave_the_tenant(&app, &around, &target) {
+            let name =
+                format!("{} after an error of {label}", names::basename(&m)).replace(':', "=");
+            let why = body::thrown::evidence(&what);
+            let module_fn = b.refused_stub(&name, "tenant_after_an_error", &why);
+            b.summary.route_gaps.push(RouteGap {
+                route: label.clone(),
+                gap: format!("middleware `{name}` is a stub that answers 501: {why}"),
+                class: GapClass::NotYet,
+            });
+            stubbed.push((name, why, GapClass::NotYet));
+            middleware.insert(0, MiddlewareRef::Stub(module_fn));
         }
 
         // A body that only calls packages which read the browser's request (its user, its
@@ -3414,6 +3429,41 @@ impl Builder {
             );
         }
         Some(Ok(middleware_path(&self.stubs[&key], "")))
+    }
+
+    /// The first of a route's middleware `around` (the outer ones first) that reads the tenant
+    /// after `$next`, where an error of what runs inside it may have left the tenant
+    /// (`body::thrown`), and what it reads.
+    fn sees_an_error_leave_the_tenant(
+        &self,
+        app: &body::AppCtx<'_>,
+        around: &[&String],
+        target: &RouteTarget,
+    ) -> Option<(String, String)> {
+        let body = |class: &str| self.stubs.get(class)?.body.as_deref();
+        let classes: Vec<&str> = around
+            .iter()
+            .map(|m| m.split(':').next().unwrap_or(m))
+            .collect();
+        let handler = match target {
+            RouteTarget::Handler { module, function } => self
+                .handlers
+                .get(module)
+                .and_then(|m| m.handlers.iter().find(|h| &h.function == function))
+                .and_then(|h| match &h.body {
+                    Body::Translated(t) => Some(t.stmts.as_slice()),
+                    _ => None,
+                }),
+            _ => None,
+        };
+        classes.iter().enumerate().find_map(|(n, class)| {
+            let what = body::thrown::after_next(app, body(class)?)?;
+            let inside = classes[n + 1..].iter().filter_map(|c| body(c));
+            let left = inside
+                .chain(handler)
+                .any(|stmts| body::thrown::throws(app, stmts));
+            left.then(|| ((*class).to_owned(), what))
+        })
     }
 
     /// Takes back a handler whose body is a stub only because of (b) package calls, and that
