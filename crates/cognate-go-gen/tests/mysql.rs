@@ -954,18 +954,23 @@ fn a_find_or_create_of_its_find_alone_is_named() {
     const TENANT: &str =
         "public function tenant() { return response()->json(['id' => tenant('id')]); }\n";
     let barge = "    public $timestamps = false; protected $fillable = ['name']; protected $connection = 'mysql';\n";
+    let driver = "mysql";
+    let mut bad = Vec::new();
     for actions in [
         &[("undone", UNDONE)][..],
         &[("undone", UNDONE), ("tenant", TENANT)],
     ] {
-        for out in reports_with("mysql", &[], actions, &[], None, "", barge) {
-            let found = gaps(&out, r"handler:App\Http\Controllers\BargeController@undone");
-            assert!(
-                matches!(&found[..], [g] if g.starts_with("firstOrCreate() that sets nothing beyond its find")),
-                "{found:?}"
-            );
+        let outs = reports_with(driver, &[], actions, &[], None, "", barge);
+        for (n, out) in outs.iter().enumerate() {
+            let found = gaps(out, r"handler:App\Http\Controllers\BargeController@undone");
+            if !matches!(&found[..], [g] if g.starts_with("firstOrCreate() that sets nothing beyond its find"))
+            {
+                let names: Vec<_> = actions.iter().map(|(name, _)| *name).collect();
+                bad.push(format!("target {n}: {driver}, {names:?}: {found:?}"));
+            }
         }
     }
+    assert!(bad.is_empty(), "{bad:#?}");
 }
 
 /// Another connection, one that code names, and `mysql` where it isn't known to be the default one:

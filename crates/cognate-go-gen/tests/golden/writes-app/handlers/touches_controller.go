@@ -247,7 +247,6 @@ func TouchesControllerPageUpdate(r *web.Request, params []string) *web.Response 
 //
 // cognate-go: body not translated by Cognate (not translated yet: write of a model that touches its parents ($touches)).
 // - write of a model that touches its parents ($touches) at app/Http/Controllers/TouchesController.php:65
-// - Page::updateOrCreate() at app/Http/Controllers/TouchesController.php:65
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func TouchesControllerPageUpserted(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()

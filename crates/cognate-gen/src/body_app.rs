@@ -2035,7 +2035,22 @@ impl T<'_, '_> {
                 if !self.app_call_shape(e) {
                     return None;
                 }
-                let (x, _) = self.expr(line, e)?;
+                let mark = self.gaps.len();
+                let Some((x, _)) = self.expr(line, e) else {
+                    // `upsert` named what it refuses. The rules after this one don't know the
+                    // call, and the last of them would name it again without a reason.
+                    let find_or_create = matches!(
+                        e,
+                        Expr::StaticCall { method, .. } | Expr::MethodCall { method, .. }
+                            if matches!(method.as_str(), "firstOrCreate" | "updateOrCreate")
+                    );
+                    let named = find_or_create
+                        && self.classify(e).1.is_empty()
+                        && self.gaps[mark..]
+                            .iter()
+                            .any(|g| g.construct != self.describe(e));
+                    return named.then_some(None);
+                };
                 Some(Some(vec![S::App(Box::new(AppS::Effect(x)))]))
             }
             _ => None,

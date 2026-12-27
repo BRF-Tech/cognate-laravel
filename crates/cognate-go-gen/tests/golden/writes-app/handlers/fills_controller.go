@@ -545,7 +545,6 @@ func FillsControllerNarrowSet(r *web.Request, params []string) *web.Response {
 //
 // cognate-go: body not translated by Cognate (not translated yet: firstOrCreate() whose find has a key that isn't fillable).
 // - firstOrCreate() whose find has a key that isn't fillable at app/Http/Controllers/FillsController.php:270
-// - Narrow::firstOrCreate() at app/Http/Controllers/FillsController.php:270
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func FillsControllerNarrowSought(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
@@ -568,7 +567,6 @@ func FillsControllerNarrowSoughtNew(r *web.Request, params []string) *web.Respon
 //
 // cognate-go: body not translated by Cognate (not translated yet: updateOrCreate() whose find has a key that isn't fillable).
 // - updateOrCreate() whose find has a key that isn't fillable at app/Http/Controllers/FillsController.php:282
-// - Narrow::updateOrCreate() at app/Http/Controllers/FillsController.php:282
 // Until it is, the handler answers 501 Not Implemented (fails closed).
 func FillsControllerNarrowSoughtUpdate(r *web.Request, params []string) *web.Response {
 	return php.NotTranslated()
