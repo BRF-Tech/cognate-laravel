@@ -105,6 +105,9 @@ for round in sqlite pgsql sqlite-handler pgsql-handler sqlite-berlin pgsql-berli
         php "$ci_root/php/bin/cognate-facts" "$laravel" --work-dir "$out/facts" --out "$out/facts.json" --skip phpstan,lazy_loading
     )
     serve php 18501 "$laravel" php -S 127.0.0.1:18501 -t public public/index.php
+    # A connection PHP can't open either would compare nothing: SQLite's needs a host that isn't null.
+    [[ $round == *handler ]] || jq -e '[.[] | select(.case | test("^(GET tides |POST tides/(change|both|together) )")) | .code]
+        | length == 10 and all(. == 200)' "$out/php.json" > /dev/null || { echo "WRONG $round: PHP on the second connection"; failed=1; }
     for target in "${targets[@]}"; do
         use php
         made=$work/made/$target
