@@ -112,8 +112,13 @@ For PostgreSQL, use `--database pgsql:<name>`, and for MySQL 8.4 `--database mys
 
 For Laravel Go, run step 3 with `cargo cognate-go generate`. The options are the same, except that
 `--cognate-go-path <path to go/>` replaces `--cognate-path`, and `--all-gaps` lists every gap of a
-body. An app that uses the bridge needs `--cognate-go-path`. Go covers fewer constructs than Rust
-today: see [what it doesn't render yet](go.md#what-the-laravel-go-target-doesnt-render-yet).
+body. Go covers fewer constructs than Rust today: see
+[what it doesn't render yet](go.md#what-the-laravel-go-target-doesnt-render-yet).
+
+An app that uses the bridge takes Cognate's library at the command's own version. Until that version is
+published, give the checkout's copy: `--cognate-path <path to crates/cognate>`, or
+`--cognate-go-path <path to go/>` for Go. Without that option, a Go app that uses the bridge needs one more
+command before its first build: `go mod download github.com/brf-tech/cognate-laravel/go`.
 
 These files describe private code. Don't commit them to a public repository.
 

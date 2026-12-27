@@ -121,7 +121,7 @@ forwarding headers, so the proxy in front must not add `X-Forwarded-For` to them
 
 ```toml
 [dependencies]
-cognate = { git = "https://github.com/brf-tech/cognate-laravel" }   # unpublished preview
+cognate = { version = "=0.1.0-beta.1" }
 ```
 
 ```rust
