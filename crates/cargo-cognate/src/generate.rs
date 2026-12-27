@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use cognate_gen::{Options, SchemaSource};
 
 const USAGE: &str = "\
-Write a Laravel Rust app from a Laravel PHP app, by rules (pre-alpha)
+Write a Laravel Rust app from a Laravel PHP app, by rules (beta)
 
 USAGE:
     cargo cognate generate <APP_DIR> --php-facts <FILE> (--database <URL> | --schema <FILE>) [OPTIONS]

@@ -1,6 +1,6 @@
 [package]
 name = "cargo-cognate-go"
-description = "Cognate for Laravel (Go target) CLI: write a Laravel Go app from a Laravel PHP app's facts (pre-alpha)"
+description = "Cognate for Laravel (Go target) CLI: write a Laravel Go app from a Laravel PHP app's facts (beta)"
 readme = "../../README.md"
 version.workspace = true
 edition.workspace = true
@@ -16,5 +16,5 @@ name = "cargo-cognate-go"
 path = "src/main.rs"
 
 [dependencies]
-cognate-go-gen = { path = "../cognate-go-gen", version = "0.0.1" }
+cognate-go-gen = { path = "../cognate-go-gen", version = "0.1.0-beta.1" }
 cognate-gen.workspace = true

@@ -1,6 +1,6 @@
 [package]
 name = "cognate-diff"
-description = "Cognate for Laravel: differential HTTP + database test harness that replays recorded Laravel requests against PHP and candidate targets (pre-alpha)"
+description = "Cognate for Laravel: differential HTTP + database test harness that replays recorded Laravel requests against PHP and candidate targets (beta)"
 readme = "../../README.md"
 version.workspace = true
 edition.workspace = true

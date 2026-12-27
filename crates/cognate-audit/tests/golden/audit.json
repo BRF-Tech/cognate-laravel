@@ -2,7 +2,7 @@
   "schema": "cognate.audit/1",
   "generator": {
     "name": "cognate-audit",
-    "version": "0.0.1",
+    "version": "0.1.0-beta.1",
     "parser": "mago-syntax 1.59.0"
   },
   "generated_at": "2026-12-02T00:00:00Z",

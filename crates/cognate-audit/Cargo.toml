@@ -1,6 +1,6 @@
 [package]
 name = "cognate-audit"
-description = "Cognate for Laravel: audit a Laravel PHP app for a move to Laravel Rust (inventory, risky constructs, package mapping, rough estimate) (pre-alpha)"
+description = "Cognate for Laravel: audit a Laravel PHP app for a move to Laravel Rust (inventory, risky constructs, package mapping, rough estimate) (beta)"
 readme = "../../README.md"
 version.workspace = true
 edition.workspace = true

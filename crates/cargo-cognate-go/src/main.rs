@@ -1,11 +1,11 @@
-//! `cargo cognate-go`: Cognate for Laravel (Go target)'s CLI (pre-alpha).
+//! `cargo cognate-go`: Cognate for Laravel (Go target)'s CLI (beta).
 
 use std::process::ExitCode;
 
 mod generate;
 
 const USAGE: &str = "\
-Cognate for Laravel (Go target): Laravel PHP -> Laravel Go (pre-alpha)
+Cognate for Laravel (Go target): Laravel PHP -> Laravel Go (beta)
 
 USAGE:
     cargo cognate-go <COMMAND> [OPTIONS]

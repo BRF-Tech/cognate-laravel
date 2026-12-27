@@ -42,7 +42,7 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
           <a class="button quiet" href="https://github.com/BRF-Tech/cognate-laravel">View on GitHub</a>
         </p>
         <p v-if="theme.prerelease" class="status">
-          Pre-alpha. Not for production yet. You build it from source.
+          Beta. Not for production yet. You build it from source.
         </p>
       </div>
       <figure class="cognates">

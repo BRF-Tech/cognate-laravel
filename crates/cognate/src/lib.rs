@@ -1,6 +1,6 @@
 //! Cognate for Laravel: call native PHP Composer packages from a Laravel Rust app.
 //!
-//! Pre-alpha (v0.3 preview). The PHP app keeps running as it is, with the `brf-tech/cognate-laravel`
+//! Beta. The PHP app keeps running as it is, with the `brf-tech/cognate-laravel`
 //! Composer package: classes marked `#[Cognate\Bridge\Expose]` become callable at
 //! `POST /_cognate-bridge/call`, over a Unix socket or loopback, signed with a key derived from the
 //! `APP_KEY` both apps share. Only plain data crosses: JSON values, enums, dates, and models as

@@ -48,7 +48,7 @@
                     "homepage": "https://github.com/brf-tech"
                 }
             ],
-            "description": "Cognate for Laravel: the PHP side of the Laravel PHP to Laravel Rust bridge and converter (pre-alpha)",
+            "description": "Cognate for Laravel: the PHP side of the Laravel PHP to Laravel Rust bridge and converter (beta)",
             "homepage": "https://github.com/brf-tech/cognate-laravel",
             "keywords": [
                 "bridge",

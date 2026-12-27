@@ -8,7 +8,7 @@ use cognate_gen::{Options, SchemaSource};
 use cognate_go_gen::LaravelGo;
 
 const USAGE: &str = "\
-Write a Laravel Go app from a Laravel PHP app, by rules (pre-alpha)
+Write a Laravel Go app from a Laravel PHP app, by rules (beta)
 
 USAGE:
     cargo cognate-go generate <APP_DIR> --php-facts <FILE> (--database <URL> | --schema <FILE>) [OPTIONS]

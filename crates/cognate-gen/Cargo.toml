@@ -1,6 +1,6 @@
 [package]
 name = "cognate-gen"
-description = "Cognate for Laravel: deterministic generators that write a Laravel Rust app from a Laravel PHP app's facts (models, base migration, config sections, routes, validated inputs, handler bodies) (pre-alpha)"
+description = "Cognate for Laravel: deterministic generators that write a Laravel Rust app from a Laravel PHP app's facts (models, base migration, config sections, routes, validated inputs, handler bodies) (beta)"
 readme = "../../README.md"
 version.workspace = true
 edition.workspace = true
