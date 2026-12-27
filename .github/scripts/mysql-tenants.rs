@@ -112,6 +112,22 @@ mod tenants {
         tokio::time::sleep(std::time::Duration::from_millis(milliseconds.unsigned_abs())).await;
     }
 
+    /// Asserts that `key` is the tenant, for a query and for a bridge call.
+    async fn is(key: Option<&str>, before: &str) -> laravel::Result<()> {
+        assert_eq!(cognate::current_context("tenant").map(|t| t.id).as_deref(), key);
+        let place = match key {
+            Some("1") => "tenant_north:n1,n2,n3",
+            Some(_) => "tenant-South1:s1,s2,s3",
+            None => before,
+        };
+        assert_eq!(names().await?, place);
+        Ok(())
+    }
+
+    fn end(fails: bool) -> laravel::Result<()> {
+        if fails { Err(laravel::abort(418)) } else { Ok(()) }
+    }
+
     async fn scenario() -> laravel::Result<()> {
         let home = std::env::var("DB_DATABASE").unwrap();
         let before = format!("{home}:north,south,gone");
@@ -213,6 +229,61 @@ mod tenants {
             Ok(())
         })
         .await?;
+
+        // central() leaves the tenant: its database and the context of a bridge call. It is back
+        // afterwards, also when the callback fails, and so is the one around another tenant's run().
+        is(None, &before).await?;
+        run_in("1", async {
+            for fails in [false, true] {
+                let sent = central(async {
+                    is(None, &before).await?;
+                    let sent = run_in("2", async {
+                        is(Some("2"), &before).await?;
+                        central(async {
+                            is(None, &before).await?;
+                            end(fails)
+                        })
+                        .await
+                    })
+                    .await;
+                    is(None, &before).await?;
+                    sent
+                })
+                .await;
+                assert_eq!(sent.map_err(|e| e.status().as_u16()), if fails { Err(418) } else { Ok(()) });
+                is(Some("1"), &before).await?;
+                let sent = run_in("2", async {
+                    is(Some("2"), &before).await?;
+                    end(fails)
+                })
+                .await;
+                assert_eq!(sent.map_err(|e| e.status().as_u16()), if fails { Err(418) } else { Ok(()) });
+                is(Some("1"), &before).await?;
+            }
+            Ok(())
+        })
+        .await?;
+        is(None, &before).await?;
+
+        // In central() a transaction holds the central connection, and another tenant's code in it
+        // uses that one for a central model.
+        let sent = run_in("1", central(async {
+            laravel::db::transaction(async |_tx| -> laravel::Result<()> {
+                write("open").await?;
+                run_in("2", async {
+                    let read = laravel::db::using_connection("mysql", names()).await?;
+                    assert_eq!(read, format!("{before},open"));
+                    assert_eq!(names().await?, "tenant-South1:s1,s2,s3");
+                    laravel::db::using_connection("mysql", write("lost")).await
+                })
+                .await?;
+                Err(laravel::abort(418))
+            })
+            .await
+        }))
+        .await;
+        assert_eq!(sent.unwrap_err().status().as_u16(), 418);
+        assert_eq!(names().await?, before);
 
         // Twice as many tenants at once as keep unused connections.
         let two = |key| async move {
@@ -326,6 +397,12 @@ mod tenants {
                 ("quayforced", 501, all),
                 ("quaydraft", 204, "north,south,gone,draft"),
                 ("quayread", 501, all),
+                // A write that names the central connection for a model that has none of its own.
+                ("quaybarge", 204, "north,south,gone,named"),
+                ("quaybargenew", 204, "north,south,gone,named"),
+                ("quaybargeold", 204, all),
+                // No tenant is current in central().
+                ("quayoutside", 204, all),
             ] {
                 let request = app.request(Method::POST, &format!("/api/check/{route}")).header("host", "localhost").header("accept", "application/json").header("x-harbor", "north");
                 let answered = request.await.status().as_u16();
@@ -346,8 +423,74 @@ mod tenants {
                 }
             }
             assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-            // One worker: a tenant's job that fails, a central one, then another tenant's.
-            for (path, harbor) in [("movefirst", Some("north")), ("movethird", None), ("movesecond", Some("south"))] {
+            // The observer of such a model writes a row that names no connection: it is in the
+            // database that was current, the tenant's here, and its transaction is the tenant's.
+            // Without a tenant, and in central(), both are one database.
+            // With a unique name the observer's own insert can fail as createOrFirst() expects its
+            // model's to: PHP reads the model's row again, and has it unless a transaction took it back.
+            let unique = async |query: &'static str| {
+                app.scope(async || -> laravel::Result<_> {
+                    run_in("1", async {
+                        laravel::db::default_connection()?.query(query).statement().await?;
+                        Ok(())
+                    })
+                    .await?;
+                    laravel::db::default_connection()?.query(query).statement().await?;
+                    Ok(())
+                })
+                .await
+                .unwrap();
+            };
+            unique("ALTER TABLE barges ADD UNIQUE barges_name (name)").await;
+            for (route, harbor, status, central, own) in [
+                ("berthmade", Some("north"), 204, "north,south,gone,made", ",opened made"),
+                ("berthchanged", Some("north"), 204, "north,renamed,gone", ",changed renamed"),
+                ("berthdouble", Some("north"), 204, "north,south,gone,double,beside", ",opened double"),
+                ("berthclash", Some("north"), 204, "north,south,gone,clash", ""),
+                ("berthrefused", Some("north"), 500, "north,south,gone,refused", ""),
+                ("berthundone", Some("north"), 500, "north,south,gone,kept", ""),
+                ("berthcentral", Some("north"), 500, all, ""),
+                ("berthnew", Some("north"), 204, "north,south,gone,new", ",opened new"),
+                ("berthsaved", Some("north"), 204, "north,saved,gone", ",changed saved"),
+                ("homemade", None, 204, "north,south,gone,made,opened made", ""),
+                ("homechanged", None, 204, "north,renamed,gone,changed renamed", ""),
+                ("homeundone", None, 500, all, ""),
+                ("homeclash", None, 204, "north,south,gone,homeclash", ""),
+                ("homeclashed", None, 500, all, ""),
+                ("homesaved", None, 204, "north,saved,gone,changed saved", ""),
+            ] {
+                let mut request = app.request(Method::POST, &format!("/api/check/{route}")).header("host", "localhost").header("accept", "application/json");
+                if let Some(name) = harbor {
+                    request = request.header("x-harbor", name);
+                }
+                let response = request.await;
+                let answered = response.status().as_u16();
+                let (here, there) = app
+                    .scope(async || -> laravel::Result<_> {
+                        let rows = (names().await?, run_in("1", names()).await?);
+                        run_in("1", async {
+                            laravel::db::default_connection()?.query("DELETE FROM barges WHERE name NOT IN ('n1', 'n2', 'n3')").delete().await?;
+                            Ok(())
+                        })
+                        .await?;
+                        let db = laravel::db::default_connection()?;
+                        db.query("DELETE FROM barges").delete().await?;
+                        db.query("INSERT INTO barges (id, name) VALUES (1, 'north'), (2, 'south'), (3, 'gone')").insert().await?;
+                        Ok(rows)
+                    })
+                    .await
+                    .unwrap();
+                let home = std::env::var("DB_DATABASE").unwrap();
+                let (got, want) = ((answered, here, there), (status, format!("{home}:{central}"), format!("{tenant}{own}")));
+                if got != want {
+                    wrong.push(format!("{route} read {got:?}; want {want:?}: {}", response.text()));
+                }
+            }
+            assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+            unique("ALTER TABLE barges DROP INDEX barges_name").await;
+            // One worker: a tenant's job that fails, a central one, another tenant's, then one that a
+            // tenant's request sent in central() and one it sent after that.
+            for (path, harbor) in [("movefirst", Some("north")), ("movethird", None), ("movesecond", Some("south")), ("quaymove", Some("north"))] {
                 let mut request = app.request(Method::POST, format!("/api/check/{path}")).header("host", "localhost").header("accept", "application/json");
                 if let Some(name) = harbor {
                     request = request.header("x-harbor", name);
@@ -363,10 +506,10 @@ mod tenants {
                 Ok([jobs.unwrap(), names().await?, run_in("1", names()).await?, run_in("2", names()).await?])
             };
             let sent = app.scope(async || rows().await).await.unwrap();
-            assert_eq!(sent, ["3 0".to_owned(), format!("{home}:north,south,gone"), "tenant_north:n1,n2,n3".to_owned(), "tenant-South1:s1,s2,s3".to_owned()]);
+            assert_eq!(sent, ["5 0".to_owned(), format!("{home}:north,south,gone"), "tenant_north:n1,n2,n3".to_owned(), "tenant-South1:s1,s2,s3".to_owned()]);
             app.command("queue:work database --stop-when-empty --sleep=0").await.assert_successful();
             let done = app.scope(async || rows().await).await.unwrap();
-            assert_eq!(done, ["0 1".to_owned(), format!("{home}:north,south,moved"), "tenant_north:moved,stuck,n3".to_owned(), "tenant-South1:s1,moved,s3".to_owned()]);
+            assert_eq!(done, ["0 1".to_owned(), format!("{home}:north,moved,moved"), "tenant_north:moved,stuck,moved".to_owned(), "tenant-South1:s1,moved,s3".to_owned()]);
         });
     }
 

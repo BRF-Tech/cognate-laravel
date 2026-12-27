@@ -527,6 +527,49 @@ mod tests {
     }
 
     #[test]
+    fn a_member_only_computes_when_each_call_names_its_method() {
+        let out = app(r"interface Named { public function name(): string; }
+            class Plain implements Named { public function name(): string { return 'plain'; } }
+            class Trail {
+                private const HIDDEN = ['secret'];
+                public static function clean(array $row): array {
+                    return array_diff_key($row, array_flip(self::HIDDEN));
+                }
+                public static function label(array $row): string { return implode(' ', self::clean($row)); }
+                public static function down(int $n): int { return $n > 0 ? self::up($n - 1) : 0; }
+                public static function up(int $n): int { return $n > 0 ? self::down($n - 1) : 1; }
+                public static function plain(Plain $p): string { return $p->name(); }
+                public static function named(Named $n): string { return $n->name(); }
+                public static function through(): string { return self::named(new Plain); }
+                public static function sent(): string { event('sent'); return ''; }
+                public static function sends(): string { return self::sent(); }
+            }");
+        let world = out.catalog.world.unwrap();
+        for method in ["clean", "label", "down", "up", "plain"] {
+            assert!(
+                world.only_computes(&pi::member_key(r"App\Trail", method)),
+                "{method}"
+            );
+        }
+        for method in ["named", "through"] {
+            assert!(world.fully_translated(r"App\Trail", method), "{method}");
+            assert!(
+                !world.only_computes(&pi::member_key(r"App\Trail", method)),
+                "{method}"
+            );
+        }
+        for method in ["sent", "sends"] {
+            assert!(
+                !world.only_computes(&pi::member_key(r"App\Trail", method)),
+                "{method}"
+            );
+        }
+        // A singleton the providers fill comes from the container.
+        assert!(!world.only_computes(&pi::member_key(r"App\Counter", pi::BOOTED)));
+        assert!(!world.only_computes(r"App\Named::name"));
+    }
+
+    #[test]
     fn filling_a_singleton_once_is_distinct_from_mutating_it_afterwards() {
         let quiet = app(r"class Example {
                 public function keep(Counter $c): Boxed { return new Boxed($c); }

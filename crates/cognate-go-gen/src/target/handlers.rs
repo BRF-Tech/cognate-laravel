@@ -751,6 +751,12 @@ struct Gen<'a, 'c> {
     depth: usize,
     /// The expression runs before the app's first write, for its 501 alone.
     only_stops: bool,
+    /// The variable of the request a write went to the central database from: its observers run on
+    /// that one's connection (`php.InCurrent`).
+    current: Option<String>,
+    /// The variable outside the closure of a write on the central database that says whether an
+    /// upsert in it created its row.
+    made: Option<String>,
     tmp: usize,
     scopes: Vec<BTreeMap<String, Ty>>,
     /// The Go name of a variable narrowed under another one (`let Some(x) = x`: Go can't
@@ -802,6 +808,8 @@ impl<'a, 'c> Gen<'a, 'c> {
             out: String::new(),
             depth: 1,
             only_stops: false,
+            current: None,
+            made: None,
             tmp: 0,
             scopes: vec![BTreeMap::new()],
             aliases: vec![BTreeMap::new()],
@@ -939,6 +947,8 @@ impl<'a, 'c> Gen<'a, 'c> {
         g.all_gaps = self.all_gaps;
         g.snapshots = self.snapshots.clone();
         g.job = self.job;
+        g.current.clone_from(&self.current);
+        g.made.clone_from(&self.made);
         g
     }
 
@@ -1120,10 +1130,18 @@ impl<'a, 'c> Gen<'a, 'c> {
         body: &[S],
         falls_through: bool,
     ) -> R<()> {
+        let mut central = false;
         let open = match scope {
             E::Console(c) if matches!(**c, cognate_gen::body::console::ConsoleE::Central) => {
-                self.uses("app/php");
-                "php.OnCentral(r, ".to_owned()
+                central = true;
+                // An app on SQLite has no tenants here.
+                if self.cx.app.driver == cognate_gen::ir::Driver::Sqlite {
+                    self.uses("app/php");
+                    "php.OnCentral(r, ".to_owned()
+                } else {
+                    self.uses("app/bridgeapp");
+                    "bridgeapp.Central(r, ".to_owned()
+                }
             }
             E::Console(_) => {
                 return unsupported("a Cache::remember() callback", "");
@@ -1172,7 +1190,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         let mut sub = self.sub(Mode::Function {
             zero: Some(zero.clone()),
         });
-        if !open.starts_with("php.OnCentral") {
+        if !central {
             // A tenant's run() callback: a tenancy()->initialize() in it runs the rest of the
             // callback in that tenant, which ends with it (bridgeapp.RunIn), as stancl's run()
             // gives the one before it back.
@@ -1187,7 +1205,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         // A tenant started in the callback ends with it, as the callback's own request does:
         // run() gives the one before it back (or ends tenancy). central() only gives back one
         // that was there before, so a tenant it starts outside any would stay in PHP.
-        if sub.tenant && open.starts_with("php.OnCentral") {
+        if sub.tenant && central {
             return unsupported(
                 "a call that may start a tenant inside tenancy()->central()",
                 "",
@@ -1343,28 +1361,37 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn upsert(&mut self, u: &Upsert) -> R<(String, String)> {
         if let Some(c) = &u.connection {
             let central_key = c == "config:tenancy.database.central_connection";
+            let observed = [&u.before, &u.on_created, &u.on_updated, &u.on_saved]
+                .iter()
+                .any(|calls| !calls.is_empty());
             if c != self.default_connection() && !central_key {
                 return unsupported(
                     "an upsert on a connection other than the app's default",
                     format!("{} ({c})", u.model),
                 );
             }
-            if central_key {
-                if u.with_created {
-                    return unsupported(
-                        "wasRecentlyCreated of an upsert on the central connection",
-                        u.model.clone(),
-                    );
-                }
-                let mut central = u.clone();
-                central.connection = None;
-                let (m, _) = self.central(
-                    &E::App(Box::new(AppE::Upsert(Box::new(central)))),
-                    Some(CENTRAL_KEY),
-                )?;
-                return Ok((m, "false".to_owned()));
+            let mut central = u.clone();
+            central.connection = None;
+            let current = observed.then(|| self.hold("r".to_owned()));
+            if let Some(current) = &current {
+                self.line(&format!("_ = {current}"));
             }
+            let made = u.with_created.then(|| self.temp());
+            if let Some(made) = &made {
+                self.line(&format!("var {made} bool"));
+                self.line(&format!("_ = {made}"));
+            }
+            let outer = std::mem::replace(&mut self.current, current);
+            let around = std::mem::replace(&mut self.made, made.clone());
+            let written = self.central(
+                &E::App(Box::new(AppE::Upsert(Box::new(central)))),
+                central_key.then_some(CENTRAL_KEY),
+            );
+            self.current = outer;
+            self.made = around;
+            return Ok((written?.0, made.unwrap_or_else(|| "false".to_owned())));
         }
+        let made = self.made.take();
         if u.changes.is_some() {
             return unsupported(
                 "an upsert whose observers read the changes",
@@ -1488,6 +1515,9 @@ impl<'a, 'c> Gen<'a, 'c> {
         self.depth -= 1;
         self.line("}");
         self.line(&format!("_ = {cv}"));
+        if let Some(made) = made {
+            self.line(&format!("{made} = {cv}"));
+        }
         // The observers after the insert see the text too: `upsert_hooks` gave it to them.
         if !json.is_empty() && u.on_created.is_empty() && u.on_saved.is_empty() {
             self.line(&format!("if {cv} {{"));
@@ -1624,9 +1654,31 @@ impl<'a, 'c> Gen<'a, 'c> {
     fn observers(&mut self, calls: &[E], model: &str, held: &str) -> R<()> {
         self.push_scope(BTreeMap::new());
         self.narrow(UPSERTED, Ty::Model(model.to_owned()), held.to_owned());
+        let back = !calls.is_empty() && self.current.is_some();
+        if back {
+            self.line("{");
+            self.depth += 1;
+            self.in_current("r := r");
+        }
         let done = self.calls(calls);
+        if back {
+            self.depth -= 1;
+            self.line("}");
+        }
         self.pop_scope();
         done
+    }
+
+    /// Goes back to the connection that was current before a write on the central one, if this is
+    /// in one: `own` first gives the block a request of its own.
+    fn in_current(&mut self, own: &str) {
+        if let Some(current) = self.current.clone() {
+            self.uses("app/php");
+            if !own.is_empty() {
+                self.line(own);
+            }
+            self.line(&format!("r = php.InCurrent(r, {current})"));
+        }
     }
 
     /// Observer calls, each a statement: a call lifts its own statement and leaves `nil`, so only
@@ -1719,6 +1771,7 @@ impl<'a, 'c> Gen<'a, 'c> {
         sub.uses("go.laravel.com/web");
         sub.line("r := r.WithContext(ctx)");
         sub.line("_ = r");
+        sub.in_current("");
         sub.push_scope(BTreeMap::new());
         body(&mut sub)?;
         match value {

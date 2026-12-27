@@ -7,7 +7,8 @@
 //!
 //! What such a query holds (a value of its clauses, of a row it writes) is run where the query is,
 //! on both targets, where PHP reads it on the current connection first: another query there is a
-//! gap too, on every database.
+//! gap too, on every database. The model's observers are not: PHP runs them with the connection that
+//! was current, and so do both targets (`target::upsert`, `php.InCurrent`).
 
 use super::app::{AppE, AppS};
 use super::walk::{Visit, each_call_in_stmts};
@@ -62,9 +63,38 @@ impl T<'_, '_> {
         Some(read)
     }
 
-    /// Whether the body of the app's function shows that it uses no database: it, and each function
-    /// it calls, is translated and has only what [`computes`].
+    /// Whether the body of the app's function shows that it uses no database: it has only what
+    /// [`computes`].
     fn reads_no_rows(&self, function: &str) -> bool {
+        self.has_only(function, &computes)
+    }
+
+    /// Whether an observer of `model`, written on a named connection, does on the current one what
+    /// PHP does: not one that starts or ends a tenant (inside one the generated `end()` answers
+    /// 501, here after the row is written), nor one that sends a job, which waits for the
+    /// transaction of either connection, nor one that runs a method of a service whose whole code
+    /// isn't known (`World::only_computes`), which may do both. A model that isn't a central one
+    /// keeps the connection `on()` gave it, and its `save()` and relations in an observer use that
+    /// one: only an observer without a query is known then. So it is on another database than MySQL,
+    /// for a central model too: no test asks PostgreSQL which schema has the observer's row.
+    fn runs_on_current(&self, model: &str, function: &str) -> bool {
+        let mysql = (self.ctx.app).is_some_and(|a| a.driver == Some(crate::ir::Driver::MySql));
+        if !mysql || !self.central(model) {
+            return self.reads_no_rows(function);
+        }
+        let world = self.ctx.services.and_then(|c| c.world.as_ref());
+        self.has_only(function, &|v| match v {
+            Visit::Dispatch(_)
+            | Visit::Call { tenant: true, .. }
+            | Visit::Stmt(S::InTenant { .. } | S::EndTenant(_)) => false,
+            Visit::Service(member) => world.is_some_and(|w| w.only_computes(member)),
+            _ => true,
+        })
+    }
+
+    /// Whether the app's function, and each function it calls, is translated and has only what
+    /// `fits`.
+    fn has_only(&self, function: &str, fits: &dyn Fn(Visit<'_>) -> bool) -> bool {
         let Some(app) = self.ctx.app else {
             return false;
         };
@@ -76,7 +106,7 @@ impl T<'_, '_> {
             };
             let mut plain = true;
             each_call_in_stmts(&body, &mut |v| {
-                plain &= computes(v);
+                plain &= fits(v);
                 if let Visit::Call { function, .. } = v
                     && seen.insert(function.to_owned())
                 {
@@ -103,6 +133,9 @@ impl T<'_, '_> {
                 moved.insert(format!("`{what}`"));
             }
             Visit::MovedCall(function) if !self.reads_no_rows(function) => {
+                moved.insert(format!("`{function}`"));
+            }
+            Visit::HookCall { model, function } if !self.runs_on_current(model, function) => {
                 moved.insert(format!("`{function}`"));
             }
             _ => {}
