@@ -417,12 +417,11 @@ impl T<'_, '_> {
         self.tenant_model_without(model, &["run"])
     }
 
-    /// Whether one of the app's models is a stancl/tenancy tenant (v0.11).
+    /// Whether a handler may leave a tenant current (`tenancy.rs`).
     pub(super) fn app_has_tenancy(&self) -> bool {
-        let Some(app) = self.ctx.app else {
-            return false;
-        };
-        app.models.keys().any(|m| self.tenant_model_without(m, &[]))
+        self.ctx
+            .app
+            .is_some_and(|app| app.facts.tenancy().tenants.is_some())
     }
 
     /// Whether `$tenant->getTenantKey()` on the generated model `model` reads its `id`: a
@@ -1080,7 +1079,7 @@ pub fn queue_tenancy(facts: &crate::facts::Facts) -> Option<String> {
 fn queue_tenancy_unread(facts: &crate::facts::Facts) -> Option<String> {
     const BOOTSTRAPPER: &str = "Stancl\\Tenancy\\Bootstrappers\\QueueTenancyBootstrapper";
     let rel = "config/tenancy.php";
-    let at = crate::cache_store::tenancy(facts)?;
+    let at = facts.tenancy().tenants.as_ref()?;
     let Some(parsed) = facts.parse(rel) else {
         return Some(format!(
             "the app uses {at}, and has no {rel} whose `bootstrappers` say whether a job carries its tenant"

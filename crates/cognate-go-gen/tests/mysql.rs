@@ -478,16 +478,50 @@ fn reports_of(
     views: &[(&str, &str)],
     required: Option<bool>,
 ) -> [Generated; 2] {
+    let both = reports_with(driver, middleware, actions, views, required, "", "");
+    for out in &both {
+        for model in ["Barge", "Entry"] {
+            let id = format!(r"model:App\Models\{model}");
+            let unit = out.report.units.iter().find(|u| u.id == id).unwrap();
+            assert_ne!(
+                unit.status,
+                cognate_gen::report::Status::KeptInPhp,
+                "{:?} {:?}",
+                unit.reasons,
+                unit.gaps
+            );
+        }
+    }
+    both
+}
+
+/// `default` is the setting of the default connection, `''` for a file without one, and `barge` is
+/// more code in that class.
+fn reports_with(
+    driver: &str,
+    middleware: &[(&str, &str)],
+    actions: &[(&str, &str)],
+    views: &[(&str, &str)],
+    required: Option<bool>,
+    default: &str,
+    barge: &str,
+) -> [Generated; 2] {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
     let dir = tempfile::tempdir().unwrap();
-    let app = dir.path();
+    // Its name is in the generated Cargo.toml.
+    let app = &dir.path().join("app");
     strict(app);
     let write = |path: String, text: String| {
         let path = app.join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     };
+    if !default.is_empty() {
+        let file = std::fs::read_to_string(app.join("config/database.php")).unwrap();
+        let file = file.replacen("return [", &format!("return ['default'=>{default},"), 1);
+        write("config/database.php".to_owned(), file);
+    }
     write(
         "composer.json".to_owned(),
         r#"{"autoload":{"psr-4":{"App\\":"app/"}}}"#.to_owned(),
@@ -497,12 +531,13 @@ fn reports_of(
         r#"<?php
 namespace App\Models;
 class Barge extends \Illuminate\Database\Eloquent\Model {
+    // more
     public function entries() { return $this->hasMany(Entry::class); }
     public function namesakes() { return $this->hasMany(Entry::class, 'name', 'name'); }
     public function namesake() { return $this->hasOne(Entry::class, 'name', 'name'); }
 }
 "#
-        .to_owned(),
+        .replacen("    // more\n", barge, 1),
     );
     write(
         "app/Models/Entry.php".to_owned(),
@@ -655,10 +690,15 @@ class {class} {{
     facts["laravel"]["models"] = serde_json::json!([barge, entry]);
     let path = app.join("facts.json");
     std::fs::write(&path, serde_json::to_vec(&facts).unwrap()).unwrap();
-    let (key, text, json, time) = if driver == "mysql" {
-        ("bigint unsigned", "varchar(255)", "json", "timestamp")
-    } else {
-        ("integer", "varchar", "text", "datetime")
+    let (key, text, json, time) = match driver {
+        "mysql" => ("bigint unsigned", "varchar(255)", "json", "timestamp"),
+        "pgsql" => (
+            "bigint",
+            "character varying(255)",
+            "json",
+            "timestamp(0) without time zone",
+        ),
+        _ => ("integer", "varchar", "text", "datetime"),
     };
     let table = |name: &str, more: &[(&str, &str)]| {
         let mut columns = vec![
@@ -675,6 +715,9 @@ class {class} {{
             serde_json::json!({"name": name, "columns": columns, "primary_key": ["id"]});
         if driver == "mysql" {
             table["mysql_collation"] = "utf8mb4_unicode_ci".into();
+        }
+        if driver == "pgsql" {
+            table["schema"] = "public".into();
         }
         table
     };
@@ -713,21 +756,293 @@ class {class} {{
         cognate_gen::analyze(&options, facts, db).unwrap(),
         &LaravelGo::new(None),
     );
-    let both = [rust, go];
-    for out in &both {
-        for model in ["Barge", "Entry"] {
-            let id = format!(r"model:App\Models\{model}");
-            let unit = out.report.units.iter().find(|u| u.id == id).unwrap();
-            assert_ne!(
-                unit.status,
-                cognate_gen::report::Status::KeptInPhp,
-                "{:?} {:?}",
-                unit.reasons,
-                unit.gaps
-            );
+    [rust, go]
+}
+
+/// What a model may be asked for where no tenant takes the place of the connection.
+const OF_A_BARGE: &[(&str, &str)] = &[
+    (
+        "listed",
+        "public function listed() { return Barge::orderBy('id')->get(); }\n",
+    ),
+    (
+        "oneread",
+        "public function oneread(Barge $barge) { return response()->json($barge); }\n",
+    ),
+    (
+        "made",
+        "public function made() { Barge::create(['name' => 'made']); return response()->noContent(); }\n",
+    ),
+    (
+        "onesaved",
+        "public function onesaved(Barge $barge) { $barge->name = 'saved'; $barge->save(); return response()->noContent(); }\n",
+    ),
+    (
+        "onechanged",
+        "public function onechanged(Barge $barge) { $barge->update(['name' => 'changed']); return response()->noContent(); }\n",
+    ),
+    (
+        "onegone",
+        "public function onegone(Barge $barge) { $barge->delete(); return response()->noContent(); }\n",
+    ),
+    (
+        "onecounted",
+        "public function onecounted(Barge $barge) { return response()->json(['n' => $barge->entries()->count()]); }\n",
+    ),
+    (
+        "loaded",
+        "public function loaded() { return Entry::with('barge')->orderBy('id')->get(); }\n",
+    ),
+    (
+        "undone",
+        r"public function undone() { \Illuminate\Support\Facades\DB::transaction(function () { Barge::where('id', 1)->delete(); abort(409); }); return response()->noContent(); }
+",
+    ),
+];
+
+/// `protected $connection = 'mysql'` says what is so anyway where the app has no tenants: both
+/// targets write the same code as for a model without it, whichever way the app's file has the
+/// default connection.
+#[test]
+fn a_model_that_names_the_mysql_connection_is_like_any_other() {
+    const FILLABLE: &str = "    protected $fillable = ['name'];\n";
+    // On the same line, so that the lines the generated comments name stay the same.
+    let named = FILLABLE.replace(";\n", "; protected $connection = 'mysql';\n");
+    let mut bad = Vec::new();
+    for default in [
+        "",
+        "'mysql'",
+        "env('DB_CONNECTION', 'sqlite')",
+        "env('DB_CONNECTION', 'mysql')",
+        "env('DB_CONNECTION')",
+    ] {
+        let code = |barge: &str| {
+            reports_with("mysql", &[], OF_A_BARGE, &[], None, default, barge).map(|out| {
+                let gaps: Vec<_> = OF_A_BARGE
+                    .iter()
+                    .map(|(action, _)| {
+                        let unit =
+                            format!(r"handler:App\Http\Controllers\BargeController@{action}");
+                        (*action, gaps(&out, &unit))
+                    })
+                    .collect();
+                let files: Vec<_> = out
+                    .files
+                    .into_iter()
+                    .filter(|f| !f.path.starts_with("cognate/"))
+                    .map(|f| (f.path, f.contents))
+                    .collect();
+                (gaps, files)
+            })
+        };
+        for (n, (plain, named)) in code(FILLABLE).into_iter().zip(code(&named)).enumerate() {
+            let open: Vec<_> = plain
+                .0
+                .iter()
+                .filter(|(_, gaps)| !gaps.is_empty())
+                .collect();
+            if !open.is_empty() || plain.0 != named.0 {
+                bad.push(format!(
+                    "target {n}, {default}: without the name {open:?}, with it {:?}",
+                    named.0
+                ));
+            }
+            let paths = |files: &[(String, String)]| -> Vec<String> {
+                files.iter().map(|(path, _)| path.clone()).collect()
+            };
+            if paths(&plain.1) != paths(&named.1) {
+                bad.push(format!("target {n}, {default}: other files"));
+                continue;
+            }
+            for ((path, plain), (_, named)) in plain.1.iter().zip(&named.1) {
+                if plain != named {
+                    let (was, is) = plain
+                        .lines()
+                        .zip(named.lines())
+                        .find(|(was, is)| was != is)
+                        .unwrap_or(("", "one of them goes on"));
+                    bad.push(format!("target {n}, {default}: {path}\n  {was}\n  {is}"));
+                }
+            }
         }
     }
-    both
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The same model where a tenant, or the application's own code, may put another connection in the
+/// default one's place: its queries name the connection, and what isn't translated there says so.
+/// The application has no tenancy package and no model of a tenant: any one sign of it is enough.
+#[test]
+fn a_model_that_names_the_default_connection_stays_there_in_a_tenant() {
+    const HANDLER: &str = r"handler:App\Http\Controllers\BargeController";
+    const OWN: &str = "use of a model with a connection of its own without a query of its own";
+    const ENTERS: &str = "public function handle(Request $request, Closure $next) { $barge = Barge::where('name', 'north')->first(); if (! $barge) { abort(404); } tenancy()->initialize($barge); return $next($request); }";
+    let action = |code: &'static str| -> Vec<(&str, &str)> {
+        let more = (!code.is_empty()).then_some(("moves", code));
+        OF_A_BARGE.iter().copied().chain(more).collect()
+    };
+    let mut bad = Vec::new();
+    for (driver, default) in [
+        ("mysql", "env('DB_CONNECTION', 'sqlite')"),
+        ("mysql", "'mysql'"),
+        ("pgsql", "'pgsql'"),
+    ] {
+        let barge =
+            format!("    protected $fillable = ['name']; protected $connection = '{driver}';\n");
+        for (sign, middleware, code) in [
+            ("", &[][..], ""),
+            ("a middleware", &[("Enters", ENTERS)][..], ""),
+            (
+                "central()",
+                &[][..],
+                "public function moves() { tenancy()->central(function () { Barge::where('id', 1)->delete(); }); return response()->noContent(); }\n",
+            ),
+            (
+                "the tenant",
+                &[][..],
+                "public function moves() { return response()->json(['id' => tenant('id')]); }\n",
+            ),
+            (
+                "the default connection",
+                &[][..],
+                "public function moves() { \\Illuminate\\Support\\Facades\\DB::setDefaultConnection('other'); return response()->noContent(); }\n",
+            ),
+            (
+                "its settings",
+                &[][..],
+                "public function moves() { config(['database.default' => 'other']); return response()->noContent(); }\n",
+            ),
+        ] {
+            let outs = reports_with(
+                driver,
+                middleware,
+                &action(code),
+                &[],
+                None,
+                default,
+                &barge,
+            );
+            for (n, out) in outs.iter().enumerate() {
+                let listed = gaps(out, &format!("{HANDLER}@listed"));
+                let made = gaps(out, &format!("{HANDLER}@made"));
+                let on = [
+                    format!("laravel::db::using_connection(\"{driver}\".to_owned(), "),
+                    "php.OnCentral(r, ".to_owned(),
+                ];
+                let named = out
+                    .files
+                    .iter()
+                    .any(|f| f.path.contains("barge_controller") && f.contents.contains(&on[n]));
+                let refused = made.iter().any(|g| g.starts_with(OWN));
+                let stays = !sign.is_empty();
+                if !listed.is_empty() || named != stays || refused != stays {
+                    bad.push(format!(
+                        "target {n}: {driver}, {default}, {sign}: named {named}, {listed:?}, {made:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// `firstOrCreate()` of a model without timestamps that gives nothing beyond what it looks for: the
+/// whole handler is refused before it writes, with tenants or without them.
+#[test]
+fn a_find_or_create_of_its_find_alone_is_named() {
+    const UNDONE: &str = "public function undone() { \\Illuminate\\Support\\Facades\\DB::transaction(function () { Barge::where('id', 2)->update(['name' => 'kept']); Barge::firstOrCreate(['name' => 'too']); throw new \\RuntimeException('undone'); }); return response()->noContent(); }\n";
+    const TENANT: &str =
+        "public function tenant() { return response()->json(['id' => tenant('id')]); }\n";
+    let barge = "    public $timestamps = false; protected $fillable = ['name']; protected $connection = 'mysql';\n";
+    let driver = "mysql";
+    let mut bad = Vec::new();
+    for actions in [
+        &[("undone", UNDONE)][..],
+        &[("undone", UNDONE), ("tenant", TENANT)],
+    ] {
+        let outs = reports_with(driver, &[], actions, &[], None, "", barge);
+        for (n, out) in outs.iter().enumerate() {
+            let found = gaps(out, r"handler:App\Http\Controllers\BargeController@undone");
+            if !matches!(&found[..], [g] if g.starts_with("firstOrCreate() that sets nothing beyond its find"))
+            {
+                let names: Vec<_> = actions.iter().map(|(name, _)| *name).collect();
+                bad.push(format!("target {n}: {driver}, {names:?}: {found:?}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// Another connection, one that code names, and `mysql` where it isn't known to be the default one:
+/// the model stays in PHP, and the report says which of them it is.
+#[test]
+fn a_model_of_a_connection_that_isnt_checked_stays_in_php() {
+    let method =
+        |value: &str| format!("    public function getConnectionName() {{ return {value}; }}\n");
+    let property = |value: &str| format!("    protected $connection = {value};\n");
+    let mut bad = Vec::new();
+    for (default, barge, why) in [
+        (
+            "",
+            property("'reporting'"),
+            "the connection `reporting`: the settings of `mysql` alone are read",
+        ),
+        (
+            "",
+            property("'mysql2'"),
+            "the connection `mysql2`: the settings of `mysql` alone are read",
+        ),
+        (
+            "",
+            property("self::MAIN"),
+            "a connection that code computes (app/Models/Barge.php:",
+        ),
+        (
+            "",
+            property("null"),
+            "a `$connection` without a name (app/Models/Barge.php:",
+        ),
+        (
+            "",
+            method("'mysql'"),
+            "a connection that `getConnectionName()` gives",
+        ),
+        (
+            "",
+            method("config('database.reporting')"),
+            "a connection that `getConnectionName()` gives",
+        ),
+        (
+            "'reporting'",
+            property("'mysql'"),
+            "the connection `mysql`, which isn't known to be the app's default",
+        ),
+        (
+            "env('DB_CONNECTION', 'reporting')",
+            property("'mysql'"),
+            "the connection `mysql`, which isn't known to be the app's default",
+        ),
+        (
+            "env('DB_MAIN', 'mysql')",
+            property("'mysql'"),
+            "the connection `mysql`, which isn't known to be the app's default",
+        ),
+    ] {
+        let outs = reports_with("mysql", &[], &OF_A_BARGE[..1], &[], None, default, &barge);
+        for (n, out) in outs.iter().enumerate() {
+            let mut units = out.report.units.iter();
+            let model = units.find(|u| u.id == r"model:App\Models\Barge").unwrap();
+            let said = format!("{:?} {:?}", model.reasons, model.gaps);
+            let listed = gaps(out, r"handler:App\Http\Controllers\BargeController@listed");
+            if model.status != cognate_gen::report::Status::KeptInPhp
+                || !said.contains(&format!("unverified MySQL model values: {why}"))
+                || listed.is_empty()
+            {
+                bad.push(format!("target {n}: {default}, {barge}: {said} {listed:?}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
 }
 
 /// The unit's gaps; none for one that is generated.
@@ -1314,16 +1629,17 @@ fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
 
 /// The same with `job` before the statements of the fixture's job.
 fn tenant_board_and_job(parent: &str, version: &str, body: &str, job: &str) -> [Generated; 2] {
-    tenant_board_on("mysql", parent, version, body, job, "")
+    tenant_board_on("mysql", parent, version, &[body], job, "")
 }
 
 /// The same on `database`, `mysql` or the fixture's own `pgsql`, with `note` in the class of the
-/// notes. The setting `tenancy.notes_connection` names the database's connection.
+/// notes. The setting `tenancy.notes_connection` names the database's connection. Each body after the
+/// first is one of an action of its own, `board1` and on.
 fn tenant_board_on(
     database: &str,
     parent: &str,
     version: &str,
-    body: &str,
+    bodies: &[&str],
     job: &str,
     note: &str,
 ) -> [Generated; 2] {
@@ -1383,9 +1699,19 @@ fn tenant_board_on(
         .find("        $found = Tenant::find($tenant);")
         .unwrap();
     let end = start + text[start..].find("\n    }").unwrap();
+    let body = bodies[0];
+    let more: String = bodies[1..]
+        .iter()
+        .zip(1..)
+        .map(|(body, n)| {
+            format!(
+                "\n    }}\n\n    public function board{n}(string $tenant)\n    {{\n        {body}"
+            )
+        })
+        .collect();
     std::fs::write(
         &controller,
-        format!("{}        {body}{}", &text[..start], &text[end..]).replacen(
+        format!("{}        {body}{more}{}", &text[..start], &text[end..]).replacen(
             "use App\\Models\\Tenant;",
             "use App\\Models\\Tenant;\nuse Illuminate\\Support\\Facades\\DB;",
             1,
@@ -1433,14 +1759,25 @@ fn tenant_board_on(
     // The models as the facts have them with this database: on the default connection.
     let facts = dir.path().join("php-facts.json");
     let text = std::fs::read_to_string(fixture.join("php-facts.json")).unwrap();
-    std::fs::write(
-        &facts,
-        text.replace(
-            r#""database": "pgsql""#,
-            &format!(r#""database": "{database}""#),
-        ),
-    )
-    .unwrap();
+    let text = text.replace(
+        r#""database": "pgsql""#,
+        &format!(r#""database": "{database}""#),
+    );
+    let mut read: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let routes = read["laravel"]["routes"].as_array_mut().unwrap();
+    let board = r"App\Http\Controllers\NoteController@board";
+    let board = routes
+        .iter()
+        .find(|r| r["action"] == board)
+        .unwrap()
+        .clone();
+    for n in 1..bodies.len() {
+        let mut route = board.clone();
+        route["action"] = format!("{}{n}", board["action"].as_str().unwrap()).into();
+        route["uri"] = format!("{}/{n}", board["uri"].as_str().unwrap()).into();
+        routes.push(route);
+    }
+    std::fs::write(&facts, serde_json::to_vec(&read).unwrap()).unwrap();
     let options = Options {
         app_dir,
         php_facts: facts,
@@ -1726,7 +2063,7 @@ fn what_reads_the_tenant_after_a_caught_error_of_another_tenants_callback_is_a_g
 /// After such an error a query on a connection the model names itself (`$connection`) is the same in
 /// every tenant, and so is one on a connection `on()` names: both translate. One on a connection a
 /// setting names is a gap, since a tenant may have its own value of the setting. On MySQL a model
-/// that says its connection itself is refused with or without such an error.
+/// may name `mysql`, and one with another connection is refused with or without such an error.
 #[test]
 fn a_query_on_a_named_connection_after_a_caught_error_of_another_tenants_callback() {
     const PACKAGE: &str = r"Stancl\Tenancy\Database\Models\Tenant";
@@ -1744,36 +2081,58 @@ fn a_query_on_a_named_connection_after_a_caught_error_of_another_tenants_callbac
     };
     let (mysql, pgsql) = (on("mysql"), on("pgsql"));
     let mut bad = Vec::new();
-    for (database, name, note, then, gap) in [
-        ("pgsql", "the model's own connection", FIXED, reads, false),
-        (
-            "pgsql",
-            "a connection on() names",
-            "",
-            pgsql.as_str(),
-            false,
-        ),
+    // One application for each class of the notes, with an action for each question. The last value
+    // says which targets refuse the same query without such an error.
+    let own = "the model's own connection";
+    let named = "a connection on() names";
+    for (database, note, asked, refused) in [
+        ("pgsql", FIXED, &[(own, reads, false)][..], None),
+        ("pgsql", "", &[(named, pgsql.as_str(), false)][..], None),
+        ("mysql", "", &[(named, mysql.as_str(), false)][..], None),
         (
             "mysql",
-            "a connection on() names",
-            "",
-            mysql.as_str(),
-            false,
+            ON_MYSQL,
+            &[(own, reads, false)][..],
+            Some([false, false]),
         ),
-        ("pgsql", "the tenant's as its own", TENANTS, reads, true),
-        ("pgsql", "a setting's connection", SETTING, reads, true),
+        (
+            "pgsql",
+            TENANTS,
+            &[("the tenant's as its own", reads, true)][..],
+            None,
+        ),
+        // Without such an error the setting's connection is no such gap: Rust reads it, and Go has
+        // the app's default connection alone.
+        (
+            "pgsql",
+            SETTING,
+            &[("a setting's connection", reads, true)][..],
+            Some([false, true]),
+        ),
+        // MySQL takes no model that a setting or another name moves.
+        ("mysql", TENANTS, &[][..], Some([true, true])),
+        ("mysql", SETTING, &[][..], Some([true, true])),
     ] {
-        for (callback, open) in [
-            ("central()", "tenancy()->central("),
-            ("run()", "$other->run("),
-        ] {
-            let body = format!(
-                "$other = Tenant::findOrFail($tenant); try {{ {open}function () use ($tenant) {{ abort_if($tenant === 'gone', 409); }}); }} catch (\\Throwable $e) {{ {then} }} return response()->noContent();"
-            );
-            let outs = tenant_board_on(database, PACKAGE, "v3.10.1", &body, "", note);
-            for (n, out) in outs.iter().enumerate() {
-                let found = gaps(out, BOARD);
-                let ok = if gap {
+        // The query itself is the first action.
+        let mut bodies = vec![reads.to_owned()];
+        let mut cases = Vec::new();
+        for (name, then, gap) in asked {
+            for (callback, open) in [
+                ("central()", "tenancy()->central("),
+                ("run()", "$other->run("),
+            ] {
+                cases.push((*name, callback, *gap));
+                bodies.push(format!(
+                    "$other = Tenant::findOrFail($tenant); try {{ {open}function () use ($tenant) {{ abort_if($tenant === 'gone', 409); }}); }} catch (\\Throwable $e) {{ {then} }} return response()->noContent();"
+                ));
+            }
+        }
+        let bodies: Vec<&str> = bodies.iter().map(String::as_str).collect();
+        let outs = tenant_board_on(database, PACKAGE, "v3.10.1", &bodies, "", note);
+        for (n, out) in outs.iter().enumerate() {
+            for (i, (name, callback, gap)) in cases.iter().enumerate() {
+                let found = gaps(out, &format!("{BOARD}{}", i + 1));
+                let ok = if *gap {
                     found.iter().any(|g| g.starts_with(GAP))
                 } else {
                     found.is_empty()
@@ -1784,19 +2143,10 @@ fn a_query_on_a_named_connection_after_a_caught_error_of_another_tenants_callbac
                     ));
                 }
             }
-        }
-    }
-    // Without such an error the setting's connection is no such gap: Rust reads it, and Go has the
-    // app's default connection alone. MySQL takes neither model.
-    for (database, note, refused) in [
-        ("pgsql", SETTING, [false, true]),
-        ("mysql", SETTING, [true, true]),
-        ("mysql", ON_MYSQL, [true, true]),
-    ] {
-        let outs = tenant_board_on(database, PACKAGE, "v3.10.1", reads, "", note);
-        for (n, out) in outs.iter().enumerate() {
             let found = gaps(out, BOARD);
-            if found.is_empty() == refused[n] || found.iter().any(|g| g.starts_with(GAP)) {
+            if let Some(refused) = refused
+                && (found.is_empty() == refused[n] || found.iter().any(|g| g.starts_with(GAP)))
+            {
                 bad.push(format!(
                     "target {n}: no error, {database}, {note}: {found:?}"
                 ));

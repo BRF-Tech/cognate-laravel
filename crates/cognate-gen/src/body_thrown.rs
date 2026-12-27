@@ -81,7 +81,7 @@ pub(crate) fn after_failure(app: &AppCtx<'_>, handle: &[S], failed: &[S]) -> Opt
 /// call. Any callback may throw, whatever it holds: a query can fail. Where the app has a tenancy a
 /// job may run in place, and another command's code isn't asked.
 pub(crate) fn throws(app: &AppCtx<'_>, stmts: &[S]) -> bool {
-    let tenancy = crate::cache_store::tenancy(app.facts).is_some();
+    let tenancy = app.facts.tenancy().tenants.is_some();
     let mut seen = BTreeSet::new();
     let mut found = false;
     let mut next = Vec::new();

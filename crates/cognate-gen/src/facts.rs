@@ -295,6 +295,9 @@ pub struct Facts {
     /// How the app configures it ([`crate::http_settings`]).
     pub http_settings: crate::ir::HttpSettings,
     pub audit: Option<Value>,
+    /// The code is generated for MySQL: the application starts only where its default connection is
+    /// `mysql` (`DB_CONNECTION`).
+    pub(crate) mysql: bool,
     /// PSR-4 prefixes (`App\`) and their directories, longest first.
     psr4: Vec<(String, PathBuf)>,
     cache: RefCell<HashMap<PathBuf, Rc<php::File>>>,
@@ -302,6 +305,8 @@ pub struct Facts {
     unparsed: std::cell::OnceCell<crate::unparsed::Unparsed>,
     /// A file that doesn't parse and that look didn't cover (`Facts::unexpected_unparsed`).
     unexpected: RefCell<Option<String>>,
+    /// [`Self::tenancy`].
+    tenancy: std::cell::OnceCell<crate::tenancy::Tenancy>,
     /// The app's language files, read once on first use.
     lang: std::cell::OnceCell<crate::lang::Loaded>,
     pub warnings: Vec<String>,
@@ -563,10 +568,12 @@ impl Facts {
             routes,
             models,
             audit,
+            mysql: false,
             psr4,
             cache: RefCell::new(HashMap::new()),
             unparsed: std::cell::OnceCell::new(),
             unexpected: RefCell::new(None),
+            tenancy: std::cell::OnceCell::new(),
             lang: std::cell::OnceCell::new(),
             warnings,
         };
@@ -577,6 +584,11 @@ impl Facts {
     /// The app's language files and locale settings (`lang.rs`), read on first use.
     pub fn lang(&self) -> &crate::lang::Loaded {
         self.lang.get_or_init(|| crate::lang::load(self))
+    }
+
+    /// Whether the current database may be a tenant's (`tenancy.rs`), read on first use.
+    pub(crate) fn tenancy(&self) -> &crate::tenancy::Tenancy {
+        self.tenancy.get_or_init(|| crate::tenancy::read(self))
     }
 
     /// The registrations of model event listeners php-facts' booted app may not have shown

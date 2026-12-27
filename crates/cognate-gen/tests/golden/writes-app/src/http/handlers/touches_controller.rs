@@ -141,7 +141,6 @@ pub async fn page_update(Params(code): Params<String>) -> laravel::Result<Respon
 ///
 /// cognate: body not translated (not translated yet: write of a model that touches its parents ($touches)).
 /// - write of a model that touches its parents ($touches) at app/Http/Controllers/TouchesController.php:65: `App\Models\Page`: `$touches` names `book`, whose `updated_at` PHP writes after the save
-/// - Page::updateOrCreate() at app/Http/Controllers/TouchesController.php:65
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn page_upserted() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\TouchesController@pageUpserted isn't translated (see cognate/report.json)"))

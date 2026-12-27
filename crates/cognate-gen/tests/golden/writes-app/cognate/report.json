@@ -1860,12 +1860,6 @@
           "construct": "firstOrCreate() whose find has a key that isn't fillable",
           "location": "app/Http/Controllers/FillsController.php:270",
           "evidence": "`Narrow::rank`: PHP looks for it and leaves it out of the new row"
-        },
-        {
-          "class": "not_yet",
-          "construct": "Narrow::firstOrCreate()",
-          "location": "app/Http/Controllers/FillsController.php:270",
-          "evidence": ""
         }
       ],
       "file": "src/http/handlers/fills_controller.rs",
@@ -1903,12 +1897,6 @@
           "construct": "updateOrCreate() whose find has a key that isn't fillable",
           "location": "app/Http/Controllers/FillsController.php:282",
           "evidence": "`Narrow::rank`: PHP looks for it and leaves it out of the new row"
-        },
-        {
-          "class": "not_yet",
-          "construct": "Narrow::updateOrCreate()",
-          "location": "app/Http/Controllers/FillsController.php:282",
-          "evidence": ""
         }
       ],
       "file": "src/http/handlers/fills_controller.rs",
@@ -3177,12 +3165,6 @@
           "construct": "write of a model that touches its parents ($touches)",
           "location": "app/Http/Controllers/TouchesController.php:65",
           "evidence": "`App\\Models\\Page`: `$touches` names `book`, whose `updated_at` PHP writes after the save"
-        },
-        {
-          "class": "not_yet",
-          "construct": "Page::updateOrCreate()",
-          "location": "app/Http/Controllers/TouchesController.php:65",
-          "evidence": ""
         }
       ],
       "file": "src/http/handlers/touches_controller.rs",
@@ -3376,27 +3358,9 @@
     },
     {
       "class": "not_yet",
-      "construct": "Narrow::firstOrCreate()",
-      "count": 1,
-      "first": "app/Http/Controllers/FillsController.php:270"
-    },
-    {
-      "class": "not_yet",
       "construct": "Narrow::forceCreate()",
       "count": 1,
       "first": "app/Http/Controllers/FillsController.php:346"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Narrow::updateOrCreate()",
-      "count": 1,
-      "first": "app/Http/Controllers/FillsController.php:282"
-    },
-    {
-      "class": "not_yet",
-      "construct": "Page::updateOrCreate()",
-      "count": 1,
-      "first": "app/Http/Controllers/TouchesController.php:65"
     },
     {
       "class": "not_yet",

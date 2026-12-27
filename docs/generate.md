@@ -143,6 +143,19 @@ names the setting and says what to write.
 | `prefix` | None | Left out or empty |
 | `engine` | The server's, for the tables PHP creates | Left out or `InnoDB` |
 
+A model may name this connection, `protected $connection = 'mysql'`, where it is the app's default:
+`config/database.php` says `'default' => 'mysql'`, or `env('DB_CONNECTION', ...)` with `mysql`,
+`sqlite` or nothing as its default. In an app without tenants such a model is like any other. With
+tenants it stays in the central database, by the rules of
+[a model of another connection](#models). The generator takes an app for one with tenants when
+anything shows it: a tenancy package in `composer.json`, `composer.lock` or on a route,
+`config/tenancy.php`, a tenant's model, or `tenancy()`, `tenant()` or a class of stancl/tenancy in its
+code. Code that sets another default connection while the app runs counts the same for such a
+model, and so it does on PostgreSQL and SQLite. The settings of the other connections
+aren't read, so a model with another name, one that `getConnectionName()` or code gives, or
+`mysql` where it isn't known to be the default stays in PHP, and the report names the connection.
+stancl/tenancy's central models have rules of their own.
+
 PostgreSQL and SQLite have [settings of their own](#sqlite-and-postgresql-connection-settings).
 
 For the generated application set `DB_CONNECTION=mysql`, `DB_DATABASE`, `DB_USERNAME`,
@@ -583,7 +596,9 @@ One `#[model]` struct per PHP model:
   connection is read there. Its other relations, its `create()` and `save()`, a route binding, a login,
   a job property and an `exists` or `unique` rule of it answer 501. Where `config/database.php`
   names that connection as the default without `env()` and the app has no tenants, it is the
-  default one, and nothing changes. The Go target has the app's default connection alone: a query
+  default one, and nothing changes. On MySQL that holds for `$connection = 'mysql'` with `env()`
+  too, and a model with any other connection than that one and the central one stays in PHP
+  ([MySQL connection settings](#mysql-connection-settings)). The Go target has the app's default connection alone: a query
   on another one answers 501.
 - **A tenant's attributes** (stancl/tenancy's tenant model, or an app model with its
   `VirtualColumn` or `HasDataColumn`): PHP spreads the row's `data` column over the attributes, so

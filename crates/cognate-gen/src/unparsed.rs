@@ -125,7 +125,7 @@ pub fn is_blade(rel: &str) -> bool {
 }
 
 /// Every PHP file the generator may parse, Blade templates included.
-fn candidates(facts: &Facts) -> BTreeSet<String> {
+pub(crate) fn candidates(facts: &Facts) -> BTreeSet<String> {
     fn walk(app: &Path, rel: &str, depth: usize, out: &mut BTreeSet<String>) {
         let Ok(entries) = std::fs::read_dir(app.join(rel)) else {
             return;

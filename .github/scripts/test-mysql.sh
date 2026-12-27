@@ -147,11 +147,14 @@ tenant_rows() {
     local name
     for name in tenant_north tenant-South1; do
         sql "$name" -e 'DROP TABLE IF EXISTS barges; CREATE TABLE barges (id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, name VARCHAR(255) NOT NULL, created_at TIMESTAMP(6) NULL, updated_at TIMESTAMP(6) NULL)'
+        sql "$name" -e 'DROP TABLE IF EXISTS buoys; CREATE TABLE buoys (id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, name VARCHAR(255) NOT NULL, buoy_id BIGINT UNSIGNED NULL)'
     done
     sql tenant_north -e "INSERT INTO barges (name) VALUES ('n1')"
     sql tenant-South1 -e "INSERT INTO barges (name) VALUES ('s1')"
     sql "$1" -e "INSERT INTO barges (name) VALUES ('north'),('south'),('gone')"
 }
+# What PHP answered for the model that names the connection `mysql` (mysql-own-connection/record.php).
+export MYSQL_BUOYS="$repo/.github/mysql-own-connection/answers.json"
 snapshot() {
     sql "$1" < crates/cognate-gen/src/mysql.sql | jq -cS 'select(.table != "migrations" and .kind != "view" and (.table // "" | startswith("cognate_") | not))'
 }

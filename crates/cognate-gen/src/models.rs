@@ -935,13 +935,15 @@ pub(crate) fn own_connection(facts: &Facts, class: &str) -> Option<OwnConnection
 }
 
 /// Whether PHP may use another connection than the current one for the model. It doesn't where the
-/// model names the one the app's file says is the default, and no tenant takes its place.
+/// model names the one the app's file says is the default, or `mysql` in an app generated for that
+/// one, and neither a tenant nor the app's code puts another in its place (`tenancy.rs`).
 pub(crate) fn pinned(facts: &Facts, class: &str) -> bool {
     let alone = |name: &str| {
         name.is_empty()
-            || (config::says(facts, "database.default", name)
-                && !facts.packages().iter().any(|p| p.contains("tenan"))
-                && !facts.models.iter().any(|m| tenant_model(facts, &m.class)))
+            || ((config::says(facts, "database.default", name)
+                || (facts.mysql && name == MYSQL && config::mysql_is_default(facts)))
+                && facts.tenancy().tenants.is_none()
+                && facts.tenancy().moved.is_none())
     };
     match own_connection(facts, class) {
         None => false,
@@ -966,6 +968,40 @@ fn on_one_connection(facts: &Facts, a: &str, b: &str) -> bool {
     }
 }
 
+/// The connection whose settings the generator reads (`config::mysql_settings`).
+const MYSQL: &str = "mysql";
+
+/// Whether the model says `protected $connection = 'mysql'`, and that is the app's default.
+fn names_mysql(facts: &Facts, class: &str) -> bool {
+    own_connection(facts, class) == Some(OwnConnection::Property(MYSQL.to_owned()))
+        && config::mysql_is_default(facts)
+}
+
+/// Why the rows of a model with a connection of its own aren't read on MySQL: only `mysql` has the
+/// settings that are compared with PHP's.
+fn mysql_connection_unread(facts: &Facts, class: &str) -> Option<String> {
+    use OwnConnection::{Method, Property, Unread};
+    if central_model(facts, class) || names_mysql(facts, class) {
+        return None;
+    }
+    let Some(own) = own_connection(facts, class) else {
+        use crate::hooks::{self, Member};
+        let property = hooks::find(facts, class, Member::Property("connection"), hooks::MODEL);
+        let at = property.places().first()?.at.clone();
+        return Some(format!("a `$connection` without a name ({at})"));
+    };
+    Some(match own {
+        Property(name) if name == MYSQL => {
+            "the connection `mysql`, which isn't known to be the app's default".to_owned()
+        }
+        Property(name) => {
+            format!("the connection `{name}`: the settings of `mysql` alone are read")
+        }
+        Method(_) => "a connection that `getConnectionName()` gives".to_owned(),
+        Unread(at) => format!("a connection that code computes ({at})"),
+    })
+}
+
 /// The isolated facts workspace boots on SQLite.
 fn on_default_connection(p: &Pending) -> bool {
     p.php
@@ -975,8 +1011,7 @@ fn on_default_connection(p: &Pending) -> bool {
 }
 
 /// Require the ordinary Eloquent lookup, encoding and deletion paths.
-/// A connection explicitly pinned by the model, including SQLite, cannot use
-/// the default pool.
+/// A `$connection` other than `mysql` cannot use the default pool.
 fn mysql_standard_model(facts: &Facts, p: &Pending) -> bool {
     // Sanctum adds token operations, not query hooks. Continue the walk so an
     // unknown trait alongside it still disqualifies the model.
@@ -1001,12 +1036,13 @@ fn mysql_standard_model(facts: &Facts, p: &Pending) -> bool {
         "setKeysForSaveQuery",
         "touchOwners",
     ];
+    let named = names_mysql(facts, &p.php.class);
     on_default_connection(p)
         && outside.is_none()
         && standard_query_hooks(&chain, true, p.model.central)
         && chain.iter().all(|(class, _, file)| {
             file.class(class).is_some_and(|c| {
-                c.property("connection").is_none()
+                (named || c.property("connection").is_none())
                     && !c.hooked.iter().any(|p| p == "connection")
                     && !HOOKS.iter().any(|name| c.method(name).is_some())
             })
@@ -1020,6 +1056,8 @@ fn mysql_unread(facts: &Facts, p: &Pending) -> Option<String> {
         "a primary key that isn't `id`".to_owned()
     } else if p.table.mysql_collation.as_deref() != Some("utf8mb4_unicode_ci") {
         "a collation other than utf8mb4_unicode_ci".to_owned()
+    } else if let Some(why) = mysql_connection_unread(facts, &p.php.class) {
+        why
     } else if !on_default_connection(p) {
         "a connection other than the app's default".to_owned()
     } else if !mysql_standard_model(facts, p) {

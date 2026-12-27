@@ -80,6 +80,7 @@ pub mod routes;
 pub mod schema;
 pub mod services;
 pub mod target;
+mod tenancy;
 pub mod unparsed;
 pub mod uri;
 pub mod view_files;
@@ -317,11 +318,12 @@ enum ModelRules {
 
 fn analyze_with_models(
     options: &Options,
-    facts: facts::Facts,
+    mut facts: facts::Facts,
     db: schema::DbSchema,
     rules: ModelRules,
 ) -> Result<Analysis> {
     let driver = db.database()?;
+    facts.mysql = driver == ir::Driver::MySql;
     let mysql = if driver == ir::Driver::MySql {
         Some(ir::MySqlMigration {
             statements: mysql::ddl(&db)?,

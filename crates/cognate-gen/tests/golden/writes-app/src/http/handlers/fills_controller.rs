@@ -292,7 +292,6 @@ pub async fn narrow_set(Params(code): Params<String>) -> laravel::Result<Respons
 ///
 /// cognate: body not translated (not translated yet: firstOrCreate() whose find has a key that isn't fillable).
 /// - firstOrCreate() whose find has a key that isn't fillable at app/Http/Controllers/FillsController.php:270: `Narrow::rank`: PHP looks for it and leaves it out of the new row
-/// - Narrow::firstOrCreate() at app/Http/Controllers/FillsController.php:270
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn narrow_sought() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\FillsController@narrowSought isn't translated (see cognate/report.json)"))
@@ -343,7 +342,6 @@ pub async fn narrow_sought_new(Params(code): Params<String>) -> laravel::Result<
 ///
 /// cognate: body not translated (not translated yet: updateOrCreate() whose find has a key that isn't fillable).
 /// - updateOrCreate() whose find has a key that isn't fillable at app/Http/Controllers/FillsController.php:282: `Narrow::rank`: PHP looks for it and leaves it out of the new row
-/// - Narrow::updateOrCreate() at app/Http/Controllers/FillsController.php:282
 /// Until it is, the handler answers `501 Not Implemented`.
 pub async fn narrow_sought_update() -> laravel::Result<Response> {
     Err(crate::php::not_translated("App\\Http\\Controllers\\FillsController@narrowSoughtUpdate isn't translated (see cognate/report.json)"))

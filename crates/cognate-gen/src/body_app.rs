@@ -2035,7 +2035,22 @@ impl T<'_, '_> {
                 if !self.app_call_shape(e) {
                     return None;
                 }
-                let (x, _) = self.expr(line, e)?;
+                let mark = self.gaps.len();
+                let Some((x, _)) = self.expr(line, e) else {
+                    // `upsert` named what it refuses. The rules after this one don't know the
+                    // call, and the last of them would name it again without a reason.
+                    let find_or_create = matches!(
+                        e,
+                        Expr::StaticCall { method, .. } | Expr::MethodCall { method, .. }
+                            if matches!(method.as_str(), "firstOrCreate" | "updateOrCreate")
+                    );
+                    let named = find_or_create
+                        && self.classify(e).1.is_empty()
+                        && self.gaps[mark..]
+                            .iter()
+                            .any(|g| g.construct != self.describe(e));
+                    return named.then_some(None);
+                };
                 Some(Some(vec![S::App(Box::new(AppS::Effect(x)))]))
             }
             _ => None,
@@ -11054,7 +11069,21 @@ const JSON_SERIALIZERS: &[&str] = &[
 /// `unnamed`. The text is read as it is, comments and strings included: a mention counts, which
 /// only ever makes a JSON fail closed.
 fn visibility_calls(text: &str, unnamed: bool) -> (Place, Place) {
+    use std::sync::LazyLock;
     const NAMES: &str = "makeVisible|makeVisibleIf|makeHidden|makeHiddenIf|setVisible|setHidden|mergeVisible|mergeHidden|append|setAppends|mergeAppends";
+    // Compiled once: every JSON of a model asks for the sources of its classes.
+    static CALLS: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(&format!(r"(?i)(?:->|::)\s*({NAMES})\s*\(")).expect("a valid pattern")
+    });
+    static CALLABLES: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(&format!(r#"(?i)['"](?:{NAMES})['"]"#)).expect("a valid pattern")
+    });
+    static UNNAMED: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(
+            r"->\s*\$\w+\s*\(|->\s*\{|::\s*\$\w+\s*\(|(?i)\bcall_user_func(?:_array)?\s*\(",
+        )
+        .expect("a valid pattern")
+    });
     let line = |at: usize| text[..at].matches('\n').count() + 1;
     let earlier = |p: &mut Place, at: usize, what: String| {
         if p.as_ref().is_none_or(|(l, _)| line(at) < *l) {
@@ -11075,33 +11104,23 @@ fn visibility_calls(text: &str, unnamed: bool) -> (Place, Place) {
         })
     };
     let (mut any, mut own): (Place, Place) = (None, None);
-    if let Ok(re) = regex::Regex::new(&format!(r"(?i)(?:->|::)\s*({NAMES})\s*\(")) {
-        for c in re.captures_iter(text) {
-            let (Some(all), Some(name)) = (c.get(0), c.get(1)) else {
-                continue;
-            };
-            let what = format!("a call of `{}()` may change what it shows", name.as_str());
-            if on_itself(text[..all.start()].trim_end()) {
-                earlier(&mut own, all.start(), what);
-            } else {
-                earlier(&mut any, all.start(), what);
-            }
+    for c in CALLS.captures_iter(text) {
+        let (Some(all), Some(name)) = (c.get(0), c.get(1)) else {
+            continue;
+        };
+        let what = format!("a call of `{}()` may change what it shows", name.as_str());
+        if on_itself(text[..all.start()].trim_end()) {
+            earlier(&mut own, all.start(), what);
+        } else {
+            earlier(&mut any, all.start(), what);
         }
     }
     let others = [
-        (
-            r#"(?i)['"](?:makeVisible|makeVisibleIf|makeHidden|makeHiddenIf|setVisible|setHidden|mergeVisible|mergeHidden|append|setAppends|mergeAppends)['"]"#,
-            "a callable naming",
-        ),
-        (
-            r"->\s*\$\w+\s*\(|->\s*\{|::\s*\$\w+\s*\(|(?i)\bcall_user_func(?:_array)?\s*\(",
-            "a call whose method the source doesn't name,",
-        ),
+        (&CALLABLES, "a callable naming"),
+        (&UNNAMED, "a call whose method the source doesn't name,"),
     ];
-    for (p, kind) in others.into_iter().take(if unnamed { 2 } else { 1 }) {
-        if let Ok(re) = regex::Regex::new(p)
-            && let Some(m) = re.find(text)
-        {
+    for (re, kind) in others.into_iter().take(if unnamed { 2 } else { 1 }) {
+        if let Some(m) = re.find(text) {
             let what = format!("{kind} `{}`, may change what it shows", m.as_str().trim());
             earlier(&mut any, m.start(), what);
         }

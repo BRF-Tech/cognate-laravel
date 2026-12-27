@@ -150,7 +150,7 @@ pub struct Proof {
     pub not_database: Option<String>,
     /// A listener of Laravel's cache events: (a package's name, or `None` for the app; evidence).
     pub listener: Option<(Option<String>, String)>,
-    /// stancl/tenancy is installed (evidence).
+    /// The app has tenants (evidence).
     pub tenancy: Option<String>,
 }
 
@@ -215,7 +215,7 @@ pub fn prove(facts: &Facts) -> Proof {
         Err(why) => proof.not_database = Some(why),
     }
     proof.listener = listener(facts);
-    proof.tenancy = tenancy(facts);
+    proof.tenancy = facts.tenancy().tenants.clone();
     proof
 }
 
@@ -533,21 +533,6 @@ fn glob(pattern: &str, name: &str) -> bool {
         }
     }
     true
-}
-
-/// Where the app says that it uses stancl/tenancy.
-pub(crate) fn tenancy(facts: &Facts) -> Option<String> {
-    if facts.app_dir.join("vendor/stancl/tenancy").is_dir() {
-        return Some("vendor/stancl/tenancy".to_owned());
-    }
-    if facts.app_dir.join("config/tenancy.php").is_file() {
-        return Some("config/tenancy.php".to_owned());
-    }
-    facts
-        .packages()
-        .iter()
-        .any(|p| p.eq_ignore_ascii_case("stancl/tenancy"))
-        .then(|| "stancl/tenancy (the audit's packages)".to_owned())
 }
 
 /// The end of the generated `src/php_cache.rs`: the store `config/cache.php` names, resolved at

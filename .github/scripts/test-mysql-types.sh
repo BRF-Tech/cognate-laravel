@@ -6,6 +6,8 @@
 # keeps its cache and its jobs in the database: PHP's table for the cache, and the jobs that
 # each side's own worker runs after the request.
 # An answer is PHP's (status, body, rows), or a 501 that changed no row.
+# `queries` has a second round, `named`, where some of its models say `$connection = 'mysql'` and the
+# ones they are related to don't: PHP answers the same, and no other request is a 501.
 # After `secrets`, the generator reads config/database.php with one setting left out or changed: it
 # writes an application where PHP's session is the one Laravel's own file opens, and stops elsewhere.
 # MYSQL_BASEDIR is a MySQL 8.4 installation, MYSQL_TEST_ROOT a short and empty parent directory,
@@ -147,7 +149,7 @@ one_app() {
     # The application's zone and the one its MySQL session has.
     # One round is one of these, or the application on SQLite.
     zones=(utc)
-    case $app in times) zones=(utc berlin session) ;; numbers) zones=(utc berlin sao-paulo) ;; stores) zones=(utc blank) ;; changes) zones=(utc sqlite sqlite-berlin) ;; esac
+    case $app in times) zones=(utc berlin session) ;; numbers) zones=(utc berlin sao-paulo) ;; stores) zones=(utc blank) ;; queries) zones=(utc named) ;; changes) zones=(utc sqlite sqlite-berlin) ;; esac
     export QUEUE_CONNECTION=sync
     [[ $app != stores ]] || export QUEUE_CONNECTION=database
     laravel=$work/$app
@@ -167,6 +169,10 @@ one_app() {
         sao-paulo) sed -i "s#'timezone' => '[^']*'#'timezone' => 'America/Sao_Paulo'#" "$laravel/config/app.php" ;;
         session) sed -i "0,/'driver' => 'mysql',/s##'driver' => 'mysql', 'timezone' => '+00:00',#" "$laravel/config/database.php" ;;
         esac
+        [[ $zone != named ]] || for model in Boat Hand Fare Guest; do
+            sed -i "0,/^{\$/s//{\n    protected \\\$connection = 'mysql';\n/" "$laravel/app/Models/$model.php"
+            grep -q "^    protected \$connection = 'mysql';" "$laravel/app/Models/$model.php"
+        done
         # The queue's, the cache's and the session's connection without a name.
         [[ $zone != blank ]] || export DB_QUEUE_CONNECTION= DB_QUEUE_FAILED_CONNECTION= DB_CACHE_CONNECTION= DB_CACHE_LOCK_CONNECTION= SESSION_CONNECTION=
         [[ $zone != *berlin ]] || grep -q "'Europe/Berlin'" "$laravel/config/app.php"
@@ -252,6 +258,13 @@ one_app() {
                 and gaps("ReadController@helpedRows") == ["call of `ReadController::gradedRows()`, not translated"]' "$made/cognate/report.json" > /dev/null; then
                 echo "moored/name, moored/listed or helpedrows is refused by another name on $target"
                 failed=1
+            fi
+            if [[ $zone == named ]]; then
+                for asked in php "$target"; do
+                    jq 'map(if .code == 501 then {case, code} else . end)' "$work/answers/queries-utc/$asked.json" > "$out/$asked.utc"
+                    jq 'map(if .code == 501 then {case, code} else . end)' "$out/$asked.json" > "$out/$asked.named"
+                    cmp "$out/$asked.utc" "$out/$asked.named" || { echo "WRONG the connection's name changes an answer of $asked"; failed=1; }
+                done
             fi
             [[ $app != secrets ]] || settings "${command[@]}"
             if [[ $app == queries || $app == stores ]] && grep '^BY.*NEVER-PHP' "$out/$target.txt" | grep -vE " $except"; then

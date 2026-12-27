@@ -49,6 +49,23 @@ mod tenants {
         Ok(())
     }
 
+    /// Gives the current database these buoys and no others.
+    async fn buoys(rows: &'static str) -> laravel::Result<()> {
+        let db = laravel::db::default_connection()?;
+        db.query("TRUNCATE buoys").statement().await?;
+        db.query(laravel::db::AssertSqlSafe(format!("INSERT INTO buoys VALUES {rows}"))).insert().await?;
+        Ok(())
+    }
+
+    /// The buoys of the current database.
+    async fn floating() -> laravel::Result<String> {
+        let rows = laravel::db::default_connection()?
+            .query("SELECT GROUP_CONCAT(CONCAT_WS(' ', id, name, buoy_id) ORDER BY id) FROM buoys")
+            .scalar::<String>()
+            .await?;
+        Ok(rows.unwrap())
+    }
+
     async fn backend() -> laravel::Result<String> {
         let id = laravel::db::default_connection()?
             .query("SELECT CAST(CONNECTION_ID() AS CHAR CHARACTER SET utf8mb4)")
@@ -494,6 +511,48 @@ mod tenants {
             }
             assert!(wrong.is_empty(), "{}", wrong.join("\n"));
             unique("ALTER TABLE barges DROP INDEX barges_name").await;
+            // A model that names the connection `mysql` stays in the central database: PHP's answers
+            // and the rows of the three databases (mysql-own-connection/answers.json). What this
+            // target doesn't translate with tenants answers 501 and writes nowhere, and so does
+            // `undone`, tenants or not: its firstOrCreate() gives nothing beyond what it looks for.
+            let recorded: Value = serde_json::from_str(&std::fs::read_to_string(std::env::var("MYSQL_BUOYS").unwrap()).unwrap()).unwrap();
+            let recorded = recorded["answers"].as_array().unwrap();
+            assert_eq!(recorded.len(), 51);
+            let seed = json!({"central": "1 north,2 south 1,3 gone 1", "north": "1 n1,2 n2 1", "south": "1 s1"});
+            for case in recorded {
+                app.scope(async || -> laravel::Result<_> {
+                    buoys("(1, 'north', NULL), (2, 'south', 1), (3, 'gone', 1)").await?;
+                    run_in("1", buoys("(1, 'n1', NULL), (2, 'n2', 1)")).await?;
+                    run_in("2", buoys("(1, 's1', NULL)")).await
+                })
+                .await
+                .unwrap();
+                let (action, harbor) = (case["action"].as_str().unwrap(), case["harbor"].as_str());
+                let place = if harbor.is_some() { "harbor" } else { "open" };
+                let mut request = app.request(Method::POST, &format!("/api/buoys/{place}/{action}")).header("host", "localhost").header("accept", "application/json");
+                if let Some(name) = harbor {
+                    request = request.header("x-harbor", name);
+                }
+                let response = request.await;
+                let (status, body) = (response.status().as_u16(), response.text());
+                let rows = app
+                    .scope(async || -> laravel::Result<_> {
+                        Ok(json!({"central": floating().await?, "north": run_in("1", floating()).await?, "south": run_in("2", floating()).await?}))
+                    })
+                    .await
+                    .unwrap();
+                let refused = ["made", "saved", "changed", "crossed", "undone"].contains(&action);
+                let same = if refused {
+                    status == 501 && rows == seed
+                } else {
+                    // The text of an error is another check's.
+                    status == case["status"] && rows == case["rows"] && (status != 200 || body == case["body"].as_str().unwrap())
+                };
+                if !same {
+                    wrong.push(format!("buoys {action} for {harbor:?} answered {status} {body:.300} with {rows}; PHP: {case}"));
+                }
+            }
+            assert!(wrong.is_empty(), "{}", wrong.join("\n"));
             // One worker: a tenant's job that fails, a central one, another tenant's, then one that a
             // tenant's request sent in central() and one it sent after that.
             for (path, harbor) in [("movefirst", Some("north")), ("movethird", None), ("movesecond", Some("south")), ("quaymove", Some("north"))] {
