@@ -25,4 +25,10 @@ class Logbook extends Model
     {
         return $this->hasMany(Logbook::class, 'barge_id');
     }
+
+    /** Every row of the same barge, this one too. A row without a barge has none. */
+    public function beside(): HasMany
+    {
+        return $this->hasMany(Logbook::class, 'barge_id', 'barge_id');
+    }
 }

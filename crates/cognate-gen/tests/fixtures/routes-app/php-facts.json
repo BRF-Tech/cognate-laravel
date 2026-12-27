@@ -120,7 +120,7 @@
       {
         "class": "App\\Models\\Twin",
         "file": "app/Models/Twin.php",
-        "line": 8,
+        "line": 11,
         "abstract": false
       },
       {
@@ -6742,6 +6742,69 @@
         ],
         "explicit_bindings": [],
         "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/logbook/beside/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@beside",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:211",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 272,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/logbook/apart/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@apart",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:222",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 273,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
+      },
+      {
+        "domain": null,
+        "method": "GET|HEAD",
+        "uri": "api/logbook/keyed/{id}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\LogbookController@keyed",
+        "middleware": [
+          "api"
+        ],
+        "path": "app/Http/Controllers/LogbookController.php:233",
+        "wheres": {
+          "pin": "[0-9]+"
+        },
+        "defaults": [],
+        "order": 274,
+        "middleware_expanded": [
+          "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+        ],
+        "explicit_bindings": [],
+        "bindings": []
       }
     ],
     "models": [
@@ -8348,7 +8411,28 @@
               "cast": "datetime"
             }
           ],
-          "relations": [],
+          "relations": [
+            {
+              "name": "beside",
+              "type": "HasMany",
+              "related": "App\\Models\\Twin"
+            },
+            {
+              "name": "alike",
+              "type": "HasOne",
+              "related": "App\\Models\\Twin"
+            },
+            {
+              "name": "moored",
+              "type": "BelongsTo",
+              "related": "App\\Models\\Twin"
+            },
+            {
+              "name": "owner",
+              "type": "BelongsTo",
+              "related": "App\\Models\\Twin"
+            }
+          ],
           "events": [],
           "observers": []
         }
@@ -9166,6 +9250,11 @@
             },
             {
               "name": "below",
+              "type": "HasMany",
+              "related": "App\\Models\\Logbook"
+            },
+            {
+              "name": "beside",
               "type": "HasMany",
               "related": "App\\Models\\Logbook"
             }

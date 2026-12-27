@@ -43,6 +43,9 @@ Route::middleware('api')->controller(LogbookController::class)->group(function (
     Route::get('api/logbook/above/{id}', 'above');
     Route::get('api/logbook/below/{id}', 'below');
     Route::get('api/logbook/pairs', 'pairs');
+    Route::get('api/logbook/beside/{id}', 'beside');
+    Route::get('api/logbook/apart/{id}', 'apart');
+    Route::get('api/logbook/keyed/{id}', 'keyed');
 });
 $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 
@@ -57,7 +60,7 @@ foreach (['open', 'reopen', 'keep', 'renew', 'make', 'show', 'sink', 'deepen', '
     }
 }
 $sent[] = ['POST', '/api/logbook/each', '{}'];
-foreach (['list', 'count', 'read/1', 'read/2', 'read/9', 'above/1', 'above/2', 'above/9', 'below/1', 'below/2', 'pairs'] as $path) {
+foreach (['list', 'count', 'read/1', 'read/2', 'read/9', 'above/1', 'above/2', 'above/9', 'below/1', 'below/2', 'pairs', 'beside/1', 'beside/2', 'beside/9', 'apart/1', 'apart/4', 'apart/9', 'keyed/1', 'keyed/2', 'keyed/4'] as $path) {
     $sent[] = ['GET', '/api/logbook/'.$path, ''];
 }
 $cases = [];

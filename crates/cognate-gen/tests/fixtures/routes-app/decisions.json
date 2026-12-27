@@ -728,6 +728,216 @@
         }
       },
       "note": "synthetic: a test fixture's answer for the satchels routes (a created or updated model as the answer), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-54",
+      "unit": "input:LogbookOpenInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-55",
+      "unit": "input:LogbookReopenInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-56",
+      "unit": "input:LogbookKeepInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-57",
+      "unit": "input:LogbookRenewInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-58",
+      "unit": "input:LogbookMakeInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-59",
+      "unit": "input:LogbookShowInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-60",
+      "unit": "input:LogbookSinkInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-61",
+      "unit": "input:LogbookDeepenInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-62",
+      "unit": "input:LogbookChangeInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-63",
+      "unit": "input:LogbookLowerInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-64",
+      "unit": "input:LogbookDropInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-65",
+      "unit": "input:LogbookRereadInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-66",
+      "unit": "input:LogbookWriteInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-67",
+      "unit": "input:LogbookAddInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
+    },
+    {
+      "id": "D-68",
+      "unit": "input:LogbookEraseInput",
+      "answer": "anyone",
+      "by": "fixture",
+      "at": "2026-12-26",
+      "binds": {
+        "input": {
+          "file": "app/Http/Controllers/LogbookController.php",
+          "sha256": "ff9e567ec9e5b2419c53426eb10d213cfa2dc676bc3dcf96c174b57ea6188495"
+        }
+      },
+      "note": "synthetic: a test fixture's answer for the logbook routes (models of another connection), so the route takes requests from anyone"
     }
   ]
 }

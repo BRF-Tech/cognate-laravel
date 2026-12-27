@@ -2,7 +2,8 @@ package apptests
 
 // Models of another connection than the current one: crates/cognate-gen/tests/fixtures/
 // named-connections.json holds Laravel's own answers to the fixture's `LogbookController`. The
-// generated app has one database here: each action answers 501, and nothing is written in it.
+// generated app has one database here: each action on the other answers 501, and nothing is written
+// in it. `apart` and `keyed` read the current one.
 
 import (
 	"encoding/json"
@@ -33,9 +34,12 @@ func TestAModelOfAnotherConnectionIsRefused(t *testing.T) {
 		Rows   string
 	}
 	read("named-connections-rows.json", &setup)
-	var cases []struct{ Method, Path, Sent string }
+	var cases []struct {
+		Method, Path, Sent, Body string
+		Status                   int
+	}
 	read("named-connections.json", &cases)
-	if len(cases) != 68 {
+	if len(cases) != 77 {
 		t.Fatalf("%d cases", len(cases))
 	}
 	file := filepath.Join(t.TempDir(), "named.sqlite")
@@ -74,7 +78,11 @@ func TestAModelOfAnotherConnectionIsRefused(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		res := httptest.NewRecorder()
 		app.ServeHTTP(res, req)
-		if after := rows(); res.Code != 501 || after != before {
+		right := res.Code == 501
+		if strings.HasPrefix(c.Path, "/api/logbook/apart/") || strings.HasPrefix(c.Path, "/api/logbook/keyed/") {
+			right = res.Code == c.Status && res.Body.String() == c.Body
+		}
+		if after := rows(); !right || after != before {
 			t.Errorf("%s %s %s: %d %s, rows %s", c.Method, c.Path, c.Sent, res.Code, res.Body, after)
 		}
 	}

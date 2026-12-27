@@ -58,7 +58,7 @@ const REFUSED: [&str; 10] = [
 async fn a_model_stays_on_its_connection(app: laravel::Application) -> laravel::Result<()> {
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../../fixtures/named-connections.json")).unwrap();
-    assert_eq!(cases.len(), 68);
+    assert_eq!(cases.len(), 77);
     let setup: Value =
         serde_json::from_str(include_str!("../../fixtures/named-connections-rows.json")).unwrap();
     let rows = async || -> laravel::Result<Value> {
@@ -93,7 +93,8 @@ async fn a_model_stays_on_its_connection(app: laravel::Application) -> laravel::
         let (status, body) = (response.status().as_u16(), response.text());
         let after = rows().await?;
         let refused = REFUSED.contains(&path.rsplit('/').next().unwrap());
-        let right = if refused {
+        // Without the row there is nothing to refuse: the find before it answers as PHP does.
+        let right = if refused && case["status"] == 200 {
             status == 501 && after == before
         } else {
             u64::from(status) == case["status"].as_u64().unwrap()

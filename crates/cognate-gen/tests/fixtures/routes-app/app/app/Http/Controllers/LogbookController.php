@@ -207,4 +207,36 @@ class LogbookController
 
         return response()->json(['gone' => true]);
     }
+
+    public function beside(int $id): JsonResponse
+    {
+        $book = Logbook::find($id);
+        if (! $book) {
+            abort(404);
+        }
+
+        return response()->json(['beside' => $book->beside()->count()]);
+    }
+
+    /** On the current connection. */
+    public function apart(int $id): JsonResponse
+    {
+        $book = Twin::find($id);
+        if (! $book) {
+            abort(404);
+        }
+
+        return response()->json(['beside' => $book->beside()->count()]);
+    }
+
+    /** Relations keyed on columns that may be null, on the current connection. */
+    public function keyed(int $id): JsonResponse
+    {
+        $book = Twin::find($id);
+        if (! $book) {
+            abort(404);
+        }
+
+        return response()->json(['alike' => $book->alike()->count(), 'moored' => $book->moored?->name, 'owner' => $book->owner?->name]);
+    }
 }

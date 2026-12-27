@@ -3,7 +3,8 @@
     "reset": {
         "app": [
             "DELETE FROM buoys",
-            "INSERT INTO buoys (id, name, depth, barge_id) VALUES (1, 'north', 3, 3), (2, 'east', 5, 3), (3, 'west', 5, 2)"
+            "INSERT INTO buoys (id, name, depth, barge_id) VALUES (1, 'north', 3, 3), (2, 'east', 5, 3), (3, 'west', 5, 2), (4, 'lost', 1, NULL)",
+            "UPDATE buoys SET slot = 'north' WHERE id = 2"
         ],
         "reporting": [
             "DELETE FROM buoys",
