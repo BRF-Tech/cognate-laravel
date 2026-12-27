@@ -2,7 +2,7 @@
 
 **Run one Laravel app across PHP, Rust and Go.** Cognate connects a Laravel PHP app to Laravel Rust and Laravel Go, and translates PHP code to either of them by rules. No LLM is involved.
 
-> **Status: beta (0.1.0-beta.1).** Run generated code against test data, and compare every route with PHP before you rely on it. The packages aren't on crates.io or Packagist yet, so you [build it from source](docs/getting-started.md).
+> **Status: beta (0.1.0-beta.1).** Run generated code against test data, and compare every route with PHP before you rely on it. Install the commands from crates.io with `cargo install --locked cargo-cognate --version 0.1.0-beta.1`, and `cargo-cognate-go` the same way for Go; Cargo skips a beta unless you name its version. The PHP package isn't on Packagist: [install it from a checkout](docs/bridge.md#php-side).
 
 You don't have to rewrite an app, or wait until every Composer package exists in another language. The PHP app keeps running, and you move the parts you want to move.
 
@@ -19,7 +19,7 @@ There are two ways to use Cognate, and the first doesn't need the second:
 ```sh
 git clone https://github.com/BRF-Tech/cognate-laravel.git
 cd cognate-laravel
-cargo install --locked --path crates/cargo-cognate
+cargo install --locked cargo-cognate --version 0.1.0-beta.1
 
 cargo cognate generate php/tests/fixtures/diff-app \
   --php-facts crates/cognate-gen/tests/fixtures/diff-app/php-facts.json \
@@ -110,7 +110,7 @@ The full lists: [Rust and shared limits](docs/generate.md#limitations), [what Go
 
 | Page | What it covers |
 |---|---|
-| [Getting started](docs/getting-started.md) | Build from source, translate the sample app, then your own |
+| [Getting started](docs/getting-started.md) | Install, translate the sample app, then your own |
 | [Bridge](docs/bridge.md) | PHP packages from Rust and Go, sessions, tenants, security, the protocol |
 | [Three-way bridge](docs/bridge-peers.md) | The design for PHP, Rust and Go in one app, and the Go package host |
 | [Connector](docs/connector.md) | One signed routing table in front of every app |

@@ -1,8 +1,8 @@
 # Getting started
 
-> **Beta (0.1.0-beta.1).** The packages aren't published yet. On crates.io, `cognate` and `cargo-cognate` are 0.0.1 name
-> reservations with no code, and the Composer package isn't on Packagist. Build from source, and run
-> generated code against test data only.
+> **Beta (0.1.0-beta.1).** The commands are on crates.io. The Composer package isn't on Packagist: its tools
+> run from a checkout of the repository, and an app
+> [installs it from there](bridge.md#php-side). Run generated code against test data only.
 
 Cognate has two uses. Pick one:
 
@@ -19,18 +19,27 @@ Cognate has two uses. Pick one:
 
 The app must be on Laravel 11.44.2+, 12.4.1+ or 13 for type facts. CI tests Laravel 12 and 13.
 
-## Install from source
+## Install
 
 ```sh
-git clone https://github.com/BRF-Tech/cognate-laravel.git
-cd cognate-laravel
-
-cargo install --locked --path crates/cargo-cognate      # cargo cognate
-cargo install --locked --path crates/cargo-cognate-go   # cargo cognate-go
+cargo install --locked cargo-cognate --version 0.1.0-beta.1      # cargo cognate
+cargo install --locked cargo-cognate-go --version 0.1.0-beta.1   # cargo cognate-go
 
 cargo cognate version
 cargo cognate-go version
 ```
+
+Name the version: Cargo doesn't pick a beta by itself. The sample app and the PHP tools are in the
+repository, so get it too:
+
+```sh
+git clone https://github.com/BRF-Tech/cognate-laravel.git
+cd cognate-laravel
+```
+
+To build the commands from the checkout instead, use
+`cargo install --locked --path crates/cargo-cognate` and
+`cargo install --locked --path crates/cargo-cognate-go`.
 
 ## Translate the sample app
 
@@ -115,10 +124,10 @@ For Laravel Go, run step 3 with `cargo cognate-go generate`. The options are the
 body. Go covers fewer constructs than Rust today: see
 [what it doesn't render yet](go.md#what-the-laravel-go-target-doesnt-render-yet).
 
-An app that uses the bridge takes Cognate's library at the command's own version. Until that version is
-published, give the checkout's copy: `--cognate-path <path to crates/cognate>`, or
-`--cognate-go-path <path to go/>` for Go. Without that option, a Go app that uses the bridge needs one more
-command before its first build: `go mod download github.com/brf-tech/cognate-laravel/go`.
+An app that uses the bridge takes Cognate's library at the command's own version. A Go app then needs one more
+command before its first build: `go mod download github.com/brf-tech/cognate-laravel/go`. To use the
+checkout's copy instead, give `--cognate-path <path to crates/cognate>`, or `--cognate-go-path <path to go/>`
+for Go.
 
 These files describe private code. Don't commit them to a public repository.
 
