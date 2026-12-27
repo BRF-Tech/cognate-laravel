@@ -690,10 +690,15 @@ class {class} {{
     facts["laravel"]["models"] = serde_json::json!([barge, entry]);
     let path = app.join("facts.json");
     std::fs::write(&path, serde_json::to_vec(&facts).unwrap()).unwrap();
-    let (key, text, json, time) = if driver == "mysql" {
-        ("bigint unsigned", "varchar(255)", "json", "timestamp")
-    } else {
-        ("integer", "varchar", "text", "datetime")
+    let (key, text, json, time) = match driver {
+        "mysql" => ("bigint unsigned", "varchar(255)", "json", "timestamp"),
+        "pgsql" => (
+            "bigint",
+            "character varying(255)",
+            "json",
+            "timestamp(0) without time zone",
+        ),
+        _ => ("integer", "varchar", "text", "datetime"),
     };
     let table = |name: &str, more: &[(&str, &str)]| {
         let mut columns = vec![
@@ -710,6 +715,9 @@ class {class} {{
             serde_json::json!({"name": name, "columns": columns, "primary_key": ["id"]});
         if driver == "mysql" {
             table["mysql_collation"] = "utf8mb4_unicode_ci".into();
+        }
+        if driver == "pgsql" {
+            table["schema"] = "public".into();
         }
         table
     };
@@ -859,6 +867,105 @@ fn a_model_that_names_the_mysql_connection_is_like_any_other() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The same model where a tenant, or the application's own code, may put another connection in the
+/// default one's place: its queries name the connection, and what isn't translated there says so.
+/// The application has no tenancy package and no model of a tenant: any one sign of it is enough.
+#[test]
+fn a_model_that_names_the_default_connection_stays_there_in_a_tenant() {
+    const HANDLER: &str = r"handler:App\Http\Controllers\BargeController";
+    const OWN: &str = "use of a model with a connection of its own without a query of its own";
+    const ENTERS: &str = "public function handle(Request $request, Closure $next) { $barge = Barge::where('name', 'north')->first(); if (! $barge) { abort(404); } tenancy()->initialize($barge); return $next($request); }";
+    let action = |code: &'static str| -> Vec<(&str, &str)> {
+        let more = (!code.is_empty()).then_some(("moves", code));
+        OF_A_BARGE.iter().copied().chain(more).collect()
+    };
+    let mut bad = Vec::new();
+    for (driver, default) in [
+        ("mysql", "env('DB_CONNECTION', 'sqlite')"),
+        ("mysql", "'mysql'"),
+        ("pgsql", "'pgsql'"),
+    ] {
+        let barge =
+            format!("    protected $fillable = ['name']; protected $connection = '{driver}';\n");
+        for (sign, middleware, code) in [
+            ("", &[][..], ""),
+            ("a middleware", &[("Enters", ENTERS)][..], ""),
+            (
+                "central()",
+                &[][..],
+                "public function moves() { tenancy()->central(function () { Barge::where('id', 1)->delete(); }); return response()->noContent(); }\n",
+            ),
+            (
+                "the tenant",
+                &[][..],
+                "public function moves() { return response()->json(['id' => tenant('id')]); }\n",
+            ),
+            (
+                "the default connection",
+                &[][..],
+                "public function moves() { \\Illuminate\\Support\\Facades\\DB::setDefaultConnection('other'); return response()->noContent(); }\n",
+            ),
+            (
+                "its settings",
+                &[][..],
+                "public function moves() { config(['database.default' => 'other']); return response()->noContent(); }\n",
+            ),
+        ] {
+            let outs = reports_with(
+                driver,
+                middleware,
+                &action(code),
+                &[],
+                None,
+                default,
+                &barge,
+            );
+            for (n, out) in outs.iter().enumerate() {
+                let listed = gaps(out, &format!("{HANDLER}@listed"));
+                let made = gaps(out, &format!("{HANDLER}@made"));
+                let on = [
+                    format!("laravel::db::using_connection(\"{driver}\".to_owned(), "),
+                    "php.OnCentral(r, ".to_owned(),
+                ];
+                let named = out
+                    .files
+                    .iter()
+                    .any(|f| f.path.contains("barge_controller") && f.contents.contains(&on[n]));
+                let refused = made.iter().any(|g| g.starts_with(OWN));
+                let stays = !sign.is_empty();
+                if !listed.is_empty() || named != stays || refused != stays {
+                    bad.push(format!(
+                        "target {n}: {driver}, {default}, {sign}: named {named}, {listed:?}, {made:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// `firstOrCreate()` of a model without timestamps that gives nothing beyond what it looks for: the
+/// whole handler is refused before it writes, with tenants or without them.
+#[test]
+fn a_find_or_create_of_its_find_alone_is_named() {
+    const UNDONE: &str = "public function undone() { \\Illuminate\\Support\\Facades\\DB::transaction(function () { Barge::where('id', 2)->update(['name' => 'kept']); Barge::firstOrCreate(['name' => 'too']); throw new \\RuntimeException('undone'); }); return response()->noContent(); }\n";
+    const TENANT: &str =
+        "public function tenant() { return response()->json(['id' => tenant('id')]); }\n";
+    let barge = "    public $timestamps = false; protected $fillable = ['name']; protected $connection = 'mysql';\n";
+    for actions in [
+        &[("undone", UNDONE)][..],
+        &[("undone", UNDONE), ("tenant", TENANT)],
+    ] {
+        for out in reports_with("mysql", &[], actions, &[], None, "", barge) {
+            let found = gaps(&out, r"handler:App\Http\Controllers\BargeController@undone");
+            assert!(
+                matches!(&found[..], [g] if g.starts_with("firstOrCreate() that sets nothing beyond its find")),
+                "{found:?}"
+            );
+        }
+    }
 }
 
 /// Another connection, one that code names, and `mysql` where it isn't known to be the default one:

@@ -147,7 +147,11 @@ A model may name this connection, `protected $connection = 'mysql'`, where it is
 `config/database.php` says `'default' => 'mysql'`, or `env('DB_CONNECTION', ...)` with `mysql`,
 `sqlite` or nothing as its default. In an app without tenants such a model is like any other. With
 tenants it stays in the central database, by the rules of
-[a model of another connection](#models). The settings of the other connections
+[a model of another connection](#models). The generator takes an app for one with tenants when
+anything shows it: a tenancy package in `composer.json`, `composer.lock` or on a route,
+`config/tenancy.php`, a tenant's model, or `tenancy()`, `tenant()` or a class of stancl/tenancy in its
+code. Code that sets another default connection while the app runs counts the same for such a
+model, and so it does on PostgreSQL and SQLite. The settings of the other connections
 aren't read, so a model with another name, one that `getConnectionName()` or code gives, or
 `mysql` where it isn't known to be the default stays in PHP, and the report names the connection.
 stancl/tenancy's central models have rules of their own.

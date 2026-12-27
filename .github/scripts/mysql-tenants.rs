@@ -513,7 +513,8 @@ mod tenants {
             unique("ALTER TABLE barges DROP INDEX barges_name").await;
             // A model that names the connection `mysql` stays in the central database: PHP's answers
             // and the rows of the three databases (mysql-own-connection/answers.json). What this
-            // target doesn't translate with tenants answers 501 and writes nowhere.
+            // target doesn't translate with tenants answers 501 and writes nowhere, and so does
+            // `undone`, tenants or not: its firstOrCreate() gives nothing beyond what it looks for.
             let recorded: Value = serde_json::from_str(&std::fs::read_to_string(std::env::var("MYSQL_BUOYS").unwrap()).unwrap()).unwrap();
             let recorded = recorded["answers"].as_array().unwrap();
             assert_eq!(recorded.len(), 51);
@@ -540,7 +541,7 @@ mod tenants {
                     })
                     .await
                     .unwrap();
-                let refused = ["made", "saved", "changed", "crossed"].contains(&action);
+                let refused = ["made", "saved", "changed", "crossed", "undone"].contains(&action);
                 let same = if refused {
                     status == 501 && rows == seed
                 } else {

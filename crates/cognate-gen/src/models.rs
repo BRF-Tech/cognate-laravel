@@ -936,14 +936,14 @@ pub(crate) fn own_connection(facts: &Facts, class: &str) -> Option<OwnConnection
 
 /// Whether PHP may use another connection than the current one for the model. It doesn't where the
 /// model names the one the app's file says is the default, or `mysql` in an app generated for that
-/// one, and no tenant takes its place.
+/// one, and neither a tenant nor the app's code puts another in its place (`tenancy.rs`).
 pub(crate) fn pinned(facts: &Facts, class: &str) -> bool {
     let alone = |name: &str| {
         name.is_empty()
             || ((config::says(facts, "database.default", name)
                 || (facts.mysql && name == MYSQL && config::mysql_is_default(facts)))
-                && !facts.packages().iter().any(|p| p.contains("tenan"))
-                && !facts.models.iter().any(|m| tenant_model(facts, &m.class)))
+                && facts.tenancy().tenants.is_none()
+                && facts.tenancy().moved.is_none())
     };
     match own_connection(facts, class) {
         None => false,

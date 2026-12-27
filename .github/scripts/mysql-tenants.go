@@ -649,7 +649,8 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 
 	// A model that names the connection `mysql` stays in the central database: PHP's answers and the
 	// rows of the three databases (mysql-own-connection/answers.json). What this target doesn't
-	// translate with tenants answers 501 and writes nowhere.
+	// translate with tenants answers 501 and writes nowhere, and so does `undone`, tenants or not:
+	// its firstOrCreate() gives nothing beyond what it looks for.
 	type buoys struct{ Central, North, South string }
 	var recorded struct {
 		Answers []struct {
@@ -707,7 +708,7 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		rows := each(floating, floating, floating)
 		// The text of an error is another check's.
 		same := res.Code == php.Status && rows == php.Rows && (res.Code != http.StatusOK || res.Body.String() == php.Body)
-		if slices.Contains([]string{"made", "saved", "changed", "crossed"}, php.Action) {
+		if slices.Contains([]string{"made", "saved", "changed", "crossed", "undone"}, php.Action) {
 			same = res.Code == http.StatusNotImplemented && rows == seed
 		}
 		if !same {
