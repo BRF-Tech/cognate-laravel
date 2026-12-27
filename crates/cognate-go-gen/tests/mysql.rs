@@ -1496,16 +1496,17 @@ fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
 
 /// The same with `job` before the statements of the fixture's job.
 fn tenant_board_and_job(parent: &str, version: &str, body: &str, job: &str) -> [Generated; 2] {
-    tenant_board_on("mysql", parent, version, body, job, "")
+    tenant_board_on("mysql", parent, version, &[body], job, "")
 }
 
 /// The same on `database`, `mysql` or the fixture's own `pgsql`, with `note` in the class of the
-/// notes. The setting `tenancy.notes_connection` names the database's connection.
+/// notes. The setting `tenancy.notes_connection` names the database's connection. Each body after the
+/// first is one of an action of its own, `board1` and on.
 fn tenant_board_on(
     database: &str,
     parent: &str,
     version: &str,
-    body: &str,
+    bodies: &[&str],
     job: &str,
     note: &str,
 ) -> [Generated; 2] {
@@ -1565,9 +1566,19 @@ fn tenant_board_on(
         .find("        $found = Tenant::find($tenant);")
         .unwrap();
     let end = start + text[start..].find("\n    }").unwrap();
+    let body = bodies[0];
+    let more: String = bodies[1..]
+        .iter()
+        .zip(1..)
+        .map(|(body, n)| {
+            format!(
+                "\n    }}\n\n    public function board{n}(string $tenant)\n    {{\n        {body}"
+            )
+        })
+        .collect();
     std::fs::write(
         &controller,
-        format!("{}        {body}{}", &text[..start], &text[end..]).replacen(
+        format!("{}        {body}{more}{}", &text[..start], &text[end..]).replacen(
             "use App\\Models\\Tenant;",
             "use App\\Models\\Tenant;\nuse Illuminate\\Support\\Facades\\DB;",
             1,
@@ -1615,14 +1626,25 @@ fn tenant_board_on(
     // The models as the facts have them with this database: on the default connection.
     let facts = dir.path().join("php-facts.json");
     let text = std::fs::read_to_string(fixture.join("php-facts.json")).unwrap();
-    std::fs::write(
-        &facts,
-        text.replace(
-            r#""database": "pgsql""#,
-            &format!(r#""database": "{database}""#),
-        ),
-    )
-    .unwrap();
+    let text = text.replace(
+        r#""database": "pgsql""#,
+        &format!(r#""database": "{database}""#),
+    );
+    let mut read: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let routes = read["laravel"]["routes"].as_array_mut().unwrap();
+    let board = r"App\Http\Controllers\NoteController@board";
+    let board = routes
+        .iter()
+        .find(|r| r["action"] == board)
+        .unwrap()
+        .clone();
+    for n in 1..bodies.len() {
+        let mut route = board.clone();
+        route["action"] = format!("{}{n}", board["action"].as_str().unwrap()).into();
+        route["uri"] = format!("{}/{n}", board["uri"].as_str().unwrap()).into();
+        routes.push(route);
+    }
+    std::fs::write(&facts, serde_json::to_vec(&read).unwrap()).unwrap();
     let options = Options {
         app_dir,
         php_facts: facts,
@@ -1926,43 +1948,58 @@ fn a_query_on_a_named_connection_after_a_caught_error_of_another_tenants_callbac
     };
     let (mysql, pgsql) = (on("mysql"), on("pgsql"));
     let mut bad = Vec::new();
-    for (database, name, note, then, gap) in [
-        ("pgsql", "the model's own connection", FIXED, reads, false),
+    // One application for each class of the notes, with an action for each question. The last value
+    // says which targets refuse the same query without such an error.
+    let own = "the model's own connection";
+    let named = "a connection on() names";
+    for (database, note, asked, refused) in [
+        ("pgsql", FIXED, &[(own, reads, false)][..], None),
+        ("pgsql", "", &[(named, pgsql.as_str(), false)][..], None),
+        ("mysql", "", &[(named, mysql.as_str(), false)][..], None),
+        (
+            "mysql",
+            ON_MYSQL,
+            &[(own, reads, false)][..],
+            Some([false, false]),
+        ),
         (
             "pgsql",
-            "a connection on() names",
-            "",
-            pgsql.as_str(),
-            false,
+            TENANTS,
+            &[("the tenant's as its own", reads, true)][..],
+            None,
         ),
+        // Without such an error the setting's connection is no such gap: Rust reads it, and Go has
+        // the app's default connection alone.
         (
-            "mysql",
-            "a connection on() names",
-            "",
-            mysql.as_str(),
-            false,
+            "pgsql",
+            SETTING,
+            &[("a setting's connection", reads, true)][..],
+            Some([false, true]),
         ),
-        (
-            "mysql",
-            "the model's own connection",
-            ON_MYSQL,
-            reads,
-            false,
-        ),
-        ("pgsql", "the tenant's as its own", TENANTS, reads, true),
-        ("pgsql", "a setting's connection", SETTING, reads, true),
+        // MySQL takes no model that a setting or another name moves.
+        ("mysql", TENANTS, &[][..], Some([true, true])),
+        ("mysql", SETTING, &[][..], Some([true, true])),
     ] {
-        for (callback, open) in [
-            ("central()", "tenancy()->central("),
-            ("run()", "$other->run("),
-        ] {
-            let body = format!(
-                "$other = Tenant::findOrFail($tenant); try {{ {open}function () use ($tenant) {{ abort_if($tenant === 'gone', 409); }}); }} catch (\\Throwable $e) {{ {then} }} return response()->noContent();"
-            );
-            let outs = tenant_board_on(database, PACKAGE, "v3.10.1", &body, "", note);
-            for (n, out) in outs.iter().enumerate() {
-                let found = gaps(out, BOARD);
-                let ok = if gap {
+        // The query itself is the first action.
+        let mut bodies = vec![reads.to_owned()];
+        let mut cases = Vec::new();
+        for (name, then, gap) in asked {
+            for (callback, open) in [
+                ("central()", "tenancy()->central("),
+                ("run()", "$other->run("),
+            ] {
+                cases.push((*name, callback, *gap));
+                bodies.push(format!(
+                    "$other = Tenant::findOrFail($tenant); try {{ {open}function () use ($tenant) {{ abort_if($tenant === 'gone', 409); }}); }} catch (\\Throwable $e) {{ {then} }} return response()->noContent();"
+                ));
+            }
+        }
+        let bodies: Vec<&str> = bodies.iter().map(String::as_str).collect();
+        let outs = tenant_board_on(database, PACKAGE, "v3.10.1", &bodies, "", note);
+        for (n, out) in outs.iter().enumerate() {
+            for (i, (name, callback, gap)) in cases.iter().enumerate() {
+                let found = gaps(out, &format!("{BOARD}{}", i + 1));
+                let ok = if *gap {
                     found.iter().any(|g| g.starts_with(GAP))
                 } else {
                     found.is_empty()
@@ -1973,20 +2010,10 @@ fn a_query_on_a_named_connection_after_a_caught_error_of_another_tenants_callbac
                     ));
                 }
             }
-        }
-    }
-    // Without such an error the setting's connection is no such gap: Rust reads it, and Go has the
-    // app's default connection alone. MySQL takes no model that a setting or another name moves.
-    for (database, note, refused) in [
-        ("pgsql", SETTING, [false, true]),
-        ("mysql", SETTING, [true, true]),
-        ("mysql", TENANTS, [true, true]),
-        ("mysql", ON_MYSQL, [false, false]),
-    ] {
-        let outs = tenant_board_on(database, PACKAGE, "v3.10.1", reads, "", note);
-        for (n, out) in outs.iter().enumerate() {
             let found = gaps(out, BOARD);
-            if found.is_empty() == refused[n] || found.iter().any(|g| g.starts_with(GAP)) {
+            if let Some(refused) = refused
+                && (found.is_empty() == refused[n] || found.iter().any(|g| g.starts_with(GAP)))
+            {
                 bad.push(format!(
                     "target {n}: no error, {database}, {note}: {found:?}"
                 ));
