@@ -999,7 +999,7 @@ fn store() -> laravel::Result<Store> {
 }
 
 /// The database connection the store names, if it is kept there: one the app doesn't have stops its
-/// start (`crate::php::known_connections`).
+/// start (`known_connections`).
 pub fn connection() -> Option<String> {
     match store() {
         Ok(Store::Database { connection, .. }) => connection,
