@@ -1,4 +1,4 @@
-# `cargo cognate diff`: differential testing (pre-alpha)
+# `cargo cognate diff`: differential testing (beta)
 
 `cargo cognate diff` checks that two implementations of a Laravel app behave the same. It
 records the HTTP requests an app's own feature tests make, replays them on two or more

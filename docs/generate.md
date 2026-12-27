@@ -1,4 +1,4 @@
-# `cargo cognate generate`: deterministic generators (v0.12, pre-alpha)
+# `cargo cognate generate`: deterministic generators (beta)
 
 `cargo cognate generate` writes a Laravel Rust app from a Laravel PHP app. It works by rules,
 from facts the PHP side collected, and gives the same output for the same input. No LLM is
@@ -5147,7 +5147,7 @@ differential test covers behaviour, on the same requests.
   the request (its body, a validated input) answers 501 there. A route PHP orders differently
   from matchit is a candidate only on the paths it shares with the other route, and a method only
   it takes there stays registered on it.
-- Sessions aren't shared with PHP. In the differential test the replay shim logs the act-as
+- Without the bridge, sessions aren't shared with PHP. In the differential test the replay shim logs the act-as
   user in (above), so a route behind `auth` gives its real answer; in production, a user logged
   in to PHP is a guest to the Rust app's own `auth` routes until they use `PhpUser`.
 - The generated clock follows `X-Cognate-Replay-Now`; laravel-rust's own clock doesn't

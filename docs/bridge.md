@@ -1,7 +1,7 @@
 # The PHP bridge (v0.3 preview)
 
 > **Status: preview.** The protocol (`cognate.bridge/1`), the PHP package's `Cognate\Bridge`
-> namespace and the `cognate` crate's API can still change before 1.0. Nothing is released yet: on
+> namespace and the `cognate` crate's API can still change before 1.0. The packages aren't published yet: on
 > crates.io, `cognate` and `cargo-cognate` hold only 0.0.1 name reservations, and nothing is on
 > Packagist.
 

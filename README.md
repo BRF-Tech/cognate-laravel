@@ -2,7 +2,7 @@
 
 **Run one Laravel app across PHP, Rust and Go.** Cognate connects a Laravel PHP app to Laravel Rust and Laravel Go, and translates PHP code to either of them by rules. No LLM is involved.
 
-> **Status: pre-alpha.** Not for production: run generated code against test data only. Nothing is released yet, so you [build it from source](docs/getting-started.md).
+> **Status: beta (0.1.0-beta.1).** Run generated code against test data, and compare every route with PHP before you rely on it. The packages aren't on crates.io or Packagist yet, so you [build it from source](docs/getting-started.md).
 
 You don't have to rewrite an app, or wait until every Composer package exists in another language. The PHP app keeps running, and you move the parts you want to move.
 
@@ -47,7 +47,7 @@ CI runs [common packages](docs/bridge.md#the-package-matrix) from Rust end to en
 
 ## 2. Convert
 
-> **Some routes of ordinary apps still answer `501` today.** In one sample blog app with 52 routes, 51 gave PHP's answer on Laravel Rust and on Laravel Go, with SQLite and with PostgreSQL. The other one, which stores an uploaded image, answered 501. An app that uses more of Laravel gets more of them; [the table below](#what-works-and-what-answers-501) says what works. [Connect](#1-connect) doesn't depend on any of this.
+> **Some routes of ordinary apps still answer `501` today.** In one sample blog app with 52 routes, 51 gave PHP's answer on Laravel Rust and on Laravel Go, with SQLite, with PostgreSQL and with MySQL 8.4. The other one, which stores an uploaded image, answered 501. An app that uses more of Laravel gets more of them; [the table below](#what-works-and-what-answers-501) says what works. [Connect](#1-connect) doesn't depend on any of this.
 
 1. **Collect facts.** `cognate-facts` reads types, routes and models from a copy of the PHP app.
 2. **Audit.** `cargo cognate audit` reports what needs care and how each Composer package maps.
@@ -82,7 +82,7 @@ Both targets come from the same analysis, but **Go covers less than Rust today**
 | `paginate()`, `simplePaginate()` in JSON answers | Yes; `cursorPaginate()` and `appends()` answer 501 | The same |
 | `{{ $posts->links() }}` and a page in a view | Translated for Laravel's own Tailwind view; not compared with PHP yet | The same |
 | API resources (`new PostResource($post)`, `PostResource::collection($posts)`, `whenLoaded()`) | Yes, for a class with one `toArray()` that returns an array; `when()`, `mergeWhen()` and `ResourceCollection` classes answer 501 | The same |
-| `redirect()`, `back()`, `to_route()` with `with()`, `withErrors()`, `withInput()`, `onlyInput()` | Yes, in the generated app's own session; 501 where the app keeps PHP's session through the bridge | The same |
+| `redirect()`, `back()`, `to_route()` with `with()`, `withErrors()`, `withInput()`, `onlyInput()` | Yes, in the generated app's own session, or in PHP's when the bridge shares it; computed keys, flashed objects and headers answer 501 | The same |
 | Service classes, Blade views, language files | Translated by rules; other constructs answer 501 | Fewer constructs than Rust |
 | Blade components (`<x-...>`), component layouts too | Yes, for anonymous components with attributes and a default slot; class components, `<x-dynamic-component>` and `$attributes` answer 501 | The same |
 | Jobs | Translated by rules, on the `sync`, `database` and `redis` drivers; another driver answers 501 | The same drivers; [fewer constructs](docs/go.md#queued-jobs) |
@@ -100,7 +100,8 @@ Some limits to know first:
 - Feature tests, event listeners, notifications and mail aren't generated.
 - Dynamic PHP, such as `eval` or a method name computed at run time, is mostly reported and not translated.
 - On SQLite the generated app keeps the file's journal mode, as PHP does. Laravel Rust reads it when it starts, so don't change it while the app runs. If the generator can't read the setting in `config/database.php`, [set `DB_JOURNAL_MODE`](docs/generate.md#database-connections-and-transaction-errors).
-- The generated app doesn't share PHP's session store. Without the bridge, a user logged in to PHP is a guest there.
+- The generated app has one database connection, PHP's default one, and a tenant's own. A query on a second connection answers 501.
+- The generated app has a session store of its own. Through the bridge its web routes can use PHP's session, which PHP keeps; without the bridge, a user logged in to PHP is a guest there.
 - Some answers differ in form: some error pages aren't PHP's, and request body limits are the target framework's.
 
 The full lists: [Rust and shared limits](docs/generate.md#limitations), [what Go doesn't render yet](docs/go.md#what-the-laravel-go-target-doesnt-render-yet).
@@ -127,7 +128,7 @@ The full lists: [Rust and shared limits](docs/generate.md#limitations), [what Go
 | 0 | Compatibility kit | Available |
 | 1 | Auditor | Preview |
 | 2 | Bridge and connector | Bridge in preview, connector in progress |
-| 3 | Generators and differential testing | Pre-alpha, both targets; Go is catching up with Rust |
+| 3 | Generators and differential testing | Beta, both targets; Go is catching up with Rust |
 | 4 | More handler bodies translated by rules, `cargo cognate convert` to run the steps unit by unit, and comparing on mirrored traffic | Planned; the `convert` command only prints a notice today |
 | 5 | Filament panels, once Filament for Rust has an API | Not started |
 
