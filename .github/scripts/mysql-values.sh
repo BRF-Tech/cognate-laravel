@@ -448,7 +448,7 @@ PHP
           if $act=="byName" then .bindings[0].field="name" | .bindings[0].field_from="route" | .uri="api/key/{barge}"
           elif $i>1 then .bindings=[] | .uri=("api/check/"+$act) else . end)) |
       .laravel.routes += ((.laravel.routes | length) as $after
-        | [("harbor","open") as $at | ($buoys | split(" "))[] | [$at, .]] | to_entries | map($after + .key as $i | .value as [$at, $act] | $route |
+        | [("harbor","open") as $at | ($buoys | split(" "))[] | [$at, .]] | to_entries | map(($after + .key) as $i | .value as [$at, $act] | $route |
           .order=$i | .action=("App\\Http\\Controllers\\BuoyController@"+$act) | .method="POST" | .bindings=[] | .uri="api/buoys/\($at)/\($act)" |
           if $at=="harbor" then .middleware+=["App\\Http\\Middleware\\EnterHarbor"] else . end))
     ' "$fixture/php-facts.json" > "$work/mysql-facts.json"
