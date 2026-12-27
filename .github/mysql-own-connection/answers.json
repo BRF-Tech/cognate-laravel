@@ -1,0 +1,567 @@
+{
+    "laravel": "13.15.0",
+    "stancl": "v3.10.0",
+    "answers": [
+        {
+            "harbor": null,
+            "action": "all",
+            "status": 200,
+            "body": "[{\"id\":1,\"name\":\"north\",\"buoy_id\":null},{\"id\":2,\"name\":\"south\",\"buoy_id\":1},{\"id\":3,\"name\":\"gone\",\"buoy_id\":1}]",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "second",
+            "status": 200,
+            "body": "{\"id\":2,\"name\":\"south\",\"buoy_id\":1}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "both",
+            "status": 200,
+            "body": "{\"buoys\":3,\"rafts\":3}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "loaded",
+            "status": 200,
+            "body": "[{\"id\":1,\"name\":\"north\",\"buoy_id\":null,\"below\":[{\"id\":2,\"name\":\"south\",\"buoy_id\":1},{\"id\":3,\"name\":\"gone\",\"buoy_id\":1}]},{\"id\":2,\"name\":\"south\",\"buoy_id\":1,\"below\":[]},{\"id\":3,\"name\":\"gone\",\"buoy_id\":1,\"below\":[]}]",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "above",
+            "status": 200,
+            "body": "{\"name\":\"north\"}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "below",
+            "status": 200,
+            "body": "{\"below\":2}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "renamed",
+            "status": 200,
+            "body": "1",
+            "rows": {
+                "central": "1 north,2 renamed 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "dropped",
+            "status": 200,
+            "body": "1",
+            "rows": {
+                "central": "1 north,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "gone",
+            "status": 204,
+            "body": "",
+            "rows": {
+                "central": "1 north,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "first",
+            "status": 200,
+            "body": "{\"id\":4}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1,4 first 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "set",
+            "status": 200,
+            "body": "{\"id\":2}",
+            "rows": {
+                "central": "1 north,2 south 3,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "undone",
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "centrally",
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "made",
+            "status": 204,
+            "body": "",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1,4 made",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "saved",
+            "status": 204,
+            "body": "",
+            "rows": {
+                "central": "1 north,2 saved 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "changed",
+            "status": 204,
+            "body": "",
+            "rows": {
+                "central": "1 north,2 changed 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": null,
+            "action": "crossed",
+            "status": 200,
+            "body": "[{\"id\":1,\"name\":\"north\",\"buoy_id\":null,\"above\":null},{\"id\":2,\"name\":\"south\",\"buoy_id\":1,\"above\":{\"id\":1,\"name\":\"north\",\"buoy_id\":null}},{\"id\":3,\"name\":\"gone\",\"buoy_id\":1,\"above\":{\"id\":1,\"name\":\"north\",\"buoy_id\":null}}]",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "all",
+            "status": 200,
+            "body": "[{\"id\":1,\"name\":\"north\",\"buoy_id\":null},{\"id\":2,\"name\":\"south\",\"buoy_id\":1},{\"id\":3,\"name\":\"gone\",\"buoy_id\":1}]",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "second",
+            "status": 200,
+            "body": "{\"id\":2,\"name\":\"south\",\"buoy_id\":1}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "both",
+            "status": 200,
+            "body": "{\"buoys\":3,\"rafts\":2}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "loaded",
+            "status": 200,
+            "body": "[{\"id\":1,\"name\":\"north\",\"buoy_id\":null,\"below\":[{\"id\":2,\"name\":\"south\",\"buoy_id\":1},{\"id\":3,\"name\":\"gone\",\"buoy_id\":1}]},{\"id\":2,\"name\":\"south\",\"buoy_id\":1,\"below\":[]},{\"id\":3,\"name\":\"gone\",\"buoy_id\":1,\"below\":[]}]",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "above",
+            "status": 200,
+            "body": "{\"name\":\"north\"}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "below",
+            "status": 200,
+            "body": "{\"below\":2}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "renamed",
+            "status": 200,
+            "body": "1",
+            "rows": {
+                "central": "1 north,2 renamed 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "dropped",
+            "status": 200,
+            "body": "1",
+            "rows": {
+                "central": "1 north,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "gone",
+            "status": 204,
+            "body": "",
+            "rows": {
+                "central": "1 north,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "first",
+            "status": 200,
+            "body": "{\"id\":4}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1,4 first 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "set",
+            "status": 200,
+            "body": "{\"id\":2}",
+            "rows": {
+                "central": "1 north,2 south 3,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "undone",
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}",
+            "rows": {
+                "central": "1 north,2 kept 1,3 gone 1,4 too",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "centrally",
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "made",
+            "status": 204,
+            "body": "",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1,4 made",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "saved",
+            "status": 204,
+            "body": "",
+            "rows": {
+                "central": "1 north,2 saved 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "changed",
+            "status": 204,
+            "body": "",
+            "rows": {
+                "central": "1 north,2 changed 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "north",
+            "action": "crossed",
+            "status": 200,
+            "body": "[{\"id\":1,\"name\":\"n1\",\"buoy_id\":null,\"above\":null},{\"id\":2,\"name\":\"n2\",\"buoy_id\":1,\"above\":{\"id\":1,\"name\":\"north\",\"buoy_id\":null}}]",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "all",
+            "status": 200,
+            "body": "[{\"id\":1,\"name\":\"north\",\"buoy_id\":null},{\"id\":2,\"name\":\"south\",\"buoy_id\":1},{\"id\":3,\"name\":\"gone\",\"buoy_id\":1}]",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "second",
+            "status": 200,
+            "body": "{\"id\":2,\"name\":\"south\",\"buoy_id\":1}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "both",
+            "status": 200,
+            "body": "{\"buoys\":3,\"rafts\":1}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "loaded",
+            "status": 200,
+            "body": "[{\"id\":1,\"name\":\"north\",\"buoy_id\":null,\"below\":[{\"id\":2,\"name\":\"south\",\"buoy_id\":1},{\"id\":3,\"name\":\"gone\",\"buoy_id\":1}]},{\"id\":2,\"name\":\"south\",\"buoy_id\":1,\"below\":[]},{\"id\":3,\"name\":\"gone\",\"buoy_id\":1,\"below\":[]}]",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "above",
+            "status": 200,
+            "body": "{\"name\":\"north\"}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "below",
+            "status": 200,
+            "body": "{\"below\":2}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "renamed",
+            "status": 200,
+            "body": "1",
+            "rows": {
+                "central": "1 north,2 renamed 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "dropped",
+            "status": 200,
+            "body": "1",
+            "rows": {
+                "central": "1 north,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "gone",
+            "status": 204,
+            "body": "",
+            "rows": {
+                "central": "1 north,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "first",
+            "status": 200,
+            "body": "{\"id\":4}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1,4 first 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "set",
+            "status": 200,
+            "body": "{\"id\":2}",
+            "rows": {
+                "central": "1 north,2 south 3,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "undone",
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}",
+            "rows": {
+                "central": "1 north,2 kept 1,3 gone 1,4 too",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "centrally",
+            "status": 500,
+            "body": "{\n    \"message\": \"Server Error\"\n}",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "made",
+            "status": 204,
+            "body": "",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1,4 made",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "saved",
+            "status": 204,
+            "body": "",
+            "rows": {
+                "central": "1 north,2 saved 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "changed",
+            "status": 204,
+            "body": "",
+            "rows": {
+                "central": "1 north,2 changed 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        },
+        {
+            "harbor": "south",
+            "action": "crossed",
+            "status": 200,
+            "body": "[{\"id\":1,\"name\":\"s1\",\"buoy_id\":null,\"above\":null}]",
+            "rows": {
+                "central": "1 north,2 south 1,3 gone 1",
+                "north": "1 n1,2 n2 1",
+                "south": "1 s1"
+            }
+        }
+    ]
+}
