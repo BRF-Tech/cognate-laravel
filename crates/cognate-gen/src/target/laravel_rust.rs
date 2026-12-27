@@ -2343,15 +2343,9 @@ fn app_rs(app: &App) -> String {
             "\n        // {} (src/errors.rs).\n        .with_errors(|errors, _| {{\n            errors.respond(crate::errors::respond);\n        }})",
             parts.join(", then\n        // ")
         );
-    } else if app.driver == Driver::MySql
-        || (app.driver == Driver::Postgres
-            && app
-                .models
-                .iter()
-                .any(|m| m.fields.iter().any(|f| f.ty == FieldType::Decimal)))
-    {
+    } else {
         s.push_str(
-            "\n        .with_errors(|errors, _| {\n            errors.respond(crate::errors::respond_numeric);\n        })",
+            "\n        .with_errors(|errors, _| {\n            errors.respond(crate::errors::respond_unread);\n        })",
         );
     }
     if app.bridge.is_used() {
