@@ -509,7 +509,8 @@ fn reports_with(
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
     let dir = tempfile::tempdir().unwrap();
-    let app = dir.path();
+    // Its name is in the generated Cargo.toml.
+    let app = &dir.path().join("app");
     strict(app);
     let write = |path: String, text: String| {
         let path = app.join(path);
@@ -797,7 +798,9 @@ const OF_A_BARGE: &[(&str, &str)] = &[
 #[test]
 fn a_model_that_names_the_mysql_connection_is_like_any_other() {
     const FILLABLE: &str = "    protected $fillable = ['name'];\n";
-    let named = format!("{FILLABLE}    protected $connection = 'mysql';\n");
+    // On the same line, so that the lines the generated comments name stay the same.
+    let named = FILLABLE.replace(";\n", "; protected $connection = 'mysql';\n");
+    let mut bad = Vec::new();
     for default in [
         "",
         "'mysql'",
@@ -830,14 +833,32 @@ fn a_model_that_names_the_mysql_connection_is_like_any_other() {
                 .iter()
                 .filter(|(_, gaps)| !gaps.is_empty())
                 .collect();
-            assert!(open.is_empty(), "target {n}, {default}: {open:?}");
-            assert_eq!(plain.0, named.0, "target {n}, {default}");
-            assert_eq!(plain.1.len(), named.1.len(), "target {n}, {default}");
-            for (plain, named) in plain.1.iter().zip(&named.1) {
-                assert!(plain == named, "target {n}, {default}: {}", plain.0);
+            if !open.is_empty() || plain.0 != named.0 {
+                bad.push(format!(
+                    "target {n}, {default}: without the name {open:?}, with it {:?}",
+                    named.0
+                ));
+            }
+            let paths = |files: &[(String, String)]| -> Vec<String> {
+                files.iter().map(|(path, _)| path.clone()).collect()
+            };
+            if paths(&plain.1) != paths(&named.1) {
+                bad.push(format!("target {n}, {default}: other files"));
+                continue;
+            }
+            for ((path, plain), (_, named)) in plain.1.iter().zip(&named.1) {
+                if plain != named {
+                    let (was, is) = plain
+                        .lines()
+                        .zip(named.lines())
+                        .find(|(was, is)| was != is)
+                        .unwrap_or(("", "one of them goes on"));
+                    bad.push(format!("target {n}, {default}: {path}\n  {was}\n  {is}"));
+                }
             }
         }
     }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 /// Another connection, one that code names, and `mysql` where it isn't known to be the default one:
