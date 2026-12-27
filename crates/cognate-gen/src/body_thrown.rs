@@ -23,6 +23,9 @@ use crate::report::{Gap, GapClass};
 pub(crate) const GAP: &str =
     "code after a caught error of $tenant->run() or tenancy()->central() that may read the tenant";
 
+/// The connection stancl/tenancy makes for the tenant that is current.
+const TENANT: &str = "tenant";
+
 /// The functions already asked: what each finds and whether it returns astray, by its name and by
 /// whether it starts astray. One being asked finds nothing itself.
 type Asked = RefCell<BTreeMap<(String, bool), (Option<String>, bool)>>;
@@ -414,7 +417,6 @@ fn quiet(v: Visit<'_>) -> bool {
             | E::FindJson { .. }
             | E::All { .. }
             | E::Query { .. }
-            | E::OnConnection(..)
             | E::Uuid
             | E::ToText(_)
             | E::IfElse(..)
@@ -441,14 +443,17 @@ fn quiet(v: Visit<'_>) -> bool {
             | E::Input(_)
             | E::JsonTruthy(_)
             | E::JsonGet { .. } => true,
+            E::OnConnection(name, _) => one_for_all(name),
             // What its parts bind is asked by itself, and so is a member of the app's it runs.
             E::Island { value, .. } => value.every(&only_computes),
+            E::App(a) if let AppE::Upsert(u) = &**a => {
+                u.connection.as_deref().is_none_or(one_for_all)
+            }
             E::App(a) => matches!(
                 **a,
                 AppE::Call { .. }
                     | AppE::Php { .. }
                     | AppE::Query(_)
-                    | AppE::Upsert(_)
                     | AppE::Create { .. }
                     | AppE::Held { .. }
                     | AppE::Fresh { .. }
@@ -484,8 +489,8 @@ fn quiet(v: Visit<'_>) -> bool {
         Visit::Op { op, .. } => !matches!(op, "tenancy_initialized" | "current_tenant_key"),
         // Its body is asked too.
         Visit::Call { tenant, .. } => !tenant,
-        Visit::Query(_)
-        | Visit::Reads(_)
+        Visit::Query(q) => q.connection.as_deref().is_none_or(one_for_all),
+        Visit::Reads(_)
         | Visit::Rows(_)
         | Visit::Var(_)
         | Visit::Read(_)
@@ -502,6 +507,16 @@ fn quiet(v: Visit<'_>) -> bool {
         | Visit::ViewComputed { .. }
         | Visit::Login
         | Visit::Dispatch(_) => false,
+    }
+}
+
+/// Whether a connection a query names is the same one in every tenant: not the tenant's own, nor one
+/// a setting names, which a tenant may have its own value of. The central connection's is the
+/// package's, and it is central.
+fn one_for_all(name: &str) -> bool {
+    match name.strip_prefix("config:") {
+        Some(key) => key == crate::models::CENTRAL_KEY,
+        None => name != TENANT,
     }
 }
 

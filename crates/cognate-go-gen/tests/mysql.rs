@@ -1517,6 +1517,7 @@ fn what_reads_the_tenant_after_a_caught_error_of_another_tenants_callback_is_a_g
     );
     let reads = "return response()->json(['notes' => Note::query()->count()]);";
     let quiet = "return response()->json(['tenant' => $tenant]);";
+    let own = "return response()->json(['id' => Tenant::findOrFail($tenant)->id]);";
     let caught = |inside: &str, then: &str| {
         format!(
             "$other = Tenant::findOrFail($tenant); try {{ {inside} }} catch (\\Throwable $e) {{ {then} }} return response()->noContent();"
@@ -1559,6 +1560,25 @@ fn what_reads_the_tenant_after_a_caught_error_of_another_tenants_callback_is_a_g
         (
             "an exception of the caught one, after the tenant's key",
             mapped("$key = tenant()?->getTenantKey();", words),
+            true,
+        ),
+        // A model with a connection of its own is read there, whatever the tenant.
+        ("central(), a central model", caught(&central, own), false),
+        ("run(), a central model", caught(&run, own), false),
+        (
+            "central(), a central model, then a query",
+            caught(
+                &central,
+                &format!("$id = Tenant::findOrFail($tenant)->id; {reads}"),
+            ),
+            true,
+        ),
+        (
+            "central(), the tenant's connection by its name",
+            caught(
+                &central,
+                "return response()->json(['notes' => Note::on('tenant')->count()]);",
+            ),
             true,
         ),
         ("central(), a query", caught(&central, reads), true),
