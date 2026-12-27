@@ -44,7 +44,7 @@ differences:
 
 | Option | What it does |
 |---|---|
-| `--cognate-go-path <DIR>` | Takes the bridge client from this path (the repository's `go/`), written into `go.mod` as a `replace`. An app that uses the bridge needs it. It replaces `--cognate-path`. |
+| `--cognate-go-path <DIR>` | Takes the bridge client from this path (the repository's `go/`), written into `go.mod` as a `replace`. Without it, `go.mod` requires the module at the command's own version, so until that version is published an app that uses the bridge needs this option. It replaces `--cognate-path`. |
 | `--all-gaps` | Lists every statement's gap of a body in the report, not only the first. The generated code is the same. |
 | `--out <DIR>` | Defaults to `./cognate-go-generated`. |
 
@@ -143,8 +143,8 @@ Below, `templates/..` is `crates/cognate-go-gen/templates/laravel-go/..` and `go
 
 | Path | What |
 |---|---|
-| `go.mod` | `module app`, `go 1.27`, `require go.laravel.com v0.5.0`. With the bridge and `--cognate-go-path`, the module also declares `require github.com/brf-tech/cognate-laravel/go v0.0.0` and a `replace` directive. |
-| `go.sum` | the pinned module set (a template, checked once against sum.golang.org; builds run with `GOFLAGS=-mod=readonly`) |
+| `go.mod` | `module app`, `go 1.27`, `require go.laravel.com v0.5.0`. With the bridge, also `require github.com/brf-tech/cognate-laravel/go` at the command's own version, or `v0.0.0` and a `replace` directive with `--cognate-go-path`. |
+| `go.sum` | the pinned module set (a template, checked once against sum.golang.org; builds run with `GOFLAGS=-mod=readonly`). It has no checksum for `github.com/brf-tech/cognate-laravel/go`: without `--cognate-go-path`, add it once with `go mod download github.com/brf-tech/cognate-laravel/go` |
 | `main.go` | `laravel.Run(bootstrap.Options())` (`command.go`) |
 | `bootstrap/app.go` | `Options()`: routes, the IR's driver, `migrations.All`, `models.Morphs`, `Configure`, the middleware stacks, `Errors.Render = php.Render`; the replay shim's act-as loader |
 | `routes/{web,api,bare}.go` | `Routes.Web/API/Bare` (`laravel.go`); `php.Params(handler, names...)` adapts a generated handler to Laravel Go's path values |
@@ -474,8 +474,8 @@ An app that forwards prefixes to PHP (`http_forward`) gets `bridgeapp/bridge.go`
 `bridge.New(bridge.ConfigFrom(env).Forwarding(APP_KEY, forward...), APP_KEY)` in `Configure`, where
 `forward` is the app's list of prefixes (COGNATE_BRIDGE_FORWARD adds to it), `Client.ForwardRoutes` on
 the bare router, and `bridge.WithReplay` carrying a checked replay to PHP on a forwarded path
-(`php.Replay.Forward`). go.mod requires `github.com/brf-tech/cognate-laravel/go` with a `replace` from
-`--cognate-go-path`. `.env.example` carries COGNATE_BRIDGE_URL and COGNATE_BRIDGE_FORWARD (Livewire's
+(`php.Replay.Forward`). go.mod requires `github.com/brf-tech/cognate-laravel/go` at the
+command's own version, or with a `replace` from `--cognate-go-path`. `.env.example` carries COGNATE_BRIDGE_URL and COGNATE_BRIDGE_FORWARD (Livewire's
 endpoint prefix as `{livewire}`). An act-as on a guard only PHP logs users in to is passed on
 (`php.BridgedActAs`). Install the PHP configuration from this application's output directory.
 See [PHP adapter setup for Go](bridge.md#installing-php-adapters-for-a-generated-go-application) for

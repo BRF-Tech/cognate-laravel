@@ -375,6 +375,47 @@ fn options(fixture: &str) -> Options {
     }
 }
 
+/// By default the app takes the `cognate` crate from crates.io, at exactly the generator's version;
+/// `--cognate-path` is written as given.
+#[test]
+fn the_bridge_crate_is_the_generators_own_version_or_the_given_path() {
+    use cognate_gen::ir::CognateDep;
+
+    for (fixture, features) in [
+        ("bridge-app", r#""laravel""#),
+        ("tenant-app", r#""laravel", "postgres""#),
+    ] {
+        for (cognate, source) in [
+            (
+                CognateDep::default(),
+                concat!("version = \"=", env!("CARGO_PKG_VERSION"), "\""),
+            ),
+            (
+                CognateDep::Path("../cognate".to_owned()),
+                r#"path = "../cognate""#,
+            ),
+        ] {
+            let mut opts = options(fixture);
+            opts.cognate = cognate;
+            let generated = cognate_gen::generate(&opts).expect("generate");
+            let manifest = generated
+                .files
+                .iter()
+                .find(|f| f.path == "Cargo.toml")
+                .unwrap();
+            let lines: Vec<&str> = manifest
+                .contents
+                .lines()
+                .filter(|l| l.starts_with("cognate = "))
+                .collect();
+            assert_eq!(
+                lines,
+                [format!("cognate = {{ {source}, features = [{features}] }}")]
+            );
+        }
+    }
+}
+
 #[test]
 fn forward_the_actual_api_prefix_before_custom_fallbacks() {
     use cognate_gen::target::{Target, default_target};

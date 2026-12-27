@@ -26,5 +26,5 @@ categories = ["development-tools", "web-programming"]
 # Shared by the Laravel Go target's crates (crates/cognate-go-gen, crates/cargo-cognate-go): Cognate's
 # generators (facts, IR, decisions, report) from this checkout.
 [workspace.dependencies]
-cognate-gen = { path = "crates/cognate-gen", version = "0.1.0-beta.1" }
+cognate-gen = { path = "crates/cognate-gen", version = "=0.1.0-beta.1" }
 serde_json = "1"

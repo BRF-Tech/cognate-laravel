@@ -1659,19 +1659,18 @@ impl LaravelGo {
         // (both database drivers): with GOFLAGS=-mod=readonly a go.mod without them is an error.
         s.push_str(&indirect);
         if uses_bridge(app) {
-            let _ = write!(s, "\nrequire {} v0.0.0\n", crate::COGNATE_GO_MODULE);
-            match &self.cognate_go_path {
-                Some(path) => {
-                    let _ = write!(s, "\nreplace {} => {}\n", crate::COGNATE_GO_MODULE, path);
-                }
-                None => {
-                    let _ = write!(
-                        s,
-                        "\n// cognate-go: the Go target's Go module isn't published: generate with --cognate-go-path, or add\n// replace {} => <the cognate-go repository's go/>.\n",
-                        crate::COGNATE_GO_MODULE
-                    );
-                }
-            }
+            let module = crate::COGNATE_GO_MODULE;
+            let _ = match &self.cognate_go_path {
+                Some(path) => write!(
+                    s,
+                    "\nrequire {module} v0.0.0\n\nreplace {module} => {path}\n"
+                ),
+                None => write!(
+                    s,
+                    "\n// go.sum doesn't have this module's checksum. To add it, run once:\n// go mod download {module}\nrequire {module} v{}\n",
+                    env!("CARGO_PKG_VERSION")
+                ),
+            };
         }
         s
     }

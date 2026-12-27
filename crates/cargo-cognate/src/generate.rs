@@ -29,7 +29,7 @@ OPTIONS:
     --out <DIR>            Where to write the crate [default: ./cognate-generated]
     --name <NAME>          The crate's package name [default: <app>-rust]
     --cognate-path <DIR>    Take the `cognate` crate (the bridge) from this path, written into
-                           Cargo.toml as given [default: the git repository]
+                           Cargo.toml as given [default: crates.io, at this command's version]
     --session php          Keep PHP's session on the web routes through the bridge, for an app
                            whose other pages stay in PHP: PHP logs in and out, and the
                            generated GET pages read who is logged in
