@@ -295,6 +295,9 @@ pub struct Facts {
     /// How the app configures it ([`crate::http_settings`]).
     pub http_settings: crate::ir::HttpSettings,
     pub audit: Option<Value>,
+    /// The code is generated for MySQL: the application starts only where its default connection is
+    /// `mysql` (`DB_CONNECTION`).
+    pub(crate) mysql: bool,
     /// PSR-4 prefixes (`App\`) and their directories, longest first.
     psr4: Vec<(String, PathBuf)>,
     cache: RefCell<HashMap<PathBuf, Rc<php::File>>>,
@@ -563,6 +566,7 @@ impl Facts {
             routes,
             models,
             audit,
+            mysql: false,
             psr4,
             cache: RefCell::new(HashMap::new()),
             unparsed: std::cell::OnceCell::new(),

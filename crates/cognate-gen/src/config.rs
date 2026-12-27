@@ -1628,6 +1628,28 @@ pub(crate) fn says(facts: &Facts, key: &str, text: &str) -> bool {
     )
 }
 
+/// Whether `mysql`, the connection whose settings are read ([`mysql_settings`]), is the default one
+/// of an app generated for MySQL. The generated application starts with no other `DB_CONNECTION`.
+pub(crate) fn mysql_is_default(facts: &Facts) -> bool {
+    const KEY: &str = "database.default";
+    let known = |name: &str| matches!(name, "mysql" | "sqlite");
+    match settings(facts, KEY).as_slice() {
+        [(at, _, ir::PhpConfigValue::Literal(ir::PhpLiteral::Str(s)))] => at == KEY && s == "mysql",
+        // Laravel's own file has `env('DB_CONNECTION', 'sqlite')`.
+        [(_, _, ir::PhpConfigValue::Env { name, default })] => {
+            name == "DB_CONNECTION"
+                && match default {
+                    ir::PhpLiteral::Str(s) => known(s),
+                    ir::PhpLiteral::Null => true,
+                    _ => false,
+                }
+        }
+        // The app's file leaves it to Laravel's, which isn't there to be read.
+        [(_, place, ir::PhpConfigValue::Missing)] => place.is_empty(),
+        _ => false,
+    }
+}
+
 /// Whether a config file is a package's (`config/tenancy.php` of `stancl/tenancy`).
 fn is_package_file(facts: &Facts, key: &str) -> bool {
     facts.packages().iter().any(|p| {
