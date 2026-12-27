@@ -1,6 +1,6 @@
 # Getting started
 
-> **Pre-alpha.** Nothing is released yet. On crates.io, `cognate` and `cargo-cognate` are 0.0.1 name
+> **Beta (VERSION).** The packages aren't published yet. On crates.io, `cognate` and `cargo-cognate` are 0.0.1 name
 > reservations with no code, and the Composer package isn't on Packagist. Build from source, and run
 > generated code against test data only.
 

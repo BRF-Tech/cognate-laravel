@@ -56,7 +56,7 @@ It writes one JSON file, schema `cognate.php-facts/1`, which the auditor takes w
 
 ## Quick start
 
-brf-tech/cognate-laravel is pre-alpha and not on Packagist yet; run the command from a checkout of this
+brf-tech/cognate-laravel is in beta and not on Packagist yet; run the command from a checkout of this
 repository. Nothing is installed into the app itself:
 
 ```sh
