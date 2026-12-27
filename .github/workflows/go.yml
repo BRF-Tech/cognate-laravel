@@ -2,7 +2,8 @@ name: go
 
 # The Laravel Go target's golden apps (crates/cognate-go-gen/tests/golden/*), each built and tested
 # as the generator writes it, against go.laravel.com v0.5.0. Run every package's tests under the
-# race detector. The CI workflow also checks the golden files byte for byte. See docs/go.md.
+# race detector, and those of the go/ module. The CI workflow also checks the golden files byte for
+# byte. See docs/go.md.
 
 on:
   push:
@@ -11,7 +12,12 @@ on:
       - 'crates/cognate-go-gen/**'
       - 'crates/cognate-gen/tests/fixtures/*.json'
       - 'go/**'
+      - 'compat/keys.json'
+      - 'compat/fixtures/php/**'
+      - 'php/tests/fixtures/*.json'
+      - 'crates/cognate-bridge-gen/tests/fixtures/medialibrary.schema.json'
       - '.github/workflows/go.yml'
+      - '.github/scripts/go-module-tests.sh'
       - '.github/scripts/go-tests.sh'
       - '.github/scripts/test-postgres.sh'
   pull_request:
@@ -19,7 +25,12 @@ on:
       - 'crates/cognate-go-gen/**'
       - 'crates/cognate-gen/tests/fixtures/*.json'
       - 'go/**'
+      - 'compat/keys.json'
+      - 'compat/fixtures/php/**'
+      - 'php/tests/fixtures/*.json'
+      - 'crates/cognate-bridge-gen/tests/fixtures/medialibrary.schema.json'
       - '.github/workflows/go.yml'
+      - '.github/scripts/go-module-tests.sh'
       - '.github/scripts/go-tests.sh'
       - '.github/scripts/test-postgres.sh'
 
@@ -53,6 +64,11 @@ jobs:
             crates/cognate-go-gen/tests/bridge-tests/go.sum
             crates/cognate-go-gen/tests/forward-tests/go.sum
             go/go.sum
+      # The module the apps with the bridge build against: its own tests, which need no server.
+      - name: gofmt, go vet and the tests of the go/ module
+        env:
+          GOFLAGS: -mod=readonly
+        run: bash .github/scripts/go-module-tests.sh
       # Check every app even if an earlier one fails. Exercise the root package,
       # the runtime and any other packages with tests after the app builds.
       - name: gofmt, go vet, go build and the tests of every golden app
