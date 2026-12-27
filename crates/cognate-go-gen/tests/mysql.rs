@@ -1746,8 +1746,20 @@ fn a_query_on_a_named_connection_after_a_caught_error_of_another_tenants_callbac
     let mut bad = Vec::new();
     for (database, name, note, then, gap) in [
         ("pgsql", "the model's own connection", FIXED, reads, false),
-        ("pgsql", "a connection on() names", "", pgsql.as_str(), false),
-        ("mysql", "a connection on() names", "", mysql.as_str(), false),
+        (
+            "pgsql",
+            "a connection on() names",
+            "",
+            pgsql.as_str(),
+            false,
+        ),
+        (
+            "mysql",
+            "a connection on() names",
+            "",
+            mysql.as_str(),
+            false,
+        ),
         ("pgsql", "the tenant's as its own", TENANTS, reads, true),
         ("pgsql", "a setting's connection", SETTING, reads, true),
     ] {
