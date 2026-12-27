@@ -1224,6 +1224,13 @@ pub fn app_expr(e: &AppE) -> String {
             }
         }
         AppE::Php {
+            op: "connection_named",
+            args,
+        } => match args.as_slice() {
+            [E::Str(key)] => super::connection(&format!("config:{key}")),
+            _ => unreachable!("connection_named takes a setting"),
+        },
+        AppE::Php {
             op: op @ ("enum_from_text" | "opt_enum_from_text"),
             args,
         } => match args.as_slice() {

@@ -1875,6 +1875,9 @@ write ([Validated inputs](#validated-inputs)) and nothing is written. These stay
 - a stored value the generated model checks when it is read;
 - what a function or service of the app checks when it is called after a write;
 - a view rendered after a write;
+- in a queued job, whether `config('tenancy.database.central_connection')` names a connection the
+  generated application has. The environment decides that when the application runs. A handler or a
+  function of the app asks before its own first write;
 - the same in a queued job the handler sends, which the `sync` queue runs in the request. The
   report names the job, too.
 

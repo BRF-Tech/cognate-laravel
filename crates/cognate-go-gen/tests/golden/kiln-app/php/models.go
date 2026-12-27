@@ -93,16 +93,26 @@ func InCurrent(r, current *web.Request) *web.Request {
 // from the environment variable env. PHP reads the current connection where that gives an empty
 // name; fn doesn't run then.
 func OnNamed[T any](r *web.Request, setting, env string, fn func(r *web.Request) (T, error)) (T, error) {
-	if raw, set := os.LookupEnv(env); set {
-		switch strings.ToLower(raw) {
-		case "", `""`, "empty", "(empty)", "null", "(null)", "false", "(false)":
-			var none T
+	if _, err := ConnectionNamed(setting, env); err != nil {
+		var none T
 
-			return none, NotTranslatedHere("a model whose connection has no name: config(" + setting + ") is empty")
-		}
+		return none, err
 	}
 
 	return OnCentral(r, fn)
+}
+
+// ConnectionNamed says whether env gives the setting a name: before the first write of an action
+// that asks OnNamed after it too.
+func ConnectionNamed(setting, env string) (bool, error) {
+	if raw, set := os.LookupEnv(env); set {
+		switch strings.ToLower(raw) {
+		case "", `""`, "empty", "(empty)", "null", "(null)", "false", "(false)":
+			return false, NotTranslatedHere("a model whose connection has no name: config(" + setting + ") is empty")
+		}
+	}
+
+	return true, nil
 }
 
 // QueryException are the classes of a database error PHP's PDO raises.

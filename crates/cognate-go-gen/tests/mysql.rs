@@ -2129,6 +2129,61 @@ fn a_query_on_a_named_connection_after_a_caught_error_of_another_tenants_callbac
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
+/// Whether the setting names a connection the generated application knows is seen when it runs. An
+/// action asks before its first write. A queued job can't, so the report names it and its route.
+#[test]
+fn the_connection_a_setting_names_is_asked_for_before_the_first_write() {
+    const PACKAGE: &str = r"Stancl\Tenancy\Database\Models\Tenant";
+    const WHY: &str = "the connection `config('tenancy.database.central_connection')` names";
+    let write = "Note::query()->where('title', 'a')->update(['title' => 'b']);";
+    let body =
+        format!("{write} return response()->json(['id' => Tenant::findOrFail($tenant)->id]);");
+    let job = format!(
+        "{write} if (\\App\\Models\\Tenant::query()->where('id', 'gone')->exists()) {{ return; }}\n"
+    );
+    let mut bad = Vec::new();
+    for database in ["pgsql", "mysql"] {
+        let outs = tenant_board_on(database, PACKAGE, "v3.10.1", &[&body], &job, "");
+        for (n, out) in outs.iter().enumerate() {
+            let [open, check] = [
+                [
+                    "pub async fn board(",
+                    "only_stops(crate::php::connection_name(",
+                ],
+                ["func NoteControllerBoard(", "php.ConnectionNamed("],
+            ][n];
+            let file = (out.files.iter())
+                .find(|f| f.path.contains("handlers/note_controller"))
+                .unwrap();
+            let board = file.contents.split_once(open).unwrap().1;
+            let board = board.split("\n}\n").next().unwrap();
+            let first = match (board.find(check), board.find("title")) {
+                (Some(check), Some(write)) => check < write,
+                _ => false,
+            };
+            if !first {
+                bad.push(format!("target {n}, {database}: {board}"));
+            }
+            let late = |id: &str| {
+                let unit = out.report.units.iter().find(|u| u.id == id);
+                let unit = serde_json::to_value(unit.unwrap_or_else(|| panic!("no unit {id}")));
+                unit.unwrap()["details"]["stops_after_write"].to_string()
+            };
+            for (id, named) in [
+                (r"handler:App\Http\Controllers\NoteController@board", false),
+                (r"job:App\Jobs\MarkNoteSeen", true),
+                (r"handler:App\Http\Controllers\NoteController@seen", true),
+            ] {
+                let found = late(id);
+                if found.contains(WHY) != named {
+                    bad.push(format!("target {n}, {database}: {id}: {found}"));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
 /// The same in an application without a tenant model: whatever may throw in the callback, and
 /// whatever the `catch` writes then on the current connection.
 #[test]

@@ -286,6 +286,14 @@ pub(super) fn job_parts(stmts: &[S], marks: &[Mark]) -> Vec<Part> {
 }
 
 fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
+    if let Some(key) = set_connection(v) {
+        return Some(Step::Stop {
+            why: format!(
+                "the connection `config('{key}')` names, which the environment may change"
+            ),
+            early: true,
+        });
+    }
     Some(match v {
         Visit::Call { function, .. } => Step::Call(function.to_owned()),
         Visit::Service(member) => Step::Service(member.to_owned()),
@@ -449,11 +457,12 @@ fn conversions(
     let early = early(stmts, valid, write, args);
     let mut out: Vec<(usize, Vec<S>)> = Vec::new();
     each_call_in_stmts(&stmts[reads..], &mut |v| {
-        let Visit::Op { op, args } = v else {
-            return;
-        };
         let mut at = write;
-        let Some(call) = conversion(op, args, &early, &mut at) else {
+        let call = match v {
+            Visit::Op { op, args } => conversion(op, args, &early, &mut at),
+            v => set_connection(v).map(|key| php("connection_named", vec![E::Str(key.to_owned())])),
+        };
+        let Some(call) = call else {
             return;
         };
         let check = S::Expr(php("only_stops", vec![call]));
@@ -464,6 +473,25 @@ fn conversions(
         }
     });
     out
+}
+
+/// The setting that names the connection a query uses: whether it has a name, and the one the
+/// generated application knows, is seen when the application runs.
+fn set_connection(v: Visit<'_>) -> Option<&str> {
+    let name = match v {
+        Visit::Query(q) => q.connection.as_deref(),
+        Visit::Expr(E::OnConnection(name, _)) => Some(name.as_str()),
+        Visit::Expr(E::App(a)) => match &**a {
+            AppE::Upsert(u) => u.connection.as_deref(),
+            _ => None,
+        },
+        Visit::Stmt(S::App(a)) => match &**a {
+            AppS::DraftSave(d) => d.connection.as_deref(),
+            _ => None,
+        },
+        _ => None,
+    };
+    name?.strip_prefix("config:")
 }
 
 fn php(op: &'static str, args: Vec<E>) -> E {

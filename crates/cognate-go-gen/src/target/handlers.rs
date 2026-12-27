@@ -5129,6 +5129,15 @@ impl<'a, 'c> Gen<'a, 'c> {
             let t = self.fallible(format!("php.{call}({value})"));
             return Ok((t, Ty::Bool));
         }
+        // Whether the setting names a connection. Only a variable may leave it without a name.
+        if let ("connection_named", [E::Str(key)]) = (op, args) {
+            let Some(env) = self.setting_variable(key) else {
+                return Ok(("true".to_owned(), Ty::Bool));
+            };
+            self.uses("app/php");
+            let call = format!("php.ConnectionNamed({}, {})", quote(key), quote(env));
+            return Ok((self.fallible(call), Ty::Bool));
+        }
         // `(string) $request->query('key', 'default')`.
         if let ("query_cast", [E::App(read), E::Str(default)]) = (op, args)
             && let AppE::QueryParam(key) = &**read
