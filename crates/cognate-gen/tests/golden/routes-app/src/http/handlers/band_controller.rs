@@ -31,7 +31,7 @@ pub async fn none(Params(band_key): Params<String>) -> laravel::Result<Response>
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Band", crate::php::model_ids(&band_key.clone()))),
     };
-    Ok(Json(serde_json::json!({ "gone": (crate::php::json_finite(&(crate::php::JoinTable { table: "band_skill", own: "band_id", related: "skill_id", created_at: None, updated_at: None }.detach(band.id, crate::php::null_json()).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "gone": (crate::php::json_finite(&(crate::php::JoinTable { table: "band_skill", own: "band_id", related: "skill_id", created_at: None, updated_at: None }.detach(band.id, crate::php::null_json(), true).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\BandController@day` (app/Http/Controllers/BandController.php:90).
@@ -91,7 +91,7 @@ pub async fn leave(Params(band_key): Params<String>, mut request: laravel::http:
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Band", crate::php::model_ids(&band_key.clone()))),
     };
-    Ok(Json(serde_json::json!({ "gone": (crate::php::json_finite(&(crate::php::JoinTable { table: "band_skill", own: "band_id", related: "skill_id", created_at: None, updated_at: None }.detach(band.id, crate::php::sent_value(crate::http::middleware::input_value(&mut request, "skills").await?)).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "gone": (crate::php::json_finite(&(crate::php::JoinTable { table: "band_skill", own: "band_id", related: "skill_id", created_at: None, updated_at: None }.detach(band.id, crate::php::sent_value(crate::http::middleware::input_value(&mut request, "skills").await?), true).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\BandController@clear` (app/Http/Controllers/BandController.php:31).
@@ -149,7 +149,7 @@ pub async fn detach(Params((band_key, skill_key)): Params<(String, String)>) -> 
         Some(found) => found,
         None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Skill", crate::php::model_ids(&skill_key.clone()))),
     };
-    Ok(Json(serde_json::json!({ "gone": (crate::php::json_finite(&(crate::php::JoinTable { table: "band_skill", own: "band_id", related: "skill_id", created_at: None, updated_at: None }.detach(band.id, serde_json::json!(crate::php::json_leaf(&(skill.id))?)).await?))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "gone": (crate::php::json_finite(&(crate::php::JoinTable { table: "band_skill", own: "band_id", related: "skill_id", created_at: None, updated_at: None }.detach(band.id, serde_json::json!(crate::php::json_leaf(&(skill.id))?), true).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\BandController@attach` (app/Http/Controllers/BandController.php:46).

@@ -2038,6 +2038,32 @@ where
     f.await
 }
 
+/// How many rows a mass `update()` or `delete()` wrote. laravel-rust's number on SQLite also has the
+/// rows that triggers and the actions of foreign keys (`ON DELETE CASCADE`) wrote; PHP's is SQLite's
+/// `changes()`, which hasn't. It is the connection's own, so the transaction keeps the connection
+/// between the write and the question.
+#[allow(dead_code)]
+pub async fn affected<F>(write: F) -> laravel::Result<i64>
+where
+    F: std::future::Future<Output = laravel::Result<u64>>,
+{
+    let connection = laravel::db::default_connection()?;
+    let rows = if connection.driver() == laravel::db::Driver::Sqlite {
+        let counted = connection.transaction(async |tx| -> laravel::Result<u64> {
+            // No row, or no statement at all: `changes()` would be the last write's.
+            if write.await? == 0 {
+                return Ok(0);
+            }
+            let rows: Option<i64> = tx.query("select changes()").scalar().await?;
+            Ok(rows.and_then(|n| u64::try_from(n).ok()).unwrap_or(0))
+        });
+        counted.await?
+    } else {
+        write.await?
+    };
+    Ok(i64::try_from(rows).unwrap_or(i64::MAX))
+}
+
 /// Eloquent's `createOrFirst()` after its first look (Laravel 13.45 `Eloquent\Builder`): `create`
 /// inserts the row and runs the model's events, in a savepoint when a transaction is open
 /// (`withSavepointIfNeeded`), and a unique violation from any of it reads the row with `first`,

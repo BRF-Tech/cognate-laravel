@@ -27,6 +27,10 @@ $seed = function () use ($d, $b, $pg, $reporting) {
     foreach (['tags', 'crates', 'shelves', 'lanterns'] as $t) {
         $d->exec("DELETE FROM $t");
     }
+    $d->exec('DELETE FROM ropes');
+    $d->exec('DELETE FROM moorings');
+    $d->exec("INSERT INTO moorings (id, name) VALUES (1, 'a'), (2, 'a'), (3, 'b')");
+    $d->exec("INSERT INTO ropes (id, mooring_id, name) VALUES (1, 1, 'a'), (2, 1, 'a'), (3, 1, 'b'), (4, 3, 'c')");
     $d->exec('DELETE FROM marks');
     $d->exec('DELETE FROM keepers');
     $d->exec('DELETE FROM leases');
@@ -212,6 +216,12 @@ foreach (['tides/here', 'tides/change', 'tides/both', 'tides/read', 'tides/toget
         $cases[] = ['POST', $path, ['name' => $name]];
     }
 }
+// How many rows a mass write wrote: a trigger's and a foreign key's aren't its own.
+foreach (['moorings/gone', 'moorings/ropes', 'moorings/both'] as $path) {
+    foreach (['a', 'b', 'far'] as $name) {
+        $cases[] = ['POST', $path, ['name' => $name]];
+    }
+}
 $central = array_map(fn ($name) => ['POST', 'coves', ['name' => $name]], ['a', 'far']);
 array_push($cases, ...$central);
 foreach ([2, 4] as $id) {
@@ -226,7 +236,7 @@ $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d
 $r = [];
 $rows = function () use ($d, $reporting) {
     $rows = array_map(fn ($x) => json_encode(array_map(fn ($v, $i) => $v === null ? null : ($i === 0 && $v > 4 ? 'next' : (is_bool($v) ? (int) $v : (string) $v)), $x, array_keys($x))), $d->query('SELECT * FROM lanterns ORDER BY id')->fetchAll(PDO::FETCH_NUM));
-    foreach (['keepers', 'leases'] as $table) {
+    foreach (['keepers', 'leases', 'moorings', 'ropes'] as $table) {
         foreach ($d->query("SELECT * FROM $table ORDER BY id")->fetchAll(PDO::FETCH_NUM) as $x) {
             $rows[] = json_encode($x);
         }

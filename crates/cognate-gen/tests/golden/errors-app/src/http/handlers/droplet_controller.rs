@@ -157,7 +157,7 @@ pub async fn relation_with() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Droplet::query().filter(Droplet::deleted_at.is_null()).filter(Droplet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Droplet::deleted_at.name(), Some(crate::clock::db_time(crate::clock::now()))).set(Droplet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(crate::php::affected(Droplet::query().filter(Droplet::deleted_at.is_null()).filter(Droplet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Droplet::deleted_at.name(), Some(crate::clock::db_time(crate::clock::now()))).set(Droplet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now()))))).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\DropletController@restore` (app/Http/Controllers/DropletController.php:78).

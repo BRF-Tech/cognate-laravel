@@ -574,7 +574,7 @@ pub async fn query_update_jnote(Params(id_text): Params<String>) -> laravel::Res
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_update_label(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\LockerController::queryUpdateLabel(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    let n = i64::try_from(Locker::query().filter(Locker::id.eq(id)).update_values(laravel::db::Values::new().set(Locker::label.name(), "a label".to_owned()).set(Locker::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
+    let n = crate::php::affected(Locker::query().filter(Locker::id.eq(id)).update_values(laravel::db::Values::new().set(Locker::label.name(), "a label".to_owned()).set(Locker::updated_at.name(), Some(crate::clock::db_time(crate::clock::now()))))).await?;
     Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(n))?) })).checked()?.into_response())
 }
 

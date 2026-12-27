@@ -9,6 +9,7 @@
 # `handler` rounds the exception handler has a call the generator doesn't translate, and only times
 # past the last one of year 9999 are asked for, and a query on the central connection after a write: a
 # generated application without DB_CONNECTION may not know that connection by its name.
+# A mass write answers how many rows it wrote itself, without those of a trigger or a foreign key.
 # KEPT_TEST_TARGETS are the targets ("rust go").
 source "$(dirname "${BASH_SOURCE[0]}")/test-postgres.sh"
 here=$ci_root/.github/kept-columns
@@ -142,6 +143,9 @@ for round in sqlite pgsql sqlite-handler pgsql-handler sqlite-berlin pgsql-berli
         # The central connection has its name in every other round.
         [[ $round == *handler ]] || jq -e '[.[] | select(.case | startswith("POST coves ")) | .code] == [200, 200]' "$out/$target.json" > /dev/null \
             || { echo "WRONG $round-$target: the central connection"; failed=1; }
+        # Both numbers of rows are the write's own: neither target may refuse these.
+        [[ $round == *handler ]] || jq -e '[.[] | select(.case | startswith("POST moorings/")) | .code] == [200, 200, 200, 200, 200, 200, 200, 200, 200]' "$out/$target.json" > /dev/null \
+            || { echo "WRONG $round-$target: the number of rows of a mass write"; failed=1; }
         # Only what stays on the default connection is answered: three writes, and its own name.
         [[ $round == *handler ]] || jq -e --arg default "GET tides/${round%%-*} " \
             '[.[] | select((.case | contains("tides")) and .code != 501)]

@@ -269,7 +269,7 @@ pub async fn pluck() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Trashlet::deleted_at.name(), Some(crate::clock::db_time(crate::clock::now()))).set(Trashlet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(crate::php::affected(Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Trashlet::deleted_at.name(), Some(crate::clock::db_time(crate::clock::now()))).set(Trashlet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now()))))).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@queryForceDelete` (app/Http/Controllers/TrashletController.php:133).
@@ -278,7 +278,7 @@ pub async fn query_delete() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_force_delete() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Trashlet::query().filter(Trashlet::code.eq("a".to_owned())).delete().await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(crate::php::affected(Trashlet::query().filter(Trashlet::code.eq("a".to_owned())).delete()).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@queryRestore` (app/Http/Controllers/TrashletController.php:138).
@@ -287,7 +287,7 @@ pub async fn query_force_delete() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_restore() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Trashlet::query().filter(Trashlet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Trashlet::deleted_at.name(), crate::php::none::<crate::clock::DbTime>()).set(Trashlet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(crate::php::affected(Trashlet::query().filter(Trashlet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Trashlet::deleted_at.name(), crate::php::none::<crate::clock::DbTime>()).set(Trashlet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now()))))).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@queryUpdate` (app/Http/Controllers/TrashletController.php:143).
@@ -296,7 +296,7 @@ pub async fn query_restore() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_update() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Trashlet::code.name(), "b".to_owned()).set(Trashlet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(crate::php::affected(Trashlet::query().filter(Trashlet::deleted_at.is_null()).filter(Trashlet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Trashlet::code.name(), "b".to_owned()).set(Trashlet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now()))))).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TrashletController@restore` (app/Http/Controllers/TrashletController.php:148).

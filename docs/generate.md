@@ -3376,6 +3376,15 @@ columns to literals there, as in `$user->email_verified_at = null;`. It is one `
 columns in it when the asked one changed. An `else`, other statements in the block, or a column
 `fill()` doesn't set answers 501, and so does `update($data, [..])` with options.
 
+### How many rows a mass write wrote
+
+`Model::query()->..->update([..])` and `->delete()`, and a many-to-many relation's `detach()`, give
+the number of rows. laravel-rust takes SQLite's `total_changes()`, which also counts the rows that
+triggers and the actions of foreign keys (`ON DELETE CASCADE`) wrote; PHP takes `changes()`, which
+doesn't. Where the code reads the number, `crate::php::affected` runs the write in a transaction (a
+savepoint inside another) on SQLite and asks that connection for its `changes()`. A number nothing
+reads isn't asked for, and PostgreSQL, MySQL and the Go target count as PHP does.
+
 ### Soft deletes
 
 Neither Laravel Go nor Laravel Rust has a query scope for `SoftDeletes`, so the generated code
