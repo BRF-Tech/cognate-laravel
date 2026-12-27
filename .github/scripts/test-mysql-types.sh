@@ -120,7 +120,9 @@ queue_tables() {
 # settings <command..>: PHP's session for each config/database.php of settings.php, and what the
 # generator makes of the same file. The server's own sql_mode is an empty one meanwhile.
 settings() {
-    local name read rest at=$out/settings key
+    # Each target has its own directory: PHP loads every file in it, so the application generated for
+    # the first target would run as the second one's configuration.
+    local name read rest at=$out/settings-$target key
     root -e "SET GLOBAL sql_mode = ''"
     (use php && php "$here/settings.php" "$laravel" "$at") > "$out/settings.txt"
     root -e 'SET GLOBAL sql_mode = DEFAULT'
