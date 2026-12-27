@@ -38,6 +38,9 @@ class Quay extends \Illuminate\Database\Eloquent\Model {
     }
 }
 PHP
+    # A model that names the connection `mysql`, and one of the same table that names none.
+    cp "$repo/.github/mysql-own-connection/"{Buoy,Raft}.php "$work/app/app/Models/"
+    cp "$repo/.github/mysql-own-connection/BuoyController.php" "$work/app/app/Http/Controllers/"
     # Another model of those rows, whose observer writes a row that names no connection: PHP writes
     # that one to the database current at the time.
     mkdir -p "$work/app/app/Observers" "$work/app/app/Support"
@@ -407,7 +410,9 @@ class BargeController {
     public function unsafeWrite() { Entry::where('id',1)->delete(); return Barge::all(); }
 }
 PHP
-    jq '
+    local buoys
+    buoys=$(sed -nE 's/^ *public function ([a-z]+)\(\)$/\1/p' "$repo/.github/mysql-own-connection/BuoyController.php" | paste -sd ' ')
+    jq --arg buoys "$buoys" '
       (.laravel.models[] | select(.class=="App\\Models\\Barge")) as $barge |
       (.laravel.routes[] | select(.action=="App\\Http\\Controllers\\BargeController@rename")) as $route |
       .laravel.models=[
@@ -422,6 +427,11 @@ PHP
            | .raw.attributes |= map(if .name=="name" then .name="payload" | .type="text" | .nullable=true
              | .cast=(if $type=="Decoded" then "array" else null end) else . end)),
         ($barge | .class="App\\Models\\Quay" | .raw.class=.class | .raw.relations=[]),
+        (["Buoy","Raft"][] as $type | $barge | .class=("App\\Models\\"+$type) | .raw.class=.class | .raw.table="buoys"
+           | .raw.relations=([{"name":"above","type":"BelongsTo","related":"App\\Models\\Buoy"}]
+             + if $type=="Buoy" then [{"name":"below","type":"HasMany","related":"App\\Models\\Buoy"}] else [] end)
+           | .raw.attributes |= [(.[]|select(.name=="id")), (.[]|select(.name=="name")),
+             (.[]|select(.name=="id")|.name="buoy_id"|.increments=false|.unique=false|.nullable=true|.cast=null)]),
         ($barge | .class="App\\Models\\Mark" | .raw.class=.class | .raw.relations=[]),
         ($barge | .class="App\\Models\\Berth" | .raw.class=.class | .raw.relations=[]
            | .raw.observers=(["created","updated"] | map({event:., observer:["App\\Observers\\BerthObserver@"+.]}))),
@@ -436,7 +446,11 @@ PHP
            elif $act=="harbor" or $act=="movefirst" or $act=="movesecond" or ($act | startswith("quay") or startswith("berth")) then .middleware+=["App\\Http\\Middleware\\EnterHarbor"] else . end) |
           .method=(if $i==1 then "DELETE" elif ($i>=6 and $i<=16) or $i>=20 then "POST" else "GET|HEAD" end) |
           if $act=="byName" then .bindings[0].field="name" | .bindings[0].field_from="route" | .uri="api/key/{barge}"
-          elif $i>1 then .bindings=[] | .uri=("api/check/"+$act) else . end))
+          elif $i>1 then .bindings=[] | .uri=("api/check/"+$act) else . end)) |
+      .laravel.routes += ((.laravel.routes | length) as $after
+        | [("harbor","open") as $at | ($buoys | split(" "))[] | [$at, .]] | to_entries | map($after + .key as $i | .value as [$at, $act] | $route |
+          .order=$i | .action=("App\\Http\\Controllers\\BuoyController@"+$act) | .method="POST" | .bindings=[] | .uri="api/buoys/\($at)/\($act)" |
+          if $at=="harbor" then .middleware+=["App\\Http\\Middleware\\EnterHarbor"] else . end))
     ' "$fixture/php-facts.json" > "$work/mysql-facts.json"
 }
 

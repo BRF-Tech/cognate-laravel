@@ -647,6 +647,74 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 	}
 	unique("ALTER TABLE barges DROP INDEX barges_name")
 
+	// A model that names the connection `mysql` stays in the central database: PHP's answers and the
+	// rows of the three databases (mysql-own-connection/answers.json). What this target doesn't
+	// translate with tenants answers 501 and writes nowhere.
+	type buoys struct{ Central, North, South string }
+	var recorded struct {
+		Answers []struct {
+			Harbor, Action, Body string
+			Status               int
+			Rows                 buoys
+		}
+	}
+	text, err := os.ReadFile(os.Getenv("MYSQL_BUOYS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(text, &recorded); err != nil || len(recorded.Answers) != 51 {
+		t.Fatal(len(recorded.Answers), "recorded answers", err)
+	}
+	float := func(rows string) func(*web.Request) (string, error) {
+		return func(r *web.Request) (string, error) {
+			if _, err := db.Exec(r, "TRUNCATE buoys"); err != nil {
+				return "", err
+			}
+			_, err := db.Exec(r, "INSERT INTO buoys VALUES "+rows)
+
+			return "", err
+		}
+	}
+	floating := func(r *web.Request) (string, error) {
+		return db.SelectOne[string](r, "SELECT GROUP_CONCAT(CONCAT_WS(' ', id, name, buoy_id) ORDER BY id) FROM buoys")
+	}
+	each := func(central, north, south func(*web.Request) (string, error)) (rows buoys) {
+		t.Helper()
+		var errs [3]error
+		rows.Central, errs[0] = central(r)
+		rows.North, errs[1] = bridgeapp.RunIn(r, "1", north)
+		rows.South, errs[2] = bridgeapp.RunIn(r, "2", south)
+		if err := errors.Join(errs[:]...); err != nil {
+			t.Fatal(err)
+		}
+
+		return rows
+	}
+	seed := buoys{"1 north,2 south 1,3 gone 1", "1 n1,2 n2 1", "1 s1"}
+	for _, php := range recorded.Answers {
+		each(float("(1, 'north', NULL), (2, 'south', 1), (3, 'gone', 1)"), float("(1, 'n1', NULL), (2, 'n2', 1)"), float("(1, 's1', NULL)"))
+		place := "harbor"
+		if php.Harbor == "" {
+			place = "open"
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/buoys/"+place+"/"+php.Action, strings.NewReader(""))
+		req.Header.Set("Accept", "application/json")
+		if php.Harbor != "" {
+			req.Header.Set("X-Harbor", php.Harbor)
+		}
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		rows := each(floating, floating, floating)
+		// The text of an error is another check's.
+		same := res.Code == php.Status && rows == php.Rows && (res.Code != http.StatusOK || res.Body.String() == php.Body)
+		if slices.Contains([]string{"made", "saved", "changed", "crossed"}, php.Action) {
+			same = res.Code == http.StatusNotImplemented && rows == seed
+		}
+		if !same {
+			t.Errorf("buoys %s for %q answered %d %s with %v; PHP: %d %s with %v", php.Action, php.Harbor, res.Code, res.Body, rows, php.Status, php.Body, php.Rows)
+		}
+	}
+
 	// One worker: a tenant's job that fails, a central one, another tenant's, then one that a tenant's
 	// request sent in central() and one it sent after that.
 	for _, send := range []struct{ path, harbor string }{{"movefirst", "north"}, {"movethird", ""}, {"movesecond", "south"}, {"quaymove", "north"}} {
