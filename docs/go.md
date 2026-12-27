@@ -861,3 +861,6 @@ a real Laravel Go app: signatures, forged and unsigned answers, timeouts, retrie
 and forwards. `go/bridge/e2etest` runs it against the PHP app of
 [`examples/medialibrary`](../examples/medialibrary): calls, the logged-in user, uploads and downloads,
 tenants, forwarded pages, Livewire updates and session writes.
+
+The `go` workflow runs every test of the module. Those of the two `e2etest` packages need the PHP app and
+skip there, each by name; any other skipped test fails the workflow.
