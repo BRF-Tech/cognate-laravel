@@ -841,7 +841,11 @@ impl Look<'_> {
                 }
             }
             E::Load { paths, .. } => paths.iter().try_for_each(|p| self.path(p)),
-            E::OnConnection(..) => Ok(()),
+            // A relation between models of one connection compares the same two columns there.
+            E::OnConnection(_, x) => match &**x {
+                E::App(a) if matches!(**a, AppE::Related { .. }) => self.app(a),
+                _ => Ok(()),
+            },
             E::App(a) => self.app(a),
             E::Console(c) => match &**c {
                 ConsoleE::PackageWrite {

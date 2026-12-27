@@ -243,3 +243,9 @@ Route::get('v1/fathomlets/{id}/cast-model-view', [\App\Http\Controllers\Fathomle
 Route::middleware(TenantFromAccessKey::class)->get('v1/note-counts', [NoteController::class, 'counted']);
 Route::middleware(TenantFromAccessKey::class)->get('v1/note-counts/apart', [NoteController::class, 'countedApart']);
 Route::middleware(TenantFromAccessKey::class)->get('v1/notes/{id}/following', [NoteController::class, 'following']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/key-owners/{id}/tenant', [\App\Http\Controllers\KeyOwnerController::class, 'tenant']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/key-owners/{id}/keys', [\App\Http\Controllers\KeyOwnerController::class, 'keys']);
+Route::middleware(TenantFromAccessKey::class)->get('v1/key-owners', [\App\Http\Controllers\KeyOwnerController::class, 'index']);
+Route::get('v1/central/key-owners/{id}/tenant', [\App\Http\Controllers\KeyOwnerController::class, 'tenant']);
+Route::get('v1/central/key-owners/{id}/keys', [\App\Http\Controllers\KeyOwnerController::class, 'keys']);
+Route::get('v1/central/key-owners', [\App\Http\Controllers\KeyOwnerController::class, 'index']);

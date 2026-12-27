@@ -11,7 +11,7 @@ func init() {
 // config/*.php sets it.
 func buildAppConfig() *Array {
 	c := NewArray()
-	c = c.Put("tenancy", NewArray().Put("tenant_model", "App\\Models\\Tenant").Put("bootstrappers", List("Stancl\\Tenancy\\Bootstrappers\\DatabaseTenancyBootstrapper", "Stancl\\Tenancy\\Bootstrappers\\QueueTenancyBootstrapper")))
+	c = c.Put("tenancy", NewArray().Put("tenant_model", "App\\Models\\Tenant").Put("database", NewArray().Put("central_connection", Env("DB_CONNECTION", "central"))).Put("bootstrappers", List("Stancl\\Tenancy\\Bootstrappers\\DatabaseTenancyBootstrapper", "Stancl\\Tenancy\\Bootstrappers\\QueueTenancyBootstrapper")))
 
 	return c
 }

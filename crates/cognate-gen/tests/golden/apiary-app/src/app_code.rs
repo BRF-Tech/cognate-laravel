@@ -14,7 +14,7 @@ use crate::php::Json;
 
 /// PHP: `App\Http\Controllers\ApiaryController::openApiary` (app/Http/Controllers/ApiaryController.php:166).
 pub async fn apiary_controller_open_apiary(mut apiary: String) -> laravel::Result<Response> {
-    let found = Apiary::query().filter(Apiary::id.eq(apiary.clone())).first().await?;
+    let found = laravel::db::using_connection(crate::php::connection_name(crate::php::config_text("tenancy.database.central_connection")?, "tenancy.database.central_connection")?, async { Ok::<_, laravel::Error>(Apiary::query().filter(Apiary::id.eq(apiary.clone())).first().await?) }).await?;
     let Some(found) = found.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };

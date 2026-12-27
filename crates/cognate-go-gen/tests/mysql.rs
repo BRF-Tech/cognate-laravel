@@ -1336,12 +1336,12 @@ fn tenant_board_and_job(parent: &str, version: &str, body: &str, job: &str) -> [
         "\"name\": \"stancl/tenancy\",\n            \"version\": \"v3.10.1\"",
         &format!("\"name\": \"stancl/tenancy\",\n            \"version\": \"{version}\""),
     );
-    // The package's own configuration, which makes the tenant's key a text and names the central
-    // connection.
+    // The package's own configuration makes the tenant's key a text. The fixture's names the
+    // central connection.
     change(
         "config/tenancy.php",
         "return [",
-        r"return ['id_generator' => \Stancl\Tenancy\UUIDGenerator::class, 'database' => ['central_connection' => env('DB_CONNECTION', 'central')],",
+        r"return ['id_generator' => \Stancl\Tenancy\UUIDGenerator::class,",
     );
     change(
         "app/Http/Middleware/TenantFromSignedToken.php",
@@ -2059,15 +2059,11 @@ fn an_observer_of_a_central_model_writes_on_the_current_connection() {
     ];
     for (central, body, why) in refused {
         for (n, out) in observed_berth(central, body).iter().enumerate() {
-            // The save() of a model on()->firstOrNew() gave doesn't name the connection.
-            let ids = if central {
-                &[STORE, DRAFT][..]
-            } else {
-                &[STORE]
-            };
-            for id in ids {
+            for id in [STORE, DRAFT] {
                 let found = gaps(out, id);
-                if !found.iter().any(|g| g.contains(why)) {
+                // Go may name its own reason first for the save() of a model on() gave.
+                let own = !central && n == 1 && id == DRAFT && !found.is_empty();
+                if !own && !found.iter().any(|g| g.contains(why)) {
                     bad.push(format!(
                         "target {n}: {id}: central {central}: {body} {found:?}"
                     ));

@@ -629,6 +629,68 @@ async fn values_on_postgres() -> laravel::Result<()> {
     Ok(())
 }
 
+/// A time past the last one `Timestamp` holds, as each driver itself fails on it: through the type
+/// the generator gives a column and through the framework's own. Both are the named 501, so a
+/// version of the driver with other words for it fails here.
+mod late_times {
+    use super::{AssertSqlSafe, DbTime, Timestamp, db, postgres, postgres_url, sqlite};
+    use app::errors::{Exception, NOT_TRANSLATED};
+    use laravel::db::Decode;
+
+    async fn refused<T: Decode>(value: &str) -> laravel::Result<Option<String>> {
+        let read = db::default_connection()?
+            .query(AssertSqlSafe(format!("SELECT {value}")))
+            .scalar::<T>()
+            .await;
+        let Err(error) = read else {
+            return Ok(Some(format!("{value}: read")));
+        };
+        let caught = Exception::caught(&error, &[]);
+        let named = caught.classes == NOT_TRANSLATED && caught.status == Some(501);
+        Ok((!named).then(|| format!("{value}: {error:#}")))
+    }
+
+    async fn check(values: &[&str], own_alone: &[&str]) -> laravel::Result<()> {
+        let mut bad = Vec::new();
+        for value in values {
+            bad.extend(refused::<DbTime>(value).await?);
+            bad.extend(refused::<Timestamp>(value).await?);
+        }
+        for value in own_alone {
+            bad.extend(refused::<DbTime>(value).await?);
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+        Ok(())
+    }
+
+    #[laravel::test(app = sqlite)]
+    async fn a_late_time_is_a_named_501_on_sqlite() -> laravel::Result<()> {
+        check(
+            &["'9999-12-31 23:59:59'", "'9999-12-31T23:59:59Z'"],
+            &["253402300799"],
+        )
+        .await
+    }
+
+    #[laravel::test(app = postgres)]
+    async fn a_late_time_is_a_named_501_on_postgres() -> laravel::Result<()> {
+        if postgres_url().is_none() {
+            eprintln!("not checked: COGNATE_SKIP_PG_TESTS leaves PostgreSQL out");
+            return Ok(());
+        }
+        check(
+            &[
+                "'9999-12-31 23:59:59'::timestamp",
+                "'9999-12-31 23:59:59+00'::timestamptz",
+                "'infinity'::timestamp",
+                "'-infinity'::timestamptz",
+            ],
+            &[],
+        )
+        .await
+    }
+}
+
 mod sqlite_dates {
     use super::{model, run, sqlite};
     use app::clock;

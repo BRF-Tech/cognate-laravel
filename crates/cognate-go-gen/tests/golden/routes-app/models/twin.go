@@ -22,6 +22,10 @@ type Twin struct {
 	BargeId          *int64         `db:"barge_id"`
 	CreatedAt        *time.Time     `db:"created_at"`
 	UpdatedAt        *time.Time     `db:"updated_at"`
+	Beside           []Twin         `model:"has_many,foreign_key=barge_id,local_key=barge_id"`
+	Alike            *Twin          `model:"has_one,foreign_key=slot,local_key=slot"`
+	Moored           *Twin          `model:"belongs_to,foreign_key=slot,owner_key=name"`
+	Owner            *Twin          `model:"belongs_to,foreign_key=barge_id,owner_key=id"`
 	cognate_goLoaded []string
 }
 
@@ -39,6 +43,11 @@ func (m *Twin) PHPLoaded(relations ...string) {
 	}
 }
 
+// PHPLoadedRelations returns the top-level relation names to load again on refresh.
+func (m *Twin) PHPLoadedRelations() []string {
+	return slices.Clone(m.cognate_goLoaded)
+}
+
 // PHPArray is Eloquent's toArray(): the attributes without `$hidden`, then the loaded
 // relations.
 func (m Twin) PHPArray() php.Object {
@@ -52,6 +61,18 @@ func (m Twin) PHPArray() php.Object {
 	out = append(out, php.Pair{Key: "barge_id", Value: m.BargeId})
 	out = append(out, php.Pair{Key: "created_at", Value: m.CreatedAt})
 	out = append(out, php.Pair{Key: "updated_at", Value: m.UpdatedAt})
+	for _, name := range m.cognate_goLoaded {
+		switch name {
+		case "beside":
+			out = append(out, php.Pair{Key: "beside", Value: php.List(m.Beside)})
+		case "alike":
+			out = append(out, php.Pair{Key: "alike", Value: m.Alike})
+		case "moored":
+			out = append(out, php.Pair{Key: "moored", Value: m.Moored})
+		case "owner":
+			out = append(out, php.Pair{Key: "owner", Value: m.Owner})
+		}
+	}
 
 	return out
 }

@@ -2078,6 +2078,8 @@ fn a_guard_prefix_stops_before_the_first_write() {
             + 1
             + 2
             + 1
+            // KeyOwnerController's three actions, in a tenant and outside.
+            + 6
     );
 }
 

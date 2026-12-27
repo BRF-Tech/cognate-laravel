@@ -846,6 +846,126 @@ fn central_model(facts: &Facts, class: &str) -> bool {
     }
 }
 
+/// The connection PHP uses for a model whatever the current one is.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum OwnConnection {
+    /// `getConnectionName()` answers this name, or what this setting has: `on()` doesn't change it.
+    Method(Result<String, String>),
+    /// `protected $connection = 'x'`: `on()` replaces it.
+    Property(String),
+    /// Code the generator doesn't read says which: where.
+    Unread(String),
+}
+
+/// The model's own connection, if it has one.
+pub(crate) fn own_connection(facts: &Facts, class: &str) -> Option<OwnConnection> {
+    use crate::hooks::{self, Found, Member};
+    const NAME: &str = "getConnectionName";
+    if central_model(facts, class) {
+        return Some(OwnConnection::Method(Err(CENTRAL_KEY.to_owned())));
+    }
+    // A class that wasn't read may have either. What model:show saw says whether one does.
+    let elsewhere = |from: &str| {
+        let seen = |c: &str| {
+            facts
+                .models
+                .iter()
+                .find(|m| m.class == c)?
+                .connection
+                .clone()
+        };
+        let own = seen(class)?;
+        facts
+            .models
+            .iter()
+            .filter_map(|m| m.connection.as_ref())
+            .any(|c| *c != own)
+            .then(|| OwnConnection::Unread(from.to_owned()))
+    };
+    let method = hooks::find(facts, class, Member::Method(NAME), hooks::MODEL);
+    if let Some(place) = method.places().first() {
+        let read = hooks::method_at(facts, place, NAME).and_then(|m| {
+            let [php::Stmt::Return(_, Some(value))] = m.body.as_slice() else {
+                return None;
+            };
+            match value {
+                Expr::Null => Some(Ok(String::new())),
+                Expr::Str(name) => Some(Ok(name.clone())),
+                Expr::Call(f, args) if f == "config" && args.len() == 1 => {
+                    match Expr::positional(args, 0) {
+                        Some(Expr::Str(key)) => Some(Err(key.clone())),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            }
+        });
+        return Some(match read {
+            Some(name) if method.places().len() == 1 => OwnConnection::Method(name),
+            _ => OwnConnection::Unread(place.at.clone()),
+        });
+    }
+    if let Found::Unknown(from) = &method
+        && let Some(own) = elsewhere(from)
+    {
+        return Some(own);
+    }
+    if let Some((_, at)) = hooks::set_when_built(facts, class, &["connection"]) {
+        return Some(OwnConnection::Unread(at));
+    }
+    let property = hooks::find(facts, class, Member::Property("connection"), hooks::MODEL);
+    if let Some(place) = property.places().first() {
+        if property.places().iter().all(|p| p.inert) {
+            return None;
+        }
+        let value = facts
+            .class(&place.class)
+            .and_then(|(_, file)| file.class(&place.class)?.property("connection").cloned())
+            .and_then(|p| p.default);
+        return Some(match value {
+            Some(Expr::Str(name)) if name.is_empty() => return None,
+            Some(Expr::Str(name)) if property.places().len() == 1 => OwnConnection::Property(name),
+            _ => OwnConnection::Unread(place.at.clone()),
+        });
+    }
+    match &property {
+        Found::Unknown(from) => elsewhere(from),
+        _ => None,
+    }
+}
+
+/// Whether PHP may use another connection than the current one for the model. It doesn't where the
+/// model names the one the app's file says is the default, and no tenant takes its place.
+pub(crate) fn pinned(facts: &Facts, class: &str) -> bool {
+    let alone = |name: &str| {
+        name.is_empty()
+            || (config::says(facts, "database.default", name)
+                && !facts.packages().iter().any(|p| p.contains("tenan"))
+                && !facts.models.iter().any(|m| tenant_model(facts, &m.class)))
+    };
+    match own_connection(facts, class) {
+        None => false,
+        Some(OwnConnection::Unread(_)) => true,
+        Some(OwnConnection::Property(name) | OwnConnection::Method(Ok(name))) => !alone(&name),
+        Some(OwnConnection::Method(Err(key))) => {
+            config::connection_name(facts, &key) != ConnectionName::Current
+        }
+    }
+}
+
+/// Whether both models have a connection of their own, and it is the same one: PHP then reads a
+/// relation between them there, whatever the current one is.
+fn on_one_connection(facts: &Facts, a: &str, b: &str) -> bool {
+    use OwnConnection::{Method, Property};
+    match (own_connection(facts, a), own_connection(facts, b)) {
+        (Some(Method(Err(a))), Some(Method(Err(b)))) => a == b,
+        (Some(Method(Ok(a)) | Property(a)), Some(Method(Ok(b)) | Property(b))) => {
+            a == b && !a.is_empty()
+        }
+        _ => false,
+    }
+}
+
 /// The isolated facts workspace boots on SQLite.
 fn on_default_connection(p: &Pending) -> bool {
     p.php
@@ -1314,6 +1434,7 @@ fn analyze_with(
                 writes: Box::new(writes),
                 soft: false,
                 central: false,
+                pinned: false,
             },
             gaps: Vec::new(),
         });
@@ -1725,7 +1846,7 @@ fn analyze_with(
             && conn != "mysql"
         {
             p.model.notes.push(format!(
-                "PHP reads it on the `{conn}` connection; the struct uses the default connection."
+                "PHP reads it on the `{conn}` connection; the struct uses the default connection. A translated query names the model's own connection, any other use of the model answers 501."
             ));
         }
     }
@@ -1745,9 +1866,8 @@ fn analyze_with(
                     && f.uncast_time.is_none()
                     && matches!(f.ty, FieldType::Timestamp | FieldType::DateTime)
             });
-        if driver == Driver::MySql {
-            p.model.central = central_model(facts, &p.php.class);
-        }
+        p.model.central = central_model(facts, &p.php.class);
+        p.model.pinned = pinned(facts, &p.php.class);
         if tenant_model(facts, &p.php.class) {
             let key = key_in_its_column(facts, &p.php.class);
             for f in std::mem::take(&mut p.model.fields) {
@@ -1845,14 +1965,21 @@ fn analyze_with(
                 evidence,
                 bridge: None,
             };
-            // PHP reads both sides on the central connection when the owner is there, and the
-            // related models there when they are: the generated relation names no connection.
-            let central = by_class
-                .get(&rel.related)
-                .is_some_and(|r| pending[*r].model.central);
-            if p.model.central || central {
+            // PHP reads both sides on the owner's own connection when it has one, and the related
+            // models on theirs when they have. The generated relation names no connection: it is
+            // modelled where both have the same, and each query of it names that
+            // (`body_central.rs`).
+            let related = by_class.get(&rel.related).map(|r| &pending[*r].model);
+            let plain = matches!(rel.kind.as_str(), "BelongsTo" | "HasOne" | "HasMany");
+            if (p.model.pinned || related.is_some_and(|m| m.pinned))
+                && !(plain && on_one_connection(facts, &p.php.class, &rel.related))
+            {
                 gaps[i].push(gap(
-                    "relation of a model on the central connection",
+                    if p.model.central || related.is_some_and(|m| m.central) {
+                        "relation of a model on the central connection"
+                    } else {
+                        "relation of a model with a connection of its own"
+                    },
                     format!("`{}::{}()`", names::basename(&p.php.class), rel.name),
                 ));
                 continue;
@@ -2382,6 +2509,7 @@ fn analyze_with(
         // `remember_token` field doesn't derive it, and the guard middleware of the app's routes
         // answers 501 (`routes::analyze`).
         if p.model.class == auth_model(facts)
+            && !p.model.pinned
             && p.model
                 .fields
                 .iter()

@@ -23,6 +23,7 @@ pub fn php_config() -> php_rt::Value {
     #[allow(unused_mut)]
     let mut tree: Vec<(String, ConfigNode)> = Vec::new();
     push(&mut tree, &["tenancy", "tenant_model"], crate::php_rt::Value::Str(crate::php_rt::Str::from("App\\Models\\Tenant")));
+    push(&mut tree, &["tenancy", "database", "central_connection"], php_env("DB_CONNECTION", crate::php_rt::Value::Str(crate::php_rt::Str::from("central"))));
     push(&mut tree, &["tenancy", "bootstrappers"], crate::php_rt::list(vec![crate::php_rt::Value::Str(crate::php_rt::Str::from("Stancl\\Tenancy\\Bootstrappers\\DatabaseTenancyBootstrapper")), crate::php_rt::Value::Str(crate::php_rt::Str::from("Stancl\\Tenancy\\Bootstrappers\\QueueTenancyBootstrapper"))]));
     config_array(tree)
 }

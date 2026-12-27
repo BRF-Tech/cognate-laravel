@@ -118,7 +118,7 @@ func middlewareTenantFromAccessKey(r *web.Request, next web.Next) *web.Response 
 	}
 	cognate_go4 := *entry
 	_ = cognate_go4
-	cognate_go6, err := php.OnCentral(r, func(r *web.Request) (*models.Tenant, error) {
+	cognate_go6, err := php.OnNamed(r, "tenancy.database.central_connection", "DB_CONNECTION", func(r *web.Request) (*models.Tenant, error) {
 		cognate_go5, err := php.Find[models.Tenant](r, cognate_go4.TenantId)
 		if err != nil {
 			return nil, err
@@ -202,7 +202,7 @@ func middlewareTenantFromSignedToken(r *web.Request, next web.Next) *web.Respons
 	if !(php.Truthy(claims)) {
 		return php.Abort(401, "Unreadable token.")
 	}
-	cognate_go5, err := php.OnCentral(r, func(r *web.Request) (*models.Tenant, error) {
+	cognate_go5, err := php.OnNamed(r, "tenancy.database.central_connection", "DB_CONNECTION", func(r *web.Request) (*models.Tenant, error) {
 		cognate_go3, err := php.JSONGet(claims, "tenant", false)
 		if err != nil {
 			return nil, err

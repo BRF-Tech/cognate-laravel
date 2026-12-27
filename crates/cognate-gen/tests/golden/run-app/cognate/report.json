@@ -25,15 +25,15 @@
     }
   },
   "summary": {
-    "units": 26,
+    "units": 27,
     "by_status": {
-      "generated": 19,
+      "generated": 20,
       "needs_decision": 1,
       "partial": 6
     },
     "by_kind": {
       "config": {
-        "generated": 1
+        "generated": 2
       },
       "error_pages": {
         "partial": 1
@@ -148,6 +148,17 @@
       "status": "generated",
       "file": "src/config/exports.rs",
       "source": "config/exports.php",
+      "details": {
+        "constants": 0,
+        "settings": 1
+      }
+    },
+    {
+      "kind": "config",
+      "id": "config:tenancy",
+      "status": "generated",
+      "file": "src/config/tenancy.rs",
+      "source": "config/tenancy.php",
       "details": {
         "constants": 0,
         "settings": 1

@@ -50,6 +50,8 @@ pub mod loops;
 pub mod mass;
 #[path = "body_methods.rs"]
 pub mod methods;
+#[path = "body_named.rs"]
+mod named;
 #[path = "body_number.rs"]
 pub mod number;
 #[path = "body_page.rs"]
@@ -1450,6 +1452,8 @@ struct T<'c, 'a> {
     /// The variables a query compares, and those that may hold a number where their type says
     /// text (`mysql_queries.rs`), on MySQL.
     compared: std::collections::BTreeSet<String>,
+    /// The variables that hold models a query read on a connection it names.
+    named: named::Named,
     numbers: std::collections::BTreeSet<String>,
     /// Native arrays and PHP islands share the same body.
     comparisons: crate::services::identity::Comparisons,
@@ -1882,6 +1886,7 @@ pub fn translate(
     t.filled = loops::filled(&f.body);
     t.originals = stmt_addresses(&f.body);
     t.compared = crate::mysql_queries::compared(&f.body);
+    t.named = named::of(ctx, &f.body);
     for s in &f.body {
         php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
     }
@@ -2633,6 +2638,7 @@ fn translate_unit_with(
     t.filled = loops::filled(&f.body);
     t.originals = stmt_addresses(&f.body);
     t.compared = crate::mysql_queries::compared(&f.body);
+    t.named = named::of(ctx, &f.body);
     for s in &f.body {
         php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
     }
@@ -2729,6 +2735,7 @@ pub fn translate_middleware(
     t.filled = loops::filled(&f.body);
     t.originals = stmt_addresses(&f.body);
     t.compared = crate::mysql_queries::compared(&f.body);
+    t.named = named::of(ctx, &f.body);
     for s in &f.body {
         php::visit_stmt(s, &mut |_| t.counts.expressions += 1);
     }
@@ -3509,6 +3516,7 @@ impl<'c, 'a> T<'c, 'a> {
             vars,
             gaps: Vec::new(),
             compared: Default::default(),
+            named: Default::default(),
             numbers: Default::default(),
             comparisons: Default::default(),
             json_gaps: std::cell::RefCell::new(Vec::new()),
@@ -3615,6 +3623,7 @@ impl<'c, 'a> T<'c, 'a> {
         let mut ok = true;
         for (i, s) in body.iter().enumerate() {
             if let Some(arg) = tenancy_initialize(s) {
+                self.keeps_connections(s)?;
                 let line = s.line();
                 let (tenant, ty) = self.expr(line, arg)?;
                 let Ty::Model(model) = &ty else {
@@ -4186,8 +4195,8 @@ impl<'c, 'a> T<'c, 'a> {
             var: var.clone(),
             fields,
             quietly,
-            // A model on the central connection is named for `leaves_central`, which refuses it.
-            model: (keyed || self.central(&model)).then(|| model.clone()),
+            // A model with a connection of its own is named for `leaves_central`, which refuses it.
+            model: (keyed || self.pinned(&model)).then(|| model.clone()),
         }]))
     }
 }
@@ -4365,6 +4374,7 @@ impl T<'_, '_> {
     /// whole value, so the targets can run the statements after it in the tenant.
     fn stmt(&mut self, s: &Stmt) -> Option<Vec<S>> {
         self.argument_names(s)?;
+        self.keeps_connections(s)?;
         let calls = self.tenant_calls;
         let shows = std::mem::replace(
             &mut self.shows_write,
@@ -7469,7 +7479,7 @@ impl T<'_, '_> {
                 key: Box::new(key.for_column()),
             }
         };
-        let connection = self.connection_read(line, class, &model, connection)?;
+        let connection = self.connection_read(line, class, connection)?;
         Some((
             E::OnConnection(connection, Box::new(find)),
             Ty::OptModel(model),
@@ -7894,7 +7904,7 @@ impl T<'_, '_> {
             return None;
         };
         if let Some(model) = self.ctx.structs.get(class).cloned() {
-            if self.central(&model) && matches!(method.as_str(), "find" | "findOrFail" | "all") {
+            if self.pinned(&model) && matches!(method.as_str(), "find" | "findOrFail" | "all") {
                 return self.expr(line, &central::query(class, method, args));
             }
             return match (method.as_str(), args.len()) {
@@ -8469,7 +8479,7 @@ impl T<'_, '_> {
                 ("query", 0) => {}
                 ("on", 1) if i == 0 => match pos(0) {
                     Some(Expr::Str(c)) => {
-                        connection = Some(self.connection_read(line, &class, &model, c)?);
+                        connection = Some(self.connection_read(line, &class, c)?);
                     }
                     _ => {
                         self.gap(

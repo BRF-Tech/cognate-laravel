@@ -19,6 +19,7 @@ pub fn php_config() -> php_rt::Value {
     #[allow(unused_mut)]
     let mut tree: Vec<(String, ConfigNode)> = Vec::new();
     push(&mut tree, &["exports", "driver"], php_env("EXPORT_DRIVER", crate::php_rt::Value::Str(crate::php_rt::Str::from("App\\Support\\CsvRenderer"))));
+    push(&mut tree, &["tenancy", "database", "central_connection"], php_env("DB_CONNECTION", crate::php_rt::Value::Str(crate::php_rt::Str::from("central"))));
     config_array(tree)
 }
 
