@@ -561,6 +561,15 @@ One `#[model]` struct per PHP model:
   first, and the generated query would read them on the named one. So is a call of one of the app's
   functions there, unless its body shows that it uses no database. Read the value into a variable
   before the query, and it is translated.
+  On MySQL the observers of such a model, which `firstOrCreate()`, `updateOrCreate()` and the
+  `save()` of a model `firstOrNew()` gave run, are translated: as in PHP a row they write without a connection of
+  its own goes to the one that was current, the tenant's database inside a tenant, and only a
+  transaction of that one takes it back. One that sends a job, may start or end a tenant or runs a
+  method of the app's services that isn't translated with all it calls, or that calls an interface's
+  method, stays the same gap, and so does one with a query when the write names its connection
+  with `on()` or the model has another one than the central connection. A known limit: on
+  PostgreSQL an observer with a query is still this gap, and what writes such a model there answers
+  501.
 - **A model of another connection** keeps it in PHP: what `Quay::on('reporting')` finds or makes is
   saved, deleted, read again and followed to its relations there, whatever the current connection
   is. The generated model has no connection, so the query runs on the named one, and so does the

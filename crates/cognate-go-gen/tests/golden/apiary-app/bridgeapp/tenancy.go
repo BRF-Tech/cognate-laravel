@@ -85,11 +85,7 @@ func resolveTenant(r *web.Request, key string) (*bridge.PhpContext, *db.DB, erro
 }
 
 func inTenant(r *web.Request, tenant *bridge.PhpContext, conn *db.DB) *web.Request {
-	ctx := r.Context()
-	if _, ok := ctx.Value(tenantKey{}).(*bridge.PhpContext); !ok {
-		ctx = php.WithCentral(ctx, db.From(r))
-	}
-	ctx = bridge.InContext(ctx, tenant)
+	ctx := bridge.InContext(php.KeepCentral(r.Context()), tenant)
 	ctx = context.WithValue(ctx, tenantKey{}, tenant)
 
 	return r.WithContext(conn.Context(ctx))
@@ -109,6 +105,15 @@ func RunIn[T any](r *web.Request, key string, fn func(r *web.Request) (T, error)
 	in := inTenant(r, tenant, conn)
 
 	return fn(in.WithContext(context.WithValue(in.Context(), keptKey{}, &kept{})))
+}
+
+// Central is tenancy()->central(fn) (stancl/tenancy): fn runs outside the tenant, its queries on the
+// central database, its bridge calls and the jobs it sends without a tenant; afterwards the request is
+// as it was. PHP doesn't initialize the tenant again when fn fails; here the scope ends either way.
+func Central[T any](r *web.Request, fn func(r *web.Request) (T, error)) (T, error) {
+	ctx := context.WithValue(bridge.WithoutContext(r.Context(), "tenant"), tenantKey{}, nil)
+
+	return php.OnCentral(r.WithContext(ctx), fn)
 }
 
 // RunJob runs a queued job in the tenant it was sent in (stancl's QueueTenancyBootstrapper), and

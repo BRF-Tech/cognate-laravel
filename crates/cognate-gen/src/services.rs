@@ -268,6 +268,9 @@ pub(crate) struct World {
     /// (`Class::method`, method lower-cased; constructors as `__construct`): calling one never
     /// reaches a method that answers `Cognate\NotTranslated`.
     fully: BTreeSet<String>,
+    /// Those of `fully` that run no interface's method, at any depth: each call names the one
+    /// method it runs.
+    known: BTreeSet<String>,
     /// The container bindings the app's service providers make, by abstract.
     bindings: BTreeMap<String, Vec<Binding>>,
     /// Why the app's PHP versions don't settle how a float is rounded
@@ -1127,6 +1130,14 @@ fn fully_translated(
             }
         }
     }
+    closed(ok, calls)
+}
+
+/// The members of `ok` that run only members of `ok`, at any depth.
+fn closed(
+    mut ok: BTreeSet<String>,
+    calls: &BTreeMap<String, BTreeSet<String>>,
+) -> BTreeSet<String> {
     loop {
         let before = ok.len();
         let drop: Vec<String> = ok
@@ -1294,6 +1305,7 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
         app_classes: app_classes.clone(),
         booted: BTreeSet::new(),
         fully: BTreeSet::new(),
+        known: BTreeSet::new(),
         bindings: BTreeMap::new(),
         rounding_gap: facts.php_range.rounding().err(),
         writes_numbers: writes_numbers(facts),
@@ -1416,6 +1428,15 @@ fn finish_services(mut world: World, mut out: Output, states: Boots) -> Output {
         ..
     } = states;
     world.fully = fully_translated(&world, &out.catalog, &out.calls);
+    let mut known = world.fully.clone();
+    for (interface, class) in &world.classes {
+        if class.kind == CKind::Interface {
+            for method in class.methods.keys() {
+                known.remove(&key(interface, method));
+            }
+        }
+    }
+    world.known = closed(known, &out.calls);
     // The booted singletons whose providers' calls reach only translated methods.
     for (class, code) in &boots {
         let named = boot_reach.get(class).map_or(&[][..], Vec::as_slice);
@@ -3162,6 +3183,13 @@ impl World {
     /// isn't translated.
     pub(crate) fn fully_translated(&self, fqn: &str, method: &str) -> bool {
         self.fully.contains(&key(fqn, method))
+    }
+
+    /// Whether the member (`php_ir::member_key`) and all it runs are translated methods known by
+    /// their class. Such code only computes: the services' tree has nothing that queries, sends
+    /// a job, an event or mail, or starts a tenant, so a method that does isn't translated.
+    pub(crate) fn only_computes(&self, member: &str) -> bool {
+        self.known.contains(member)
     }
 
     /// Whether `method` of `fqn` changes the object (`&mut self`).

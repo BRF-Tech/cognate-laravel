@@ -1483,3 +1483,324 @@ fn a_tenant_of_an_unread_package_is_never_read_in_the_tenants_database() {
     }
     assert!(bad.is_empty(), "{bad:#?}");
 }
+
+/// A controller's `store` (updateOrCreate) and `draft` (firstOrNew and save) of a model whose
+/// observer has `created` and `updated` with this body. The model is a central one, or the
+/// controller names its connection with `on()`.
+fn observed_berth(central: bool, body: &str) -> [Generated; 2] {
+    observed_berth_on("mysql", central, body)
+}
+
+fn observed_berth_on(driver: &str, central: bool, body: &str) -> [Generated; 2] {
+    let (id, text, time) = if driver == "mysql" {
+        ("bigint unsigned", "varchar(255)", "timestamp")
+    } else {
+        (
+            "bigint",
+            "character varying(255)",
+            "timestamp(0) without time zone",
+        )
+    };
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/routes-app");
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path();
+    strict(app);
+    let write = |path: &str, text: &str| {
+        let path = app.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write(
+        "composer.json",
+        r#"{"autoload":{"psr-4":{"App\\":"app/"}}}"#,
+    );
+    write(
+        "config/tenancy.php",
+        &format!(
+            "<?php return ['bootstrappers' => [], 'database' => ['central_connection' => env('DB_CONNECTION', '{driver}')]];"
+        ),
+    );
+    let (connection, berth) = if central {
+        (
+            "public function getConnectionName(): ?string { return config('tenancy.database.central_connection'); }",
+            "Berth::query()",
+        )
+    } else {
+        ("", "Berth::on('mysql')")
+    };
+    write(
+        "config/queue.php",
+        "<?php return ['default' => 'sync', 'connections' => ['sync' => ['driver' => 'sync']]];",
+    );
+    write(
+        "app/Models/Berth.php",
+        &format!(
+            r"<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+#[ObservedBy(\App\Observers\BerthObserver::class)]
+class Berth extends \Illuminate\Database\Eloquent\Model {{
+    protected $table = 'barges';
+    protected $fillable = ['name'];
+    {connection}
+}}
+"
+        ),
+    );
+    write(
+        "app/Models/Mark.php",
+        r"<?php
+namespace App\Models;
+class Mark extends \Illuminate\Database\Eloquent\Model {
+    protected $table = 'barges';
+    protected $fillable = ['name'];
+}
+",
+    );
+    write(
+        "app/Jobs/Report.php",
+        r"<?php
+namespace App\Jobs;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+class Report implements ShouldQueue {
+    use Dispatchable;
+    public function handle(): void { \App\Models\Mark::query()->create(['name' => 'reported']); }
+}
+",
+    );
+    write(
+        "app/Support/Named.php",
+        r"<?php
+namespace App\Support;
+interface Named { public function name(): string; }
+",
+    );
+    write(
+        "app/Support/Plain.php",
+        r"<?php
+namespace App\Support;
+class Plain implements Named { public function name(): string { return 'plain'; } }
+",
+    );
+    write(
+        "app/Support/Trail.php",
+        r"<?php
+namespace App\Support;
+use App\Models\Berth;
+use App\Models\Mark;
+final class Trail {
+    private const HIDDEN = ['secret'];
+    public static function log(Berth $berth): void { self::write(['name' => $berth->name, 'secret' => 'x']); }
+    public static function named(Berth $berth): void { Mark::query()->create(['name' => self::of(new Plain)]); }
+    public static function report(Berth $berth): void { \App\Jobs\Report::dispatch(); }
+    public static function enter(Berth $berth): \Illuminate\Http\Response { tenancy()->initialize($berth); return response()->noContent(); }
+    private static function write(array $row): void { Mark::query()->create(['name' => self::label($row)]); }
+    private static function label(array $row): string { return implode(' ', self::clean($row)); }
+    private static function clean(array $row): array { return array_diff_key($row, array_flip(self::HIDDEN)); }
+    private static function of(Named $named): string { return $named->name(); }
+}
+",
+    );
+    write(
+        "app/Observers/BerthObserver.php",
+        &format!(
+            r"<?php
+namespace App\Observers;
+use App\Models\Berth;
+use App\Models\Mark;
+use App\Support\Trail;
+class BerthObserver {{
+    public function created(Berth $berth): void {{ {body} }}
+    public function updated(Berth $berth): void {{ {body} }}
+}}
+"
+        ),
+    );
+    write(
+        "app/Http/Controllers/BerthController.php",
+        &r"<?php
+namespace App\Http\Controllers;
+use App\Models\Berth;
+class BerthController {
+    public function store() { BERTH->updateOrCreate(['name' => 'a'], ['name' => 'b']); return response()->noContent(); }
+    public function draft() { $berth = BERTH->firstOrNew(['name' => 'a']); $berth->name = 'b'; $berth->save(); return response()->noContent(); }
+}
+"
+        .replace("BERTH", berth),
+    );
+    let mut facts: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture.join("php-facts.json")).unwrap()).unwrap();
+    let route = facts["laravel"]["routes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["action"] == r"App\Http\Controllers\BargeController@rename")
+        .unwrap()
+        .clone();
+    let routes: Vec<_> = ["store", "draft"]
+        .iter()
+        .enumerate()
+        .map(|(n, action)| {
+            let mut item = route.clone();
+            item["order"] = n.into();
+            item["action"] = format!(r"App\Http\Controllers\BerthController@{action}").into();
+            item["method"] = "POST".into();
+            item["uri"] = format!("api/{action}").into();
+            item["bindings"] = serde_json::json!([]);
+            item
+        })
+        .collect();
+    facts["laravel"]["routes"] = routes.into();
+    let barge = facts["laravel"]["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["class"] == r"App\Models\Barge")
+        .unwrap()
+        .clone();
+    let models = ["Berth", "Mark"].map(|name| {
+        let mut model = barge.clone();
+        let class = format!(r"App\Models\{name}");
+        model["class"] = class.clone().into();
+        model["raw"]["class"] = class.into();
+        model["raw"]["relations"] = serde_json::json!([]);
+        if name == "Berth" {
+            model["raw"]["observers"] = serde_json::json!([
+                {"event": "created", "observer": [r"App\Observers\BerthObserver@created"]},
+                {"event": "updated", "observer": [r"App\Observers\BerthObserver@updated"]},
+            ]);
+        }
+        model
+    });
+    facts["laravel"]["models"] = serde_json::json!(models);
+    let path = app.join("facts.json");
+    std::fs::write(&path, serde_json::to_vec(&facts).unwrap()).unwrap();
+    let schema = app.join("schema.json");
+    let mut tables = serde_json::json!({
+        "schema": "cognate.db-schema/1",
+        "driver": driver,
+        "tables": [{
+            "name": "barges",
+            "schema": "public",
+            "columns": [
+                {"name": "id", "type": id, "nullable": false, "auto_increment": true},
+                {"name": "name", "type": text, "nullable": false},
+                {"name": "created_at", "type": time, "nullable": true},
+                {"name": "updated_at", "type": time, "nullable": true},
+            ],
+            "primary_key": ["id"],
+        }],
+    });
+    if driver == "mysql" {
+        let table = &mut tables["tables"][0];
+        table["mysql_collation"] = "utf8mb4_unicode_ci".into();
+        table.as_object_mut().unwrap().remove("schema");
+    }
+    std::fs::write(&schema, serde_json::to_vec(&tables).unwrap()).unwrap();
+    let options = Options {
+        app_dir: app.to_owned(),
+        php_facts: path,
+        schema: SchemaSource::File(schema),
+        audit: None,
+        package: Some("observed-berth".into()),
+        cognate: Default::default(),
+        decisions: None,
+        php_session: false,
+        diff: None,
+    };
+    let rust = cognate_gen::generate(&options).unwrap();
+    let (facts, db) = cognate_gen::load(&options).unwrap();
+    let ir = cognate_gen::analyze(&options, facts, db).unwrap();
+    [rust, cognate_go_gen::render(ir, &LaravelGo::new(None))]
+}
+
+/// PHP runs an observer on the connection that was current before the write went to the model's own:
+/// inside a tenant the row it writes is the tenant's (mysql-tenants.go and .rs ask a real server).
+#[test]
+fn an_observer_of_a_central_model_writes_on_the_current_connection() {
+    const STORE: &str = r"handler:App\Http\Controllers\BerthController@store";
+    const DRAFT: &str = r"handler:App\Http\Controllers\BerthController@draft";
+    const MOVED: &str = "query inside one on a named connection";
+    const WRITES: &str = "Mark::query()->create(['name' => $berth->name]);";
+    let mut bad = Vec::new();
+    let made = observed_berth(true, WRITES);
+    for (n, out) in made.iter().enumerate() {
+        let found = gaps(out, STORE);
+        let back = [
+            "laravel::db::using_connection(cognate_current.clone(), ",
+            "php.InCurrent(r, ",
+        ][n];
+        // One for the row that was created and one for the row that was found.
+        let times = out
+            .files
+            .iter()
+            .filter(|f| f.path.contains("berth_controller"))
+            .map(|f| f.contents.matches(back).count())
+            .sum::<usize>();
+        // Go has no save() of a model firstOrNew() gave.
+        if !found.is_empty() || times != [4, 2][n] {
+            bad.push(format!("target {n}: {found:?}, {times} times"));
+        }
+        let found = gaps(out, DRAFT);
+        if found.is_empty() != (n == 0) || found.iter().any(|g| g.contains(MOVED)) {
+            bad.push(format!("target {n}: save(): {found:?}"));
+        }
+    }
+    // The array a method of the app's services computes is a value like any other.
+    for (n, out) in observed_berth(true, "Trail::log($berth);")
+        .iter()
+        .enumerate()
+    {
+        let found = gaps(out, STORE);
+        if !found.is_empty() {
+            bad.push(format!("target {n}: a service's array: {found:?}"));
+        }
+    }
+    // No test asks a PostgreSQL server which schema has the row, so the observer is a gap there.
+    for (n, out) in observed_berth_on("pgsql", true, WRITES).iter().enumerate() {
+        for id in [STORE, DRAFT] {
+            let found = gaps(out, id);
+            if !found.iter().any(|g| g.contains(MOVED)) {
+                bad.push(format!("target {n}: {id} on PostgreSQL: {found:?}"));
+            }
+        }
+    }
+    // PHP's job waits for whichever transaction is open, the central one's too. A model on another
+    // connection than the central one takes it along: a save() or a relation of it in the observer
+    // would leave it. A call of an interface's method may run any class's. None is translated.
+    let refused = [
+        (true, r"\App\Jobs\Report::dispatch();", MOVED),
+        (true, "Trail::report($berth);", MOVED),
+        (true, "Trail::named($berth);", MOVED),
+        (false, WRITES, MOVED),
+        // The tenant an observer starts or ends is the request's from there on.
+        (true, "tenancy()->end();", MOVED),
+        (true, "Trail::enter($berth);", MOVED),
+        (
+            true,
+            "tenancy()->initialize($berth);",
+            "tenancy()->initialize() in a function that doesn't return a response",
+        ),
+    ];
+    for (central, body, why) in refused {
+        for (n, out) in observed_berth(central, body).iter().enumerate() {
+            // The save() of a model on()->firstOrNew() gave doesn't name the connection.
+            let ids = if central {
+                &[STORE, DRAFT][..]
+            } else {
+                &[STORE]
+            };
+            for id in ids {
+                let found = gaps(out, id);
+                if !found.iter().any(|g| g.contains(why)) {
+                    bad.push(format!(
+                        "target {n}: {id}: central {central}: {body} {found:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}

@@ -35,6 +35,18 @@ func harborBridge(t *testing.T) string {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var asked map[string]string
 		body, _ := io.ReadAll(r.Body)
+		send := func(answer string) {
+			w.Header().Set(bridge.HeaderSignature, key.Sign(bridge.ResponsePayload(r.Header.Get(bridge.HeaderNonce), http.StatusOK, []byte(answer))))
+			_, _ = io.WriteString(w, answer)
+		}
+		// A call answers the tenant it was made in.
+		if strings.HasSuffix(r.URL.Path, "/call") {
+			var call struct{ Context map[string]string }
+			_ = json.Unmarshal(body, &call)
+			send(`{"ok":true,"result":"` + call.Context["tenant"] + `"}`)
+
+			return
+		}
 		_ = json.Unmarshal(body, &asked)
 		id := asked["value"]
 		data := `"database":"tenant_many_` + id + `","own_connection":false`
@@ -50,9 +62,7 @@ func harborBridge(t *testing.T) string {
 		case "5": // An older PHP package.
 			data = `"database":"tenant_north"`
 		}
-		answer := `{"ok":true,"result":{"context":{"name":"tenant","id":"` + id + `","data":{"driver":"mysql","connection":"mysql",` + data + `}}}}`
-		w.Header().Set(bridge.HeaderSignature, key.Sign(bridge.ResponsePayload(r.Header.Get(bridge.HeaderNonce), http.StatusOK, []byte(answer))))
-		_, _ = io.WriteString(w, answer)
+		send(`{"ok":true,"result":{"context":{"name":"tenant","id":"` + id + `","data":{"driver":"mysql","connection":"mysql",` + data + `}}}}`)
 	}))
 	t.Cleanup(server.Close)
 
@@ -251,6 +261,95 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// central() leaves the tenant: its key, its database and the context of a bridge call. It is back
+	// afterwards, also when the callback fails, and so is the one around another tenant's run().
+	is := func(r *web.Request, key, place string) {
+		t.Helper()
+		got := ""
+		if current := bridgeapp.CurrentTenantKey(r); current != nil {
+			got = *current
+		}
+		if got != key || bridgeapp.TenancyInitialized(r) != (key != "") {
+			t.Errorf("the tenant is %q, %t; want %q", got, bridgeapp.TenancyInitialized(r), key)
+		}
+		if called, err := bridgeapp.Client.Call(r, "Harbor", "tenant", nil, nil); err != nil || string(called) != `"`+key+`"` {
+			t.Errorf("a bridge call was made in %s, %v; want %q", called, err, key)
+		}
+		reads(r, place)
+	}
+	const north, south = "tenant_north:n1,n2,n3", "tenant-South1:s1,s2,s3"
+	is(r, "", before)
+	_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
+		is(r, "1", north)
+		for _, end := range []error{nil, stop} {
+			_, err := bridgeapp.Central(r, func(r *web.Request) (struct{}, error) {
+				is(r, "", before)
+				_, err := bridgeapp.RunIn(r, "2", func(r *web.Request) (struct{}, error) {
+					is(r, "2", south)
+
+					return bridgeapp.Central(r, func(r *web.Request) (struct{}, error) {
+						is(r, "", before)
+
+						return struct{}{}, end
+					})
+				})
+				is(r, "", before)
+
+				return struct{}{}, err
+			})
+			if err != end {
+				t.Errorf("central() ended with %v; want %v", err, end)
+			}
+			is(r, "1", north)
+			if _, err := bridgeapp.RunIn(r, "2", func(r *web.Request) (struct{}, error) {
+				is(r, "2", south)
+
+				return struct{}{}, end
+			}); err != end {
+				t.Errorf("run() ended with %v; want %v", err, end)
+			}
+			is(r, "1", north)
+		}
+
+		return struct{}{}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	is(r, "", before)
+
+	// In central() a transaction holds the central connection, and another tenant's code in it uses
+	// that one for a central model.
+	_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
+		return bridgeapp.Central(r, func(r *web.Request) (struct{}, error) {
+			return php.TransactionValue(r, func(ctx context.Context) (struct{}, error) {
+				if _, err := write("open")(r.WithContext(ctx)); err != nil {
+					return struct{}{}, err
+				}
+				_, err := bridgeapp.RunIn(r.WithContext(ctx), "2", func(r *web.Request) (struct{}, error) {
+					if got, err := php.OnCentral(r, names); err != nil || got != before+",open" {
+						t.Errorf("another tenant in a central transaction read %q, %v; want %q", got, err, before+",open")
+					}
+					reads(r, "tenant-South1:s1,s2,s3")
+
+					return php.OnCentral(r, write("lost"))
+				})
+				if err == nil {
+					err = stop
+				}
+
+				return struct{}{}, err
+			})
+		})
+	})
+	if !errors.Is(err, stop) {
+		t.Errorf("the central transaction's error is %v", err)
+	}
+	reads(r, before)
+	if _, err := db.Exec(r, "DELETE FROM barges WHERE name = 'lost'"); err != nil {
+		t.Fatal(err)
+	}
+
 	// Twice as many tenants at once as keep unused connections: queries with a pause between them,
 	// a transaction that commits, and one that rolls back.
 	var all sync.WaitGroup
@@ -409,6 +508,12 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		{"quayforced", 501, unchanged},
 		{"quaydraft", 501, unchanged},
 		{"quayread", 501, unchanged},
+		// A write that names the central connection for a model that has none of its own.
+		{"quaybarge", 204, unchanged + ",named"},
+		{"quaybargenew", 204, unchanged + ",named"},
+		{"quaybargeold", 204, unchanged},
+		// No tenant is current in central().
+		{"quayoutside", 204, unchanged},
 	} {
 		req := httptest.NewRequest(http.MethodPost, "/api/check/"+want.route, strings.NewReader(""))
 		req.Header.Set("Accept", "application/json")
@@ -433,8 +538,112 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		}
 	}
 
-	// One worker: a tenant's job that fails, a central one, then another tenant's.
-	for _, send := range []struct{ path, harbor string }{{"movefirst", "north"}, {"movethird", ""}, {"movesecond", "south"}} {
+	// The observer of such a model writes a row that names no connection: it is in the database that
+	// was current, the tenant's here, and its transaction is the tenant's. Without a tenant, and in
+	// central(), both are one database.
+	observed := func(ctx context.Context, route, harbor string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/check/"+route, strings.NewReader("")).WithContext(ctx)
+		req.Header.Set("Accept", "application/json")
+		if harbor != "" {
+			req.Header.Set("X-Harbor", harbor)
+		}
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+
+		return res
+	}
+	landed := func(route string, res *httptest.ResponseRecorder, status int, central, own string) {
+		t.Helper()
+		here, err := names(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		there, err := bridgeapp.RunIn(r, "1", names)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Code != status || here != os.Getenv("DB_DATABASE")+":"+central || there != tenant+own {
+			t.Errorf("%s answered %d, with %q and %q; want %d, %q and %q: %s", route, res.Code, here, there, status, central, tenant+own, res.Body)
+		}
+		_, err = bridgeapp.RunIn(r, "1", func(r *web.Request) (struct{}, error) {
+			_, err := db.Exec(r, "DELETE FROM barges WHERE name NOT IN ('n1', 'n2', 'n3')")
+
+			return struct{}{}, err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, query := range []string{"DELETE FROM barges", "INSERT INTO barges (id, name) VALUES (1, 'north'), (2, 'south'), (3, 'gone')"} {
+			if _, err := db.Exec(r, query); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// With a unique name the observer's own insert can fail as createOrFirst() expects its model's to:
+	// PHP reads the model's row again, and has it unless a transaction took it back.
+	unique := func(query string) {
+		t.Helper()
+		exec := func(r *web.Request) (struct{}, error) {
+			_, err := db.Exec(r, query)
+
+			return struct{}{}, err
+		}
+		_, own := bridgeapp.RunIn(r, "1", exec)
+		if _, err := exec(r); err != nil || own != nil {
+			t.Fatal(err, own)
+		}
+	}
+	unique("ALTER TABLE barges ADD UNIQUE barges_name (name)")
+	for _, want := range []struct {
+		route, harbor string
+		status        int
+		// central is what the central database has, own what the tenant's has more.
+		central, own string
+	}{
+		{"berthmade", "north", 204, unchanged + ",made", ",opened made"},
+		{"berthchanged", "north", 204, "north,renamed,gone", ",changed renamed"},
+		{"berthdouble", "north", 204, unchanged + ",double,beside", ",opened double"},
+		{"berthclash", "north", 204, unchanged + ",clash", ""},
+		{"berthrefused", "north", 500, unchanged + ",refused", ""},
+		{"berthundone", "north", 500, unchanged + ",kept", ""},
+		{"berthcentral", "north", 500, unchanged, ""},
+		// This target has no save() of a model firstOrNew() gave.
+		{"berthnew", "north", 501, unchanged, ""},
+		{"berthsaved", "north", 501, unchanged, ""},
+		{"homemade", "", 204, unchanged + ",made,opened made", ""},
+		{"homechanged", "", 204, "north,renamed,gone,changed renamed", ""},
+		{"homeundone", "", 500, unchanged, ""},
+		{"homeclash", "", 204, unchanged + ",homeclash", ""},
+		{"homeclashed", "", 500, unchanged, ""},
+		{"homesaved", "", 501, unchanged, ""},
+	} {
+		landed(want.route, observed(t.Context(), want.route, want.harbor), want.status, want.central, want.own)
+	}
+	// The central database's transaction takes back the model's row and not the tenant's.
+	for _, want := range []struct {
+		route  string
+		status int
+		own    string
+	}{
+		{"berthmade", 204, ",opened made"},
+		{"berthdouble", 204, ",opened double"},
+		{"berthclash", 500, ""},
+	} {
+		var res *httptest.ResponseRecorder
+		if err := php.Transaction(r, func(ctx context.Context) error {
+			res = observed(ctx, want.route, "north")
+
+			return stop
+		}); !errors.Is(err, stop) {
+			t.Errorf("%s: the central transaction's error is %v", want.route, err)
+		}
+		landed(want.route+" in a central transaction", res, want.status, unchanged, want.own)
+	}
+	unique("ALTER TABLE barges DROP INDEX barges_name")
+
+	// One worker: a tenant's job that fails, a central one, another tenant's, then one that a tenant's
+	// request sent in central() and one it sent after that.
+	for _, send := range []struct{ path, harbor string }{{"movefirst", "north"}, {"movethird", ""}, {"movesecond", "south"}, {"quaymove", "north"}} {
 		req := httptest.NewRequest(http.MethodPost, "/api/check/"+send.path, strings.NewReader(""))
 		req.Header.Set("Accept", "application/json")
 		if send.harbor != "" {
@@ -459,7 +668,7 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 			t.Errorf("tenant %s read %q, %v; want %q", key, got, err, want)
 		}
 	}
-	queued("3 0")
+	queued("5 0")
 	reads(r, before)
 	in("1", "tenant_north:n1,n2,n3")
 	in("2", "tenant-South1:s1,s2,s3")
@@ -468,8 +677,8 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 		t.Fatalf("queue:work: %v\n%s", err, out.String())
 	}
 	queued("0 1")
-	reads(r, os.Getenv("DB_DATABASE")+":north,south,moved")
-	in("1", "tenant_north:moved,stuck,n3")
+	reads(r, os.Getenv("DB_DATABASE")+":north,moved,moved")
+	in("1", "tenant_north:moved,stuck,moved")
 	in("2", "tenant-South1:s1,moved,s3")
 }
 

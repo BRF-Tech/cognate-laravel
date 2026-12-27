@@ -297,16 +297,6 @@ func inTenantDatabase(ctx context.Context) bool {
 	return ok
 }
 
-// centralDatabase is ctx on the central database, for code that runs in a tenant.
-func centralDatabase(ctx context.Context) (context.Context, bool) {
-	central, ok := ctx.Value(centralKey{}).(*db.DB)
-	if !ok {
-		return ctx, false
-	}
-
-	return central.Context(ctx), true
-}
-
 // queueDatabase is ctx where this app's queue tables are: on the central database, which its worker
 // reads, also while a tenant's is current.
 func queueDatabase(ctx context.Context) context.Context {

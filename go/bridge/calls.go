@@ -295,6 +295,15 @@ func InContext(ctx context.Context, contexts ...*PhpContext) context.Context {
 	return context.WithValue(ctx, contextsKey{}, merged)
 }
 
+// WithoutContext returns ctx outside the PHP context name: bridge calls made with it leave that one
+// out.
+func WithoutContext(ctx context.Context, name string) context.Context {
+	contexts := ContextsOf(ctx)
+	delete(contexts, name)
+
+	return context.WithValue(ctx, contextsKey{}, contexts)
+}
+
 // ContextsOf returns a copy of the PHP contexts ctx runs in, by name, never nil.
 func ContextsOf(ctx context.Context) map[string]string {
 	contexts := map[string]string{}

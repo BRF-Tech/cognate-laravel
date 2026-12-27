@@ -320,6 +320,7 @@ fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
         Visit::OwnConnection(_)
         | Visit::Moved(_)
         | Visit::MovedCall(_)
+        | Visit::HookCall { .. }
         | Visit::Expr(_)
         | Visit::Stmt(_)
         | Visit::Query(_)
