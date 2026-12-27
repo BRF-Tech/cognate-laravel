@@ -1314,6 +1314,18 @@ fn tenant_board(parent: &str, version: &str, body: &str) -> [Generated; 2] {
 
 /// The same with `job` before the statements of the fixture's job.
 fn tenant_board_and_job(parent: &str, version: &str, body: &str, job: &str) -> [Generated; 2] {
+    tenant_board_job_and_note(parent, version, body, job, "")
+}
+
+/// The same with `note` in the class of the notes. The setting `tenancy.notes_connection` names a
+/// connection.
+fn tenant_board_job_and_note(
+    parent: &str,
+    version: &str,
+    body: &str,
+    job: &str,
+    note: &str,
+) -> [Generated; 2] {
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../cognate-gen/tests/fixtures/tenant-app");
     let dir = tempfile::tempdir().unwrap();
@@ -1341,7 +1353,12 @@ fn tenant_board_and_job(parent: &str, version: &str, body: &str, job: &str) -> [
     change(
         "config/tenancy.php",
         "return [",
-        r"return ['id_generator' => \Stancl\Tenancy\UUIDGenerator::class,",
+        r"return ['id_generator' => \Stancl\Tenancy\UUIDGenerator::class, 'notes_connection' => 'mysql',",
+    );
+    change(
+        "app/Models/Note.php",
+        "class Note extends Model\n{\n",
+        &format!("class Note extends Model\n{{\n{note}"),
     );
     change(
         "app/Http/Middleware/TenantFromSignedToken.php",
@@ -1688,6 +1705,59 @@ fn what_reads_the_tenant_after_a_caught_error_of_another_tenants_callback_is_a_g
             if found.iter().any(|g| g.starts_with(GAP)) != gap || (!gap && !found.is_empty()) {
                 bad.push(format!("target {n}: failed(), {gap}: {found:?}"));
             }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// After such an error a query on a connection the model names itself (`$connection`) is the same in
+/// every tenant, and so is one on a connection `on()` names: both translate. One on a connection a
+/// setting names is a gap, since a tenant may have its own value of the setting.
+#[test]
+fn a_query_on_a_named_connection_after_a_caught_error_of_another_tenants_callback() {
+    const PACKAGE: &str = r"Stancl\Tenancy\Database\Models\Tenant";
+    const BOARD: &str = r"handler:App\Http\Controllers\NoteController@board";
+    const GAP: &str = "code after a caught error of $tenant->run() or tenancy()->central()";
+    const FIXED: &str = "    protected $connection = 'mysql';\n";
+    const TENANTS: &str = "    protected $connection = 'tenant';\n";
+    const SETTING: &str = "    public function getConnectionName()\n    {\n        return config('tenancy.notes_connection');\n    }\n";
+    let reads = "return response()->json(['notes' => Note::query()->count()]);";
+    let on = "$found = Note::on('mysql')->find(1); return response()->json(['found' => $found !== null]);";
+    let mut bad = Vec::new();
+    for (name, note, then, gap) in [
+        ("the model's own connection", FIXED, reads, false),
+        ("a connection on() names", "", on, false),
+        ("the tenant's as the model's own", TENANTS, reads, true),
+        ("a setting's connection", SETTING, reads, true),
+    ] {
+        for (callback, open) in [
+            ("central()", "tenancy()->central("),
+            ("run()", "$other->run("),
+        ] {
+            let body = format!(
+                "$other = Tenant::findOrFail($tenant); try {{ {open}function () use ($tenant) {{ abort_if($tenant === 'gone', 409); }}); }} catch (\\Throwable $e) {{ {then} }} return response()->noContent();"
+            );
+            let outs = tenant_board_job_and_note(PACKAGE, "v3.10.1", &body, "", note);
+            for (n, out) in outs.iter().enumerate() {
+                let found = gaps(out, BOARD);
+                let ok = if gap {
+                    found.iter().any(|g| g.starts_with(GAP))
+                } else {
+                    found.is_empty()
+                };
+                if !ok {
+                    bad.push(format!("target {n}: {callback}, {name}: {found:?}"));
+                }
+            }
+        }
+    }
+    // Without such an error the setting's connection is no such gap: Rust reads it, and Go has the
+    // app's default connection alone.
+    let outs = tenant_board_job_and_note(PACKAGE, "v3.10.1", reads, "", SETTING);
+    for (n, out) in outs.iter().enumerate() {
+        let found = gaps(out, BOARD);
+        if found.is_empty() != (n == 0) || found.iter().any(|g| g.starts_with(GAP)) {
+            bad.push(format!("target {n}: a setting's, no error: {found:?}"));
         }
     }
     assert!(bad.is_empty(), "{bad:#?}");
