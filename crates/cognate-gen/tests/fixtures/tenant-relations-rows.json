@@ -1,0 +1,9 @@
+{
+    "create": [
+        "INSERT INTO public.key_index (id, digest, tenant_id) VALUES (8, 'second', 'north'), (9, 'lost', 'away')",
+        "CREATE TABLE tenant_south.tenants (LIKE public.tenants INCLUDING ALL)",
+        "CREATE TABLE tenant_south.key_index (LIKE public.key_index INCLUDING ALL)",
+        "INSERT INTO tenant_south.tenants (id, data) VALUES ('away', '{}'), ('south', '{}')",
+        "INSERT INTO tenant_south.key_index (id, digest, tenant_id) VALUES (1, 'decoy', 'south'), (2, 'decoy', 'south'), (5, 'decoy', 'south'), (8, 'decoy', 'south')"
+    ]
+}

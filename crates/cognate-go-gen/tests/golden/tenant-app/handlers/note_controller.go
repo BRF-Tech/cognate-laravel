@@ -21,29 +21,35 @@ import (
 func NoteControllerBoard(r *web.Request, params []string) *web.Response {
 	tenant := params[0]
 	_ = tenant
-	cognate_go1, err := php.QueryFind(r, model.Query[models.Tenant](), tenant)
+	cognate_go2, err := php.OnNamed(r, "tenancy.database.central_connection", "DB_CONNECTION", func(r *web.Request) (*models.Tenant, error) {
+		cognate_go1, err := php.QueryFind(r, model.Query[models.Tenant](), tenant)
+		if err != nil {
+			return nil, err
+		}
+		return cognate_go1, nil
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	found := cognate_go1
+	found := cognate_go2
 	_ = found
 	if found == nil {
 		return php.Abort(404, "")
 	}
-	cognate_go2 := *found
-	_ = cognate_go2
-	cognate_go3, err := bridgeapp.InTenant(r, cognate_go2.ID)
+	cognate_go3 := *found
+	_ = cognate_go3
+	cognate_go4, err := bridgeapp.InTenant(r, cognate_go3.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	r = cognate_go3
-	cognate_go4 := "/v1/boards/" + cognate_go2.ID
-	cognate_go5, err := php.Count(r, model.Query[models.Note]())
+	r = cognate_go4
+	cognate_go5 := "/v1/boards/" + cognate_go3.ID
+	cognate_go6, err := php.Count(r, model.Query[models.Note]())
 	if err != nil {
 		return web.Fail(err)
 	}
-	cognate_go6 := php.URL(r, cognate_go4) + "?notes=" + php.Str(cognate_go5)
-	return php.RedirectAway(cognate_go6, 302)
+	cognate_go7 := php.URL(r, cognate_go5) + "?notes=" + php.Str(cognate_go6)
+	return php.RedirectAway(cognate_go7, 302)
 }
 
 // NoteControllerSeenCentral is PHP's `App\Http\Controllers\NoteController@seenCentral` (app/Http/Controllers/NoteController.php:46).

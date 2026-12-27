@@ -1,0 +1,849 @@
+[
+    {
+        "method": "POST",
+        "path": "/api/logbook/open",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"name\":\"north\",\"depth\":7}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|7|1;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/open",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"name\":\"south\",\"depth\":7}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|7|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/open",
+        "sent": "{\"name\":\"east\"}",
+        "status": 200,
+        "body": "{\"name\":\"east\",\"depth\":7}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0;3|east|7|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/open",
+        "sent": "{\"name\":\"new\"}",
+        "status": 200,
+        "body": "{\"name\":\"new\",\"depth\":7}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0;3|new|7|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/reopen",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"name\":\"north\",\"depth\":8}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|8|1;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/reopen",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"name\":\"south\",\"depth\":8}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|8|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/reopen",
+        "sent": "{\"name\":\"east\"}",
+        "status": 200,
+        "body": "{\"name\":\"east\",\"depth\":8}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0;3|east|8|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/reopen",
+        "sent": "{\"name\":\"new\"}",
+        "status": 200,
+        "body": "{\"name\":\"new\",\"depth\":8}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0;3|new|8|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/keep",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"name\":\"north\",\"depth\":5}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/keep",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"name\":\"south\",\"depth\":6}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/keep",
+        "sent": "{\"name\":\"east\"}",
+        "status": 200,
+        "body": "{\"name\":\"east\",\"depth\":4}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0;3|east|4|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/keep",
+        "sent": "{\"name\":\"new\"}",
+        "status": 200,
+        "body": "{\"name\":\"new\",\"depth\":4}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0;3|new|4|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/renew",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"name\":\"north\",\"depth\":4}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|4|1;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/renew",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"name\":\"south\",\"depth\":4}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|4|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/renew",
+        "sent": "{\"name\":\"east\"}",
+        "status": 200,
+        "body": "{\"name\":\"east\",\"depth\":4}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0;3|east|4|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/renew",
+        "sent": "{\"name\":\"new\"}",
+        "status": 200,
+        "body": "{\"name\":\"new\",\"depth\":4}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0;3|new|4|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/make",
+        "sent": "{\"name\":\"east\"}",
+        "status": 200,
+        "body": "{\"name\":\"east\",\"depth\":4}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0;3|east|4|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/make",
+        "sent": "{\"name\":\"new\"}",
+        "status": 200,
+        "body": "{\"name\":\"new\",\"depth\":4}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0;3|new|4|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/show",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"depth\":5}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/show",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"depth\":6}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/show",
+        "sent": "{\"name\":\"east\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/show",
+        "sent": "{\"name\":\"new\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/sink",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"sunk\":1}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|1|1;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/sink",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"sunk\":1}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|1|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/sink",
+        "sent": "{\"name\":\"east\"}",
+        "status": 200,
+        "body": "{\"sunk\":0}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/sink",
+        "sent": "{\"name\":\"new\"}",
+        "status": 200,
+        "body": "{\"sunk\":0}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/deepen",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"depth\":9}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|9|1;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/deepen",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"depth\":9}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|9|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/deepen",
+        "sent": "{\"name\":\"east\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Twin].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/deepen",
+        "sent": "{\"name\":\"new\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Twin].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/change",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"depth\":9}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|9|1;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/change",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"depth\":9}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|9|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/change",
+        "sent": "{\"name\":\"east\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Twin].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/change",
+        "sent": "{\"name\":\"new\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Twin].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/lower",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"depth\":6}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|6|1;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/lower",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"depth\":7}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|7|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/lower",
+        "sent": "{\"name\":\"east\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Twin].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/lower",
+        "sent": "{\"name\":\"new\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Twin].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/drop",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"gone\":true}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/drop",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"gone\":true}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/drop",
+        "sent": "{\"name\":\"east\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Twin].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/drop",
+        "sent": "{\"name\":\"new\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Twin].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/reread",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"depth\":5}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/reread",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"depth\":6}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/reread",
+        "sent": "{\"name\":\"east\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Twin].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/reread",
+        "sent": "{\"name\":\"new\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Twin].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/write",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"depth\":9}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|9|1;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/write",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"depth\":9}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|9|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/write",
+        "sent": "{\"name\":\"east\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Logbook].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/write",
+        "sent": "{\"name\":\"new\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Logbook].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/add",
+        "sent": "{\"name\":\"east\"}",
+        "status": 200,
+        "body": "{\"depth\":4}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0;3|east|4|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/add",
+        "sent": "{\"name\":\"new\"}",
+        "status": 200,
+        "body": "{\"depth\":4}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0;3|new|4|1"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/erase",
+        "sent": "{\"name\":\"north\"}",
+        "status": 200,
+        "body": "{\"gone\":true}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/erase",
+        "sent": "{\"name\":\"south\"}",
+        "status": 200,
+        "body": "{\"gone\":true}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/erase",
+        "sent": "{\"name\":\"east\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Logbook].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/erase",
+        "sent": "{\"name\":\"new\"}",
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [App\\\\Models\\\\Logbook].\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "POST",
+        "path": "/api/logbook/each",
+        "sent": "{}",
+        "status": 200,
+        "body": "{\"done\":true}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|2|1;2|south|2|1"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/list",
+        "sent": "",
+        "status": 200,
+        "body": "{\"twins\":[{\"name\":\"north\",\"depth\":5},{\"name\":\"south\",\"depth\":6}]}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/count",
+        "sent": "",
+        "status": 200,
+        "body": "{\"count\":1}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/read/1",
+        "sent": "",
+        "status": 200,
+        "body": "{\"name\":\"north\",\"depth\":5}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/read/2",
+        "sent": "",
+        "status": 200,
+        "body": "{\"name\":\"south\",\"depth\":6}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/read/9",
+        "sent": "",
+        "status": 404,
+        "body": "{\n    \"message\": \"\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/above/1",
+        "sent": "",
+        "status": 200,
+        "body": "{\"above\":null}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/above/2",
+        "sent": "",
+        "status": 200,
+        "body": "{\"above\":\"north\"}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/above/9",
+        "sent": "",
+        "status": 404,
+        "body": "{\n    \"message\": \"\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/below/1",
+        "sent": "",
+        "status": 200,
+        "body": "{\"below\":1}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/below/2",
+        "sent": "",
+        "status": 200,
+        "body": "{\"below\":0}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/pairs",
+        "sent": "",
+        "status": 200,
+        "body": "{\"pairs\":[{\"name\":\"north\",\"above\":null},{\"name\":\"south\",\"above\":\"north\"}]}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/beside/1",
+        "sent": "",
+        "status": 200,
+        "body": "{\"beside\":0}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/beside/2",
+        "sent": "",
+        "status": 200,
+        "body": "{\"beside\":1}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/beside/9",
+        "sent": "",
+        "status": 404,
+        "body": "{\n    \"message\": \"\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/apart/1",
+        "sent": "",
+        "status": 200,
+        "body": "{\"beside\":2}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/apart/4",
+        "sent": "",
+        "status": 200,
+        "body": "{\"beside\":0}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/apart/9",
+        "sent": "",
+        "status": 404,
+        "body": "{\n    \"message\": \"\"\n}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/keyed/1",
+        "sent": "",
+        "status": 200,
+        "body": "{\"alike\":0,\"moored\":null,\"owner\":\"west\"}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/keyed/2",
+        "sent": "",
+        "status": 200,
+        "body": "{\"alike\":1,\"moored\":\"north\",\"owner\":\"west\"}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    },
+    {
+        "method": "GET",
+        "path": "/api/logbook/keyed/4",
+        "sent": "",
+        "status": 200,
+        "body": "{\"alike\":0,\"moored\":null,\"owner\":null}",
+        "rows": {
+            "app": "1|north|3|0;2|east|5|0;3|west|5|0;4|lost|1|0",
+            "reporting": "1|north|5|0;2|south|6|0"
+        }
+    }
+]

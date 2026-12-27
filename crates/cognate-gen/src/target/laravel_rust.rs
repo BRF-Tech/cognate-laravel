@@ -501,6 +501,12 @@ impl Target for LaravelRust {
             path: "src/models/mod.rs".to_owned(),
             contents: models,
         });
+        if app.services.is_empty() && out.iter().any(|f| f.contents.contains(CONFIG_TEXT)) {
+            let php = out.iter_mut().find(|f| f.path == "src/php.rs");
+            php.expect("src/php.rs is written above")
+                .contents
+                .push_str(&setting_reader(app));
+        }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         if app.queue.is_some() {
             // PHP pushes a job at once, also inside a transaction (src/queueing.rs).
@@ -1656,10 +1662,48 @@ const PHP_ERRORS: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// The call that reads a setting as text. An app with services has it over their configuration
+/// (`php_rs`), and one without them [`setting_reader`], where its code calls it.
+const CONFIG_TEXT: &str = "crate::php::config_text(";
+
 /// The name of the connection the setting `key` gives a model, checked when the query runs.
 pub(super) fn setting_connection(key: &str) -> String {
     let key = lit(key);
-    format!("crate::php::connection_name(crate::php::config_text({key})?, {key})?")
+    format!("crate::php::connection_name({CONFIG_TEXT}{key})?, {key})?")
+}
+
+/// `config_text()` of an app without services, whose generated code reads only the settings that
+/// name a model's connection.
+fn setting_reader(app: &App) -> String {
+    use crate::ir::{PhpConfigValue, PhpLiteral};
+    let text = |v: &PhpLiteral| match v {
+        PhpLiteral::Null => Some(String::new()),
+        PhpLiteral::Str(s) => Some(s.clone()),
+        _ => None,
+    };
+    let mut arms = String::new();
+    let mut env = false;
+    for (key, value) in &app.php_config {
+        let read = match value {
+            PhpConfigValue::Env { name, default } => text(default).map(|default| {
+                env = true;
+                format!("env_text({}, {})", lit(name), lit(&default))
+            }),
+            PhpConfigValue::Literal(v) => text(v).map(|v| format!("{}.to_owned()", lit(&v))),
+            PhpConfigValue::Missing => None,
+        };
+        // A value that isn't a text stops with the rest below.
+        if let Some(read) = read {
+            let _ = writeln!(arms, "        {} => {read},", lit(key));
+        }
+    }
+    let mut s = format!(
+        "\n/// `config($key)` as text, for the settings that name a model's connection, as the PHP app's\n/// config files set them.\npub fn config_text(key: &str) -> laravel::Result<String> {{\n    Ok(match key {{\n{arms}        _ => return Err(not_translated(format!(\"config('{{key}}') as the name of a connection\"))),\n    }})\n}}\n"
+    );
+    if env {
+        s.push_str("\n/// PHP's `env($name, $default)` as text: the words `true`, `false`, `empty` and `null` (bare or in\n/// parentheses) become values, quotes around the value are dropped.\nfn env_text(name: &str, default: &str) -> String {\n    let Ok(raw) = std::env::var(name) else {\n        return default.to_owned();\n    };\n    match raw.to_ascii_lowercase().as_str() {\n        \"true\" | \"(true)\" => \"1\".to_owned(),\n        \"false\" | \"(false)\" | \"empty\" | \"(empty)\" | \"null\" | \"(null)\" => String::new(),\n        _ => raw\n            .strip_prefix('\"')\n            .and_then(|r| r.strip_suffix('\"'))\n            .unwrap_or(&raw)\n            .to_owned(),\n    }\n}\n");
+    }
+    s
 }
 
 /// The generated app's one error for where its code stops because it doesn't do what PHP does

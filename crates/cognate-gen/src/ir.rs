@@ -793,10 +793,13 @@ pub struct Model {
     /// set, unless it asks for them. The generated queries have the condition themselves; a read
     /// that hasn't got it answers 501 (`body_soft.rs`).
     pub soft: bool,
-    /// On MySQL: its rows are in the application's own database, not in the current tenant's
-    /// (`getConnectionName()` answers stancl/tenancy's central connection). A read or a write
-    /// that doesn't name that connection answers 501 (`body_central.rs`).
+    /// Its rows are in the application's own database, not in the current tenant's
+    /// (`getConnectionName()` answers stancl/tenancy's central connection).
     pub central: bool,
+    /// PHP reads and writes it on a connection of its own (`models::own_connection`; every central
+    /// model has one). A read or a write that doesn't name that connection answers 501
+    /// (`body_central.rs`).
+    pub pinned: bool,
 }
 
 impl Model {

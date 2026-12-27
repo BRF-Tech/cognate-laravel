@@ -52,8 +52,7 @@ impl PhpBridge for Php {
         by: &'a str,
         value: &'a str,
     ) -> BridgeFuture<'a, Option<PhpContext>> {
-        let known =
-            by == "id" && (matches!(value, "north" | "south") || value.starts_with("crew"));
+        let known = by == "id" && (matches!(value, "north" | "south") || value.starts_with("crew"));
         let context = known.then(|| PhpContext {
             name: name.to_owned(),
             id: value.to_owned(),
@@ -78,10 +77,7 @@ pub(crate) fn tenant_app(url: &str, queue: &str, on: &str) -> laravel::Applicati
         Err(_) => "testing",
     };
     tenant_app::configure()
-        .for_testing(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../golden/tenant-app"
-        ))
+        .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/../golden/tenant-app"))
         .with_envs([
             ("APP_ENV", environment),
             ("APP_DEBUG", "false"),
@@ -231,7 +227,9 @@ fn redis_names_are_apart_where_phps_are() {
         assert_eq!(case["value"].as_str().unwrap_or_default(), "", "{case}");
     }
     // A blank setting that PHP's client doesn't connect with is refused.
-    let names = ["url", "scheme", "host", "port", "username", "password", "database"];
+    let names = [
+        "url", "scheme", "host", "port", "username", "password", "database",
+    ];
     let settings = php["settings"].as_array().unwrap();
     assert_eq!(settings.len(), 14);
     for case in settings {
@@ -283,7 +281,12 @@ async fn send_all(app: &laravel::Application, setup: &Value) -> Value {
 
 async fn check(app: &laravel::Application, setup: &Value, want: &Value) -> laravel::Result<()> {
     app.scope(async || reset(setup).await).await?;
-    assert_eq!(send_all(app, setup).await, want["statuses"], "{}", want["queue"]);
+    assert_eq!(
+        send_all(app, setup).await,
+        want["statuses"],
+        "{}",
+        want["queue"]
+    );
     let sent = app.scope(async || seen(setup).await).await?;
     assert_eq!(sent, want["sent"], "{} after the requests", want["queue"]);
     if want["queue"] != "sync" {
@@ -320,7 +323,11 @@ async fn check_unsendable(app: &laravel::Application, setup: &Value) -> laravel:
     app.scope(async || reset(setup).await).await?;
     for (sql, status, used) in [
         ("ALTER TABLE public.jobs RENAME TO jobs_away", 501, "0"),
-        ("ALTER TABLE public.jobs_away RENAME TO cognate_jobs", 204, "1"),
+        (
+            "ALTER TABLE public.jobs_away RENAME TO cognate_jobs",
+            204,
+            "1",
+        ),
     ] {
         app.scope(async || run(sql).await).await?;
         let answer = app
@@ -402,7 +409,11 @@ async fn check_without(
         work(app).await;
     }
     let done = app.scope(async || seen(setup).await).await?;
-    assert_eq!(json!([sent, done]), json!([want["sent"], want["done"]]), "{want}");
+    assert_eq!(
+        json!([sent, done]),
+        json!([want["sent"], want["done"]]),
+        "{want}"
+    );
     Ok(())
 }
 
@@ -449,7 +460,11 @@ async fn check_after(
             Err(error) if rollback => assert_eq!(error.status().as_u16(), 418, "{want}"),
             ended => ended?,
         }
-        assert_eq!(json!([inside, done]), json!([want["inside"], want["done"]]), "{want}");
+        assert_eq!(
+            json!([inside, done]),
+            json!([want["inside"], want["done"]]),
+            "{want}"
+        );
         Ok(())
     })
     .await
@@ -528,11 +543,12 @@ async fn check_before(
                 return Err(laravel::abort_with(418, "rollback"));
             }
             if end == "savepoint" {
-                let undone = tenant_app::queueing::transaction(async |_tx| -> laravel::Result<()> {
-                    body().await?;
-                    Err(laravel::abort_with(418, "rollback"))
-                })
-                .await;
+                let undone =
+                    tenant_app::queueing::transaction(async |_tx| -> laravel::Result<()> {
+                        body().await?;
+                        Err(laravel::abort_with(418, "rollback"))
+                    })
+                    .await;
                 assert_eq!(undone.unwrap_err().status().as_u16(), 418, "{want}");
             }
             Ok(())
@@ -557,7 +573,11 @@ async fn check_before(
         .await?;
     work(app).await;
     let done = app.scope(async || seen(setup).await).await?;
-    assert_eq!(json!([sent, done]), json!([want["sent"], want["done"]]), "{want}");
+    assert_eq!(
+        json!([sent, done]),
+        json!([want["sent"], want["done"]]),
+        "{want}"
+    );
     Ok(())
 }
 
@@ -599,6 +619,8 @@ async fn queued_jobs_run_in_their_tenant_on_postgres() -> laravel::Result<()> {
                 .env(QUEUE, queue)
                 .env(ON, on)
                 .env(REDIS, redis)
+                // The name config/tenancy.php gives the central connection.
+                .env("DB_CONNECTION", "pgsql")
                 .env("COGNATE_QUEUE_PREFIX", "")
                 .env("APP_NAME", "tenant jobs")
                 .output()?;

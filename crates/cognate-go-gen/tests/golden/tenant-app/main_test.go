@@ -83,6 +83,7 @@ func TestTheModelsAreRead(t *testing.T) {
 	model.Query[models.Jupon]()
 	model.Query[models.Kelpbed]()
 	model.Query[models.KeyIndex]()
+	model.Query[models.KeyOwner]()
 	model.Query[models.Mantle]()
 	model.Query[models.Mask]()
 	model.Query[models.Meter]()

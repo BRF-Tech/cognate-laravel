@@ -40,7 +40,7 @@ pub async fn store(mut request: laravel::http::Request) -> laravel::Result<Respo
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn index(Params(workspace): Params<String>) -> laravel::Result<Response> {
-    let ws = Workspace::query().filter(Workspace::id.eq(workspace.clone())).first().await?;
+    let ws = laravel::db::using_connection(crate::php::connection_name(crate::php::config_text("tenancy.database.central_connection")?, "tenancy.database.central_connection")?, async { Ok::<_, laravel::Error>(Workspace::query().filter(Workspace::id.eq(workspace.clone())).first().await?) }).await?;
     let Some(ws) = ws.clone() else {
         return Err(crate::errors::Exception::http(404, String::new()));
     };

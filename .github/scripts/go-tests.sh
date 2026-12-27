@@ -116,6 +116,7 @@ if [[ $name == tenant-app ]]; then
       bootstrap:TestQueuedJobsRunInTheirTenant
       bootstrap:TestJobsSentBeforeTheCommit bootstrap:TestASyncJobWaitsForTheCommit bootstrap:TestAJobThatCantBeSentStopsBeforeTheMiddlewareWrites
       bootstrap:TestAQueryInsideACentralOneIsNotMovedThere
+      bootstrap:TestCentralModelsAreRelatedOnTheCentralConnection
       bootstrap:TestAnotherZoneOfTheServerStopsTheApp)
     for test in "${tenant_tests[@]}"; do
       required+=("app/$test")

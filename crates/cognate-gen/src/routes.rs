@@ -400,6 +400,9 @@ pub(crate) fn analyze_with_tables(
             Some(why) => format!(
                 "the app has no session guard: PHP keeps its user model `{user}` ({why})"
             ),
+            None if models.iter().any(|m| m.class == user && m.pinned) => format!(
+                "the app has no session guard: PHP reads its user model `{user}` on a connection of the model's own"
+            ),
             None if models.iter().any(|m| m.class == user) => format!(
                 "the app has no session guard: its user model `{user}` doesn't derive `Authenticatable` (that needs a non-null hashed `password` and a text `remember_token`, both kept)"
             ),
@@ -1611,6 +1614,12 @@ fn binding_column(
         return Err((
             "route model binding a model resolves itself".to_owned(),
             at(&by.join(", ")),
+        ));
+    }
+    if crate::models::pinned(facts, &b.class) {
+        return Err((
+            "route model binding of a model with a connection of its own".to_owned(),
+            at("PHP reads it on that connection"),
         ));
     }
     if b.scoped {

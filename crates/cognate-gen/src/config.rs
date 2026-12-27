@@ -1620,6 +1620,14 @@ pub fn connection_name(facts: &Facts, key: &str) -> ConnectionName {
     }
 }
 
+/// Whether the app's file has just this text for the setting: no environment variable changes it.
+pub(crate) fn says(facts: &Facts, key: &str, text: &str) -> bool {
+    matches!(
+        settings(facts, key).as_slice(),
+        [(at, _, ir::PhpConfigValue::Literal(ir::PhpLiteral::Str(s)))] if at == key && s == text
+    )
+}
+
 /// Whether a config file is a package's (`config/tenancy.php` of `stancl/tenancy`).
 fn is_package_file(facts: &Facts, key: &str) -> bool {
     facts.packages().iter().any(|p| {

@@ -825,8 +825,9 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
             // route-methods table's rows, the barges routes', for validate-order.json's, the
             // chests routes', for row-routes.json's, the shelves routes', for api-resources.json's,
             // the hampers routes', for typed-reads.json's, the satchels routes', for
-            // written-models.json's, the skeins routes', for skein-values.json's, and the coupons
-            // routes', for coupon-rolls.json's.
+            // written-models.json's, the skeins routes', for skein-values.json's, the logbook
+            // routes', for named-connections.json's, and the coupons routes', for
+            // coupon-rolls.json's.
             assert_eq!(
                 found.keys().collect::<Vec<_>>(),
                 [
@@ -863,6 +864,21 @@ fn anyone_is_never_generated_without_an_explicit_answer() {
                     "HamperStoreInput",
                     "HamperWeighInput",
                     "LedgerStoreInput",
+                    "LogbookAddInput",
+                    "LogbookChangeInput",
+                    "LogbookDeepenInput",
+                    "LogbookDropInput",
+                    "LogbookEraseInput",
+                    "LogbookKeepInput",
+                    "LogbookLowerInput",
+                    "LogbookMakeInput",
+                    "LogbookOpenInput",
+                    "LogbookRenewInput",
+                    "LogbookReopenInput",
+                    "LogbookRereadInput",
+                    "LogbookShowInput",
+                    "LogbookSinkInput",
+                    "LogbookWriteInput",
                     "RaftShowInput",
                     "SatchelCarryInput",
                     "SatchelChangeInput",
@@ -1022,6 +1038,21 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "HamperStoreInput",
             "HamperWeighInput",
             "LedgerStoreInput",
+            "LogbookAddInput",
+            "LogbookChangeInput",
+            "LogbookDeepenInput",
+            "LogbookDropInput",
+            "LogbookEraseInput",
+            "LogbookKeepInput",
+            "LogbookLowerInput",
+            "LogbookMakeInput",
+            "LogbookOpenInput",
+            "LogbookRenewInput",
+            "LogbookReopenInput",
+            "LogbookRereadInput",
+            "LogbookShowInput",
+            "LogbookSinkInput",
+            "LogbookWriteInput",
             "SatchelCarryInput",
             "SatchelChangeInput",
             "SatchelOpenInput",
@@ -1099,6 +1130,21 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
             "input:HamperStoreInput",
             "input:HamperWeighInput",
             "input:LedgerStoreInput",
+            "input:LogbookAddInput",
+            "input:LogbookChangeInput",
+            "input:LogbookDeepenInput",
+            "input:LogbookDropInput",
+            "input:LogbookEraseInput",
+            "input:LogbookKeepInput",
+            "input:LogbookLowerInput",
+            "input:LogbookMakeInput",
+            "input:LogbookOpenInput",
+            "input:LogbookRenewInput",
+            "input:LogbookReopenInput",
+            "input:LogbookRereadInput",
+            "input:LogbookShowInput",
+            "input:LogbookSinkInput",
+            "input:LogbookWriteInput",
             "input:SatchelCarryInput",
             "input:SatchelChangeInput",
             "input:SatchelOpenInput",
@@ -1127,7 +1173,7 @@ fn an_anyone_answer_goes_stale_when_its_handler_changes() {
         .iter()
         .filter(|w| w.contains("lets anyone submit"))
         .collect();
-    assert_eq!(warned.len(), 51, "{warned:?}");
+    assert_eq!(warned.len(), 66, "{warned:?}");
     assert!(
         !warned.iter().any(|w| w.contains("RaftShowInput")),
         "{warned:?}"
@@ -2078,6 +2124,8 @@ fn a_guard_prefix_stops_before_the_first_write() {
             + 1
             + 2
             + 1
+            // KeyOwnerController's three actions, in a tenant and outside.
+            + 6
     );
 }
 

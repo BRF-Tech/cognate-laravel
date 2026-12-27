@@ -352,3 +352,32 @@ Route::middleware('api')->controller(\App\Http\Controllers\CouponController::cla
     Route::post('api/coupons/punch', 'punch');
     Route::post('api/coupons/rolls/{id}', 'resize');
 });
+
+// Models of another connection than the current one.
+Route::middleware('api')->controller(\App\Http\Controllers\LogbookController::class)->group(function (): void {
+    Route::post('api/logbook/open', 'open');
+    Route::post('api/logbook/reopen', 'reopen');
+    Route::post('api/logbook/keep', 'keep');
+    Route::post('api/logbook/renew', 'renew');
+    Route::post('api/logbook/make', 'make');
+    Route::post('api/logbook/show', 'show');
+    Route::get('api/logbook/list', 'list');
+    Route::post('api/logbook/sink', 'sink');
+    Route::post('api/logbook/deepen', 'deepen');
+    Route::post('api/logbook/change', 'change');
+    Route::post('api/logbook/lower', 'lower');
+    Route::post('api/logbook/drop', 'drop');
+    Route::post('api/logbook/reread', 'reread');
+    Route::post('api/logbook/each', 'each');
+    Route::get('api/logbook/read/{id}', 'read');
+    Route::get('api/logbook/count', 'count');
+    Route::post('api/logbook/write', 'write');
+    Route::post('api/logbook/add', 'add');
+    Route::get('api/logbook/above/{id}', 'above');
+    Route::get('api/logbook/below/{id}', 'below');
+    Route::get('api/logbook/pairs', 'pairs');
+    Route::post('api/logbook/erase', 'erase');
+    Route::get('api/logbook/beside/{id}', 'beside');
+    Route::get('api/logbook/apart/{id}', 'apart');
+    Route::get('api/logbook/keyed/{id}', 'keyed');
+});

@@ -25,7 +25,7 @@ pub async fn tenant_from_signed_token(mut request: Request, next: Next) -> larav
     if !crate::errors::json_truthy(&claims.clone()) {
         return Err(crate::errors::Exception::http(401, "Unreadable token.".to_owned()));
     }
-    let tenant = laravel::db::using_connection("pgsql", async { Ok::<_, laravel::Error>(match crate::errors::json_key_text(&crate::errors::json_get(&claims.clone(), "tenant", false)?) { Some(k) => Tenant::find(k).await?, None => None }) }).await?;
+    let tenant = laravel::db::using_connection(crate::php::connection_name(crate::php::config_text("tenancy.database.central_connection")?, "tenancy.database.central_connection")?, async { Ok::<_, laravel::Error>(match crate::errors::json_key_text(&crate::errors::json_get(&claims.clone(), "tenant", false)?) { Some(k) => Tenant::find(k).await?, None => None }) }).await?;
     let Some(tenant) = tenant.clone() else {
         return Err(crate::errors::Exception::http(401, "Unknown tenant.".to_owned()));
     };

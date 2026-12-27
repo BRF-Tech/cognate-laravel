@@ -12,6 +12,7 @@ pub mod coupon_controller_inputs;
 pub mod flash_controller_inputs;
 pub mod hamper_controller_inputs;
 pub mod ledger_controller_inputs;
+pub mod logbook_controller_inputs;
 pub mod parcel_form_controller_inputs;
 pub mod raft_controller_inputs;
 pub mod satchel_controller_inputs;

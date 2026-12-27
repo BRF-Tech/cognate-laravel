@@ -25,9 +25,9 @@
     }
   },
   "summary": {
-    "units": 559,
+    "units": 569,
     "by_status": {
-      "generated": 206,
+      "generated": 216,
       "kept-in-PHP": 19,
       "partial": 334
     },
@@ -46,7 +46,7 @@
         "generated": 2
       },
       "handler": {
-        "generated": 80,
+        "generated": 83,
         "partial": 157
       },
       "input": {
@@ -63,12 +63,12 @@
         "partial": 1
       },
       "model": {
-        "generated": 34,
+        "generated": 35,
         "kept-in-PHP": 19,
         "partial": 14
       },
       "route": {
-        "generated": 79,
+        "generated": 85,
         "partial": 158
       },
       "service": {
@@ -78,9 +78,9 @@
     }
   },
   "routes": {
-    "total": 237,
-    "registered": 237,
-    "complete": 79,
+    "total": 243,
+    "registered": 243,
+    "complete": 85,
     "forwarded": 0,
     "body_only": 1,
     "stub_categories": {
@@ -128,10 +128,10 @@
     ]
   },
   "coverage": {
-    "methods_total": 247,
-    "methods_translated": 90,
-    "expressions_total": 1639,
-    "expressions_translated": 837
+    "methods_total": 250,
+    "methods_translated": 93,
+    "expressions_total": 1693,
+    "expressions_translated": 891
   },
   "units": [
     {
@@ -720,6 +720,20 @@
       "details": {
         "fields": 5,
         "relations": 0
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model:App\\Models\\KeyOwner",
+      "status": "generated",
+      "reasons": [
+        "Uses tenancy traits (Stancl\\Tenancy\\Database\\Concerns\\CentralConnection): stancl/tenancy has no counterpart in the generated app; queries aren't scoped to a tenant."
+      ],
+      "file": "src/models/key_owner.rs",
+      "source": "app/Models/KeyOwner.php",
+      "details": {
+        "fields": 5,
+        "relations": 2
       }
     },
     {
@@ -1486,7 +1500,7 @@
       "source": "config/tenancy.php",
       "details": {
         "constants": 2,
-        "settings": 0
+        "settings": 1
       }
     },
     {
@@ -1745,6 +1759,42 @@
         "body": "stub",
         "diff_key": "GET api/v1/camails/{id}/code",
         "php": "App\\Http\\Controllers\\CamailController@code"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/central/key-owners",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/KeyOwnerController.php:27",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/central/key-owners",
+        "php": "App\\Http\\Controllers\\KeyOwnerController@index"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/central/key-owners/{id}/keys",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/KeyOwnerController.php:19",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/central/key-owners/{id}/keys",
+        "php": "App\\Http\\Controllers\\KeyOwnerController@keys"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/central/key-owners/{id}/tenant",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/KeyOwnerController.php:11",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/central/key-owners/{id}/tenant",
+        "php": "App\\Http\\Controllers\\KeyOwnerController@tenant"
       }
     },
     {
@@ -2889,6 +2939,42 @@
         "body": "stub",
         "diff_key": "GET api/v1/kelpbeds/{id}",
         "php": "App\\Http\\Controllers\\TideController@kelpShow"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/key-owners",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/KeyOwnerController.php:27",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/key-owners",
+        "php": "App\\Http\\Controllers\\KeyOwnerController@index"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/key-owners/{id}/keys",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/KeyOwnerController.php:19",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/key-owners/{id}/keys",
+        "php": "App\\Http\\Controllers\\KeyOwnerController@keys"
+      }
+    },
+    {
+      "kind": "route",
+      "id": "route:GET|HEAD api/v1/key-owners/{id}/tenant",
+      "status": "generated",
+      "file": "src/routes/api.rs",
+      "source": "app/Http/Controllers/KeyOwnerController.php:11",
+      "details": {
+        "body": "translated",
+        "diff_key": "GET api/v1/key-owners/{id}/tenant",
+        "php": "App\\Http\\Controllers\\KeyOwnerController@tenant"
       }
     },
     {
@@ -7596,6 +7682,45 @@
       "details": {
         "expressions": 2,
         "expressions_translated": 2,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\KeyOwnerController@index",
+      "status": "generated",
+      "file": "src/http/handlers/key_owner_controller.rs",
+      "source": "app/Http/Controllers/KeyOwnerController.php:27",
+      "details": {
+        "expressions": 22,
+        "expressions_translated": 22,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\KeyOwnerController@keys",
+      "status": "generated",
+      "file": "src/http/handlers/key_owner_controller.rs",
+      "source": "app/Http/Controllers/KeyOwnerController.php:19",
+      "details": {
+        "expressions": 16,
+        "expressions_translated": 16,
+        "methods": 1,
+        "methods_translated": 1
+      }
+    },
+    {
+      "kind": "handler",
+      "id": "handler:App\\Http\\Controllers\\KeyOwnerController@tenant",
+      "status": "generated",
+      "file": "src/http/handlers/key_owner_controller.rs",
+      "source": "app/Http/Controllers/KeyOwnerController.php:11",
+      "details": {
+        "expressions": 16,
+        "expressions_translated": 16,
         "methods": 1,
         "methods_translated": 1
       }
