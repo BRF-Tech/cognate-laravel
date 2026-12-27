@@ -44,7 +44,7 @@ differences:
 
 | Option | What it does |
 |---|---|
-| `--cognate-go-path <DIR>` | Takes the bridge client from this path (the repository's `go/`), written into `go.mod` as a `replace`. Without it, `go.mod` requires the module at the command's own version, and `go.sum` needs [one more command](#ir--laravel-go). It replaces `--cognate-path`. |
+| `--cognate-go-path <DIR>` | Takes the bridge client from this path (the repository's `go/`), written into `go.mod` as a `replace`. Without it, `go.mod` requires the module at the command's own version, and `go.sum` needs [one more command](#the-laravel-go-target). It replaces `--cognate-path`. |
 | `--all-gaps` | Lists every statement's gap of a body in the report, not only the first. The generated code is the same. |
 | `--out <DIR>` | Defaults to `./cognate-go-generated`. |
 
