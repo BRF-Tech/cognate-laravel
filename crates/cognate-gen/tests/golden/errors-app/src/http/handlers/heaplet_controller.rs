@@ -157,7 +157,7 @@ pub async fn relation_with() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn query_delete() -> laravel::Result<Response> {
-    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(i64::try_from(Heaplet::query().filter(Heaplet::deleted_at.is_null()).filter(Heaplet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Heaplet::deleted_at.name(), Some(crate::clock::db_time(crate::clock::now()))).set(Heaplet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX)))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "n": (crate::php::json_finite(&(crate::php::affected(Heaplet::query().filter(Heaplet::deleted_at.is_null()).filter(Heaplet::code.eq("a".to_owned())).update_values(laravel::db::Values::new().set(Heaplet::deleted_at.name(), Some(crate::clock::db_time(crate::clock::now()))).set(Heaplet::updated_at.name(), Some(crate::clock::db_time(crate::clock::now()))))).await?))?) })).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\HeapletController@restore` (app/Http/Controllers/HeapletController.php:78).

@@ -73,22 +73,18 @@
     "forwarded": 0,
     "body_only": 0,
     "stub_categories": {
-      "guard prefix": 7,
+      "guard prefix": 11,
       "not translated yet: condition that isn't a boolean": 1,
-      "not translated yet: create() on a named connection": 1,
       "not translated yet: grouped where() of another shape": 1,
-      "not translated yet: laravel-go: a query on a connection other than the app's default": 16,
       "not translated yet: laravel-go: a route dispatcher": 3,
-      "not translated yet: laravel-go: an app-level statement (body_app)": 2,
-      "not translated yet: laravel-go: an upsert on a connection other than the app's default": 2,
       "not translated yet: laravel-go: getChanges() in an observer of update()": 1,
+      "not translated yet: query on a connection the generated application doesn't set up": 18,
       "not translated yet: read of a column a create() wasn't given": 3,
       "not translated yet: read of a model PHP soft-deletes that may show deleted rows": 1,
       "not translated yet: route parameter of an unsupported type": 1,
       "not translated yet: route parameters that don't equal the route's by position": 2,
       "not translated yet: unary Silence": 1,
       "not translated yet: use of a model read on a named connection": 1,
-      "not translated yet: use of a model with a connection of its own without a query of its own": 1,
       "not translated yet: validate() after a write": 1,
       "not translated yet: withCount() whose JSON has another order than PHP's": 1,
       "not translated yet: write to a model with observers or model events": 1
@@ -275,7 +271,7 @@
       "id": "model:App\\Models\\Logbook",
       "status": "generated",
       "reasons": [
-        "PHP reads it on the `reporting` connection; the struct uses the default connection. A translated query names the model's own connection, any other use of the model answers 501."
+        "PHP reads it on the `reporting` connection; the struct uses the default connection. A use of the model on a connection the generated application doesn't set up answers 501."
       ],
       "file": "models/logbook.go",
       "source": "app/Models/Logbook.php",
@@ -1298,13 +1294,8 @@
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/above/{id}",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:175",
-          "evidence": "Logbook (reporting)"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:175",
@@ -1330,13 +1321,8 @@
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/below/{id}",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:185",
-          "evidence": "Logbook (reporting)"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:185",
@@ -1350,13 +1336,8 @@
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/beside/{id}",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:211",
-          "evidence": "Logbook (reporting)"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:211",
@@ -1370,13 +1351,8 @@
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/count",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:152",
-          "evidence": "Logbook (reporting)"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:152",
@@ -1402,13 +1378,8 @@
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/list",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:71",
-          "evidence": "Twin (reporting)"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:71",
@@ -1422,13 +1393,8 @@
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/pairs",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:195",
-          "evidence": "Logbook (reporting)"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:195",
@@ -1442,13 +1408,8 @@
       "kind": "route",
       "id": "route:GET|HEAD api/logbook/read/{id}",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:142",
-          "evidence": "Logbook (reporting)"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:142",
@@ -3238,14 +3199,6 @@
       "reasons": [
         "handler body is a 501 stub (see its handler unit)"
       ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:96",
-          "evidence": "Twin (reporting)"
-        }
-      ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:96",
       "details": {
@@ -3261,14 +3214,6 @@
       "reasons": [
         "handler body is a 501 stub (see its handler unit)"
       ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:86",
-          "evidence": "Twin (reporting)"
-        }
-      ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:86",
       "details": {
@@ -3283,14 +3228,6 @@
       "status": "partial",
       "reasons": [
         "handler body is a 501 stub (see its handler unit)"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:114",
-          "evidence": "Twin (reporting)"
-        }
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:114",
@@ -3319,13 +3256,8 @@
       "kind": "route",
       "id": "route:POST api/logbook/erase",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:202",
-          "evidence": "Logbook (reporting)"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:202",
@@ -3339,13 +3271,8 @@
       "kind": "route",
       "id": "route:POST api/logbook/keep",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an upsert on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:36",
-          "evidence": "Twin (reporting)"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:36",
@@ -3361,14 +3288,6 @@
       "status": "partial",
       "reasons": [
         "handler body is a 501 stub (see its handler unit)"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:105",
-          "evidence": "Twin (reporting)"
-        }
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:105",
@@ -3397,13 +3316,8 @@
       "kind": "route",
       "id": "route:POST api/logbook/open",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/LogbookController.php:13",
-          "evidence": "AppS::DraftNew"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:13",
@@ -3417,13 +3331,8 @@
       "kind": "route",
       "id": "route:POST api/logbook/renew",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an upsert on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:44",
-          "evidence": "Twin (reporting)"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:44",
@@ -3440,14 +3349,6 @@
       "reasons": [
         "handler body is a 501 stub (see its handler unit)"
       ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/LogbookController.php:24",
-          "evidence": "AppS::DraftNew"
-        }
-      ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:24",
       "details": {
@@ -3463,14 +3364,6 @@
       "reasons": [
         "handler body is a 501 stub (see its handler unit)"
       ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:123",
-          "evidence": "Twin (reporting)"
-        }
-      ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:123",
       "details": {
@@ -3483,13 +3376,8 @@
       "kind": "route",
       "id": "route:POST api/logbook/show",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:60",
-          "evidence": "Twin (reporting)"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:60",
@@ -3503,13 +3391,8 @@
       "kind": "route",
       "id": "route:POST api/logbook/sink",
       "status": "partial",
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:78",
-          "evidence": "Twin (reporting)"
-        }
+      "reasons": [
+        "handler body is a 501 stub (see its handler unit)"
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:78",
@@ -3525,14 +3408,6 @@
       "status": "partial",
       "reasons": [
         "handler body is a 501 stub (see its handler unit)"
-      ],
-      "gaps": [
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:157",
-          "evidence": "Logbook (reporting)"
-        }
       ],
       "file": "routes/api.go",
       "source": "app/Http/Controllers/LogbookController.php:157",
@@ -6397,17 +6272,52 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@above",
       "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:177 (its first gap), 501 from there; nothing before it writes"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:175",
-          "evidence": "Logbook (reporting)"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:177",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:178",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:178",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:182",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:182",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->name",
+          "location": "app/Http/Controllers/LogbookController.php:182",
+          "evidence": ""
         }
       ],
       "file": "handlers/logbook_controller.go",
       "source": "app/Http/Controllers/LogbookController.php:175",
       "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:177",
+        "cut_reason": "gap",
         "expressions": 15,
         "expressions_translated": 0,
         "methods": 1,
@@ -6419,14 +6329,26 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@add",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: use of a model with a connection of its own without a query of its own"
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "use of a model with a connection of its own without a query of its own",
+          "construct": "query on a connection the generated application doesn't set up",
           "location": "app/Http/Controllers/LogbookController.php:170",
-          "evidence": "`Logbook`"
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:172",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:172",
+          "evidence": "`$book`"
         }
       ],
       "file": "handlers/logbook_controller.go",
@@ -6455,17 +6377,40 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@below",
       "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:187 (its first gap), 501 from there; nothing before it writes"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:185",
-          "evidence": "Logbook (reporting)"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:187",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:188",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:188",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->…->count()",
+          "location": "app/Http/Controllers/LogbookController.php:192",
+          "evidence": ""
         }
       ],
       "file": "handlers/logbook_controller.go",
       "source": "app/Http/Controllers/LogbookController.php:185",
       "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:187",
+        "cut_reason": "gap",
         "expressions": 15,
         "expressions_translated": 0,
         "methods": 1,
@@ -6476,17 +6421,40 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@beside",
       "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:213 (its first gap), 501 from there; nothing before it writes"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:211",
-          "evidence": "Logbook (reporting)"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:213",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:214",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:214",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->…->count()",
+          "location": "app/Http/Controllers/LogbookController.php:218",
+          "evidence": ""
         }
       ],
       "file": "handlers/logbook_controller.go",
       "source": "app/Http/Controllers/LogbookController.php:211",
       "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:213",
+        "cut_reason": "gap",
         "expressions": 15,
         "expressions_translated": 0,
         "methods": 1,
@@ -6498,10 +6466,15 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@change",
       "status": "partial",
       "reasons": [
-        "The handler returns 501 before running any checks in the body.",
-        "The analysis stopped at app/Http/Controllers/LogbookController.php:100. No part of this body runs."
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:99",
+          "evidence": "`Twin` on `reporting`"
+        },
         {
           "class": "not_yet",
           "construct": "use of a model read on a named connection",
@@ -6510,16 +6483,20 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:96",
-          "evidence": "Twin (reporting)"
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:102",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:102",
+          "evidence": "`$twin`"
         }
       ],
       "file": "handlers/logbook_controller.go",
       "source": "app/Http/Controllers/LogbookController.php:96",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:100",
-        "cut_reason": "write",
         "expressions": 28,
         "expressions_translated": 0,
         "methods": 1,
@@ -6530,12 +6507,15 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@count",
       "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:152",
-          "evidence": "Logbook (reporting)"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:154",
+          "evidence": "`Logbook` on `reporting`"
         }
       ],
       "file": "handlers/logbook_controller.go",
@@ -6552,10 +6532,21 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@deepen",
       "status": "partial",
       "reasons": [
-        "The handler returns 501 before running any checks in the body.",
-        "The analysis stopped at app/Http/Controllers/LogbookController.php:91. No part of this body runs."
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:89",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "assignment to a property or array element",
+          "location": "app/Http/Controllers/LogbookController.php:90",
+          "evidence": "only `$var = ...` is translated so far"
+        },
         {
           "class": "not_yet",
           "construct": "use of a model read on a named connection",
@@ -6564,16 +6555,20 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:86",
-          "evidence": "Twin (reporting)"
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:93",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:93",
+          "evidence": "`$twin`"
         }
       ],
       "file": "handlers/logbook_controller.go",
       "source": "app/Http/Controllers/LogbookController.php:86",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:91",
-        "cut_reason": "write",
         "expressions": 29,
         "expressions_translated": 0,
         "methods": 1,
@@ -6585,28 +6580,25 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@drop",
       "status": "partial",
       "reasons": [
-        "The handler returns 501 before running any checks in the body.",
-        "The analysis stopped at app/Http/Controllers/LogbookController.php:118. No part of this body runs."
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:117",
+          "evidence": "`Twin` on `reporting`"
+        },
         {
           "class": "not_yet",
           "construct": "use of a model read on a named connection",
           "location": "app/Http/Controllers/LogbookController.php:118",
           "evidence": "`$twin->delete()`: PHP does it there"
-        },
-        {
-          "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:114",
-          "evidence": "Twin (reporting)"
         }
       ],
       "file": "handlers/logbook_controller.go",
       "source": "app/Http/Controllers/LogbookController.php:114",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:118",
-        "cut_reason": "write",
         "expressions": 24,
         "expressions_translated": 0,
         "methods": 1,
@@ -6641,12 +6633,21 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@erase",
       "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:202",
-          "evidence": "Logbook (reporting)"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:205",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->delete()",
+          "location": "app/Http/Controllers/LogbookController.php:206",
+          "evidence": ""
         }
       ],
       "file": "handlers/logbook_controller.go",
@@ -6662,12 +6663,27 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@keep",
       "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: an upsert on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:36",
-          "evidence": "Twin (reporting)"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:39",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:41",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:41",
+          "evidence": "`$twin`"
         }
       ],
       "file": "handlers/logbook_controller.go",
@@ -6696,12 +6712,21 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@list",
       "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:71",
-          "evidence": "Twin (reporting)"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:73",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->map()",
+          "location": "app/Http/Controllers/LogbookController.php:75",
+          "evidence": ""
         }
       ],
       "file": "handlers/logbook_controller.go",
@@ -6718,10 +6743,15 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@lower",
       "status": "partial",
       "reasons": [
-        "The handler returns 501 before running any checks in the body.",
-        "The analysis stopped at app/Http/Controllers/LogbookController.php:109. No part of this body runs."
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:108",
+          "evidence": "`Twin` on `reporting`"
+        },
         {
           "class": "not_yet",
           "construct": "use of a model read on a named connection",
@@ -6730,16 +6760,20 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:105",
-          "evidence": "Twin (reporting)"
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:111",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:111",
+          "evidence": "`$twin`"
         }
       ],
       "file": "handlers/logbook_controller.go",
       "source": "app/Http/Controllers/LogbookController.php:105",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:109",
-        "cut_reason": "write",
         "expressions": 26,
         "expressions_translated": 0,
         "methods": 1,
@@ -6751,12 +6785,12 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@make",
       "status": "partial",
       "reasons": [
-        "501 stub: not translated yet: create() on a named connection"
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "create() on a named connection",
+          "construct": "query on a connection the generated application doesn't set up",
           "location": "app/Http/Controllers/LogbookController.php:55",
           "evidence": "`Twin` on `reporting`"
         },
@@ -6786,12 +6820,39 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@open",
       "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/LogbookController.php:13",
-          "evidence": "AppS::DraftNew"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:16",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "assignment to a property or array element",
+          "location": "app/Http/Controllers/LogbookController.php:17",
+          "evidence": "only `$var = ...` is translated so far"
+        },
+        {
+          "class": "not_yet",
+          "construct": "use of a model read on a named connection",
+          "location": "app/Http/Controllers/LogbookController.php:18",
+          "evidence": "`$twin->save()`: PHP does it there"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:20",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:20",
+          "evidence": "`$twin`"
         }
       ],
       "file": "handlers/logbook_controller.go",
@@ -6807,12 +6868,21 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@pairs",
       "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:195",
-          "evidence": "Logbook (reporting)"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:197",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->map()",
+          "location": "app/Http/Controllers/LogbookController.php:199",
+          "evidence": ""
         }
       ],
       "file": "handlers/logbook_controller.go",
@@ -6828,17 +6898,46 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@read",
       "status": "partial",
+      "reasons": [
+        "guard prefix: translated up to app/Http/Controllers/LogbookController.php:144 (its first gap), 501 from there; nothing before it writes"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:142",
-          "evidence": "Logbook (reporting)"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:144",
+          "evidence": "`Logbook` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:145",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:145",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:149",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:149",
+          "evidence": "`$book`"
         }
       ],
       "file": "handlers/logbook_controller.go",
       "source": "app/Http/Controllers/LogbookController.php:142",
       "details": {
+        "cut": "app/Http/Controllers/LogbookController.php:144",
+        "cut_reason": "gap",
         "expressions": 17,
         "expressions_translated": 0,
         "methods": 1,
@@ -6849,12 +6948,27 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@renew",
       "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: an upsert on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:44",
-          "evidence": "Twin (reporting)"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:47",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:49",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:49",
+          "evidence": "`$twin`"
         }
       ],
       "file": "handlers/logbook_controller.go",
@@ -6871,10 +6985,33 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@reopen",
       "status": "partial",
       "reasons": [
-        "The handler returns 501 before running any checks in the body.",
-        "The analysis stopped at app/Http/Controllers/LogbookController.php:29. No part of this body runs."
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:27",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "assignment to a property or array element",
+          "location": "app/Http/Controllers/LogbookController.php:28",
+          "evidence": "only `$var = ...` is translated so far"
+        },
+        {
+          "class": "not_yet",
+          "construct": "use of a model read on a named connection",
+          "location": "app/Http/Controllers/LogbookController.php:29",
+          "evidence": "`$twin->save()`: PHP does it there"
+        },
+        {
+          "class": "not_yet",
+          "construct": "assignment to a property or array element",
+          "location": "app/Http/Controllers/LogbookController.php:30",
+          "evidence": "only `$var = ...` is translated so far"
+        },
         {
           "class": "not_yet",
           "construct": "use of a model read on a named connection",
@@ -6883,16 +7020,20 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go: an app-level statement (body_app)",
-          "location": "app/Http/Controllers/LogbookController.php:24",
-          "evidence": "AppS::DraftNew"
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:33",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:33",
+          "evidence": "`$twin`"
         }
       ],
       "file": "handlers/logbook_controller.go",
       "source": "app/Http/Controllers/LogbookController.php:24",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:29",
-        "cut_reason": "write",
         "expressions": 38,
         "expressions_translated": 0,
         "methods": 1,
@@ -6904,10 +7045,15 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@reread",
       "status": "partial",
       "reasons": [
-        "The handler returns 501 before running any checks in the body.",
-        "The analysis stopped at app/Http/Controllers/LogbookController.php:127. No part of this body runs."
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
+        {
+          "class": "not_yet",
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:126",
+          "evidence": "`Twin` on `reporting`"
+        },
         {
           "class": "not_yet",
           "construct": "use of a model read on a named connection",
@@ -6916,16 +7062,20 @@
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:123",
-          "evidence": "Twin (reporting)"
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:129",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:129",
+          "evidence": "`$twin`"
         }
       ],
       "file": "handlers/logbook_controller.go",
       "source": "app/Http/Controllers/LogbookController.php:123",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:127",
-        "cut_reason": "gap",
         "expressions": 25,
         "expressions_translated": 0,
         "methods": 1,
@@ -6936,12 +7086,39 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@show",
       "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:60",
-          "evidence": "Twin (reporting)"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:63",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:64",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:64",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:68",
+          "evidence": "`$twin`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:68",
+          "evidence": "`$twin`"
         }
       ],
       "file": "handlers/logbook_controller.go",
@@ -6957,12 +7134,21 @@
       "kind": "handler",
       "id": "handler:App\\Http\\Controllers\\LogbookController@sink",
       "status": "partial",
+      "reasons": [
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
+      ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:78",
-          "evidence": "Twin (reporting)"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:81",
+          "evidence": "`Twin` on `reporting`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:83",
+          "evidence": "`$sunk`"
         }
       ],
       "file": "handlers/logbook_controller.go",
@@ -6979,28 +7165,43 @@
       "id": "handler:App\\Http\\Controllers\\LogbookController@write",
       "status": "partial",
       "reasons": [
-        "The handler returns 501 before running any checks in the body.",
-        "The analysis stopped at app/Http/Controllers/LogbookController.php:162. No part of this body runs."
+        "501 stub: not translated yet: query on a connection the generated application doesn't set up"
       ],
       "gaps": [
         {
           "class": "not_yet",
-          "construct": "use of a model with a connection of its own without a query of its own",
-          "location": "app/Http/Controllers/LogbookController.php:162",
-          "evidence": "`Logbook`"
+          "construct": "query on a connection the generated application doesn't set up",
+          "location": "app/Http/Controllers/LogbookController.php:160",
+          "evidence": "`Logbook` on `reporting`"
         },
         {
           "class": "not_yet",
-          "construct": "laravel-go: a query on a connection other than the app's default",
-          "location": "app/Http/Controllers/LogbookController.php:157",
-          "evidence": "Logbook (reporting)"
+          "construct": "assignment to a property or array element",
+          "location": "app/Http/Controllers/LogbookController.php:161",
+          "evidence": "only `$var = ...` is translated so far"
+        },
+        {
+          "class": "not_yet",
+          "construct": "->save()",
+          "location": "app/Http/Controllers/LogbookController.php:162",
+          "evidence": ""
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:164",
+          "evidence": "`$book`"
+        },
+        {
+          "class": "not_yet",
+          "construct": "undefined variable",
+          "location": "app/Http/Controllers/LogbookController.php:164",
+          "evidence": "`$book`"
         }
       ],
       "file": "handlers/logbook_controller.go",
       "source": "app/Http/Controllers/LogbookController.php:157",
       "details": {
-        "cut": "app/Http/Controllers/LogbookController.php:162",
-        "cut_reason": "write",
         "expressions": 28,
         "expressions_translated": 0,
         "methods": 1,
@@ -10975,15 +11176,21 @@
   "gaps": [
     {
       "class": "not_yet",
-      "construct": "laravel-go: a query on a connection other than the app's default",
-      "count": 32,
-      "first": "app/Http/Controllers/LogbookController.php:175"
+      "construct": "undefined variable",
+      "count": 48,
+      "first": "app/Http/Controllers/BookPageController.php:77"
     },
     {
       "class": "not_yet",
-      "construct": "undefined variable",
-      "count": 11,
-      "first": "app/Http/Controllers/BookPageController.php:77"
+      "construct": "query on a connection the generated application doesn't set up",
+      "count": 22,
+      "first": "app/Http/Controllers/LogbookController.php:177"
+    },
+    {
+      "class": "not_yet",
+      "construct": "use of a model read on a named connection",
+      "count": 9,
+      "first": "app/Http/Controllers/LogbookController.php:100"
     },
     {
       "class": "not_yet",
@@ -10993,27 +11200,15 @@
     },
     {
       "class": "not_yet",
-      "construct": "use of a model read on a named connection",
-      "count": 7,
-      "first": "app/Http/Controllers/LogbookController.php:100"
+      "construct": "assignment to a property or array element",
+      "count": 5,
+      "first": "app/Http/Controllers/LogbookController.php:90"
     },
     {
       "class": "not_yet",
       "construct": "Eloquent query in a service",
       "count": 4,
       "first": "app/Printing/CouponPrinter.php:45"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: an app-level statement (body_app)",
-      "count": 4,
-      "first": "app/Http/Controllers/LogbookController.php:13"
-    },
-    {
-      "class": "not_yet",
-      "construct": "laravel-go: an upsert on a connection other than the app's default",
-      "count": 4,
-      "first": "app/Http/Controllers/LogbookController.php:36"
     },
     {
       "class": "not_yet",
@@ -11052,6 +11247,18 @@
       "construct": "text written to a date column in a form only strtotime() reads",
       "count": 3,
       "first": "app/Http/Controllers/CouponController.php:40"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->map()",
+      "count": 2,
+      "first": "app/Http/Controllers/LogbookController.php:75"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->…->count()",
+      "count": 2,
+      "first": "app/Http/Controllers/LogbookController.php:192"
     },
     {
       "class": "not_yet",
@@ -11097,15 +11304,27 @@
     },
     {
       "class": "not_yet",
-      "construct": "use of a model with a connection of its own without a query of its own",
-      "count": 2,
-      "first": "app/Http/Controllers/LogbookController.php:170"
-    },
-    {
-      "class": "not_yet",
       "construct": "validation rule",
       "count": 2,
       "first": "app/Http/Controllers/CouponController.php:18"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->delete()",
+      "count": 1,
+      "first": "app/Http/Controllers/LogbookController.php:206"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->name",
+      "count": 1,
+      "first": "app/Http/Controllers/LogbookController.php:182"
+    },
+    {
+      "class": "not_yet",
+      "construct": "->save()",
+      "count": 1,
+      "first": "app/Http/Controllers/LogbookController.php:162"
     },
     {
       "class": "not_yet",
@@ -11118,12 +11337,6 @@
       "construct": "condition that isn't a boolean",
       "count": 1,
       "first": "app/Http/Controllers/BookIntakeController.php:31"
-    },
-    {
-      "class": "not_yet",
-      "construct": "create() on a named connection",
-      "count": 1,
-      "first": "app/Http/Controllers/LogbookController.php:55"
     },
     {
       "class": "not_yet",

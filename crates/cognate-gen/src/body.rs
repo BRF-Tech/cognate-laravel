@@ -1533,6 +1533,8 @@ struct T<'c, 'a> {
     sqlite_tiny_reads: std::cell::RefCell<Vec<String>>,
     /// Policy bodies don't have an app context. Share only the typed column names.
     policy_tiny: std::collections::BTreeSet<(String, String)>,
+    /// The models with a connection of their own (`ir::Model::pinned`), for a policy.
+    policy_pinned: std::collections::BTreeSet<String>,
     input: Option<(String, String, String)>,
     /// Field name -> type of the validated input.
     input_fields: BTreeMap<String, Ty>,
@@ -2526,6 +2528,9 @@ pub(crate) fn translate_policy(
     let mut t = T::new(ctx, vars.into_iter().collect());
     if let Some(app) = app {
         for model in app.models.values() {
+            if model.pinned {
+                t.policy_pinned.insert(model.name.clone());
+            }
             for field in model
                 .fields
                 .iter()
@@ -3554,6 +3559,7 @@ impl<'c, 'a> T<'c, 'a> {
             json_sqlite_dates: std::cell::RefCell::new(Vec::new()),
             sqlite_tiny_reads: std::cell::RefCell::new(Vec::new()),
             policy_tiny: std::collections::BTreeSet::new(),
+            policy_pinned: std::collections::BTreeSet::new(),
             input: None,
             input_fields: BTreeMap::new(),
             counts: Counts::default(),

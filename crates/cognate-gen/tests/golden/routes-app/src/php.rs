@@ -50,7 +50,59 @@ pub fn connection_name(name: String, setting: &str) -> laravel::Result<String> {
             "a model whose connection has no name: `config('{setting}')` is empty"
         )));
     }
+    if laravel::db::connection(&name).is_err() {
+        return Err(not_translated(format!(
+            "a query on the connection `{name}`, which `config('{setting}')` names: this app has the one DB_CONNECTION names"
+        )));
+    }
     Ok(name)
+}
+
+/// Stops the start where the sessions, the cache or the queue are kept in the database
+/// (`SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION`) on a connection this app doesn't have: the
+/// first request to use it would fail after what it had written. `jobs`: the app sends jobs. `store`:
+/// the connection of PHP's cache store (src/php_cache.rs).
+pub fn known_connections(jobs: bool, store: Option<String>) -> laravel::Result<()> {
+    use laravel::config::cache::StoreConfig;
+    use laravel::config::queue::{ConnectionConfig, FailedJobs};
+    let config = laravel::config();
+    let mut asked: Vec<(&str, Option<String>)> = Vec::new();
+    let laravel::config::session::Session { driver, connection, .. } = &config.session;
+    if matches!(driver, laravel::config::session::Driver::Database) {
+        asked.push(("SESSION_CONNECTION", connection.clone()));
+    }
+    let stores = &config.cache.stores;
+    let kept = match stores.get(&config.cache.default) {
+        Some(StoreConfig::Failover(_)) => stores.get("database"),
+        kept => kept,
+    };
+    if let Some(StoreConfig::Database(kept)) = kept {
+        asked.push(("DB_CACHE_CONNECTION", kept.connection.clone()));
+        asked.push(("DB_CACHE_LOCK_CONNECTION", kept.lock_connection.clone()));
+    }
+    asked.push(("the cache store in config/cache.php", store));
+    let queue = config.queue.connections.get(&config.queue.default);
+    if jobs {
+        if let Some(ConnectionConfig::Database(queue)) = queue {
+            asked.push(("DB_QUEUE_CONNECTION", queue.connection.clone()));
+        }
+        if let Some(ConnectionConfig::Database(_) | ConnectionConfig::Redis(_)) = queue
+            && let FailedJobs::Database(failed) = &config.queue.failed
+        {
+            asked.push(("DB_QUEUE_FAILED_CONNECTION", failed.connection.clone()));
+        }
+    }
+    let database = &config.database;
+    for (setting, name) in asked {
+        let name = name.unwrap_or_default();
+        if !name.is_empty() && name != database.default && !database.connections.contains_key(&name) {
+            return Err(laravel::Error::msg(format!(
+                "{setting} names the database connection `{name}`, which this app doesn't set up: it has the one DB_CONNECTION names, `{}`",
+                database.default
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// What `answer` stops the generated code for ([`not_translated`]), before the app's first write.
@@ -1987,6 +2039,32 @@ where
     F: std::future::Future<Output = laravel::Result<T>>,
 {
     f.await
+}
+
+/// How many rows a mass `update()` or `delete()` wrote. laravel-rust's number on SQLite also has the
+/// rows that triggers and the actions of foreign keys (`ON DELETE CASCADE`) wrote; PHP's is SQLite's
+/// `changes()`, which hasn't. It is the connection's own, so the transaction keeps the connection
+/// between the write and the question.
+#[allow(dead_code)]
+pub async fn affected<F>(write: F) -> laravel::Result<i64>
+where
+    F: std::future::Future<Output = laravel::Result<u64>>,
+{
+    let connection = laravel::db::default_connection()?;
+    let rows = if connection.driver() == laravel::db::Driver::Sqlite {
+        let counted = connection.transaction(async |tx| -> laravel::Result<u64> {
+            // No row, or no statement at all: `changes()` would be the last write's.
+            if write.await? == 0 {
+                return Ok(0);
+            }
+            let rows: Option<i64> = tx.query("select changes()").scalar().await?;
+            Ok(rows.and_then(|n| u64::try_from(n).ok()).unwrap_or(0))
+        });
+        counted.await?
+    } else {
+        write.await?
+    };
+    Ok(i64::try_from(rows).unwrap_or(i64::MAX))
 }
 
 /// Eloquent's `createOrFirst()` after its first look (Laravel 13.45 `Eloquent\Builder`): `create`
@@ -5243,9 +5321,8 @@ impl JoinTable {
         Ok(())
     }
 
-    async fn remove(&self, key: i64, ids: &[i64]) -> laravel::Result<i64> {
-        let gone = self.rows(key).filter(laravel::db::col(self.related).is_in(ids.to_vec())).delete().await?;
-        Ok(i64::try_from(gone).unwrap_or(i64::MAX))
+    fn linked_to(&self, key: i64, ids: &[i64]) -> laravel::db::Builder {
+        self.rows(key).filter(laravel::db::col(self.related).is_in(ids.to_vec()))
     }
 
     /// `attach($ids)`: a row for each id, in one insert, a repeated id's again.
@@ -5255,16 +5332,22 @@ impl JoinTable {
     }
 
     /// `detach($ids)`: how many rows it deleted; without ids, all of the model's.
-    pub async fn detach(&self, key: i64, ids: Value) -> laravel::Result<i64> {
-        if ids.is_null() {
-            let gone = self.rows(key).delete().await?;
-            return Ok(i64::try_from(gone).unwrap_or(i64::MAX));
+    /// `counted`: something reads the number.
+    pub async fn detach(&self, key: i64, ids: Value, counted: bool) -> laravel::Result<i64> {
+        let rows = if ids.is_null() {
+            self.rows(key)
+        } else {
+            let ids = join_ids(&ids)?;
+            if ids.is_empty() {
+                return Ok(0);
+            }
+            self.linked_to(key, &ids)
+        };
+        if counted {
+            return affected(rows.delete()).await;
         }
-        let ids = join_ids(&ids)?;
-        if ids.is_empty() {
-            return Ok(0);
-        }
-        self.remove(key, &ids).await
+        rows.delete().await?;
+        Ok(0)
     }
 
     /// `sync($ids)`, and with `keep` `syncWithoutDetaching($ids)`. PHP opens no transaction: what
@@ -5279,7 +5362,7 @@ impl JoinTable {
                     linked.iter().copied().enumerate().filter(|(_, id)| !ids.contains(id)).collect();
                 if !gone.is_empty() {
                     let ids: Vec<i64> = gone.iter().map(|(_, id)| *id).collect();
-                    self.remove(key, &ids).await?;
+                    self.linked_to(key, &ids).delete().await?;
                 }
                 detached = kept_keys(&gone);
             }
@@ -5299,7 +5382,7 @@ impl JoinTable {
         let mut detached = self.linked(key).await?;
         detached.retain(|id| ids.contains(id));
         if !detached.is_empty() {
-            self.remove(key, &detached).await?;
+            self.linked_to(key, &detached).delete().await?;
         }
         ids.retain(|id| !detached.contains(id));
         self.insert(key, &ids).await?;

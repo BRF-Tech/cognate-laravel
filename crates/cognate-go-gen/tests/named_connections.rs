@@ -1,5 +1,6 @@
-//! What an action does with a model of another connection than the current one, in both targets:
-//! the query that names it is translated, and what PHP does there afterwards is refused by name.
+//! What an action does with a model of a connection it names, in both targets: a query on the one
+//! the generated application sets up is translated, and what PHP does there afterwards is refused by
+//! name. A query on any other connection is refused itself, before the action writes.
 
 use std::path::Path;
 
@@ -30,7 +31,9 @@ fn gaps(default: &str, body: &str) -> [Vec<String>; 2] {
     copy(&fixture.join("app"), &app_dir);
     std::fs::write(
         app_dir.join("config/database.php"),
-        format!("<?php return ['default' => {default}];"),
+        format!(
+            "<?php return ['default' => {default}, 'connections' => ['reporting' => ['driver' => 'sqlite', 'database' => env('DB_DATABASE'), 'prefix' => '', 'foreign_key_constraints' => true]]];"
+        ),
     )
     .unwrap();
     let controller = app_dir.join("app/Http/Controllers/LogbookController.php");
@@ -78,7 +81,9 @@ fn gaps(default: &str, body: &str) -> [Vec<String>; 2] {
 }
 
 const SQLITE: &str = "'sqlite'";
-const FIRST: &str = "$barge = Barge::on('reporting')->firstOrFail();";
+/// The default connection has a name of the app's own, and a variable may say another.
+const OTHER: &str = "env('DB_CONNECTION', 'reporting')";
+const FIRST: &str = "$barge = Barge::on('sqlite')->firstOrFail();";
 const DONE: &str = "return response()->json(['done' => true]);";
 
 #[test]
@@ -96,7 +101,7 @@ fn what_uses_a_database_after_the_query_is_refused() {
             "$barge->delete()",
         ),
         (
-            format!("Barge::on('reporting')->firstOrFail()->delete(); {DONE}"),
+            format!("Barge::on('sqlite')->firstOrFail()->delete(); {DONE}"),
             "Barge->delete()",
         ),
         (
@@ -112,16 +117,16 @@ fn what_uses_a_database_after_the_query_is_refused() {
             "$barge->anchors()",
         ),
         (
-            "return response()->json(Barge::on('reporting')->get()->map(fn (Barge $b): int => $b->anchors->count()));".to_owned(),
+            "return response()->json(Barge::on('sqlite')->get()->map(fn (Barge $b): int => $b->anchors->count()));".to_owned(),
             "$b->anchors",
         ),
         (
-            format!("foreach (Barge::on('reporting')->get() as $b) {{ $b->update(['name' => 'x']); }} {DONE}"),
+            format!("foreach (Barge::on('sqlite')->get() as $b) {{ $b->update(['name' => 'x']); }} {DONE}"),
             "$b->update()",
         ),
         (format!("{FIRST} $this->sink($barge); {DONE}"), "$barge passed on"),
         (
-            format!("$barge = Barge::find(1) ?? Barge::on('reporting')->first(); $barge->delete(); {DONE}"),
+            format!("$barge = Barge::find(1) ?? Barge::on('sqlite')->first(); $barge->delete(); {DONE}"),
             "$barge->delete()",
         ),
     ] {
@@ -137,25 +142,129 @@ fn what_uses_a_database_after_the_query_is_refused() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// The Go target has the app's default connection alone, and says so.
 #[test]
 fn what_uses_no_database_after_the_query_is_translated() {
     let mut bad = Vec::new();
     for body in [
         format!("{FIRST} return response()->json($barge);"),
-        "return response()->json(Barge::on('reporting')->with('anchors')->orderBy('id')->get());".to_owned(),
-        "$barge = Barge::on('reporting')->first(); if ($barge === null) { abort(404); } return response()->json(['name' => $barge->name]);".to_owned(),
-        "$all = Barge::on('reporting')->orderBy('id')->get(); return response()->json(['any' => $all->isNotEmpty(), 'names' => $all->map(fn (Barge $b): string => $b->name)]);".to_owned(),
-        format!("Barge::on('reporting')->where('name', 'a')->delete(); {DONE}"),
+        "return response()->json(Barge::on('sqlite')->with('anchors')->orderBy('id')->get());".to_owned(),
+        "$barge = Barge::on('sqlite')->first(); if ($barge === null) { abort(404); } return response()->json(['name' => $barge->name]);".to_owned(),
+        "$all = Barge::on('sqlite')->orderBy('id')->get(); return response()->json(['any' => $all->isNotEmpty(), 'names' => $all->map(fn (Barge $b): string => $b->name)]);".to_owned(),
+        format!("Barge::on('sqlite')->where('name', 'a')->delete(); {DONE}"),
         format!("$barge = Barge::firstOrFail(); $barge->delete(); {DONE}"),
     ] {
-        let [rust, go] = gaps(SQLITE, &body);
-        if !rust.is_empty() {
-            bad.push(format!("{body}\n  {rust:?}"));
+        for (n, found) in gaps(SQLITE, &body).iter().enumerate() {
+            if !found.is_empty() {
+                bad.push(format!("target {n}: {body}\n  {found:?}"));
+            }
         }
-        let named = body.contains("on('reporting')");
-        if named != go.iter().any(|g| g.contains("a connection other than the app's default")) {
-            bad.push(format!("Go: {body}\n  {go:?}"));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The generated application has PHP's default connection, by the name the files give it. A query
+/// on another is refused, whatever the action did before it and wherever the query is.
+#[test]
+fn a_query_on_a_connection_that_is_not_set_up_is_refused() {
+    const WRITE: &str = "Barge::query()->where('id', 1)->update(['name' => 'here']);";
+    let mut bad = Vec::new();
+    for (default, body, named) in [
+        (
+            SQLITE,
+            format!("$n = Barge::on('reporting')->count(); {DONE}"),
+            "`Barge` on `reporting`",
+        ),
+        // The same database may have two names: the generated application knows one.
+        (
+            SQLITE,
+            format!("$n = Barge::on('pgsql')->count(); {DONE}"),
+            "`Barge` on `pgsql`",
+        ),
+        (
+            OTHER,
+            format!("$n = Barge::on('sqlite')->count(); {DONE}"),
+            "`Barge` on `sqlite`",
+        ),
+        (
+            SQLITE,
+            format!("$n = Barge::on('tenant')->count(); {DONE}"),
+            "`Barge` on `tenant`",
+        ),
+        (
+            SQLITE,
+            format!("$b = Barge::on('reporting')->find(1); {DONE}"),
+            "`Barge` on `reporting`",
+        ),
+        (
+            SQLITE,
+            format!("{WRITE} $n = Barge::on('reporting')->count(); {DONE}"),
+            "`Barge` on `reporting`",
+        ),
+        (
+            SQLITE,
+            format!(
+                "{WRITE} Barge::on('reporting')->where('id', 1)->update(['name' => 'x']); {DONE}"
+            ),
+            "`Barge` on `reporting`",
+        ),
+        (
+            SQLITE,
+            format!("{WRITE} Barge::on('reporting')->where('id', 1)->delete(); {DONE}"),
+            "`Barge` on `reporting`",
+        ),
+        (
+            SQLITE,
+            format!("{WRITE} $b = Twin::on('reporting')->firstOrCreate(['name' => 'x']); {DONE}"),
+            "`Twin` on `reporting`",
+        ),
+        (
+            SQLITE,
+            format!(
+                "{WRITE} $b = Twin::on('reporting')->updateOrCreate(['name' => 'x'], ['depth' => 1]); {DONE}"
+            ),
+            "`Twin` on `reporting`",
+        ),
+        (
+            SQLITE,
+            format!(
+                "{WRITE} $b = Twin::on('reporting')->firstOrNew(['name' => 'x']); $b->save(); {DONE}"
+            ),
+            "`Twin` on `reporting`",
+        ),
+        (
+            SQLITE,
+            format!(
+                "\\Illuminate\\Support\\Facades\\DB::transaction(function () {{ {WRITE} Barge::on('reporting')->where('id', 1)->update(['name' => 'x']); }}); {DONE}"
+            ),
+            "`Barge` on `reporting`",
+        ),
+        (
+            SQLITE,
+            format!("{WRITE} $n = Logbook::query()->count(); {DONE}"),
+            "`Logbook` on `reporting`",
+        ),
+        (
+            SQLITE,
+            format!("{WRITE} $book = Logbook::find(1); {DONE}"),
+            "`Logbook` on `reporting`",
+        ),
+        (
+            SQLITE,
+            format!("{WRITE} $books = Logbook::with('above')->get(); {DONE}"),
+            "`Logbook` on `reporting`",
+        ),
+        (
+            SQLITE,
+            format!("$book = Logbook::on('other')->firstOrFail(); $book->touch(); {DONE}"),
+            "`Logbook` on `other`",
+        ),
+    ] {
+        for (n, found) in gaps(default, &body).iter().enumerate() {
+            let gap =
+                format!("query on a connection the generated application doesn't set up: {named}");
+            if !found.contains(&gap) {
+                bad.push(format!("target {n}: {body}\n  {found:?}"));
+            }
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
@@ -171,26 +280,12 @@ fn a_model_on_a_connection_of_its_own() {
     assert!(rust.is_empty(), "{rust:?}");
     assert!(go.is_empty(), "{go:?}");
     let own = "use of a model with a connection of its own without a query of its own: `Logbook`";
-    for default in [SQLITE, "env('DB_CONNECTION', 'reporting')"] {
-        for (n, found) in gaps(default, &write).iter().enumerate() {
-            assert!(
-                found.iter().any(|g| g == own),
-                "target {n}, {default}: {found:?}"
-            );
-        }
-    }
-    // `on()` takes the place of `$connection`, and the model keeps that one.
-    let moved = format!("$book = Logbook::on('other')->firstOrFail(); $book->touch(); {DONE}");
-    for found in gaps(SQLITE, &moved) {
-        assert!(
-            found.iter().any(|g| g.contains("`$book->touch()`")),
-            "{found:?}"
-        );
+    for (n, found) in gaps(OTHER, &write).iter().enumerate() {
+        assert!(found.iter().any(|g| g == own), "target {n}: {found:?}");
     }
 }
 
-/// A relation between two models of one connection is asked there. One that starts from a model
-/// `on()` took to another place isn't: the related model keeps the name of its own class.
+/// A relation between two models of one connection is asked there.
 #[test]
 fn a_relation_between_models_of_one_connection() {
     let first = "$book = Logbook::query()->firstOrFail();";
@@ -202,25 +297,11 @@ fn a_relation_between_models_of_one_connection() {
         // The query deletes the row by its key, on the model's connection.
         format!("{first} $book->delete(); {DONE}"),
     ] {
-        let [rust, go] = gaps(SQLITE, &body);
-        if !rust.is_empty() {
-            bad.push(format!("{body}\n  {rust:?}"));
-        }
-        if !go
-            .iter()
-            .any(|g| g.contains("a connection other than the app's default"))
-        {
-            bad.push(format!("Go: {body}\n  {go:?}"));
-        }
-    }
-    let moved =
-        "return response()->json(Logbook::on('other')->with('above')->orderBy('id')->get());";
-    for (n, found) in gaps(SQLITE, moved).iter().enumerate() {
-        if !found
-            .iter()
-            .any(|g| g.contains("with a connection of its own") && g.contains("`Logbook`"))
-        {
-            bad.push(format!("target {n}: {moved}\n  {found:?}"));
+        for (n, found) in gaps(OTHER, &body).iter().enumerate() {
+            // The Go target says of the table's `tinyint(1)` what it can't read, whoever asks.
+            if !found.iter().all(|g| g.contains("tinyint(1)")) {
+                bad.push(format!("target {n}: {body}\n  {found:?}"));
+            }
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));

@@ -80,7 +80,7 @@ pub async fn mixed() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn retire(Params(case): Params<String>) -> laravel::Result<Response> {
     let lists = serde_json::json!({ "with-null": [("CELADON".to_owned()), null], "one": [("CELADON".to_owned())] });
-    let retired = i64::try_from(Glaze::query().filter(Glaze::code.expr().is_not_in(crate::php::text_list(crate::php::json_index(lists.clone(), serde_json::json!(crate::php::json_leaf(&(case.clone()))?))?)?)).update_values(laravel::db::Values::new().set(Glaze::retired.name(), true).set(Glaze::updated_at.name(), Some(crate::clock::db_time(crate::clock::now())))).await?).unwrap_or(i64::MAX);
+    let retired = crate::php::affected(Glaze::query().filter(Glaze::code.expr().is_not_in(crate::php::text_list(crate::php::json_index(lists.clone(), serde_json::json!(crate::php::json_leaf(&(case.clone()))?))?)?)).update_values(laravel::db::Values::new().set(Glaze::retired.name(), true).set(Glaze::updated_at.name(), Some(crate::clock::db_time(crate::clock::now()))))).await?;
     Ok(Json(serde_json::json!({ "retired": (crate::php::json_finite(&(retired))?) })).checked()?.into_response())
 }
 

@@ -759,29 +759,151 @@ fn a_model_s_connection_counts_from_a_trait() {
     );
     let taken = generate(&tx, &[edit("use Pinned;"), pinned], None);
     for ((own, taken), target) in own.iter().zip(&taken).zip(TARGETS) {
-        let code = |g: &Generated| -> Vec<(String, String)> {
-            let ends = [".rs", ".go"];
-            let files = g
-                .files
-                .iter()
-                .filter(|f| ends.iter().any(|e| f.path.ends_with(e)));
-            files
-                .map(|f| (f.path.clone(), f.contents.clone()))
+        let gaps = |g: &Generated| -> Vec<(String, String)> {
+            let units = g.report.units.iter();
+            units
+                .flat_map(|u| u.gaps.iter().map(|g| (u.id.clone(), g.evidence.clone())))
+                .filter(|(_, evidence)| evidence.contains("`Order` on `ledger`"))
                 .collect()
         };
-        assert!(
-            code(own).iter().any(|(_, c)| c.contains("ledger")),
-            "{target}"
-        );
-        for (a, b) in code(own).iter().zip(&code(taken)) {
-            assert_eq!(a.0, b.0, "{target}");
-            assert!(
-                a.1.contains("ledger") == b.1.contains("ledger"),
-                "{target}: {}",
-                a.0
-            );
+        assert!(!gaps(own).is_empty(), "{target}");
+        assert_eq!(gaps(own), gaps(taken), "{target}");
+    }
+}
+
+/// How often the code outside the models asks for the rows of `model`, on Rust and on Go, in the
+/// files whose path has `within`.
+fn queries(got: &[Generated; 2], model: &str, within: &str) -> [usize; 2] {
+    let calls: [Vec<String>; 2] = [
+        ["::query(", "::find(", "::all("]
+            .map(|call| format!("{model}{call}"))
+            .into_iter()
+            .chain([format!("create!({model} {{")])
+            .collect(),
+        ["model.Query", "php.Find", "php.Create", "php.FirstOrCreate"]
+            .map(|call| format!("{call}[models.{model}]("))
+            .to_vec(),
+    ];
+    let count = |n: usize| {
+        let files = got[n].files.iter().filter(|f| {
+            (f.path.ends_with(".rs") || f.path.ends_with(".go"))
+                && !f.path.ends_with("_test.go")
+                && f.path.contains(within)
+                && !f.path.trim_start_matches("src/").starts_with("models")
+        });
+        files
+            .flat_map(|f| f.contents.lines())
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .map(|line| calls[n].iter().map(|c| line.matches(c).count()))
+            .map(Iterator::sum::<usize>)
+            .sum()
+    };
+    [count(0), count(1)]
+}
+
+/// A model on a connection the generated application doesn't set up is asked for nowhere, on both
+/// targets: in actions, transactions, jobs, commands, observers, policies, services and the app's
+/// functions, by a route's parameter, through a relation or as the user of a login.
+#[test]
+fn nothing_asks_a_connection_that_is_not_set_up() {
+    const POST: &str = "app/Policies/PostPolicy.php";
+    // A policy that asks for the rows of its model.
+    let policy = || {
+        Edit::In(
+            POST,
+            "        return $post->title !== '' && $user->name === 'editor';",
+            "        return Post::query()->where('title', $user->name)->exists();".to_owned(),
+        )
+    };
+    let mut wrong = Vec::new();
+    for (app, model, path, class, edits) in [
+        // An action, a job and a command.
+        (
+            "errors-app",
+            "Trashlet",
+            "app/Models/Trashlet.php",
+            "class Trashlet extends Model\n{\n",
+            vec![],
+        ),
+        // Transactions, jobs and functions of the app.
+        (
+            "tx-app",
+            "Order",
+            "app/Models/Order.php",
+            "class Order extends Model\n{\n",
+            vec![],
+        ),
+        // Relations and eager loads, from both sides.
+        (
+            "coll-app",
+            "Shelf",
+            "app/Models/Shelf.php",
+            "class Shelf extends Model\n{\n",
+            vec![],
+        ),
+        (
+            "coll-app",
+            "Book",
+            "app/Models/Book.php",
+            "class Book extends Model\n{\n",
+            vec![],
+        ),
+        // What an observer of another model writes, a route's parameter, and a service.
+        (
+            "routes-app",
+            "Logline",
+            "app/Models/Logline.php",
+            "class Logline extends Model\n{\n",
+            vec![],
+        ),
+        (
+            "routes-app",
+            "Barge",
+            "app/Models/Barge.php",
+            "class Barge extends Model\n{\n",
+            vec![],
+        ),
+        (
+            "routes-app",
+            "Coupon",
+            "app/Models/Coupon.php",
+            "class Coupon extends Model\n{\n",
+            vec![],
+        ),
+        // A policy, a job and a command; the user of a login.
+        (
+            "translate-app",
+            "Post",
+            "app/Models/Post.php",
+            "class Post extends Model\n{\n",
+            vec![policy()],
+        ),
+        (
+            "translate-app",
+            "User",
+            "app/Models/User.php",
+            "class User extends Authenticatable\n{\n",
+            vec![],
+        ),
+    ] {
+        let fixture = fixture(app);
+        let control = generate(&fixture, &edits, None);
+        let before = queries(&control, model, "");
+        // The Go target writes no policies.
+        if !edits.is_empty() && queries(&control, model, "polic")[0] == 0 {
+            wrong.push(format!("{app}: the policy asks nothing"));
+        }
+        let connection = format!("{class}    protected $connection = 'reporting';\n\n");
+        let edits: Vec<Edit> = edits
+            .into_iter()
+            .chain([Edit::In(path, class, connection)])
+            .collect();
+        let after = queries(&generate(&fixture, &edits, None), model, "");
+        if before.contains(&0) || after != [0, 0] {
+            wrong.push(format!("{app}, {model}: {before:?}, then {after:?}"));
         }
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// `getTenantKey()` of the app's own isn't the tenant's `id`.

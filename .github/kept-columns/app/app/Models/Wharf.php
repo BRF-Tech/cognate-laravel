@@ -11,6 +11,6 @@ class Wharf extends Model
 
     public function getConnectionName(): ?string
     {
-        return config('tenancy.database.central_connection');
+        return config('probe.blank');
     }
 }

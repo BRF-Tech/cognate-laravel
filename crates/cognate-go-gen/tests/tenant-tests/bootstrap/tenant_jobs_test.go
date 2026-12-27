@@ -172,6 +172,20 @@ func ownTables(sql string) string {
 // needs, so that a tenant's jobs go to the central table.
 func newTenantApp(t *testing.T, connection, on string) *tenantApp {
 	t.Helper()
+	a, err := startTenantApp(t, connection, on)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := queue.CreateTables(a.app.Context(t.Context())); err != nil {
+		t.Fatal(err)
+	}
+
+	return a
+}
+
+// startTenantApp is newTenantApp before its queue's tables, with the error that stops the start.
+func startTenantApp(t *testing.T, connection, on string) (*tenantApp, error) {
+	t.Helper()
 	a := &tenantApp{t: t, queue: connection}
 	read(t, "tenant-jobs-rows.json", &a.setup)
 	address := freshDatabase(t)
@@ -193,15 +207,12 @@ func newTenantApp(t *testing.T, connection, on string) *tenantApp {
 	}
 	app, err := laravel.New(bootstrap.Options())
 	if err != nil {
-		t.Fatal(err)
+		return a, err
 	}
 	t.Cleanup(func() { _ = app.Close() })
 	a.app = app
-	if err := queue.CreateTables(app.Context(t.Context())); err != nil {
-		t.Fatal(err)
-	}
 
-	return a
+	return a, nil
 }
 
 // redisPort names a Redis server the redis cases may use.
@@ -426,26 +437,32 @@ func TestAQueryInsideACentralOneIsNotMovedThere(t *testing.T) {
 }
 
 // TestAJobThatCantBeSentStopsBeforeTheMiddlewareWrites: the route's middleware keeps the access key's
-// last use, so the 501 of a queue without its table comes before it.
+// last use, so the 501 of a queue without its table comes before it. A database connection the app
+// hasn't got stops its start.
 func TestAJobThatCantBeSentStopsBeforeTheMiddlewareWrites(t *testing.T) {
-	var a *tenantApp
+	a, err := startTenantApp(t, "database", "nowhere")
+	if err == nil || !strings.Contains(err.Error(), "DB_QUEUE_CONNECTION") || !strings.Contains(err.Error(), `"nowhere"`) {
+		t.Errorf("on an unknown connection the start gave: %v", err)
+	}
+	keysUsed := func() string {
+		used, err := db.SelectOne[string](a.rows, "SELECT count(last_used_at)::text FROM tenant_south.access_keys")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return used
+	}
+	if used := keysUsed(); used != "0" {
+		t.Errorf("on an unknown connection: %s keys used", used)
+	}
 	send := func() (int, string) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/notes/1/seen", nil)
 		req.Header.Set("Accept", "application/json")
 		req.Header.Set("X-Access-Key", "south")
 		res := httptest.NewRecorder()
 		a.app.ServeHTTP(res, req)
-		used, err := db.SelectOne[string](a.rows, "SELECT count(last_used_at)::text FROM tenant_south.access_keys")
-		if err != nil {
-			t.Fatal(err)
-		}
 
-		return res.Code, used
-	}
-	// The app starts with a database connection it hasn't got.
-	a = newTenantApp(t, "database", "nowhere")
-	if status, used := send(); status != http.StatusNotImplemented || used != "0" {
-		t.Errorf("on an unknown connection: status %d, %s keys used", status, used)
+		return res.Code, keysUsed()
 	}
 	a = newTenantApp(t, "database", "pgsql")
 	a.reset()

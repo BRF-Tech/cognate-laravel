@@ -1,6 +1,8 @@
 <?php
 
 return [
+    // The environment of the test has the variable, and it is empty.
+    'blank' => env('KEPT_BLANK', 'sqlite'),
     'present' => 'set',
     'nothing' => null,
     'empty' => '',

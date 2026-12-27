@@ -1515,6 +1515,8 @@ impl Target for LaravelGo {
                 connection_name_test_go(
                     boot_test_go(refuses_404, parse_check_route(app, &not_rendered)),
                     app.driver,
+                    !job_code.is_empty(),
+                    !job_code.is_empty() && jobs_database_named(app.queue.as_ref()),
                 ),
                 app,
             ),
@@ -1675,6 +1677,13 @@ impl LaravelGo {
     }
 }
 
+/// Whether config/queue.php reads `DB_QUEUE_CONNECTION`, as Laravel's own does.
+fn jobs_database_named(q: Option<&cognate_gen::ir::QueueConfig>) -> bool {
+    q.and_then(|q| q.database.as_ref()).is_none_or(
+        |d| matches!(d, cognate_gen::ir::ConfigText::Env(var, _) if var == "DB_QUEUE_CONNECTION"),
+    )
+}
+
 /// `php/queues_app.go`: the app's queue connections, as `config/queue.php` gives them to a
 /// dispatch.
 fn queues_app(q: &cognate_gen::ir::QueueConfig) -> String {
@@ -1709,16 +1718,14 @@ fn queues_app(q: &cognate_gen::ir::QueueConfig) -> String {
     }
     s.push_str("\t}\n\n\treturn queueTarget{}, queueNotConfigured(name)\n}\n");
     // PHP reads DB_QUEUE_CONNECTION only where config/queue.php does.
-    let (database, named) = match &q.database {
-        None => ("\"\", false".to_owned(), true),
-        Some(ConfigText::Literal(v)) => (format!("{}, true", quote(v)), false),
-        Some(ConfigText::Env(var, d)) => (
-            format!(
-                "queueSetting({}, {}), true",
-                quote(var),
-                quote(d.as_deref().unwrap_or_default())
-            ),
-            var == "DB_QUEUE_CONNECTION",
+    let named = jobs_database_named(Some(q));
+    let database = match &q.database {
+        None => "\"\", false".to_owned(),
+        Some(ConfigText::Literal(v)) => format!("{}, true", quote(v)),
+        Some(ConfigText::Env(var, d)) => format!(
+            "queueSetting({}, {}), true",
+            quote(var),
+            quote(d.as_deref().unwrap_or_default())
         ),
     };
     let body = if q.central {
@@ -3089,7 +3096,19 @@ fn read_models_test_go(test: String, app: &App) -> String {
 
 /// `main_test.go` with TestPHPsConnectionNameStartsTheApp: a setting may name PHP's default database
 /// connection, and Laravel Go starts with no connection of that name.
-fn connection_name_test_go(mut test: String, driver: Driver) -> String {
+/// With TestAConnectionTheAppDoesNotHaveStopsTheStart: another name does. The queue's settings count
+/// where the app sends jobs (`jobs`), and DB_QUEUE_CONNECTION where config/queue.php reads it (`named`).
+fn connection_name_test_go(mut test: String, driver: Driver, jobs: bool, named: bool) -> String {
+    if !test.contains("\t\"strings\"\n") {
+        test = test.replace(
+            "\t\"net/http/httptest\"\n",
+            "\t\"net/http/httptest\"\n\t\"strings\"\n",
+        );
+    }
+    let _ = write!(
+        test,
+        "\n// TestAConnectionTheAppDoesNotHaveStopsTheStart: sessions, a cache or a queue in the database, on a\n// connection the app doesn't have, stop the start, and the error has both names. No name, and another\n// driver, start it.\nfunc TestAConnectionTheAppDoesNotHaveStopsTheStart(t *testing.T) {{\n\tfor name, c := range map[string]struct {{\n\t\tdriver, other string\n\t\tstops         bool\n\t}}{{\n\t\t\"DB_QUEUE_CONNECTION\":        {{\"QUEUE_CONNECTION\", \"sync\", {named}}},\n\t\t\"DB_QUEUE_FAILED_CONNECTION\": {{\"QUEUE_CONNECTION\", \"sync\", {jobs}}},\n\t\t\"SESSION_CONNECTION\":         {{\"SESSION_DRIVER\", \"memory\", true}},\n\t\t\"DB_CACHE_CONNECTION\":        {{\"CACHE_STORE\", \"memory\", true}},\n\t\t\"DB_CACHE_LOCK_CONNECTION\":   {{\"CACHE_STORE\", \"memory\", true}},\n\t}} {{\n\t\tfor _, ask := range []struct {{\n\t\t\tdriver, connection string\n\t\t\tstops              bool\n\t\t}}{{{{\"database\", \"nowhere\", c.stops}}, {{\"database\", \"\", false}}, {{c.other, \"nowhere\", false}}}} {{\n\t\t\tt.Run(name+\"=\"+ask.connection+\" on \"+ask.driver, func(t *testing.T) {{\n\t\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\t\tt.Setenv(c.driver, ask.driver)\n\t\t\t\tt.Setenv(name, ask.connection)\n\t\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\t\tif err == nil {{\n\t\t\t\t\t_ = app.Close()\n\t\t\t\t}}\n\t\t\t\tif (err != nil) != ask.stops || err != nil && (!strings.Contains(err.Error(), name) || !strings.Contains(err.Error(), `\"nowhere\"`)) {{\n\t\t\t\t\tt.Fatalf(\"stops %t: %v\", ask.stops, err)\n\t\t\t\t}}\n\t\t\t}})\n\t\t}}\n\t}}\n}}\n"
+    );
     let _ = write!(
         test,
         "\n// TestPHPsConnectionNameStartsTheApp: PHP takes its default database connection's name in these\n// settings. Laravel Go has no connection of that name.\nfunc TestPHPsConnectionNameStartsTheApp(t *testing.T) {{\n\tfor name, store := range map[string][2]string{{\n\t\t\"DB_QUEUE_CONNECTION\":        {{\"QUEUE_CONNECTION\", \"database\"}},\n\t\t\"DB_QUEUE_FAILED_CONNECTION\": {{\"QUEUE_CONNECTION\", \"database\"}},\n\t\t\"SESSION_CONNECTION\":         {{\"SESSION_DRIVER\", \"database\"}},\n\t\t\"DB_CACHE_CONNECTION\":        {{\"CACHE_STORE\", \"database\"}},\n\t\t\"DB_CACHE_LOCK_CONNECTION\":   {{\"CACHE_STORE\", \"database\"}},\n\t}} {{\n\t\tt.Run(name, func(t *testing.T) {{\n\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\tt.Setenv(store[0], store[1])\n\t\t\tt.Setenv(name, {})\n\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\tif err != nil {{\n\t\t\t\tt.Fatal(err)\n\t\t\t}}\n\t\t\tif err := app.Close(); err != nil {{\n\t\t\t\tt.Fatal(err)\n\t\t\t}}\n\t\t}})\n\t}}\n}}\n",
@@ -3651,7 +3670,7 @@ fn bootstrap(
     }
     let _ = writeln!(
         s,
-        "\t// PHP's default database connection has no name in Laravel Go, which would refuse to start.\n\tunnamed := func(connection *string) {{\n\t\tif *connection == env.String(\"DB_CONNECTION\", {}) {{\n\t\t\t*connection = \"\"\n\t\t}}\n\t}}\n\tunnamed(&cfg.Cache.Connection)\n\tunnamed(&cfg.Cache.LockConnection)\n\tif cfg.Session.Driver == \"database\" {{\n\t\tunnamed(&cfg.Session.Connection)\n\t}}",
+        "\t// PHP's default database connection has no name in Laravel Go, which would refuse to start.\n\tunnamed := func(connection *string) {{\n\t\tif *connection == env.String(\"DB_CONNECTION\", {}) {{\n\t\t\t*connection = \"\"\n\t\t}}\n\t}}\n\tif cfg.Cache.Store == \"database\" || cfg.Cache.Store == \"failover\" {{\n\t\tunnamed(&cfg.Cache.Connection)\n\t\tunnamed(&cfg.Cache.LockConnection)\n\t}} else {{\n\t\t// Nothing is kept there.\n\t\tcfg.Cache.Connection, cfg.Cache.LockConnection = \"\", \"\"\n\t}}\n\tif cfg.Session.Driver == \"database\" {{\n\t\tunnamed(&cfg.Session.Connection)\n\t}}",
         quote(default_connection)
     );
     if jobs.is_empty() {

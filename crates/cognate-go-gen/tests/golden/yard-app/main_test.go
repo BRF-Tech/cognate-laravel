@@ -6,6 +6,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -30,6 +31,41 @@ func TestTheAppStarts(t *testing.T) {
 	app.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/cognate-go-boot-check", nil))
 	if res.Code != http.StatusNotFound {
 		t.Fatalf("GET /cognate-go-boot-check: %d, want 404\n%s", res.Code, res.Body)
+	}
+}
+
+// TestAConnectionTheAppDoesNotHaveStopsTheStart: sessions, a cache or a queue in the database, on a
+// connection the app doesn't have, stop the start, and the error has both names. No name, and another
+// driver, start it.
+func TestAConnectionTheAppDoesNotHaveStopsTheStart(t *testing.T) {
+	for name, c := range map[string]struct {
+		driver, other string
+		stops         bool
+	}{
+		"DB_QUEUE_CONNECTION":        {"QUEUE_CONNECTION", "sync", false},
+		"DB_QUEUE_FAILED_CONNECTION": {"QUEUE_CONNECTION", "sync", false},
+		"SESSION_CONNECTION":         {"SESSION_DRIVER", "memory", true},
+		"DB_CACHE_CONNECTION":        {"CACHE_STORE", "memory", true},
+		"DB_CACHE_LOCK_CONNECTION":   {"CACHE_STORE", "memory", true},
+	} {
+		for _, ask := range []struct {
+			driver, connection string
+			stops              bool
+		}{{"database", "nowhere", c.stops}, {"database", "", false}, {c.other, "nowhere", false}} {
+			t.Run(name+"="+ask.connection+" on "+ask.driver, func(t *testing.T) {
+				t.Setenv("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+				t.Setenv("COGNATE_BRIDGE_URL", "http://127.0.0.1:9")
+				t.Setenv(c.driver, ask.driver)
+				t.Setenv(name, ask.connection)
+				app, err := laravel.New(bootstrap.Options())
+				if err == nil {
+					_ = app.Close()
+				}
+				if (err != nil) != ask.stops || err != nil && (!strings.Contains(err.Error(), name) || !strings.Contains(err.Error(), `"nowhere"`)) {
+					t.Fatalf("stops %t: %v", ask.stops, err)
+				}
+			})
+		}
 	}
 }
 

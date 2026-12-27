@@ -583,14 +583,25 @@ One `#[model]` struct per PHP model:
   with `on()` or the model has another one than the central connection. A known limit: on
   PostgreSQL an observer with a query is still this gap, and what writes such a model there answers
   501.
-- **A model of another connection** keeps it in PHP: what `Quay::on('reporting')` finds or makes is
+- **A query on another connection** than the ones the generated application sets up is a gap in both
+  targets, `query on a connection the generated application doesn't set up`. It sets up PHP's default
+  connection, under the name `config/database.php` gives it, which is stancl/tenancy's central one
+  too, and a tenant's own where the tenant starts. A second connection, one to the same database
+  under another name included, needs PHP: `Quay::on('reporting')`, a model with `protected $connection
+  = 'reporting'`, a relation to it, a route binding, a login, a job property and an `exists` or
+  `unique` rule of it. The action answers 501 before it writes, on the default connection too, and
+  so do the jobs, commands, observers and services with such a query. A connection a setting names is
+  one of them, but for `config('tenancy.database.central_connection')` where the config files give it
+  the default connection's name or read both from one variable. An ability of a policy with one
+  denies, as every ability that isn't translated does.
+- **A model of a named connection** keeps it in PHP: what `Quay::on('pgsql')` finds or makes is
   saved, deleted, read again and followed to its relations there, whatever the current connection
   is. The generated model has no connection, so the query runs on the named one, and so does the
   `save()` of what its `firstOrNew()` gave; the columns can be read and answered. `create()` there
   and every other use (`save()`, `update()`, `delete()`, `increment()`, `refresh()`, a relation, the
   model given to a function, a job, an event, a view or a resource) is a gap, `use of a model read on
   a named connection`, before the action writes. A model with a connection of its own (`protected
-  $connection = 'reporting'`, `getConnectionName()`, stancl/tenancy's central models, with or
+  $connection = 'pgsql'`, `getConnectionName()`, stancl/tenancy's central models, with or
   without a tenant) is the same: its queries name the connection, `on()` changes it only where
   `$connection` gives it, and a `belongsTo`, `hasOne` or `hasMany` between two models of the same
   connection is read there. Its other relations, its `create()` and `save()`, a route binding, a login,
@@ -598,8 +609,7 @@ One `#[model]` struct per PHP model:
   names that connection as the default without `env()` and the app has no tenants, it is the
   default one, and nothing changes. On MySQL that holds for `$connection = 'mysql'` with `env()`
   too, and a model with any other connection than that one and the central one stays in PHP
-  ([MySQL connection settings](#mysql-connection-settings)). The Go target has the app's default connection alone: a query
-  on another one answers 501.
+  ([MySQL connection settings](#mysql-connection-settings)).
 - **A tenant's attributes** (stancl/tenancy's tenant model, or an app model with its
   `VirtualColumn` or `HasDataColumn`): PHP spreads the row's `data` column over the attributes, so
   the generated model keeps only `id`, where `getCustomColumns()` is the package's own or a literal
@@ -1132,7 +1142,8 @@ routes) isn't translated: those routes are forwarded whole and PHP runs it there
 - `if (! $x) { abort(...) }` and `if (! $x || <condition>) { abort(...) }` on an optional value:
   `let Some(x) = x else { ... }`, after which `$x` is the value (`$x->field` reads work);
 - `Model::on('connection')->where(..)->first()` and `Model::on('connection')->find($key)`: the
-  query runs on that connection (`laravel::db::using_connection`);
+  query runs on that connection (`laravel::db::using_connection`), where the generated application
+  sets it up;
 - `$model->field === null` / `!== null` on a nullable column of any type;
 - `$model->forceFill([...])->saveQuietly()`: written only when a value changed, `updated_at` with it
   (a plain `save()` fires the model's events, so it stays a gap there);
@@ -1853,6 +1864,18 @@ Tests: each generated file that raises a guard asserts it with `src/errors.rs`'s
 `guard_tests::assert_guard`, and `what_isnt_translated_answers_through_one_helper` (both targets)
 reads every golden app's source for a guard raised another way.
 
+<a id="connections-a-setting-names"></a>
+
+### Connections a setting names
+
+The generated app has the one database connection `DB_CONNECTION` names. With `SESSION_DRIVER`,
+`CACHE_STORE` or `QUEUE_CONNECTION` on the database, `SESSION_CONNECTION`, `DB_CACHE_CONNECTION`,
+`DB_CACHE_LOCK_CONNECTION`, `DB_QUEUE_CONNECTION` and `DB_QUEUE_FAILED_CONNECTION` may name another. PHP
+opens it; the generated app doesn't start, on both targets, and the error has the setting and the
+connection: a request would fail there after its first write. An empty name is the default connection.
+The queue's settings count in an app that sends jobs. A job sent to another queue connection than the
+default one is asked for before the request writes, and answers 501.
+
 ### A 501 after a write
 
 A known limit. The generated code doesn't put a handler's writes into a transaction PHP doesn't
@@ -1864,6 +1887,9 @@ write ([Validated inputs](#validated-inputs)) and nothing is written. These stay
 - a stored value the generated model checks when it is read;
 - what a function or service of the app checks when it is called after a write;
 - a view rendered after a write;
+- in a queued job, whether `config('tenancy.database.central_connection')` names a connection the
+  generated application has. The environment decides that when the application runs. A handler or a
+  function of the app asks before its own first write;
 - the same in a queued job the handler sends, which the `sync` queue runs in the request. The
   report names the job, too.
 
@@ -2222,7 +2248,8 @@ that request's future, so two requests never see each other's time).
   ("Carbon method that changes a date another variable holds"). A count that isn't an integer
   (Carbon adds fractions by its own rules), a date given as text, named arguments: gaps.
 - A time after 9999-12-30T22:00:00Z that a column holds (the last one jiff's `Timestamp` has)
-  answers 501 on the Rust target where the row is read. The Go target reads it as PHP does.
+  answers 501 on the Rust target where the row is read, whether or not the app's exception handler
+  is translated. The Go target reads it as PHP does.
 - A date beyond the years -9999..9999 (jiff's range; PHP goes on) answers 501 at run time (a
   [run-time guard](#run-time-guards)).
 
@@ -3349,6 +3376,15 @@ columns to literals there, as in `$user->email_verified_at = null;`. It is one `
 columns in it when the asked one changed. An `else`, other statements in the block, or a column
 `fill()` doesn't set answers 501, and so does `update($data, [..])` with options.
 
+### How many rows a mass write wrote
+
+`Model::query()->..->update([..])` and `->delete()`, and a many-to-many relation's `detach()`, give
+the number of rows. laravel-rust takes SQLite's `total_changes()`, which also counts the rows that
+triggers and the actions of foreign keys (`ON DELETE CASCADE`) wrote; PHP takes `changes()`, which
+doesn't. Where the code reads the number, `crate::php::affected` runs the write in a transaction (a
+savepoint inside another) on SQLite and asks that connection for its `changes()`. A number nothing
+reads isn't asked for, and PostgreSQL, MySQL and the Go target count as PHP does.
+
 ### Soft deletes
 
 Neither Laravel Go nor Laravel Rust has a query scope for `SoftDeletes`, so the generated code
@@ -3750,6 +3786,9 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
   middleware runs. While the queue can't be used, such a route answers 501 also to a request the
   middleware would refuse. A job that a later middleware sends is checked where that middleware
   starts.
+- `QUEUE_CONNECTION` on a queue in the database whose `DB_QUEUE_CONNECTION` or
+  `DB_QUEUE_FAILED_CONNECTION` names a connection the app doesn't have [stops the
+  start](#connections-a-setting-names).
 - What fails after that fails as in PHP: an after-commit job whose push fails leaves
   `DB::transaction()` as an error, with the rows committed.
 

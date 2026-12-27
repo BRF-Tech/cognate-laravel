@@ -1,8 +1,10 @@
 <?php
 // ask.php <port> <dsn> <out>: every request over the same rows; the answers and what the table holds after each.
+// ASK_REPORTING is the DSN of the second connection's database. ASK_PART=late asks for late times alone.
 // The rows hold values Eloquent finds equal to the ones sent, written in another way.
 [$_, $port, $dsn, $out] = $argv;
 $d = new PDO($dsn, getenv('ASK_USER') ?: null, getenv('ASK_PASSWORD') ?: null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 10]);
+$reporting = new PDO(getenv('ASK_REPORTING'), getenv('ASK_USER') ?: null, getenv('ASK_PASSWORD') ?: null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 10]);
 $pg = str_starts_with($dsn, 'pgsql');
 $b = fn (?int $n) => $n === null ? 'NULL' : ($pg ? ($n ? 'true' : 'false') : $n);
 // The columns each update names: Eloquent writes the ones that changed, so what another request
@@ -16,10 +18,19 @@ foreach (['name', 'active', 'spare', 'payload', 'lit_at', 'updated_at'] as $c) {
         $d->exec("CREATE TRIGGER mark_$c AFTER UPDATE OF $c ON lanterns BEGIN INSERT INTO marks VALUES ('$c'); END");
     }
 }
-$seed = function () use ($d, $b, $pg) {
+$seed = function () use ($d, $b, $pg, $reporting) {
+    $reporting->exec('DELETE FROM lanterns');
+    $reporting->exec("INSERT INTO lanterns (id, name) VALUES (1, 'a'), (2, 'far')");
+    if ($pg) {
+        $reporting->query("SELECT setval('lanterns_id_seq', 4)")->fetchAll();
+    }
     foreach (['tags', 'crates', 'shelves', 'lanterns'] as $t) {
         $d->exec("DELETE FROM $t");
     }
+    $d->exec('DELETE FROM ropes');
+    $d->exec('DELETE FROM moorings');
+    $d->exec("INSERT INTO moorings (id, name) VALUES (1, 'a'), (2, 'a'), (3, 'b')");
+    $d->exec("INSERT INTO ropes (id, mooring_id, name) VALUES (1, 1, 'a'), (2, 1, 'a'), (3, 1, 'b'), (4, 3, 'c')");
     $d->exec('DELETE FROM marks');
     $d->exec('DELETE FROM keepers');
     $d->exec('DELETE FROM leases');
@@ -181,10 +192,12 @@ foreach ([1, 3] as $id) {
 }
 // A time past the last one of year 9999 in every zone: read, shown, kept and sent.
 $late = "UPDATE lanterns SET lit_at = '9999-12-31 23:59:59' WHERE id = 1";
+$lates = [];
 foreach (['lanterns', 'lanterns/1/page/lit', 'lanterns/1/page/litIso', 'lanterns/1/read', 'lanterns/1/iso'] as $path) {
-    $cases[] = ['GET', $path, null, $late];
+    $lates[] = ['GET', $path, null, $late];
 }
-$cases[] = ['PUT', 'lanterns/1/name', ['name' => 'new'], $late];
+$lates[] = ['PUT', 'lanterns/1/name', ['name' => 'new'], $late];
+array_push($cases, ...$lates);
 foreach (['9999-12-31 23:59:59', '9999-12-31 21:59:59', '9999-12-30 21:59:59', '9999-12-30 22:00:01', '9999-12-30 23:00:01'] as $at) {
     $cases[] = ['PUT', 'lanterns/1', ['name' => 'a', 'lit_at' => $at]];
 }
@@ -194,14 +207,42 @@ foreach (['ada', '7'] as $id) {
         $cases[] = ['POST', "keepers/$id/name", ['name' => $name], fn () => "UPDATE keepers SET created_at = '2026-01-02 03:04:05', updated_at = '".gmdate('Y-m-d H:i:s')."'"];
     }
 }
+// The second connection of config/database.php, which has rows of its own.
+foreach (['', '/on', '/sqlite', '/pgsql', '/loaded', '/1/shown', '/9/shown', '/2/bound'] as $path) {
+    $cases[] = ['GET', "tides$path", null];
+}
+foreach (['tides/here', 'tides/change', 'tides/both', 'tides/read', 'tides/together', 'tides/made', 'tides/service', 'tides/serviceWrites', 'tides/free', 'lanterns/1/tides'] as $path) {
+    foreach (['a', 'b', 'far'] as $name) {
+        $cases[] = ['POST', $path, ['name' => $name]];
+    }
+}
+// How many rows a mass write wrote: a trigger's and a foreign key's aren't its own.
+foreach (['moorings/gone', 'moorings/ropes', 'moorings/both'] as $path) {
+    foreach (['a', 'b', 'far'] as $name) {
+        $cases[] = ['POST', $path, ['name' => $name]];
+    }
+}
+$central = array_map(fn ($name) => ['POST', 'coves', ['name' => $name]], ['a', 'far']);
+array_push($cases, ...$central);
+foreach ([2, 4] as $id) {
+    $cases[] = ['POST', 'tides/listed', ['id' => $id]];
+}
+// An application whose exception handler isn't translated: the late times, a row without one, an
+// action that fails in PHP, and the central connection, whose name the generated one isn't given.
+if (getenv('ASK_PART') === 'late') {
+    $cases = [['GET', 'lanterns', null], ['GET', 'lanterns/2/iso', null], ['GET', 'lanterns/3/iso', null], ...$lates, ...$central];
+}
 $clean = fn (string $s) => preg_replace_callback('/(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?Z?/', fn ($m) => abs(strtotime("$m[1] $m[2] UTC") - time()) < 7200 ? 'NOW' : $m[0], $s);
 $r = [];
-$rows = function () use ($d) {
+$rows = function () use ($d, $reporting) {
     $rows = array_map(fn ($x) => json_encode(array_map(fn ($v, $i) => $v === null ? null : ($i === 0 && $v > 4 ? 'next' : (is_bool($v) ? (int) $v : (string) $v)), $x, array_keys($x))), $d->query('SELECT * FROM lanterns ORDER BY id')->fetchAll(PDO::FETCH_NUM));
-    foreach (['keepers', 'leases'] as $table) {
+    foreach (['keepers', 'leases', 'moorings', 'ropes'] as $table) {
         foreach ($d->query("SELECT * FROM $table ORDER BY id")->fetchAll(PDO::FETCH_NUM) as $x) {
             $rows[] = json_encode($x);
         }
+    }
+    foreach ($reporting->query('SELECT name FROM lanterns ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) as $name) {
+        $rows[] = "reporting: $name";
     }
 
     return $rows;

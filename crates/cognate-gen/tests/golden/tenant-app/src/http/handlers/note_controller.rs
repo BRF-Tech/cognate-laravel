@@ -93,7 +93,7 @@ pub async fn archive(Params(id_text): Params<String>) -> laravel::Result<Respons
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn following(Params(id_text): Params<String>) -> laravel::Result<Response> {
     let id = crate::php::route_int(id_text.clone(), "App\\Http\\Controllers\\NoteController::following(): Argument #1 ($id) must be of type int, string given".to_owned())?;
-    Ok(Json(crate::php::json_finite(&(laravel::db::using_connection("pgsql".to_owned(), async { Ok::<_, laravel::Error>(Note::query().filter(Note::id.eq(Box::pin(crate::app_code::note_controller_next(id)).await?)).first().await?) }).await?))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(laravel::db::using_connection(laravel::config().database.default.clone(), async { Ok::<_, laravel::Error>(Note::query().filter(Note::id.eq(Box::pin(crate::app_code::note_controller_next(id)).await?)).first().await?) }).await?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\NoteController@seen` (app/Http/Controllers/NoteController.php:27).

@@ -1628,6 +1628,56 @@ pub(crate) fn says(facts: &Facts, key: &str, text: &str) -> bool {
     )
 }
 
+/// Whether the generated application sets up the database connection a query names: a name, or
+/// `config:` and the key of the setting that has it. It has PHP's default connection, which is
+/// stancl/tenancy's central one too, and makes a tenant's own where the tenant starts, under a name
+/// PHP doesn't know. A query on any other, one to the same database included, is a gap in both
+/// targets (`body_central.rs`).
+pub(crate) fn sets_up(facts: &Facts, driver: ir::Driver, name: &str) -> bool {
+    let default = default_connection(facts, driver);
+    let Some(key) = name.strip_prefix("config:") else {
+        return name == default;
+    };
+    // Two settings are one connection where the files give both the same name, or read both from
+    // one variable.
+    key == crate::models::CENTRAL_KEY
+        && match settings(facts, key).as_slice() {
+            [(_, _, ir::PhpConfigValue::Literal(ir::PhpLiteral::Str(central)))] => {
+                *central == default
+            }
+            [(_, _, ir::PhpConfigValue::Env { name: central, .. })] => {
+                match settings(facts, "database.default").as_slice() {
+                    [(_, _, ir::PhpConfigValue::Env { name, .. })] => name == central,
+                    // Laravel's own file.
+                    [] | [(_, _, ir::PhpConfigValue::Missing)] => central == "DB_CONNECTION",
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
+}
+
+/// The name of PHP's default connection, whose settings the generated application has
+/// ([`connection_settings`]).
+fn default_connection(facts: &Facts, driver: ir::Driver) -> String {
+    const KEY: &str = "database.default";
+    let name = match driver {
+        ir::Driver::Sqlite => "sqlite",
+        ir::Driver::Postgres => "pgsql",
+        ir::Driver::MySql => return "mysql".to_owned(),
+    };
+    let file = facts.parse("config/database.php");
+    if let Some(Connection::Own(own, _)) = file.as_ref().map(|f| php_connection(f.returned(), name))
+    {
+        return own.to_owned();
+    }
+    // The file has no such connection written out: its default is the one it names.
+    match settings(facts, KEY).as_slice() {
+        [(at, _, ir::PhpConfigValue::Literal(ir::PhpLiteral::Str(s)))] if at == KEY => s.clone(),
+        _ => name.to_owned(),
+    }
+}
+
 /// Whether `mysql`, the connection whose settings are read ([`mysql_settings`]), is the default one
 /// of an app generated for MySQL. The generated application starts with no other `DB_CONNECTION`.
 pub(crate) fn mysql_is_default(facts: &Facts) -> bool {

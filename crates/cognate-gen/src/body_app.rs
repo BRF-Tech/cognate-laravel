@@ -9868,8 +9868,9 @@ impl T<'_, '_> {
         }
     }
 
-    /// A gap where the files don't say which connection the model has: code computes it, or the
-    /// setting that names it may have no name when the application runs.
+    /// A gap where the files don't say which connection the model has (code computes it, or the
+    /// setting that names it may have no name when the application runs), or where it has one that
+    /// the generated application doesn't set up.
     pub(super) fn connection_is_known(&mut self, line: u32, class: &str) -> Option<()> {
         let facts = self.app()?.facts;
         match crate::models::own_connection(facts, class) {
@@ -9893,7 +9894,10 @@ impl T<'_, '_> {
                 );
                 None
             }
-            _ => Some(()),
+            _ => match self.pinned_connection(class) {
+                Some(name) => self.is_set_up(line, class, &name),
+                None => Some(()),
+            },
         }
     }
 

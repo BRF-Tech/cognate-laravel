@@ -14,7 +14,7 @@ use crate::body::E;
 use crate::body::app::AppE;
 use crate::body::upsert::{Cmp, DraftNew, DraftSave, UPSERTED, Upsert, exists_flag, set_flag, was};
 use crate::ir::{FieldType, Model};
-use crate::names::{self, string_literal as lit};
+use crate::names;
 
 thread_local! {
     /// The models of the app being written whose `id` isn't `Copy` (text): a query takes a copy of
@@ -195,10 +195,7 @@ fn on_connection(connection: &Option<String>, code: String, value: bool) -> Stri
     let Some(c) = connection else {
         return code;
     };
-    let conn = match c.strip_prefix("config:") {
-        Some(key) => super::setting_connection(key),
-        None => format!("{}.to_owned()", lit(c)),
-    };
+    let conn = super::connection(c);
     let observed = code.contains(CURRENT);
     let run = if value {
         format!(

@@ -30,7 +30,7 @@ pub async fn all_row() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn counted_row() -> laravel::Result<Response> {
-    let count = i64::try_from(Keg::query().filter(Keg::name.eq("old".to_owned())).delete().await?).unwrap_or(i64::MAX);
+    let count = crate::php::affected(Keg::query().filter(Keg::name.eq("old".to_owned())).delete()).await?;
     Ok(Json(serde_json::json!({ "count": (crate::php::json_finite(&(count))?) })).checked()?.into_response())
 }
 

@@ -91,8 +91,24 @@ fn literal(e: &E) -> &str {
     }
 }
 
+/// An expression whose value the statement drops: a write of many rows doesn't count them.
+fn effect(e: &E) -> String {
+    match e {
+        E::App(a) => match &**a {
+            AppE::Query(q) => query_counted(q, false),
+            AppE::Php {
+                op: "pivot_detach",
+                args,
+            } => join_table_call("pivot_detach", args, false),
+            _ => top(e),
+        },
+        _ => top(e),
+    }
+}
+
 /// `attach()`, `detach()`, `sync()` and `toggle()` of a many-to-many relation (`body_pivot.rs`).
-fn join_table_call(op: &str, args: &[E]) -> String {
+/// `counted`: something reads how many rows `detach()` deleted.
+fn join_table_call(op: &str, args: &[E], counted: bool) -> String {
     let [table, own, related, created, updated, key, ids] = args else {
         unreachable!("a join table, a key and ids");
     };
@@ -109,6 +125,8 @@ fn join_table_call(op: &str, args: &[E]) -> String {
     let keep = match op {
         "pivot_sync" => ", false",
         "pivot_keep" => ", true",
+        "pivot_detach" if counted => ", true",
+        "pivot_detach" => ", false",
         _ => "",
     };
     format!(
@@ -289,7 +307,7 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
             let _ = writeln!(s, "{ind}return Ok(());");
         }
         AppS::Effect(e) => {
-            let _ = writeln!(s, "{ind}let _ = {};", top(e));
+            let _ = writeln!(s, "{ind}let _ = {};", effect(e));
         }
         AppS::JsonSet { var, keys, value } => {
             let keys: Vec<String> = keys
@@ -1197,7 +1215,7 @@ pub fn app_expr(e: &AppE) -> String {
             [a, E::Str(k)] => format!("crate::php::json_has(&{}, {})", expr(a), lit(k)),
             _ => unreachable!("json_has takes an array and a key"),
         },
-        AppE::Php { op, args } if op.starts_with("pivot_") => join_table_call(op, args),
+        AppE::Php { op, args } if op.starts_with("pivot_") => join_table_call(op, args, true),
         AppE::Php {
             op: "with_pivots",
             args,
@@ -1223,6 +1241,13 @@ pub fn app_expr(e: &AppE) -> String {
                 format!("crate::php::only_stops({call})?")
             }
         }
+        AppE::Php {
+            op: "connection_named",
+            args,
+        } => match args.as_slice() {
+            [E::Str(key)] => super::connection(&format!("config:{key}")),
+            _ => unreachable!("connection_named takes a setting"),
+        },
         AppE::Php {
             op: op @ ("enum_from_text" | "opt_enum_from_text"),
             args,
@@ -2100,6 +2125,18 @@ fn clauses(q: &AppQuery) -> String {
 
 /// A query, run.
 fn query(q: &AppQuery) -> String {
+    query_counted(q, true)
+}
+
+/// A query, run. `counted`: something reads how many rows its `update()` or `delete()` wrote.
+fn query_counted(q: &AppQuery, counted: bool) -> String {
+    let rows = |write: String| {
+        if counted {
+            format!("crate::php::affected({write}).await?")
+        } else {
+            format!("i64::try_from({write}.await?).unwrap_or(i64::MAX)")
+        }
+    };
     let m = &q.model;
     let mut s = format!("{m}::query()");
     s.push_str(&clauses(q));
@@ -2184,7 +2221,7 @@ fn query(q: &AppQuery) -> String {
             format!("serde_json::json!(crate::php::hash_texts({s}.pluck({m}::{f}).await?))")
         }
         // Laravel's `Builder::delete()` / `update()`: one statement, no model events (v0.11).
-        QEnd::Delete => format!("i64::try_from({s}.delete().await?).unwrap_or(i64::MAX)"),
+        QEnd::Delete => rows(format!("{s}.delete()")),
         QEnd::PluckList(f) => format!("{s}.pluck({m}::{f}).await?"),
         QEnd::MySqlUpsert(write) => {
             let mut rows = Vec::new();
@@ -2207,7 +2244,7 @@ fn query(q: &AppQuery) -> String {
             for (f, v) in sets {
                 let _ = write!(values, ".set({m}::{f}.name(), {})", top(v));
             }
-            format!("i64::try_from({s}.update_values({values}).await?).unwrap_or(i64::MAX)")
+            rows(format!("{s}.update_values({values})"))
         }
         QEnd::GetFields(fields, true) => {
             let columns: Vec<String> = fields.iter().map(|(f, ..)| format!("{m}::{f}")).collect();
@@ -2263,10 +2300,7 @@ fn query(q: &AppQuery) -> String {
     let run = match &q.connection {
         None => run,
         Some(c) => {
-            let conn = match c.strip_prefix("config:") {
-                Some(key) => super::setting_connection(key),
-                None => format!("{}.to_owned()", lit(c)),
-            };
+            let conn = super::connection(c);
             format!(
                 "laravel::db::using_connection({conn}, async {{ Ok::<_, laravel::Error>({run}) }}).await?"
             )
@@ -2438,6 +2472,24 @@ mod tests {
                 encrypted: false,
             },
         }))
+    }
+
+    /// The rows of a mass delete are counted only where something reads their number.
+    #[test]
+    fn a_mass_delete_counts_its_rows_when_they_are_read() {
+        let write = E::App(Box::new(AppE::Query(Box::new(packets(
+            QEnd::Delete,
+            Vec::new(),
+            None,
+        )))));
+        assert_eq!(
+            top(&write),
+            "crate::php::affected(Packet::query().delete()).await?"
+        );
+        assert_eq!(
+            effect(&write),
+            "i64::try_from(Packet::query().delete().await?).unwrap_or(i64::MAX)"
+        );
     }
 
     const MISSING: &str =

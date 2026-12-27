@@ -1884,7 +1884,7 @@ fn analyze_with(
             && conn != "mysql"
         {
             p.model.notes.push(format!(
-                "PHP reads it on the `{conn}` connection; the struct uses the default connection. A translated query names the model's own connection, any other use of the model answers 501."
+                "PHP reads it on the `{conn}` connection; the struct uses the default connection. A use of the model on a connection the generated application doesn't set up answers 501."
             ));
         }
     }

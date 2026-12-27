@@ -26,8 +26,9 @@ pub fn native_csrf(errors: &mut laravel::errors::Errors) {
     });
 }
 
-/// Replace only a PostgreSQL numeric special-value decode error, before
-/// application callbacks. The diagnostic belongs to the guard, not the body.
+/// Replace only the driver's error for a column's value this code doesn't read
+/// (`crate::php::numeric_decode`), before application callbacks. The diagnostic belongs to the
+/// guard, not the body.
 fn numeric_response(response: Response, error: &laravel::Error) -> (Response, Option<laravel::Error>) {
     match crate::php::numeric_decode(error) {
         Some(guard) => (
@@ -38,8 +39,8 @@ fn numeric_response(response: Response, error: &laravel::Error) -> (Response, Op
     }
 }
 
-/// A PostgreSQL app with decimal fields and no custom exception renderer.
-pub fn respond_numeric(response: Response, error: &laravel::Error, _: &Request) -> Response {
+/// The answer of an app whose exception handler isn't translated: any other error keeps its own.
+pub fn respond_unread(response: Response, error: &laravel::Error, _: &Request) -> Response {
     numeric_response(response, error).0
 }
 

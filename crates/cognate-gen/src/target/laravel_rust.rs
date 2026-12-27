@@ -99,9 +99,18 @@ impl Target for LaravelRust {
             .as_ref()
             .map(|p| p.refused.iter().map(|n| lit(n)).collect())
             .unwrap_or_default();
+        let named = own_queue(app) && jobs_database_named(app);
         let mut boot = format!(
             "{}{}",
-            include_str!("../../templates/laravel-rust/boot.rs"),
+            include_str!("../../templates/laravel-rust/boot.rs")
+                .replace(
+                    "const SENDS_JOBS: bool = false;",
+                    &format!("const SENDS_JOBS: bool = {};", own_queue(app)),
+                )
+                .replace(
+                    "const QUEUE_NAMED: bool = false;",
+                    &format!("const QUEUE_NAMED: bool = {named};"),
+                ),
             include_str!("../../templates/laravel-rust/boot_cache_control.rs").replace(
                 "const REFUSED_PAGES: &[&str] = &[];",
                 &format!("const REFUSED_PAGES: &[&str] = &[{}];", refused.join(", ")),
@@ -526,6 +535,14 @@ impl Target for LaravelRust {
 /// Whether the app needs a queue's tables: it sends jobs, or has jobs a worker may run.
 fn own_queue(app: &App) -> bool {
     app.queue.is_some() || !app.jobs.is_empty()
+}
+
+/// PHP reads DB_QUEUE_CONNECTION only where config/queue.php does.
+fn jobs_database_named(app: &App) -> bool {
+    let database = app.queue.as_ref().and_then(|q| q.database.as_ref());
+    database.is_none_or(
+        |c| matches!(c, crate::ir::ConfigText::Env(var, _) if var == "DB_QUEUE_CONNECTION"),
+    )
 }
 
 /// The line a body that may send a job starts with (`crate::queueing::ready`): what this app can't
@@ -1666,10 +1683,16 @@ const PHP_ERRORS: &[(&str, &[&str])] = &[
 /// (`php_rs`), and one without them [`setting_reader`], where its code calls it.
 const CONFIG_TEXT: &str = "crate::php::config_text(";
 
-/// The name of the connection the setting `key` gives a model, checked when the query runs.
-pub(super) fn setting_connection(key: &str) -> String {
-    let key = lit(key);
-    format!("crate::php::connection_name({CONFIG_TEXT}{key})?, {key})?")
+/// The connection a query names (`config::sets_up`): the one a setting gives a model, checked when
+/// the query runs, or PHP's default one, which has the name DB_CONNECTION gives it here.
+pub(super) fn connection(name: &str) -> String {
+    match name.strip_prefix("config:") {
+        Some(key) => {
+            let key = lit(key);
+            format!("crate::php::connection_name({CONFIG_TEXT}{key})?, {key})?")
+        }
+        None => "laravel::config().database.default.clone()".to_owned(),
+    }
 }
 
 /// `config_text()` of an app without services, whose generated code reads only the settings that
@@ -2149,16 +2172,19 @@ fn app_rs(app: &App) -> String {
             }}
         }})"#,
     );
+    let _ = write!(
+        s,
+        "\n        // The connections the sessions, the cache and the queue name (src/php.rs).\n        .booted(|_| async {{ crate::php::known_connections({}, {}) }})",
+        own_queue(app),
+        if app.php_cache.is_some() {
+            "crate::php_cache::connection()"
+        } else {
+            "None"
+        }
+    );
     s.push_str(&connection_settings(app));
     if own_queue(app) {
-        // PHP reads DB_QUEUE_CONNECTION only where config/queue.php does.
-        let named = app
-            .queue
-            .as_ref()
-            .and_then(|q| q.database.as_ref())
-            .is_none_or(
-                |c| matches!(c, crate::ir::ConfigText::Env(var, _) if var == "DB_QUEUE_CONNECTION"),
-            );
+        let named = jobs_database_named(app);
         let _ = write!(
             s,
             "\n        // The `database` queue keeps its jobs in this app's own tables (src/queue_tables.rs).\n        .with_config(|config, env| {{\n            crate::queue_tables::configure(config, env.get::<String>(\"COGNATE_QUEUE_PREFIX\"), {named});\n        }})"
@@ -2343,15 +2369,9 @@ fn app_rs(app: &App) -> String {
             "\n        // {} (src/errors.rs).\n        .with_errors(|errors, _| {{\n            errors.respond(crate::errors::respond);\n        }})",
             parts.join(", then\n        // ")
         );
-    } else if app.driver == Driver::MySql
-        || (app.driver == Driver::Postgres
-            && app
-                .models
-                .iter()
-                .any(|m| m.fields.iter().any(|f| f.ty == FieldType::Decimal)))
-    {
+    } else {
         s.push_str(
-            "\n        .with_errors(|errors, _| {\n            errors.respond(crate::errors::respond_numeric);\n        })",
+            "\n        .with_errors(|errors, _| {\n            errors.respond(crate::errors::respond_unread);\n        })",
         );
     }
     if app.bridge.is_used() {
@@ -7285,12 +7305,9 @@ fn expr(e: &E) -> String {
         }
         E::Sha256(x) => format!("crate::http::middleware::sha256_hex(&{})", expr(x)),
         E::Now => "crate::clock::now()".to_owned(),
-        E::OnConnection(connection, inner) => format!(
+        E::OnConnection(name, inner) => format!(
             "laravel::db::using_connection({}, async {{ Ok::<_, laravel::Error>({}) }}).await?",
-            match connection.strip_prefix("config:") {
-                Some(key) => setting_connection(key),
-                None => lit(connection),
-            },
+            connection(name),
             expr(inner)
         ),
         E::Trans {

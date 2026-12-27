@@ -1,0 +1,11 @@
+        'reporting' => [
+            'driver' => env('DB_CONNECTION'),
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT'),
+            'database' => env('REPORTING_DATABASE'),
+            'username' => env('DB_USERNAME'),
+            'password' => '',
+            'charset' => 'utf8',
+            'prefix' => '',
+            'search_path' => 'public',
+        ],

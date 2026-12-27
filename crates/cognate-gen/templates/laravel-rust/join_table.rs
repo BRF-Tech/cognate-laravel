@@ -80,9 +80,8 @@ impl JoinTable {
         Ok(())
     }
 
-    async fn remove(&self, key: i64, ids: &[i64]) -> laravel::Result<i64> {
-        let gone = self.rows(key).filter(laravel::db::col(self.related).is_in(ids.to_vec())).delete().await?;
-        Ok(i64::try_from(gone).unwrap_or(i64::MAX))
+    fn linked_to(&self, key: i64, ids: &[i64]) -> laravel::db::Builder {
+        self.rows(key).filter(laravel::db::col(self.related).is_in(ids.to_vec()))
     }
 
     /// `attach($ids)`: a row for each id, in one insert, a repeated id's again.
@@ -92,16 +91,22 @@ impl JoinTable {
     }
 
     /// `detach($ids)`: how many rows it deleted; without ids, all of the model's.
-    pub async fn detach(&self, key: i64, ids: Value) -> laravel::Result<i64> {
-        if ids.is_null() {
-            let gone = self.rows(key).delete().await?;
-            return Ok(i64::try_from(gone).unwrap_or(i64::MAX));
+    /// `counted`: something reads the number.
+    pub async fn detach(&self, key: i64, ids: Value, counted: bool) -> laravel::Result<i64> {
+        let rows = if ids.is_null() {
+            self.rows(key)
+        } else {
+            let ids = join_ids(&ids)?;
+            if ids.is_empty() {
+                return Ok(0);
+            }
+            self.linked_to(key, &ids)
+        };
+        if counted {
+            return affected(rows.delete()).await;
         }
-        let ids = join_ids(&ids)?;
-        if ids.is_empty() {
-            return Ok(0);
-        }
-        self.remove(key, &ids).await
+        rows.delete().await?;
+        Ok(0)
     }
 
     /// `sync($ids)`, and with `keep` `syncWithoutDetaching($ids)`. PHP opens no transaction: what
@@ -116,7 +121,7 @@ impl JoinTable {
                     linked.iter().copied().enumerate().filter(|(_, id)| !ids.contains(id)).collect();
                 if !gone.is_empty() {
                     let ids: Vec<i64> = gone.iter().map(|(_, id)| *id).collect();
-                    self.remove(key, &ids).await?;
+                    self.linked_to(key, &ids).delete().await?;
                 }
                 detached = kept_keys(&gone);
             }
@@ -136,7 +141,7 @@ impl JoinTable {
         let mut detached = self.linked(key).await?;
         detached.retain(|id| ids.contains(id));
         if !detached.is_empty() {
-            self.remove(key, &detached).await?;
+            self.linked_to(key, &detached).delete().await?;
         }
         ids.retain(|id| !detached.contains(id));
         self.insert(key, &ids).await?;

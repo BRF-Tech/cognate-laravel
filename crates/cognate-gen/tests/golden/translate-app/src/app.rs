@@ -34,6 +34,8 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
+        // The connections the sessions, the cache and the queue name (src/php.rs).
+        .booted(|_| async { crate::php::known_connections(true, None) })
         // The session PHP's connection opens (config/database.php).
         .with_config(|config, env| {
             let database = &mut config.database;
