@@ -1,0 +1,296 @@
+{
+    "laravel": "13.15.0",
+    "stancl": "v3.10.0",
+    "cases": {
+        "central() returns": {
+            "status": 200,
+            "at": {
+                "inside": [
+                    null,
+                    "central"
+                ],
+                "after": [
+                    "one",
+                    "one"
+                ],
+                "middleware": [
+                    "one",
+                    "one"
+                ]
+            }
+        },
+        "run() returns": {
+            "status": 200,
+            "at": {
+                "inside": [
+                    "two",
+                    "two"
+                ],
+                "after": [
+                    "one",
+                    "one"
+                ],
+                "middleware": [
+                    "one",
+                    "one"
+                ]
+            }
+        },
+        "central() throws": {
+            "status": 200,
+            "at": {
+                "catch": [
+                    null,
+                    "central"
+                ],
+                "after": [
+                    null,
+                    "central"
+                ],
+                "middleware": [
+                    null,
+                    "central"
+                ]
+            }
+        },
+        "run() throws": {
+            "status": 200,
+            "at": {
+                "catch": [
+                    "two",
+                    "two"
+                ],
+                "after": [
+                    "two",
+                    "two"
+                ],
+                "middleware": [
+                    "two",
+                    "two"
+                ]
+            }
+        },
+        "central() throws inside DB::transaction()": {
+            "status": 200,
+            "at": {
+                "catch": [
+                    null,
+                    "central"
+                ],
+                "after": [
+                    null,
+                    "central"
+                ],
+                "middleware": [
+                    null,
+                    "central"
+                ]
+            }
+        },
+        "run() throws inside DB::transaction()": {
+            "status": 200,
+            "at": {
+                "catch": [
+                    "two",
+                    "two"
+                ],
+                "after": [
+                    "two",
+                    "two"
+                ],
+                "middleware": [
+                    "two",
+                    "two"
+                ]
+            }
+        },
+        "DB::transaction() throws inside central()": {
+            "status": 200,
+            "at": {
+                "catch": [
+                    null,
+                    "central"
+                ],
+                "after": [
+                    null,
+                    "central"
+                ],
+                "middleware": [
+                    null,
+                    "central"
+                ]
+            }
+        },
+        "DB::transaction() throws inside run()": {
+            "status": 200,
+            "at": {
+                "catch": [
+                    "two",
+                    "two"
+                ],
+                "after": [
+                    "two",
+                    "two"
+                ],
+                "middleware": [
+                    "two",
+                    "two"
+                ]
+            }
+        },
+        "run() throws inside central()": {
+            "status": 200,
+            "at": {
+                "catch": [
+                    "two",
+                    "two"
+                ],
+                "after": [
+                    "two",
+                    "two"
+                ],
+                "middleware": [
+                    "two",
+                    "two"
+                ]
+            }
+        },
+        "central() throws inside run()": {
+            "status": 200,
+            "at": {
+                "catch": [
+                    null,
+                    "central"
+                ],
+                "after": [
+                    null,
+                    "central"
+                ],
+                "middleware": [
+                    null,
+                    "central"
+                ]
+            }
+        },
+        "caught inside central()": {
+            "status": 200,
+            "at": {
+                "catch": [
+                    "two",
+                    "two"
+                ],
+                "after": [
+                    "one",
+                    "one"
+                ],
+                "middleware": [
+                    "one",
+                    "one"
+                ]
+            }
+        },
+        "caught inside run()": {
+            "status": 200,
+            "at": {
+                "catch": [
+                    null,
+                    "central"
+                ],
+                "after": [
+                    "one",
+                    "one"
+                ],
+                "middleware": [
+                    "one",
+                    "one"
+                ]
+            }
+        },
+        "finally": {
+            "status": 200,
+            "at": {
+                "finally": [
+                    null,
+                    "central"
+                ],
+                "after": [
+                    null,
+                    "central"
+                ],
+                "middleware": [
+                    null,
+                    "central"
+                ]
+            }
+        },
+        "rescue()": {
+            "status": 200,
+            "at": {
+                "rescue": [
+                    "two",
+                    "two"
+                ],
+                "after": [
+                    "two",
+                    "two"
+                ],
+                "middleware": [
+                    "two",
+                    "two"
+                ]
+            }
+        },
+        "a job sent from the catch": {
+            "status": 200,
+            "at": {
+                "job": [
+                    "two",
+                    "two"
+                ],
+                "after": [
+                    "two",
+                    "two"
+                ],
+                "middleware": [
+                    "two",
+                    "two"
+                ]
+            }
+        },
+        "a job's failed()": {
+            "status": 200,
+            "at": {
+                "failed": [
+                    null,
+                    "central"
+                ],
+                "after": [
+                    null,
+                    "central"
+                ],
+                "middleware": [
+                    null,
+                    "central"
+                ]
+            }
+        },
+        "central() throws, not caught": {
+            "status": 500,
+            "at": {
+                "middleware": [
+                    null,
+                    "central"
+                ]
+            }
+        },
+        "run() throws, not caught": {
+            "status": 500,
+            "at": {
+                "middleware": [
+                    "two",
+                    "two"
+                ]
+            }
+        }
+    }
+}
