@@ -447,6 +447,7 @@ COGNATE_BRIDGE_FORWARD=/admin,/livewire-4aeeedbb      # Rust: what may be forwar
 // config/cognate-bridge.php
 'forward' => [
     'prefixes' => ['/admin', '/livewire-4aeeedbb'],   // PHP: what it accepts forwarded
+    'routes' => ['POST posts'],                       // and the single routes it accepts by name
     'max_body' => 64 * 1024 * 1024,
 ],
 'connector' => [
@@ -454,6 +455,22 @@ COGNATE_BRIDGE_FORWARD=/admin,/livewire-4aeeedbb      # Rust: what may be forwar
     'previous_table' => env('COGNATE_CONNECTOR_PREVIOUS_TABLE'),  // the one before it, while a deploy rolls
 ],
 ```
+
+A prefix gives PHP every method of every path below it. To give it one route, forward by the
+route's ID instead: `cognate::forward::forward_route_to_php` with
+`ForwardRoute::Named("POST posts".into())`, or `Client.AnswerRoute(r, "POST posts")` in Go. The ID is the route's methods and URI as
+`php artisan route:list` shows them (`GET|HEAD posts/{post}`), with `//domain/` before the URI of
+a domain route. The app must list it (`PhpBridgeServiceProvider::forwarding_routes`,
+`Config.ForwardingRoutes`), PHP must list it in `forward.routes`, and PHP's router must match the
+request to that very route: its other methods and the paths below it stay closed. When PHP refuses
+the route, the answer is `502`, and none of the route's code ran.
+
+To find the route of a request, an app compiles PHP's route list (`cognate::FrontRoutes`,
+`front.Routes` in Go) and asks it before its own router runs. The list has every route in PHP's
+order, and says which ones PHP keeps. When the app can't tell the route, it lets PHP's router
+choose (`ForwardRoute::Router`, `Client.AnswerRouter`): a `POST` body over 1 MiB may hide a
+`_method`, and a request with another method on such a path gets PHP's `405`. PHP's router must
+then match a listed route.
 
 Livewire 4 derives its endpoint prefix from `APP_KEY`
 (`'/livewire-'.substr(hash('sha256', APP_KEY.'livewire-endpoint'), 0, 8)`); Livewire 3 uses
@@ -1299,7 +1316,8 @@ bridge's defenses, each covered by a test in
    Only paths under `cognate-bridge.forward.prefixes` (default: none) are forwarded, compared
    after percent-decoding as the router matches them, unless the forward names the connector's
    signed routing table: then only a route the table gives PHP (matched again by PHP's own
-   router before its middleware runs) or a fallback; `.` and `..` segments are `400`, and the
+   router before its middleware runs) or a fallback; or names one route: then only a route
+   `cognate-bridge.forward.routes` (default: none) lists, matched again in the same way. `.` and `..` segments are `400`, and the
    bridge's own prefix is never forwarded. The body isn't signed, because it is streamed: its
    length is in the envelope and must match `Content-Length` (no chunked bodies). PHP's answer
    carries a signature over the nonce and the status; the Rust app refuses an unsigned one
@@ -1445,6 +1463,11 @@ before the route's middleware runs. Otherwise it answers a signed `409` whose
 table      = "cognate-connector/v1/table\n" DIGEST     (key: HMAC-SHA256(APP_KEY bytes, "cognate-connector/v1/table"))
 directive  = "cognate-connector/v1/directive\n" NONCE "\n" STATUS "\n" hex(SHA-256(X-Cognate-Directive))
 ```
+
+A generated app's forward by name ([`http_forward`](#http_forward-routes-a-package-owns)) has the `route` key alone, or
+`fallback` (`approx`, `unmatched`) when PHP's router finds the route. PHP accepts it by
+`cognate-bridge.forward.routes`. An answer PHP gives before its router matches a
+route (maintenance mode, a global middleware's) is sent on as it is.
 
 `TARGET` is the original path and query as the browser sent them (`/admin/users?page=2`); the
 request goes to `/{prefix}/forward{TARGET}`, and PHP signs `TARGET` as it reads it from the

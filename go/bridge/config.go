@@ -69,6 +69,10 @@ type Config struct {
 	// forwarded. [Config.Forwarding] adds to it. The PHP side has its own list
 	// (cognate-bridge.forward.prefixes).
 	Forward []string
+	// ForwardRoutes lists the IDs of the PHP routes [Client.ForwardRoute] may forward to by name,
+	// such as "POST posts". [Config.ForwardingRoutes] adds to it. The PHP side has its own list
+	// (cognate-bridge.forward.routes).
+	ForwardRoutes []string
 	// ForwardMaxBody is the largest forwarded request body, in bytes.
 	ForwardMaxBody int64
 	// ForwardMaxConcurrency is how many forwarded requests may be in flight, bodies included.
@@ -212,6 +216,14 @@ func ParsePrefixes(list, appKey string) []string {
 // forwarded with or without the variable.
 func (c Config) Forwarding(appKey string, prefixes ...string) Config {
 	c.Forward = slices.Concat(c.Forward, ParsePrefixes(strings.Join(prefixes, ","), appKey))
+
+	return c
+}
+
+// ForwardingRoutes returns c with the IDs of PHP routes added to ForwardRoutes. A generated app
+// adds the routes it left to PHP.
+func (c Config) ForwardingRoutes(ids ...string) Config {
+	c.ForwardRoutes = slices.Concat(c.ForwardRoutes, ids)
 
 	return c
 }

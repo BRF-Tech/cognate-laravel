@@ -1,0 +1,77 @@
+package front
+
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+const post = "(?s)^/posts/(?:[^/]+)$"
+
+var routes = []Route{
+	{ID: "GET|HEAD posts", Methods: []string{"GET", "HEAD"}, Regex: "(?s)^/posts$"},
+	{ID: "POST posts", Methods: []string{"POST"}, Regex: "(?s)^/posts$", PHP: true},
+	{ID: "PUT posts/{post}", Methods: []string{"PUT"}, Regex: post, PHP: true},
+	{ID: "DELETE posts/{post}", Methods: []string{"DELETE"}, Regex: post},
+	{ID: "GET|HEAD keys", Methods: []string{"GET", "HEAD"}, Regex: "(?s)^/keys$", PHP: true},
+	{ID: "GET|HEAD //a.example.com/door", Methods: []string{"GET", "HEAD"}, Regex: "(?s)^/door$", HostRegex: `(?is)^a\.example\.com$`, PHP: true},
+}
+
+func TestOnePathHasTwoOwners(t *testing.T) {
+	rs, err := New(routes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	large := strings.Repeat("a", overrideBody+100)
+	for _, c := range []struct {
+		method, target, form string
+		want                 Choice
+	}{
+		{"GET", "/posts?page=2", "", Choice{}},
+		{"HEAD", "/posts", "", Choice{}},
+		{"POST", "/posts", "", Choice{Route: "POST posts"}},
+		{"POST", "/posts/", "title=a", Choice{Route: "POST posts"}},
+		{"DELETE", "/posts/7", "", Choice{}},
+		{"PUT", "/posts/7", "", Choice{Route: "PUT posts/{post}"}},
+		{"POST", "/posts/7", "_method=PUT", Choice{Route: "PUT posts/{post}"}},
+		{"POST", "/posts/7", "_method=DELETE", Choice{}},
+		{"POST", "/posts/7", large, Choice{Router: "approx"}},
+		// The app answers its own 405, 404 and OPTIONS. PHP does for a path of its own.
+		{"PATCH", "/posts", "", Choice{}},
+		{"GET", "/nothing", "", Choice{}},
+		{"GET", "/keys", "", Choice{Route: "GET|HEAD keys"}},
+		{"DELETE", "/keys", "", Choice{Router: "unmatched"}},
+		{"OPTIONS", "/keys", "", Choice{Router: "unmatched"}},
+		{"GET", "/door", "", Choice{}},
+	} {
+		for _, chunked := range []bool{false, true} {
+			r := httptest.NewRequest(c.method, c.target, strings.NewReader(c.form))
+			if c.form != "" {
+				r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			}
+			if chunked {
+				r.ContentLength = -1
+			}
+			name := c.method + " " + c.target
+			if got := rs.Choose(r, "localhost:8000", false); got != c.want || got.PHP() != (c.want != Choice{}) {
+				t.Errorf("%s: %+v, not %+v", name, got, c.want)
+			}
+			if sent, err := io.ReadAll(r.Body); err != nil || string(sent) != c.form {
+				t.Errorf("%s: %d bytes of the body are left, not %d (%v)", name, len(sent), len(c.form), err)
+			}
+		}
+	}
+
+	door := httptest.NewRequest(http.MethodGet, "/door", nil)
+	if got := rs.Choose(door, "A.example.com:8000", true); got.Route != "GET|HEAD //a.example.com/door" {
+		t.Errorf("the domain route: %+v", got)
+	}
+}
+
+func TestARegexThatDoesntCompileIsAnError(t *testing.T) {
+	if _, err := New([]Route{{ID: "GET a", Methods: []string{"GET"}, Regex: "("}}); err == nil {
+		t.Error("no error")
+	}
+}
