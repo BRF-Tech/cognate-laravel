@@ -18,17 +18,78 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"github.com/brf-tech/cognate-laravel/go/routematch"
 	"golang.org/x/net/http/httpguts"
 )
 
 // ForwardGuard is applied only to requests bound for PHP. The zero value enables
 // the guard. Grants use METHOD /path or METHOD domain/path, with whole segments.
 type ForwardGuard struct {
-	Disabled              bool
-	FormMaxBody           int64
-	Policy                string
+	Disabled    bool
+	FormMaxBody int64
+	// Policy is the path of a permission list to use in the place of Embedded.
+	Policy string
+	// Embedded is the permission list a generated app was built with, as JSON
+	// (cognate/forward-guard.json).
+	Embedded              string
 	JSONDepth             int
 	Headers, Raw, Uploads []string
+
+	// The generated list: route IDs, and the router's patterns for a request no route is named for.
+	rawIDs, uploadIDs []string
+	routes            *routematch.Routes
+	entries           []guardRoute
+	// missing: there is no list of any kind, so files and raw bodies pass on every route.
+	missing bool
+}
+
+type guardRoute struct {
+	ID        string
+	Methods   []string
+	Scheme    string
+	Regex     string
+	HostRegex string `json:"host_regex"`
+	Approx    bool
+}
+
+// permits reports whether the route a request is for is one of ids, or is granted by the settings.
+// route is the signed table's decision, or the generated app's. Without one the router's patterns
+// decide: a route whose pattern is only an approximation doesn't settle it, so the ones after it
+// count as well. A form sent as a POST can name another method (_method), so the routes of those
+// methods count too.
+func (g ForwardGuard) permits(ids, grants []string, route, method, host, path, rawPath string, secure bool) bool {
+	methods := []string{method}
+	if method == http.MethodPost {
+		methods = append(methods, http.MethodPut, http.MethodPatch, http.MethodDelete)
+	}
+	for _, m := range methods {
+		if granted(grants, m, host, path) {
+			return true
+		}
+	}
+	if route != "" {
+		return slices.Contains(ids, route)
+	}
+	normal, ok := routematch.Normalize(rawPath)
+	if g.routes == nil || !ok {
+		return false
+	}
+	host = strings.ToLower(strings.TrimSpace(host))
+	if at := strings.LastIndexByte(host, ':'); at >= 0 && at+1 < len(host) && strings.Trim(host[at+1:], "0123456789") == "" {
+		host = host[:at]
+	}
+	for _, m := range methods {
+		for i := range g.routes.Matching(m, normal, host, secure) {
+			if slices.Contains(ids, g.entries[i].ID) {
+				return true
+			}
+			if !g.entries[i].Approx {
+				break
+			}
+		}
+	}
+
+	return false
 }
 
 // ReadSettings adds the same guard settings to a bridge or a connector.
@@ -53,27 +114,57 @@ func (g *ForwardGuard) ReadSettings(get func(string) (string, bool)) {
 	}
 }
 
-// Missing default files mean there were no inferred grants. Explicit policy
-// paths must load successfully, including on connector-only installations.
+var missingPolicy sync.Once
+
+// warnMissing says once, when the app starts, that there is no permission list.
+func (g ForwardGuard) warnMissing() {
+	if g.missing {
+		missingPolicy.Do(func() {
+			slog.Warn("cognate: no list says which PHP routes take files or raw bodies, so every forwarded route may. Run cognate-facts and generate again, or set COGNATE_BRIDGE_FORWARD_UPLOADS and COGNATE_BRIDGE_FORWARD_RAW.")
+		})
+	}
+}
+
+// load reads the permission list. Without one, an app that worked before the check keeps its
+// uploads: files and raw bodies pass on every route. A path that is set must be readable.
 func (g *ForwardGuard) load() error {
 	if g.Disabled {
 		return nil
 	}
-	path := g.Policy
-	if path == "" {
-		path = "cognate/forward-guard.json"
-	}
-	data, err := os.ReadFile(path)
-	if g.Policy == "" && errors.Is(err, os.ErrNotExist) {
+	data := []byte(g.Embedded)
+	if g.Policy != "" {
+		read, err := os.ReadFile(g.Policy)
+		if err != nil {
+			return &ConfigError{Reason: "the permission list COGNATE_BRIDGE_FORWARD_POLICY names can't be read: " + err.Error()}
+		}
+		data = read
+	} else if g.Embedded == "" {
+		g.missing = g.Raw == nil && g.Uploads == nil
+
 		return nil
 	}
-	var policy struct{ Headers, Raw, Uploads []string }
-	if err != nil || json.Unmarshal(data, &policy) != nil {
-		return &ConfigError{Reason: "cannot read forward guard policy"}
+	var policy struct {
+		Headers, Raw, Uploads []string
+		Routes                []guardRoute
 	}
+	if err := json.Unmarshal(data, &policy); err != nil {
+		return &ConfigError{Reason: "the permission list for PHP: " + err.Error()}
+	}
+	routes := make([]routematch.Route, len(policy.Routes))
+	for i, r := range policy.Routes {
+		if r.ID == "" || r.Regex == "" {
+			return &ConfigError{Reason: "invalid forward route pattern"}
+		}
+		routes[i] = routematch.Route{Methods: r.Methods, Regex: r.Regex, HostRegex: r.HostRegex, Scheme: r.Scheme}
+	}
+	compiled, err := routematch.Compile(routes)
+	if err != nil {
+		return &ConfigError{Reason: "invalid forward route pattern"}
+	}
+	g.routes, g.entries = compiled, policy.Routes
 	g.Headers = slices.Concat(g.Headers, policy.Headers)
-	g.Raw = slices.Concat(g.Raw, policy.Raw)
-	g.Uploads = slices.Concat(g.Uploads, policy.Uploads)
+	g.rawIDs = policy.Raw
+	g.uploadIDs = policy.Uploads
 	return nil
 }
 
@@ -87,8 +178,9 @@ func granted(grants []string, method, host, path string) bool {
 		if !ok || (domain != "" && !strings.EqualFold(domain, host)) {
 			continue
 		}
-		got := strings.Split(strings.TrimPrefix(path, "/"), "/")
-		want := strings.Split(pattern, "/")
+		// A route's path and the same path with a slash at the end are one route.
+		got := strings.Split(strings.Trim(path, "/"), "/")
+		want := strings.Split(strings.Trim(pattern, "/"), "/")
 		if len(got) != len(want) {
 			continue
 		}
@@ -221,7 +313,7 @@ func validJSON(b []byte, depth int) bool {
 	return true
 }
 
-func (c *Client) checkedForward(ctx context.Context, r *http.Request, host, path string) (http.Header, io.ReadCloser, *int64, error) {
+func (c *Client) checkedForward(ctx context.Context, r *http.Request, client ClientInfo, path, route string) (http.Header, io.ReadCloser, *int64, error) {
 	g := c.cfg.ForwardGuard
 	if g.Disabled {
 		body, n, err := c.forwardBody(r)
@@ -242,11 +334,14 @@ func (c *Client) checkedForward(ctx context.Context, r *http.Request, host, path
 	if v := r.Header.Get("Content-Length"); v != "" {
 		copy.Header.Set("Content-Length", v)
 	}
-	body, n, err := c.checkedBody(ctx, copy, host, path)
+	permits := func(ids, grants []string) bool {
+		return g.permits(ids, grants, route, r.Method, client.Host, path, r.URL.EscapedPath(), client.Secure)
+	}
+	body, n, err := c.checkedBody(ctx, copy, permits)
 	return fields, body, n, err
 }
 
-func (c *Client) checkedBody(ctx context.Context, r *http.Request, host, path string) (io.ReadCloser, *int64, error) {
+func (c *Client) checkedBody(ctx context.Context, r *http.Request, permits func(ids, grants []string) bool) (io.ReadCloser, *int64, error) {
 	g := c.cfg.ForwardGuard
 	cap := c.cfg.ForwardMaxBody
 	if g.FormMaxBody <= 0 {
@@ -267,7 +362,8 @@ func (c *Client) checkedBody(ctx context.Context, r *http.Request, host, path st
 	jsonBody := media == "application/json" || strings.HasPrefix(media, "application/") && strings.HasSuffix(media, "+json")
 	form := media == "application/x-www-form-urlencoded"
 	multi := media == "multipart/form-data"
-	if jsonBody || form {
+	raw := permits(g.rawIDs, g.Raw)
+	if (jsonBody || form) && !raw {
 		cap = min(cap, g.FormMaxBody)
 	}
 	if r.ContentLength > cap {
@@ -299,10 +395,10 @@ func (c *Client) checkedBody(ctx context.Context, r *http.Request, host, path st
 	}
 	src := io.MultiReader(bytes.NewReader(first[:]), input)
 	if multi {
-		allowed := granted(g.Uploads, r.Method, host, path)
+		allowed := g.missing || permits(g.uploadIDs, g.Uploads)
 		return spool(ctx, src, r.ContentLength, cap, g.FormMaxBody, params["boundary"], allowed)
 	}
-	if !jsonBody && !form && !granted(g.Raw, r.Method, host, path) {
+	if !jsonBody && !form && !g.missing && !raw {
 		if r.ContentLength < 0 {
 			if _, e := io.CopyN(io.Discard, src, cap+1); e == nil {
 				return nil, nil, tooLarge

@@ -19,6 +19,7 @@ use Cognate\Bridge\Console\SchemaCommand;
 use Cognate\Bridge\Context\Contexts;
 use Cognate\Bridge\Http\BridgeController;
 use Cognate\Bridge\Http\ForwardedRequests;
+use Cognate\Bridge\Http\ForwardGuard;
 use Cognate\Bridge\Http\VerifyBridgeRequest;
 use Cognate\Bridge\Peer\CurlPeerTransport;
 use Cognate\Bridge\Peer\PeerTransport;
@@ -76,6 +77,9 @@ final class BridgeServiceProvider extends ServiceProvider
         if (! $this->app['config']->get('cognate-bridge.enabled')) {
             return;
         }
+
+        $this->app->singleton(ForwardGuard::class);
+        $this->app->make(ForwardGuard::class)->boot();
 
         $prefix = trim((string) $this->app['config']->get('cognate-bridge.prefix', '_cognate-bridge'), '/');
 

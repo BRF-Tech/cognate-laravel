@@ -20,14 +20,31 @@ raw paths, queries or bodies. PHP still signs the status.
 
 ## Shipping the policy
 
-Generation writes `cognate/forward-guard.json` when there are inferred grants or
-warnings. Review the per-method entries in `cognate/report.json`. Deploy the generated
-file with the PHP application, the connector and each generated host. Keep it in a
-trusted application directory. The default is relative to the working directory
-of the front end and the Laravel base path of the receiver. Set
-`COGNATE_BRIDGE_FORWARD_POLICY` to an explicit file to require its presence.
-A missing default file supplies no extra permissions. Remove stale grants when the
-application changes. Never use an upload directory as a source of configuration.
+Generation writes `cognate/forward-guard.json` from php-facts that carry the list, even
+when it is empty. Review it and the warnings in `cognate/report.json`. It ships inside
+what is generated from it:
+
+- the Rust and Go apps are built with it,
+- `cognate/php/cognate-bridge.php` has it as `forward.policy`,
+- the connector's signed table has it as `forward_guard`.
+
+`COGNATE_BRIDGE_FORWARD_POLICY` names a file to use in its place. A file that can't be
+read stops startup. Keep it in a trusted directory, never in an upload directory.
+
+With no list and no manual body grants, raw bodies and uploads are allowed for
+compatibility, and a warning is logged. Method, path, type, size, JSON, multipart and
+header checks still apply. An empty list (`{}`) grants neither.
+
+The generated `raw` and `uploads` arrays contain connector IDs, for example
+`POST|PUT //{tenant}.example.com/a/{x?}`. For a prefix without a matched ID,
+`routes` contains the connector's ordered method, scheme, host and path patterns.
+The first matching route decides, even if it has no grant. A pattern marked `approx`
+doesn't settle it, so the routes after it count too. A POST without a matched ID also
+gets the grants of the PUT, PATCH and DELETE routes, because a form can name its method
+in `_method`. A validation rule
+accepting a file counts even when the controller uses a validated field or a
+request property. Where a dynamic rule or unreadable action makes the decision
+uncertain, the report names the permission granted for compatibility.
 
 Use these comma-separated settings for additional grants. A path is matched in
 full, without its query. A placeholder matches one nonempty segment. Include the
@@ -111,7 +128,8 @@ X-Powered-By and X-PHP-Version, and remove Server when its value identifies PHP
 ## Body decisions
 
 The byte limit is the configured forward limit (default 64 MiB). JSON and forms
-also have a 2 MiB limit. The smaller cap wins. A size violation is 413, including
+also have a 2 MiB limit, except on a route granted a raw body (a webhook that reads
+its JSON itself). The smaller cap wins. A size violation is 413, including
 when the length is unknown at entry. Enforce the cap while reading. Use 400 for
 malformed data of an accepted type and 415 for an unsupported representation.
 
@@ -165,10 +183,11 @@ The fixture's paths are eligible for forwarding unless a case specifies otherwis
   `type` and `encoding` supply Content-Type and Content-Encoding when present.
 - `headers` and `responses` use ordered name/value pairs in `fields`. Compare
   `keep` and `drop` case insensitively, including multiplicity and order.
-- `policies` use an upload grant for POST /panel/upload and the test Livewire
+- `policies` with `missing` exercise the no-policy compatibility mode. The other
+  policies use an upload grant for POST /panel/upload and the test Livewire
   POST /livewire-12345678/upload-file, a raw grant for POST /panel/hook, or
   `extra` with discovered X-App-Region and configured X-Hook-Signature. Include
-  the two reserved names in that last attempted extension. The other policies disable the guard, set depth to one or set the form limit to one byte. They still drop.
+  the two reserved names in that last attempted extension. The other policies disable the guard, set depth to one or set the form limit to one byte. The reserved names still drop.
   `chunked` means the input length is unknown and `chunkBytes` is the read size.
 - `limits` describe exact sizes to generate. Use an Accept value of repeated
   `a`, a quoted JSON string, a form starting with `a=`, or the file-route

@@ -2004,6 +2004,24 @@ fn bridge_go(app: &App) -> String {
             code = code.replace(at, &with);
         }
     }
+    if let Some(policy) = &app.bridge.forward_policy {
+        for (at, with) in [
+            (
+                "// Setup builds the client",
+                format!(
+                    "// policy is cognate/forward-guard.json: what PHP's routes read of a forwarded request.\nconst policy = {}\n\n// Setup builds the client",
+                    quote(policy)
+                ),
+            ),
+            (
+                "bridge.ConfigFrom(env)",
+                "bridge.ConfigFrom(env).ForwardingPolicy(policy)".to_owned(),
+            ),
+        ] {
+            assert_eq!(code.matches(at).count(), 1, "bridgeapp/bridge.go: {at}");
+            code = code.replace(at, &with);
+        }
+    }
     if leaves_routes(app) {
         code = with_left_routes(&code, needs_bridge(app));
     }

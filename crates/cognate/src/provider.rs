@@ -44,6 +44,7 @@ pub struct PhpBridgeServiceProvider {
     expected_digest: Option<&'static str>,
     forward: &'static [&'static str],
     forward_routes: &'static [&'static str],
+    forward_policy: Option<&'static str>,
     optional: bool,
 }
 
@@ -55,6 +56,7 @@ impl PhpBridgeServiceProvider {
             expected_digest: None,
             forward: &[],
             forward_routes: &[],
+            forward_policy: None,
             optional: false,
         }
     }
@@ -66,6 +68,7 @@ impl PhpBridgeServiceProvider {
             expected_digest: Some(digest),
             forward: &[],
             forward_routes: &[],
+            forward_policy: None,
             optional: false,
         }
     }
@@ -87,6 +90,15 @@ impl PhpBridgeServiceProvider {
         self
     }
 
+    /// Sets the headers, upload routes and raw body routes the check before PHP lets through, as
+    /// `cargo cognate generate` wrote them (`cognate/forward-guard.json`).
+    /// `COGNATE_BRIDGE_FORWARD_POLICY` names a file to use instead.
+    #[must_use]
+    pub const fn forward_policy(mut self, json: &'static str) -> Self {
+        self.forward_policy = Some(json);
+        self
+    }
+
     /// Lets the app boot without `COGNATE_BRIDGE_URL`, with a warning, when it uses the bridge for
     /// the routes left to PHP and nothing else: they answer 501 then.
     #[must_use]
@@ -101,6 +113,7 @@ impl ServiceProvider for PhpBridgeServiceProvider {
         let mut bridge = BridgeConfig::from_env(env)
             .forwarding(self.forward)
             .forwarding_routes(self.forward_routes.iter().copied());
+        bridge.forward_guard.embedded = self.forward_policy.map(str::to_owned);
         bridge.forward.sort();
         bridge.forward.dedup();
         config.set(bridge);
@@ -126,6 +139,13 @@ impl ServiceProvider for PhpBridgeServiceProvider {
                 self.forward_routes.len()
             );
             return Ok(());
+        }
+        if !config.forward.is_empty() || !config.forward_routes.is_empty() {
+            // The bridge itself is made when something first asks for it; a list that can't be read
+            // stops the app here.
+            let mut guard = config.forward_guard.clone();
+            guard.load()?;
+            guard.warn_unlisted();
         }
         if !config.boot_check {
             return Ok(());

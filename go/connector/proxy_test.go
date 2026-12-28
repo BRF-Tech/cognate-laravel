@@ -194,8 +194,26 @@ func newHarness(t *testing.T, configure func(*Config)) *harness {
 
 func newHarnessWithApps(t *testing.T, configure func(*Config), apps func(map[string]App)) *harness {
 	t.Helper()
+
+	return newHarnessWithTable(t, configure, apps, nil)
+}
+
+// newHarnessWithTable lets a test add to the compiled table before it is signed.
+func newHarnessWithTable(t *testing.T, configure func(*Config), apps func(map[string]App), table func(map[string]any)) *harness {
+	t.Helper()
 	h := &harness{t: t, php: newPHPStandIn(t), rust: newRustStandIn(t), logs: &bytes.Buffer{}}
 	compiled := compiledTable(t, testRoutes(), []Prefix{{Prefix: "/admin", Owner: PHP}})
+	if table != nil {
+		var document map[string]any
+		if err := json.Unmarshal(compiled, &document); err != nil {
+			t.Fatal(err)
+		}
+		table(document)
+		var err error
+		if compiled, err = json.Marshal(document); err != nil {
+			t.Fatal(err)
+		}
+	}
 	listed := testApps(h.php.server.URL, h.rust.server.URL)
 	if apps != nil {
 		apps(listed)
@@ -295,7 +313,7 @@ func TestAPHPRouteIsNamedInTheEnvelope(t *testing.T) {
 func TestAFlashPendingRerouteReplaysTheRequestToPHP(t *testing.T) {
 	h := newHarness(t, nil)
 	h.rust.answer = h.rust.reroute
-	response, text := h.do("PUT", "/things/7", strings.NewReader("title=x"), http.Header{"Content-Type": {"text/plain"}, "Cookie": {"s=abc"}})
+	response, text := h.do("PUT", "/things/7", strings.NewReader("title=x"), http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Cookie": {"s=abc"}})
 	if response.StatusCode != 200 || text != "php answered /things/7" {
 		t.Fatalf("%d %q", response.StatusCode, text)
 	}
@@ -354,7 +372,7 @@ func TestBrokenDirectivesAndRefusalsAre502(t *testing.T) {
 			case "a reroute of a body that isn't held":
 				response, _ = h.do("PUT", "/things/7", strings.NewReader(strings.Repeat("x", 100<<10)), nil)
 			case "a reroute from php (a loop)":
-				response, _ = h.do("PUT", "/things/7", strings.NewReader("x"), nil)
+				response, _ = h.do("PUT", "/things/7", strings.NewReader("title=x"), http.Header{"Content-Type": {"application/x-www-form-urlencoded"}})
 			case "a forged reroute":
 				response, _ = h.do("GET", "/things/7", nil, nil)
 			default:
@@ -434,11 +452,12 @@ func TestARouteMismatchIs502AndNeverReplayedToPHP(t *testing.T) {
 func TestARerouteAndAMismatchAreToldApartByTheirKind(t *testing.T) {
 	h := newHarness(t, nil)
 	h.rust.answer = h.rust.reroute
-	if response, text := h.do("PUT", "/things/7", strings.NewReader("x"), nil); response.StatusCode != 200 || text != "php answered /things/7" {
+	form := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
+	if response, text := h.do("PUT", "/things/7", strings.NewReader("title=x"), form); response.StatusCode != 200 || text != "php answered /things/7" {
 		t.Fatalf("a reroute: %d %q", response.StatusCode, text)
 	}
 	h.rust.answer = h.rust.mismatch
-	if response, _ := h.do("PUT", "/things/7", strings.NewReader("x"), nil); response.StatusCode != http.StatusBadGateway {
+	if response, _ := h.do("PUT", "/things/7", strings.NewReader("title=x"), form); response.StatusCode != http.StatusBadGateway {
 		t.Fatalf("a mismatch: %d", response.StatusCode)
 	}
 	if n := len(h.php.forwards()); n != 1 {

@@ -14379,3 +14379,38 @@ fn what_may_answer_501_is_left_to_php() {
     assert!(row("POST login").ends_with("php: true },"), "{routes}");
     assert!(row("GET|HEAD login").ends_with("php: false },"), "{routes}");
 }
+
+/// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into
+/// the PHP app's configuration.
+#[test]
+fn what_php_reads_of_a_request_is_built_in() {
+    let mut opts = options("lodge-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let (mut facts, db) = cognate_gen::load(&opts).unwrap();
+    facts.forward_guard = Some(serde_json::json!({
+        "headers": ["x-region"],
+        "uploads": ["POST login"],
+    }));
+    let generated = cognate_gen::generate_with(&opts, facts, db).unwrap();
+    let file = |path: &str| {
+        let file = generated.files.iter().find(|f| f.path == path);
+        file.unwrap_or_else(|| panic!("{path}")).contents.as_str()
+    };
+    let policy: serde_json::Value =
+        serde_json::from_str(file("cognate/forward-guard.json")).unwrap();
+    assert_eq!(policy["uploads"], serde_json::json!(["POST login"]));
+    let routes = policy["routes"].as_array().unwrap();
+    assert!(routes.iter().any(|r| r["id"] == "POST login"), "{policy}");
+    let php = file("cognate/php/cognate-bridge.php");
+    for line in [
+        "        'policy' => env('COGNATE_BRIDGE_FORWARD_POLICY') ?: [\n",
+        "            'uploads' => [\n                'POST login',\n            ],\n",
+        "'id' => 'POST login'",
+        "        'uploads' => env('COGNATE_BRIDGE_FORWARD_UPLOADS', ''),\n",
+    ] {
+        assert!(php.contains(line), "{line}: {php}");
+    }
+    let bridge = file("src/bridge.rs");
+    let built_in = ".forward_policy(include_str!(\"../cognate/forward-guard.json\"))";
+    assert!(bridge.contains(built_in), "{bridge}");
+}

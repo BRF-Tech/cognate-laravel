@@ -94,17 +94,18 @@ type Generator struct {
 
 // Table is a signed routing table.
 type Table struct {
-	Format    string         `json:"format"`
-	Version   int64          `json:"version"`
-	IssuedAt  string         `json:"issued_at"`
-	Generator Generator      `json:"generator"`
-	Target    string         `json:"target"`
-	Apps      map[string]App `json:"apps"`
-	Prefixes  []Prefix       `json:"prefixes"`
-	Routes    []Route        `json:"routes"`
-	Unmatched string         `json:"unmatched"`
-	Digest    string         `json:"digest"`
-	Signature string         `json:"signature"`
+	Format       string         `json:"format"`
+	Version      int64          `json:"version"`
+	IssuedAt     string         `json:"issued_at"`
+	Generator    Generator      `json:"generator"`
+	Target       string         `json:"target"`
+	Apps         map[string]App `json:"apps"`
+	Prefixes     []Prefix       `json:"prefixes"`
+	Routes       []Route        `json:"routes"`
+	Unmatched    string         `json:"unmatched"`
+	ForwardGuard *ForwardGuard  `json:"forward_guard,omitempty"`
+	Digest       string         `json:"digest"`
+	Signature    string         `json:"signature"`
 }
 
 // Ref is what a forward names of its table.

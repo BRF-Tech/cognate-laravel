@@ -92,7 +92,10 @@ func TestPHPRequestGuard(t *testing.T) {
 	for _, mode := range []string{"direct", "routed"} {
 		t.Run(mode, func(t *testing.T) {
 			s := newStandin(t, false)
-			c := s.client(t, func(cfg *Config) { cfg.Forward = []string{"/panel"} })
+			c := s.client(t, func(cfg *Config) {
+				cfg.Forward = []string{"/panel"}
+				cfg.ForwardGuard.Raw = []string{}
+			})
 			check := func(t *testing.T, r *http.Request, want int, body []byte) http.Header {
 				t.Helper()
 				before := len(s.seen())
@@ -237,6 +240,8 @@ func TestForwardPermissions(t *testing.T) {
 				cfg.Forward = []string{"/"}
 				g := &cfg.ForwardGuard
 				switch v.Policy {
+				case "missing":
+					// No policy file or manual body grants.
 				case "upload":
 					g.Uploads = []string{"POST /panel/upload", "POST /livewire-12345678/upload-file"}
 				case "raw":
@@ -297,7 +302,7 @@ func TestGeneratedForwardPermissions(t *testing.T) {
 	if guard.load() == nil {
 		t.Fatal("an explicit policy file must be readable")
 	}
-	data := []byte(`{"headers":["stripe-signature"],"raw":["POST hooks.example/events"],"uploads":["POST /accounts/{id}/avatar"]}`)
+	data := []byte(`{"headers":["stripe-signature"],"raw":["POST //hooks.example/events"],"uploads":["POST accounts/{id}/avatar"]}`)
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -307,11 +312,117 @@ func TestGeneratedForwardPermissions(t *testing.T) {
 	if !slices.Equal(guard.Headers, []string{"X-Local", "stripe-signature"}) {
 		t.Fatal("configured and discovered headers must both survive")
 	}
-	if !granted(guard.Raw, "POST", "hooks.example", "/events") ||
-		granted(guard.Raw, "POST", "other.example", "/events") ||
-		granted(guard.Raw, "PUT", "hooks.example", "/events") ||
-		!granted(guard.Uploads, "POST", "other.example", "/accounts/2/avatar") ||
-		granted(guard.Uploads, "POST", "other.example", "/accounts/2/avatar/more") {
+	if !slices.Equal(guard.rawIDs, []string{"POST //hooks.example/events"}) ||
+		!slices.Equal(guard.uploadIDs, []string{"POST accounts/{id}/avatar"}) ||
+		len(guard.Raw) != 0 || len(guard.Uploads) != 0 {
 		t.Fatal("the generated grants changed scope")
+	}
+}
+
+func TestForwardPolicyUsesRouterIdentity(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "policy.json")
+	const id = "POST //{tenant}.example.com/a/{x?}"
+	data := []byte(`{"raw":["POST //{tenant}.example.com/a/{x?}"],"routes":[
+		{"id":"POST a/reserved","methods":["POST"],"regex":"^/a/reserved$"},
+		{"id":"POST //{tenant}.example.com/a/{x?}","methods":["POST"],"regex":"^/a(?:/[^/]+)?$","host_regex":"^[^.]+[.]example[.]com$"}
+	]}`)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := newStandin(t, false)
+	c := s.client(t, func(cfg *Config) {
+		cfg.Forward = []string{"/a"}
+		cfg.ForwardGuard.Policy = path
+	})
+	for _, tc := range []struct {
+		path, host, route string
+		pass              bool
+	}{
+		{"/a", "tenant.example.com", "", true},
+		{"/a/one", "tenant.example.com:8443", "", true},
+		{"/a", "example.com", "", false},
+		{"/a/reserved", "tenant.example.com", "", false},
+		{"/a", "tenant.example.com", "POST a", false},
+		{"/a", "tenant.example.com", id, true},
+	} {
+		r := browser("POST", tc.path, strings.NewReader("opaque"))
+		who := visitor
+		who.Host = tc.host
+		var result *Forwarded
+		var err error
+		if tc.route == "" {
+			result, err = c.Forward(context.Background(), r, who)
+		} else {
+			result, err = c.ForwardRouted(context.Background(), r, who, Routing{Route: tc.route})
+		}
+		if result != nil {
+			result.Body.Close()
+		}
+		if tc.pass && err != nil || !tc.pass && !isRefused(err, 415) {
+			t.Errorf("policy case %+v: %T", tc, err)
+		}
+	}
+}
+
+// The list an app was built with decides, unless a file is named; a file that can't be read stops
+// the app. Without any list, files and raw bodies pass as they did before the check.
+func TestTheEmbeddedPolicy(t *testing.T) {
+	const file = "--Box\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\n\r\nx\r\n--Box--\r\n"
+	const embedded = `{"uploads":["PUT panel/{id}","POST panel/late"],"routes":[
+		{"id":"PUT panel/{id}","methods":["PUT"],"regex":"^/panel/[0-9]+$"},
+		{"id":"POST panel/{any}","methods":["POST"],"regex":"^/panel/l.*$","approx":true},
+		{"id":"POST panel/late","methods":["POST"],"regex":"^/panel/late$"},
+		{"id":"POST panel/{rest}","methods":["POST"],"regex":"^/panel/.*$"}
+	]}`
+	s := newStandin(t, false)
+	empty := filepath.Join(t.TempDir(), "policy.json")
+	if err := os.WriteFile(empty, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, embedded, policy, path, media, body string
+		refused                                   int
+	}{
+		{"a form that names PUT", embedded, "", "/panel/7", "multipart/form-data; boundary=Box", file, 0},
+		{"a route after an approximate one", embedded, "", "/panel/late", "multipart/form-data; boundary=Box", file, 0},
+		{"another route", embedded, "", "/panel/other", "multipart/form-data; boundary=Box", file, 415},
+		{"a raw body", embedded, "", "/panel/7", "text/plain", "a", 415},
+		{"a file in its place", embedded, empty, "/panel/7", "multipart/form-data; boundary=Box", file, 415},
+		{"no list, a file", "", "", "/panel/7", "multipart/form-data; boundary=Box", file, 0},
+		{"no list, a raw body", "", "", "/panel/7", "text/plain", "a", 0},
+		{"no list, bad JSON", "", "", "/panel/7", "application/json", "{", 400},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			client := s.client(t, func(cfg *Config) {
+				cfg.Forward = []string{"/panel"}
+				cfg.ForwardGuard.Policy = c.policy
+				*cfg = cfg.ForwardingPolicy(c.embedded)
+			})
+			before := len(s.seen())
+			r := browser("POST", c.path, strings.NewReader(c.body))
+			r.Header.Set("Content-Type", c.media)
+			r.Header.Set("X-Unlisted", "1")
+			answer, err := client.Forward(t.Context(), r, visitor)
+			if answer != nil {
+				answer.Body.Close()
+			}
+			sent := s.seen()[before:]
+			if c.refused != 0 {
+				if !isRefused(err, c.refused) || len(sent) != 0 {
+					t.Fatalf("%v and %d forwards", err, len(sent))
+				}
+
+				return
+			}
+			if err != nil || len(sent) != 1 || string(sent[0].Body) != c.body || sent[0].Header.Get("X-Unlisted") != "" {
+				t.Fatalf("%v and %d forwards", err, len(sent))
+			}
+		})
+	}
+
+	lost := filepath.Join(t.TempDir(), "lost.json")
+	guard := ForwardGuard{Policy: lost, Embedded: embedded}
+	if err := guard.load(); err == nil || !strings.Contains(err.Error(), "lost.json") {
+		t.Errorf("a file that isn't there: %v", err)
 	}
 }

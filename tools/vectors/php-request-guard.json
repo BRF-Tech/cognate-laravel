@@ -65,6 +65,9 @@
     {"id":"sse","fields":[["Last-Event-ID","42"]],"keep":["Last-Event-ID"],"drop":[],"expect":0}
   ],
   "policies": [
+    {"id":"missing-raw","policy":"missing","method":"POST","target":"/panel/hook","type":"application/octet-stream","hex":"00ff","fields":[["X-Unlisted","unlisted"]],"drop":["X-Unlisted"],"expect":0},
+    {"id":"missing-file","policy":"missing","method":"POST","target":"/panel/echo","type":"multipart/form-data; boundary=Box","body":"--Box\r\nContent-Disposition: form-data; name=\"upload\"; filename=\"a\"\r\n\r\nx\r\n--Box--\r\n","expect":0},
+    {"id":"missing-bad-json","policy":"missing","method":"POST","target":"/panel/hook","type":"application/json","body":"{","expect":400},
     {"id":"livewire-upload","method":"POST","target":"/livewire-12345678/upload-file?expires=10","policy":"upload","type":"multipart/form-data; boundary=Box","body":"--Box\r\nContent-Disposition: form-data; name=\"upload\"; filename=\"note.txt\"\r\nContent-Type: text/plain\r\n\r\nfirst\r\nsecond\r\n--Box--\r\n","expect":0},
     {"id":"file-route","method":"POST","target":"/panel/upload","policy":"upload","type":"multipart/form-data; boundary=Box","body":"--Box\r\nContent-Disposition: form-data; name=\"upload\"; filename=\"note.txt\"\r\nContent-Type: text/plain\r\n\r\nfirst\r\nsecond\r\n--Box--\r\n","expect":0},
     {"id":"chunked-upload","method":"POST","target":"/panel/upload","policy":"upload","type":"multipart/form-data; boundary=Box","body":"--Box\r\nContent-Disposition: form-data; name=\"upload\"; filename=\"note.txt\"\r\nContent-Type: text/plain\r\n\r\nfirst\r\nsecond\r\n--Box--\r\n","chunked":true,"chunkBytes":1,"expect":0},

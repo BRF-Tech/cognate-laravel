@@ -51,3 +51,46 @@ func TestEveryRequestForPHPIsCheckedOnce(t *testing.T) {
 		t.Errorf("the generated app's own request: %d %q", response.StatusCode, body)
 	}
 }
+
+// The signed table carries what PHP's routes read, so there is no other file to install.
+func TestTheTableListsWhatPHPReads(t *testing.T) {
+	const file = "--Box\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\n\r\nx\r\n--Box--\r\n"
+	multipart := http.Header{"Content-Type": {"multipart/form-data; boundary=Box"}, "X-Region": {"west"}, "X-Other": {"1"}}
+	raw := http.Header{"Content-Type": {"text/plain"}}
+
+	h := newHarnessWithTable(t, nil, nil, func(table map[string]any) {
+		table["forward_guard"] = map[string]any{"headers": []string{"x-region"}, "uploads": []string{"POST things"}}
+	})
+	response, _ := h.do("POST", "/things", strings.NewReader(file), multipart)
+	sent := h.php.forwards()
+	if response.StatusCode != http.StatusOK || len(sent) != 1 || sent[0].Body != file {
+		t.Fatalf("a listed upload: %d and %d forwards", response.StatusCode, len(sent))
+	}
+	if sent[0].Header.Get("X-Region") != "west" || sent[0].Header.Get("X-Other") != "" {
+		t.Errorf("the headers: %v", sent[0].Header)
+	}
+	for target, header := range map[string]http.Header{"/nowhere": multipart, "/things": raw} {
+		if response, _ := h.do("POST", target, strings.NewReader(file), header); response.StatusCode != http.StatusUnsupportedMediaType {
+			t.Errorf("%s %s: %d", target, header.Get("Content-Type"), response.StatusCode)
+		}
+	}
+	if len(h.php.forwards()) != 1 {
+		t.Error("a refused request reached PHP")
+	}
+
+	// A table from before the list: the start says so, and what passed keeps passing.
+	h = newHarness(t, nil)
+	if !strings.Contains(h.logs.String(), "the table doesn't list the PHP routes that take files or raw bodies") {
+		t.Errorf("the log: %s", h.logs.String())
+	}
+	for _, header := range []http.Header{multipart, raw} {
+		if response, _ := h.do("POST", "/things", strings.NewReader(file), header); response.StatusCode != http.StatusOK {
+			t.Errorf("without a list, %s: %d", header.Get("Content-Type"), response.StatusCode)
+		}
+	}
+	for _, sent := range h.php.forwards() {
+		if sent.Header.Get("X-Region") != "" {
+			t.Error("without a list, an unknown header reached PHP")
+		}
+	}
+}

@@ -231,6 +231,14 @@ func (c Config) ForwardingRoutes(ids ...string) Config {
 	return c
 }
 
+// ForwardingPolicy returns c with the permission list a generated app was built with
+// (cognate/forward-guard.json). COGNATE_BRIDGE_FORWARD_POLICY names a file to use instead.
+func (c Config) ForwardingPolicy(json string) Config {
+	c.ForwardGuard.Embedded = json
+
+	return c
+}
+
 // Forwards reports whether path is under one of c.Forward's prefixes: a prefix matches itself
 // and the paths below it ("/admin" matches "/admin" and "/admin/users", never
 // "/administrator"), "/" matches every path, and one ending in "$" only its exact path.

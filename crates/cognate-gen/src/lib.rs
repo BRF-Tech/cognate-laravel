@@ -162,7 +162,9 @@ impl Untranslated {
         match value {
             "php" => Ok(Self::Php),
             "501" => Ok(Self::Stub),
-            other => Err(format!("--untranslated takes `php` or `501`, not `{other}`")),
+            other => Err(format!(
+                "--untranslated takes `php` or `501`, not `{other}`"
+            )),
         }
     }
 }
@@ -249,9 +251,8 @@ pub fn generate_with(
         http: None,
         reads_all: false,
     };
-    let analyze = |options: &Options, facts, db| {
-        analyze_with_models(options, facts, db, ModelRules::Rust)
-    };
+    let analyze =
+        |options: &Options, facts, db| analyze_with_models(options, facts, db, ModelRules::Rust);
     php_routes::settle(options, facts, db, front, &analyze, &render_rust)
 }
 
@@ -945,11 +946,36 @@ fn analyze_with_models(
                 }
             }
         }
+        // A prefix has no matched ID. Preserve router order, including earlier
+        // routes with no permissions, and share the connector's compiled patterns.
+        let mut policy = policy.clone();
+        if policy.get("raw").is_some() || policy.get("uploads").is_some() {
+            let mut ordered: Vec<_> = facts.routes.iter().collect();
+            ordered.sort_by_key(|r| r.order.unwrap_or(usize::MAX));
+            policy["routes"] = serde_json::Value::Array(
+                ordered
+                    .into_iter()
+                    .map(|r| {
+                        let domain = r.domain.as_deref();
+                        let compiled = connector::compile(&r.uri, domain, &r.wheres);
+                        serde_json::json!({
+                            "id": connector::route_id(&r.methods, domain, &r.uri),
+                            "methods": r.methods,
+                            "regex": compiled.regex,
+                            "host_regex": compiled.host_regex,
+                            "scheme": r.scheme,
+                            "approx": !compiled.approx.is_empty(),
+                        })
+                    })
+                    .collect(),
+            );
+        }
         OutFile {
             path: "cognate/forward-guard.json".to_owned(),
-            contents: serde_json::to_string_pretty(policy).expect("JSON policy") + "\n",
+            contents: serde_json::to_string_pretty(&policy).expect("JSON policy") + "\n",
         }
     });
+    app.bridge.forward_policy = forward_guard.as_ref().map(|f| f.contents.clone());
     let deferred = deferred(&facts);
     let mut report = Report {
         schema: report::SCHEMA,

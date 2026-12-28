@@ -77,6 +77,7 @@ final class ForwardedRequests
         private readonly Config $config,
         private readonly Guard $guard,
         private readonly Contexts $contexts,
+        private readonly ForwardGuard $forwardGuard,
     ) {
     }
 
@@ -110,7 +111,9 @@ final class ForwardedRequests
             try {
                 $prefix = $this->checkTarget($target, $envelope['table'] === null && $expected === null);
                 $this->checkBody($request, $envelope);
-                $failure = (new ForwardGuard($this->config))->check($request, $target, $envelope['host'], $envelope['length'] ?? 0);
+                $failure = $this->forwardGuard->check(
+                    $request, $target, $envelope['host'], $envelope['length'] ?? 0, $envelope['route'], $envelope['proto'],
+                );
             } catch (BridgeException $e) {
                 if (! in_array($e->status, [400, 413, 415], true)) {
                     throw $e;

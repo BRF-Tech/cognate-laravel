@@ -71,8 +71,42 @@ $policy = Cognate\Audit\Facts\ForwardReads::policy([
     (object) ['domain' => null, 'methods' => ['POST'], 'uri' => 'other'],
 ]);
 $check(($policy['headers'] ?? []) === ['stripe-signature'], 'an action supplies its literal header');
-$check(($policy['raw'] ?? []) === ['POST hooks.example/events'], 'raw access stays with its own action');
+$check(($policy['raw'] ?? []) === ['POST //hooks.example/events'], 'raw access stays with its own action');
 $check(! Cognate\Audit\Facts\ForwardReads::inspect('$response->getContent();')['raw'], 'a response never grants raw access');
+
+// Rules can establish a file input even when a handler never calls file().
+foreach (['file', 'image', 'mimes:jpg,png', 'mimetypes:image/jpeg', 'extensions:jpg', 'dimensions:min_width=2'] as $rule) {
+    $source = '$data = $request->validate(["photos.*" => "required|'.$rule.'"]); $data["photos"];';
+    $check(Cognate\Audit\Facts\ForwardReads::inspect($source)['upload'], 'nested upload rule '.$rule);
+}
+foreach (['File::types(["png"])', 'Rule::file()', 'new ImageFile'] as $rule) {
+    $source = 'Validator::make($request->all(), ["photo" => ["required", '.$rule.']]); $request["photo"];';
+    $check(Cognate\Audit\Facts\ForwardReads::inspect($source)['upload'], 'object upload rule '.$rule);
+}
+class ForwardPhotoRequest
+{
+    public function rules(): array
+    {
+        return ['photo' => ['image']];
+    }
+}
+$scanner = new Cognate\Audit\Facts\ForwardReads;
+$photo = static function (ForwardPhotoRequest $input) {
+    return $input->photo;
+};
+$check($scanner->action($photo)['upload'] ?? false, 'form request rules alongside a property read');
+$check(! Cognate\Audit\Facts\ForwardReads::inspect('$request->validate(["file" => "string"]);')['upload'], 'a key alone is not an upload rule');
+$uncertain = $scanner->action('MissingForwardHandler@handle');
+$rules = $scanner->action(static function ($request) {
+    return $request->validate($request->rules());
+});
+foreach ([$uncertain, $rules] as $unknown) {
+    $policy = Cognate\Audit\Facts\ForwardReads::policy([
+        (object) ['domain' => '{tenant}.example.com', 'methods' => ['POST', 'PUT'], 'uri' => 'a/{x?}', 'forward_reads' => (object) $unknown],
+    ]);
+    $check(($policy['uploads'] ?? []) === ['POST|PUT //{tenant}.example.com/a/{x?}']
+        && str_contains(implode(' ', $policy['warnings'] ?? []), 'uncertain'), 'uncertain grants are reported by route ID');
+}
 
 // Token-only fallback: a nonstandard app layout must work without a bootable application.
 $scan = $tmp.'/model-scan';

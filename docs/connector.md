@@ -187,6 +187,11 @@ Decided on 2026-12-06:
   (`/{prefix}/forward{target}`), `upstream` a plain HTTP upstream that trusts the connector as its
   proxy. App addresses live in the signed table, not in the connector's configuration, so routing
   can't change without signing a new table.
+- `forward_guard` lists what PHP's routes read of a request that
+  [the check before PHP](bridge.md#the-check-before-php) doesn't let through by itself: `headers`, and
+  the IDs of the routes that take files (`uploads`) or a raw body (`raw`). `connector-table` copies it
+  from the generated apps' `cognate/forward-guard.json`. A table without it lets files and raw bodies
+  through on every route, and the connector says so when it starts.
 - There is no per-route fallback field: PHP is the fallback for everything (`unmatched`).
 
 ### Compilation

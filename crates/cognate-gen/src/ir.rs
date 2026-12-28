@@ -470,6 +470,9 @@ pub struct BridgeWiring {
     pub routes: Vec<FrontRoute>,
     /// What the code of each route with [`FrontRoute::looked_at`] asks of the input, by its ID.
     pub asks: std::collections::BTreeMap<String, crate::asks::Asks>,
+    /// What the PHP routes read of a forwarded request that has to be listed, as JSON
+    /// (`cognate/forward-guard.json`); `None` from php-facts that don't say.
+    pub forward_policy: Option<String>,
 }
 
 /// A route of the PHP app, as the generated app looks at it before its own router
