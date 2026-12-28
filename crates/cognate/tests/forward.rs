@@ -852,7 +852,9 @@ async fn a_body_read_for_its_method_reaches_php_whole() {
             assert_eq!(chosen.as_ref(), Some(choice), "{what}");
             let answer = forward_route_to_php(&bridge, choice.clone(), request).await;
             let got = server.bodies.lock().unwrap().clone();
-            assert_eq!(answer.is_ok(), reaches, "{what}");
+            // What the check refuses gets its answer here.
+            let status = if reaches { 201 } else { 413 };
+            assert_eq!(answer.unwrap().status(), status, "{what}");
             assert_eq!(got.len(), usize::from(reaches), "{what}");
             if reaches {
                 assert!(got[0].1 == data.as_bytes(), "{what}: another body");
