@@ -1,8 +1,9 @@
 import { defineConfig } from 'vitepress'
 import { prerelease } from '../release.mjs'
 import { github, plainMarkdown, repo, sidebar, slugify } from './pages.mjs'
+import { readme, site } from './readme.mjs'
 
-const site = 'https://cognate.brf.sh'
+const { links, version } = readme()
 const description =
   'Run one Laravel app across PHP, Rust and Go: a signed bridge between them, and a rule-based translator from Laravel PHP to Laravel Rust and Laravel Go.'
 
@@ -44,7 +45,18 @@ export default defineConfig({
     siteTitle: 'Cognate for Laravel',
     nav: [
       { text: 'Getting started', link: '/docs/getting-started' },
-      { text: 'Docs', link: '/docs/', activeMatch: '^/docs/(?!getting-started)' },
+      {
+        text: 'Guides',
+        items: [
+          { text: 'What works', link: '/docs/coverage' },
+          { text: 'Bridge', link: '/docs/bridge' },
+          { text: 'Generator', link: '/docs/generate' },
+          { text: 'Go target', link: '/docs/go' },
+          { text: 'Comparing with PHP', link: '/docs/diff' },
+        ],
+      },
+      { text: 'All docs', link: '/docs/', activeMatch: '^/docs/$' },
+      { text: version, items: links },
     ],
     socialLinks: [{ icon: 'github', link: github, ariaLabel: 'Cognate on GitHub' }],
     sidebar: { '/docs/': sidebar },

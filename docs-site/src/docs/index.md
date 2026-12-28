@@ -5,7 +5,7 @@ editLink: true
 
 # Documentation
 
-New here? [Getting started](getting-started.md) installs the tools and translates a small sample app.
+New here? [Getting started](getting-started.md) installs the tools and translates a small sample app. [What works](coverage.md) says what the generators translate today, and what answers 501.
 
 ## Connect
 

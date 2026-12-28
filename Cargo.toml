@@ -19,7 +19,7 @@ rust-version = "1.99"
 license = "MIT"
 authors = ["BRF Tech"]
 repository = "https://github.com/brf-tech/cognate-laravel"
-homepage = "https://github.com/brf-tech/cognate-laravel"
+homepage = "https://cognate.brf.sh"
 keywords = ["laravel", "php", "migration", "bridge", "transpiler"]
 categories = ["development-tools", "web-programming"]
 

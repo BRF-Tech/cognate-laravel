@@ -69,12 +69,12 @@ A generated app configured for the bridge leaves PHP in charge of the browser's 
 
 ### What a session adapter would need
 
-Not built in v0.1; this is the design input the kit produced.
+Not built; this is the design input the kit produced.
 
 1. **A codec for the payload.** Either switch the PHP app to `json` serialization (a one-time logout for existing sessions; values must be JSON-safe), or give Laravel Rust a custom store that reads and writes PHP `serialize()` format. Laravel Rust supports custom stores through its public API: implement `laravel::session::SessionStore` and register it with `app.sessions().extend("name", ...)`, then set `SESSION_DRIVER=name`. A store receives and returns the payload as a string, so it can translate on both paths.
 2. **A mapping for the user.** `login_web_<sha1>` ↔ `_auth.web.id`, and the password fingerprints: Laravel Rust signs the password hash with HMAC-SHA256 under the decoded key bytes, while Laravel PHP's `password_hash_web` uses HMAC-SHA256 under the `APP_KEY` string itself (with its `base64:` prefix). The fingerprints therefore differ for the same user, and the adapter has to compute the Rust one from the user's password hash, which means a lookup in the `users` table.
 3. **Unwrapping encrypted sessions.** PHP: `encrypt(serialize($payload))`; Rust: `encrypt_string(payload)`.
-4. **For the `database` driver**, the row format too (from source, not tested in v0.1): Laravel PHP stores `base64_encode($payload)` and an integer `last_activity` (Unix time); Laravel Rust stores the raw payload and a `timestamp` `last_activity`, and its reads compare `last_activity` with a timestamp, so the PHP table's integer column doesn't fit. Use separate tables, or a custom store that speaks the PHP row format.
+4. **For the `database` driver**, the row format too (from source, not tested): Laravel PHP stores `base64_encode($payload)` and an integer `last_activity` (Unix time); Laravel Rust stores the raw payload and a `timestamp` `last_activity`, and its reads compare `last_activity` with a timestamp, so the PHP table's integer column doesn't fit. Use separate tables, or a custom store that speaks the PHP row format.
 
 ## Other things to know before sharing a database
 

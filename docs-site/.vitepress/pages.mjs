@@ -7,7 +7,7 @@ export const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const github = 'https://github.com/BRF-Tech/cognate-laravel'
 
 export const sections = [
-  { text: 'Start', pages: [['getting-started', 'Getting started']] },
+  { text: 'Start', pages: [['getting-started', 'Getting started'], ['coverage', 'What works']] },
   {
     text: 'Connect',
     pages: [

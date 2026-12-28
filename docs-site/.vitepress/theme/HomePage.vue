@@ -1,7 +1,11 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useData } from 'vitepress'
 import Tabs from './Tabs.vue'
 import { data } from './samples.data.js'
+
+const { theme } = useData()
+const links = theme.value.nav.at(-1).items
 
 const cases = [
   {
@@ -38,8 +42,9 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
           <a class="button" href="/docs/getting-started">Get started</a>
           <a class="button quiet" href="https://github.com/BRF-Tech/cognate-laravel">View on GitHub</a>
         </p>
-        <p class="status">
-          Beta. Run generated code against test data, and compare every route with PHP before you rely on it.
+        <p class="status"><strong>Beta.</strong> <span v-html="data.status" /></p>
+        <p class="links">
+          <a v-for="link in links" :key="link.link" :href="link.link">{{ link.text }}</a>
         </p>
       </div>
       <figure class="cognates">
@@ -55,6 +60,11 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
         </dl>
         <p>Part of one query in a sample app, and what the generator wrote for it.</p>
       </figure>
+    </section>
+
+    <section id="install" class="install">
+      <h2>Install</h2>
+      <div class="vp-doc" v-html="data.install" />
     </section>
 
     <section class="ways">
@@ -126,7 +136,7 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
       </div>
       <div class="vp-doc table" tabindex="0" role="region" aria-label="Coverage by target" v-html="data.coverage" />
       <p>
-        All limits: <a href="/docs/generate#limitations">Rust and shared</a>,
+        <a href="/docs/coverage#limits-to-know-first">Limits to know first</a>. All limits: <a href="/docs/generate#limitations">Rust and shared</a>,
         <a href="/docs/go#what-the-laravel-go-target-doesnt-render-yet">Go</a>.
       </p>
     </section>

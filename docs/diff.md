@@ -833,7 +833,7 @@ Both must be on `PATH`, and must be at least as new as the server.
   refused in the replay. `Queue::fake()`, `Mail::fake()`, `Storage::fake()` and `Event::fake()`
   only existed in the test process. Queues, mail and caches use the tests' drivers from
   `phpunit.xml`. Files go to the target's own storage directory, and the filesystem is not
-  compared in v0.1. Calls made after the response (a terminable middleware, a job pushed to a
+  compared. Calls made after the response (a terminable middleware, a job pushed to a
   queue) are not recorded with the request.
 - **Identity.** A test that acts as a user that was never saved (`actingAs(new User)`) can't
   be replayed, because ActAs loads users from the database. Such requests are skipped with

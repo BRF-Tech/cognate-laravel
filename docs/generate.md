@@ -5,6 +5,9 @@ from facts the PHP side collected, and gives the same output for the same input.
 involved. Next to the crate it writes a report that says, for every unit, what was generated,
 what was left as a stub and why, and which decisions are left to a human.
 
+A `v0.6` or `v0.12` on this page, said of the generators, is a step of the work before the first
+release. 0.1.0-beta.1 has all of them.
+
 ```sh
 cargo cognate generate path/to/app \
   --php-facts php-facts.json \

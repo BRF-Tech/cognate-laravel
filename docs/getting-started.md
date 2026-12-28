@@ -94,7 +94,7 @@ Read it before the code.
 ## Translate your own app
 
 Expect many routes of an ordinary app to answer `501` today:
-[what works, and what answers 501](../README.md#what-works-and-what-answers-501).
+[what works, and what answers 501](coverage.md).
 
 Your app is only read. The facts command copies it to a work directory and runs everything there.
 These steps run the PHP tools from the checkout. To have them in the app as `vendor/bin/cognate-facts`
