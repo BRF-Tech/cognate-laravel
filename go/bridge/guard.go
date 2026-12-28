@@ -18,17 +18,48 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"github.com/brf-tech/cognate-laravel/go/routematch"
 	"golang.org/x/net/http/httpguts"
 )
 
 // ForwardGuard is applied only to requests bound for PHP. The zero value enables
 // the guard. Grants use METHOD /path or METHOD domain/path, with whole segments.
 type ForwardGuard struct {
-	Disabled              bool
-	FormMaxBody           int64
-	Policy                string
-	JSONDepth             int
-	Headers, Raw, Uploads []string
+	Disabled               bool
+	FormMaxBody            int64
+	Policy                 string
+	JSONDepth              int
+	Headers, Raw, Uploads  []string
+	routes                 *routematch.Routes
+	ids, rawIDs, uploadIDs []string
+	missing                bool
+}
+
+type guardRoute struct {
+	ID        string
+	Methods   []string
+	Scheme    string
+	Regex     string
+	HostRegex string `json:"host_regex"`
+}
+
+// Use the signed table's decision when available. A prefix has no ID,
+// so use the same ordered path and host patterns as the connector.
+func (g ForwardGuard) routeID(route, method, host, rawPath string, secure bool) string {
+	if route != "" || g.routes == nil {
+		return route
+	}
+	host = strings.ToLower(strings.TrimSpace(host))
+	if at := strings.LastIndexByte(host, ':'); at >= 0 && at+1 < len(host) && strings.Trim(host[at+1:], "0123456789") == "" {
+		host = host[:at]
+	}
+	path, ok := routematch.Normalize(rawPath)
+	if ok {
+		if i := g.routes.First(method, path, host, secure); i >= 0 {
+			return g.ids[i]
+		}
+	}
+	return ""
 }
 
 // ReadSettings adds the same guard settings to a bridge or a connector.
@@ -53,7 +84,9 @@ func (g *ForwardGuard) ReadSettings(get func(string) (string, bool)) {
 	}
 }
 
-// Missing default files mean there were no inferred grants. Explicit policy
+var missingPolicy sync.Once
+
+// Missing default files preserve previous upload and raw access. Explicit policy
 // paths must load successfully, including on connector-only installations.
 func (g *ForwardGuard) load() error {
 	if g.Disabled {
@@ -65,15 +98,33 @@ func (g *ForwardGuard) load() error {
 	}
 	data, err := os.ReadFile(path)
 	if g.Policy == "" && errors.Is(err, os.ErrNotExist) {
+		g.missing = g.Raw == nil && g.Uploads == nil
+		if g.missing {
+			missingPolicy.Do(func() { slog.Warn("PHP forward policy missing, raw bodies and uploads permitted") })
+		}
 		return nil
 	}
-	var policy struct{ Headers, Raw, Uploads []string }
+	var policy struct {
+		Headers, Raw, Uploads []string
+		Routes                []guardRoute
+	}
 	if err != nil || json.Unmarshal(data, &policy) != nil {
 		return &ConfigError{Reason: "cannot read forward guard policy"}
 	}
+	routes := make([]routematch.Route, len(policy.Routes))
+	for i, r := range policy.Routes {
+		if r.ID == "" || r.Regex == "" {
+			return &ConfigError{Reason: "invalid forward route pattern"}
+		}
+		g.ids = append(g.ids, r.ID)
+		routes[i] = routematch.Route{Methods: r.Methods, Regex: r.Regex, HostRegex: r.HostRegex, Scheme: r.Scheme}
+	}
+	if g.routes, err = routematch.Compile(routes); err != nil {
+		return &ConfigError{Reason: "invalid forward route pattern"}
+	}
 	g.Headers = slices.Concat(g.Headers, policy.Headers)
-	g.Raw = slices.Concat(g.Raw, policy.Raw)
-	g.Uploads = slices.Concat(g.Uploads, policy.Uploads)
+	g.rawIDs = policy.Raw
+	g.uploadIDs = policy.Uploads
 	return nil
 }
 
@@ -222,7 +273,7 @@ func validJSON(b []byte, depth int) bool {
 	return true
 }
 
-func (c *Client) checkedForward(ctx context.Context, r *http.Request, host, path string) (http.Header, io.ReadCloser, *int64, error) {
+func (c *Client) checkedForward(ctx context.Context, r *http.Request, client ClientInfo, path, route string) (http.Header, io.ReadCloser, *int64, error) {
 	g := c.cfg.ForwardGuard
 	if g.Disabled {
 		body, n, err := c.forwardBody(r)
@@ -243,11 +294,12 @@ func (c *Client) checkedForward(ctx context.Context, r *http.Request, host, path
 	if v := r.Header.Get("Content-Length"); v != "" {
 		copy.Header.Set("Content-Length", v)
 	}
-	body, n, err := c.checkedBody(ctx, copy, host, path)
+	id := g.routeID(route, r.Method, client.Host, r.URL.EscapedPath(), client.Secure)
+	body, n, err := c.checkedBody(ctx, copy, client.Host, path, id)
 	return fields, body, n, err
 }
 
-func (c *Client) checkedBody(ctx context.Context, r *http.Request, host, path string) (io.ReadCloser, *int64, error) {
+func (c *Client) checkedBody(ctx context.Context, r *http.Request, host, path, id string) (io.ReadCloser, *int64, error) {
 	g := c.cfg.ForwardGuard
 	cap := c.cfg.ForwardMaxBody
 	if g.FormMaxBody <= 0 {
@@ -268,7 +320,7 @@ func (c *Client) checkedBody(ctx context.Context, r *http.Request, host, path st
 	jsonBody := media == "application/json" || strings.HasPrefix(media, "application/") && strings.HasSuffix(media, "+json")
 	form := media == "application/x-www-form-urlencoded"
 	multi := media == "multipart/form-data"
-	raw := granted(g.Raw, r.Method, host, path)
+	raw := id != "" && slices.Contains(g.rawIDs, id) || granted(g.Raw, r.Method, host, path)
 	if (jsonBody || form) && !raw {
 		cap = min(cap, g.FormMaxBody)
 	}
@@ -301,10 +353,10 @@ func (c *Client) checkedBody(ctx context.Context, r *http.Request, host, path st
 	}
 	src := io.MultiReader(bytes.NewReader(first[:]), input)
 	if multi {
-		allowed := granted(g.Uploads, r.Method, host, path)
+		allowed := g.missing || id != "" && slices.Contains(g.uploadIDs, id) || granted(g.Uploads, r.Method, host, path)
 		return spool(ctx, src, r.ContentLength, cap, g.FormMaxBody, params["boundary"], allowed)
 	}
-	if !jsonBody && !form && !raw {
+	if !jsonBody && !form && !g.missing && !raw {
 		if r.ContentLength < 0 {
 			if _, e := io.CopyN(io.Discard, src, cap+1); e == nil {
 				return nil, nil, tooLarge

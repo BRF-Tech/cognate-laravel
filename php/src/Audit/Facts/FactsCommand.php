@@ -652,9 +652,10 @@ final class FactsCommand
             }
         }
 
+        $matched = self::mergeRouter($this->routes, $router);
         $this->forwardGuard = ForwardReads::policy($router);
 
-        return self::mergeRouter($this->routes, $router);
+        return $matched;
     }
 
     /**
@@ -681,6 +682,8 @@ final class FactsCommand
             $key = ($route->domain ?? '').' '.$route->method.' '.$route->uri;
             $found = $listed[$key] ?? $bare[$key] ?? null;
             if ($found !== null) {
+                // The connector takes its ID from route:list, including any binding fields.
+                $found->permission_uri = $route->uri;
                 $route->wheres = $found->wheres;
                 $route->order = $found->order;
                 $route->excluded_middleware = $found->excluded_middleware ?? [];

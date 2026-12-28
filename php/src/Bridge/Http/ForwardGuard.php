@@ -19,8 +19,28 @@ final class ForwardGuard
     /** @var array<string, list<string>>|null */
     private ?array $inferred = null;
 
+    /** @var list<array<string, mixed>> */
+    private array $routes = [];
+
+    private bool $missing = false;
+
     public function __construct(private readonly Config $config)
     {
+    }
+
+    public function boot(): void
+    {
+        if ($this->option('guard', true)) {
+            $this->names('headers');
+            if ($this->unrestricted()) {
+                logger()->warning('PHP forward policy missing, raw bodies and uploads permitted');
+            }
+        }
+    }
+
+    private function unrestricted(): bool
+    {
+        return $this->missing && ! $this->option('raw', '') && ! $this->option('uploads', '');
     }
 
     private function option(string $name, mixed $default): mixed
@@ -37,11 +57,29 @@ final class ForwardGuard
             $explicit = (string) $this->option('policy', '');
             $path = $explicit !== '' ? $explicit : base_path('cognate/forward-guard.json');
             $this->inferred = [];
-            if ($explicit !== '' || is_file($path)) {
+            $this->missing = $explicit === '' && ! file_exists($path);
+            if (! $this->missing) {
                 $data = @file_get_contents($path);
                 $policy = is_string($data) ? json_decode($data, true) : null;
                 if (! is_array($policy)) {
                     throw new \RuntimeException('Cannot load forward guard policy.');
+                }
+                if (! is_array($policy['routes'] ?? [])) {
+                    throw new \RuntimeException('Invalid forward routes.');
+                }
+                foreach ($policy['routes'] ?? [] as $entry) {
+                    if (! is_string($entry['id'] ?? null) || ! is_array($entry['methods'] ?? null) || ! is_string($entry['regex'] ?? null)) {
+                        throw new \RuntimeException('Invalid forward route.');
+                    }
+                    foreach (['regex', 'host_regex'] as $field) {
+                        if (isset($entry[$field])) {
+                            $entry[$field] = "\x01".$entry[$field]."\x01uD";
+                            if (@preg_match($entry[$field], '') === false) {
+                                throw new \RuntimeException('Invalid forward route pattern.');
+                            }
+                        }
+                    }
+                    $this->routes[] = $entry;
                 }
                 foreach (['headers', 'raw', 'uploads'] as $field) {
                     $entries = $policy[$field] ?? [];
@@ -53,11 +91,28 @@ final class ForwardGuard
             }
         }
 
-        return array_merge($this->inferred[$setting] ?? [], array_map('trim', is_array($names) ? $names : explode(',', (string) $names)));
+        return array_merge($setting === 'headers' ? ($this->inferred['headers'] ?? []) : [], array_map('trim', is_array($names) ? $names : explode(',', (string) $names)));
     }
 
-    private function allowed(string $setting, string $method, string $host, string $path): bool
+    private function matchPrefix(string $method, string $host, string $encoded, string $scheme): ?string
     {
+        $host = strtolower((string) preg_replace('/:[0-9]+$/D', '', trim($host)));
+        $path = rawurldecode(rtrim($encoded, '/') ?: '/');
+        foreach ($this->routes as $route) {
+            if (in_array($method, $route['methods'], true) && ($route['scheme'] ?? $scheme) === $scheme
+                && preg_match($route['regex'], $path) && (! isset($route['host_regex']) || preg_match($route['host_regex'], $host))) {
+                return $route['id'];
+            }
+        }
+
+        return null;
+    }
+
+    private function allowed(string $setting, string $method, string $host, string $path, ?string $route): bool
+    {
+        if ($this->unrestricted() || ($route !== null && in_array($route, $this->inferred[$setting] ?? [], true))) {
+            return true;
+        }
         if ($setting === 'uploads' && $method === 'POST' && in_array($path, [
             '/livewire/upload-file',
             ForwardedRequests::livewirePrefix((string) $this->config->get('app.key')).'/upload-file',
@@ -92,7 +147,7 @@ final class ForwardGuard
     }
 
     /** @return array{int, string}|null */
-    public function check(Request $request, string $target, string $host, int $length): ?array
+    public function check(Request $request, string $target, string $host, int $length, ?string $route, string $scheme): ?array
     {
         if (! $this->option('guard', true)) {
             return null;
@@ -157,12 +212,13 @@ final class ForwardGuard
         if (strtolower((string) $request->headers->get('content-encoding', 'identity')) !== 'identity') {
             return [415, 'content_encoding'];
         }
+        $route ??= $this->matchPrefix($method, $host, $encoded, $scheme);
         $type = (string) $request->headers->get('content-type');
         $media = strtolower(trim(explode(';', $type, 2)[0]));
         $limit = (int) $this->option('form_max_body', 2097152);
         $limit = $limit > 0 ? $limit : 2097152;
         if ($media === 'multipart/form-data' || $files !== []) {
-            $allowed = $this->allowed('uploads', $method, $host, $path);
+            $allowed = $this->allowed('uploads', $method, $host, $path, $route);
             if ($media !== 'multipart/form-data' && $length > 0) {
                 return [400, 'upload_media'];
             }
@@ -191,9 +247,9 @@ final class ForwardGuard
         }
         $json = $media === 'application/json' || (str_starts_with($media, 'application/') && str_ends_with($media, '+json'));
         if (! $json && $media !== 'application/x-www-form-urlencoded') {
-            return $this->allowed('raw', $method, $host, $path) ? null : [415, 'media_type'];
+            return $this->allowed('raw', $method, $host, $path, $route) ? null : [415, 'media_type'];
         }
-        if ($length > $limit && ! $this->allowed('raw', $method, $host, $path)) {
+        if ($length > $limit && ($this->unrestricted() || ! $this->allowed('raw', $method, $host, $path, $route))) {
             return [413, 'body_limit'];
         }
         if (preg_match('/;\s*charset\s*=\s*"?([^";\s]+)/i', $type, $charset) && strcasecmp($charset[1], 'utf-8') !== 0) {

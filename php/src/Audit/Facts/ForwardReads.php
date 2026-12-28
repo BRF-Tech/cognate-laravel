@@ -18,9 +18,10 @@ final class ForwardReads
     private array $lines = [];
 
     /**
-     * @return array{headers: list<string>, raw: bool, upload: bool, warn: bool}
+     * @param list<string> $parameters
+     * @return array{headers: list<string>, raw: bool, upload: bool, warn: bool, uncertain: bool, dynamicRules: bool}
      */
-    public static function inspect(string $source): array
+    public static function inspect(string $source, array $parameters = [], bool $rules = false): array
     {
         $tokens = [];
         foreach (PhpToken::tokenize('<?php '.$source) as $token) {
@@ -29,7 +30,7 @@ final class ForwardReads
             }
         }
         $headers = [];
-        $raw = $upload = $warn = false;
+        $raw = $upload = $warn = $uncertain = $dynamicRules = false;
         foreach ($tokens as $i => $token) {
             $name = strtolower($token->text);
             if ($token->id === T_CONSTANT_ENCAPSED_STRING && strtolower(substr($token->text, 1, -1)) === 'php://input'
@@ -37,10 +38,19 @@ final class ForwardReads
                 && in_array(strtolower(ltrim($tokens[$i - 2]->text ?? '', '\\')), ['file_get_contents', 'fopen'], true)) {
                 $raw = true;
             }
+            if ($rules && $token->id === T_RETURN) {
+                self::fileRules($tokens, $i + 1, 0, $upload, $dynamicRules);
+            }
             if (! in_array($tokens[$i - 1]->text ?? '', ['->', '?->', '::'], true) || ($tokens[$i + 1]->text ?? '') !== '(') {
                 continue;
             }
             $base = strtolower($tokens[$i - 2]->text ?? '');
+            $class = strtolower(substr(strrchr('\\'.$base, '\\'), 1));
+            if ((in_array($name, ['validate', 'validatewithbag'], true) || ($class === 'validator' && $name === 'make'))
+                && ($tokens[$i + 2]->text ?? '') !== ')') {
+                $skip = (int) ($name === 'validatewithbag' || $name === 'make' || $base === '$this');
+                self::fileRules($tokens, $i + 2, $skip, $upload, $dynamicRules);
+            }
             $bag = $base === 'headers' && in_array($name, ['get', 'has', 'all'], true);
             if ($bag || in_array($name, ['header', 'hasheader'], true)) {
                 $arg = $tokens[$i + 2] ?? null;
@@ -52,7 +62,8 @@ final class ForwardReads
                     $warn = true;
                 }
             }
-            $request = in_array($base, ['$request', '$req', '$r', 'request'], true)
+            $request = in_array($base, $parameters, true)
+                || in_array($base, ['$request', '$req', '$r', 'request'], true)
                 || ($base === ')' && strtolower($tokens[$i - 4]->text ?? '') === 'request');
             if ($request && $name === 'getcontent') {
                 $raw = true;
@@ -61,13 +72,55 @@ final class ForwardReads
                 $upload = true;
             }
             if ($request && $token->id === T_VARIABLE) {
-                $warn = true;
+                $uncertain = true;
             }
         }
         $headers = array_map('strval', array_keys($headers));
         sort($headers);
 
-        return compact('headers', 'raw', 'upload', 'warn');
+        return compact('headers', 'raw', 'upload', 'warn', 'uncertain', 'dynamicRules');
+    }
+
+    /** Inspect only the rules argument, never message text, field names or subsequent code.
+     * @param list<PhpToken> $tokens
+     */
+    private static function fileRules(array $tokens, int $start, int $skip, bool &$upload, bool &$dynamic): void
+    {
+        $depth = 0;
+        $literal = false;
+        for ($i = $start; isset($tokens[$i]); $i++) {
+            $t = $tokens[$i];
+            if ($depth === 0 && in_array($t->text, [')', ';', ','], true)) {
+                if ($t->text !== ',' || $skip === 0) {
+                    break;
+                }
+                $skip--;
+
+                continue;
+            }
+            if ($skip === 0) {
+                $next = $tokens[$i + 1]->text ?? '';
+                if ($t->id === T_CONSTANT_ENCAPSED_STRING && $next !== '=>'
+                    && preg_match('/(?:^|\|)(?:file|image|mimes|mimetypes|extensions|dimensions)(?:$|[:|])/iD', substr($t->text, 1, -1))) {
+                    $upload = true;
+                }
+                $class = strtolower(substr(strrchr('\\'.$t->text, '\\'), 1));
+                if (($next === '::' && ($class === 'file' || ($class === 'rule' && strtolower($tokens[$i + 2]->text ?? '') === 'file')))
+                    || ($class === 'imagefile' && (($tokens[$i - 1]->id ?? null) === T_NEW || $next === '::'))) {
+                    $upload = true;
+                }
+                if ($t->id === T_VARIABLE || $t->id === T_ELLIPSIS || $t->id === T_ENCAPSED_AND_WHITESPACE) {
+                    $dynamic = true;
+                }
+                $literal = $literal || $t->text === '[' || $t->id === T_ARRAY;
+            }
+            if (in_array($t->text, ['(', '[', '{'], true)) {
+                $depth++;
+            } elseif (in_array($t->text, [')', ']', '}'], true)) {
+                $depth--;
+            }
+        }
+        $dynamic = $dynamic || ! $literal;
     }
 
     /** @return array<string, mixed> */
@@ -80,9 +133,39 @@ final class ForwardReads
                 [$class, $method] = array_pad(explode('@', $action, 2), 2, '__invoke');
                 $reflection = new ReflectionMethod($class, $method);
             } else {
-                return [];
+                return ['uncertain' => true];
             }
-            $value = self::inspect($this->source($reflection));
+            $source = $this->source($reflection);
+            if ($source === '') {
+                return ['uncertain' => true];
+            }
+            $parameters = [];
+            $requests = [];
+            foreach ($reflection->getParameters() as $parameter) {
+                $type = $parameter->getType();
+                if (! $type instanceof \ReflectionNamedType || $type->isBuiltin()) {
+                    continue;
+                }
+                $class = $type->getName();
+                if (! class_exists($class) && str_ends_with($class, 'Request')) {
+                    return ['uncertain' => true];
+                }
+                if (str_ends_with($class, 'Request') || is_a($class, \Illuminate\Http\Request::class, true)) {
+                    $parameters[] = '$'.strtolower($parameter->getName());
+                    if (method_exists($class, 'rules')) {
+                        $requests[] = new ReflectionMethod($class, 'rules');
+                    }
+                }
+            }
+            $value = self::inspect($source, $parameters);
+            foreach ($requests as $rules) {
+                $body = $this->source($rules);
+                $found = self::inspect($body, [], true);
+                $value['upload'] = $value['upload'] || $found['upload'];
+                $value['dynamicRules'] = $value['dynamicRules'] || $found['dynamicRules'] || ! str_contains($body, 'return');
+                $value['headers'] = array_merge($value['headers'], $found['headers']);
+                $value['warn'] = $value['warn'] || $found['warn'];
+            }
             // A package can check signatures in a helper or in route middleware.
             // Header reads are global, but never promote a whole class to raw.
             if ($reflection instanceof ReflectionMethod && is_string($path = $reflection->getFileName())) {
@@ -101,7 +184,7 @@ final class ForwardReads
 
             return array_filter($value);
         } catch (Throwable) {
-            return [];
+            return ['uncertain' => true];
         }
     }
 
@@ -147,19 +230,20 @@ final class ForwardReads
             foreach ($reads->headers ?? [] as $header) {
                 $result['headers'][] = $header;
             }
-            $path = ($route->domain ?? '').'/'.ltrim($route->uri, '/');
-            foreach ($route->methods as $method) {
-                $id = $method.' '.$path;
-                if ($reads->warn ?? false) {
-                    $result['warnings'][] = 'Dynamic request read on '.$id.' needs an explicit forward setting.';
-                }
-                if (in_array($method, ['GET', 'HEAD', 'OPTIONS', 'TRACE'], true)) {
-                    continue;
-                }
-                foreach (['raw' => 'raw', 'uploads' => 'upload'] as $key => $flag) {
-                    if ($reads->{$flag} ?? false) {
-                        $result[$key][] = $id;
-                    }
+            $id = implode('|', $route->methods).' '.(isset($route->domain) ? '//'.$route->domain.'/' : '').($route->permission_uri ?? $route->uri);
+            if ($reads->warn ?? false) {
+                $result['warnings'][] = 'Dynamic header read on '.$id.' needs an explicit forward setting.';
+            }
+            if (! array_diff($route->methods, ['GET', 'HEAD', 'OPTIONS', 'TRACE'])) {
+                continue;
+            }
+            foreach (['raw' => 'raw', 'uploads' => 'upload'] as $key => $flag) {
+                $uncertain = ($reads->uncertain ?? false) || ($flag === 'upload' && ($reads->dynamicRules ?? false));
+                if ($reads->{$flag} ?? false) {
+                    $result[$key][] = $id;
+                } elseif ($uncertain) {
+                    $result[$key][] = $id;
+                    $result['warnings'][] = $id.' '.$key.' uncertain, permission granted.';
                 }
             }
         }

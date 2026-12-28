@@ -533,6 +533,39 @@ async fn the_connectors_headers_are_dropped_on_a_forward() {
 }
 
 #[tokio::test]
+async fn prefix_permissions_use_ordered_connector_ids() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("policy.json");
+    let (server, url) = server().await;
+    let mut cfg = BridgeConfig::new(&url).forwarding(["/panel"]);
+    cfg.forward_guard.policy = Some(path.to_str().unwrap().to_owned());
+    assert!(HttpBridge::new(cfg.clone(), APP_KEY).is_err());
+    std::fs::write(
+        &path,
+        r#"{
+        "raw":["POST //{tenant}.example.com/panel/{x?}"],
+        "routes":[
+            {"id":"POST panel/reserved","methods":["POST"],"regex":"^/panel/reserved$"},
+            {"id":"POST //{tenant}.example.com/panel/{x?}","methods":["POST"],
+             "regex":"^/panel(?:/[^/]+)?$","host_regex":"^[^.]+[.]example[.]com$"}
+        ]
+    }"#,
+    )
+    .unwrap();
+    let bridge = HttpBridge::new(cfg, APP_KEY).unwrap();
+    for path in ["/panel", "/panel/echo"] {
+        let request = send(request("POST", path), body(b"raw"));
+        bridge.forward(request).await.unwrap();
+    }
+    let request = send(request("POST", "/panel/reserved"), body(b"raw"));
+    assert!(matches!(
+        bridge.forward(request).await,
+        Err(BridgeError::Refused { status: 415, .. })
+    ));
+    assert_eq!(server.requests.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
 async fn php_request_guard_checks_the_shared_requests_before_sending() {
     #[derive(serde::Deserialize)]
     struct Case {
@@ -553,7 +586,8 @@ async fn php_request_guard_checks_the_shared_requests_before_sending() {
     let cases: Vec<Case> = serde_json::from_value(vectors["requests"].take()).unwrap();
     assert!(!cases.is_empty());
     let (server, url) = server().await;
-    let config = BridgeConfig::new(&url).forwarding(["/panel"]);
+    let mut config = BridgeConfig::new(&url).forwarding(["/panel"]);
+    config.forward_guard.restrict_unlisted = true;
     let bridge = HttpBridge::new(config, APP_KEY).unwrap();
     for case in cases {
         let id = case.id;

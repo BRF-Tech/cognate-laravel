@@ -270,10 +270,14 @@ pub(crate) async fn send(
             None => (full(Bytes::new()), None),
         }
     } else {
+        let matched = match &route {
+            Some(ForwardRoute::Named(id)) => Some(id.as_str()),
+            _ => None,
+        };
         let result = async {
             guard.check_headers(&parts.headers)?;
             guard
-                .check_body(&parts, &client.host, body, declared, max)
+                .check_body(&parts, &client, matched, body, declared, max)
                 .await
         }
         .await;

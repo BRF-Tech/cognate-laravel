@@ -35,6 +35,62 @@ pub struct ForwardGuard {
     pub raw: Vec<String>,
     /// Methods and paths allowed to accept files.
     pub uploads: Vec<String>,
+    /// An explicit list, even if empty, restricts opaque and file bodies.
+    pub restrict_unlisted: bool,
+    /// Generated permissions keyed by the connector's route IDs.
+    pub generated: RoutePolicy,
+}
+
+#[derive(Clone, Debug)]
+struct Pattern(regex::Regex);
+
+impl PartialEq for Pattern {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.as_str() == other.0.as_str()
+    }
+}
+
+impl Eq for Pattern {}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Route {
+    id: String,
+    methods: Vec<String>,
+    scheme: Option<String>,
+    path: Pattern,
+    host: Option<Pattern>,
+}
+
+/// The connector compiler's route patterns, in PHP order.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RoutePolicy {
+    raw: Vec<String>,
+    uploads: Vec<String>,
+    routes: Vec<Route>,
+}
+
+impl RoutePolicy {
+    fn first(&self, method: &str, host: &str, path: &str, secure: bool) -> Option<&str> {
+        let host = host.trim().to_ascii_lowercase();
+        let host = host
+            .rsplit_once(':')
+            .filter(|(_, port)| !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()))
+            .map_or(host.as_str(), |(name, _)| name);
+        let scheme = if secure { "https" } else { "http" };
+        let path = path.trim_end_matches('/');
+        let path = percent_decode_str(if path.is_empty() { "/" } else { path })
+            .decode_utf8()
+            .ok()?;
+        self.routes
+            .iter()
+            .find(|r| {
+                r.methods.iter().any(|v| v == method)
+                    && r.scheme.as_deref().is_none_or(|s| s == scheme)
+                    && r.path.0.is_match(&path)
+                    && r.host.as_ref().is_none_or(|p| p.0.is_match(host))
+            })
+            .map(|r| r.id.as_str())
+    }
 }
 
 impl Default for ForwardGuard {
@@ -47,6 +103,8 @@ impl Default for ForwardGuard {
             headers: Vec::new(),
             raw: Vec::new(),
             uploads: Vec::new(),
+            restrict_unlisted: false,
+            generated: RoutePolicy::default(),
         }
     }
 }
@@ -159,24 +217,60 @@ impl ForwardGuard {
             headers: Vec<String>,
             raw: Vec<String>,
             uploads: Vec<String>,
+            routes: Vec<Entry>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Entry {
+            id: String,
+            methods: Vec<String>,
+            scheme: Option<String>,
+            regex: String,
+            host_regex: Option<String>,
         }
         if self.disabled {
             return Ok(());
         }
+        self.restrict_unlisted |= !self.raw.is_empty() || !self.uploads.is_empty();
         let path = self
             .policy
             .as_deref()
             .unwrap_or("cognate/forward-guard.json");
         let data = match std::fs::read(path) {
             Ok(data) => data,
-            Err(e) if self.policy.is_none() && e.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(e) if self.policy.is_none() && e.kind() == io::ErrorKind::NotFound => {
+                if !self.restrict_unlisted {
+                    static WARN: std::sync::Once = std::sync::Once::new();
+                    WARN.call_once(|| {
+                        eprintln!("PHP forward policy missing, raw bodies and uploads permitted")
+                    });
+                }
+                return Ok(());
+            }
             Err(_) => return Err(BridgeError::config("cannot read forward guard policy")),
         };
         let policy: Policy = serde_json::from_slice(&data)
             .map_err(|_| BridgeError::config("invalid forward guard policy"))?;
         self.headers.extend(policy.headers);
-        self.raw.extend(policy.raw);
-        self.uploads.extend(policy.uploads);
+        self.restrict_unlisted = true;
+        self.generated.raw = policy.raw;
+        self.generated.uploads = policy.uploads;
+        let compile = |s: &str| {
+            regex::Regex::new(s)
+                .map(Pattern)
+                .map_err(|_| BridgeError::config("invalid forward route pattern"))
+        };
+        for r in policy.routes {
+            if r.id.is_empty() || r.regex.is_empty() {
+                return Err(BridgeError::config("invalid forward route"));
+            }
+            self.generated.routes.push(Route {
+                id: r.id,
+                methods: r.methods,
+                scheme: r.scheme,
+                path: compile(&r.regex)?,
+                host: r.host_regex.as_deref().map(compile).transpose()?,
+            });
+        }
         Ok(())
     }
 
@@ -228,7 +322,8 @@ impl ForwardGuard {
     pub(crate) async fn check_body(
         &self,
         parts: &Parts,
-        host: &str,
+        client: &crate::forward::ForwardClient,
+        matched: Option<&str>,
         mut body: BridgeBody,
         declared: Option<u64>,
         max: usize,
@@ -243,6 +338,13 @@ impl ForwardGuard {
             return Err(bad("path"));
         }
         let method = parts.method.as_str();
+        let host = client.host.as_str();
+        let granted = |configured: &[String], ids: &[String]| {
+            allowed(configured, method, host, &decoded)
+                || matched
+                    .or_else(|| self.generated.first(method, host, encoded, client.secure))
+                    .is_some_and(|id| ids.iter().any(|entry| entry == id))
+        };
         let value = |name: &str| {
             parts
                 .headers
@@ -260,7 +362,7 @@ impl ForwardGuard {
             || (media.starts_with("application/") && media.ends_with("+json"));
         let form = media == "application/x-www-form-urlencoded";
         let multi = media == "multipart/form-data";
-        let raw = allowed(&self.raw, method, host, &decoded);
+        let raw = granted(&self.raw, &self.generated.raw);
         let limit = if (json || form) && !raw {
             max.min(self.form_max_body)
         } else {
@@ -330,7 +432,10 @@ impl ForwardGuard {
             let boundary = boundary.ok_or_else(|| bad("boundary"))?;
             file.rewind().await.map_err(spool_error)?;
             let has_file = multipart(&mut file, boundary).await?;
-            if has_file && !allowed(&self.uploads, method, host, &decoded) {
+            if has_file
+                && self.restrict_unlisted
+                && !granted(&self.uploads, &self.generated.uploads)
+            {
                 return Err(BridgeError::refused(415, "upload_route"));
             }
             if !has_file && size > self.form_max_body {
@@ -350,7 +455,7 @@ impl ForwardGuard {
             {
                 return Err(bad("form"));
             }
-        } else if !raw {
+        } else if self.restrict_unlisted && !raw {
             return Err(BridgeError::refused(415, "media_type"));
         }
         Ok((crate::forward::full(Bytes::from(bytes)), length))

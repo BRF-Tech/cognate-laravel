@@ -26,8 +26,19 @@ file with the PHP application, the connector and each generated host. Keep it in
 trusted application directory. The default is relative to the working directory
 of the front end and the Laravel base path of the receiver. Set
 `COGNATE_BRIDGE_FORWARD_POLICY` to an explicit file to require its presence.
-A missing default file supplies no extra permissions. Remove stale grants when the
+With no policy and no manual body grants the bridge logs a startup warning and
+allows raw bodies and uploads for compatibility. Method, path, type, size, JSON,
+multipart and header checks still apply. An explicit empty policy (`{}`) grants
+neither. An unreadable explicit policy stops startup. Remove stale grants when the
 application changes. Never use an upload directory as a source of configuration.
+
+The generated `raw` and `uploads` arrays contain connector IDs, for example
+`POST|PUT //{tenant}.example.com/a/{x?}`. For a prefix without a matched ID,
+`routes` contains the connector's ordered method, scheme, host and path patterns.
+The first matching route decides, even if it has no grant. A validation rule
+accepting a file counts even when the controller uses a validated field or a
+request property. Where a dynamic rule or unreadable action makes the decision
+uncertain, the report names the permission granted for compatibility.
 
 Use these comma-separated settings for additional grants. A path is matched in
 full, without its query. A placeholder matches one nonempty segment. Include the
@@ -166,10 +177,11 @@ The fixture's paths are eligible for forwarding unless a case specifies otherwis
   `type` and `encoding` supply Content-Type and Content-Encoding when present.
 - `headers` and `responses` use ordered name/value pairs in `fields`. Compare
   `keep` and `drop` case insensitively, including multiplicity and order.
-- `policies` use an upload grant for POST /panel/upload and the test Livewire
+- `policies` with `missing` exercise the no-policy compatibility mode. The other
+  policies use an upload grant for POST /panel/upload and the test Livewire
   POST /livewire-12345678/upload-file, a raw grant for POST /panel/hook, or
   `extra` with discovered X-App-Region and configured X-Hook-Signature. Include
-  the two reserved names in that last attempted extension. The other policies disable the guard, set depth to one or set the form limit to one byte. They still drop.
+  the two reserved names in that last attempted extension. The other policies disable the guard, set depth to one or set the form limit to one byte. The reserved names still drop.
   `chunked` means the input length is unknown and `chunkBytes` is the read size.
 - `limits` describe exact sizes to generate. Use an Accept value of repeated
   `a`, a quoted JSON string, a form starting with `a=`, or the file-route

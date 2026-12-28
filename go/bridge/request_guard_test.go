@@ -92,7 +92,10 @@ func TestPHPRequestGuard(t *testing.T) {
 	for _, mode := range []string{"direct", "routed"} {
 		t.Run(mode, func(t *testing.T) {
 			s := newStandin(t, false)
-			c := s.client(t, func(cfg *Config) { cfg.Forward = []string{"/panel"} })
+			c := s.client(t, func(cfg *Config) {
+				cfg.Forward = []string{"/panel"}
+				cfg.ForwardGuard.Raw = []string{}
+			})
 			check := func(t *testing.T, r *http.Request, want int, body []byte) http.Header {
 				t.Helper()
 				before := len(s.seen())
@@ -237,6 +240,8 @@ func TestForwardPermissions(t *testing.T) {
 				cfg.Forward = []string{"/"}
 				g := &cfg.ForwardGuard
 				switch v.Policy {
+				case "missing":
+					// No policy file or manual body grants.
 				case "upload":
 					g.Uploads = []string{"POST /panel/upload", "POST /livewire-12345678/upload-file"}
 				case "raw":
@@ -297,7 +302,7 @@ func TestGeneratedForwardPermissions(t *testing.T) {
 	if guard.load() == nil {
 		t.Fatal("an explicit policy file must be readable")
 	}
-	data := []byte(`{"headers":["stripe-signature"],"raw":["POST hooks.example/events"],"uploads":["POST /accounts/{id}/avatar"]}`)
+	data := []byte(`{"headers":["stripe-signature"],"raw":["POST //hooks.example/events"],"uploads":["POST accounts/{id}/avatar"]}`)
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -307,11 +312,54 @@ func TestGeneratedForwardPermissions(t *testing.T) {
 	if !slices.Equal(guard.Headers, []string{"X-Local", "stripe-signature"}) {
 		t.Fatal("configured and discovered headers must both survive")
 	}
-	if !granted(guard.Raw, "POST", "hooks.example", "/events") ||
-		granted(guard.Raw, "POST", "other.example", "/events") ||
-		granted(guard.Raw, "PUT", "hooks.example", "/events") ||
-		!granted(guard.Uploads, "POST", "other.example", "/accounts/2/avatar") ||
-		granted(guard.Uploads, "POST", "other.example", "/accounts/2/avatar/more") {
+	if !slices.Equal(guard.rawIDs, []string{"POST //hooks.example/events"}) ||
+		!slices.Equal(guard.uploadIDs, []string{"POST accounts/{id}/avatar"}) ||
+		len(guard.Raw) != 0 || len(guard.Uploads) != 0 {
 		t.Fatal("the generated grants changed scope")
+	}
+}
+
+func TestForwardPolicyUsesRouterIdentity(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "policy.json")
+	const id = "POST //{tenant}.example.com/a/{x?}"
+	data := []byte(`{"raw":["POST //{tenant}.example.com/a/{x?}"],"routes":[
+		{"id":"POST a/reserved","methods":["POST"],"regex":"^/a/reserved$"},
+		{"id":"POST //{tenant}.example.com/a/{x?}","methods":["POST"],"regex":"^/a(?:/[^/]+)?$","host_regex":"^[^.]+[.]example[.]com$"}
+	]}`)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := newStandin(t, false)
+	c := s.client(t, func(cfg *Config) {
+		cfg.Forward = []string{"/a"}
+		cfg.ForwardGuard.Policy = path
+	})
+	for _, tc := range []struct {
+		path, host, route string
+		pass              bool
+	}{
+		{"/a", "tenant.example.com", "", true},
+		{"/a/one", "tenant.example.com:8443", "", true},
+		{"/a", "example.com", "", false},
+		{"/a/reserved", "tenant.example.com", "", false},
+		{"/a", "tenant.example.com", "POST a", false},
+		{"/a", "tenant.example.com", id, true},
+	} {
+		r := browser("POST", tc.path, strings.NewReader("opaque"))
+		who := visitor
+		who.Host = tc.host
+		var result *Forwarded
+		var err error
+		if tc.route == "" {
+			result, err = c.Forward(context.Background(), r, who)
+		} else {
+			result, err = c.ForwardRouted(context.Background(), r, who, Routing{Route: tc.route})
+		}
+		if result != nil {
+			result.Body.Close()
+		}
+		if tc.pass && err != nil || !tc.pass && !isRefused(err, 415) {
+			t.Errorf("policy case %+v: %T", tc, err)
+		}
 	}
 }
