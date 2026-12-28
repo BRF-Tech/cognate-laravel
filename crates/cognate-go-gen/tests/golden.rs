@@ -8628,7 +8628,9 @@ fn what_may_answer_501_is_left_to_php() {
 
 #[test]
 fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
-    const CHECKS: [(&str, &[(&str, &str)], &[&str]); 2] = [
+    /// The routes, each with a check the look has for it.
+    type Checks = &'static [(&'static str, &'static str)];
+    const CHECKS: [(&str, Checks, &[&str]); 2] = [
         (
             "routes-app",
             &[

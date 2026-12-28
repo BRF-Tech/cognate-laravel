@@ -14483,7 +14483,9 @@ fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
 /// look has the same check before the route's code.
 #[test]
 fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
-    const CHECKS: [(&str, &[(&str, &str)], &[&str]); 2] = [
+    /// The routes, each with a check the look has for it.
+    type Checks = &'static [(&'static str, &'static str)];
+    const CHECKS: [(&str, Checks, &[&str]); 2] = [
         (
             "routes-app",
             &[
