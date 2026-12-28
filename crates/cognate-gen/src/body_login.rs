@@ -678,11 +678,16 @@ fn on_hash(e: &Expr) -> Option<(&str, &[Arg])> {
     }
 }
 
-/// Adds the framework's guard to the handler's arguments, before the one that reads the body.
-pub(super) fn guard_param(params: &mut Vec<HParam>, stmts: &[S], app: Option<&super::AppCtx<'_>>) {
+/// Whether `stmts` log in or out of the app's own guard.
+pub(crate) fn changes_login(stmts: &[S]) -> bool {
     let mut hit = false;
     super::walk::each_call_in_stmts(stmts, &mut |v| hit |= v == super::walk::Visit::Login);
-    if !hit {
+    hit
+}
+
+/// Adds the framework's guard to the handler's arguments, before the one that reads the body.
+pub(super) fn guard_param(params: &mut Vec<HParam>, stmts: &[S], app: Option<&super::AppCtx<'_>>) {
+    if !changes_login(stmts) {
         return;
     }
     let Some(model) = app.and_then(|a| a.guard.borrow().model.clone()) else {

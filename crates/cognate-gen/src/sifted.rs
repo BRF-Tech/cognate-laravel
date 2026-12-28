@@ -9,10 +9,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::body::app::AppE;
+use crate::body::app::{AppE, AppS};
+use crate::body::coll::CollOp;
+use crate::body::login::LoginE;
 use crate::body::walk::Visit;
 use crate::body::{E, HParam, S, Ty};
 use crate::ir::Driver;
+use crate::late::Proof;
 
 /// Where the look finds the value.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -42,6 +45,14 @@ pub enum Check {
     Whole,
     /// A value compared with an integer column of so many bits, by this comparison.
     Key(i64, String),
+    /// A value compared with a text key: no list.
+    Single,
+    /// The email or the password of a login: text, or a whole number.
+    Login,
+    /// A value read as an integer: any but a number no integer holds, where PHP versions differ.
+    Integer,
+    /// Text whose blanks go: without a form feed at its edge, where PHP versions differ.
+    Edges,
 }
 
 /// A check of the look.
@@ -87,6 +98,105 @@ pub(crate) fn key(v: Visit<'_>) -> Option<(&E, i64, &str)> {
         _ => None,
     }
 }
+
+/// `Model::find($value)` by a text key: the value, unless it is text.
+pub(crate) fn text_key(v: Visit<'_>) -> Option<&E> {
+    match v {
+        Visit::Expr(E::FindJson { key, int: None, .. }) if !is_text(key) => Some(key),
+        _ => None,
+    }
+}
+
+/// What `Auth::attempt()` looks up and compares, apart from what is text whatever is sent.
+pub(crate) fn login(v: Visit<'_>) -> Option<Vec<&E>> {
+    let Visit::Expr(E::App(a)) = v else {
+        return None;
+    };
+    let AppE::Login(LoginE::Attempt {
+        login, password, ..
+    }) = &**a
+    else {
+        return None;
+    };
+    let values = [&**login, &**password].into_iter();
+    Some(
+        values
+            .filter(|e| !matches!(e, E::ToJson(_) | E::Str(_) | E::Format(_)))
+            .collect(),
+    )
+}
+
+/// The text `trim()`, `ltrim()` or `rtrim()` reads.
+pub(crate) fn trimmed(v: Visit<'_>) -> Option<&E> {
+    match v {
+        Visit::Expr(E::Func(name, args)) if matches!(name.as_str(), "trim" | "ltrim" | "rtrim") => {
+            match args.as_slice() {
+                [text] => Some(text),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// What else may answer 501, on either target. Only an app that leaves its routes to PHP counts
+/// these: the report of one that answers 501 itself doesn't name them.
+pub(crate) fn also(v: Visit<'_>) -> Option<(&'static str, Proof)> {
+    if text_key(v).is_some() {
+        return Some((KEY, Proof::None));
+    }
+    if trimmed(v).is_some() {
+        return Some((
+            "`trim()` of a text with a form feed at its edge, which PHP versions keep or not",
+            Proof::OneVersion,
+        ));
+    }
+    if login(v).is_some_and(|values| !values.is_empty()) {
+        return Some((
+            "a login with an email or a password that isn't text",
+            Proof::None,
+        ));
+    }
+    match v {
+        Visit::Op {
+            op: "input_integer",
+            ..
+        } => Some((
+            "a number no integer holds, which PHP versions cast differently",
+            Proof::OneVersion,
+        )),
+        Visit::Expr(E::App(a)) => match &**a {
+            AppE::Clock {
+                op: "add_days" | "sub_days" | "add_months" | "sub_months",
+                args,
+            } => {
+                let near = args
+                    .get(1)
+                    .is_some_and(|n| crate::int_range::within(n, FAR));
+                (!near).then_some((
+                    "a date moved so far that it may leave the years 1..9999",
+                    Proof::None,
+                ))
+            }
+            AppE::ModelColl(c) if matches!(**c, CollOp::JsonUnique(_)) => Some((
+                "`unique()` of values other than numbers and text",
+                Proof::None,
+            )),
+            _ => None,
+        },
+        Visit::Stmt(S::App(a)) => match &**a {
+            AppS::Try(t) if t.catches.iter().any(|c| c.foreign_fails_closed) => Some((
+                "a `catch` of an error the generated code may not raise as PHP's",
+                Proof::None,
+            )),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// How many days or months a date moves without a word about it.
+const FAR: i128 = 12_000;
 
 /// Whether `e` is text, or null.
 pub(crate) fn is_text(e: &E) -> bool {
@@ -192,10 +302,24 @@ impl<'a> Sift<'a> {
         }
     }
 
-    /// The check of the look that has the code not stop at `v`, if there is one.
-    pub fn probe(&self, v: Visit<'_>) -> Option<(Source, Check)> {
+    /// The checks of the look that have the code not stop at `v`, if there are any.
+    pub fn probe(&self, v: Visit<'_>) -> Option<Vec<(Source, Check)>> {
+        if let Some(values) = login(v) {
+            let check = |e| Some((self.from(e)?, Check::Login));
+            return values.into_iter().map(check).collect();
+        }
+        self.one(v).map(|check| vec![check])
+    }
+
+    fn one(&self, v: Visit<'_>) -> Option<(Source, Check)> {
         if let Some((value, bits, op)) = key(v) {
             return Some((self.from(value)?, Check::Key(bits, op.to_owned())));
+        }
+        if let Some(value) = text_key(v) {
+            return Some((self.from(value)?, Check::Single));
+        }
+        if let Some(text) = trimmed(v) {
+            return Some((self.from(text)?, Check::Edges));
         }
         let Visit::Op { op, args } = v else {
             return None;
@@ -207,6 +331,7 @@ impl<'a> Sift<'a> {
             ("hash_make" | "hash_check", _) => Check::Password,
             ("hashed_fits" | "opt_hashed_fits", _) => Check::Hashed,
             ("int_from_text" | "opt_int_from_text", _) => Check::Whole,
+            ("input_integer", _) => Check::Integer,
             (
                 "pivot_attach" | "pivot_detach" | "pivot_sync" | "pivot_keep" | "pivot_toggle",
                 [.., ids],
@@ -217,8 +342,18 @@ impl<'a> Sift<'a> {
     }
 
     /// Every check of the look for `stmts`, and why the code would stop without them. `valid`: the
-    /// first statement that runs only once the input is valid.
-    pub fn probes(&self, stmts: &[S], valid: Option<usize>) -> (BTreeSet<Probe>, BTreeSet<String>) {
+    /// first statement that runs only once the input is valid. `one_version`: the app runs on one
+    /// PHP version, whose answer the code gives.
+    pub fn probes(
+        &self,
+        stmts: &[S],
+        valid: Option<usize>,
+        one_version: bool,
+    ) -> (BTreeSet<Probe>, BTreeSet<String>) {
+        let also = |v: Visit<'_>| match also(v) {
+            Some((_, Proof::OneVersion)) if one_version => None,
+            why => why.map(|(why, _)| why),
+        };
         let (mut probes, mut whys) = (BTreeSet::new(), BTreeSet::new());
         for (i, s) in stmts.iter().enumerate() {
             crate::body::walk::each_call_in_stmts(std::slice::from_ref(s), &mut |v| {
@@ -226,18 +361,19 @@ impl<'a> Sift<'a> {
                     (Some((value, bits, _)), _) => {
                         key_stops(self.driver, is_text(value), bits).then_some(KEY)
                     }
-                    (None, Visit::Op { op, .. }) => crate::late::why(op),
-                    _ => None,
+                    (None, Visit::Op { op, .. }) => crate::late::why(op).or_else(|| also(v)),
+                    _ => also(v),
                 };
                 let Some(why) = why else {
                     return;
                 };
-                if let Some((of, check)) = self.probe(v) {
-                    probes.insert(Probe {
-                        of,
-                        check,
-                        valid: valid.is_some_and(|at| i >= at),
-                    });
+                if let Some(checks) = self.probe(v) {
+                    let valid = valid.is_some_and(|at| i >= at);
+                    probes.extend(
+                        checks
+                            .into_iter()
+                            .map(|(of, check)| Probe { of, check, valid }),
+                    );
                     whys.insert(why.to_owned());
                 }
             });
@@ -284,7 +420,7 @@ mod tests {
             (Some("note_key".into()), Ty::Str, Absent::Required),
         ])];
         let sift = Sift::new(driver, "PUT books/{book}/notes/{note:id}", &params, stmts);
-        sift.probes(stmts, Some(1)).0.into_iter().collect()
+        sift.probes(stmts, Some(1), false).0.into_iter().collect()
     }
 
     #[test]
@@ -325,5 +461,88 @@ mod tests {
         let mut twice = stmts.to_vec();
         twice.insert(1, twice[0].clone());
         assert_eq!(found(Driver::Sqlite, &twice), []);
+    }
+
+    fn sent(key: &str) -> E {
+        E::App(Box::new(AppE::InputValue(key.into())))
+    }
+
+    fn attempt(login: E, password: E) -> E {
+        E::App(Box::new(AppE::Login(LoginE::Attempt {
+            model: "User".into(),
+            login: Box::new(login),
+            password: Box::new(password),
+            remember: Box::new(E::Bool(false)),
+        })))
+    }
+
+    fn checks(e: E) -> Vec<(Source, Check)> {
+        let found = found(Driver::Postgres, &[S::Expr(e)]);
+        found.into_iter().map(|p| (p.of, p.check)).collect()
+    }
+
+    #[test]
+    fn a_login_asks_for_both_its_values() {
+        let of = |key: &str| (Source::Input(key.into()), Check::Login);
+        let both = attempt(sent("email"), sent("word"));
+        assert_eq!(checks(both.clone()), [of("email"), of("word")]);
+        // Text whatever is sent.
+        let typed = E::ToJson(Box::new(E::Input("email".into())));
+        assert_eq!(checks(attempt(typed, sent("word"))), [of("word")]);
+        // One the request doesn't have as it is: the look can't settle the login.
+        let half = attempt(sent("email"), var("made"));
+        assert_eq!(checks(half.clone()), []);
+        let stops = |e: E, settled: bool| {
+            let stmts = [S::Expr(e)];
+            let sift = Sift::new(Driver::Postgres, "POST login", &[], &stmts);
+            let steps = crate::body::steps_but(&stmts, &|v| settled && sift.probe(v).is_some());
+            let stop = |s: &&crate::late::Step| matches!(s, crate::late::Step::Stop { .. });
+            steps.iter().filter(stop).count()
+        };
+        assert_eq!(stops(both.clone(), true), 0);
+        assert_eq!(stops(both, false), 1);
+        assert_eq!(stops(half, true), 1);
+    }
+
+    #[test]
+    fn what_php_versions_read_differently_is_asked_for() {
+        let size = op("input_integer", vec![sent("size"), E::Int(15)]);
+        let stmts = [S::Expr(size)];
+        let sift = Sift::new(Driver::Sqlite, "GET books", &[], &stmts);
+        let asked = |one| sift.probes(&stmts, None, one).0.len();
+        assert_eq!((asked(false), asked(true)), (1, 0));
+        let trim = |text| E::Func("trim".into(), vec![text]);
+        let query = E::App(Box::new(AppE::QueryParam("q".into())));
+        assert_eq!(
+            checks(trim(query)),
+            [(Source::Query("q".into()), Check::Edges)]
+        );
+        assert_eq!(checks(trim(E::Format(Vec::new()))), []);
+    }
+
+    #[test]
+    fn a_text_key_may_not_be_a_list() {
+        let find = |key| E::FindJson {
+            model: "User".into(),
+            key: Box::new(key),
+            int: None,
+        };
+        let one = (Source::Input("id".into()), Check::Single);
+        assert_eq!(checks(find(sent("id"))), [one]);
+        assert!(also(Visit::Expr(&find(E::Str("a".into())))).is_none());
+        let claim = E::Var("claim".into(), Ty::Json);
+        assert!(also(Visit::Expr(&find(claim))).is_some());
+    }
+
+    #[test]
+    fn a_date_moved_a_little_never_stops() {
+        let moved = |by| {
+            let args = vec![E::Var("at".into(), Ty::Time), by];
+            let op = "sub_days";
+            also(Visit::Expr(&E::App(Box::new(AppE::Clock { op, args })))).is_some()
+        };
+        assert!(!moved(E::Int(30)));
+        assert!(moved(E::Int(4_000_000)));
+        assert!(moved(E::Var("days".into(), Ty::Int)));
     }
 }

@@ -303,7 +303,14 @@ pub(crate) fn steps_but(stmts: &[S], settled: &dyn Fn(Visit<'_>) -> bool) -> Vec
                 bits,
             }),
             None if matches!(v, Visit::View(_) | Visit::ViewComputed { .. }) => None,
-            None => step(v, &early),
+            None => step(v, &early).or_else(|| {
+                let (why, proof) = crate::sifted::also(v)?;
+                Some(Step::Stop {
+                    why: why.to_owned(),
+                    early: false,
+                    proof,
+                })
+            }),
         };
         let stops = matches!(step, Some(Step::Key { .. } | Step::Stop { .. }));
         if !(stops && settled(v)) {

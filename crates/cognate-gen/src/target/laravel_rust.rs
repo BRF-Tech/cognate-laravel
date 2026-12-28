@@ -1453,6 +1453,29 @@ mod service_guard_tests {
 "#;
 
 /// `src/errors.rs`: PHP's exceptions, and the app's `withExceptions` render callbacks.
+/// The end of `src/php.rs` of an app that leaves its routes to PHP: the hashes PHP refuses.
+const PHP_HASHES: &str = r#"
+/// Whether PHP's bcrypt hasher checks a password against `hash` (`password_get_info()`). A cost
+/// that isn't two digits from 04 to 31 is no hash: PHP 8.3 takes it for one and finds no password
+/// equal to it.
+pub fn is_bcrypt(hash: &str) -> bool {
+    let hash = hash.as_bytes();
+    hash.len() == 60
+        && hash.starts_with(b"$2y$")
+        && hash[4..6].iter().all(u8::is_ascii_digit)
+        && (*b"04"..=*b"31").contains(&[hash[4], hash[5]])
+        && hash[6] == b'$'
+}
+
+/// `BcryptHasher::check()` of a hash that isn't bcrypt's.
+pub fn no_bcrypt() -> laravel::Error {
+    error(
+        &["RuntimeException", "Exception", "Throwable"],
+        "This password does not use the Bcrypt algorithm.".to_owned(),
+    )
+}
+"#;
+
 /// `src/php.rs`: PHP's semantics on JSON values and between PHP's and the columns' types.
 fn php_rs(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
@@ -1460,6 +1483,22 @@ fn php_rs(app: &App) -> String {
         &include_str!("../../templates/laravel-rust/php.rs")
             .replace("COGNATE_CALENDAR_PATTERN", crate::inputs::CALENDAR_PATTERN),
     );
+    if app.bridge.leaves_routes {
+        // No look at the request finds a stored hash that isn't bcrypt's: it is PHP's error.
+        let gap = "    if !hashed.starts_with(\"$2y$\") || hashed.len() != 60 {\n        return Err(not_translated(\n            \"a password hash that isn't bcrypt's isn't checked here\",\n        ));\n    }\n";
+        let says = "PHP raises an exception for a hash that\n/// isn't bcrypt's `$2y$`; that answers 501.\n";
+        assert!(s.contains(gap) && s.contains(says), "hash_check() changed");
+        s = s
+            .replace(
+                gap,
+                "    if !is_bcrypt(&hashed) {\n        return Err(no_bcrypt());\n    }\n",
+            )
+            .replace(
+                says,
+                "PHP raises an exception for a hash that\n/// isn't bcrypt's `$2y$`.\n",
+            );
+        s.push_str(PHP_HASHES);
+    }
     if app.driver == Driver::MySql {
         s = s.replace(
             "match source.to_string().as_str() {",

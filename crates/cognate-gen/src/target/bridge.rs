@@ -517,6 +517,42 @@ fn tiny(value: serde_json::Value) -> laravel::Result<()> {
 }
 "#,
     ),
+    (
+        "single",
+        r#"
+/// A value compared with a text key: no list, of which PHP looks up each.
+fn single(value: serde_json::Value) -> laravel::Result<()> {
+    if value.is_array() || value.is_object() {
+        return Err(crate::php::not_translated("a list where one key is expected"));
+    }
+    Ok(())
+}
+"#,
+    ),
+    (
+        "login",
+        r#"
+/// The email or the password of a login: text, or a whole number.
+fn login(value: serde_json::Value) -> laravel::Result<()> {
+    if value.is_string() || value.is_i64() {
+        return Ok(());
+    }
+    Err(crate::php::not_translated("a login with an email or a password that isn't text"))
+}
+"#,
+    ),
+    (
+        "edges",
+        r#"
+/// Text whose blanks go the same way on every PHP version of the app.
+fn edges(value: serde_json::Value) -> laravel::Result<()> {
+    match value {
+        serde_json::Value::String(text) => crate::php::trim(&text).map(|_| ()),
+        _ => Ok(()),
+    }
+}
+"#,
+    ),
 ];
 
 /// A check of the look at a request for the route `id`.
@@ -543,6 +579,12 @@ fn probe(id: &str, probe: &Probe) -> String {
         Check::Password => format!("password({value})?"),
         Check::Hashed => format!("hashed({value})?"),
         Check::Whole => format!("whole({value})?"),
+        Check::Single => format!("single({value})?"),
+        Check::Login => format!("login({value})?"),
+        Check::Integer => {
+            format!("crate::php::only_stops(crate::php::json_int({value}))?")
+        }
+        Check::Edges => format!("edges({value})?"),
         Check::Key(8, _) => format!("tiny({value})?"),
         Check::Key(bits, op) => format!(
             "crate::php::only_stops(crate::php::int_key({value}, {bits}, {}.to_owned()))?",

@@ -534,6 +534,9 @@ impl Target for LaravelGo {
                 );
                 source.push_str(include_str!("../../templates/laravel-go/mysql_scan.go.inc"));
             }
+            if *path == "php/casts.go" {
+                source = casts_go(app, &source);
+            }
             if *path == "php/replay.go" && tenancy(app) && app.driver != Driver::Sqlite {
                 add_tenant_reconnect(&mut source);
             }
@@ -1056,10 +1059,7 @@ impl Target for LaravelGo {
         }
         // `Auth::attempt()` and `logout()`: php/login.go, for a handler that logs in or out.
         if logs_in(app) {
-            add(
-                "php/login.go",
-                include_str!("../../templates/laravel-go/php/login.go").to_owned(),
-            );
+            add("php/login.go", login_go(app));
         }
         if app.tokens.is_some() {
             add(
@@ -2300,6 +2300,46 @@ func key(r *web.Request, value any, bits int64, op string) error {
 "#,
     ),
     (
+        "single",
+        r#"
+// single is a value compared with a text key: no list, of which PHP looks up each.
+func single(value any) error {
+	switch value.(type) {
+	case []any, php.Object:
+		return php.NotTranslatedHere("a list where one key is expected")
+	}
+
+	return nil
+}
+"#,
+    ),
+    (
+        "integer",
+        r#"
+// integer is a value every PHP version of the app casts to the same integer: php.JSONInt stops at
+// any other.
+func integer(value any) error {
+	php.JSONInt(value)
+
+	return nil
+}
+"#,
+    ),
+    (
+        "edges",
+        r#"
+// edges is text whose blanks go the same way on every PHP version of the app: php.Trim stops at any
+// other.
+func edges(value any) error {
+	if text, ok := value.(string); ok {
+		php.Trim(text)
+	}
+
+	return nil
+}
+"#,
+    ),
+    (
         "sent",
         r#"
 // sent is a value of the request's input, null when it isn't there.
@@ -2346,6 +2386,10 @@ fn probe_go(app: &App, probe: &Probe) -> String {
         Check::Password => format!("password({value})"),
         Check::Hashed => format!("hashed({value})"),
         Check::Whole => format!("whole({value})"),
+        Check::Single => format!("single({value})"),
+        Check::Login => format!("php.LoginFits({value})"),
+        Check::Integer => format!("integer({value})"),
+        Check::Edges => format!("edges({value})"),
         Check::Key(8, _) => format!("tiny({value})"),
         Check::Key(bits, op) => format!("key(r, {value}, {bits}, {})", quote(op)),
     };
@@ -4440,6 +4484,78 @@ fn bootstrap(
         }
     }
     s
+}
+
+/// What PHP's `Hash::check()` says of a hash that isn't bcrypt's.
+const NO_BCRYPT: &str = r#"panic(Thrown("This password does not use the Bcrypt algorithm.", "RuntimeException", "Exception", "Throwable"))"#;
+
+/// `php/casts.go`. With PHP behind the app a password hash that isn't bcrypt's is PHP's error, not
+/// a 501: no look at the request finds what the database holds.
+fn casts_go(app: &App, code: &str) -> String {
+    if !leaves_routes(app) {
+        return code.to_owned();
+    }
+    let code = replaced(
+        code,
+        &[
+            (
+                "\tif !strings.HasPrefix(hashed, \"$2y$\") || len(hashed) != 60 {\n\t\treturn false, NotTranslatedHere(\"a password hash that isn't bcrypt's isn't checked here\")\n\t}\n",
+                "\tif !isBcrypt(hashed) {\n\t\tNO_BCRYPT\n\t}\n",
+            ),
+            (
+                "// HashCheck is Hash::check($password, $hash): false for no hash. PHP raises an exception for a hash\n// that isn't bcrypt's $2y$; that answers 501.\n",
+                "// HashCheck is Hash::check($password, $hash): false for no hash, and PHP's exception for one that\n// isn't bcrypt's $2y$.\n",
+            ),
+        ],
+    );
+    let own = r#"
+// isBcrypt tells whether PHP's bcrypt hasher checks a password against the hash
+// (`password_get_info()`). A cost that isn't two digits from 04 to 31 is no hash: PHP 8.3 takes it for
+// one and finds no password equal to it.
+func isBcrypt(hash string) bool {
+	if len(hash) != 60 || !strings.HasPrefix(hash, "$2y$") || hash[6] != '$' {
+		return false
+	}
+	cost := hash[4:6]
+
+	return strings.Trim(cost, "0123456789") == "" && cost >= "04" && cost <= "31"
+}
+"#;
+    code.replace("NO_BCRYPT", NO_BCRYPT) + own
+}
+
+/// `php/login.go`, for an app that logs in or out ([`casts_go`]).
+fn login_go(app: &App) -> String {
+    let code = include_str!("../../templates/laravel-go/php/login.go");
+    if !leaves_routes(app) {
+        return code.to_owned();
+    }
+    let code = replaced(
+        code,
+        &[(
+            "\t\tif hash != \"\" && (!strings.HasPrefix(hash, \"$2y$\") || len(hash) != 60) {\n\t\t\treturn false, NotTranslatedHere(\"a password hash that isn't bcrypt's isn't checked here\")\n\t\t}\n",
+            "\t\tif hash != \"\" && !isBcrypt(hash) {\n\t\t\tNO_BCRYPT\n\t\t}\n",
+        )],
+    );
+    let own = r#"
+// LoginFits tells whether Attempt can compare the value: the look at a request asks it.
+func LoginFits(value any) error {
+	_, err := loginText(value)
+
+	return err
+}
+"#;
+    code.replace("NO_BCRYPT", NO_BCRYPT) + own
+}
+
+/// `code` with each text replaced, which it has once.
+fn replaced(code: &str, pairs: &[(&str, &str)]) -> String {
+    let mut code = code.to_owned();
+    for (at, with) in pairs {
+        assert_eq!(code.matches(at).count(), 1, "{at}");
+        code = code.replace(at, with);
+    }
+    code
 }
 
 /// A handler logs in or out (php/login.go).

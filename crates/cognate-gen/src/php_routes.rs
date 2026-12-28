@@ -164,6 +164,24 @@ struct Plan {
     splits_session: bool,
 }
 
+/// The routes outside the `web` group whose code logs in or out, by `connector::route_id`: it has
+/// no remember cookie there.
+fn logins_elsewhere(app: &crate::ir::App) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    late::visit_routes(app, |id, module, function, r, _| {
+        let web = app.routes.web.iter().any(|w| std::ptr::eq(w, r));
+        if let Some((h, t)) = late::translated_handler(app, module, function)
+            && !web
+            && crate::body::login::changes_login(&t.stmts)
+        {
+            let source = h.source.as_deref().unwrap_or(&h.php);
+            let why = format!("{source}: a login or a logout outside the `web` group");
+            out.insert(id, why);
+        }
+    });
+    out
+}
+
 /// The connector's table for these routes.
 fn table(routes: &[PhpRoute], report: &Value, target: &str) -> Result<Table> {
     connector::table(&connector::Inputs {
@@ -193,6 +211,7 @@ impl Plan {
         // The routes whose code may answer 501 to some request, by unit.
         let stops = late::anywhere(&analysis.app, front.http);
         let asked = asks::of(&analysis.app);
+        let logins = logins_elsewhere(&analysis.app);
         let mut stopping: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for r in &ordered {
             let id = connector::route_id(&r.methods, r.domain.as_deref(), &r.uri);
@@ -201,6 +220,10 @@ impl Plan {
                     .entry(format!("route:{}", r.label()))
                     .or_default()
                     .extend(whys.iter().cloned());
+            }
+            if let Some(why) = logins.get(&id) {
+                let known = stopping.entry(format!("route:{}", r.label()));
+                known.or_default().push(why.clone());
             }
             if let Some(Err(why)) = asked.get(&id) {
                 let known = stopping.entry(format!("route:{}", r.label()));

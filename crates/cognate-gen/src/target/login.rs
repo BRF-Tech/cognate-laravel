@@ -75,7 +75,19 @@ pub(super) fn module(app: &App) -> Option<String> {
     } else {
         String::new()
     };
-    let text = TEMPLATE
+    let template = if app.bridge.leaves_routes {
+        let known = "!(hash.starts_with(\"$2y$\") && hash.len() == 60)";
+        assert!(
+            TEMPLATE.contains(GAP) && TEMPLATE.contains(known),
+            "attempt() changed"
+        );
+        TEMPLATE
+            .replace(GAP, "        return Err(crate::php::no_bcrypt());\n")
+            .replace(known, "!crate::php::is_bcrypt(hash)")
+    } else {
+        TEMPLATE.to_owned()
+    };
+    let text = template
         .replace("{stamp}", &stamp)
         .replace("{model}", name)
         .replace("{key}", &crate::names::ident(key))
@@ -130,6 +142,13 @@ fn stamp(user: &ir::Model, key: &str) -> String {
 "
     )
 }
+
+/// Where [`TEMPLATE`] stops at a stored hash. With PHP behind the app it is PHP's error: no look at
+/// the request finds what the database holds.
+const GAP: &str = r#"        return Err(crate::php::not_translated(
+            "a password hash that isn't bcrypt's isn't checked here",
+        ));
+"#;
 
 const TEMPLATE: &str = r#"
 //! `Auth::attempt()`, `Auth::login()` and `Auth::logout()` of the app's session guard, and its

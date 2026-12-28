@@ -115,7 +115,8 @@ pub fn of(app: &App) -> BTreeMap<String, Result<Asks, String>> {
             t.stmts.iter().position(validates).map(|at| at + 1)
         };
         let sift = Sift::new(app.driver, &id, &t.params, &t.stmts);
-        (walk.asks.probes, walk.asks.settled) = sift.probes(&t.stmts, valid);
+        (walk.asks.probes, walk.asks.settled) =
+            sift.probes(&t.stmts, valid, app.php_versions.minors.len() == 1);
         out.insert(id, walk.done());
     });
     out

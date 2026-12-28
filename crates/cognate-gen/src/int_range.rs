@@ -17,6 +17,12 @@ pub(crate) fn stays(e: &E) -> bool {
     sum(e).is_some_and(|(least, most)| least >= INT.0 && most <= INT.1)
 }
 
+/// Whether the integer `e` is never further from zero than `far`.
+pub(crate) fn within(e: &E, far: i128) -> bool {
+    let (least, most) = of(e);
+    least >= -far && most <= far
+}
+
 /// What the operation `e` gives in whole numbers of any size.
 fn sum(e: &E) -> Option<Range> {
     let E::Binary(op, l, r, Ty::Int) = e else {
