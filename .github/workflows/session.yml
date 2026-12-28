@@ -3,12 +3,14 @@ name: session
 # The user of PHP's session, end to end (php/tests/session/run.sh): php/tests/fixtures/lodge-app as PHP
 # serves it, and the golden programs of both targets, which share its session through the bridge. Every
 # state of a login is asked of all three: the answers, the cookies, the session left behind and the calls
-# to PHP. See docs/bridge.md, "session/touch".
+# to PHP. Then both programs stand behind the connector with PHP, alone and together, and one visitor goes
+# through all of it (php/tests/session/fronts.php). See docs/bridge.md, "session/touch", and docs/connector.md.
 
 on:
   push:
     branches: [main]
     paths:
+      - 'crates/cargo-cognate/**'
       - 'crates/cognate/**'
       - 'crates/cognate-gen/**'
       - 'crates/cognate-go-gen/**'
@@ -20,6 +22,7 @@ on:
       - '.github/workflows/session.yml'
   pull_request:
     paths:
+      - 'crates/cargo-cognate/**'
       - 'crates/cognate/**'
       - 'crates/cognate-gen/**'
       - 'crates/cognate-go-gen/**'
