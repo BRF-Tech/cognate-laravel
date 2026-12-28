@@ -2285,6 +2285,9 @@
                 "bindings": []
             }
         ],
+        "forward_guard": {
+            "headers": []
+        },
         "models": [
             {
                 "class": "App\\Models\\Comment",
