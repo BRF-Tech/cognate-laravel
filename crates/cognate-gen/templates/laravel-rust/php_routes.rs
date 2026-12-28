@@ -1,11 +1,13 @@
 //! The routes left to PHP (Cognate docs/generate.md, "Routes left to PHP"): the ones that aren't
-//! translated, or whose code may answer 501 to some request. PHP answers them whole.
+//! translated, or whose code may answer 501 to some request. PHP answers them whole. Of the app's own
+//! routes PHP answers the requests whose input only it can judge.
 //!
 //! This app's router has only its own routes and can't tell which one PHP would take. So the choice
 //! is made before it, from PHP's list in PHP's order ([`ROUTES`]):
 //!
 //! - [`choose`] names the PHP route in the request's extensions when the request is PHP's.
-//! - [`forward`] sends such a request there, before any other middleware reads it.
+//! - [`forward`] sends such a request there, before any other middleware reads it. It looks at the
+//!   input of a request for one of the app's own routes first, on a copy.
 //!
 //! Without `COGNATE_BRIDGE_URL` neither does anything, and the routes answer here as far as they
 //! are translated. Nor do they behind the connector, which sends PHP's requests to PHP itself.

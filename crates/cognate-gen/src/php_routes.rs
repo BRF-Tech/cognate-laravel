@@ -5,6 +5,9 @@
 //! translated one whose code may stop at some value ([`crate::late::anywhere`]). Nothing is decided
 //! again when a request comes: a handler that stopped halfway can't be run a second time in PHP.
 //!
+//! The input is the one thing only the request tells. The app looks at it before any of its code
+//! runs, and a request whose input that code would stop at goes to PHP as it came ([`asks`]).
+//!
 //! The owners are the connector's ([`crate::connector::table`]), so the app in front of PHP and
 //! the connector in front of both give a request to the same side. The target writes the list into
 //! the app, which looks at it before its own router runs (`cognate::FrontRoutes`, the Go target's
@@ -20,7 +23,9 @@ use crate::facts::{Facts, PhpRoute, load_routes};
 use crate::ir::FrontRoute;
 use crate::report::{self, Bridge, Bridged, Kind, NeedsPhp, Report, RouteWhy, Status};
 use crate::schema::DbSchema;
-use crate::{Analysis, Error, Generated, Options, Result, Untranslated, guards, late, route_order};
+use crate::{
+    Analysis, Error, Generated, Options, Result, Untranslated, asks, guards, late, route_order,
+};
 
 /// What the rule needs to know of a target.
 #[derive(Debug, Clone, Copy)]
@@ -29,10 +34,12 @@ pub struct Front {
     pub name: &'static str,
     /// Why its HTTP client may answer 501, if it may.
     pub http: Option<&'static str>,
+    /// It reads the body of every request before the route's code runs.
+    pub reads_all: bool,
 }
 
-/// Why a route that reads its input is the app's all the same, though such a request gets a 501.
-const INPUT: &str = "it reads the request: input the generated app can't read as PHP does (JSON that doesn't parse, bytes that aren't UTF-8, a value only PHP's validator can judge) answers 501 before the route's code runs";
+/// Why a route may answer 501 in an app that leaves no route to PHP, and so has none behind it.
+const INPUT: &str = "it reads the request, and the app leaves no route to PHP: input the generated app can't read as PHP does (JSON that doesn't parse, a value only PHP's validator can judge) answers 501 before the route's code runs";
 
 /// The bridge's own endpoints on the PHP side, which no client of the app may reach.
 const BRIDGE: &str = "_cognate-bridge";
@@ -77,6 +84,7 @@ pub fn settle(
     }
     if plan.routes.iter().any(|r| r.php) {
         analysis.app.bridge.routes.clone_from(&plan.routes);
+        analysis.app.bridge.asks = std::mem::take(&mut plan.asks);
     }
     let bridge = analysis.app.bridge.clone();
     let mut generated = render(analysis);
@@ -92,6 +100,8 @@ struct Plan {
     /// Why PHP answers a route, by the route's unit.
     whys: BTreeMap<String, String>,
     summary: report::PhpRoutes,
+    /// What the code of the routes looked at asks of the input.
+    asks: BTreeMap<String, asks::Asks>,
     /// The app has a session of its own, and PHP answers some of the routes with one.
     splits_session: bool,
 }
@@ -122,6 +132,7 @@ impl Plan {
 
         // The routes whose code may answer 501 to some request, by unit.
         let stops = late::anywhere(&analysis.app, front.http);
+        let asked = asks::of(&analysis.app);
         let mut stopping: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for r in &ordered {
             let id = connector::route_id(&r.methods, r.domain.as_deref(), &r.uri);
@@ -130,6 +141,10 @@ impl Plan {
                     .entry(format!("route:{}", r.label()))
                     .or_default()
                     .extend(whys.iter().cloned());
+            }
+            if let Some(Err(why)) = asked.get(&id) {
+                let known = stopping.entry(format!("route:{}", r.label()));
+                known.or_default().push(format!("it reads {why}"));
             }
         }
         for u in report.units.iter().filter(|u| u.kind == Kind::Route) {
@@ -183,11 +198,27 @@ impl Plan {
                 t.owner == PHP && !hidden(r) && !by_prefix(&format!("route:{}", r.label()))
             })
             .collect();
+        let behind = php.contains(&true);
+        let looked_at: Vec<bool> = ordered
+            .iter()
+            .zip(&table.routes)
+            .map(|(r, t)| {
+                let reads = front.reads_all || inputs.contains(&t.id);
+                reads && t.owner != PHP && !hidden(r)
+            })
+            .collect();
+        splits_session |= own_session
+            && behind
+            && looked_at
+                .iter()
+                .zip(&table.routes)
+                .any(|(l, t)| *l && t.session);
 
         let mut plan = Plan {
             routes: Vec::new(),
             whys: BTreeMap::new(),
             summary: report::PhpRoutes::default(),
+            asks: BTreeMap::new(),
             splits_session,
         };
         for (i, (r, t)) in ordered.iter().zip(&table.routes).enumerate() {
@@ -199,10 +230,11 @@ impl Plan {
             let shared = !php[i]
                 && !hidden(r)
                 && !(own_session && t.session)
-                && shapes
-                    .iter()
-                    .zip(&php)
-                    .any(|(other, php)| *php && route_order::share_a_path(&shapes[i], other));
+                && behind
+                && shapes.iter().enumerate().any(|(j, other)| {
+                    (php[j] || looked_at[j])
+                        && (i == j || route_order::share_a_path(&shapes[i], other))
+                });
             if php[i] {
                 let mut why = t.why.clone();
                 if status == Some(Status::Generated) {
@@ -216,7 +248,12 @@ impl Plan {
                 }
                 plan.summary.routes += 1;
                 plan.whys.insert(unit, why.join("; "));
-            } else if !hidden(r) && t.owner != PHP && inputs.contains(&t.id) {
+            } else if looked_at[i] && behind {
+                plan.summary.looked_at.push(t.id.clone());
+                if let Some(Ok(asks)) = asked.get(&t.id) {
+                    plan.asks.insert(t.id.clone(), asks.clone());
+                }
+            } else if looked_at[i] {
                 plan.summary.may_answer_501.push(RouteWhy {
                     route: t.id.clone(),
                     why: vec![INPUT.to_owned()],
@@ -234,6 +271,7 @@ impl Plan {
                 approx: t.approx,
                 php: php[i],
                 shared,
+                looked_at: behind && looked_at[i],
             });
         }
         Ok(plan)
@@ -278,6 +316,11 @@ pub(crate) fn summary(routes: &report::PhpRoutes) -> String {
     }
     let _ = writeln!(
         lines,
+        "answered here, but for the requests whose input only PHP can judge: {} routes",
+        routes.looked_at.len()
+    );
+    let _ = writeln!(
+        lines,
         "may still answer 501 with PHP connected: {} routes",
         routes.may_answer_501.len()
     );
@@ -292,7 +335,7 @@ pub(crate) fn summary(routes: &report::PhpRoutes) -> String {
 }
 
 /// The routes PHP's list has (`cognate-bridge.forward.routes`): the ones left to PHP, then the
-/// app's own that share a path with one.
+/// app's own PHP gets requests of, or that share a path with one.
 pub fn listed(routes: &[FrontRoute]) -> (Vec<&str>, Vec<&str>) {
     let ids = |wanted: &dyn Fn(&FrontRoute) -> bool| {
         let ids: BTreeSet<&str> = routes

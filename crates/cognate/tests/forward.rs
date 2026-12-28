@@ -677,6 +677,7 @@ async fn a_body_read_for_its_method_reaches_php_whole() {
         host_regex: None,
         approx: false,
         php,
+        looked_at: false,
     };
     let routes = FrontRoutes::new(&[
         route("PUT posts/{post}", &["PUT"], true),

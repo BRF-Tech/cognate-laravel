@@ -487,9 +487,12 @@ pub struct PhpRoutes {
     pub routes: usize,
     /// Those of them that are translated, each with why it is PHP's all the same.
     pub translated: Vec<RouteWhy>,
-    /// The app's own routes PHP lists too: they share a path with one of PHP's, and of some
-    /// requests there only PHP's router can tell which route they take.
+    /// The app's own routes PHP lists too: those of `looked_at`, and those that share a path with
+    /// one PHP gets requests of, where only PHP's router can tell some requests apart.
     pub listed_too: Vec<String>,
+    /// The app's own routes whose requests are looked at first: PHP gets the ones whose input
+    /// only it can judge.
+    pub looked_at: Vec<String>,
     /// The app's own routes that may answer 501 with PHP connected, each with why.
     pub may_answer_501: Vec<RouteWhy>,
 }

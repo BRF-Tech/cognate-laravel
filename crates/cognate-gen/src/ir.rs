@@ -468,6 +468,8 @@ pub struct BridgeWiring {
     pub session_user: Option<SessionUser>,
     /// Every route of the PHP app, when some are left to PHP (`php_routes.rs`); else none.
     pub routes: Vec<FrontRoute>,
+    /// What the code of each route with [`FrontRoute::looked_at`] asks of the input, by its ID.
+    pub asks: std::collections::BTreeMap<String, crate::asks::Asks>,
 }
 
 /// A route of the PHP app, as the generated app looks at it before its own router
@@ -483,8 +485,11 @@ pub struct FrontRoute {
     pub approx: bool,
     /// PHP answers it.
     pub php: bool,
-    /// The app answers it, and PHP's list has it too: it shares a path with one of PHP's.
+    /// The app answers it, and PHP's list has it too: PHP gets some of its requests, or it shares
+    /// a path with one PHP gets requests of.
     pub shared: bool,
+    /// The app answers it, but for the requests whose input only PHP can judge (`asks.rs`).
+    pub looked_at: bool,
 }
 
 /// The Laravel Rust app's own `guest`, for a home other than `/`: a [`MiddlewareRef::Stub`].

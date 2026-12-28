@@ -3816,6 +3816,12 @@ const DOTTED_GATE: &str = r#"            if !request.expects_json() && DOTTED.it
             }
 "#;
 
+/// [`DOTTED_GATE`] in the look before the route's code (rules_judge.rs).
+const DOTTED_JUDGED: &str = r#"        if DOTTED.iter().any(|name| forgotten_otherwise(&data, name)) {
+            return Err(crate::http::php_input::not_here(request, "input the app keeps out of the session, under a key with a dot or in a list"));
+        }
+"#;
+
 const DOTTED_KEPT: &str = r#"
 /// Whether `Arr::except()` leaves out another part of the input than laravel-rust: a key written
 /// with the dots comes first, and a list's item goes with its place.
@@ -3942,6 +3948,21 @@ const ROWS: &str = r#"                let mut found = 0;
                 }
                 if name == "exists" { found == texts.len() } else { found == 0 }
 "#;
+/// Where the rules run, and what stands there when the look before the route's code runs them too:
+/// a rule that asks the database may refuse the value or not.
+const RUN: &str = r#"            let Some(numeric) = v.run(key, rule).await? else {
+                continue;
+            };
+"#;
+const RUN_OR_JUDGE: &str = r#"            let ran = v.run(key, rule).await?;
+            if judging() && matches!(rule.name, "exists" | "unique") {
+                v.message(key, rule, false)?;
+                continue;
+            }
+            let Some(numeric) = ran else {
+                continue;
+            };
+"#;
 const MYSQL_ROWS: &str = r#"                if texts.iter().any(|v| !v.is_string() && !v.is_number() && !v.is_boolean()) {
                     return Err(gap("a value that is no text, number or bool"));
                 }
@@ -4050,6 +4071,21 @@ fn rules_rs(app: &App) -> String {
         s.push_str("];\n");
         s + include_str!("../../templates/laravel-rust/rules_database.rs")
     };
+    let looks = super::bridge::looks(app);
+    let database = if looks {
+        // The look before the route's code runs the rules without the database (rules_judge.rs).
+        database
+            .replace(
+                "    match Rules::new().field(\"v\"",
+                "    if judging() {\n        return Ok(false);\n    }\n    match Rules::new().field(\"v\"",
+            )
+            .replace(
+                "    let mut query = laravel::db::default_connection()?.query(",
+                "    if judging() {\n        return Ok((0, 0));\n    }\n    let mut query = laravel::db::default_connection()?.query(",
+            )
+    } else {
+        database
+    };
     let dotted: Vec<String> = app
         .http
         .dont_flash
@@ -4060,6 +4096,13 @@ fn rules_rs(app: &App) -> String {
     let mut rules = include_str!("../../templates/laravel-rust/rules.rs").to_owned();
     if mysql {
         rules = rules.replace(ROWS, MYSQL_ROWS);
+    }
+    if looks {
+        rules = rules.replace(RUN, RUN_OR_JUDGE);
+        rules.push_str(&include_str!("../../templates/laravel-rust/rules_judge.rs").replace(
+            "        // cognate: judged\n",
+            if dotted.is_empty() { "" } else { DOTTED_JUDGED },
+        ));
     }
     if !dotted.is_empty() {
         rules = rules.replace(
@@ -4667,6 +4710,26 @@ fn flash_module(app: &App) -> String {
     )
 }
 
+/// The function of `src/http/rules.rs` that reads a validated value as `ty`; `None` for PHP's value
+/// as it is.
+pub(super) fn input_reader(ty: &Ty, read: InputRead) -> Option<String> {
+    let (opt, inner) = match ty {
+        Ty::Opt(inner) => ("opt_", &**inner),
+        ty => ("", ty),
+    };
+    let reader = match (inner, read) {
+        (_, InputRead::Raw) | (Ty::Json, _) => return None,
+        (Ty::Int, InputRead::Column) => "column_int",
+        (Ty::Int, _) => "int",
+        (Ty::Float, InputRead::Column) => "column_float",
+        (Ty::Float, _) => "float",
+        (Ty::Bool, InputRead::Column) => "column_boolean",
+        (Ty::Bool, _) => "boolean",
+        _ => "text",
+    };
+    Some(format!("{opt}{reader}"))
+}
+
 /// Whether a handler's redirect reads or writes the session: the crate gets `src/http/flash.rs`.
 fn carries_flash(app: &App) -> bool {
     app.redirect_session
@@ -4892,6 +4955,11 @@ fn php_input_rs(app: &App) -> String {
         s.push('\n');
         s.push_str(&super::bridge::csrf_rules());
         s.push_str(&super::bridge::csrf_const(app));
+    }
+    if super::bridge::looks(app) {
+        s.push_str(include_str!(
+            "../../templates/laravel-rust/php_input_judge.rs"
+        ));
     }
     s.push_str(include_str!(
         "../../templates/laravel-rust/php_input_tests.rs"
@@ -6994,21 +7062,10 @@ fn expr(e: &E) -> String {
             };
             let get = if *or_null { "value" } else { "index" };
             let raw = format!("{base}.{get}({})?", lit(key));
-            let (opt, inner) = match ty {
-                Ty::Opt(inner) => ("opt_", &**inner),
-                ty => ("", ty),
-            };
-            let reader = match (inner, read) {
-                (_, InputRead::Raw) | (Ty::Json, _) => return raw,
-                (Ty::Int, InputRead::Column) => "column_int",
-                (Ty::Int, _) => "int",
-                (Ty::Float, InputRead::Column) => "column_float",
-                (Ty::Float, _) => "float",
-                (Ty::Bool, InputRead::Column) => "column_boolean",
-                (Ty::Bool, _) => "boolean",
-                _ => "text",
-            };
-            format!("crate::http::rules::{opt}{reader}({}, {raw})?", lit(key))
+            match input_reader(ty, *read) {
+                None => raw,
+                Some(reader) => format!("crate::http::rules::{reader}({}, {raw})?", lit(key)),
+            }
         }
         // `findOrFail($key)`: the key bound once as given, Eloquent's `ModelNotFoundException`
         // with its ids when no row has it (`crate::php::model_ids`).

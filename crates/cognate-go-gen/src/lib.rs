@@ -34,6 +34,7 @@ pub fn generate(
     let front = cognate_gen::php_routes::Front {
         name: "go",
         http: Some(notes::HTTP_STOPS),
+        reads_all: true,
     };
     let write = |analysis| render(analysis, target);
     cognate_gen::php_routes::settle(options, facts, db, front, &cognate_gen::analyze, &write)
