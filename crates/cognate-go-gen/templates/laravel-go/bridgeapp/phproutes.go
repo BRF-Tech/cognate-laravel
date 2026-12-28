@@ -21,7 +21,8 @@ import (
 // routes first, on a copy.
 //
 // Without COGNATE_BRIDGE_URL neither does anything, and the routes answer here as far as they are
-// translated. Nor do they behind the connector, which sends PHP's requests to PHP itself.
+// translated. Behind the connector, which sends PHP's requests to PHP itself, only the look at the
+// input is left: the connector gets such a request back, signed, and sends it to PHP.
 
 // leftKey holds the front.Choice of a request.
 type leftKey struct{}

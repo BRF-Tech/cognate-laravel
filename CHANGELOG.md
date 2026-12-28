@@ -31,7 +31,8 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
   PHP's from the start. `--untranslated <php|501>` chooses, and `routes.php` in the report lists the routes.
   [How it works](docs/generate.md#routes-left-to-php).
 - **Input only PHP can judge.** A translated route looks at its input before its code runs, and PHP gets the
-  requests the code would stop at. Behind the connector such a request still answers `501`.
+  requests the code would stop at. Behind the connector too: the app sends such a request back, and the connector
+  gives it to PHP.
 - **The check before PHP.** Rust, Go and the connector check the path, headers, sizes, JSON, forms and uploads of
   a request before they forward it, and PHP checks it again. It narrows the attack surface that reaches PHP. It
   doesn't replace the app's validation and authorization. [What passes](docs/bridge.md#the-check-before-php).

@@ -155,7 +155,11 @@ func (u *rustStandIn) seen() (*http.Request, string) {
 // reroute answers a signed reroute to PHP, as a generated app's session middleware does when
 // PHP's session has pending flash.
 func (u *rustStandIn) reroute(w http.ResponseWriter, r *http.Request) {
-	header, signature, err := SignDirective(u.key, r.Header.Get(HeaderNonce), http.StatusConflict, Directive{Kind: KindReroute, To: PHP, Reason: "flash_pending", V: 1})
+	u.rerouteFor(w, r, "flash_pending")
+}
+
+func (u *rustStandIn) rerouteFor(w http.ResponseWriter, r *http.Request, reason string) {
+	header, signature, err := SignDirective(u.key, r.Header.Get(HeaderNonce), http.StatusConflict, Directive{Kind: KindReroute, To: PHP, Reason: reason, V: 1})
 	if err != nil {
 		panic(err)
 	}
@@ -323,6 +327,51 @@ func TestAFlashPendingRerouteReplaysTheRequestToPHP(t *testing.T) {
 	}
 	if response.Header.Get(HeaderDirective) != "" {
 		t.Fatal("the directive reached the client")
+	}
+}
+
+// TestInputOnlyPHPCanJudgeGoesToPHP: a route whose owner looks at the input first, without a
+// session. PHP gets the request once and whole: when the owner sends it back, and without asking the
+// owner what it would send back anyway.
+func TestInputOnlyPHPCanJudgeGoesToPHP(t *testing.T) {
+	const form = "application/x-www-form-urlencoded"
+	large := "title=" + strings.Repeat("x", 100<<10)
+	for name, c := range map[string]struct {
+		contentType, body string
+		reason            string
+		status            int
+		asked, forwards   int
+	}{
+		"the owner answers":              {form, "title=x", "", 200, 1, 0},
+		"the owner sends it back":        {form, "title=x", "input", 200, 1, 1},
+		"another reason":                 {form, "title=x", "other", 502, 1, 0},
+		"JSON that doesn't parse":        {"application/json", "{", "input", 400, 1, 0},
+		"a body the connector can't hold": {form, large, "input", 200, 0, 1},
+		"a multipart form":               {`Multipart/form-data; boundary=B`, "--B\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nx\r\n--B--\r\n", "input", 200, 0, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarnessWithTable(t, nil, nil, func(document map[string]any) {
+				for _, r := range document["routes"].([]any) {
+					if r := r.(map[string]any); r["id"] == "PUT|PATCH things/{thing}" {
+						r["input"], r["session"] = true, false
+					}
+				}
+			})
+			if c.reason != "" {
+				h.rust.answer = func(w http.ResponseWriter, r *http.Request) { h.rust.rerouteFor(w, r, c.reason) }
+			}
+			response, text := h.do("PUT", "/things/7", strings.NewReader(c.body), http.Header{"Content-Type": {c.contentType}})
+			got := h.php.forwards()
+			if response.StatusCode != c.status || int(h.rust.hits.Load()) != c.asked || len(got) != c.forwards {
+				t.Fatalf("%d %q, the owner asked %d times, PHP %d", response.StatusCode, text, h.rust.hits.Load(), len(got))
+			}
+			if c.forwards == 1 && (got[0].Envelope["fallback"] != FallbackInput || got[0].Body != c.body || got[0].Method != "PUT") {
+				t.Fatalf("the forward: %+v", got[0])
+			}
+			if seen, _ := h.rust.seen(); seen != nil && seen.Header.Get(HeaderReplayable) != "1" {
+				t.Fatal("the owner isn't told the connector holds the request")
+			}
+		})
 	}
 }
 

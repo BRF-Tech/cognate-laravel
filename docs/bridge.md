@@ -1507,7 +1507,7 @@ them leaves out, so the bytes above don't change:
 ```
 table      = {"version": n, "digest": "sha256:..."}   the signed routing table it matched with
 route      = "GET|HEAD things/{thing}"                the PHP route it matched, or
-fallback   = "unmatched" | "approx" | "prefix" | "reroute:flash_pending"
+fallback   = "unmatched" | "approx" | "prefix" | "reroute:flash_pending" | "reroute:input"
 replayable = true | false                             whether the connector holds the whole body
 replay.reconnect = true                               a differential replay after a database reset
 ```

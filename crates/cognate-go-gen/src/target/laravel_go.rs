@@ -2180,7 +2180,15 @@ fn php_routes_go(app: &App) -> String {
         for (at, with) in [
             (
                 "\t\"context\"\n",
-                "\t\"bytes\"\n\t\"context\"\n\t\"io\"\n\t\"strings\"\n",
+                "\t\"bytes\"\n\t\"context\"\n\t\"io\"\n\t\"net/http\"\n\t\"strings\"\n",
+            ),
+            (
+                "\t\"github.com/brf-tech/cognate-laravel/go/front\"\n",
+                "\t\"github.com/brf-tech/cognate-laravel/go/bridge\"\n\t\"github.com/brf-tech/cognate-laravel/go/front\"\n",
+            ),
+            (
+                "\tif Client == nil || php.BehindConnector() {\n",
+                "\tif own := named(r); own != \"\" {\n\t\treturn next(r.WithContext(context.WithValue(r.Context(), leftKey{}, front.Choice{Own: own})))\n\t}\n\tif Client == nil || php.BehindConnector() {\n",
             ),
             ("\t\"app/php\"\n", own),
             (

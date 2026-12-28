@@ -27,9 +27,11 @@ $check = function (bool $same, string $what) use (&$done, &$failed, $layout): vo
 };
 
 $owners = [];
+$looks = [];
 foreach (json_decode(file_get_contents($options['table']), true, flags: JSON_THROW_ON_ERROR)['routes'] as $route) {
     foreach ($route['methods'] as $method) {
         $owners["$method /".ltrim($route['uri'], '/')] = $route['owner'];
+        $looks["$method /".ltrim($route['uri'], '/')] = $route['input'] ?? false;
     }
 }
 
@@ -54,15 +56,15 @@ $browser = function (): CurlHandle {
     return $curl;
 };
 /** @return array{status: int, location: string, body: string} */
-$ask = function (CurlHandle $curl, int $port, string $page, ?array $form = null, bool $json = false, array $headers = []): array {
+$ask = function (CurlHandle $curl, int $port, string $page, array|string|null $form = null, bool $json = false, array $headers = []): array {
     curl_setopt_array($curl, [
         CURLOPT_URL => "http://localhost$page",
         CURLOPT_CONNECT_TO => ["localhost:80:127.0.0.1:$port"],
-        CURLOPT_HTTPHEADER => ['User-Agent: lodge', 'Expect:', 'Accept: '.($json ? 'application/json' : 'text/html'), 'Referer: http://localhost/board', ...$headers],
+        CURLOPT_HTTPHEADER => ['User-Agent: lodge', 'Expect:', 'Accept: '.($json ? 'application/json' : 'text/html'), 'Referer: http://localhost/board', ...array_diff($headers, ['multipart'])],
         CURLOPT_HTTPGET => true,
     ]);
     if ($form !== null) {
-        curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($form));
+        curl_setopt($curl, CURLOPT_POSTFIELDS, is_string($form) || in_array('multipart', $headers, true) ? $form : http_build_query($form));
     }
     $answer = curl_exec($curl);
     if ($answer === false) {
@@ -77,7 +79,7 @@ $ask = function (CurlHandle $curl, int $port, string $page, ?array $form = null,
 $seen = [];
 // Asks the connector, whose log says who got the request: the owner the table names, and no one else but PHP
 // where the program sent it on for a flash.
-$through = function (CurlHandle $curl, string $page, ?array $form = null, bool $json = false, array $headers = []) use ($ask, $connector, $options, $owners, $since, $size, $check, &$seen): array {
+$through = function (CurlHandle $curl, string $page, array|string|null $form = null, bool $json = false, array $headers = []) use ($ask, $connector, $options, $owners, $since, $size, $check, &$seen): array {
     $from = $size($options['log']);
     $answer = $ask($curl, $connector, $page, $form, $json, $headers);
     $lines = array_map(fn (string $line) => json_decode($line, true), array_filter(explode("\n", $since($options['log'], $from))));
@@ -136,6 +138,41 @@ foreach ($forms as [$to, $fields, $shown]) {
     }
     $refused = $through($visitor, $to, ['_token' => 'forged'] + $fields);
     $check($refused['status'] === 419, "POST $to without the token: {$short($refused)}");
+}
+
+// Input only PHP can judge: PHP answers, once, whoever saw it first. The program sends back a form it doesn't
+// read whole; one the connector doesn't hold, and a multipart form, don't get to the program.
+if ($looks['POST /board'] ?? false) {
+    $forwards = function (int $from) use ($since, $options): int {
+        $lines = $since($options['php-log'], $from);
+
+        return max(substr_count($lines, ' POST /_cognate-bridge/forward'), substr_count($lines, ' [POST] URI: /_cognate-bridge/forward'));
+    };
+    foreach ([
+        'a form over 1 MiB' => [1_200_000, [], true],
+        'a form the connector does not hold' => [1_800_000, [], false],
+        'a multipart form' => [0, ['multipart'], false],
+    ] as $case => [$pad, $headers, $rerouted]) {
+        foreach (['Bread' => 'Pinned: Bread', '' => 'The title field is required.'] as $title => $shown) {
+            $what = "$case, title '$title'";
+            $fields = ['_token' => $token($through($visitor, '/board')), 'title' => $title, 'password' => str_repeat('x', $pad)];
+            [$from, $log] = [$size($options['php-log']), $size($options['log'])];
+            $sent = $through($visitor, '/board', $fields, false, $headers);
+            $asked = $forwards($from);
+            $back = substr_count($since($options['log'], $log), '"msg":"rerouted"');
+            $check($sent['status'] === 302 && $sent['location'] === 'http://localhost/board', "$what: {$short($sent)}");
+            $check($asked === 1 && $back === ($rerouted ? 1 : 0), "$what: PHP asked $asked times, sent back $back times");
+            $first = $through($visitor, '/board');
+            $again = $through($visitor, '/board');
+            $check(str_contains($first['body'], $shown) && ! str_contains($again['body'], $shown), "$what: the board shows it ".substr_count($first['body'], $shown).' and '.substr_count($again['body'], $shown).' times');
+        }
+    }
+    foreach (['{', '{"title": "Bread"', "{\"title\": \"\xFF\"}"] as $body) {
+        $from = $size($options['php-log']);
+        $refused = $through($visitor, '/board', $body, true, ['Content-Type: application/json']);
+        $asked = $since($options['php-log'], $from);
+        $check($refused['status'] === 400 && $asked === '', "a body that isn't JSON: {$short($refused)}, PHP's log: $asked");
+    }
 }
 
 // A client can't name a route, and a program behind the connector answers no one else.

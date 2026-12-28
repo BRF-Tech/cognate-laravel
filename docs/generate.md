@@ -1302,7 +1302,8 @@ too, under a comment of its own: for some requests there only PHP's router can t
   route is PHP's). The command prints them.
 - **What can still answer 501.** What no analysis of the app sees: a stored value PHP wrote in a form the app
   doesn't read, and settings of the machine the app doesn't support, such as a queue driver. Behind
-  [the connector](connector.md) the app doesn't look at the input first, so there such a request answers 501 too.
+  [the connector](connector.md) the app looks at the input too, and sends such a request back to the connector,
+  which gives it to PHP.
 
 Generate an app that is to run without PHP with `--untranslated=501`. The rest of this page says what answers
 501 there.

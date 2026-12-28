@@ -39,7 +39,7 @@ use Throwable;
  *
  * A forward from the connector (docs/connector.md) names the signed routing table it was matched
  * with (`table`: version and digest), and either the PHP route it matched (`route`) or why PHP
- * gets it without one (`fallback`: unmatched, approx, prefix, reroute:flash_pending). Such a
+ * gets it without one (`fallback`: unmatched, approx, prefix, reroute:flash_pending, reroute:input). Such a
  * forward is accepted by the table, not by the prefix list: the table must be one of
  * `cognate-bridge.connector.table` / `previous_table`, the route must be PHP's in it, and PHP's own
  * router must match the rebuilt request to that same route before any of its middleware or its
@@ -65,7 +65,7 @@ final class ForwardedRequests
     public const MATCHED_ROUTE_ATTRIBUTE = 'cognate.bridge.connector.matched';
 
     /** The fallbacks a forward from the connector may name. */
-    public const FALLBACKS = ['unmatched', 'approx', 'prefix', 'reroute:flash_pending'];
+    public const FALLBACKS = ['unmatched', 'approx', 'prefix', 'reroute:flash_pending', 'reroute:input'];
 
     /**
      * The longest `replay.http_fakes` / `replay.config` text an envelope may carry (bytes). They

@@ -85,7 +85,7 @@ type Routing struct {
 	// Route is the ID of the PHP-owned route the connector matched; empty with a Fallback.
 	Route string
 	// Fallback says why PHP gets a request no route of its own was matched for: "unmatched",
-	// "approx" or "reroute:flash_pending".
+	// "approx", "reroute:flash_pending" or "reroute:input".
 	Fallback string
 	// Replayable is whether the connector holds the whole body.
 	Replayable bool

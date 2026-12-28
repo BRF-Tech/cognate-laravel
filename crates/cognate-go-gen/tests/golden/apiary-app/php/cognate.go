@@ -116,12 +116,18 @@ type cognateChecked struct {
 	page, unprepared bool
 }
 
-// RouteCheck is the route check, and then the check of the request's body before the route's
-// middleware read it (parseCheck, php/input.go).
-var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+// Answered says the route claim has nothing left to check: a route check ran, or the request goes
+// back to the connector before one.
+func Answered(r *web.Request) {
 	if h, ok := r.Context().Value(cognateCheckedKey{}).(*cognateChecked); ok {
 		h.done = true
 	}
+}
+
+// RouteCheck is the route check, and then the check of the request's body before the route's
+// middleware read it (parseCheck, php/input.go).
+var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+	Answered(r)
 	claim, claimed := cognateClaim(r.Request)
 	own := cognateOwn(r)
 	matched := ""
@@ -161,9 +167,7 @@ func cognateUnmatched(r *web.Request) *web.Response {
 	if !claimed {
 		return nil
 	}
-	if h, ok := r.Context().Value(cognateCheckedKey{}).(*cognateChecked); ok {
-		h.done = true
-	}
+	Answered(r)
 	log.Printf("cognate-go: %s %s answered 409 route_mismatch: the connector named %q, this app matched no route (php/routing.go)", r.Method, r.URL.Path, claim)
 
 	return cognateAnswer(r.Request, claim, "")

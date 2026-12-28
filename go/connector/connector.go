@@ -499,6 +499,16 @@ func (c *Connector) toPHP(w http.ResponseWriter, r *http.Request, decision Decis
 	c.write(w, answer.Status, answer.Header, answer.Body, servedBy)
 }
 
+// reroutes are the reasons an app may send a request back for, and the fallback PHP gets it with.
+var reroutes = map[string]string{"flash_pending": FallbackReroute, "input": FallbackInput}
+
+// multipart reports whether a request's body is a multipart form.
+func multipart(header http.Header) bool {
+	media, _, _ := strings.Cut(header.Get("Content-Type"), ";")
+
+	return strings.HasPrefix(asciiLower(strings.TrimSpace(media)), "multipart/")
+}
+
 // toUpstream sends a request to a generated app as its proxy. A signed reroute to PHP in its
 // answer sends the request, held whole, to PHP instead.
 func (c *Connector) toUpstream(w http.ResponseWriter, r *http.Request, decision Decision, client bridge.ClientInfo, b *body, replay *bridge.ForwardReplay) {
@@ -508,9 +518,16 @@ func (c *Connector) toUpstream(w http.ResponseWriter, r *http.Request, decision 
 
 		return
 	}
-	replayable := decision.Session && b.whole(c.cfg.ReplayMaxBody)
+	held := (decision.Session || decision.Input) && b.whole(c.cfg.ReplayMaxBody)
+	if decision.Input && (!held || multipart(r.Header)) {
+		// The app reads neither: it would send the request back, and only a held one can be sent
+		// again.
+		c.toPHP(w, r, Decision{Owner: PHP, Fallback: FallbackInput}, client, b, replay)
+
+		return
+	}
 	nonce := bridge.NewNonce()
-	response, err := up.send(r, client, b, decision.Route, nonce, replayable, replay, c.replay != nil)
+	response, err := up.send(r, client, b, decision.Route, nonce, held, replay, c.replay != nil)
 	if err != nil {
 		c.fail(w, http.StatusBadGateway, fmt.Errorf("%s: %w", decision.Owner, err))
 
@@ -525,18 +542,19 @@ func (c *Connector) toUpstream(w http.ResponseWriter, r *http.Request, decision 
 		return
 	case directive != nil && directive.Kind == KindReroute:
 		response.Body.Close()
-		if directive.To != PHP || directive.Reason != "flash_pending" || response.StatusCode != http.StatusConflict {
-			c.fail(w, http.StatusBadGateway, fmt.Errorf("%s sent a reroute that isn't to php for flash_pending with 409", decision.Owner))
+		fallback, known := reroutes[directive.Reason]
+		if directive.To != PHP || !known || response.StatusCode != http.StatusConflict {
+			c.fail(w, http.StatusBadGateway, fmt.Errorf("%s sent a reroute that isn't to php for a known reason with 409", decision.Owner))
 
 			return
 		}
-		if !replayable {
+		if !held {
 			c.fail(w, http.StatusBadGateway, fmt.Errorf("%s sent a reroute for a request whose body isn't held", decision.Owner))
 
 			return
 		}
 		c.log.Info("rerouted", "from", decision.Owner, "route", decision.Route, "reason", directive.Reason)
-		c.toPHP(w, r, Decision{Owner: PHP, Fallback: FallbackReroute}, client, b, replay)
+		c.toPHP(w, r, Decision{Owner: PHP, Fallback: fallback}, client, b, replay)
 
 		return
 	case directive != nil && directive.Kind == KindError:

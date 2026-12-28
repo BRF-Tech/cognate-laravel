@@ -97,9 +97,10 @@ webhooks have to be listed. The table and PHP's settings carry the list `cognate
 it on both sides: see [the check before PHP](bridge.md#the-check-before-php). Requests a generated app answers
 itself aren't affected.
 
-**Input only PHP can judge.** Behind the connector a generated app doesn't look at a request's input before its
-code runs, as it does [in front of PHP by itself](generate.md#routes-left-to-php). Such a request answers `501`
-on a route the table gives the app.
+**Input only PHP can judge.** A generated app looks at a request's input before its code runs, as it does
+[in front of PHP by itself](generate.md#routes-left-to-php). When only PHP can judge it, the app sends the request
+back, and the connector gives it to PHP. A multipart form, and a body the connector doesn't hold, go to PHP without
+asking the app. The table marks these routes (`"input": true`); compile it again after you generate the apps.
 
 Each generated app needs `TRUSTED_PROXIES` set to the connector's address, the PHP app's `APP_KEY`
 and `COGNATE_BRIDGE_URL`. When both run, give each a `SESSION_COOKIE` of its own (by default the
@@ -321,7 +322,7 @@ A forward is accepted only when all of these hold:
 1. the signature is valid, within the allowed clock skew, and the nonce is new (as today);
 2. the app knows the table's version and digest;
 3. the route the envelope names is the app's own in that table, or the envelope names a
-   `fallback` (PHP only: `unmatched`, `approx`, `reroute:flash_pending`);
+   `fallback` (PHP only: `unmatched`, `approx`, `reroute:flash_pending`, `reroute:input`);
 4. **the app's own router matches the rebuilt request to the same route.** A mismatch answers a
    signed `409 route_mismatch`; the connector logs it and answers `502`. A misroute never reaches
    a handler silently.
@@ -339,7 +340,7 @@ way, with new fields that are left out when empty, so today's envelopes keep the
 |---|---|
 | `route` | the route ID the connector matched |
 | `table` | `{"version", "digest"}` of the table it matched with |
-| `fallback` | `unmatched`, `approx` or `reroute:flash_pending` |
+| `fallback` | `unmatched`, `approx`, `reroute:flash_pending` or `reroute:input` |
 | `replayable` | whether the connector holds the whole body, so it could replay the request |
 | `replay.reconnect` | for differential-test replays: the harness rebuilt the database |
 
@@ -397,7 +398,7 @@ UTF-8 that is `%`, below 0x20 or above 0x7e becomes `%XX`; `tools/vectors` has e
 
 Answers stream back with every `Set-Cookie`. The connector strips signatures and directives
 before the browser sees an answer. A body for a generated app streams; the connector holds one only when it may
-have to replay it (a session route owned by a generated app, under `COGNATE_CONNECTOR_REPLAY_MAX_BODY`)
+have to replay it (a generated app's route with a session, or whose input it looks at first, under `COGNATE_CONNECTOR_REPLAY_MAX_BODY`)
 or to read a `POST`'s method override. A body for PHP is read whole before it is sent, because
 [the check](bridge.md#the-check-before-php) comes first; a multipart form waits in a temporary file.
 
@@ -417,10 +418,11 @@ X-Cognate-Directive-Signature: hex HMAC-SHA256(the answering app's key,
   with the answering app's own key (a generated app's bridge audience key, such as
   `cognate-bridge/v1/peer/laravel-rust`; PHP's the bridge key), so a browser can't forge one. The
   connector strips any copy a client sends.
-- **Kinds.** `reroute` (to `php`, reason `flash_pending`), answered with an empty `409` before
+- **Kinds.** `reroute` (to `php`, reason `flash_pending`, or `input` for a request whose input only PHP can
+  judge), answered with an empty `409` before
   the app's handler ran, or once its first validation refused a form and nothing had been written
   ([below](#a-form-the-generated-app-refuses)), by a generated Rust or Go app (the shared vectors list each audience's:
-  `signing.directive.flash_reroute`, with nonces that sign nothing). Unknown kinds are ignored and logged: no routing change is the safe
+  `signing.directive.flash_reroute` and `input_reroute`, with nonces that sign nothing). Unknown kinds are ignored and logged: no routing change is the safe
   default. A badly signed directive is a `502`.
 
 ## Flash and the session

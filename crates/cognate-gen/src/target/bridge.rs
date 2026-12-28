@@ -542,7 +542,22 @@ pub fn php_routes(app: &App) -> String {
     );
     if app.bridge.looks() {
         s = s
-            .replace("FrontRoute, FrontRoutes};", "FrontRoute, FrontRoutes, OwnRoute};")
+            .replace(
+                "use cognate::{ForwardRoute, FrontRoute, FrontRoutes};",
+                "use cognate::protocol::{\n    AUDIENCE_RUST, HEADER_COGNATE_DIRECTIVE, HEADER_COGNATE_DIRECTIVE_SIGNATURE, HEADER_COGNATE_NONCE,\n    HEADER_COGNATE_REPLAYABLE, HEADER_COGNATE_ROUTE, SigningKey, input_reroute_directive, route_header,\n};\nuse cognate::{ForwardRoute, FrontRoute, FrontRoutes, OwnRoute};",
+            )
+            .replace(
+                "use laravel::http::{Next, Request, Response, middleware};",
+                "use laravel::axum::http::HeaderName;\nuse laravel::http::{HeaderValue, Next, Request, Response, middleware};",
+            )
+            .replace(
+                "    if !connected() {\n",
+                "    if behind_connector() {\n        return Ok(next.run(named(request)).await);\n    }\n    if !connected() {\n",
+            )
+            .replace(
+                "    let bridge = laravel::container::resolve",
+                "    if behind_connector() {\n        return reroute(&request).map(crate::route_check::answered_by_php);\n    }\n    let bridge = laravel::container::resolve",
+            )
             .replace(
                 "    let Some(route) = request.extension::<ForwardRoute>()",
                 "    let request = look(request).await?;\n    let Some(route) = request.extension::<ForwardRoute>()",

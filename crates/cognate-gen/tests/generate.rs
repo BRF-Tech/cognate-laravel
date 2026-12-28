@@ -14392,6 +14392,12 @@ fn what_may_answer_501_is_left_to_php() {
         routes.contains("rules::judge::<crate::http::inputs::"),
         "{routes}"
     );
+    // Behind the connector the request goes back to it.
+    assert!(
+        routes.contains("return Ok(next.run(named(request)).await);")
+            && routes.contains("return reroute(&request).map("),
+        "{routes}"
+    );
 }
 
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into

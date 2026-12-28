@@ -82,6 +82,9 @@ type Route struct {
 	HostRegex *string  `json:"host_regex"`
 	Approx    bool     `json:"approx"`
 	Session   bool     `json:"session"`
+	// Input: the owner looks at the input first and leaves the requests to PHP whose input only
+	// PHP can judge.
+	Input     bool     `json:"input,omitempty"`
 	Owner     string   `json:"owner"`
 	Why       []string `json:"why,omitempty"`
 }

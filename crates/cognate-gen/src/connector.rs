@@ -827,6 +827,10 @@ pub struct Route {
     pub approx: bool,
     /// The route's middleware starts a session (the `web` group).
     pub session: bool,
+    /// The owner looks at the input first and leaves the requests to PHP whose input only PHP can
+    /// judge.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub input: bool,
     pub owner: String,
     /// Why the owner is PHP, or why the route is approximate.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -949,6 +953,8 @@ struct Generated<'a> {
     units: BTreeMap<String, (String, String)>,
     /// Whose session its `web` routes use: `php` or its `own`.
     session: Option<&'a str>,
+    /// The routes whose input it looks at first, by their ID.
+    looks: BTreeSet<&'a str>,
     /// The routes its router can't keep in PHP's order, and why.
     pinned: BTreeMap<String, String>,
 }
@@ -984,6 +990,14 @@ impl<'a> Generated<'a> {
             name: app.name,
             units,
             session: app.report["session"].as_str(),
+            looks: app
+                .report
+                .pointer("/routes/php/looked_at")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect(),
             // Laravel Go keeps PHP's order with its own routing; where it can't, the route's unit
             // has the gap.
             pinned: if app.name == RUST {
@@ -1227,6 +1241,7 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
             host_regex: compiled.host_regex,
             approx,
             session,
+            input: false,
             owner: String::new(),
             why: Vec::new(),
         });
@@ -1237,6 +1252,7 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
     }
     let owners = owners(&routes, &choices, &apps)?;
     for (route, (owner, why)) in routes.iter_mut().zip(owners) {
+        route.input = owner.is_some_and(|app| apps[app].looks.contains(route.id.as_str()));
         route.owner = owner_name(&apps, owner).to_owned();
         route.why = why;
     }

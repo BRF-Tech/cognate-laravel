@@ -174,7 +174,7 @@ front() {
   echo "{\"format\": \"cognate.placement/1\", \"routes\": {$4}}" > "$dir/placement.json"
   php_app "$mode" COGNATE_CONNECTOR_TABLE="$dir/signed.json"
   for program in $programs; do
-    if [ "$program" = rust ]; then golden=$rust_golden port=8340; else golden=$go_golden port=8350; fi
+    if [ "$program" = rust ]; then golden=${from_rust:-$rust_golden} port=8340; else golden=${from_go:-$go_golden} port=8350; fi
     program "$program" "$port" http://127.0.0.1:8310 TRUSTED_PROXIES=127.0.0.1 SESSION_COOKIE="lodge-own-$program"
     generated+=(--generated "$golden")
     apps+=(--app "$program=http://127.0.0.1:$port")
@@ -183,7 +183,7 @@ front() {
   "$cargo_cognate" cognate connector-table --php-facts "$repo/crates/cognate-gen/tests/fixtures/lodge-app/php-facts.json" \
     "${generated[@]}" --placement "$dir/placement.json" --out "$dir/routes.json"
   "$work/cognate-connector" table sign --in "$dir/routes.json" --out "$dir/signed.json" "${apps[@]}"
-  COGNATE_CONNECTOR_LISTEN=127.0.0.1:8360 COGNATE_CONNECTOR_TABLE="$dir/signed.json" COGNATE_CONNECTOR_LOG_LEVEL=debug \
+  COGNATE_CONNECTOR_REPLAY_MAX_BODY=1536000 COGNATE_CONNECTOR_LISTEN=127.0.0.1:8360 COGNATE_CONNECTOR_TABLE="$dir/signed.json" COGNATE_CONNECTOR_LOG_LEVEL=debug \
     "$work/cognate-connector" serve > "$work/connector-$name.log" 2>&1 &
   pids+=("$!")
   answers 8360
@@ -205,6 +205,10 @@ fronts() {
   front go-pages go go,php "$forms"
   front rust-go "rust go" go,php,rust '"GET|HEAD board": "go", "GET|HEAD me": "go", "GET|HEAD keys": "go", "POST board/full": "php"'
   front go-rust "go rust" go,php,rust '"GET|HEAD board": "rust", "GET|HEAD me": "rust", "GET|HEAD verify": "rust", "POST board/full": "php"'
+  # The programs that look at the input first and leave to PHP what only it can judge.
+  local from_rust="$work/left/rust" from_go="$work/left/go" kind=-left
+  front rust-left rust php,rust ''
+  front go-left go go,php ''
 }
 
 failed=0

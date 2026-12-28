@@ -32,17 +32,18 @@ func connectorVectors(t *testing.T) map[string]any {
 	return decoded
 }
 
-// TestFlashRerouteDirectiveMatchesTheVectors: every entry of signing.directive.flash_reroute,
-// for each peer audience, signs as listed; a nonce that isn't the connector's signs nothing.
-func TestFlashRerouteDirectiveMatchesTheVectors(t *testing.T) {
+// rerouteMatches: every entry of signing.directive's list name, for each peer audience, signs as
+// listed; a nonce that isn't the connector's signs nothing.
+func rerouteMatches(t *testing.T, name, json string, sign func(appKey, audience, nonce string) (string, string, error)) {
+	t.Helper()
 	v := connectorVectors(t)
 	appKey := text(t, v, "signing/app_key")
 	if got := text(t, v, "signing/directive/context"); got != ContextCognateDirective {
 		t.Errorf("the directive context is %q", got)
 	}
-	list, ok := lookup(t, v, "signing/directive/flash_reroute").([]any)
+	list, ok := lookup(t, v, "signing/directive/"+name).([]any)
 	if !ok || len(list) == 0 {
-		t.Fatal("no flash_reroute directives in the vectors")
+		t.Fatalf("no %s directives in the vectors", name)
 	}
 	audiences := map[string]int{}
 	refused := 0
@@ -59,7 +60,7 @@ func TestFlashRerouteDirectiveMatchesTheVectors(t *testing.T) {
 		if err != nil || key.Hex() != field("key") {
 			t.Errorf("%s: the peer key %v", audience, err)
 		}
-		header, signature, err := FlashRerouteDirective(appKey, audience, nonce)
+		header, signature, err := sign(appKey, audience, nonce)
 		if d["refused"] == true {
 			refused++
 			if err == nil || header != "" || signature != "" {
@@ -71,7 +72,7 @@ func TestFlashRerouteDirectiveMatchesTheVectors(t *testing.T) {
 		if status, _ := d["status"].(float64); int(status) != RerouteStatus {
 			t.Errorf("%s: status %v", audience, d["status"])
 		}
-		if field("json") != flashReroute {
+		if field("json") != json {
 			t.Errorf("%s: json %s", audience, field("json"))
 		}
 		if err != nil || header != field("header") || signature != field("signature") {
@@ -81,6 +82,16 @@ func TestFlashRerouteDirectiveMatchesTheVectors(t *testing.T) {
 	if audiences[AudienceGo] < 2 || audiences[AudienceRust] < 1 || refused == 0 {
 		t.Errorf("the list covers %v, %d refused", audiences, refused)
 	}
+}
+
+func TestInputRerouteDirectiveMatchesTheVectors(t *testing.T) {
+	rerouteMatches(t, "input_reroute", inputReroute, InputRerouteDirective)
+}
+
+func TestFlashRerouteDirectiveMatchesTheVectors(t *testing.T) {
+	rerouteMatches(t, "flash_reroute", flashReroute, FlashRerouteDirective)
+	v := connectorVectors(t)
+	appKey := text(t, v, "signing/app_key")
 
 	// Bound to the nonce and to the audience: another nonce or another audience signs something
 	// else.
