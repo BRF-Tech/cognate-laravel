@@ -872,19 +872,22 @@ pub struct Inputs<'a> {
     pub placement: Option<&'a Value>,
 }
 
-/// The owner name of the app a report is about: by the target that generated it.
+/// The owner name of the app a report is about: its target's ID without `laravel-`.
 ///
 /// # Errors
 ///
 /// A report of a target the connector has no owner name for.
 pub fn owner_of(report: &Value) -> Result<&'static str> {
-    match report["target"]["id"].as_str() {
-        Some("laravel-rust") => Ok(RUST),
-        Some("laravel-go") => Ok(GO),
-        other => Err(Error::new(format!(
-            "the report is of the target {other:?}; the connector knows `laravel-rust` and `laravel-go`"
-        ))),
-    }
+    let id = report["target"]["id"].as_str();
+    let named = id.and_then(|id| id.strip_prefix("laravel-"));
+    [RUST, GO]
+        .into_iter()
+        .find(|name| named == Some(*name))
+        .ok_or_else(|| {
+            Error::new(format!(
+                "the report is of the target {id:?}; the connector knows `laravel-{RUST}` and `laravel-{GO}`"
+            ))
+        })
 }
 
 /// What a generated app's report says of its routes.
