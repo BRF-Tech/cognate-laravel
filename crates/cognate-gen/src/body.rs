@@ -68,6 +68,7 @@ pub mod resource;
 mod scope;
 #[path = "body_scope_args.rs"]
 mod scope_args;
+pub(crate) use reads::steps;
 pub(crate) use scope::{BUILDER_METHODS, listed};
 #[path = "body_seed.rs"]
 pub mod seed;

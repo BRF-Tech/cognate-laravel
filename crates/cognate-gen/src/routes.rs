@@ -150,6 +150,7 @@ impl Output {
             end_tenant: self.ends_tenant,
             php_session: false,
             session_user: self.session_user.clone(),
+            routes: Vec::new(),
         }
     }
 }

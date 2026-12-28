@@ -65,6 +65,7 @@ pub mod php_args;
 mod php_case;
 pub mod php_ir;
 pub mod php_range;
+pub mod php_routes;
 /// The generated crate's PHP rules that differ between versions, as the translator needs them.
 #[path = "../templates/laravel-rust/php_version.rs"]
 mod php_version;
@@ -139,6 +140,32 @@ pub enum SchemaSource {
     },
 }
 
+/// What becomes of a route that may answer 501 (`--untranslated`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Untranslated {
+    /// PHP answers it, through the bridge ([`php_routes`]).
+    #[default]
+    Php,
+    /// The generated app answers it, with the 501: for an app that runs without PHP, and to see
+    /// what is missing.
+    Stub,
+}
+
+impl Untranslated {
+    /// The option's value, `php` or `501`.
+    ///
+    /// # Errors
+    ///
+    /// Any other text.
+    pub fn from_option(value: &str) -> std::result::Result<Self, String> {
+        match value {
+            "php" => Ok(Self::Php),
+            "501" => Ok(Self::Stub),
+            other => Err(format!("--untranslated takes `php` or `501`, not `{other}`")),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Options {
     pub app_dir: PathBuf,
@@ -157,6 +184,8 @@ pub struct Options {
     /// The `web` routes keep PHP's session through the bridge, though nothing the generated app
     /// answers needs it: some of the app's pages stay in PHP, and a visitor has one login.
     pub php_session: bool,
+    /// Who answers the routes that may answer 501.
+    pub untranslated: Untranslated,
 }
 
 /// What `generate` produces: the files and the report. Nothing is written yet.
@@ -169,6 +198,7 @@ pub struct Generated {
 /// What the decisions found, before any target writes code: the release-independent IR, the
 /// report (its `target` is filled in by [`render`]) and the review list. A second target renders
 /// the same analysis.
+#[derive(Clone)]
 pub struct Analysis {
     pub app: ir::App,
     pub report: Report,
@@ -211,7 +241,18 @@ pub fn generate_with(
     facts: facts::Facts,
     db: schema::DbSchema,
 ) -> Result<Generated> {
-    let analysis = analyze_with_models(options, facts, db, ModelRules::Rust)?;
+    let front = php_routes::Front {
+        name: "rust",
+        http: None,
+    };
+    let analyze = |options: &Options, facts, db| {
+        analyze_with_models(options, facts, db, ModelRules::Rust)
+    };
+    php_routes::settle(options, facts, db, front, &analyze, &render_rust)
+}
+
+/// [`render`] for this version's target, with what only the rendered code says in the report.
+fn render_rust(analysis: Analysis) -> Generated {
     let not_here = analysis.app.rust_order.not_here.clone();
     let guards = guards::found(&analysis.app, &Default::default(), &|unit| {
         not_here.iter().any(|(id, _)| id == unit)
@@ -226,7 +267,7 @@ pub fn generate_with(
         queue_sites::note(&mut generated.report, &queues);
         generated.report.finish();
     }
-    Ok(generated)
+    generated
 }
 
 /// The routes the Laravel Rust target answers with 501 because it can't keep PHP's order for
@@ -1322,6 +1363,9 @@ pub fn summary(report: &Report) -> String {
             "forwarded to PHP: {} (PHP answers these routes; none is counted as complete)",
             r.forwarded
         );
+    }
+    if let Some(p) = &r.php {
+        s.push_str(&php_routes::summary(p));
     }
     let c = &report.coverage;
     let _ = writeln!(

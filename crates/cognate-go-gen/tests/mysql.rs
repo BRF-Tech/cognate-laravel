@@ -65,6 +65,7 @@ fn mysql_settings_the_app_leaves_out_are_laravels_or_named() {
         cognate: Default::default(),
         decisions: None,
         php_session: false,
+        untranslated: cognate_gen::Untranslated::Stub,
         diff: None,
     };
     let config = app_dir.join("config/database.php");
@@ -196,6 +197,7 @@ fn mysql_schema_and_connection_are_shared_by_both_targets() {
         cognate: Default::default(),
         decisions: None,
         php_session: false,
+        untranslated: cognate_gen::Untranslated::Stub,
         diff: None,
     };
     let rust = cognate_gen::generate(&options).unwrap();
@@ -402,6 +404,7 @@ class Filtered extends \Illuminate\Foundation\Http\FormRequest {
         cognate: Default::default(),
         decisions: None,
         php_session: false,
+        untranslated: cognate_gen::Untranslated::Stub,
         diff: None,
     };
     let rust = cognate_gen::generate(&options).unwrap();
@@ -748,6 +751,7 @@ class {class} {{
         cognate: Default::default(),
         decisions: None,
         php_session: false,
+        untranslated: cognate_gen::Untranslated::Stub,
         diff: None,
     };
     let rust = cognate_gen::generate(&options).unwrap();
@@ -1492,6 +1496,7 @@ fn named_column_kept(name: &str, ty: &str, shown: &str, cast: Option<&str>) -> O
         cognate: Default::default(),
         decisions: None,
         php_session: false,
+        untranslated: cognate_gen::Untranslated::Stub,
         diff: None,
     };
     let rust = cognate_gen::generate(&options).unwrap();
@@ -1788,6 +1793,7 @@ fn tenant_board_on(
         cognate: Default::default(),
         decisions: None,
         php_session: false,
+        untranslated: cognate_gen::Untranslated::Stub,
         diff: None,
     };
     let rust = cognate_gen::generate(&options).unwrap();
@@ -2492,6 +2498,7 @@ class BerthController {
         cognate: Default::default(),
         decisions: None,
         php_session: false,
+        untranslated: cognate_gen::Untranslated::Stub,
         diff: None,
     };
     let rust = cognate_gen::generate(&options).unwrap();

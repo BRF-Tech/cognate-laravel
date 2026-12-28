@@ -466,6 +466,25 @@ pub struct BridgeWiring {
     pub php_session: bool,
     /// The user PHP's session names, for the `web` routes that read who is logged in.
     pub session_user: Option<SessionUser>,
+    /// Every route of the PHP app, when some are left to PHP (`php_routes.rs`); else none.
+    pub routes: Vec<FrontRoute>,
+}
+
+/// A route of the PHP app, as the generated app looks at it before its own router
+/// (`cognate::FrontRoute`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FrontRoute {
+    /// `connector::route_id`.
+    pub id: String,
+    pub methods: Vec<String>,
+    pub scheme: Option<String>,
+    pub regex: String,
+    pub host_regex: Option<String>,
+    pub approx: bool,
+    /// PHP answers it.
+    pub php: bool,
+    /// The app answers it, and PHP's list has it too: it shares a path with one of PHP's.
+    pub shared: bool,
 }
 
 /// The Laravel Rust app's own `guest`, for a home other than `/`: a [`MiddlewareRef::Stub`].
@@ -493,6 +512,12 @@ pub struct Verified {
 
 impl BridgeWiring {
     pub fn is_used(&self) -> bool {
+        self.is_needed() || !self.routes.is_empty()
+    }
+
+    /// Whether the app can't start without PHP's address. The routes left to PHP don't ask for it:
+    /// without it they answer 501.
+    pub fn is_needed(&self) -> bool {
         !self.forward.is_empty()
             || self.tenant
             || !self.adapters.is_empty()

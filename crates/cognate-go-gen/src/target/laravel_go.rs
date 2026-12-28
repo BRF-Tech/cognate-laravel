@@ -1210,6 +1210,9 @@ impl Target for LaravelGo {
         if uses_bridge(app) {
             add("bridgeapp/bridge.go", bridge_go(app));
         }
+        if leaves_routes(app) {
+            add("bridgeapp/phproutes.go", php_routes_go(app));
+        }
         if !app.bridge.guards.is_empty() {
             add(
                 "bridgeapp/guards.go",
@@ -1853,10 +1856,20 @@ fn add_tenant_reconnect(replay: &mut String) {
     }
 }
 
-/// Whether the generated code holds the bridge's client (`bridgeapp`): it forwards prefixes or
-/// resolves tenants. The bridge's other strategies (adapters, session writes, PHP guards) are
-/// in bodies the target doesn't render yet.
+/// Whether the generated code holds the bridge's client (`bridgeapp`).
 fn uses_bridge(app: &App) -> bool {
+    needs_bridge(app) || leaves_routes(app)
+}
+
+/// Whether some of the app's routes are left to PHP (`cognate_gen::php_routes`).
+fn leaves_routes(app: &App) -> bool {
+    !app.bridge.routes.is_empty()
+}
+
+/// Whether the app can't start without PHP's address: it forwards prefixes or resolves tenants.
+/// The bridge's other strategies (adapters, session writes, PHP guards) are in bodies the target
+/// doesn't render yet, and the routes left to PHP answer 501 without it.
+fn needs_bridge(app: &App) -> bool {
     forwards(app)
         || tenancy(app)
         || !app.bridge.guards.is_empty()
@@ -1991,7 +2004,78 @@ fn bridge_go(app: &App) -> String {
             code = code.replace(at, &with);
         }
     }
+    if leaves_routes(app) {
+        code = with_left_routes(&code, needs_bridge(app));
+    }
     s.push_str(&code);
+    s
+}
+
+/// `bridgeapp/bridge.go`'s `code` with the routes left to PHP. `needed`: the app uses the bridge
+/// for more than them.
+fn with_left_routes(code: &str, needed: bool) -> String {
+    let mut code = code.to_owned();
+    let mut replaced = vec![
+        (
+            "bridge.ConfigFrom(env)",
+            "bridge.ConfigFrom(env).ForwardingRoutes(left...)",
+        ),
+        (
+            "\tif Client == nil || !Client.Config().Forwards(path) {\n",
+            "\t_, left := leftToPHP(ctx)\n\tif Client == nil || !left && !Client.Config().Forwards(path) {\n",
+        ),
+        (
+            "// Replay carries a checked replay to PHP on a forwarded path,",
+            "// Replay carries a checked replay to PHP on a forwarded path or a route left to it,",
+        ),
+    ];
+    if !needed {
+        replaced.push(("\t\"context\"\n", "\t\"context\"\n\t\"log\"\n"));
+        replaced.push((
+            "\tclient, err := bridge.New(",
+            "\tif bridge.ConfigFrom(env).URL == \"\" {\n\t\tlog.Printf(\"cognate-go: COGNATE_BRIDGE_URL is not set: the %d routes left to PHP run here, and answer 501 where they aren't translated\", len(left))\n\n\t\treturn\n\t}\n\tclient, err := bridge.New(",
+        ));
+    }
+    for (at, with) in replaced {
+        assert_eq!(code.matches(at).count(), 1, "bridgeapp/bridge.go: {at}");
+        code = code.replace(at, with);
+    }
+    code
+}
+
+/// `bridgeapp/phproutes.go`: the routes left to PHP, and the two steps that send their requests
+/// there.
+fn php_routes_go(app: &App) -> String {
+    let mut s = format!(
+        "{HEADER}\n{}",
+        include_str!("../../templates/laravel-go/bridgeapp/phproutes.go")
+    );
+    s.push_str("\n// left are the IDs of the routes left to PHP.\nvar left = []string{\n");
+    for id in cognate_gen::php_routes::listed(&app.bridge.routes).0 {
+        let _ = writeln!(s, "\t{},", quote(id));
+    }
+    s.push_str("}\n\n// phpRoutes are all the routes of the PHP app, in the order its router tries them.\nvar phpRoutes = []front.Route{\n");
+    for r in &app.bridge.routes {
+        let mut fields = vec![
+            format!("ID: {}", quote(&r.id)),
+            format!("Methods: {}", strings(&r.methods)),
+        ];
+        if let Some(scheme) = &r.scheme {
+            fields.push(format!("Scheme: {}", quote(scheme)));
+        }
+        fields.push(format!("Regex: {}", quote(&r.regex)));
+        if let Some(host) = &r.host_regex {
+            fields.push(format!("HostRegex: {}", quote(host)));
+        }
+        if r.approx {
+            fields.push("Approx: true".to_owned());
+        }
+        if r.php {
+            fields.push("PHP: true".to_owned());
+        }
+        let _ = writeln!(s, "\t{{{}}},", fields.join(", "));
+    }
+    s.push_str("}\n");
     s
 }
 
@@ -3767,14 +3851,22 @@ fn bootstrap(
         let list: Vec<String> = app.bridge.guards.iter().map(|g| quote(g)).collect();
         replay.push(format!("BridgedGuards: []string{{{}}}", list.join(", ")));
     }
-    if forwards(app) {
+    if forwards(app) || leaves_routes(app) {
         replay.push("Forward: bridgeapp.Replay".to_owned());
     }
     if tenancy(app) && app.driver != Driver::Sqlite {
         replay.push("ReconnectTenants: bridgeapp.ReconnectTenants".to_owned());
     }
     replay.push("IdleConnections: 2".to_owned());
+    // Each Prepend runs before the ones above it: a request is chosen for PHP, then carries its
+    // replay, then leaves before anything of this app reads it.
+    if leaves_routes(app) {
+        s.push_str("\t// The routes left to PHP (bridgeapp/phproutes.go): sent there before this app's router\n\t// and before any other middleware reads the request.\n\tm.Global.Prepend(bridgeapp.ForwardLeft)\n");
+    }
     let _ = writeln!(s, "\tm.Global.Prepend(php.Replay{{{}}})", replay.join(", "));
+    if leaves_routes(app) {
+        s.push_str("\tm.Global.Prepend(bridgeapp.Choose)\n");
+    }
     if let Some(u) = user {
         let _ = writeln!(s, "\tm.Web.Append(auth.Session[models.{}]{{}})", u.name);
         if logs_in(app) {

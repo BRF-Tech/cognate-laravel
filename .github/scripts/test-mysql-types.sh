@@ -214,10 +214,10 @@ one_app() {
             mkdir -p "$work/made"
             if [[ $target == rust ]]; then
                 command=("$bin/cargo-cognate" generate)
-                more=(--name types-rust --cognate-path "$repo/crates/cognate")
+                more=(--untranslated 501 --name types-rust --cognate-path "$repo/crates/cognate")
             else
                 command=("$bin/cargo-cognate-go" cognate-go generate)
-                more=(--name types-go --cognate-go-path "$repo/go")
+                more=(--untranslated 501 --name types-go --cognate-go-path "$repo/go")
             fi
             command+=("$laravel" --php-facts "$out/facts.json" --database "$source" "${more[@]}")
             "${command[@]}" --out "$made-review"

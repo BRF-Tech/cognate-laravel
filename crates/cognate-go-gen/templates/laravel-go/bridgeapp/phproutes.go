@@ -1,0 +1,67 @@
+package bridgeapp
+
+import (
+	"context"
+
+	"github.com/brf-tech/cognate-laravel/go/front"
+	"go.laravel.com/web"
+
+	"app/php"
+)
+
+// The routes left to PHP (Cognate docs/generate.md, "Routes left to PHP"): the ones that aren't
+// translated, or whose code may answer 501 to some request. PHP answers them whole.
+//
+// This app's router has only its own routes and can't tell which one PHP would take. So the
+// choice is made before it, from PHP's list in PHP's order (phpRoutes): Choose names the PHP route
+// in the request's context when the request is PHP's, and ForwardLeft sends such a request there
+// before any other middleware reads it.
+//
+// Without COGNATE_BRIDGE_URL neither does anything, and the routes answer here as far as they are
+// translated. Nor do they behind the connector, which sends PHP's requests to PHP itself.
+
+// leftKey holds the front.Choice of a request that is PHP's.
+type leftKey struct{}
+
+// leftRoutes are phpRoutes, compiled when the app starts.
+var leftRoutes = func() *front.Routes {
+	routes, err := front.New(phpRoutes)
+	if err != nil {
+		panic("PHP's routes: " + err.Error())
+	}
+
+	return routes
+}()
+
+// leftToPHP is where in PHP a request goes, if Choose found it to be PHP's.
+func leftToPHP(ctx context.Context) (front.Choice, bool) {
+	choice, ok := ctx.Value(leftKey{}).(front.Choice)
+
+	return choice, ok
+}
+
+// Choose says whose the request is, once.
+var Choose = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+	if Client == nil || php.BehindConnector() {
+		return next(r)
+	}
+	choice := leftRoutes.Choose(r.Request, r.Host, r.IsSecure())
+	if !choice.PHP() {
+		return next(r)
+	}
+
+	return next(r.WithContext(context.WithValue(r.Context(), leftKey{}, choice)))
+})
+
+// ForwardLeft has PHP answer the request Choose found to be its.
+var ForwardLeft = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+	choice, ok := leftToPHP(r.Context())
+	switch {
+	case !ok:
+		return next(r)
+	case choice.Route != "":
+		return Client.AnswerRoute(r, choice.Route)
+	default:
+		return Client.AnswerRouter(r, choice.Router)
+	}
+})

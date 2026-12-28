@@ -103,18 +103,18 @@ PHP
 source .github/scripts/mysql-values.sh
 mysql_fixture
 inputs=(generate "$work/app" --php-facts "$work/mysql-facts.json" --database mysql:source_schema)
-rust=("$CARGO_TARGET_DIR/debug/cargo-cognate" "${inputs[@]}" --name clock-rust --cognate-path "$repo/crates/cognate")
+rust=("$CARGO_TARGET_DIR/debug/cargo-cognate" "${inputs[@]}" --untranslated 501 --name clock-rust --cognate-path "$repo/crates/cognate")
 # No route of the test has a login: a person decides that anyone may send its input.
 "${rust[@]}" --out "$work/review"
 jq '.decisions | .decisions |= map(if .unit | startswith("input:") then .answer = "anyone" | del(.middleware, .binds.middleware) else . end)' \
     "$work/review/cognate/review.json" > "$work/decisions.json"
 "${rust[@]}" --out "$work/rust" --decisions "$work/decisions.json"
-"$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${inputs[@]}" --name clock-go --out "$work/go" --cognate-go-path "$repo/go"
+"$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${inputs[@]}" --untranslated 501 --name clock-go --out "$work/go" --cognate-go-path "$repo/go"
 cmp "$work/rust/cognate/schema.json" "$work/go/cognate/schema.json"
 # A tenant's database is read beside the central one, and its name stays out of the output.
 inputs+=(--tenant-database tenant_schema --decisions "$work/decisions.json")
-"$CARGO_TARGET_DIR/debug/cargo-cognate" "${inputs[@]}" --name clock-rust --cognate-path "$repo/crates/cognate" --out "$work/tenant-rust"
-"$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${inputs[@]}" --name clock-go --out "$work/tenant-go" --cognate-go-path "$repo/go"
+"$CARGO_TARGET_DIR/debug/cargo-cognate" "${inputs[@]}" --untranslated 501 --name clock-rust --cognate-path "$repo/crates/cognate" --out "$work/tenant-rust"
+"$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go "${inputs[@]}" --untranslated 501 --name clock-go --out "$work/tenant-go" --cognate-go-path "$repo/go"
 for target in rust go; do
     jq -e '[(.tables, .views)[] | select(.schema == "tenant").name] == ["logbook", "notes"]' "$work/tenant-$target/cognate/schema.json" > /dev/null
     grep -q '`tenant.logbook` left out' "$work/tenant-$target/cognate/report.json"
@@ -233,14 +233,14 @@ unnamed_app blank "return ['database' => ['central_connection' => env('CENTRAL_D
 unnamed=(--php-facts "$work/mysql-facts.json" --database mysql:source_schema --decisions "$work/decisions.json")
 unnamed_rust() (
     set -e
-    "$CARGO_TARGET_DIR/debug/cargo-cognate" generate "$work/$1" "${unnamed[@]}" --name clock-rust --cognate-path "$repo/crates/cognate" --out "$work/$1-rust"
+    "$CARGO_TARGET_DIR/debug/cargo-cognate" generate "$work/$1" "${unnamed[@]}" --untranslated 501 --name clock-rust --cognate-path "$repo/crates/cognate" --out "$work/$1-rust"
     cd "$work/$1-rust"
     cat "$repo/.github/scripts/mysql-pool.rs" "$repo/.github/scripts/mysql-tenants.rs" >> src/mysql.rs
     cargo test --lib mysql::tenants::a_connection_without_a_name_is_the_tenants -- --ignored --nocapture
 )
 unnamed_go() (
     set -e
-    "$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go generate "$work/$1" "${unnamed[@]}" --name clock-go --out "$work/$1-go" --cognate-go-path "$repo/go"
+    "$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go generate "$work/$1" "${unnamed[@]}" --untranslated 501 --name clock-go --out "$work/$1-go" --cognate-go-path "$repo/go"
     cd "$work/$1-go"
     cp "$repo/.github/scripts/mysql-pool.go" bootstrap/mysql_pool_test.go
     cp "$repo/.github/scripts/mysql-tenants.go" bootstrap/mysql_tenants_test.go

@@ -33,7 +33,23 @@ fn php_config_text(bridge: &BridgeWiring) -> String {
             f.packages.join(", ")
         );
     }
-    s.push_str("        ],\n    ],\n");
+    s.push_str("        ],\n");
+    let (left, shared) = crate::php_routes::listed(&bridge.routes);
+    if !left.is_empty() {
+        let quoted = |id: &str| id.replace('\\', "\\\\").replace('\'', "\\'");
+        s.push_str("\n        // The routes the generated app leaves to PHP. PHP's router must find one of these.\n        'routes' => [\n");
+        for id in left {
+            let _ = writeln!(s, "            '{}',", quoted(id));
+        }
+        if !shared.is_empty() {
+            s.push_str("\n            // The generated app answers these. They share a path with a route above, and\n            // for some requests there only PHP's router can tell which of them it is.\n");
+            for id in shared {
+                let _ = writeln!(s, "            '{}',", quoted(id));
+            }
+        }
+        s.push_str("        ],\n");
+    }
+    s.push_str("    ],\n");
     if !bridge.adapters.is_empty() {
         s.push_str("\n    // adapter_call: register the PHP adapters for the generated app.\n    // See docs/bridge.md for the `cargo cognate bridge adapters` command\n    // that reads cognate/bridge-adapters.json.\n    'services' => [\n        ...require app_path('Cognate/Adapters/services.php'),\n    ],\n");
     }

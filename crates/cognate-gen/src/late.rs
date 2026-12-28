@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::body::{AppFn, Body};
+use crate::body::{AppFn, Body, HParam, S};
 use crate::ir::{App, Driver, FieldType, Model};
 use crate::report::{Kind, Report, Status};
 
@@ -215,6 +215,150 @@ impl<'a> Look<'a> {
                 })
             })
     }
+}
+
+/// What [`Look::stops`] found.
+#[derive(Default)]
+struct Stops {
+    seen: Seen<'static>,
+    /// The functions and jobs looked at.
+    open: BTreeSet<String>,
+}
+
+impl Look<'_> {
+    /// Every 501 `stmts`, at `source`, may answer, with what they call.
+    fn stops(&self, source: &str, stmts: &[S], found: &mut Stops) {
+        for step in crate::body::steps(stmts) {
+            match step {
+                Step::Call(name) => {
+                    let Some(f) = self.fns.get(name.as_str()) else {
+                        continue;
+                    };
+                    if f.cut.is_some() {
+                        let why = format!("a call of `{}`, which isn't translated in full", f.key);
+                        found.seen.add(source, &why);
+                    }
+                    if found.open.insert(name)
+                        && let Ok(body) = &f.body
+                    {
+                        self.stops(&f.source, body, found);
+                    }
+                }
+                // On the `sync` queue it runs in the request.
+                Step::Job(name) => {
+                    let Some(j) = self.app.jobs.iter().find(|j| j.name == name) else {
+                        continue;
+                    };
+                    if found.open.insert(format!("job {name}")) {
+                        let failed = j.failed.iter().map(|(_, body)| body);
+                        for body in j.body.iter().chain(failed) {
+                            self.stops(&j.source, body, found);
+                        }
+                    }
+                }
+                Step::Http => {
+                    if let Some(why) = self.http {
+                        found.seen.add(source, why);
+                    }
+                }
+                Step::Service(member) => {
+                    let why = format!("a call of `{member}`, which may stop");
+                    found.seen.add(source, &why);
+                }
+                Step::Rows { model, path } => {
+                    if let Some(why) = self.stored(&model, &path) {
+                        found.seen.add(source, &why);
+                    }
+                }
+                Step::Stop { why, .. } => found.seen.add(source, &why),
+            }
+        }
+    }
+}
+
+/// The translated middleware of a route.
+fn translated_middleware<'a>(
+    app: &'a App,
+    r: &'a crate::ir::Route,
+) -> impl Iterator<Item = &'a crate::ir::MiddlewareStub> {
+    r.middleware.iter().filter_map(move |m| {
+        let crate::ir::MiddlewareRef::Stub(path) = m else {
+            return None;
+        };
+        let module = path.split("::").next()?;
+        app.middleware
+            .iter()
+            .find(|m| m.module == module && m.body.is_some())
+    })
+}
+
+/// Why a route's translated code may answer 501 to some request, by `connector::route_id`: the
+/// steps [`found`] looks at, wherever they are, in the middleware too. `http`: as there.
+pub fn anywhere(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
+    let look = Look {
+        app,
+        http,
+        fns: app.app_fns.iter().map(|f| (f.rust.as_str(), f)).collect(),
+    };
+    let mut handlers: BTreeMap<(&str, &str), Vec<String>> = BTreeMap::new();
+    for m in &app.handlers {
+        for h in &m.handlers {
+            if let Body::Translated(t) = &h.body {
+                let mut found = Stops::default();
+                look.stops(h.source.as_deref().unwrap_or(&h.php), &t.stmts, &mut found);
+                handlers.insert((m.module.as_str(), h.function.as_str()), found.seen.reasons);
+            }
+        }
+    }
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    visit_routes(app, |id, module, function, r, _| {
+        let mut found = Stops::default();
+        for m in translated_middleware(app, r) {
+            let source = m.source.as_deref().unwrap_or(&m.php_class);
+            look.stops(source, m.body.as_deref().unwrap_or_default(), &mut found);
+        }
+        let mut reasons = found.seen.reasons;
+        if let Some(own) = handlers.get(&(module, function)) {
+            reasons.extend(own.iter().cloned());
+        }
+        if !reasons.is_empty() {
+            out.insert(id, reasons);
+        }
+    });
+    out
+}
+
+/// The routes whose request is read, by `connector::route_id`: by the handler, a translated
+/// middleware or the `web` group's CSRF check.
+pub(crate) fn reads_input(app: &App) -> BTreeSet<String> {
+    let handlers: BTreeSet<(&str, &str)> = app
+        .handlers
+        .iter()
+        .flat_map(|m| m.handlers.iter().map(move |h| (m.module.as_str(), h)))
+        .filter(|(_, h)| {
+            let Body::Translated(t) = &h.body else {
+                return false;
+            };
+            t.params
+                .iter()
+                .any(|p| matches!(p, HParam::Request { .. } | HParam::Valid { .. }))
+        })
+        .map(|(module, h)| (module, h.function.as_str()))
+        .collect();
+    let mut out = BTreeSet::new();
+    visit_routes(app, |id, module, function, r, _| {
+        let checked = app.routes.web.iter().any(|w| std::ptr::eq(w, r))
+            && r.methods
+                .iter()
+                .any(|m| !matches!(m.as_str(), "GET" | "HEAD" | "OPTIONS"));
+        if checked
+            || handlers.contains(&(module, function))
+            || translated_middleware(app, r).any(|m| m.uses.input)
+        {
+            out.insert(id);
+        }
+    });
+    out
 }
 
 impl Seen<'_> {

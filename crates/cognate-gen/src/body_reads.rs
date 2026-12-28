@@ -285,6 +285,19 @@ pub(super) fn job_parts(stmts: &[S], marks: &[Mark]) -> Vec<Part> {
     out
 }
 
+/// Every step of `stmts`, wherever it is, for the 501s it may answer at all (`late.rs`,
+/// `anywhere`). A view apart: what fails in one is PHP's own error, a 500.
+pub(crate) fn steps(stmts: &[S]) -> Vec<Step> {
+    let early = early(stmts, &[], stmts.len(), &[]);
+    let mut out = Vec::new();
+    each_call_in_stmts(stmts, &mut |v| {
+        if !matches!(v, Visit::View(_) | Visit::ViewComputed { .. }) {
+            out.extend(step(v, &early));
+        }
+    });
+    out
+}
+
 fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
     if let Some(key) = set_connection(v) {
         return Some(Step::Stop {

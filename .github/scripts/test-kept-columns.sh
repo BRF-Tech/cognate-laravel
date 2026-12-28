@@ -115,10 +115,10 @@ for round in sqlite pgsql sqlite-handler pgsql-handler sqlite-berlin pgsql-berli
         mkdir -p "$work/made"
         if [[ $target == rust ]]; then
             command=("$CARGO_TARGET_DIR/debug/cargo-cognate" generate)
-            more=(--name kept-rust --cognate-path "$ci_root/crates/cognate")
+            more=(--untranslated 501 --name kept-rust --cognate-path "$ci_root/crates/cognate")
         else
             command=("$CARGO_TARGET_DIR/debug/cargo-cognate-go" cognate-go generate)
-            more=(--name kept-go --cognate-go-path "$ci_root/go")
+            more=(--untranslated 501 --name kept-go --cognate-go-path "$ci_root/go")
         fi
         source=sqlite:$out/php.sqlite
         [[ $round == sqlite* ]] || source=pgsql:kept_php

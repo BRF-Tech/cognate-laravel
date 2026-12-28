@@ -73,6 +73,9 @@ impl Target for LaravelRust {
         add(".env.example", super::bridge::env_example(app));
         if app.bridge.is_used() {
             add("src/bridge.rs", super::bridge::module(app));
+            if !app.bridge.routes.is_empty() {
+                add("src/php_routes.rs", super::bridge::php_routes(app));
+            }
             if let Some(f) = crate::bridge_php::php_config(app) {
                 add(&f.path, f.contents);
             }
@@ -921,6 +924,9 @@ fn lib_rs(app: &App) -> String {
     }
     if app.bridge.is_used() {
         s.push_str("pub mod bridge;\n");
+    }
+    if !app.bridge.routes.is_empty() {
+        s.push_str("pub mod php_routes;\n");
     }
     if app.driver == Driver::Sqlite {
         s.push_str("mod sqlite;\n");
@@ -2251,10 +2257,23 @@ fn app_rs(app: &App) -> String {
             "\n        // PHP's `input()`: the query added to the body's input when it is read, from the\n        // request's real method and Content-Type, before any middleware reads it\n        // (src/http/php_input.rs).\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::http::php_input::merge_input);\n            middleware.prepend(crate::http::php_input::clear_names);\n        })",
         );
     }
+    // Each prepend runs before the ones above it: a request is chosen for PHP, then carries its
+    // replay, then leaves before anything of this app reads it.
+    let left = !app.bridge.routes.is_empty();
+    if left {
+        s.push_str(
+            "\n        // The routes left to PHP (src/php_routes.rs): sent there before this app's router and\n        // before any other middleware reads the request.\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::php_routes::forward);\n        })",
+        );
+    }
     // The differential test's replay shim: inert unless the process is a replay copy.
     s.push_str(
         "\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::replay::replay);\n        })",
     );
+    if left {
+        s.push_str(
+            "\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::php_routes::choose);\n        })",
+        );
+    }
     if super::bridge::php_session_used(app) {
         // php-session-csrf: PHP's session and CSRF check on the `web` routes this app answers.
         s.push_str(
@@ -4572,6 +4591,9 @@ fn cognate_rs(app: &App) -> String {
     }
     s.push_str("];\n");
     s.push_str(&forwarded_fn(app));
+    if !app.bridge.routes.is_empty() {
+        s.push_str("\n/// PHP's answer to a request left to it (src/php_routes.rs), which the route claim keeps as it is.\npub(crate) fn answered_by_php(mut response: Response) -> Response {\n    response.extensions_mut().insert(Checked);\n    response.extensions_mut().insert(CacheHeadersDone);\n    response\n}\n");
+    }
     s
 }
 
