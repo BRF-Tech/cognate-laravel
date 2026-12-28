@@ -76,12 +76,9 @@ fixture="$repo/crates/cognate-gen/tests/fixtures/lodge-app"
 from=("$repo/php/tests/fixtures/lodge-app" --php-facts "$fixture/php-facts.json" --schema "$fixture/schema.json" --session php)
 "$tools/cargo-cognate" generate "${from[@]}" --name lodge-fixture-rust --cognate-path "$repo/crates/cognate" --out "$work/left/rust"
 "$tools/cargo-cognate-go" cognate-go generate "${from[@]}" --name lodge-fixture-go --cognate-go-path "$repo/go" --out "$work/left/go"
-# One PHP app serves both. The Go program looks at the input of every route of its own, the Rust one where the
-# code reads it, so the Go program's list has the other's and more.
-if diff "$work/left/rust/cognate/php/cognate-bridge.php" "$work/left/go/cognate/php/cognate-bridge.php" | grep '^<'; then
-  echo "the Rust program's configuration of PHP has lines the Go one's doesn't" >&2
-  exit 1
-fi
+# One PHP app serves both, with what either program needs.
+"$tools/cargo-cognate" connector-table --php-facts "$fixture/php-facts.json" --generated "$work/left/rust" --generated "$work/left/go" \
+  --out "$work/left/routes.json"
 cp "$rust_golden/Cargo.lock" "$work/left/rust/Cargo.lock"
 cargo build --locked --manifest-path "$work/left/rust/Cargo.toml"
 (cd "$work/left/go" && go build -o "$work/lodge-go-left" .)
@@ -94,7 +91,7 @@ rm -f -- "$work/app/bootstrap/cache/"*.php
 mkdir -p "$work/app/storage/"{app,logs,framework/{cache/data,sessions,views}}
 # What the generated app may ask PHP for, as `cargo cognate generate` lists it.
 mkdir -p "$work/app/config"
-cp "$work/left/go/cognate/php/cognate-bridge.php" "$work/app/config/cognate-bridge.php"
+cp "$work/left/cognate-bridge.php" "$work/app/config/cognate-bridge.php"
 # No garbage collection by chance: where it deletes an expired row between the read and the save, Laravel's
 # database handler updates no row and the new session is lost. The mode database-collected is about that.
 echo "<?php return ['lottery' => [0, 100]];" > "$work/app/config/session.php"

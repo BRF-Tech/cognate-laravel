@@ -208,6 +208,8 @@ HTTP responses, affected-row counts and stored values.
     errors.rs               PHP's exceptions, and the app's `withExceptions` render callbacks
     queueing.rs             PHP's rules for a job a translated body dispatches, and the app's
                             `config/queue.php` connections (when a body dispatches one)
+    php_routes.rs           PHP's route list and the routes left to PHP, asked before the app's own
+                            router (when there are any)
     bridge.rs               the bridge provider, the forwarded routes (http_forward) and the
                             tenant's resolution (tenant_context), when the app uses the bridge
     models/                 one #[model] per PHP model, enums.rs for backed-enum casts
@@ -238,6 +240,8 @@ HTTP responses, affected-row counts and stored values.
                             proposed decision and a fix for the code owner (when there is any)
     schema.json             cognate.db-schema/1: the schema the run read
     cognate-diff.toml        `cargo cognate diff --config` for this app as the candidate
+    forward-guard.json      the headers, uploads and raw bodies PHP's routes read, which the check in
+                            front of PHP lets through (when php-facts has them); built into the app
     php/cognate-bridge.php   the keys the PHP app's config/cognate-bridge.php needs (bridge apps)
     service-driver.php      the PHP side of the services' equivalence test (with services)
 ```
@@ -1949,7 +1953,8 @@ write ([Validated inputs](#validated-inputs)) and nothing is written. These stay
 
 The report names each such handler and its routes in `details.stops_after_write`, with the
 `file:line` and the reason, and `cargo cognate generate` prints the list. Their status doesn't
-change. Compare these routes with the values your app gets, or serve them from PHP.
+change. With PHP connected such a route is [PHP's from the start](#routes-left-to-php). Without PHP, compare
+these routes with the values your app gets.
 
 The list doesn't name what almost any route could meet: a number in the answer that isn't finite,
 an answer nested deeper than 512 levels, a PostgreSQL `numeric` that is no number, and code of a
@@ -5050,7 +5055,9 @@ target            { id: "laravel-rust", version: "0.5.0" }
 inputs            { app, php_facts { schema, generated_at }, audit?, database { driver, schemas, tables, views } }
 summary           { units, by_status { status: n }, by_kind { kind: { status: n } } }
 routes            { total, registered, complete, body_only, stub_categories { category: n },
-                    route_gaps[] { route, gap, class } }
+                    route_gaps[] { route, gap, class },
+                    php? { routes, translated[] { route, why[] }, listed_too[], looked_at[],
+                    may_answer_501[] { route, why[] } } }   the routes left to PHP
 coverage          { methods_total, methods_translated, expressions_total, expressions_translated,
                     methods_forwarded?, expressions_forwarded? }
 lang?             { locales[], groups, lines, json_lines, locale, fallback_locale, uses }
@@ -5243,8 +5250,9 @@ differential test covers behaviour, on the same requests.
   `post_max_size` before routing. A request can therefore reach different limits or
   get a different answer on a missing route. Forwarded requests also have their own
   [bridge limits](bridge.md#http_forward-routes-a-package-owns).
-- **Unsupported input.** A route that needs input the generator cannot interpret
-  consistently with PHP, such as malformed JSON, reports the reason and returns `501`.
+- **Unsupported input.** Without PHP, a route that needs input the generator cannot interpret
+  consistently with PHP, such as malformed JSON, reports the reason and returns `501`. With PHP
+  connected, [PHP gets the request](#routes-left-to-php), and malformed JSON answers `400`.
   A failed CSRF token check is handled separately as `419`.
 
 ## Tests

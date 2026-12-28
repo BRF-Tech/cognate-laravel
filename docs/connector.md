@@ -62,6 +62,11 @@ cognate-connector table sign  --in routes.json --out routes.signed.json \
                               --app rust=http://127.0.0.1:8081 --app go=http://127.0.0.1:8082
 ```
 
+**PHP's settings for both apps.** With two `--generated`, `connector-table` also writes `cognate-bridge.php`
+beside the table (`--php-config` names another file): what either app needs of PHP, as one file. Merge that one
+into the PHP app's `config/cognate-bridge.php`. With one generated app, merge the app's own
+`cognate/php/cognate-bridge.php`.
+
 Which app owns a route:
 
 1. the one generated app that translated it in full;
@@ -88,9 +93,13 @@ visitor it stays one site:
 
 **What goes to PHP is checked first.** The connector checks each such request once, whether its
 route is PHP's, nothing matched or an app sent it back, and PHP checks it again. Upload routes and
-webhooks have to be listed, for the connector and for PHP: see
-[the check before PHP](bridge.md#the-check-before-php). Requests a generated app answers itself
-aren't affected.
+webhooks have to be listed. The table and PHP's settings carry the list `cognate-facts` found, and you can add to
+it on both sides: see [the check before PHP](bridge.md#the-check-before-php). Requests a generated app answers
+itself aren't affected.
+
+**Input only PHP can judge.** Behind the connector a generated app doesn't look at a request's input before its
+code runs, as it does [in front of PHP by itself](generate.md#routes-left-to-php). Such a request answers `501`
+on a route the table gives the app.
 
 Each generated app needs `TRUSTED_PROXIES` set to the connector's address, the PHP app's `APP_KEY`
 and `COGNATE_BRIDGE_URL`. When both run, give each a `SESSION_COOKIE` of its own (by default the
@@ -209,7 +218,7 @@ table.
 
 Ownership: a generated app can own the routes whose report unit is `generated` and not forwarded.
 With two apps, the first one given that can own a route gets it. PHP owns everything else, partial
-routes (a `501` stub, a stubbed middleware) included. A generated app follows the same rule without a
+routes (a `501` stub, a stubbed middleware) and translated ones that may answer 501 to some request included. A generated app follows the same rule without a
 connector: see [Routes left to PHP](generate.md#routes-left-to-php). A placement file
 (`{"format": "cognate.placement/1", "routes": {"<route id>": "php" | "rust" | "go"}}`)
 can give a partial route to an app explicitly, or move a route to the other app or back to PHP; it
@@ -224,7 +233,7 @@ that start a session can't be shared with an app that keeps its own. An app that
 (`php`) has no such limit. A report that doesn't name the session comes from an older generator:
 the table asks to generate the app again when the routes would be split.
 
-**Throttled routes stay PHP's.** A generated app answers `501` on a throttled route, because its
+**Throttled routes stay PHP's.** Without PHP, a generated app answers `501` on a throttled route, because its
 framework's limiter doesn't count requests as PHP's does ([generate.md](generate.md#routes)).
 A route whose resolved middleware (php-facts' `middleware_expanded`) names
 `throttle:..`, `ThrottleRequests` or `ThrottleRequestsWithRedis` is PHP's, and a placement can't
@@ -386,9 +395,10 @@ UTF-8 that is `%`, below 0x20 or above 0x7e becomes `%XX`; `tools/vectors` has e
   names no PHP route, so a request named for one of its PHP routes is a mismatch.
 
 Answers stream back with every `Set-Cookie`. The connector strips signatures and directives
-before the browser sees an answer. Bodies stream; the connector buffers a body only when it may
+before the browser sees an answer. A body for a generated app streams; the connector holds one only when it may
 have to replay it (a session route owned by a generated app, under `COGNATE_CONNECTOR_REPLAY_MAX_BODY`)
-or to read a `POST`'s method override.
+or to read a `POST`'s method override. A body for PHP is read whole before it is sent, because
+[the check](bridge.md#the-check-before-php) comes first; a multipart form waits in a temporary file.
 
 ## Directives
 
