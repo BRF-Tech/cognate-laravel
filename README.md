@@ -31,7 +31,7 @@ composer require brf-tech/cognate-laravel:0.1.0-beta.1
 
 Add `--dev` if you only want the tools. Name the version each time: neither Cargo nor Composer picks a beta by itself.
 
-A service you write yourself uses the bridge's client library: the crate `cognate = "=0.1.0-beta.1"` in Rust, or `go get github.com/brf-tech/cognate-laravel/go@v0.1.0-beta.1` in Go.
+A service you write yourself uses the bridge's client library: the crate `cognate = "=0.1.0-beta.1"` in Rust, or `go get github.com/brf-tech/cognate-laravel/go/bridge@v0.1.0-beta.1` in Go.
 
 **Try it without your own app.** This translates a small sample app from the repository. It needs no PHP:
 
