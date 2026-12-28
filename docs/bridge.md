@@ -495,6 +495,13 @@ COGNATE_BRIDGE_FORWARD_RAW="POST /webhooks/example"
 COGNATE_BRIDGE_FORWARD_HEADERS=X-Example-Signature
 ```
 
+`cognate-facts` finds many of these in the PHP app's code, and the generator writes them to
+`cognate/forward-guard.json`. The Rust app, the Go app and the connector read that file from the
+directory they start in, and PHP from its base path: copy it there, or name it with
+`COGNATE_BRIDGE_FORWARD_POLICY`. The variables add to it. The generator also prints the list, with a
+warning where the code reads a request in a way it can't follow. Check it: a missing upload route
+answers `415`.
+
 This narrows the attack surface that reaches PHP. It doesn't make the PHP app safe:
 
 - A well-formed request passes, whatever its values mean. Validation, authorization, escaping and

@@ -88,7 +88,7 @@ visitor it stays one site:
 
 **What goes to PHP is checked first.** The connector checks each such request once, whether its
 route is PHP's, nothing matched or an app sent it back, and PHP checks it again. Upload routes and
-webhooks have to be listed, in the connector's environment and in PHP's: see
+webhooks have to be listed, for the connector and for PHP: see
 [the check before PHP](bridge.md#the-check-before-php). Requests a generated app answers itself
 aren't affected.
 
