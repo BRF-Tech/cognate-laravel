@@ -137,10 +137,11 @@ fn allowed(grants: &[String], method: &str, host: &str, path: &str) -> bool {
         let Some((domain, pattern)) = target.split_once('/') else {
             return false;
         };
-        let mut values = path.strip_prefix('/').unwrap_or(path).split('/');
+        // A route's path and the same path with a slash at the end are one route.
+        let mut values = path.trim_matches('/').split('/');
         verb == method
             && (domain.is_empty() || domain.eq_ignore_ascii_case(host))
-            && pattern.split('/').all(|part| {
+            && pattern.trim_matches('/').split('/').all(|part| {
                 values.next().is_some_and(|value| {
                     value == part
                         || (part.starts_with('{') && part.ends_with('}') && !value.is_empty())
@@ -259,7 +260,8 @@ impl ForwardGuard {
             || (media.starts_with("application/") && media.ends_with("+json"));
         let form = media == "application/x-www-form-urlencoded";
         let multi = media == "multipart/form-data";
-        let limit = if json || form {
+        let raw = allowed(&self.raw, method, host, &decoded);
+        let limit = if (json || form) && !raw {
             max.min(self.form_max_body)
         } else {
             max
@@ -348,7 +350,7 @@ impl ForwardGuard {
             {
                 return Err(bad("form"));
             }
-        } else if !allowed(&self.raw, method, host, &decoded) {
+        } else if !raw {
             return Err(BridgeError::refused(415, "media_type"));
         }
         Ok((crate::forward::full(Bytes::from(bytes)), length))

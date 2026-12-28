@@ -61,5 +61,11 @@ class ForwardGuardTest extends TestCase
         $response->assertHeaderMissing('X-Powered-By');
         $this->forward('POST', '/panel/hook-other', [], [], 'x', $server)->assertStatus(415);
         $this->forward('PUT', '/panel/hook', [], [], 'x', $server)->assertStatus(415);
+
+        // The limit for forms and JSON doesn't hold for a route that reads the raw body.
+        config(['cognate-bridge.forward.form_max_body' => 1]);
+        $json = ['CONTENT_TYPE' => 'application/json'];
+        $this->forward('POST', '/panel/hook', [], [], '{}', $json)->assertOk()->assertExactJson([null, null, null, '7b7d']);
+        $this->forward('POST', '/panel/hook-other', [], [], '{}', $json)->assertStatus(413);
     }
 }

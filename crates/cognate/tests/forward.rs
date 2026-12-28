@@ -588,6 +588,32 @@ async fn php_request_guard_checks_the_shared_requests_before_sending() {
     }
 }
 
+#[tokio::test]
+async fn a_raw_body_has_only_the_forward_limit() {
+    let (server, url) = server().await;
+    let mut config = BridgeConfig::new(&url).forwarding(["/panel"]);
+    config.forward_guard.raw.push("POST /panel/echo".to_owned());
+    let bridge = HttpBridge::new(config, APP_KEY).unwrap();
+    let sent = format!("[\"{}\"]", "a".repeat(3 << 20));
+    let json = "application/json";
+
+    let answer = bridge.forward(chunked("/panel/echo", json, &sent)).await;
+    assert_eq!(answer.unwrap().status(), 201);
+    assert!(server.bodies.lock().unwrap()[0].1 == sent.as_bytes());
+    // The same route with a slash at the end; the stand-in has no such page.
+    let answer = bridge.forward(chunked("/panel/echo/", json, &sent)).await;
+    assert_eq!(answer.unwrap().status(), 404);
+
+    let error = bridge
+        .forward(chunked("/panel/other", json, &sent))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, BridgeError::Refused { status: 413, .. }),
+        "{error}"
+    );
+}
+
 /// A form whose length isn't declared.
 fn chunked(uri: &str, media: &str, data: &str) -> ForwardRequest {
     let builder = request("POST", uri)

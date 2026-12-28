@@ -483,7 +483,7 @@ log names the rule and the route, never a value the client sent.
 |---|---|
 | Path | No malformed escapes, NUL bytes, dot segments or paths that end in `.php` |
 | Headers | The names a browser, Livewire and Inertia send, and the ones you add. Others are dropped |
-| JSON and forms | Well-formed, up to 2 MiB; JSON up to 64 levels deep |
+| JSON and forms | Well-formed, up to 2 MiB (a route that reads the raw body: up to the forward limit); JSON up to 64 levels deep |
 | Files | Only on routes you list. Livewire's upload route is always listed |
 | Other bodies | Only on routes you list, such as a webhook that reads the raw body |
 

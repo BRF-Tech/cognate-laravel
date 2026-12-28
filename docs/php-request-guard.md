@@ -111,7 +111,8 @@ X-Powered-By and X-PHP-Version, and remove Server when its value identifies PHP
 ## Body decisions
 
 The byte limit is the configured forward limit (default 64 MiB). JSON and forms
-also have a 2 MiB limit. The smaller cap wins. A size violation is 413, including
+also have a 2 MiB limit, except on a route granted a raw body (a webhook that reads
+its JSON itself). The smaller cap wins. A size violation is 413, including
 when the length is unknown at entry. Enforce the cap while reading. Use 400 for
 malformed data of an accepted type and 415 for an unsupported representation.
 

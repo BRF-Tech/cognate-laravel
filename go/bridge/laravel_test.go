@@ -133,7 +133,10 @@ func TestSessionVisitorUsesTheRequestPeerForAnUntrustedProxy(t *testing.T) {
 
 func TestForwardedRoutesReachPhpWithTheBrowsersBytes(t *testing.T) {
 	s := newStandin(t, false)
-	client := s.client(t, func(cfg *Config) { cfg.Forward = []string{"/admin"} })
+	client := s.client(t, func(cfg *Config) {
+		cfg.Forward = []string{"/admin"}
+		cfg.ForwardGuard.Raw = []string{"POST /admin/upload"}
+	})
 	s.forward = func(w http.ResponseWriter, _ *http.Request, nonce string) {
 		w.Header().Add("Set-Cookie", "XSRF-TOKEN=a%3D%3D; path=/; samesite=lax")
 		w.Header().Add("Set-Cookie", "php_session=b%3D%3D; path=/; httponly; samesite=lax")
@@ -145,7 +148,8 @@ func TestForwardedRoutesReachPhpWithTheBrowsersBytes(t *testing.T) {
 	app := goApp(t, client)
 
 	// 3 MiB of JSON: over Laravel Go's default body limit (2 MiB), which the forwarded routes
-	// don't apply; a cookie Laravel Go couldn't decrypt; a trailing slash and encoded bytes.
+	// don't apply, and over the check's limit for forms and JSON (2 MiB), which a route that reads
+	// the raw body doesn't have; a cookie Laravel Go couldn't decrypt; a trailing slash and encoded bytes.
 	payload := []byte(`{"padding":"` + strings.Repeat("x", 3<<20) + `"}`)
 	cookies := "php_session=not-ours%3D%3D; XSRF-TOKEN=abc"
 	response, body := send(t, "POST", app.URL+"/admin/upload/?x=1%202", bytes.NewReader(payload), map[string]string{
@@ -169,6 +173,11 @@ func TestForwardedRoutesReachPhpWithTheBrowsersBytes(t *testing.T) {
 	// Laravel Go's global SecurityHeaders adds what PHP didn't send (middleware/security.go).
 	t.Logf("headers Laravel Go added: X-Frame-Options=%q X-Content-Type-Options=%q X-Request-Id set=%v",
 		response.Header.Get("X-Frame-Options"), response.Header.Get("X-Content-Type-Options"), response.Header.Get("X-Request-Id") != "")
+
+	// Another route has the check's limit.
+	if other, _ := send(t, "POST", app.URL+"/admin/other", bytes.NewReader(payload), map[string]string{"Content-Type": "application/json"}); other.StatusCode != http.StatusRequestEntityTooLarge {
+		t.Errorf("3 MiB of JSON for a route without a raw body: %d", other.StatusCode)
+	}
 
 	sent := s.seen()[0]
 	if sent.Method != "POST" || sent.Target != "/admin/upload/?x=1%202" {

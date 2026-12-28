@@ -295,7 +295,7 @@ func TestAPHPRouteIsNamedInTheEnvelope(t *testing.T) {
 func TestAFlashPendingRerouteReplaysTheRequestToPHP(t *testing.T) {
 	h := newHarness(t, nil)
 	h.rust.answer = h.rust.reroute
-	response, text := h.do("PUT", "/things/7", strings.NewReader("title=x"), http.Header{"Content-Type": {"text/plain"}, "Cookie": {"s=abc"}})
+	response, text := h.do("PUT", "/things/7", strings.NewReader("title=x"), http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Cookie": {"s=abc"}})
 	if response.StatusCode != 200 || text != "php answered /things/7" {
 		t.Fatalf("%d %q", response.StatusCode, text)
 	}
@@ -354,7 +354,7 @@ func TestBrokenDirectivesAndRefusalsAre502(t *testing.T) {
 			case "a reroute of a body that isn't held":
 				response, _ = h.do("PUT", "/things/7", strings.NewReader(strings.Repeat("x", 100<<10)), nil)
 			case "a reroute from php (a loop)":
-				response, _ = h.do("PUT", "/things/7", strings.NewReader("x"), nil)
+				response, _ = h.do("PUT", "/things/7", strings.NewReader("title=x"), http.Header{"Content-Type": {"application/x-www-form-urlencoded"}})
 			case "a forged reroute":
 				response, _ = h.do("GET", "/things/7", nil, nil)
 			default:
@@ -434,11 +434,12 @@ func TestARouteMismatchIs502AndNeverReplayedToPHP(t *testing.T) {
 func TestARerouteAndAMismatchAreToldApartByTheirKind(t *testing.T) {
 	h := newHarness(t, nil)
 	h.rust.answer = h.rust.reroute
-	if response, text := h.do("PUT", "/things/7", strings.NewReader("x"), nil); response.StatusCode != 200 || text != "php answered /things/7" {
+	form := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
+	if response, text := h.do("PUT", "/things/7", strings.NewReader("title=x"), form); response.StatusCode != 200 || text != "php answered /things/7" {
 		t.Fatalf("a reroute: %d %q", response.StatusCode, text)
 	}
 	h.rust.answer = h.rust.mismatch
-	if response, _ := h.do("PUT", "/things/7", strings.NewReader("x"), nil); response.StatusCode != http.StatusBadGateway {
+	if response, _ := h.do("PUT", "/things/7", strings.NewReader("title=x"), form); response.StatusCode != http.StatusBadGateway {
 		t.Fatalf("a mismatch: %d", response.StatusCode)
 	}
 	if n := len(h.php.forwards()); n != 1 {

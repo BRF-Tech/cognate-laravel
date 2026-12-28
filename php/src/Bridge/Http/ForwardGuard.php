@@ -73,8 +73,9 @@ final class ForwardGuard
             if ($at === false || ($at && strcasecmp(substr($target, 0, $at), $host) !== 0)) {
                 continue;
             }
-            $parts = explode('/', substr($target, $at));
-            $actual = explode('/', $path);
+            // A route's path and the same path with a slash at the end are one route.
+            $parts = explode('/', trim(substr($target, $at), '/'));
+            $actual = explode('/', trim($path, '/'));
             if (count($parts) !== count($actual)) {
                 continue;
             }
@@ -192,7 +193,7 @@ final class ForwardGuard
         if (! $json && $media !== 'application/x-www-form-urlencoded') {
             return $this->allowed('raw', $method, $host, $path) ? null : [415, 'media_type'];
         }
-        if ($length > $limit) {
+        if ($length > $limit && ! $this->allowed('raw', $method, $host, $path)) {
             return [413, 'body_limit'];
         }
         if (preg_match('/;\s*charset\s*=\s*"?([^";\s]+)/i', $type, $charset) && strcasecmp($charset[1], 'utf-8') !== 0) {

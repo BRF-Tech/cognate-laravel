@@ -87,8 +87,9 @@ func granted(grants []string, method, host, path string) bool {
 		if !ok || (domain != "" && !strings.EqualFold(domain, host)) {
 			continue
 		}
-		got := strings.Split(strings.TrimPrefix(path, "/"), "/")
-		want := strings.Split(pattern, "/")
+		// A route's path and the same path with a slash at the end are one route.
+		got := strings.Split(strings.Trim(path, "/"), "/")
+		want := strings.Split(strings.Trim(pattern, "/"), "/")
 		if len(got) != len(want) {
 			continue
 		}
@@ -267,7 +268,8 @@ func (c *Client) checkedBody(ctx context.Context, r *http.Request, host, path st
 	jsonBody := media == "application/json" || strings.HasPrefix(media, "application/") && strings.HasSuffix(media, "+json")
 	form := media == "application/x-www-form-urlencoded"
 	multi := media == "multipart/form-data"
-	if jsonBody || form {
+	raw := granted(g.Raw, r.Method, host, path)
+	if (jsonBody || form) && !raw {
 		cap = min(cap, g.FormMaxBody)
 	}
 	if r.ContentLength > cap {
@@ -302,7 +304,7 @@ func (c *Client) checkedBody(ctx context.Context, r *http.Request, host, path st
 		allowed := granted(g.Uploads, r.Method, host, path)
 		return spool(ctx, src, r.ContentLength, cap, g.FormMaxBody, params["boundary"], allowed)
 	}
-	if !jsonBody && !form && !granted(g.Raw, r.Method, host, path) {
+	if !jsonBody && !form && !raw {
 		if r.ContentLength < 0 {
 			if _, e := io.CopyN(io.Discard, src, cap+1); e == nil {
 				return nil, nil, tooLarge
