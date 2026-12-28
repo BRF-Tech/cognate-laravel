@@ -13,6 +13,7 @@ use super::{E, InputRead, S, Ty, WRITE_METHODS, php_write_count};
 use crate::inputs::is_request;
 use crate::late::{Part, Step};
 use crate::php::{self, Expr, Stmt};
+use crate::service_stops::Island;
 
 /// Where a body may write first.
 #[derive(Debug, Clone, Copy)]
@@ -301,6 +302,26 @@ pub(crate) fn steps(stmts: &[S]) -> Vec<Step> {
 fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
     if let Some(key) = set_connection(v) {
         return Some(Step::Connection(key.to_owned()));
+    }
+    match v {
+        Visit::Expr(E::Island { value, back, .. }) => {
+            return Some(Step::Island(Island::Value(value.clone(), *back)));
+        }
+        Visit::Stmt(S::Island { block, muts, .. }) => {
+            return Some(Step::Island(Island::Block(block.clone(), muts.clone())));
+        }
+        Visit::Expr(E::Service {
+            class,
+            method,
+            returns: returns @ ("json" | "str"),
+            ..
+        }) => {
+            return Some(Step::Result {
+                member: crate::php_ir::member_key(&class.fqn, &method.php),
+                json: *returns == "json",
+            });
+        }
+        _ => {}
     }
     Some(match v {
         Visit::Call { function, .. } => Step::Call(function.to_owned()),

@@ -474,6 +474,9 @@ pub struct BridgeWiring {
     /// once when it starts (`php_routes.rs`): one it doesn't set up stops the start, so no request
     /// meets it. Empty where the app answers 501 instead.
     pub start_connections: Vec<String>,
+    /// What a call of a service may stop at is looked for in the service's own code
+    /// (`service_stops.rs`), as it decides which routes are PHP's; else the call may stop.
+    pub exact_services: bool,
     /// What the PHP routes read of a forwarded request that has to be listed, as JSON
     /// (`cognate/forward-guard.json`); `None` from php-facts that don't say.
     pub forward_policy: Option<String>,

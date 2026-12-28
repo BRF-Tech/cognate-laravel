@@ -9,17 +9,22 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::body::{AppFn, Body, HParam, S};
 use crate::ir::{App, Driver, FieldType, Model};
 use crate::report::{Kind, Report, Status};
+use crate::service_stops::{Island, Services};
 
 /// The key of the reasons in a unit's `details`.
 pub const DETAIL: &str = "stops_after_write";
 
 /// What a statement of a body does, in order.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     /// It calls one of the app's functions, by its generated name.
     Call(String),
     /// It runs a member of the app's services.
     Service(String),
+    /// It takes what a member of the services returns, as text or (`json`) as an array.
+    Result { member: String, json: bool },
+    /// It runs PHP code over PHP's values, the services it calls apart.
+    Island(Island),
     /// It sends a queued job, by its name: on the `sync` queue it runs in the request.
     Job(String),
     /// It sends a request with Laravel's HTTP client.
@@ -34,7 +39,7 @@ pub enum Step {
 }
 
 /// A PHP statement of a body.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Part {
     pub line: u32,
     /// It may write, a call of one of the app's functions apart.
@@ -99,6 +104,8 @@ struct Look<'a> {
     /// Why the target's HTTP client may answer 501, if it may.
     http: Option<&'a str>,
     fns: BTreeMap<&'a str, &'a AppFn>,
+    /// Where the services may stop, when that is looked for.
+    services: Option<Services<'a>>,
 }
 
 /// What a walk through a body found.
@@ -111,6 +118,37 @@ struct Seen<'a> {
 }
 
 impl<'a> Look<'a> {
+    fn new(app: &'a App, http: Option<&'a str>) -> Self {
+        let services = app.bridge.exact_services.then(|| {
+            let mut islands = Vec::new();
+            for stmts in bodies(app) {
+                for step in crate::body::steps(stmts) {
+                    if let Step::Island(island) = step {
+                        islands.push(island);
+                    }
+                }
+            }
+            Services::of(app, &islands)
+        });
+        Look {
+            app,
+            http,
+            fns: app.app_fns.iter().map(|f| (f.rust.as_str(), f)).collect(),
+            services,
+        }
+    }
+
+    /// Why a step that runs or reads the services may stop.
+    fn service(&self, step: &Step) -> Vec<String> {
+        match (step, &self.services) {
+            (Step::Service(member), None) => vec![format!("a call of `{member}`, which may stop")],
+            (Step::Service(member), Some(s)) => s.member(member),
+            (Step::Result { member, json }, Some(s)) => s.result(member, *json),
+            (Step::Island(island), Some(s)) => s.island(island),
+            _ => Vec::new(),
+        }
+    }
+
     /// Walks `parts` of `file`, entered with rows `written` or not. Returns whether it may have
     /// written any.
     fn walk(&self, file: &str, parts: &'a [Part], mut written: bool, seen: &mut Seen<'a>) -> bool {
@@ -132,8 +170,10 @@ impl<'a> Look<'a> {
                             seen.add(&at, why);
                         }
                     }
-                    Step::Service(member) if now => {
-                        seen.add(&at, &format!("a call of `{member}`, which may stop"));
+                    Step::Service(_) | Step::Result { .. } | Step::Island(_) if now => {
+                        for why in self.service(step) {
+                            seen.add(&at, &why);
+                        }
                     }
                     Step::Rows { model, path } if now => {
                         if let Some(why) = self.stored(model, path) {
@@ -278,9 +318,10 @@ impl Look<'_> {
                         found.seen.add(source, why);
                     }
                 }
-                Step::Service(member) => {
-                    let why = format!("a call of `{member}`, which may stop");
-                    found.seen.add(source, &why);
+                Step::Service(_) | Step::Result { .. } | Step::Island(_) => {
+                    for why in self.service(&step) {
+                        found.seen.add(source, &why);
+                    }
                 }
                 Step::Rows { model, path } => {
                     if let Some(why) = self.stored(&model, &path) {
@@ -301,31 +342,37 @@ impl Look<'_> {
 /// The settings that name the connection of a query the app's requests may run.
 pub(crate) fn connection_settings(app: &App) -> BTreeSet<String> {
     let mut keys = BTreeSet::new();
-    let mut look = |stmts: &[S]| {
+    for stmts in bodies(app) {
         for step in crate::body::steps(stmts) {
             if let Step::Connection(key) = step {
                 keys.insert(key);
             }
         }
-    };
+    }
+    keys
+}
+
+/// The bodies the app's requests may run, a job's too: on the `sync` queue it runs in one.
+fn bodies(app: &App) -> Vec<&[S]> {
+    let mut out: Vec<&[S]> = Vec::new();
     for h in app.handlers.iter().flat_map(|m| &m.handlers) {
         if let Body::Translated(t) = &h.body {
-            look(&t.stmts);
+            out.push(&t.stmts);
         }
     }
     for f in &app.app_fns {
-        look(f.body.as_deref().unwrap_or_default());
+        out.push(f.body.as_deref().unwrap_or_default());
     }
     for m in &app.middleware {
-        look(m.body.as_deref().unwrap_or_default());
+        out.push(m.body.as_deref().unwrap_or_default());
     }
     for j in &app.jobs {
         let failed = j.failed.iter().map(|(_, body)| body);
         for body in j.body.iter().chain(failed) {
-            look(body);
+            out.push(body);
         }
     }
-    keys
+    out
 }
 
 /// The translated middleware of a route.
@@ -347,11 +394,7 @@ pub(crate) fn translated_middleware<'a>(
 /// Why a route's translated code may answer 501 to some request, by `connector::route_id`: the
 /// steps [`found`] looks at, wherever they are, in the middleware too. `http`: as there.
 pub fn anywhere(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
-    let look = Look {
-        app,
-        http,
-        fns: app.app_fns.iter().map(|f| (f.rust.as_str(), f)).collect(),
-    };
+    let look = Look::new(app, http);
     let mut handlers: BTreeMap<(&str, &str), Vec<String>> = BTreeMap::new();
     for m in &app.handlers {
         for h in &m.handlers {
@@ -670,11 +713,7 @@ fn file_of(source: &str) -> &str {
 /// The reasons of each handler and queued job that has any, and of the handler's routes, by unit.
 /// `http`: why the target's HTTP client may answer 501, if it may.
 pub fn found(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
-    let look = Look {
-        app,
-        http,
-        fns: app.app_fns.iter().map(|f| (f.rust.as_str(), f)).collect(),
-    };
+    let look = Look::new(app, http);
     let lines = early_lines(app);
     let mut writers = BTreeMap::new();
     for r in registrations(app) {
