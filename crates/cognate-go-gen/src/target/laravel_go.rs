@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use cognate_gen::body::walk::reached;
-use cognate_gen::body::{Body, HParam, S};
+use cognate_gen::body::{Body, HParam, S, Ty};
 use cognate_gen::ir::{
     App, BridgeWiring, Cors, Driver, JournalMode, MiddlewareRef, MiddlewareStub, Route,
     RouteTarget, RuleValues, ServerZone,
@@ -424,6 +424,20 @@ impl Target for LaravelGo {
                     });
                 }
             }
+            if *path == "php/validate_database.go" && app.bridge.looks() {
+                // The look before the route's code runs the rules without the database (php/look.go).
+                let judged = "if v.judged(key, call) {";
+                let start = source.find("\t\tcount, err := where(").expect("rows()");
+                let end = start + source[start..].find(".Count(ctx)\n").expect("rows()");
+                let query = source[start..end].replace("count, err := ", "asked := ");
+                source.replace_range(
+                    start..end,
+                    &format!("{query}\n\t\t{judged}\n\t\t\treturn true\n\t\t}}\n\t\tcount, err := asked"),
+                );
+                let list = "\tcount, err := q.WhereIn(";
+                assert_eq!(source.matches(list).count(), 1, "php/validate_database.go changed");
+                source = source.replace(list, &format!("\t{judged}\n\t\treturn true\n\t}}\n{list}"));
+            }
             if *path == "php/models.go" && app.driver == cognate_gen::ir::Driver::MySql {
                 source.push_str(include_str!(
                     "../../templates/laravel-go/mysql_columns.go.inc"
@@ -648,7 +662,8 @@ impl Target for LaravelGo {
         let mut rendered_inputs = BTreeSet::new();
         let invalid_guard = session_user(app).err();
         for m in &app.inputs {
-            let (code, ok, failed) = inputs::module(HEADER, m, invalid_guard);
+            let (mut code, ok, failed) = inputs::module(HEADER, m, invalid_guard);
+            code.push_str(&inputs::judges(m, app));
             let file = format!("inputs/{}.go", m.module);
             for name in &ok {
                 n.file(format!("input:{name}"), file.clone());
@@ -1212,6 +1227,12 @@ impl Target for LaravelGo {
         }
         if leaves_routes(app) {
             add("bridgeapp/phproutes.go", php_routes_go(app));
+        }
+        if app.bridge.looks() {
+            add(
+                "php/look.go",
+                include_str!("../../templates/laravel-go/php/look.go").to_owned(),
+            );
         }
         if !app.bridge.guards.is_empty() {
             add(
@@ -2061,6 +2082,77 @@ fn with_left_routes(code: &str, needed: bool) -> String {
     code
 }
 
+/// `asks` of `bridgeapp/phproutes.go`: the reads of the input each route's code does.
+fn asks_go(app: &App) -> String {
+    let mut cases = String::new();
+    for (id, asks) in &app.bridge.asks {
+        let mut reads = String::new();
+        for key in &asks.queries {
+            let _ = writeln!(reads, "\t\tphp.QueryText(r, {})", quote(key));
+        }
+        for key in &asks.texts {
+            let _ = writeln!(reads, "\t\tphp.InputText(r, {})", quote(key));
+        }
+        if asks.all {
+            reads.push_str("\t\tphp.AllInput(r)\n");
+        }
+        for (size, query) in &asks.pages {
+            let _ = writeln!(
+                reads,
+                "\t\tif _, err := php.PageState(r, 0, {size}, 0, {query}, \"\", \"\"); err != nil {{\n\t\t\treturn err\n\t\t}}"
+            );
+        }
+        if let Some(asked) = &asks.validated {
+            let judge = format!("inputs.Judge{}(r, {})", asked.name, asked.ignored);
+            let fields: Vec<String> = asked.reads.iter().map(asked_field).collect();
+            if fields.is_empty() {
+                let _ = writeln!(
+                    reads,
+                    "\t\tif _, _, err := {judge}; err != nil {{\n\t\t\treturn err\n\t\t}}"
+                );
+            } else {
+                let _ = writeln!(
+                    reads,
+                    "\t\tvalid, passes, err := {judge}\n\t\tif err != nil {{\n\t\t\treturn err\n\t\t}}\n\t\tif passes {{\n{}\t\t}}",
+                    fields.concat()
+                );
+            }
+        }
+        if !reads.is_empty() {
+            let _ = writeln!(cases, "\tcase {}:\n{}", quote(id), reads.trim_end());
+        }
+    }
+    let doc = "\n// asks reads of the input what the code of the route id reads, and stops where that stops.\n";
+    if cases.is_empty() {
+        return format!("{doc}func asks(_ *web.Request, _ string) error {{\n\treturn nil\n}}\n");
+    }
+    format!("{doc}func asks(r *web.Request, id string) error {{\n\tswitch id {{\n{cases}\t}}\n\n\treturn nil\n}}\n")
+}
+
+/// The read of a validated field, for what it stops at.
+fn asked_field(field: &cognate_gen::asks::AskedField) -> String {
+    let (scalar, pointer) = match &field.ty {
+        Ty::Opt(inner) => (&**inner, "Ptr"),
+        other => (other, ""),
+    };
+    let go = match scalar {
+        Ty::Int => "int64",
+        Ty::Float => "float64",
+        Ty::Bool => "bool",
+        _ => "string",
+    };
+    let reader = if field.read == cognate_gen::body::InputRead::Column {
+        "InputColumn"
+    } else {
+        "InputExact"
+    };
+    format!(
+        "\t\t\tphp.{reader}{pointer}[{go}](valid, {}, {})\n",
+        quote(&field.key),
+        field.or_null
+    )
+}
+
 /// `bridgeapp/phproutes.go`: the routes left to PHP, and the two steps that send their requests
 /// there.
 fn php_routes_go(app: &App) -> String {
@@ -2068,9 +2160,42 @@ fn php_routes_go(app: &App) -> String {
         "{HEADER}\n{}",
         include_str!("../../templates/laravel-go/bridgeapp/phproutes.go")
     );
-    s.push_str("\n// left are the IDs of the routes left to PHP.\nvar left = []string{\n");
+    let looks = app.bridge.looks();
+    if looks {
+        let asks = asks_go(app);
+        let own = if asks.contains("inputs.") {
+            "\t\"app/inputs\"\n\t\"app/php\"\n"
+        } else {
+            "\t\"app/php\"\n"
+        };
+        for (at, with) in [
+            ("\t\"context\"\n", "\t\"bytes\"\n\t\"context\"\n\t\"io\"\n\t\"strings\"\n"),
+            ("\t\"app/php\"\n", own),
+            (
+                "\tchoice, ok := leftToPHP(r.Context())\n\tswitch {\n\tcase !ok:\n",
+                "\tchoice, _ := r.Context().Value(leftKey{}).(front.Choice)\n\tswitch {\n\tcase choice.Own != \"\":\n\t\treturn look(r, choice.Own, next)\n\tcase !choice.PHP():\n",
+            ),
+        ] {
+            assert_eq!(s.matches(at).count(), 1, "bridgeapp/phproutes.go: {at}");
+            s = s.replace(at, with);
+        }
+        s.push_str(include_str!(
+            "../../templates/laravel-go/bridgeapp/phproutes_look.go"
+        ));
+        s.push_str(&asks);
+    }
+    s.push_str("\n// left are the IDs of the routes PHP may get requests of: the ones left to it");
+    s.push_str(if looks {
+        ",\n// then the app's own that look looks at.\n"
+    } else {
+        ".\n"
+    });
+    s.push_str("var left = []string{\n");
     for id in cognate_gen::php_routes::listed(&app.bridge.routes).0 {
         let _ = writeln!(s, "\t{},", quote(id));
+    }
+    for r in app.bridge.routes.iter().filter(|r| r.looked_at) {
+        let _ = writeln!(s, "\t{},", quote(&r.id));
     }
     s.push_str("}\n\n// phpRoutes are all the routes of the PHP app, in the order its router tries them.\nvar phpRoutes = []front.Route{\n");
     for r in &app.bridge.routes {
@@ -2090,6 +2215,9 @@ fn php_routes_go(app: &App) -> String {
         }
         if r.php {
             fields.push("PHP: true".to_owned());
+        }
+        if r.looked_at {
+            fields.push("LookedAt: true".to_owned());
         }
         let _ = writeln!(s, "\t{{{}}},", fields.join(", "));
     }

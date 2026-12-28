@@ -448,11 +448,6 @@ pub fn env_example(app: &App) -> String {
     s
 }
 
-/// Whether the app looks at some requests' input before its code runs (`FrontRoute::looked_at`).
-pub fn looks(app: &App) -> bool {
-    app.bridge.routes.iter().any(|r| r.looked_at)
-}
-
 /// `asks()` of `src/php_routes.rs`: the reads of the input each route's code does.
 fn asks(app: &App) -> String {
     let mut arms = String::new();
@@ -545,7 +540,7 @@ pub fn php_routes(app: &App) -> String {
         "{HEADER}\n{}",
         include_str!("../../templates/laravel-rust/php_routes.rs")
     );
-    if looks(app) {
+    if app.bridge.looks() {
         s = s
             .replace("FrontRoute, FrontRoutes};", "FrontRoute, FrontRoutes, OwnRoute};")
             .replace(
@@ -558,7 +553,7 @@ pub fn php_routes(app: &App) -> String {
         s.push_str(&asks(app));
     }
     s.push_str("\n/// The IDs of the routes PHP may get requests of: the ones left to it");
-    s.push_str(if looks(app) {
+    s.push_str(if app.bridge.looks() {
         ",\n/// then the app's own that [`look`] looks at.\n"
     } else {
         ".\n"

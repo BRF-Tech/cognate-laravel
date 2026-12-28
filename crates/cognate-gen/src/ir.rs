@@ -519,6 +519,12 @@ pub struct Verified {
 }
 
 impl BridgeWiring {
+    /// Whether the app looks at some requests' input before its code runs
+    /// ([`FrontRoute::looked_at`]).
+    pub fn looks(&self) -> bool {
+        self.routes.iter().any(|r| r.looked_at)
+    }
+
     pub fn is_used(&self) -> bool {
         self.is_needed() || !self.routes.is_empty()
     }

@@ -4071,7 +4071,7 @@ fn rules_rs(app: &App) -> String {
         s.push_str("];\n");
         s + include_str!("../../templates/laravel-rust/rules_database.rs")
     };
-    let looks = super::bridge::looks(app);
+    let looks = app.bridge.looks();
     let database = if looks {
         // The look before the route's code runs the rules without the database (rules_judge.rs).
         database
@@ -4958,7 +4958,7 @@ fn php_input_rs(app: &App) -> String {
         s.push_str(&super::bridge::csrf_rules());
         s.push_str(&super::bridge::csrf_const(app));
     }
-    if super::bridge::looks(app) {
+    if app.bridge.looks() {
         s.push_str(include_str!(
             "../../templates/laravel-rust/php_input_judge.rs"
         ));
