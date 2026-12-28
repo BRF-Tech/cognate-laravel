@@ -565,6 +565,7 @@ dependencies = [
  "hyper-util",
  "laravel-rust",
  "percent-encoding",
+ "regex",
  "serde",
  "serde_json",
  "sha2",

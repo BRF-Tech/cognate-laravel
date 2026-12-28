@@ -230,7 +230,7 @@ pub(crate) async fn send(
         let result = async {
             guard.check_headers(&parts.headers)?;
             guard
-                .check_body(&parts, &client.host, body, declared, max)
+                .check_body(&parts, &client, None, body, declared, max)
                 .await
         }
         .await;

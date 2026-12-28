@@ -195,6 +195,7 @@ impl BridgeConfig {
                 headers: list("COGNATE_BRIDGE_FORWARD_HEADERS"),
                 raw: list("COGNATE_BRIDGE_FORWARD_RAW"),
                 uploads: list("COGNATE_BRIDGE_FORWARD_UPLOADS"),
+                ..Default::default()
             },
             forward_max_body: env
                 .get("COGNATE_BRIDGE_FORWARD_MAX_BODY")
