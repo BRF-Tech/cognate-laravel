@@ -459,13 +459,25 @@ fn asks(app: &App) -> String {
     for (id, asks) in &app.bridge.asks {
         let mut reads = String::new();
         for key in &asks.queries {
-            let _ = writeln!(reads, "            crate::http::middleware::query_text(request, {})?;", lit(key));
+            let _ = writeln!(
+                reads,
+                "            crate::http::middleware::query_text(request, {})?;",
+                lit(key)
+            );
         }
         for key in &asks.texts {
-            let _ = writeln!(reads, "            crate::http::middleware::input_text(request, {}).await?;", lit(key));
+            let _ = writeln!(
+                reads,
+                "            crate::http::middleware::input_text(request, {}).await?;",
+                lit(key)
+            );
         }
         for key in &asks.values {
-            let _ = writeln!(reads, "            crate::http::middleware::input_value(request, {}).await?;", lit(key));
+            let _ = writeln!(
+                reads,
+                "            crate::http::middleware::input_value(request, {}).await?;",
+                lit(key)
+            );
         }
         if asks.all {
             reads.push_str("            crate::http::php_input::all(request).await?;\n");

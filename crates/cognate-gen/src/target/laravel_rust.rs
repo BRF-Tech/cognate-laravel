@@ -4099,10 +4099,12 @@ fn rules_rs(app: &App) -> String {
     }
     if looks {
         rules = rules.replace(RUN, RUN_OR_JUDGE);
-        rules.push_str(&include_str!("../../templates/laravel-rust/rules_judge.rs").replace(
-            "        // cognate: judged\n",
-            if dotted.is_empty() { "" } else { DOTTED_JUDGED },
-        ));
+        rules.push_str(
+            &include_str!("../../templates/laravel-rust/rules_judge.rs").replace(
+                "        // cognate: judged\n",
+                if dotted.is_empty() { "" } else { DOTTED_JUDGED },
+            ),
+        );
     }
     if !dotted.is_empty() {
         rules = rules.replace(
