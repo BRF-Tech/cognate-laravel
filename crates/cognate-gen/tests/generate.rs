@@ -14426,7 +14426,10 @@ fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
             continue;
         }
         for r in &left.may_answer_501 {
-            assert!(r.why[0].contains("a session of its own"), "{fixture}: {r:?}");
+            assert!(
+                r.why[0].contains("a session of its own"),
+                "{fixture}: {r:?}"
+            );
         }
         if left.looked_at.is_empty() {
             continue;

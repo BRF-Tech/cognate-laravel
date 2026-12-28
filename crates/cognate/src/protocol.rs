@@ -620,10 +620,12 @@ mod tests {
         the_list_matches("input_reroute", INPUT_REROUTE, input_reroute_directive);
     }
 
+    type Sign = fn(&SigningKey, &str) -> Result<(String, String), BridgeError>;
+
     fn the_list_matches(
         name: &str,
         json: &str,
-        sign: fn(&SigningKey, &str) -> Result<(String, String), BridgeError>,
+        sign: Sign,
     ) {
         let vectors = connector_vectors();
         let app_key = text(&vectors, "/signing/app_key");
