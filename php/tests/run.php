@@ -52,6 +52,28 @@ $check = static function (bool $ok, string $what) use (&$failures): void {
 $tmp = rtrim(sys_get_temp_dir(), '/').'/cognate-facts-unit-'.getmypid().'-'.bin2hex(random_bytes(3));
 mkdir($tmp, 0777, true);
 
+$vectors = json_decode(file_get_contents($root.'/tools/vectors/php-request-guard.json'), true, flags: JSON_THROW_ON_ERROR);
+foreach ($vectors['discovery'] as $case) {
+    $reads = Cognate\Audit\Facts\ForwardReads::inspect($case['source']);
+    foreach (['raw', 'headers', 'warn'] as $key) {
+        $check($reads[$key] === $case[$key], 'forward '.$case['id'].' '.$key);
+    }
+}
+$check(! Cognate\Audit\Facts\ForwardReads::inspect('// $request->getContent()')['raw'], 'a comment never grants raw access');
+$handler = static function ($request) {
+    $request->headers->get('Stripe-Signature');
+
+    return $request->getContent();
+};
+$reads = (new Cognate\Audit\Facts\ForwardReads)->action($handler);
+$policy = Cognate\Audit\Facts\ForwardReads::policy([
+    (object) ['domain' => 'hooks.example', 'methods' => ['POST'], 'uri' => 'events', 'forward_reads' => (object) $reads],
+    (object) ['domain' => null, 'methods' => ['POST'], 'uri' => 'other'],
+]);
+$check(($policy['headers'] ?? []) === ['stripe-signature'], 'an action supplies its literal header');
+$check(($policy['raw'] ?? []) === ['POST hooks.example/events'], 'raw access stays with its own action');
+$check(! Cognate\Audit\Facts\ForwardReads::inspect('$response->getContent();')['raw'], 'a response never grants raw access');
+
 // Token-only fallback: a nonstandard app layout must work without a bootable application.
 $scan = $tmp.'/model-scan';
 foreach ([

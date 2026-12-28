@@ -250,6 +250,8 @@ pub struct Facts {
     /// The model list came from the fallback directory scan rather than PHPStan.
     pub(crate) scanned_models: bool,
     pub php_facts_schema: String,
+    /// Request headers and body grants observed on the application's PHP routes.
+    pub forward_guard: Option<Value>,
     pub php_facts_generated_at: Option<String>,
     /// The version of `laravel/framework` the facts were taken with (`generator.laravel`,
     /// `FactsCommand`'s installed versions); `None` when php-facts doesn't record one.
@@ -527,6 +529,11 @@ impl Facts {
             app_dir: app_dir.to_path_buf(),
             scanned_models: facts["stages"]["model:show"]["model_source"] == "scan",
             php_facts_schema: schema,
+            forward_guard: facts["laravel"]["forward_guard"]
+                .as_object()
+                .filter(|v| !v.is_empty())
+                .cloned()
+                .map(Value::Object),
             php_facts_generated_at: string(&facts["generated_at"]),
             laravel_version: string(&facts["generator"]["laravel"]),
             php_range,

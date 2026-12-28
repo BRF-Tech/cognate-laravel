@@ -174,6 +174,8 @@ pub struct Analysis {
     pub report: Report,
     /// `cognate/review.json`, when the review list isn't empty.
     pub review: Option<OutFile>,
+    /// The portable request policy shared by all PHP forwarders and the receiver.
+    pub forward_guard: Option<OutFile>,
     pub schema: schema::DbSchema,
 }
 
@@ -289,10 +291,12 @@ pub fn render(analysis: Analysis, target: &dyn Target) -> Generated {
         app,
         mut report,
         review,
+        forward_guard,
         schema,
     } = analysis;
     let mut files = target.render(&app);
     files.extend(review);
+    files.extend(forward_guard);
     report.known_differences = target.known_differences(&app);
     report.target = report::Target {
         id: target.id(),
@@ -890,6 +894,19 @@ fn analyze_with_models(
     if facts.audit.is_none() {
         warnings.push("no audit.json given: package routes and config files are recognised by namespace and name only".to_owned());
     }
+    let forward_guard = facts.forward_guard.as_ref().map(|policy| {
+        for kind in ["raw", "uploads", "headers", "warnings"] {
+            if let Some(entries) = policy[kind].as_array() {
+                for entry in entries.iter().filter_map(|v| v.as_str()) {
+                    warnings.push(format!("PHP request guard ({kind}): {entry}"));
+                }
+            }
+        }
+        OutFile {
+            path: "cognate/forward-guard.json".to_owned(),
+            contents: serde_json::to_string_pretty(policy).expect("JSON policy") + "\n",
+        }
+    });
     let deferred = deferred(&facts);
     let mut report = Report {
         schema: report::SCHEMA,
@@ -950,6 +967,7 @@ fn analyze_with_models(
         app,
         report,
         review: review_file,
+        forward_guard,
         schema: db,
     })
 }
@@ -1220,6 +1238,7 @@ pub fn write(generated: &Generated, app_dir: &Path, out: &Path) -> Result<Vec<Pa
         let mut stale = Vec::new();
         for rel in [
             "cognate/bridge-adapters.json",
+            "cognate/forward-guard.json",
             "cognate/php/cognate-bridge.php",
         ] {
             if generated.files.iter().any(|file| file.path == rel) {

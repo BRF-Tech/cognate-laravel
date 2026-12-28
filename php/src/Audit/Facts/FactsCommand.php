@@ -49,6 +49,9 @@ final class FactsCommand
     /** @var list<mixed> */
     private array $routes = [];
 
+    /** @var array<string, list<string>>|null */
+    private ?array $forwardGuard = null;
+
     /** @var list<array<string, mixed>> */
     private array $models = [];
 
@@ -649,6 +652,8 @@ final class FactsCommand
             }
         }
 
+        $this->forwardGuard = ForwardReads::policy($router);
+
         return self::mergeRouter($this->routes, $router);
     }
 
@@ -1117,6 +1122,7 @@ final class FactsCommand
             'types' => $types,
             'laravel' => array_filter([
                 'routes' => $this->routes,
+                'forward_guard' => $this->forwardGuard,
                 'models' => $this->models,
                 'providers' => $this->providers,
                 'events' => $this->events,

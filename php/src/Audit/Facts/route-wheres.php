@@ -62,6 +62,8 @@ foreach ($router->getRoutes()->getRoutes() as $route) {
     }
 }
 
+require_once __DIR__.'/ForwardReads.php';
+$forwardReads = new Cognate\Audit\Facts\ForwardReads;
 $out = [];
 $order = 0;
 foreach ([...$routes, ...$fallbacks] as $route) {
@@ -96,6 +98,10 @@ foreach ([...$routes, ...$fallbacks] as $route) {
     $bindings = cognate_route_bindings($app, $route, $entry['explicit_bindings']);
     if ($bindings !== null) {
         $entry['bindings'] = $bindings;
+    }
+    $reads = $forwardReads->action($route->getAction('uses'), $expanded ?? []);
+    if ($reads !== []) {
+        $entry['forward_reads'] = $reads;
     }
     $out[] = $entry;
     $order++;
