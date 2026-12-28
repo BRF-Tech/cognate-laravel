@@ -101,8 +101,22 @@ final class ForwardedRequests
             );
             $envelope = self::envelope($header);
             $expected = $this->routing($envelope);
-            $this->checkTarget($target, $envelope['table'] === null);
-            $this->checkBody($request, $envelope);
+            try {
+                $this->checkTarget($target, $envelope['table'] === null);
+                $this->checkBody($request, $envelope);
+                $failure = (new ForwardGuard($this->config))->check($request, $target, $envelope['host'], $envelope['length'] ?? 0);
+            } catch (BridgeException $e) {
+                if (! in_array($e->status, [400, 413, 415], true)) {
+                    throw $e;
+                }
+                $failure = [$e->status, $e->errorCode];
+            }
+            if ($failure !== null) {
+                [$status, $rule] = $failure;
+                self::warn('PHP forward refused route='.($expected ?? $method.' forward').' rule='.$rule);
+
+                return self::sign(new Response('', $status, ['Cache-Control' => 'no-store']), $nonce, $key);
+            }
             $this->contexts->enter($envelope['context']);
             $request->attributes->set(self::ENTERED_ATTRIBUTE, $envelope['context'] !== []);
         } catch (ConnectorRefusal $e) {
@@ -277,6 +291,11 @@ final class ForwardedRequests
 
     private static function sign(Response $response, ?string $nonce, ?string $key): Response
     {
+        $response->headers->remove('X-Powered-By');
+        $response->headers->remove('X-PHP-Version');
+        if (stripos(implode(' ', $response->headers->all('server')), 'php') !== false) {
+            $response->headers->remove('Server');
+        }
         if ($nonce !== null && $key !== null) {
             $response->headers->set('X-Cognate-Bridge-Signature', Signer::sign($key, Signer::forwardResponsePayload($nonce, $response->getStatusCode())));
         }

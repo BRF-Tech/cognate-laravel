@@ -43,7 +43,24 @@ class ForwardGuardTest extends TestCase
             $this->assertCount($before + ($case['expect'] === 0 ? 1 : 0), $seen, $id);
             if ($case['expect'] === 0) {
                 $this->assertSame($body, $seen[$before], $id);
+            } else {
+                $this->assertSame('', $response->getContent(), $id);
             }
         }
+    }
+    public function test_extra_headers_and_raw_permissions_are_explicit(): void
+    {
+        config(['cognate-bridge.forward.headers' => ['X-Region'], 'cognate-bridge.forward.raw' => ['POST /panel/hook']]);
+        Route::post('/panel/hook', static fn (Request $request) => response()->json([
+            $request->header('X-Region'), $request->header('X-Unlisted'),
+            $request->server('HTTP_X_UNLISTED'), bin2hex($request->getContent()),
+        ])->header('X-Powered-By', 'PHP'));
+        $headers = ['X-Region' => 'west', 'X-Unlisted' => 'unlisted'];
+        $server = ['CONTENT_TYPE' => 'application/octet-stream'];
+        $response = $this->forward('POST', '/panel/hook', [], $headers, "\x00\xff", $server);
+        $response->assertOk()->assertExactJson(['west', null, null, '00ff']);
+        $response->assertHeaderMissing('X-Powered-By');
+        $this->forward('POST', '/panel/hook-other', [], [], 'x', $server)->assertStatus(415);
+        $this->forward('PUT', '/panel/hook', [], [], 'x', $server)->assertStatus(415);
     }
 }
