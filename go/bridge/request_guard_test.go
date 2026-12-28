@@ -315,3 +315,48 @@ func TestGeneratedForwardPermissions(t *testing.T) {
 		t.Fatal("the generated grants changed scope")
 	}
 }
+
+func TestForwardPolicyUsesRouterIdentity(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "policy.json")
+	const id = "POST //{tenant}.example.com/a/{x?}"
+	data := []byte(`{"raw":["POST //{tenant}.example.com/a/{x?}"],"routes":[
+		{"id":"POST a/reserved","methods":["POST"],"regex":"^/a/reserved$"},
+		{"id":"POST //{tenant}.example.com/a/{x?}","methods":["POST"],"regex":"^/a(?:/[^/]+)?$","host_regex":"^[^.]+[.]example[.]com$"}
+	]}`)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := newStandin(t, false)
+	c := s.client(t, func(cfg *Config) {
+		cfg.Forward = []string{"/a"}
+		cfg.ForwardGuard.Policy = path
+	})
+	for _, tc := range []struct {
+		path, host, route string
+		pass              bool
+	}{
+		{"/a", "tenant.example.com", "", true},
+		{"/a/one", "tenant.example.com:8443", "", true},
+		{"/a", "example.com", "", false},
+		{"/a/reserved", "tenant.example.com", "", false},
+		{"/a", "tenant.example.com", "POST a", false},
+		{"/a", "tenant.example.com", id, true},
+	} {
+		r := browser("POST", tc.path, strings.NewReader("opaque"))
+		who := visitor
+		who.Host = tc.host
+		var result *Forwarded
+		var err error
+		if tc.route == "" {
+			result, err = c.Forward(context.Background(), r, who)
+		} else {
+			result, err = c.ForwardRouted(context.Background(), r, who, Routing{Route: tc.route})
+		}
+		if result != nil {
+			result.Body.Close()
+		}
+		if tc.pass && err != nil || !tc.pass && !isRefused(err, 415) {
+			t.Errorf("policy case %+v: %T", tc, err)
+		}
+	}
+}
