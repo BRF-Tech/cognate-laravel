@@ -1264,11 +1264,23 @@ start, whole, through the bridge:
 
 - a route that isn't translated, or only in part, and one the target's router can't register;
 - a translated route with code that may answer 501 to some request or some row: a value only PHP converts,
-  a [guard](#run-time-guards), a [501 after a write](#a-501-after-a-write);
+  a [guard](#run-time-guards), a [501 after a write](#a-501-after-a-write). Input is the one exception, below;
 - a throttled route, and the others [the connector's table](connector.md) gives to PHP. The owners are the same.
 
 The choice is made when the app is generated. Nothing is handed to PHP halfway through a request, so nothing
 runs twice.
+
+**Input only PHP can judge.** A translated route may read input the generated app can't read as PHP does: a list
+where the code reads text, a date only PHP's validator knows. The app stays the route's owner and looks at such a
+route's input first, on a copy, before its session, its middleware and its code. It reads the values the code
+reads and runs the validation rules without their queries. Where the code would answer 501, PHP gets the request
+as it came, for that very route.
+
+- A multipart form and a body over 1 MiB on such a route always go to PHP.
+- Input that is broken, such as JSON that doesn't parse, gets the `400`, `413` or `415` of
+  [the check in front of PHP](php-request-guard.md), and PHP isn't asked.
+- A route whose reads can't be told beforehand is PHP's from the start: input changed with `merge()`, a page size
+  the code computes, more than one `validate()`, the rule `current_password`.
 
 The app has PHP's whole route list, in PHP's order (`src/php_routes.rs`, `bridgeapp/phproutes.go`). It looks
 there before its own router and before any other middleware, by method and by the route's own pattern: `GET /posts`
@@ -1281,10 +1293,12 @@ too, under a comment of its own: for some requests there only PHP's router can t
 - **Without PHP.** An app that uses the bridge for nothing else starts without `COGNATE_BRIDGE_URL`. It logs one
   warning, and these routes answer 501.
 - **The report.** Such a route is `forwarded`, with the reason first. `routes.php` has how many there are, which of
-  them are translated (`translated`), the app's own routes on PHP's list (`listed_too`), and the app's routes
-  that may still answer 501 (`may_answer_501`). The command prints them.
-- **What still answers 501.** A route that reads its input refuses input the generated app can't read as PHP
-  does, such as JSON that doesn't parse, before its code runs.
+  them are translated (`translated`), the app's own routes on PHP's list (`listed_too`), the ones whose input it
+  looks at first (`looked_at`), and the app's routes that may still answer 501 (`may_answer_501`: none, unless no
+  route is PHP's). The command prints them.
+- **What can still answer 501.** What no analysis of the app sees: a stored value PHP wrote in a form the app
+  doesn't read, and settings of the machine the app doesn't support, such as a queue driver. Behind
+  [the connector](connector.md) the app doesn't look at the input first, so there such a request answers 501 too.
 
 Generate an app that is to run without PHP with `--untranslated=501`. The rest of this page says what answers
 501 there.
