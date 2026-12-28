@@ -2011,7 +2011,7 @@ fn a_job_that_cannot_be_sent_stops_the_request_first() {
             .unwrap_or_else(|| panic!("no unit {id}"));
         let stops = unit["details"]["stops_after_write"].to_string();
         assert!(
-            stops.contains("app/Jobs/NotifyPartner.php:38: an HTTP client response"),
+            stops.contains("app/Jobs/NotifyPartner.php:38: a URL with a `{name}` in it"),
             "{id}: {stops}"
         );
     }
@@ -8689,6 +8689,12 @@ fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
             .iter()
             .find(|f| f.path == "bridgeapp/phproutes.go");
         let routes = &file.unwrap().contents;
+        // An error PHP raises at one field, as for a key that wasn't sent, doesn't end the look at
+        // the others.
+        for line in routes.lines().filter(|l| l.contains("](valid, ")) {
+            let start = line.trim_start();
+            assert!(start.starts_with("if err := php.Asked(func() { "), "{line}");
+        }
         for (id, check) in checks {
             assert!(left.looked_at.iter().any(|l| l == id), "{id}: {left:?}");
             let arm = routes.split(&format!("\tcase \"{id}\":\n")).nth(1);
@@ -8844,6 +8850,62 @@ fn a_told_php_version_gives_its_routes_back() {
     opts.php = Some((8, 2));
     let refused = generate(&opts).err().unwrap().to_string();
     assert!(refused.contains("--php=8.2"), "{refused}");
+}
+
+/// What PHP's float past 64 bits comes to is raised where it is an error of PHP's: PostgreSQL
+/// refuses it, or an `int` parameter does.
+#[test]
+fn a_sum_past_64_bits_is_phps_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("flow-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    let file = app.join("app/Services/PermitDesk.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = "        $permit->increment('uses');\n";
+    assert_eq!(source.matches(old).count(), 1);
+    opts.app_dir = app;
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generated = |new: &str| {
+        let spend = "    private function spend(Permit $permit, int $by): void\n    {\n        $permit->update(['state' => 'spent']);\n    }\n}\n";
+        let at = source.trim_end().strip_suffix('}').unwrap();
+        std::fs::write(&file, format!("{}{spend}", at.replace(old, new))).unwrap();
+        let out = {
+            let (facts, db) = cognate_gen::load(&opts).unwrap();
+            cognate_go_gen::generate(&opts, facts, db, &target).unwrap()
+        };
+        let files = out.files.into_iter().map(|f| f.contents);
+        files
+            .filter(|f| f.contains("fn ") || f.contains("func "))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let row_first = generated(old);
+    let (update, sum) = ("php.Adding(\"uses\"", "php.ColumnAdd(");
+    for part in [update, sum] {
+        assert!(row_first.contains(part), "{part}: {row_first}");
+    }
+    assert!(row_first.find(update).unwrap() < row_first.find(sum).unwrap());
+    let saved = generated(
+        "        $permit->uses += 1;\n        $permit->state = 'held';\n        $permit->save();\n",
+    );
+    assert!(saved.contains("php.SavedSum("), "{saved}");
+    let passed = generated(
+        "        $left = $owner->id - $permit->id;\n        if ($left !== 0) {\n            $this->spend($permit, $left);\n        }\n",
+    );
+    for part in [
+        "php.IntPassed(",
+        "PermitDesk::spend(): Argument #2 ($by) must be of type int, float given",
+    ] {
+        assert!(passed.contains(part), "{part}: {passed}");
+    }
+    let given = generated("        $this->spend($permit, -$owner->id);\n");
+    assert!(given.contains("IntPassed("), "{given}");
+    let last = generated(
+        "        $permit->uses += 1;\n        $permit->save();\n        $permit->uses += 1;\n",
+    );
+    assert!(last.contains("php.ColumnAdd("), "{last}");
 }
 
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into

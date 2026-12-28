@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::body::IslandBack;
 use crate::ir::{App, PhpCast, PhpConfigValue, PhpLiteral, UNREAD_SETTING};
 use crate::php_ir::{
-    BOOTED, Block, CONSTRUCTOR, ClassBody, ConstKind, ConstValue, CtorBody, Expr, ExprKind,
+    BOOTED, Block, CONSTRUCTOR, ClassBody, CmpOp, ConstKind, ConstValue, CtorBody, Expr, ExprKind,
     FallOff, FieldInit, ListTarget, LoopVar, MethodBody, OptBase, OptRead, PhpConst, Place, RtFn,
     ScalarLit, Stmt, Ty, member_key,
 };
@@ -103,8 +103,13 @@ struct Code {
     stmts: Vec<Stmt>,
     /// A method declared `never`.
     never: bool,
+    /// The texts an island's variables may hold, those that are known.
+    texts: BTreeMap<String, Texts>,
     vars: OnceCell<Given>,
 }
+
+/// Every text a value may be.
+pub type Texts = BTreeSet<String>;
 
 impl Code {
     /// What its variables are given.
@@ -211,6 +216,10 @@ pub struct Services<'a> {
     marks: Marks,
     /// Each member's own reasons.
     own: BTreeMap<String, Vec<String>>,
+    /// The islands' code.
+    islands: Vec<Code>,
+    /// The texts the variables of an island may hold.
+    given: Vec<(Island, BTreeMap<String, Texts>)>,
 }
 
 impl<'a> Services<'a> {
@@ -223,6 +232,8 @@ impl<'a> Services<'a> {
             consts: BTreeMap::new(),
             marks: Marks::new(),
             own: BTreeMap::new(),
+            islands: islands.iter().map(island_code).collect(),
+            given: Vec::new(),
         };
         for m in &app.services {
             for item in &m.items {
@@ -273,7 +284,7 @@ impl<'a> Services<'a> {
                 values.push(value.clone());
             }
         }
-        out.spread(islands);
+        out.spread();
         let own = out
             .members
             .iter()
@@ -387,9 +398,29 @@ impl<'a> Services<'a> {
         out
     }
 
+    /// The texts the variables of `island` may hold, wherever the app has it.
+    pub fn give(&mut self, island: Island, texts: BTreeMap<String, Texts>) {
+        let Some((_, known)) = self.given.iter_mut().find(|(i, _)| *i == island) else {
+            self.given.push((island, texts));
+            return;
+        };
+        known.retain(|name, _| texts.contains_key(name));
+        for (name, all) in known {
+            all.extend(texts[name].iter().cloned());
+        }
+    }
+
+    /// The texts an island gives back, when each is known.
+    pub fn island_texts(&self, value: &Expr) -> Option<Texts> {
+        self.texts(&Code::default(), value, &mut Vec::new())
+    }
+
     /// Why an island may stop, what it calls apart.
     pub fn island(&self, island: &Island) -> Vec<String> {
-        let code = island_code(island);
+        let mut code = island_code(island);
+        if let Some((_, texts)) = self.given.iter().find(|(i, _)| i == island) {
+            code.texts.clone_from(texts);
+        }
         let mut out = self.reasons(&code);
         let mut back = |e: &Expr, back: IslandBack| {
             let (bytes, number) = match back {
@@ -462,11 +493,10 @@ impl<'a> Services<'a> {
     }
 
     /// Follows bytes and numbers from where they come from to every place that may hold them.
-    fn spread(&mut self, islands: &[Island]) {
-        let islands: Vec<Code> = islands.iter().map(island_code).collect();
+    fn spread(&mut self) {
         loop {
             let mut found = Marks::new();
-            for code in self.members.values().chain(&islands) {
+            for code in self.members.values().chain(&self.islands) {
                 self.mark(code, &mut found);
             }
             let known = self.marks.len();
@@ -675,6 +705,105 @@ impl<'a> Services<'a> {
         self.consts.get(&(class.fqn.clone(), name.clone()))
     }
 
+    /// Every text `e` may be, when each is known: one the code writes out, or what a property is
+    /// given wherever an object of its class is made. `open`: the places being looked at.
+    fn texts(&self, code: &Code, e: &Expr, open: &mut Vec<String>) -> Option<Texts> {
+        /// More is no closed set of names.
+        const MOST: usize = 256;
+        let e = peel(e);
+        match &e.kind {
+            ExprKind::Str(s) => Some(Texts::from([s.clone()])),
+            ExprKind::ClassConst { .. } => match self.constant(e)? {
+                Constant::Scalar(ScalarLit::Str(s), _) => Some(Texts::from([s.clone()])),
+                _ => None,
+            },
+            ExprKind::Rt {
+                f: RtFn::Concat,
+                args,
+            } => {
+                let mut all = Texts::from([String::new()]);
+                for arg in args {
+                    let next = self.texts(code, arg.as_ref()?, open)?;
+                    if all.len() * next.len() > MOST {
+                        return None;
+                    }
+                    let joined = |a: &String| next.iter().map(|b| format!("{a}{b}")).collect();
+                    all = all.iter().flat_map::<Vec<String>, _>(joined).collect();
+                }
+                Some(all)
+            }
+            ExprKind::Var(name) => {
+                if let Some(known) = code.texts.get(name) {
+                    return Some(known.clone());
+                }
+                let place = format!("{}|{name}", code.key);
+                let given = code.vars().of(name)?.to_vec();
+                self.union(place, open, |s, open| {
+                    given.iter().map(|v| s.texts(code, v, open)).collect()
+                })
+            }
+            ExprKind::Prop { object, field } => {
+                let class = match &object.kind {
+                    ExprKind::This => code.class.clone(),
+                    _ => object.ty.class()?.fqn.clone(),
+                };
+                let values = self.props.get(&class)?.of(&field.php)?.to_vec();
+                let ctor = member_key(&class, CONSTRUCTOR);
+                self.union(format!("{class}${}", field.php), open, |s, open| {
+                    let of = |v: &Expr, open: &mut Vec<String>| match &peel(v).kind {
+                        ExprKind::Var(p) => s.constructed(&ctor, p, open),
+                        _ => s.texts(&Code::default(), v, open),
+                    };
+                    values.iter().map(|v| of(v, open)).collect()
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// What a constructor's parameter is given, by every `new`.
+    fn constructed(&self, ctor: &str, param: &str, open: &mut Vec<String>) -> Option<Texts> {
+        let code = self.members.get(ctor)?;
+        let at = code.params.iter().position(|p| p == param)?;
+        // Set in the constructor too.
+        if code.vars().values.contains_key(param) {
+            return None;
+        }
+        let mut all = Some(Texts::new());
+        for caller in self.members.values().chain(&self.islands) {
+            each(caller, &mut |n| {
+                let Node::Expr(e) = n else {
+                    return;
+                };
+                let Some((_, args)) = Self::call(e).filter(|(key, _)| key == ctor) else {
+                    return;
+                };
+                let given = args.get(at).and_then(|a| self.texts(caller, a, open));
+                all = all.take().zip(given).map(|(mut all, given)| {
+                    all.extend(given);
+                    all
+                });
+            });
+        }
+        all.filter(|all| !all.is_empty())
+    }
+
+    /// The texts of the values a `place` is given. One given its own value gets no other by that.
+    fn union(
+        &self,
+        place: String,
+        open: &mut Vec<String>,
+        values: impl FnOnce(&Self, &mut Vec<String>) -> Option<Vec<Texts>>,
+    ) -> Option<Texts> {
+        if open.contains(&place) {
+            return Some(Texts::new());
+        }
+        open.push(place);
+        let all = values(self, open);
+        open.pop();
+        Some(all?.into_iter().flatten().collect())
+    }
+
     /// A number the code writes out.
     fn number(&self, e: &Expr) -> Option<f64> {
         let e = peel(e);
@@ -718,9 +847,34 @@ impl<'a> Services<'a> {
                 let none = Given::default();
                 self.held(code, &none, values, &format!("${}", field.php), open)
             }
+            ExprKind::StaticCall { .. } | ExprKind::MethodCall { .. } => {
+                let (key, _) = Self::call(e)?;
+                let name = format!("{key}()");
+                if open.contains(&name) {
+                    return None;
+                }
+                open.push(name);
+                let mut out: Range = None;
+                let mut known = true;
+                for target in self.targets(&key) {
+                    let code = &self.members[&target];
+                    each(code, &mut |n| {
+                        if let Node::Stmt(Stmt::Return(Some(x))) = n {
+                            match self.range(code, code.vars(), x, open) {
+                                Some(r) => out = Some(out.map_or(r, |o| join(o, r))),
+                                None => known = false,
+                            }
+                        }
+                    });
+                }
+                open.pop();
+                out.filter(|_| known)
+            }
             ExprKind::Rt { f, args } => {
                 let arg = |i: usize| args.get(i).and_then(Option::as_ref);
                 match f {
+                    RtFn::MtGetrandmax => whole(i64::from(i32::MAX)),
+                    RtFn::ToInt | RtFn::FloatToInt => Some(INT),
                     RtFn::Count | RtFn::Strlen | RtFn::Time | RtFn::NowTimestamp => {
                         Some((0, COUNTED))
                     }
@@ -770,15 +924,23 @@ impl<'a> Services<'a> {
         let mut out: Range = None;
         let mut known = true;
         for v in values {
-            let r = if steps(peel(v), name) {
-                Some((-STEPPED, STEPPED))
-            } else {
-                self.range(code, vars, v, open)
+            let r = match steps(peel(v), name) {
+                // It only counts on.
+                Some(0..) => Some((0, STEPPED)),
+                Some(_) => Some((-STEPPED, STEPPED)),
+                None => self.range(code, vars, v, open),
             };
             match r {
                 Some(r) => out = Some(out.map_or(r, |o| join(o, r))),
                 None => known = false,
             }
+        }
+        let cap = name.strip_prefix('|').and_then(|v| capped(code, v));
+        if let Some((most, value)) = cap
+            && let Some((_, n)) = self.range(code, vars, &most, open)
+            && let Some((low, high)) = self.range(code, vars, &value, open)
+        {
+            out = out.map(|(a, _)| (a.min(low), n.max(high)));
         }
         open.pop();
         out.filter(|_| known)
@@ -934,17 +1096,15 @@ impl<'a> Services<'a> {
     }
 
     /// Whether `config($key)` may stop.
-    fn config_stops(&self, key: &Expr) -> bool {
-        let within = |a: &str, b: &str| {
-            a.strip_prefix(b)
-                .is_some_and(|r| r.is_empty() || r.starts_with('.') || b.is_empty())
-        };
+    fn config_stops(&self, code: &Code, key: &Expr) -> bool {
+        if text(key).is_none()
+            && let Some(all) = self.texts(code, key, &mut Vec::new())
+            && !all.is_empty()
+        {
+            return all.iter().any(|key| self.setting_stops(key));
+        }
         if let Some(key) = text(key) {
-            let read = |(k, v): &(String, PhpConfigValue)| {
-                k == key && !matches!(v, PhpConfigValue::Missing)
-            };
-            return !self.app.php_config.iter().any(read)
-                && self.unread().any(|m| within(m, key) || within(key, m));
+            return self.setting_stops(key);
         }
         let start = match &peel(key).kind {
             ExprKind::Rt {
@@ -956,6 +1116,18 @@ impl<'a> Services<'a> {
         let start = start.unwrap_or_default();
         self.unread()
             .any(|m| m.starts_with(start) || start.starts_with(m))
+    }
+
+    /// Whether the setting `key` isn't read.
+    fn setting_stops(&self, key: &str) -> bool {
+        let within = |a: &str, b: &str| {
+            a.strip_prefix(b)
+                .is_some_and(|r| r.is_empty() || r.starts_with('.') || b.is_empty())
+        };
+        let read =
+            |(k, v): &(String, PhpConfigValue)| k == key && !matches!(v, PhpConfigValue::Missing);
+        !self.app.php_config.iter().any(read)
+            && self.unread().any(|m| within(m, key) || within(key, m))
     }
 
     /// Whether `config($key, $default)` may be a float; `loose`: whether the default may.
@@ -1182,7 +1354,7 @@ impl<'a> Services<'a> {
                     .then_some("`json_encode()` with flags the generated code doesn't follow")?
             }
             RtFn::Config => arg(0)
-                .is_none_or(|k| self.config_stops(k))
+                .is_none_or(|k| self.config_stops(code, k))
                 .then_some("`config()` of a setting PHP computes")?,
             RtFn::Min | RtFn::Max => {
                 let one = args.len() == 1 && items(0);
@@ -1270,6 +1442,8 @@ const KEY: &str = "a key that is a number too large for an integer, which PHP 8.
 const ROUND: &str = "a number PHP versions round differently";
 
 type Range = Option<(i128, i128)>;
+
+const INT: (i128, i128) = (i64::MIN as i128, i64::MAX as i128);
 
 fn join(a: (i128, i128), b: (i128, i128)) -> (i128, i128) {
     (a.0.min(b.0), a.1.max(b.1))
@@ -1366,18 +1540,101 @@ fn flags(e: &Expr) -> Option<i64> {
     }
 }
 
-/// Whether `e` adds a small number to the place `name` (`|variable`, `$property`), or takes one
-/// from it.
-fn steps(e: &Expr, name: &str) -> bool {
+/// The `N` and the `B` of `$v = A; if ($v >= N) { $v = B; }`, when the variable `name` is given
+/// nothing else: it is read behind the `if` only, so it is `B` or at most `N`.
+fn capped(code: &Code, name: &str) -> Option<(Expr, Expr)> {
+    fn given<'s>(s: &'s Stmt, name: &str) -> Option<&'s Expr> {
+        match s {
+            Stmt::Let { var, value, .. } | Stmt::Assign { var, value } if var == name => {
+                Some(value)
+            }
+            _ => None,
+        }
+    }
+    fn is_it(e: &Expr, name: &str) -> bool {
+        matches!(&peel(e).kind, ExprKind::Var(v) if v == name)
+    }
+    fn within(stmts: &[Stmt], name: &str) -> Option<(Expr, Expr)> {
+        stmts.windows(2).find_map(|two| {
+            let first = given(&two[0], name)?;
+            let Stmt::If {
+                branches,
+                otherwise: None,
+            } = &two[1]
+            else {
+                return None;
+            };
+            let [(cond, body)] = &branches[..] else {
+                return None;
+            };
+            let [then] = &body[..] else {
+                return None;
+            };
+            let cond = match &cond.kind {
+                ExprKind::Truthy(x) => x,
+                _ => cond,
+            };
+            let ExprKind::Cmp {
+                op: CmpOp::Ge | CmpOp::Gt,
+                a,
+                b,
+            } = &cond.kind
+            else {
+                return None;
+            };
+            let then = given(then, name)?;
+            let again = |e: &Expr| {
+                let of = Code {
+                    exprs: vec![e.clone()],
+                    ..Code::default()
+                };
+                let mut found = false;
+                each(&of, &mut |n| {
+                    found |= matches!(n, Node::Expr(e) if is_it(e, name));
+                });
+                found
+            };
+            let known = is_it(a, name) && !again(first) && !again(b) && !again(then);
+            known.then(|| ((**b).clone(), then.clone()))
+        })
+    }
+    if code.vars().of(name)?.len() != 2 {
+        return None;
+    }
+    let mut out = within(&code.stmts, name);
+    each(code, &mut |n| {
+        let Node::Stmt(s) = n else {
+            return;
+        };
+        let blocks: Vec<&[Stmt]> = match s {
+            Stmt::If {
+                branches,
+                otherwise,
+            } => {
+                let all = branches.iter().map(|(_, b)| &b[..]);
+                all.chain(otherwise.as_deref()).collect()
+            }
+            Stmt::Foreach { body, .. } | Stmt::While { body, .. } => vec![&body[..]],
+            _ => Vec::new(),
+        };
+        for b in blocks {
+            out = out.take().or_else(|| within(b, name));
+        }
+    });
+    out
+}
+
+/// The small number `e` adds to the place `name` (`|variable`, `$property`).
+fn steps(e: &Expr, name: &str) -> Option<i64> {
     let ExprKind::Rt {
-        f: RtFn::IntAdd | RtFn::IntSub,
+        f: f @ (RtFn::IntAdd | RtFn::IntSub),
         args,
     } = &e.kind
     else {
-        return false;
+        return None;
     };
     let [Some(place), Some(step)] = &args[..] else {
-        return false;
+        return None;
     };
     let same = match &peel(place).kind {
         ExprKind::Var(v) => name.strip_prefix('|') == Some(v.as_str()),
@@ -1387,8 +1644,12 @@ fn steps(e: &Expr, name: &str) -> bool {
         }
         _ => false,
     };
-    let small = -(1 << 20)..=(1 << 20);
-    same && matches!(&peel(step).kind, ExprKind::Int(n) | ExprKind::RawInt(n) if small.contains(n))
+    match &peel(step).kind {
+        ExprKind::Int(n) | ExprKind::RawInt(n) if same && n.abs() <= 1 << 20 => {
+            Some(if matches!(f, RtFn::IntSub) { -n } else { *n })
+        }
+        _ => None,
+    }
 }
 
 /// The conversions of a `sprintf()` format, each with whether it has a precision; `None` for one

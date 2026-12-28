@@ -7,8 +7,8 @@ PHP](generate.md#routes-left-to-php) explains both:
 
 - An app that leaves PHP no route and keeps a session of its own, on a route with a session, for input only PHP
   can judge. Generate it with `--session php` to avoid this.
-- A route that meets what no analysis of the app sees: a stored value in a form the app doesn't read, or a table
-  that went away while the app runs.
+- A route that did something that can't be taken back, and then meets a value no analysis of the app foresees: a
+  stored value in a form the app doesn't read. Before that, PHP answers the request instead.
 
 What the generator can't translate isn't guessed. The route answers `501 Not Implemented`, and
 `cognate/report.json` says why, with the file and line. A handler that is only partly translated stops

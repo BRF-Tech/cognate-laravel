@@ -335,6 +335,7 @@ mod tests {
             php,
             shared: !php,
             looked_at: false,
+            stops: false,
             of_version: false,
         }
     }

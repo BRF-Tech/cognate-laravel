@@ -202,7 +202,7 @@ func LocketControllerFound(r *web.Request, params []string) *web.Response {
 	if why := php.InputNotHere(r); why != "" {
 		return web.Fail(php.NotTranslatedHere(why))
 	}
-	cognate_go1 := php.InputText(r, "id")
+	cognate_go1 := php.SentValue(php.InputOpt(r, "id"))
 	cognate_go2, err := php.IntKey(r, cognate_go1, int64(64), "eq")
 	if err != nil {
 		return web.Fail(err)

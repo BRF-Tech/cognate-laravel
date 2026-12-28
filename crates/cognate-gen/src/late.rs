@@ -6,11 +6,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::body::{AppFn, Body, E, HParam, S, Translated};
+use crate::body::{AppFn, Body, E, HParam, S, Translated, Ty};
 use crate::ir::{App, Driver, FieldType, Handler, Model};
 use crate::report::{Kind, Report, Status};
 use crate::service_stops::{Island, Services};
 use crate::sifted::{self, Sift};
+
+#[path = "late_texts.rs"]
+mod texts;
 
 /// The key of the reasons in a unit's `details`.
 pub const DETAIL: &str = "stops_after_write";
@@ -59,9 +62,28 @@ impl Proof {
     pub(crate) fn of(op: &str, args: &[E]) -> Self {
         match op {
             "int_arithmetic" if args.first().is_some_and(crate::int_range::stays) => Self::Never,
-            "json_int" | "float_text" | "opt_float_text" | "implode" => Self::OneVersion,
+            // Only a float is a key PHP's versions tell apart.
+            "json_get_key" | "json_index" if args.get(1).is_some_and(no_float) => Self::Never,
+            "json_int" | "float_text" | "opt_float_text" | "implode" | "json_get_key"
+            | "json_index" => Self::OneVersion,
             _ => Self::None,
         }
+    }
+}
+
+/// Whether `key` is text, an integer or null by its type.
+fn no_float(key: &E) -> bool {
+    match key {
+        E::Str(_) | E::Int(_) | E::Null | E::Locale | E::DefaultLocale | E::ToText(_) => true,
+        E::Var(_, ty) | E::Field(_, _, ty) => {
+            let ty = match ty {
+                Ty::Opt(ty) => &**ty,
+                ty => ty,
+            };
+            matches!(ty, Ty::Str | Ty::Int)
+        }
+        E::ToJson(x) | E::Some(x) => no_float(x),
+        _ => false,
     }
 }
 
@@ -124,13 +146,15 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
     })
 }
 
-struct Look<'a> {
+pub(crate) struct Look<'a> {
     app: &'a App,
     /// Why the target's HTTP client may answer 501, if it may.
     http: Option<&'a str>,
     fns: BTreeMap<&'a str, &'a AppFn>,
     /// Where the services may stop, when that is looked for.
     services: Option<Services<'a>>,
+    /// The services' members whose numbers no body asks more of than INF answers.
+    unread: BTreeSet<String>,
 }
 
 /// What a walk through a body found.
@@ -143,7 +167,7 @@ struct Seen<'a> {
 }
 
 impl<'a> Look<'a> {
-    fn new(app: &'a App, http: Option<&'a str>) -> Self {
+    pub(crate) fn new(app: &'a App, http: Option<&'a str>) -> Self {
         let services = app.bridge.leaves_routes.then(|| {
             let mut islands = Vec::new();
             for stmts in bodies(app) {
@@ -153,13 +177,48 @@ impl<'a> Look<'a> {
                     }
                 }
             }
-            Services::of(app, &islands)
+            let mut services = Services::of(app, &islands);
+            for (island, texts) in texts::of_islands(app, &services) {
+                services.give(island, texts);
+            }
+            services
         });
+        let unread = match &services {
+            Some(_) => crate::number_use::unread(&bodies(app)),
+            None => BTreeSet::new(),
+        };
         Look {
             app,
             http,
             fns: app.app_fns.iter().map(|f| (f.rust.as_str(), f)).collect(),
             services,
+            unread,
+        }
+    }
+
+    pub(crate) fn app(&self) -> &'a App {
+        self.app
+    }
+
+    /// The app's function of that generated name.
+    pub(crate) fn function(&self, name: &str) -> Option<&'a AppFn> {
+        self.fns.get(name).copied()
+    }
+
+    /// Why `step` itself may stop, not what it calls.
+    pub(crate) fn reasons(&self, step: &Step) -> Vec<String> {
+        match step {
+            Step::Call(_) | Step::Job(_) => Vec::new(),
+            Step::Http => self.http.map(str::to_owned).into_iter().collect(),
+            Step::Service(_) | Step::Result { .. } | Step::Island(_) => self.service(step),
+            Step::Rows { model, path } => self.stored(model, path).into_iter().collect(),
+            Step::Key { text, bits } => sifted::key_stops(self.app.driver, *text, *bits)
+                .then(|| sifted::KEY.to_owned())
+                .into_iter()
+                .collect(),
+            Step::Connection(key) => self.connection(key).into_iter().collect(),
+            Step::Stop { proof, .. } if self.proven(*proof) => Vec::new(),
+            Step::Stop { why, .. } => vec![why.clone()],
         }
     }
 
@@ -168,7 +227,9 @@ impl<'a> Look<'a> {
         match (step, &self.services) {
             (Step::Service(member), None) => vec![format!("a call of `{member}`, which may stop")],
             (Step::Service(member), Some(s)) => s.member(member),
-            (Step::Result { member, json }, Some(s)) => s.result(member, *json),
+            (Step::Result { member, json }, Some(s)) => {
+                s.result(member, *json && !self.unread.contains(member))
+            }
             (Step::Island(island), Some(s)) => s.island(island),
             _ => Vec::new(),
         }
@@ -356,33 +417,11 @@ impl Look<'_> {
                         }
                     }
                 }
-                Step::Http => {
-                    if let Some(why) = self.http {
-                        found.seen.add(source, why);
-                    }
-                }
-                Step::Service(_) | Step::Result { .. } | Step::Island(_) => {
-                    for why in self.service(&step) {
+                step => {
+                    for why in self.reasons(&step) {
                         found.seen.add(source, &why);
                     }
                 }
-                Step::Rows { model, path } => {
-                    if let Some(why) = self.stored(&model, &path) {
-                        found.seen.add(source, &why);
-                    }
-                }
-                Step::Key { text, bits } => {
-                    if sifted::key_stops(self.app.driver, text, bits) {
-                        found.seen.add(source, sifted::KEY);
-                    }
-                }
-                Step::Connection(key) => {
-                    if let Some(why) = self.connection(&key) {
-                        found.seen.add(source, &why);
-                    }
-                }
-                Step::Stop { proof, .. } if self.proven(proof) => {}
-                Step::Stop { why, .. } => found.seen.add(source, &why),
             }
         }
     }
@@ -402,7 +441,7 @@ pub(crate) fn connection_settings(app: &App) -> BTreeSet<String> {
 }
 
 /// The bodies the app's requests may run, a job's too: on the `sync` queue it runs in one.
-fn bodies(app: &App) -> Vec<&[S]> {
+pub(crate) fn bodies(app: &App) -> Vec<&[S]> {
     let mut out: Vec<&[S]> = Vec::new();
     for h in app.handlers.iter().flat_map(|m| &m.handlers) {
         if let Body::Translated(t) = &h.body {

@@ -20,6 +20,8 @@ thread_local! {
     /// The models of the app being written whose `id` isn't `Copy` (text): a query takes a copy of
     /// it, for the handler goes on using the model.
     static CLONED_KEYS: RefCell<BTreeSet<String>> = const { RefCell::new(BTreeSet::new()) };
+    /// The writes PHP may make again (`crate::untraced`).
+    static UNTRACED: RefCell<BTreeSet<crate::untraced::Write>> = const { RefCell::new(BTreeSet::new()) };
 }
 
 pub fn set_cloned_keys(models: &[Model]) {
@@ -37,6 +39,36 @@ pub fn set_cloned_keys(models: &[Model]) {
         .map(|m| m.name.clone())
         .collect();
     CLONED_KEYS.with(|keys| *keys.borrow_mut() = cloned);
+}
+
+pub fn set_untraced(writes: &BTreeSet<crate::untraced::Write>) {
+    UNTRACED.with(|known| known.borrow_mut().clone_from(writes));
+}
+
+/// A statement's code, where its one write is of the clock's time and leaves nothing PHP would see:
+/// it doesn't keep the request from PHP (`php_touched.rs`).
+pub fn unmarked(st: &crate::body::S, code: &str) -> String {
+    let known = crate::untraced::clock_write(st)
+        .is_some_and(|write| UNTRACED.with(|known| known.borrow().contains(&write)));
+    if !known {
+        return code.to_owned();
+    }
+    let mut out = String::new();
+    for line in code.lines() {
+        let text = line.trim_start();
+        match text.strip_suffix(".await?;") {
+            Some(write)
+                if write == "cognate_update" || write.starts_with("laravel::model::update!(") =>
+            {
+                let ind = &line[..line.len() - text.len()];
+                let _ = writeln!(out, "{ind}crate::php::unmarked({write}).await?;");
+            }
+            _ => {
+                let _ = writeln!(out, "{line}");
+            }
+        }
+    }
+    out
 }
 
 /// The query of the row the model `v` was read from.

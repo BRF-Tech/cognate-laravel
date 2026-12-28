@@ -158,7 +158,7 @@ pub async fn filled() -> laravel::Result<Response> {
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn found(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = crate::http::middleware::input_text(&mut request, "id").await?; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Locket::query().filter(Locket::id.eq(crate::php::int_key(cognate_find_key.clone(), 64_i64, "eq".to_owned())?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locket", cognate_find_ids)) } }))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&({ let cognate_find_key = crate::php::sent_value(crate::http::middleware::input_value(&mut request, "id").await?); let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Locket::query().filter(Locket::id.eq(crate::php::int_key(cognate_find_key.clone(), 64_i64, "eq".to_owned())?)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locket", cognate_find_ids)) } }))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LocketController@gone` (app/Http/Controllers/LocketController.php:23).

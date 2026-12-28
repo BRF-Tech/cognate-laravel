@@ -300,6 +300,8 @@ pub struct Facts {
     /// The code is generated for MySQL: the application starts only where its default connection is
     /// `mysql` (`DB_CONNECTION`).
     pub(crate) mysql: bool,
+    /// PHP answers the routes the app may answer 501 to ([`crate::Untranslated::Php`]).
+    pub(crate) php_answers: bool,
     /// PSR-4 prefixes (`App\`) and their directories, longest first.
     psr4: Vec<(String, PathBuf)>,
     cache: RefCell<HashMap<PathBuf, Rc<php::File>>>,
@@ -576,6 +578,7 @@ impl Facts {
             models,
             audit,
             mysql: false,
+            php_answers: false,
             psr4,
             cache: RefCell::new(HashMap::new()),
             unparsed: std::cell::OnceCell::new(),

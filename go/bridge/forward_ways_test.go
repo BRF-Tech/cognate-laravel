@@ -8,7 +8,51 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"go.laravel.com/web"
 )
+
+// A request that leaves before the app's router has no route that takes Laravel Go's own limits off: 2 MiB of
+// a body and 16 MiB of a multipart one. The forward's own apply there, as on ForwardRoutes.
+func TestOnlyTheForwardsOwnLimitsApplyBeforeTheRouter(t *testing.T) {
+	const id = "POST admin/form"
+	form := func(size int) string { return "a=" + strings.Repeat("a", size) }
+	upload := func(size int) string {
+		return "--Box\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.bin\"\r\n\r\n" +
+			strings.Repeat("a", size) + "\r\n--Box--\r\n"
+	}
+	for name, send := range map[string]func(c *Client, r *web.Request) *web.Response{
+		"by route":        func(c *Client, r *web.Request) *web.Response { return c.AnswerRoute(r, id) },
+		"to PHP's router": func(c *Client, r *web.Request) *web.Response { return c.AnswerRouter(r, "approx") },
+	} {
+		for _, tt := range []struct {
+			what, media, body string
+			refused           bool
+		}{
+			{"a form under the raised limit", "application/x-www-form-urlencoded", form(3 << 20), false},
+			{"a form over it", "application/x-www-form-urlencoded", form(5 << 20), true},
+			{"an upload", "multipart/form-data; boundary=Box", upload(17 << 20), false},
+		} {
+			s := newStandin(t, false)
+			c := s.client(t, func(cfg *Config) {
+				cfg.ForwardRoutes = []string{id}
+				cfg.ForwardGuard.Uploads = []string{"POST /admin/form"}
+				cfg.ForwardGuard.FormMaxBody = 4 << 20
+			})
+			r := browser("POST", "/admin/form", strings.NewReader(tt.body))
+			r.Header.Set("Content-Type", tt.media)
+			res := send(c, web.NewRequest(r))
+			sent := s.seen()
+			if tt.refused {
+				if res.Status != http.StatusRequestEntityTooLarge || len(sent) != 0 {
+					t.Errorf("%s, %s: %d and %d forwards", name, tt.what, res.Status, len(sent))
+				}
+			} else if len(sent) != 1 || string(sent[0].Body) != tt.body {
+				t.Errorf("%s, %s: %d (%v), and PHP didn't get it once and whole", name, tt.what, res.Status, res.Cause())
+			}
+		}
+	}
+}
 
 // However a request is sent to PHP, the same check comes first: nothing refused leaves the app, and an
 // upload of unknown length arrives byte for byte.

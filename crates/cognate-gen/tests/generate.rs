@@ -3012,6 +3012,69 @@ fn symfonys_error_page_goes_by_the_apps_version() {
 
 /// A view's comparison of a date is PHP's only with a date of the same kind, or null: PHP compares
 /// a Carbon object, and the view's data has the date's text.
+/// A read of the request the code compares as it is: by one of the reads that take text alone, or
+/// the handler isn't translated.
+#[test]
+fn a_value_the_request_sent_is_read_as_text_only_where_it_is_text() {
+    let spell = |read: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("routes-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        let file = app.join("app/Http/Controllers/SkeinController.php");
+        let source = std::fs::read_to_string(&file).unwrap();
+        let old = "['text' => (string) $request->input('word')]";
+        assert_eq!(source.matches(old).count(), 1);
+        std::fs::write(
+            &file,
+            source.replace(old, &format!("['same' => {read} === '7']")),
+        )
+        .unwrap();
+        opts.app_dir = app;
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id.ends_with("SkeinController@spell"))
+            .unwrap();
+        let handler = generated
+            .files
+            .iter()
+            .find(|f| f.path.ends_with("handlers/skein_controller.rs"))
+            .unwrap();
+        (unit.gaps.len(), handler.contents.clone())
+    };
+    for (read, code) in [
+        (
+            "$request->input('word')",
+            "input_text(&mut request, \"word\")",
+        ),
+        ("$request->word", "input_text(&mut request, \"word\")"),
+        ("$request['word']", "input_text(&mut request, \"word\")"),
+        (
+            "$request->input('word', 'none')",
+            "crate::php::input_text_or(",
+        ),
+    ] {
+        let (gaps, handler) = spell(read);
+        assert_eq!(gaps, 0, "{read}");
+        let line = handler.lines().find(|l| l.contains("\"same\""));
+        assert!(line.is_some_and(|l| l.contains(code)), "{read}: {line:?}");
+    }
+    for read in [
+        "$request->post('word')",
+        "$request->get('word')",
+        "$request->json('word')",
+        "$request->string('word')",
+        "$request->collect()['word']",
+        "$request->only(['word'])['word']",
+        "request('word')",
+    ] {
+        assert_ne!(spell(read).0, 0, "{read}");
+    }
+}
+
 #[test]
 fn a_view_comparing_a_date_with_another_value_is_a_gap() {
     let gaps = |condition: &str| {
@@ -14462,7 +14525,13 @@ fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
         };
         let left = generated.report.routes.php.clone().expect("routes.php");
         assert_eq!(left.routes, 0, "{left:?}");
-        assert_eq!(left.looked_at, looked_at, "{left:?}");
+        for id in looked_at {
+            assert!(left.looked_at.iter().any(|l| l == id), "{id}: {left:?}");
+        }
+        // Whatever stops that nothing foresaw is PHP's too, but for the one whose session it doesn't know.
+        let kept = |id: &str| left.looked_at.iter().any(|l| l == id);
+        assert!(kept("POST api/new/kPicked") != session, "{left:?}");
+        assert!(left.looked_at.len() > looked_at.len(), "{left:?}");
         let stopping: Vec<&str> = left.may_answer_501.iter().map(|r| &*r.route).collect();
         assert_eq!(stopping, may_stop, "{left:?}");
         for r in &left.may_answer_501 {
@@ -14653,6 +14722,154 @@ fn a_told_php_version_gives_its_routes_back() {
     opts.php = Some((8, 2));
     let refused = generate(&opts).err().unwrap().to_string();
     assert!(refused.contains("--php=8.2"), "{refused}");
+}
+
+/// In a service an integer read from a float may be any, one that is cut off at a count isn't past
+/// it, and a counter doesn't come near the last integer.
+#[test]
+fn a_services_sum_stays_an_integer_where_its_parts_say_so() {
+    let mut opts = options("handles-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    opts.php = Some((8, 4));
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let file = app.join("app/Services/Handles/Counter.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = "    public function count(): int\n    {\n        return $this->n;\n";
+    assert_eq!(source.matches(old).count(), 1);
+    opts.app_dir = app;
+    let stops = |code: &str| {
+        let new = format!("    public function count(): int\n    {{\n{code}");
+        std::fs::write(&file, source.replace(old, &new)).unwrap();
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let left = generated.report.routes.php.expect("routes.php");
+        let whys = left.translated.iter().flat_map(|r| &r.why);
+        let mut whys = whys.filter(|w| w.contains("Counter::count`"));
+        whys.any(|w| w.contains("may leave the integers"))
+    };
+    let window = |cut: &str| {
+        format!(
+            "        $strip = [$this->n, 2, 3];\n        $n = count($strip);\n        $off = (int) (mt_rand() / (mt_getrandmax() + 1) * $n);\n{cut}        $sum = 0;\n        for ($row = 0; $row < 3; $row++) {{\n            $sum = ($off + $row) % $n;\n        }}\n        return $sum;\n"
+        )
+    };
+    assert!(stops(&window("")));
+    for cut in ["$off >= $n", "$off > $n"] {
+        let cut = format!("        if ({cut}) {{\n            $off = $n - 1;\n        }}\n");
+        assert!(!stops(&window(&cut)), "{cut}");
+    }
+    let low = "        if ($off <= $n) {\n            $off = $n - 1;\n        }\n";
+    assert!(stops(&window(low)));
+}
+
+/// A row written inside a transaction is undone when the request stops there, so what may stop
+/// before the outermost commit isn't after anything the request did.
+#[test]
+fn a_stop_inside_a_transaction_comes_before_its_rows() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("flow-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let file = app.join("app/Services/PermitDesk.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let start = source.find("        $owner = Holder::query()").unwrap();
+    let end = source.find("        $stamp = ").unwrap();
+    opts.app_dir = app;
+    let stops = |new: &str| {
+        let body = format!("{}{new}{}", &source[..start], &source[end..]);
+        let body = body.replace(
+            "use App\\Models\\Visit;\n",
+            "use App\\Models\\Visit;\nuse Illuminate\\Support\\Facades\\DB;\n",
+        );
+        std::fs::write(&file, body).unwrap();
+        let report = cognate_gen::generate(&opts).unwrap().report;
+        let details = report.units.iter().map(|u| &u.details);
+        let whys = details.filter_map(|d| d.get("stops_after_effect")?.as_array());
+        let whys = whys.flatten().filter_map(|w| w.as_str());
+        whys.filter(|w| w.contains("PermitDesk.php") && w.contains("an integer operation"))
+            .count()
+    };
+    let find = "$owner = Holder::query()->firstOrCreate(['external_ref' => $holder], ['label' => $holder]);";
+    let sum = "$owner->id * $permit->id";
+    let inside = |then: &str| {
+        format!(
+            "        $spent = DB::transaction(function () use ($holder, $permit): int {{\n            {find}\n{then}        }});\n        $owner = Holder::query()->where('external_ref', $holder)->firstOrFail();\n"
+        )
+    };
+    assert_eq!(stops(&inside(&format!("            return {sum};\n"))), 0);
+    let after = format!("        $spent = {sum};\n");
+    let committed = inside("            return $owner->id;\n") + &after;
+    assert_eq!(stops(&committed), 1);
+    assert_eq!(stops(&format!("        {find}\n{after}")), 1);
+    assert_eq!(
+        stops(&inside(&format!(
+            "            DB::transaction(function () use ($permit) {{\n                $permit->update(['state' => 'held']);\n            }});\n            return {sum};\n"
+        ))),
+        0
+    );
+}
+
+/// What PHP's float past 64 bits comes to is raised where it is an error of PHP's: PostgreSQL
+/// refuses it, or an `int` parameter does.
+#[test]
+fn a_sum_past_64_bits_is_phps_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("flow-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let file = app.join("app/Services/PermitDesk.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = "        $permit->increment('uses');\n";
+    assert_eq!(source.matches(old).count(), 1);
+    opts.app_dir = app;
+    let generated = |new: &str| {
+        let spend = "    private function spend(Permit $permit, int $by): void\n    {\n        $permit->update(['state' => 'spent']);\n    }\n}\n";
+        let at = source.trim_end().strip_suffix('}').unwrap();
+        std::fs::write(&file, format!("{}{spend}", at.replace(old, new))).unwrap();
+        let out = cognate_gen::generate(&opts).unwrap();
+        let files = out.files.into_iter().map(|f| f.contents);
+        files
+            .filter(|f| f.contains("fn ") || f.contains("func "))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let row_first = generated(old);
+    let (update, sum) = (
+        "uses += cognate_a0",
+        "crate::php::column_add(permit.uses, cognate_a0)?",
+    );
+    assert!(row_first.find(update).unwrap() < row_first.find(sum).unwrap());
+    let saved = generated(
+        "        $permit->uses += 1;\n        $permit->state = 'held';\n        $permit->save();\n",
+    );
+    assert!(
+        saved.contains("crate::php::saved_sum(permit.uses, "),
+        "{saved}"
+    );
+    let passed = generated(
+        "        $left = $owner->id - $permit->id;\n        if ($left !== 0) {\n            $this->spend($permit, $left);\n        }\n",
+    );
+    for part in [
+        "crate::php::int_passed(",
+        "PermitDesk::spend(): Argument #2 ($by) must be of type int, float given",
+    ] {
+        assert!(passed.contains(part), "{part}: {passed}");
+    }
+    let given = generated("        $this->spend($permit, -$owner->id);\n");
+    let calls: Vec<&str> = given.lines().filter(|l| l.contains("spend(")).collect();
+    assert!(
+        given.contains("crate::php::int_passed(0_i64, owner.id, "),
+        "{calls:#?}"
+    );
+    let last = generated(
+        "        $permit->uses += 1;\n        $permit->save();\n        $permit->uses += 1;\n",
+    );
+    assert!(
+        last.contains("crate::php::column_add(permit.uses, "),
+        "{last}"
+    );
 }
 
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into

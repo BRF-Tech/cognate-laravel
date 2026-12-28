@@ -61,6 +61,7 @@ impl Target for LaravelRust {
             })
         };
         upsert::set_cloned_keys(&app.models);
+        upsert::set_untraced(&app.bridge.untraced);
         add("Cargo.toml", cargo_toml(app));
         add(
             "build.rs",
@@ -82,6 +83,9 @@ impl Target for LaravelRust {
             if let Some(manifest) = super::bridge::adapter_manifest(app) {
                 add("cognate/bridge-adapters.json", manifest);
             }
+        }
+        if app.bridge.leaves_routes {
+            add("src/php_touched.rs", super::marks::touched_rs());
         }
         add(
             "src/main.rs",
@@ -520,6 +524,9 @@ impl Target for LaravelRust {
                 .push_str(&setting_reader(app));
         }
         out.sort_by(|a, b| a.path.cmp(&b.path));
+        if app.bridge.leaves_routes {
+            super::marks::mark(&mut out, super::marks::RUST);
+        }
         if app.queue.is_some() {
             // PHP pushes a job at once, also inside a transaction (src/queueing.rs).
             for file in &mut out {
@@ -927,6 +934,9 @@ fn lib_rs(app: &App) -> String {
     }
     if !app.bridge.routes.is_empty() {
         s.push_str("pub mod php_routes;\n");
+    }
+    if app.bridge.leaves_routes {
+        s.push_str("pub mod php_touched;\n");
     }
     if app.driver == Driver::Sqlite {
         s.push_str("mod sqlite;\n");
@@ -1589,6 +1599,20 @@ fn php_rs(app: &App) -> String {
             s.push_str(include_str!("../../templates/laravel-rust/date_cast.rs"));
         }
     }
+    if app.bridge.leaves_routes {
+        s.push_str("\n/// What a request did that can't be taken back (src/php_touched.rs).\npub use crate::php_touched::{touch, unmarked};\n");
+        s.push_str(include_str!("../../templates/laravel-rust/php_sums.rs"));
+        s.push_str(include_str!(
+            "../../templates/laravel-rust/php_sums_errors.rs"
+        ));
+        s.push_str(include_str!("../../templates/laravel-rust/php_infinite.rs"));
+        // Past PHP's integers it is a float.
+        s = replaced(
+            &s,
+            "Value::Number(n) if n.is_f64() => \"float\",",
+            "Value::Number(n) if n.as_i64().is_none() => \"float\",",
+        );
+    }
     if app.pivot_writes {
         s.push_str(include_str!("../../templates/laravel-rust/join_table.rs"));
     }
@@ -1842,12 +1866,30 @@ fn php_classes_fn() -> String {
     s
 }
 
+/// `s` with its one `old` as `new`.
+fn replaced(s: &str, old: &str, new: &str) -> String {
+    assert_eq!(s.matches(old).count(), 1, "{old}");
+    s.replace(old, new)
+}
+
 fn errors_rs(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
     s.push_str(include_str!("../../templates/laravel-rust/errors.rs"));
     if !app.services.is_empty() {
         s.push_str(ERRORS_PHP_RT);
         s.push_str(&php_classes_fn());
+        if app.bridge.leaves_routes {
+            s = replaced(
+                &s,
+                "return Err(crate::php::not_translated(crate::php::FLOAT_JSON_GAP));",
+                "return Ok(Json::Number(crate::php::infinite(*f)));",
+            );
+            s = replaced(
+                &s,
+                "serde_json::Value::Number(n) => Ok(Some(n.to_string())),",
+                "serde_json::Value::Number(n) => Ok(Some(crate::php::number_text(n))),",
+            );
+        }
     }
     if app.error_render.is_none() && app.error_json.is_none() {
         return s;
@@ -1878,6 +1920,13 @@ fn errors_rs(app: &App) -> String {
         "/// Where the generated code stopped (`crate::php::not_translated`), the body says\n/// \"Not Implemented\": the reason is in the log.\n///\n"
     });
     s.push_str("/// A router miss gets PHP's cache headers here (`crate::route_check::miss_cache_headers`):\n/// PHP prepares only the page it renders for one.\npub fn respond(response: Response, error: &laravel::Error, request: &Request) -> Response {\n    let (response, guard) = numeric_response(response, error);\n    let error = guard.as_ref().unwrap_or(error);\n    let mut e = Exception::of_request(error, request);\n    let stopped = e.is(NOT_TRANSLATED[0]);\n    if stopped {\n        e.message = \"Not Implemented\".to_owned();\n    }\n");
+    if app.bridge.leaves_routes {
+        s = super::marks::swap(
+            &s,
+            "    if stopped {\n",
+            "    if stopped {\n        crate::php_touched::stopped();\n",
+        );
+    }
     let (before, after) = if json.is_some() {
         guest(app)
     } else {
@@ -2272,6 +2321,9 @@ fn app_rs(app: &App) -> String {
         }
     );
     s.push_str(&start_connections(app));
+    if app.bridge.leaves_routes {
+        s.push_str("\n        // Whether a request did something PHP would do again (src/php_touched.rs).\n        .booted(|_| async {\n            crate::php_touched::watch(&laravel::db::manager());\n            Ok(())\n        })");
+    }
     s.push_str(&connection_settings(app));
     if own_queue(app) {
         let named = jobs_database_named(app);
@@ -3342,27 +3394,24 @@ fn middleware_mod(app: &App) -> String {
 const MIDDLEWARE_INPUT: &str = r#"
 /// `$request->input($key)` as PHP reads it after its global `TrimStrings` and
 /// `ConvertEmptyStringsToNull`: [`input_value`], text trimmed, `None` when it is missing, empty
-/// or null. `false`, a list or an object answers 501: PHP keeps it, and it must not pass for a
-/// null.
+/// or null. Any other value of a JSON body (a number, a boolean, a list) answers 501: PHP keeps it
+/// as it is, and a `string` parameter refuses it.
 #[allow(dead_code)]
 pub async fn input_text(
     request: &mut laravel::http::Request,
     key: &str,
 ) -> laravel::Result<Option<String>> {
     match input_value(request, key).await? {
-        Some(
-            serde_json::Value::Bool(false)
-            | serde_json::Value::Array(_)
-            | serde_json::Value::Object(_),
-        ) => Err(crate::php::not_translated(format!(
-            "`false`, a list or an object sent as `{key}`, which the app reads as text"
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::String(text)) => Ok(Some(text)),
+        Some(_) => Err(crate::php::not_translated(format!(
+            "a value that isn't text sent as `{key}`, which the app reads as text"
         ))),
-        value => Ok(scalar_text(value)),
     }
 }
 
-/// [`input_text`] where PHP takes `false`, a list and an object as no text
-/// (`$request->boolean()`).
+/// [`input_text`] where PHP reads a number and `true` as their text, and `false`, a list and an
+/// object as none (`$request->boolean()`).
 #[allow(dead_code)]
 pub async fn input_scalar(
     request: &mut laravel::http::Request,
@@ -4056,9 +4105,8 @@ const MYSQL_ROWS: &str = r#"                if texts.iter().any(|v| !v.is_string
                 if name == "exists" { found >= needed } else { found == 0 }
 "#;
 
-/// `src/http/rules.rs`: PHP's validator (the template), its data, and the database's part when a
-/// rule asks for a row.
-fn rules_rs(app: &App) -> String {
+/// The tables and columns the app's `exists` and `unique` rules ask.
+pub fn rule_columns(app: &App) -> Vec<(String, String)> {
     let mut asked: Vec<(String, String)> = Vec::new();
     for f in app
         .inputs
@@ -4095,6 +4143,13 @@ fn rules_rs(app: &App) -> String {
             }
         }
     }
+    asked
+}
+
+/// `src/http/rules.rs`: PHP's validator (the template), its data, and the database's part when a
+/// rule asks for a row.
+fn rules_rs(app: &App) -> String {
+    let mut asked = rule_columns(app);
     let mysql = app.driver == Driver::MySql && !asked.is_empty();
     let database = if asked.is_empty() {
         "\n/// No rule of the app asks for a row.\nasync fn row_exists(_table: &str, _column: &str, _value: &Value, _skip: Option<(&str, &str)>) -> laravel::Result<bool> {\n    Err(not_translated(\"a row in a validation rule\"))\n}\n".to_owned()
@@ -4956,7 +5011,8 @@ fn reads_input(app: &App) -> bool {
 /// Laravel's 404 page). Where the `web` group keeps laravel-rust's CSRF check (no PHP session), the
 /// check reads `_token` from the query too (boot_php_input_csrf.rs). Any other app has none.
 fn php_input_boot(app: &App, refuses_404: bool) -> Option<String> {
-    if !reads_input(app) {
+    // PHP answers such a request where it has routes of the app's, and a boot test has no PHP.
+    if app.bridge.leaves_routes || !reads_input(app) {
         return None;
     }
     let (method, uri) = app.routes.web.iter().find_map(|r| {
@@ -6535,7 +6591,11 @@ fn stmt(s: &mut String, st: &S, depth: usize) {
         S::InTenant { .. } => {
             middleware_stmts(s, std::slice::from_ref(st), depth);
         }
-        S::App(a) => app_code::app_stmt(s, a, depth),
+        S::App(a) => {
+            let mut code = String::new();
+            app_code::app_stmt(&mut code, a, depth);
+            s.push_str(&upsert::unmarked(st, &code));
+        }
         S::Island { binds, muts, block } => {
             let code = services::island_block(block);
             let inner = format!("{ind}    ");
@@ -6650,19 +6710,26 @@ fn keyed_update(
         let _ = writeln!(s, "{ind}    let cognate_a{i} = {v};");
     }
     // PHP's model computes its value first, and stops being an integer before the row does.
-    for (i, (f, op, _)) in arith.iter().enumerate() {
-        let sign = if op.starts_with('+') { "add" } else { "sub" };
-        // PHP's `null + n` is `n`.
-        let null = if op.ends_with('?') {
-            ".unwrap_or(0)"
-        } else {
-            ""
-        };
-        let _ = writeln!(
-            s,
-            "{ind}    let cognate_n{i} = crate::php::column_{sign}({var}.{f}{null}, cognate_a{i})?;"
-        );
-    }
+    // Where the row can't take the sum either (`!`), the database says so, as in PHP.
+    let sum = |s: &mut String, refused: bool| {
+        for (i, (f, op, _)) in arith.iter().enumerate() {
+            if op.ends_with('!') != refused {
+                continue;
+            }
+            let sign = if op.starts_with('+') { "add" } else { "sub" };
+            // PHP's `null + n` is `n`.
+            let null = if op.contains('?') {
+                ".unwrap_or(0)"
+            } else {
+                ""
+            };
+            let _ = writeln!(
+                s,
+                "{ind}    let cognate_n{i} = crate::php::column_{sign}({var}.{f}{null}, cognate_a{i})?;"
+            );
+        }
+    };
+    sum(s, false);
     let mut sets: Vec<String> = values
         .iter()
         .enumerate()
@@ -6678,8 +6745,8 @@ fn keyed_update(
         arith
             .iter()
             .enumerate()
-            .filter(|(_, (_, op, _))| !op.ends_with('?'))
-            .map(|(i, (f, op, _))| format!("{f} {op} cognate_a{i}")),
+            .filter(|(_, (_, op, _))| !op.contains('?'))
+            .map(|(i, (f, op, _))| format!("{f} {} cognate_a{i}", op.trim_end_matches('!'))),
     );
     if !sets.is_empty() {
         let _ = writeln!(
@@ -6695,7 +6762,7 @@ fn keyed_update(
     for (i, (f, op, _)) in arith
         .iter()
         .enumerate()
-        .filter(|(_, (_, op, _))| op.ends_with('?'))
+        .filter(|(_, (_, op, _))| op.contains('?'))
     {
         let sign = if op.starts_with('+') { "+" } else { "-" };
         let _ = writeln!(
@@ -6704,11 +6771,12 @@ fn keyed_update(
             upsert::row_of(model, var)
         );
     }
+    sum(s, true);
     for (i, (f, _)) in values.iter().enumerate() {
         let _ = writeln!(s, "{ind}    {var}.{f} = cognate_v{i}.into();");
     }
     for (i, (f, op, _)) in arith.iter().enumerate() {
-        let value = if op.ends_with('?') {
+        let value = if op.contains('?') {
             format!("Some(cognate_n{i})")
         } else {
             format!("cognate_n{i}")
@@ -7397,7 +7465,7 @@ fn expr(e: &E) -> String {
             expr(key)
         ),
         E::FindJson { model, key, .. } => format!(
-            "match crate::errors::json_key_text(&{}) {{ Some(k) => {model}::find(k).await?, None => None }}",
+            "match crate::errors::json_key_text(&{})? {{ Some(k) => {model}::find(k).await?, None => None }}",
             expr(key)
         ),
         E::Service {

@@ -1447,6 +1447,8 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         } => {
             f(Visit::OwnConnection(model));
             each_call_in_filters(sets, f);
+            // The model's own sum may leave the integers even where the row's didn't: another
+            // request may have written the row since the model was read.
             if sets.iter().any(|(_, op, _)| op.starts_with(['+', '-'])) {
                 f(INT_ARITHMETIC);
             }
@@ -1474,7 +1476,7 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             value,
         } => {
             each_call(value, f);
-            if op.starts_with(['+', '-']) {
+            if op.starts_with(['+', '-']) && !op.ends_with('!') {
                 f(INT_ARITHMETIC);
             }
         }
@@ -1596,6 +1598,7 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             on_updated,
             changes,
             sent,
+            quiet: _,
         } => {
             f(Visit::OwnConnection(model));
             each_call_in_pairs(sent, f);

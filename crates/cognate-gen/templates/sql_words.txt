@@ -1,0 +1,27 @@
+select from where and or not in exists any all some on using as by with over partition filter within
+group having order limit offset distinct union intersect except between like ilike is case when then
+else end values set conflict key returning join left right inner outer cross natural lateral row
+cast convert numeric decimal varchar char character varying timestamp time date interval bit binary
+varbinary signed unsigned text integer bigint real double precision recursive materialized
+count sum avg min max total group_concat string_agg array_agg json_agg jsonb_agg json_arrayagg
+json_objectagg json_object_agg jsonb_object_agg bool_and bool_or every stddev variance
+coalesce ifnull nullif iif if greatest least lower upper length char_length octet_length
+character_length trim ltrim rtrim btrim substr substring left right concat concat_ws replace
+reverse repeat lpad rpad instr position strpos locate field elt find_in_set ascii hex unhex md5
+sha1 sha2 quote abs round ceil ceiling floor mod power pow sqrt sign trunc truncate random rand
+now curdate curtime current_date current_time current_timestamp utc_timestamp sysdate year month
+day hour minute second quarter week weekday dayofweek dayofmonth dayofyear dayname monthname
+date_format str_to_date date_add date_sub datediff timestampdiff timestampadd unix_timestamp
+from_unixtime last_day strftime datetime julianday unixepoch date_trunc date_part extract age
+to_char to_date to_timestamp to_number make_date make_interval split_part regexp_replace
+regexp_matches regexp_match regexp_like regexp_substr json_extract json_unquote json_quote
+json_length json_contains json_contains_path json_overlaps json_search json_keys json_type
+json_valid json_array json_object json_array_length json_each json_each_text json_extract_path
+json_extract_path_text json_build_object json_build_array jsonb_build_object jsonb_build_array
+jsonb_array_length jsonb_typeof json_typeof jsonb_exists jsonb_extract_path
+jsonb_extract_path_text jsonb_array_elements jsonb_array_elements_text json_array_elements
+json_array_elements_text to_json to_jsonb row_to_json array unnest cardinality array_length
+array_position generate_series row_number rank dense_rank percent_rank cume_dist ntile lag lead
+first_value last_value nth_value typeof printf format to_tsvector to_tsquery plainto_tsquery
+phraseto_tsquery websearch_to_tsquery ts_rank ts_rank_cd setweight match against database schema
+to_regclass current_schema version changes

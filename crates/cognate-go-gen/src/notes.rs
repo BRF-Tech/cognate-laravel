@@ -14,8 +14,7 @@ use cognate_gen::report::{Bridge, Gap, GapClass, Kind, Review, Status};
 use cognate_gen::target::OutFile;
 
 /// Why php/http_client.go may answer 501 once a request was sent.
-pub(crate) const HTTP_STOPS: &str =
-    "an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it";
+pub(crate) const HTTP_STOPS: &str = "a URL with a `{name}` in it";
 
 /// The construct of the gap every unit that needs the services layer gets.
 pub const SERVICES_GAP: &str = "services/islands: pending Cognate R2";

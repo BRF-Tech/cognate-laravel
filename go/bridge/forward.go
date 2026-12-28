@@ -608,6 +608,9 @@ func (c *Client) AnswerRouter(r *web.Request, fallback string) *web.Response {
 
 // forwarded is PHP's answer to r as send returns it, or the error a forward answers with.
 func forwarded(r *web.Request, send func(client ClientInfo) (*Forwarded, error)) *web.Response {
+	// Laravel Go reads 2 MiB of a body and 16 MiB of a multipart one. The forward has its own limits,
+	// on a request that leaves before the router as on ForwardRoutes.
+	r.SetLimits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit})
 	answer, err := send(ClientInfo{IP: r.IP(), Secure: r.IsSecure(), Host: r.Host})
 	if err != nil {
 		if refused, ok := errors.AsType[*RefusedError](err); ok {

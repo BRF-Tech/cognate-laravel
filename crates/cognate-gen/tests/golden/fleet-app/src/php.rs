@@ -1052,15 +1052,12 @@ pub fn sent_or_int(v: Option<Value>, default: i64) -> Value {
     v.unwrap_or_else(|| Value::from(default))
 }
 
-/// [`sent_or`] read as text; `false`, a list or an object answers 501.
+/// [`sent_or`] read as text; any other value than text answers 501.
 pub fn input_text_or(v: Option<Value>, default: impl Into<String>) -> laravel::Result<Option<String>> {
     match sent_or(v, default) {
         Value::Null => Ok(None),
-        Value::Bool(false) | Value::Array(_) | Value::Object(_) => Err(not_translated(
-            "`false`, a list or an object sent where the app reads a text",
-        )),
-        Value::Bool(true) => Ok(Some("1".to_owned())),
-        other => Ok(Some(plain_text(other))),
+        Value::String(text) => Ok(Some(text)),
+        _ => Err(not_translated("a value that isn't text sent where the app reads a text")),
     }
 }
 

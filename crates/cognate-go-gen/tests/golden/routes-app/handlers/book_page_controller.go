@@ -106,7 +106,7 @@ func BookPageControllerFound(r *web.Request, params []string) *web.Response {
 	}
 	cognate_go3 := cognate_go1
 	if php.Truthy(php.InputText(r, "shelf")) {
-		cognate_go4, err := php.IntKey(r, php.InputText(r, "shelf"), int64(64), "eq")
+		cognate_go4, err := php.IntKey(r, php.SentValue(php.InputOpt(r, "shelf")), int64(64), "eq")
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -137,7 +137,7 @@ func BookPageControllerFound(r *web.Request, params []string) *web.Response {
 	}
 	cognate_go11 := cognate_go9
 	if php.Truthy(php.InputText(r, "shelf")) {
-		cognate_go12, err := php.IntKey(r, php.InputText(r, "shelf"), int64(64), "eq")
+		cognate_go12, err := php.IntKey(r, php.SentValue(php.InputOpt(r, "shelf")), int64(64), "eq")
 		if err != nil {
 			return web.Fail(err)
 		}

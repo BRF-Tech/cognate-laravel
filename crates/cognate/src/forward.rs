@@ -556,6 +556,9 @@ pub fn from_laravel(request: laravel::axum::extract::Request) -> ForwardRequest 
 /// }
 /// ```
 ///
+/// A route registered like that keeps the framework's own limits (2 MiB of a body, 30 seconds).
+/// [`forward_routes`] takes them off.
+///
 /// The path must be under one of `COGNATE_BRIDGE_FORWARD`'s prefixes (else `404`), and under one
 /// of `cognate-bridge.forward.prefixes` on the PHP side. A [`ForwardContexts`] in the request's
 /// extensions (set by a middleware that resolved a tenant) makes PHP run it in that context.
@@ -661,6 +664,15 @@ pub fn forward_prefix(prefix: &str) -> String {
     }
 }
 
+/// Takes the framework's own limits off a route PHP answers: 2 MiB of a body, 16 MiB of a multipart
+/// one, and 30 seconds. `COGNATE_BRIDGE_FORWARD_MAX_BODY` and `COGNATE_BRIDGE_TIMEOUT` apply instead,
+/// as they do to the routes that leave before the router.
+#[cfg(feature = "laravel")]
+fn unlimited() -> impl laravel::http::IntoMiddleware {
+    use laravel::http::middleware::{LimitBody, LimitUploads, Timeout};
+    (LimitBody::none(), LimitUploads::none(), Timeout::none())
+}
+
 // A regular catch-all route would compete with the app's own root and
 // wildcard routes. It would also take wrong-method requests before the
 // router can answer 405 or OPTIONS. Keep this in the fallback table instead.
@@ -675,7 +687,9 @@ fn forward_fallback(route: &mut laravel::routing::Router) {
     route.group(|group| scoped = std::mem::take(group));
     std::mem::swap(
         route.fallback(forward_to_php),
-        scoped.any("{fallback}", forward_to_php),
+        scoped
+            .any("{fallback}", forward_to_php)
+            .middleware(unlimited()),
     );
 }
 
@@ -728,7 +742,7 @@ pub fn forward_routes_with_api_prefix(
     let mut registered = std::collections::BTreeSet::new();
     let mut add = |path: &str| {
         if registered.insert(path.to_owned()) {
-            route.any(path, forward_to_php);
+            route.any(path, forward_to_php).middleware(unlimited());
         }
     };
     for prefix in prefixes {

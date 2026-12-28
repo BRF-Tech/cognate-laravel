@@ -15,12 +15,13 @@ use cognate_gen::asks::Size;
 use cognate_gen::body::walk::reached;
 use cognate_gen::body::{Body, HParam, S, Ty};
 use cognate_gen::ir::{
-    App, BridgeWiring, Cors, Driver, JournalMode, MiddlewareRef, MiddlewareStub, Route,
+    App, BridgeWiring, Cors, Driver, FieldType, JournalMode, MiddlewareRef, MiddlewareStub, Route,
     RouteTarget, RuleValues, ServerZone,
 };
 use cognate_gen::php_ir::member_key;
 use cognate_gen::report::{Gap, GapClass, Kind};
 use cognate_gen::sifted::{Check, Probe, Source};
+use cognate_gen::target::marks::{self, Mark};
 use cognate_gen::target::{OutFile, Target};
 
 use crate::golang::{self, quote};
@@ -435,7 +436,7 @@ impl Target for LaravelGo {
                 source.replace_range(
                     start..end,
                     &format!(
-                        "{query}\n\t\t{judged}\n\t\t\treturn true\n\t\t}}\n\t\tcount, err := asked"
+                        "{query}\n\t\t{judged}\n\t\t\twholeNumbers(call, column, value)\n\n\t\t\treturn true\n\t\t}}\n\t\tcount, err := asked"
                     ),
                 );
                 let list = "\tcount, err := q.WhereIn(";
@@ -445,7 +446,7 @@ impl Target for LaravelGo {
                     "php/validate_database.go changed"
                 );
                 source =
-                    source.replace(list, &format!("\t{judged}\n\t\treturn true\n\t}}\n{list}"));
+                    source.replace(list, &format!("\t{judged}\n\t\twholeNumbers(call, column, list...)\n\n\t\treturn true\n\t}}\n{list}"));
             }
             if *path == "php/models.go" && app.driver == cognate_gen::ir::Driver::MySql {
                 source.push_str(include_str!(
@@ -1250,11 +1251,23 @@ impl Target for LaravelGo {
                 include_str!("../../templates/laravel-go/php/start_queue.go").to_owned(),
             );
         }
-        if app.bridge.looks() {
+        if app.bridge.leaves_routes {
+            let (runtime, test) = touched_go();
+            add("php/touched.go", runtime);
+            add("php/touched_test.go", test);
+        }
+        if leaves_routes(app) {
             add(
-                "php/look.go",
-                include_str!("../../templates/laravel-go/php/look.go").to_owned(),
+                "php/sums.go",
+                include_str!("../../templates/laravel-go/php/sums.go").to_owned(),
             );
+            add(
+                "php/sums_test.go",
+                include_str!("../../templates/laravel-go/php/sums_test.go").to_owned(),
+            );
+        }
+        if app.bridge.looks() {
+            add("php/look.go", look_go(app));
         }
         if !app.bridge.guards.is_empty() {
             add(
@@ -1641,6 +1654,21 @@ impl Target for LaravelGo {
             });
         }
         if http {
+            // Keep the decoders out of apps that never make an HTTP request.
+            for file in &mut out {
+                match file.path.as_str() {
+                    "go.mod" => file.contents.push_str(
+                        "\nrequire (\n\tgithub.com/andybalholm/brotli v1.3.0\n\tgithub.com/klauspost/compress v1.21.0\n)\n",
+                    ),
+                    "go.sum" => {
+                        let extra = include_str!("../../templates/laravel-go/http.sum");
+                        let mut lines: Vec<_> = file.contents.lines().chain(extra.lines()).collect();
+                        lines.sort_by_key(|line| line.split_once(' ').map(|(module, _)| module));
+                        file.contents = lines.join("\n") + "\n";
+                    }
+                    _ => {}
+                }
+            }
             out.push(OutFile {
                 path: "php/http_client.go".to_owned(),
                 contents: include_str!("../../templates/laravel-go/php/http_client.go")
@@ -1667,6 +1695,23 @@ impl Target for LaravelGo {
                     None
                 }
             });
+        }
+        if app.bridge.leaves_routes {
+            marks::mark(&mut out, MARKS);
+            for file in &mut out {
+                if let Some(driver) = file
+                    .contents
+                    .find("\nvar tenantDriver = ")
+                    .map(|at| at + 20)
+                {
+                    let end = driver + file.contents[driver..].find('\n').expect("a line");
+                    let watched = format!(
+                        "php.Watched{{Driver: {}, Default: true}}",
+                        &file.contents[driver..end]
+                    );
+                    file.contents.replace_range(driver..end, &watched);
+                }
+            }
         }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         out
@@ -1907,6 +1952,131 @@ fn uses_bridge(app: &App) -> bool {
 /// Whether some of the app's routes are left to PHP (`cognate_gen::php_routes`).
 fn leaves_routes(app: &App) -> bool {
     !app.bridge.routes.is_empty()
+}
+
+/// Where the runtime of an app with routes in PHP does something that can't be taken back, and what
+/// goes with it (`cognate_gen::target::marks`).
+pub const MARKS: &[Mark] = &[
+    Mark {
+        path: "php/http_client.go",
+        at: "\ttarget, err := requestURL(p.url)\n",
+        mark: "\tTouch(ctx, \"an HTTP request\")\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "php/storage.go",
+        at: "\t_ = os.MkdirAll(filepath.Dir(location), 0o755)\n",
+        mark: "\tTouch(r, \"a file\")\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "php/validate_files.go",
+        at: "\tif err := file.write(",
+        mark: "\tTouch(ctx, \"a file\")\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "php/queueing.go",
+        at: "\t\t_, err := q.Dispatch(on, job)\n",
+        mark: "\t\tTouch(r, \"a job\")\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "bridgeapp/session.go",
+        at: "\twritten, err := Client.SessionWriteFrom(",
+        mark: "\tphp.Touch(r, \"PHP's session\")\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "bridgeapp/websession.go",
+        at: "\tsaved, err := Client.SessionClose(",
+        mark: "\tphp.Touch(r, \"PHP's session\")\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "bridgeapp/websession.go",
+        at: "\t\tafter, err := Client.SessionTouchFrom(",
+        mark: "\t\tphp.Touch(r, \"PHP's session\")\n",
+        sometimes: false,
+    },
+    // It ends the session.
+    Mark {
+        path: "bridgeapp/sessionuser.go",
+        at: "\t\t\tafter, err := Client.SessionTouchUser(",
+        mark: "\t\t\tphp.Touch(r, \"PHP's session\")\n",
+        sometimes: false,
+    },
+    // The touch that saves it: the flash is gone then, and a remembered visitor has another ID.
+    Mark {
+        path: "bridgeapp/websession.go",
+        at: "\t// PHP holds the session of a remembered visitor too.\n",
+        mark: "\tif !left.held && !touched.Held && (touched.FlashConsumed || php.Remembered(r)) {\n\t\tphp.Touch(r, \"PHP's session\")\n\t}\n",
+        sometimes: false,
+    },
+    // PHP answers the request instead, with its session as it was.
+    Mark {
+        path: "bridgeapp/websession.go",
+        at: "\tcfg := sessionConfig(*touched.Config)\n\tid, res := left.close(",
+        mark: "\tif php.HandsOver(r, res) {\n\t\treturn res\n\t}\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "php/errors.go",
+        at: "\t\tr.Report(guard)\n",
+        mark: "\t\tStopped(r)\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "php/errors.go",
+        at: "\t\t// Where the generated code stops (a handler, a middleware or a service that fails\n",
+        mark: "\t\tStopped(r)\n",
+        sometimes: false,
+    },
+];
+
+/// `php/look.go`, with the columns of whole numbers the rules ask.
+fn look_go(app: &App) -> String {
+    let mut whole: Vec<String> = cognate_gen::target::laravel_rust::rule_columns(app)
+        .into_iter()
+        .filter(|(table, column)| {
+            let models = app.models.iter().filter(|m| m.table == *table);
+            models.flat_map(|m| &m.fields).any(|f| {
+                f.column.as_deref().unwrap_or(&f.name) == column
+                    && matches!(f.ty, FieldType::I64 | FieldType::I32 | FieldType::I16)
+            })
+        })
+        .map(|(table, column)| quote(&format!("{table}.{column}")))
+        .collect();
+    whole.sort();
+    whole.dedup();
+    marks::swap(
+        include_str!("../../templates/laravel-go/php/look.go"),
+        "var wholeColumns []string\n",
+        &format!("var wholeColumns = []string{{{}}}\n", whole.join(", ")),
+    )
+}
+
+/// `php/touched.go` and its test.
+fn touched_go() -> (String, String) {
+    let words = marks::SQL_KNOWN.trim_end().replace('\n', "\n\t");
+    let runtime = marks::swap(
+        include_str!("../../templates/laravel-go/php/touched.go"),
+        "\nSQL_KNOWN`",
+        &format!("\n\t{words}\n`"),
+    );
+    let mut test = format!(
+        "{HEADER}\npackage php\n\nimport \"testing\"\n\nfunc TestOnlyAPlainSelectOnlyReads(t *testing.T) {{\n\tfor _, c := range []struct {{\n\t\tsql   string\n\t\tmysql bool\n\t\tdoes  sqlEffect\n\t}}{{\n"
+    );
+    for (sql, mysql, does) in marks::SQL_CASES {
+        let does = match *does {
+            "Read" => "sqlReads",
+            "Write" => "sqlWrites",
+            _ => "sqlOther",
+        };
+        let _ = writeln!(test, "\t\t{{{}, {mysql}, {does}}},", quote(sql));
+    }
+    test.push_str("\t} {\n\t\tif got := sqlKind(c.sql, c.mysql); got != c.does {\n\t\t\tt.Errorf(\"%s: %d, not %d\", c.sql, got, c.does)\n\t\t}\n\t}\n}\n");
+    (format!("{HEADER}\n{runtime}"), test)
 }
 
 /// Whether the app can't start without PHP's address: it forwards prefixes or resolves tenants.
@@ -2415,7 +2585,7 @@ fn asked_field(field: &cognate_gen::asks::AskedField) -> String {
         "InputExact"
     };
     format!(
-        "\t\t\tphp.{reader}{pointer}[{go}](valid, {}, {})\n",
+        "\t\t\tif err := php.Asked(func() {{ php.{reader}{pointer}[{go}](valid, {}, {}) }}); err != nil {{\n\t\t\t\treturn err\n\t\t\t}}\n",
         quote(&field.key),
         field.or_null
     )
@@ -2458,9 +2628,36 @@ fn php_routes_go(app: &App) -> String {
             assert_eq!(s.matches(at).count(), 1, "bridgeapp/phproutes.go: {at}");
             s = s.replace(at, with);
         }
-        s.push_str(include_str!(
-            "../../templates/laravel-go/bridgeapp/phproutes_look.go"
-        ));
+        let look = include_str!("../../templates/laravel-go/bridgeapp/phproutes_look.go");
+        s.push_str(&if app.bridge.leaves_routes {
+            marks::swap(
+                look,
+                "		return toPHP(r, id)
+	}
+
+	return next(r)
+}
+",
+                "		return toPHP(r, id)
+	}
+	// The code may stop where only PHP knows the answer. PHP gets the request as it came then, once,
+	// when this app did nothing for it before (php/touched.go): what it was about to answer is
+	// dropped, its cookies too.
+	kept := r.Request.Clone(r.Context())
+	kept.Body, kept.GetBody, kept.ContentLength = io.NopCloser(bytes.NewReader(body)), nil, int64(len(body))
+	watched := r.WithContext(php.WatchRequest(r.Context()))
+	res := next(watched)
+	if !php.HandsOver(watched, res) {
+		return res
+	}
+
+	return toPHP(r.WithHTTP(kept), id)
+}
+",
+            )
+        } else {
+            look.to_owned()
+        });
         s.push_str(&asks);
     }
     let versioned: Vec<String> = app
@@ -4133,6 +4330,12 @@ fn bootstrap(
         Driver::Sqlite => "php.SQLite{Driver: sqlite.Driver}",
         Driver::Postgres => "php.Postgres{Driver: postgres.Driver}",
         Driver::MySql => "mysql.Driver",
+    };
+    let driver_var = if app.bridge.leaves_routes {
+        // It sees what a request does before PHP may get it (php/touched.go).
+        format!("php.Watched{{Driver: {driver_var}}}")
+    } else {
+        driver_var.to_owned()
     };
     fields.push(vec![
         "Drivers:".to_owned(),

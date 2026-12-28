@@ -36,6 +36,9 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
   requests the code would stop at: an id like `0x1F`, a text that is no case of the enum, a password over 72 bytes.
   Behind the connector too: the app sends such a request back, and the connector
   gives it to PHP.
+- **Code that stops hands over to PHP.** Where translated code meets a value only PHP has the answer for, and the request
+  did nothing up to there, PHP answers it from the start. Rows written
+  in a transaction are rolled back first. [What counts](docs/generate.md#routes-left-to-php).
 - **The check before PHP.** Rust, Go and the connector check the path, headers, sizes, JSON, forms and uploads of
   a request before they forward it, and PHP checks it again. It narrows the attack surface that reaches PHP. It
   doesn't replace the app's validation and authorization. [What passes](docs/bridge.md#the-check-before-php).
@@ -55,6 +58,21 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
   value the client sent.
 - A body is read and checked whole before it goes to PHP. A multipart form waits in a temporary file.
 - When PHP answers some of the routes with a session, the generated app uses PHP's session, as with `--session php`.
+
+### Fixed
+
+- **Uploads over 2 MiB to a package PHP answers** (Livewire's file uploads, for one) got `400` from the Rust app.
+  They now reach PHP up to `COGNATE_BRIDGE_FORWARD_MAX_BODY` (64 MiB), as they do from the Go app.
+  Laravel Rust's own route timeout no longer applies to these routes either: `COGNATE_BRIDGE_TIMEOUT` does.
+- **A number or `true` in a JSON body passed for text.** Where a handler or a middleware kept
+  `$request->input('key')`, `$request->key` or `$request['key']` in a variable, gave it to a `?string` parameter
+  or compared it with `===`, the generated Rust and Go apps read a JSON `7` as `"7"`. With `strict_types` PHP
+  answers `500` there and writes nothing; the app answered `200` and wrote its rows. The app now stops at such a
+  value before it uses it: PHP answers the request, or `501` without a bridge. Fields that a `string` rule had
+  checked, forms and query strings were never affected. This is in 0.1.0-beta.1: generate your app again with
+  this version. Your PHP code doesn't change.
+- `Model::find()` of a list, from a signed token's claim for one, found nothing where PHP finds a collection. It
+  stops now too.
 
 ## 0.1.0-beta.1 (2026-12-28)
 

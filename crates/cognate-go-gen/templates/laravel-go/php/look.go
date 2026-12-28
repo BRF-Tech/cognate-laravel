@@ -6,6 +6,7 @@ package php
 import (
 	"context"
 	"slices"
+	"strconv"
 
 	"go.laravel.com/web"
 )
@@ -27,6 +28,16 @@ func Stops(r *web.Request, asks func(r *web.Request) error) bool {
 
 		return asks(r)
 	}()) != nil
+}
+
+// Asked is what one read of the input stops at. An error PHP raises there too, as for a key the
+// request didn't send, is the code's to raise, and the reads after it are still asked.
+func Asked(read func()) (err error) {
+	defer func() { err = OnlyStops(err) }()
+	defer Raised(&err)
+	read()
+
+	return nil
 }
 
 // judgingKey marks the context of rules Judge runs.
@@ -56,4 +67,21 @@ func (v *validator) judged(key string, call ruleCall) bool {
 	v.message(key, call)
 
 	return true
+}
+
+// wholeColumns are the columns of whole numbers that `exists` and `unique` ask, with their table.
+var wholeColumns []string
+
+// wholeNumbers stops at a value that is no whole number's text, looked up among whole numbers:
+// PostgreSQL refuses it and MySQL reads a number out of it.
+func wholeNumbers(call ruleCall, column string, values ...any) {
+	if !slices.Contains(wholeColumns, call.params[0]+"."+column) {
+		return
+	}
+	for _, value := range values {
+		text := Str(value)
+		if number, err := strconv.ParseInt(text, 10, 64); err != nil || strconv.FormatInt(number, 10) != text {
+			untranslatedValue(call, value)
+		}
+	}
 }

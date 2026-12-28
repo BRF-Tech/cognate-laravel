@@ -852,13 +852,17 @@ pub fn json_get(value: &serde_json::Value, key: &str, strict: bool) -> laravel::
     }
 }
 
-/// A value from a PHP array as a text key (`Model::find($value)`): `None` for null.
-pub fn json_key_text(value: &serde_json::Value) -> Option<String> {
+/// A value from a PHP array as a text key (`Model::find($value)`): `None` for null. A list finds
+/// a collection in PHP, which the app doesn't take for a model: 501.
+pub fn json_key_text(value: &serde_json::Value) -> laravel::Result<Option<String>> {
     match value {
-        serde_json::Value::String(s) => Some(s.clone()),
-        serde_json::Value::Number(n) => Some(n.to_string()),
-        serde_json::Value::Bool(true) => Some("1".to_owned()),
-        _ => None,
+        serde_json::Value::String(s) => Ok(Some(s.clone())),
+        serde_json::Value::Number(n) => Ok(Some(n.to_string())),
+        serde_json::Value::Bool(true) => Ok(Some("1".to_owned())),
+        serde_json::Value::Array(_) | serde_json::Value::Object(_) => {
+            Err(crate::php::not_translated("`find()` of a list"))
+        }
+        _ => Ok(None),
     }
 }
 

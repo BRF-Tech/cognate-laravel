@@ -18,6 +18,7 @@ on:
       - 'go/**'
       - 'php/src/**'
       - 'php/tests/app-key/**'
+      - 'php/tests/login/**'
       - 'php/tests/session/**'
       - 'php/tests/fixtures/lodge-app/**'
       - 'composer.json'
@@ -32,6 +33,7 @@ on:
       - 'go/**'
       - 'php/src/**'
       - 'php/tests/app-key/**'
+      - 'php/tests/login/**'
       - 'php/tests/session/**'
       - 'php/tests/fixtures/lodge-app/**'
       - 'composer.json'
@@ -84,7 +86,7 @@ jobs:
           restore-keys: session-${{ runner.os }}-
       - run: composer validate --strict --no-check-publish --working-dir=php/tests/fixtures/lodge-app
       - name: Lint
-        run: find php/tests/session php/tests/fixtures/lodge-app -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find php/tests/session php/tests/login php/tests/fixtures/lodge-app -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Every state of a login, asked of PHP and of both programs
         env:
           RUSTFLAGS: -D warnings
@@ -100,6 +102,13 @@ jobs:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
           GOFLAGS: -mod=readonly
         run: bash php/tests/app-key/run.sh
+      - name: Logins the programs answer themselves, with every kind of stored hash
+        if: matrix.laravel == ''
+        env:
+          RUSTFLAGS: -D warnings
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
+          GOFLAGS: -mod=readonly
+        run: bash php/tests/login/run.sh
       - name: The bridge's own session tests on Laravel ${{ matrix.laravel }}
         if: matrix.laravel != ''
         working-directory: examples/medialibrary/php

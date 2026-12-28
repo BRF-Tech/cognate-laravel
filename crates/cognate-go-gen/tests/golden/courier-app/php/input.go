@@ -309,23 +309,22 @@ func InputFilled(v *any) bool {
 }
 
 // InputText is $request->input($key) read as text: nil when missing, null or empty (after the
-// global middleware). false, a list or an object answers 501: PHP keeps it, and it must not pass
-// for a null or a text.
+// global middleware). Any other value of a JSON body (a number, a boolean, a list) answers 501:
+// PHP keeps it as it is, and a string parameter refuses it.
 func InputText(r *web.Request, key string) *string {
 	switch v, _ := InputValue(r, key); v := v.(type) {
-	case bool:
-		if !v {
-			stop("false sent as " + key + ", which the app reads as text")
-		}
-	case Object, []any:
-		stop("a list or an object sent as " + key + ", which the app reads as text")
+	case nil:
+	case string:
+		return &v
+	default:
+		stop("a value that isn't text sent as " + key + ", which the app reads as text")
 	}
 
-	return InputScalar(r, key)
+	return nil
 }
 
-// InputScalar is InputText where PHP takes false, a list and an object as no text
-// ($request->boolean()).
+// InputScalar is InputText where PHP reads a number and true as their text, and false, a list and
+// an object as none ($request->boolean()).
 func InputScalar(r *web.Request, key string) *string {
 	v, ok := InputValue(r, key)
 	if !ok || v == nil {

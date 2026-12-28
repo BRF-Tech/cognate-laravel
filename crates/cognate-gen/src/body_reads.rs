@@ -320,6 +320,17 @@ pub(crate) fn steps_but(stmts: &[S], settled: &dyn Fn(Visit<'_>) -> bool) -> Vec
     out
 }
 
+/// The step of one place of a body, wherever it stands; a view is one here.
+pub(crate) fn step_of(v: Visit<'_>) -> Option<Step> {
+    match crate::sifted::key(v) {
+        Some((value, bits, _)) => Some(Step::Key {
+            text: crate::sifted::is_text(value),
+            bits,
+        }),
+        None => step(v, &early(&[], &[], 0, &[])),
+    }
+}
+
 fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
     if let Some(key) = set_connection(v) {
         return Some(Step::Connection(key.to_owned()));

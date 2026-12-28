@@ -21,6 +21,9 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/andybalholm/brotli"
+	"github.com/klauspost/compress/zstd"
 )
 
 // guzzleMajor is the PHP app's Guzzle, which names itself in the User-Agent.
@@ -710,17 +713,13 @@ func (p *HTTPRequest) send(ctx context.Context, method string, target *url.URL, 
 		return nil, unconnected(err)
 	}
 	defer res.Body.Close()
-	raw, err := io.ReadAll(res.Body)
+	raw, err := readHTTPBody(res.Body, maxHTTPBody)
 	if err != nil {
 		return nil, unread(res.StatusCode, err)
 	}
 	encoding := res.Header.Values("Content-Encoding")
 	if len(encoding) > 0 {
 		if raw, err = decoded(strings.Join(encoding, ","), raw); err != nil {
-			if gap := new(Exception); errors.As(err, &gap) {
-				return nil, err
-			}
-
 			return nil, unread(res.StatusCode, err)
 		}
 		// Guzzle renames both: the body isn't encoded any more.
@@ -735,13 +734,30 @@ func (p *HTTPRequest) send(ctx context.Context, method string, target *url.URL, 
 	return &HTTPResponse{status: res.StatusCode, header: res.Header, body: raw}, nil
 }
 
+const maxHTTPBody = 128 << 20
+
+var errHTTPBodyLimit = errors.New("HTTP response body exceeds the memory limit")
+
+func readHTTPBody(r io.Reader, limit int64) ([]byte, error) {
+	body, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if int64(len(body)) > limit {
+		return nil, errHTTPBodyLimit
+	}
+	return body, err
+}
+
 // decoded is a body without its encodings, as curl takes them off: the last one named first.
 func decoded(encodings string, raw []byte) ([]byte, error) {
+	return decodeHTTPBody(encodings, raw, maxHTTPBody)
+}
+
+func decodeHTTPBody(encodings string, raw []byte, limit int64) ([]byte, error) {
 	names := strings.Split(strings.ToLower(encodings), ",")
 	for i := len(names) - 1; i >= 0 && len(raw) > 0; i-- {
 		var plain io.Reader
 		var err error
-		switch name := strings.TrimSpace(names[i]); name {
+		name := strings.TrimSpace(names[i])
+		switch name {
 		case "", "identity", "none":
 			continue
 		case "gzip", "x-gzip":
@@ -751,13 +767,34 @@ func decoded(encodings string, raw []byte) ([]byte, error) {
 			if plain, err = zlib.NewReader(bytes.NewReader(raw)); err != nil {
 				plain, err = flate.NewReader(bytes.NewReader(raw)), nil
 			}
-		case "br", "zstd":
-			return nil, NotTranslatedHere("an HTTP client response encoded as " + name)
+		case "br":
+			plain = brotli.NewReader(bytes.NewReader(raw))
+		case "zstd":
+			var decoder *zstd.Decoder
+			decoder, err = zstd.NewReader(bytes.NewReader(raw), zstd.WithDecoderConcurrency(1), zstd.WithDecodeBuffersBelow(0), zstd.WithDecoderMaxMemory(maxHTTPBody))
+			if err == nil {
+				plain = decoder.IOReadCloser()
+			}
 		default:
 			err = errors.New("unrecognized content encoding " + name)
 		}
 		if err == nil {
-			raw, err = io.ReadAll(plain)
+			encoded := raw
+			raw, err = readHTTPBody(plain, limit)
+			if closer, ok := plain.(io.Closer); ok {
+				_ = closer.Close()
+			}
+			// curl returns the bytes already decoded when the input runs out.
+			if (name == "br" || name == "zstd") && errors.Is(err, io.ErrUnexpectedEOF) {
+				if name == "zstd" {
+					tail := unfinishedRawBlock(encoded)
+					if int64(len(raw))+int64(len(tail)) > limit {
+						return nil, errHTTPBodyLimit
+					}
+					raw = append(raw, tail...)
+				}
+				err = nil
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -767,9 +804,67 @@ func decoded(encodings string, raw []byte) ([]byte, error) {
 	return raw, nil
 }
 
+// curl streams an unfinished raw block's literals, while the Go decoder waits
+// for a whole block. Only on unexpected EOF, walk the frame and block lengths
+// to find that prefix. Never copy bytes from a compressed block or checksum.
+func unfinishedRawBlock(src []byte) []byte {
+	for len(src) > 0 {
+		var h zstd.Header
+		if h.Decode(src) != nil {
+			return nil
+		}
+		src = src[h.HeaderSize:]
+		if h.Skippable {
+			if uint64(h.SkippableSize) > uint64(len(src)) {
+				return nil
+			}
+			src = src[h.SkippableSize:]
+			continue
+		}
+		for {
+			if len(src) < 3 {
+				return nil
+			}
+			header := int(src[0]) | int(src[1])<<8 | int(src[2])<<16
+			src = src[3:]
+			size := header >> 3
+			if size > 128<<10 {
+				return nil
+			}
+			switch (header >> 1) & 3 {
+			case 0: // Raw.
+				if size > len(src) {
+					return src
+				}
+			case 1: // A run is stored as a single byte.
+				size = 1
+			case 3: // Reserved.
+				return nil
+			}
+			if size > len(src) {
+				return nil
+			}
+			src = src[size:]
+			if header&1 != 0 {
+				break
+			}
+		}
+		if h.HasCheckSum {
+			if len(src) < 4 {
+				return nil
+			}
+			src = src[4:]
+		}
+	}
+	return nil
+}
+
 // unread is a response whose body can't be read: PHP has its status by then, and Laravel throws a
 // failed one's RequestException. Past the time limit it is a failed connection all the same.
 func unread(status int, err error) error {
+	if errors.Is(err, errHTTPBodyLimit) || errors.Is(err, zstd.ErrDecoderSizeExceeded) {
+		return Thrown(errHTTPBodyLimit.Error(), "Error", "Throwable")
+	}
 	var late interface{ Timeout() bool }
 	if status < 400 || errors.Is(err, context.Canceled) || errors.As(err, &late) && late.Timeout() {
 		return unconnected(err)

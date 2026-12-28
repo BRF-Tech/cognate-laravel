@@ -247,6 +247,8 @@ impl ClassInfo {
 
 #[derive(Debug)]
 pub(crate) struct World {
+    /// [`Facts::php_answers`].
+    php_answers: bool,
     objects: objects::ObjectFacts,
     /// Positions of arguments that become fields of the constructed object.
     retained: BTreeMap<String, BTreeSet<usize>>,
@@ -1296,6 +1298,7 @@ pub fn analyze(facts: &Facts, owned: &BTreeSet<String>) -> Output {
     let known: BTreeSet<String> = parsed.iter().map(|(_, c, _)| c.fqn.clone()).collect();
     let mut taken_types = BTreeSet::new();
     let mut world = World {
+        php_answers: facts.php_answers,
         objects,
         retained: BTreeMap::new(),
         null_fields: BTreeMap::new(),
@@ -4239,8 +4242,32 @@ impl<'w> Tr<'w> {
         self.nd(K::Owned(bx(x)), &x.ty)
     }
 
+    /// The operation `x` on untyped values, when it is one of integers: past 64 bits that gives
+    /// PHP's float, which an `int` can't be.
+    fn past_int(&self, x: &X) -> Option<pi::Expr> {
+        let K::Rt { f, args } = &x.node.kind else {
+            return None;
+        };
+        let f = match f {
+            RtFn::IntAdd => RtFn::Add,
+            RtFn::IntSub => RtFn::Sub,
+            RtFn::IntMul => RtFn::Mul,
+            _ => return None,
+        };
+        if !self.world.php_answers {
+            return None;
+        }
+        let args = args.iter().flatten().cloned();
+        let args = args.map(|a| Some(self.to_value(&xn(a, T::Int))));
+        let args = args.collect();
+        Some(self.nd(K::Rt { f, args }, &T::Value))
+    }
+
     /// `x` as an untyped value, for a slot that only reads it.
     fn to_value(&self, x: &X) -> pi::Expr {
+        if let Some(e) = self.past_int(x) {
+            return e;
+        }
         self.nd(
             K::ToValue {
                 x: bx(x),
@@ -4252,6 +4279,9 @@ impl<'w> Tr<'w> {
 
     /// `x` as an untyped value of its own.
     fn to_value_owned(&self, x: &X) -> pi::Expr {
+        if let Some(e) = self.past_int(x) {
+            return e;
+        }
         self.nd(
             K::ToValue {
                 x: bx(x),

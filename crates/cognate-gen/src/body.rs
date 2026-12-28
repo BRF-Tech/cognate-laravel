@@ -68,7 +68,7 @@ pub mod resource;
 mod scope;
 #[path = "body_scope_args.rs"]
 mod scope_args;
-pub(crate) use reads::{steps, steps_but};
+pub(crate) use reads::{step_of, steps, steps_but};
 pub(crate) use scope::{BUILDER_METHODS, listed};
 #[path = "body_seed.rs"]
 pub mod seed;
@@ -76,6 +76,8 @@ pub mod seed;
 pub mod session;
 #[path = "body_soft.rs"]
 pub mod soft;
+#[path = "body_sums.rs"]
+mod sums;
 #[path = "body_thrown.rs"]
 pub(crate) mod thrown;
 #[path = "body_try.rs"]
@@ -2399,6 +2401,7 @@ pub fn translate(
         if let Some(at) = stmts.iter().position(|s| leaves(std::slice::from_ref(s))) {
             stmts.truncate(at + 1);
         }
+        t.settle_sums(&mut stmts);
         let mut parts = Vec::new();
         if let Some(after) = after_write {
             let valid = params.iter().find_map(|p| match p {
@@ -2691,6 +2694,7 @@ fn translate_unit_with(
     let counts = t.counts;
     mark_mutable_with(&mut stmts, &t.force_mut);
     if ok && t.gaps.is_empty() {
+        t.settle_sums(&mut stmts);
         t.worker.parts = reads::job_parts(&stmts, &marks);
         if t.uses_locale {
             // Outside a request PHP's locale is the configured one.

@@ -600,7 +600,7 @@
         "diff_key": "POST api/notes/{note}/preview",
         "php": "App\\Http\\Controllers\\NoteController@preview",
         "stops_after_write": [
-          "app/Http/Controllers/NoteController.php:38: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Http/Controllers/NoteController.php:38: a URL with a `{name}` in it"
         ]
       }
     },
@@ -745,7 +745,7 @@
         "methods": 1,
         "methods_translated": 1,
         "stops_after_write": [
-          "app/Http/Controllers/NoteController.php:38: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Http/Controllers/NoteController.php:38: a URL with a `{name}` in it"
         ]
       }
     },

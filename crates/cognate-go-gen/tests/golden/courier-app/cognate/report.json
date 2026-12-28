@@ -153,8 +153,8 @@
           "app/Http/Controllers/ParcelController.php:158: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
-          "app/Jobs/AskPartner.php:23: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it",
-          "app/Jobs/AskPartner.php:29: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Jobs/AskPartner.php:23: a URL with a `{name}` in it",
+          "app/Jobs/AskPartner.php:29: a URL with a `{name}` in it"
         ]
       }
     },
@@ -172,7 +172,7 @@
           "app/Http/Controllers/ParcelController.php:166: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
-          "app/Jobs/CallPartner.php:27: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Jobs/CallPartner.php:27: a URL with a `{name}` in it"
         ]
       }
     },
@@ -251,7 +251,7 @@
           "app/Http/Controllers/ParcelController.php:151: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
-          "app/Jobs/NotifyPartner.php:38: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Jobs/NotifyPartner.php:38: a URL with a `{name}` in it"
         ]
       }
     },
@@ -269,7 +269,7 @@
           "app/Http/Controllers/ParcelController.php:175: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
-          "app/Jobs/PollPartner.php:25: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Jobs/PollPartner.php:25: a URL with a `{name}` in it"
         ]
       }
     },
@@ -424,8 +424,8 @@
           "app/Http/Controllers/ParcelController.php:158: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
-          "app/Jobs/AskPartner.php:23: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it",
-          "app/Jobs/AskPartner.php:29: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Jobs/AskPartner.php:23: a URL with a `{name}` in it",
+          "app/Jobs/AskPartner.php:29: a URL with a `{name}` in it"
         ]
       }
     },
@@ -444,7 +444,7 @@
           "app/Http/Controllers/ParcelController.php:166: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
-          "app/Jobs/CallPartner.php:27: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Jobs/CallPartner.php:27: a URL with a `{name}` in it"
         ]
       }
     },
@@ -528,7 +528,7 @@
           "app/Http/Controllers/ParcelController.php:151: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
-          "app/Jobs/NotifyPartner.php:38: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Jobs/NotifyPartner.php:38: a URL with a `{name}` in it"
         ]
       }
     },
@@ -547,7 +547,7 @@
           "app/Http/Controllers/ParcelController.php:175: queue readiness depends on QUEUE_CONNECTION (driver and transaction timing)"
         ],
         "stops_after_write": [
-          "app/Jobs/PollPartner.php:25: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Jobs/PollPartner.php:25: a URL with a `{name}` in it"
         ]
       }
     },
@@ -718,8 +718,8 @@
         "methods": 1,
         "methods_translated": 1,
         "stops_after_write": [
-          "app/Jobs/AskPartner.php:23: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it",
-          "app/Jobs/AskPartner.php:29: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Jobs/AskPartner.php:23: a URL with a `{name}` in it",
+          "app/Jobs/AskPartner.php:29: a URL with a `{name}` in it"
         ]
       }
     },
@@ -735,7 +735,7 @@
         "methods": 1,
         "methods_translated": 1,
         "stops_after_write": [
-          "app/Jobs/CallPartner.php:27: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Jobs/CallPartner.php:27: a URL with a `{name}` in it"
         ]
       }
     },
@@ -777,7 +777,7 @@
         "methods": 1,
         "methods_translated": 1,
         "stops_after_write": [
-          "app/Jobs/NotifyPartner.php:38: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Jobs/NotifyPartner.php:38: a URL with a `{name}` in it"
         ]
       }
     },
@@ -793,7 +793,7 @@
         "methods": 1,
         "methods_translated": 1,
         "stops_after_write": [
-          "app/Jobs/PollPartner.php:25: an HTTP client response encoded as `br` or `zstd`, or a URL with a `{name}` in it"
+          "app/Jobs/PollPartner.php:25: a URL with a `{name}` in it"
         ]
       }
     },

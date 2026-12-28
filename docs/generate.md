@@ -1161,7 +1161,8 @@ routes) isn't translated: those routes are forwarded whole and PHP runs it there
   `crate::http::middleware::{set_attribute, attribute}`);
 - `$request->input('key')`: the text PHP reads after its global `TrimStrings` and
   `ConvertEmptyStringsToNull` (the JSON or form body's field before the query string's, trimmed,
-  null when missing or empty; 501 for `false`, a list or an object, which PHP keeps as they are).
+  null when missing or empty; 501 for a number, a boolean, a list or an object of a JSON body,
+  which PHP keeps as they are: a `string` parameter refuses them, `===` finds them different).
   The body is read and put back for the rest of the request
   (`crate::http::middleware::input_text`). `$a ?: $b` is lazy, so the body is only read when PHP
   reads it. An answer has the value as it was sent, `7` or `true` as well as text, with a
@@ -1268,12 +1269,29 @@ A route is the generated app's only when it is translated in full. PHP answers e
 start, whole, through the bridge:
 
 - a route that isn't translated, or only in part, and one the target's router can't register;
-- a translated route with code that may answer 501 to some request or some row: a value only PHP converts,
-  a [guard](#run-time-guards), a [501 after a write](#a-501-after-a-write). Input is the one exception, below;
+- a translated route with code that may stop after it did something that can't be taken back (a
+  [501 after a write](#a-501-after-a-write)), or with a [guard](#run-time-guards);
 - a throttled route, and the others [the connector's table](connector.md) gives to PHP. The owners are the same.
 
-The choice is made when the app is generated. Nothing is handed to PHP halfway through a request, so nothing
-runs twice.
+The choice is made when the app is generated. One kind of request changes hands later: one the app's code stops
+at before it did anything.
+
+**Code that stops.** Translated code may meet a value only PHP has the answer for: a text with wide characters in
+`Str::limit()`, a stored date in a form it doesn't read. When the request did nothing up to there, the app
+drops what it was about to answer, its cookies too, and PHP gets the request as it came, once.
+
+- **What counts as something.** A row written outside a transaction, a commit, a statement the app doesn't know to
+  be a plain `SELECT`, a write on another connection, a job, an HTTP request, a file, the cache on another store
+  than the database, a call of PHP's code, a session that is saved or ended. Each is noted before it
+  happens. After one of them PHP doesn't get the request, and the answer is `501`.
+- **Transactions.** Rows written in a transaction count from the outermost commit on. A stop inside it rolls back
+  first, and if the rollback fails, PHP doesn't get the request. On MySQL a table whose engine has no transactions
+  counts at once.
+- **Sanctum's `last_used_at`.** The write of the token's last use doesn't count when nothing listens to it. PHP makes
+  it again, so the token's row is updated once more than usual.
+- **The session.** A page whose code or view is known to stop at some value holds PHP's session until it is through,
+  one more call of the bridge, so that PHP still finds the flash.
+- **A session of the app's own** isn't PHP's to read: a route with one keeps its `501`.
 
 **Input only PHP can judge.** A translated route may read input the generated app can't read as PHP does: a list
 where the code reads text, a date only PHP's validator knows. The app stays the route's owner and looks at such a
@@ -1300,6 +1318,8 @@ too, under a comment of its own: for some requests there only PHP's router can t
 
 - **Session.** When PHP answers some of the routes with a session and the app the others, both use PHP's
   session, as with `--session php`.
+- **`AuthenticateSession`.** The middleware (`authenticateSessions()` in `bootstrap/app.php`) is translated only
+  together with PHP's session. In an app with a session of its own, every route behind it is PHP's.
 - **Without PHP.** An app that uses the bridge for nothing else starts without `COGNATE_BRIDGE_URL`. It logs one
   warning, and these routes, and input only PHP can judge, answer 501.
 - **When no route is left to PHP,** the app looks at the input all the same. A route with a session is the
@@ -1307,11 +1327,16 @@ too, under a comment of its own: for some requests there only PHP's router can t
   `--session php`.
 - **The report.** Such a route is `forwarded`, with the reason first. `routes.php` has how many there are, which of
   them are translated (`translated`), the app's own routes on PHP's list (`listed_too`), the ones whose input it
-  looks at first (`looked_at`), and the app's routes that may still answer 501 (`may_answer_501`: only
+  looks at first (`looked_at`), the ones with code known to stop (`may_stop`), and the app's routes that may still answer 501 (`may_answer_501`: only
   the ones with a session, when no route is PHP's). The command prints them.
 - **Services.** A route that calls a service of yours is the app's when nothing in the service, or in what it runs,
   can answer 501: an integer that may overflow, a number the PHP versions you admit treat differently, a setting that
   isn't read. The report names the operation and its place.
+- **Integers past 64 bits.** PHP goes on with a float there. A sum that can't get that far (columns of 32 bits, the
+  clock, a count) leaves no route to PHP, and neither does one whose float ends in an error of PHP's: `+=` right
+  before `save()` on PostgreSQL, whose column refuses it, and an `int` parameter that is given it. The app raises
+  that error. A model's `increment()` still leaves its route to PHP: another request may have changed the row, and
+  the model's own sum is then past what the column holds.
 - **The PHP version.** PHP's versions round, convert and trim some values differently. An app whose composer.json
   admits several has such a route answered by PHP. Say with `--php=8.4` which one runs, and the route is the app's.
   PHP answers it until its signed health answer names that version, once for each process. If PHP runs another one it
@@ -1322,10 +1347,10 @@ too, under a comment of its own: for some requests there only PHP's router can t
   once and doesn't start without it: a database connection a setting names, and the queue connection its routes' jobs
   go to, with its tables. The error names the setting. Run `migrate` first; a command that doesn't serve skips the
   queue's check.
-- **What can still answer 501.** What no analysis of the app sees: a stored value PHP wrote in a form the app
-  doesn't read, and a table that goes away while the app runs. Behind
-  [the connector](connector.md) the app looks at the input too, and sends such a request back to the connector,
-  which gives it to PHP.
+- **What can still answer 501.** A value no analysis of the app foresees, met after the request did something:
+  a stored value PHP wrote in a form the app doesn't read, read after a write. Before it, PHP answers.
+- **Behind [the connector](connector.md)** the app sends such a request, and one whose input only PHP can judge, back
+  to the connector, which gives it to PHP.
 
 Generate an app that is to run without PHP with `--untranslated=501`. The rest of this page says what answers
 501 there.

@@ -21,7 +21,7 @@ func TextKeyControllerAsked(r *web.Request, params []string) *web.Response {
 	if why := php.InputNotHere(r); why != "" {
 		return web.Fail(php.NotTranslatedHere(why))
 	}
-	cognate_go1, err := php.IntKey(r, php.InputText(r, "id"), int64(64), "eq")
+	cognate_go1, err := php.IntKey(r, php.SentValue(php.InputOpt(r, "id")), int64(64), "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -41,7 +41,7 @@ func TextKeyControllerAskedFound(r *web.Request, params []string) *web.Response 
 	if why := php.InputNotHere(r); why != "" {
 		return web.Fail(php.NotTranslatedHere(why))
 	}
-	cognate_go1, err := php.IntKey(r, php.InputText(r, "id"), int64(64), "eq")
+	cognate_go1, err := php.IntKey(r, php.SentValue(php.InputOpt(r, "id")), int64(64), "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -67,7 +67,7 @@ func TextKeyControllerAskedShelf(r *web.Request, params []string) *web.Response 
 	if why := php.InputNotHere(r); why != "" {
 		return web.Fail(php.NotTranslatedHere(why))
 	}
-	cognate_go1, err := php.IntKey(r, php.InputText(r, "id"), int64(64), "eq")
+	cognate_go1, err := php.IntKey(r, php.SentValue(php.InputOpt(r, "id")), int64(64), "eq")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -195,7 +195,7 @@ func TextKeyControllerMaybe(r *web.Request, params []string) *web.Response {
 	}
 	cognate_go1 := model.Query[models.Book]().OrderBy("id")
 	if php.Truthy(php.InputText(r, "id")) {
-		cognate_go2, err := php.IntKey(r, php.InputText(r, "id"), int64(64), "eq")
+		cognate_go2, err := php.IntKey(r, php.SentValue(php.InputOpt(r, "id")), int64(64), "eq")
 		if err != nil {
 			return web.Fail(err)
 		}

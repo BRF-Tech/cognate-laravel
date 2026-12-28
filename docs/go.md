@@ -710,8 +710,11 @@ JSON and headers, over HTTP/1.1 with Guzzle's `User-Agent` and redirects. `Http:
 without one are a `ConnectionException`, a URL `parse_url()` can't read is Guzzle's
 `MalformedUriException`, and a body in an encoding curl doesn't know is a `ConnectionException`, or
 the failed response's `RequestException`. Where Guzzle 7 and 8 differ, the client follows the one the
-app has. `gzip` and `deflate` are decoded. `br` and `zstd`, which
-curl may be built with, answer 501. So do a URL with a `{name}` in it, and reading the text of an
+app has. The client decodes `gzip`, `deflate`, `br` and `zstd`, removing the last encoding first.
+Only apps using the HTTP client need the Brotli and Zstandard modules. The client limits the
+response body and each decoding step to 128 MiB. Exceeding that limit raises an error (500).
+A URL with a `{name}`
+in it still answers 501, as does reading the text of an
 error that curl words, or that Guzzle words anew from release to release. A
 replayed request gets the answers it was recorded with and sends nothing.
 

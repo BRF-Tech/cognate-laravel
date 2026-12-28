@@ -167,6 +167,20 @@ pub fn php_session_module(app: &App) -> String {
     } else {
         READ_QUERY
     });
+    if app.bridge.leaves_routes {
+        for (at, with) in [
+            (
+                "    // StartSession::saveSession(), after the action and its error page: the one save of a\n",
+                "    if crate::php_touched::hands_over().await {\n        // PHP answers the request instead (src/php_routes.rs), with its session as it was.\n        return Ok(response);\n    }\n    // StartSession::saveSession(), after the action and its error page: the one save of a\n",
+            ),
+            (
+                "    *response = laravel::http::IntoResponse::into_response(error);\n",
+                "    if error\n        .downcast_ref::<crate::errors::Exception>()\n        .is_some_and(|e| e.classes == crate::errors::NOT_TRANSLATED)\n    {\n        crate::php_touched::stopped();\n    }\n    *response = laravel::http::IntoResponse::into_response(error);\n",
+            ),
+        ] {
+            s = super::marks::swap(&s, at, with);
+        }
+    }
     s.push_str(&csrf_const(app));
     s.push_str(&session_user(app));
     let strings = |list: &[String]| list.iter().map(|x| lit(x)).collect::<Vec<_>>().join(", ");
@@ -741,6 +755,31 @@ pub fn php_routes(app: &App) -> String {
             "../../templates/laravel-rust/php_routes_look.rs"
         ));
         s.push_str(&asks(app));
+    }
+    if app.bridge.leaves_routes && app.bridge.looks() {
+        for (at, with) in [
+            (
+                "    let Some(route) = request.extension::<ForwardRoute>().cloned() else {\n        return Ok(next.run(request).await);\n    };\n",
+                "    let request = match answer(request, next).await {\n        ControlFlow::Break(response) => return Ok(response),\n        ControlFlow::Continue(request) => request,\n    };\n    let Some(route) = request.extension::<ForwardRoute>().cloned() else {\n        return Err(laravel::abort(500));\n    };\n",
+            ),
+            (
+                "use std::sync::LazyLock;\n",
+                "use std::ops::ControlFlow;\nuse std::sync::LazyLock;\n",
+            ),
+            (
+                "    let copy = match body {\n",
+                "    let kept = body.clone().map(|body| Kept(parts.clone(), body));\n    let copy = match body {\n",
+            ),
+            (
+                "        parts.extensions.insert(ForwardRoute::Named(id.to_owned()));\n    }\n",
+                "        parts.extensions.insert(ForwardRoute::Named(id.to_owned()));\n    } else if let Some(kept) = kept {\n        parts.extensions.insert(kept);\n    }\n",
+            ),
+        ] {
+            s = super::marks::swap(&s, at, with);
+        }
+        s.push_str(include_str!(
+            "../../templates/laravel-rust/php_routes_again.rs"
+        ));
     }
     let versioned: Vec<&str> = app
         .bridge

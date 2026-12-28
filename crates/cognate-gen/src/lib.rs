@@ -28,6 +28,7 @@ pub mod diff_coverage;
 pub mod disks;
 pub mod dont_flash;
 pub mod dynamic;
+pub mod effects;
 pub mod enums;
 pub mod error_ir;
 pub mod error_pages;
@@ -54,6 +55,7 @@ pub mod models;
 pub mod mysql;
 mod mysql_queries;
 pub mod names;
+mod number_use;
 /// Not an API: public only for the two commands, which run all of `generate` on it.
 #[doc(hidden)]
 pub mod own_stack;
@@ -71,6 +73,33 @@ pub mod php_routes;
 /// The generated crate's PHP rules that differ between versions, as the translator needs them.
 #[path = "../templates/laravel-rust/php_version.rs"]
 mod php_version;
+/// The generated crate's sums of a column, tested here.
+#[cfg(test)]
+mod php_sums {
+    include!("../templates/laravel-rust/php_sums.rs");
+
+    #[test]
+    fn a_column_holds_its_sum_or_says_why() {
+        assert_eq!(sum_to_save(40, 2, false, 64), Ok(42));
+        assert_eq!(sum_to_save(i64::MIN, 1, true, 64), Ok(i64::MIN));
+        let past = 9_223_372_036_854_775_808.0;
+        for (a, b, minus, bits, why) in [
+            (i64::MAX, 1, false, 64, Unsaved::Float(past)),
+            (-2, i64::MAX, true, 64, Unsaved::Float(-past)),
+            (i64::MAX, i64::MIN, true, 64, Unsaved::Float(past * 2.0)),
+            (
+                i64::from(i32::MAX),
+                1,
+                false,
+                32,
+                Unsaved::Range(1 << 31, "integer"),
+            ),
+            (-32_768, 1, true, 16, Unsaved::Range(-32_769, "smallint")),
+        ] {
+            assert_eq!(sum_to_save(a, b, minus, bits), Err(why));
+        }
+    }
+}
 pub mod queue_redis;
 pub mod queue_sites;
 mod relation_keys;
@@ -84,9 +113,12 @@ pub mod schema;
 mod service_stops;
 pub mod services;
 pub mod sifted;
+#[cfg(test)]
+mod stop_sites;
 pub mod target;
 mod tenancy;
 pub mod unparsed;
+pub mod untraced;
 pub mod uri;
 pub mod view_files;
 pub mod view_ns;
@@ -270,10 +302,16 @@ fn render_rust(analysis: Analysis) -> Generated {
     });
     let queues = queue_sites::readiness(&analysis.app);
     let late = late::found(&analysis.app, None);
+    let effects = if analysis.app.bridge.leaves_routes {
+        effects::stops(&analysis.app, None)
+    } else {
+        Default::default()
+    };
     let mut generated = render(analysis, &target::default_target());
     route_order_notes(&mut generated, &not_here);
     guards::note(&mut generated.report, &guards);
     late::note(&mut generated.report, &late);
+    effects::note(&mut generated.report, &effects);
     if !queues.is_empty() {
         queue_sites::note(&mut generated.report, &queues);
         generated.report.finish();
@@ -381,6 +419,7 @@ fn analyze_with_models(
     }
     let driver = db.database()?;
     facts.mysql = driver == ir::Driver::MySql;
+    facts.php_answers = options.untranslated == Untranslated::Php;
     let mysql = if driver == ir::Driver::MySql {
         Some(ir::MySqlMigration {
             statements: mysql::ddl(&db)?,
@@ -924,6 +963,9 @@ fn analyze_with_models(
     // The calls that round a float, when the app's PHP versions round some differently.
     app.guards = guards::read(&facts, &app, &units);
     app.bridge.leaves_routes = options.untranslated == Untranslated::Php;
+    if app.bridge.leaves_routes {
+        app.bridge.untraced = untraced::found(&app);
+    }
     app.bridge.php = options.php.map(|(major, minor)| format!("{major}.{minor}"));
     let mut review_items = r.review;
     if php_session && let Some(item) = csrf::review(&app.csrf) {

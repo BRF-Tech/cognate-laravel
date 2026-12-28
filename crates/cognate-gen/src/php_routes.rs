@@ -1,9 +1,10 @@
 //! Which of the app's routes PHP answers (docs/generate.md, "Routes left to PHP").
 //!
-//! A route is the generated app's only when no request can get a 501 from its code. Every other
-//! one is PHP's from the start: a stub, a route the target's router can't register, and a
-//! translated one whose code may stop at some value ([`crate::late::anywhere`]). Nothing is decided
-//! again when a request comes: a handler that stopped halfway can't be run a second time in PHP.
+//! A route is the generated app's only when no request can get a 501 from it. Every other one is
+//! PHP's from the start: a stub, a route the target's router can't register, and a translated one
+//! whose code may stop at some value ([`crate::late::anywhere`]) after it did something that can't
+//! be taken back ([`crate::effects`]). Where it did nothing yet, PHP answers the request that
+//! stopped, from the start and once: the app watches what its code does (`target/marks.rs`).
 //!
 //! The input is the one thing only the request tells. The app looks at it before any of its code
 //! runs, and a request whose input that code would stop at goes to PHP as it came ([`asks`]).
@@ -18,13 +19,16 @@ use std::fmt::Write as _;
 
 use serde_json::{Value, json};
 
+use crate::body::S;
+use crate::body::walk::{Visit, each_call_in_stmts};
 use crate::connector::{self, PHP, Table};
 use crate::facts::{Facts, PhpRoute, load_routes};
-use crate::ir::FrontRoute;
+use crate::ir::{App, FrontRoute, RouteTarget, SessionWriter};
 use crate::report::{self, Bridge, Bridged, Kind, NeedsPhp, Report, RouteWhy, Status};
 use crate::schema::DbSchema;
 use crate::{
-    Analysis, Error, Generated, Options, Result, Untranslated, asks, guards, late, route_order,
+    Analysis, Error, Generated, Options, Result, Untranslated, asks, blade, effects, guards, late,
+    route_order,
 };
 
 /// What the rule needs to know of a target.
@@ -90,7 +94,8 @@ pub fn settle(
         any.php = None;
         let mut analysis = analyze(&any, load()?, schema.clone())?;
         check_at_start(&mut analysis);
-        let plan = Plan::of(&routes, &analysis, front, &BTreeMap::new(), render)?;
+        // One that would stop there goes on as one version does once that is told.
+        let plan = Plan::of(&routes, &analysis, front, None, render)?;
         let mut found: BTreeMap<String, Vec<String>> = plan
             .routes
             .into_iter()
@@ -102,18 +107,31 @@ pub fn settle(
         }
         Ok(found)
     };
-    let mut plan = Plan::of(&routes, &analysis, front, &of_version(options)?, render)?;
+    let mut plan = Plan::of(
+        &routes,
+        &analysis,
+        front,
+        Some(&of_version(options)?),
+        render,
+    )?;
     if plan.splits_session {
         // Both sides answer pages of one visitor: the app keeps PHP's session.
         let mut shared = options.clone();
         shared.php_session = true;
         analysis = analyze(&shared, load()?, schema.clone())?;
         check_at_start(&mut analysis);
-        plan = Plan::of(&routes, &analysis, front, &of_version(&shared)?, render)?;
+        plan = Plan::of(
+            &routes,
+            &analysis,
+            front,
+            Some(&of_version(&shared)?),
+            render,
+        )?;
     }
     if plan.routes.iter().any(|r| r.php || r.looked_at) {
         analysis.app.bridge.routes.clone_from(&plan.routes);
         analysis.app.bridge.asks = std::mem::take(&mut plan.asks);
+        hold_sessions(&mut analysis.app);
     }
     let bridge = analysis.app.bridge.clone();
     let mut generated = render(analysis);
@@ -121,6 +139,122 @@ pub fn settle(
     generated.report.warnings.extend(keyed);
     generated.report.needs_php = NeedsPhp::of(&bridge, &generated.report.units);
     Ok(generated)
+}
+
+/// What a converted view calls that may stop: at a text with wide characters, a number past the
+/// integers, a date in another language, a font manifest, a value of a route's or a comparison's it
+/// doesn't follow. A view that only prints stops at a list alone, which PHP can't print either.
+const VIEW_STOPS: [&str; 9] = [
+    "php_limit(",
+    "php_arith(",
+    "php_diff_for_humans(",
+    "php_date(",
+    "php_fonts(",
+    "|php_js",
+    "php_route(",
+    "php_compare(",
+    "php_enum(",
+];
+
+/// The routes of a page whose view, or one it uses, may stop ([`VIEW_STOPS`]).
+fn stopping_views(app: &App) -> BTreeSet<String> {
+    let templates: BTreeMap<&str, &str> = app
+        .views
+        .iter()
+        .filter_map(|(path, t)| Some((path.strip_prefix("resources/views/")?, t.as_str())))
+        .collect();
+    let mut found: BTreeSet<&str> = templates
+        .iter()
+        .filter(|(_, t)| VIEW_STOPS.iter().any(|call| t.contains(call)))
+        .map(|(file, _)| *file)
+        .collect();
+    loop {
+        let users: Vec<&str> = templates
+            .iter()
+            .filter(|(file, t)| {
+                !found.contains(*file) && found.iter().any(|f| t.contains(&format!("\"{f}\"")))
+            })
+            .map(|(file, _)| *file)
+            .collect();
+        if users.is_empty() {
+            break;
+        }
+        found.extend(users);
+    }
+    let mut out = BTreeSet::new();
+    if found.is_empty() {
+        return out;
+    }
+    late::visit_routes(app, |id, module, function, _, _| {
+        let Some((_, t)) = late::translated_handler(app, module, function) else {
+            return;
+        };
+        let (mut stops, mut open, mut calls) = (false, BTreeSet::new(), Vec::new());
+        let mut look = |stmts: &[S], calls: &mut Vec<String>| {
+            each_call_in_stmts(stmts, &mut |v| match v {
+                Visit::View(name) => {
+                    stops |= found.contains(blade::view_file(name).as_str());
+                }
+                Visit::ViewComputed { views, .. } => {
+                    stops |= views
+                        .iter()
+                        .any(|v| found.contains(blade::view_file(v).as_str()));
+                }
+                Visit::Call { function, .. } => calls.push(function.to_owned()),
+                _ => {}
+            });
+        };
+        look(&t.stmts, &mut calls);
+        while let Some(name) = calls.pop() {
+            if open.insert(name.clone())
+                && let Some(f) = app.app_fns.iter().find(|f| f.rust == name)
+                && let Ok(body) = &f.body
+            {
+                look(body, &mut calls);
+            }
+        }
+        if stops {
+            out.insert(id);
+        }
+    });
+    out
+}
+
+/// A `web` page whose code may stop holds PHP's session as one that writes it does: nothing of the
+/// session is saved before PHP answers the request instead, and it finds its flash.
+fn hold_sessions(app: &mut App) {
+    let held = |app: &App| {
+        let mut writers = app.session_writers.clone();
+        late::visit_routes(app, |id, _, _, r, _| {
+            let stops = app.bridge.routes.iter().any(|f| f.stops && f.id == id);
+            let web = app.routes.web.iter().any(|w| std::ptr::eq(w, r));
+            if !stops || !web || !r.methods.iter().any(|m| m == "GET") {
+                return;
+            }
+            let bare = match &r.target {
+                RouteTarget::Handler { .. } => None,
+                RouteTarget::Dispatch { function } => app
+                    .dispatchers
+                    .iter()
+                    .find(|d| &d.function == function)
+                    .and_then(|d| d.bare_uri.clone()),
+            };
+            for uri in std::iter::once(r.uri.clone()).chain(bare) {
+                let writer = SessionWriter {
+                    methods: r.methods.clone(),
+                    uri,
+                    domain: r.domain.clone(),
+                };
+                if !writers.contains(&writer) {
+                    writers.push(writer);
+                }
+            }
+        });
+        writers
+    };
+    let ordered = held(&app.in_php_order());
+    app.session_writers = held(app);
+    app.rust_order.session_writers = ordered;
 }
 
 /// What only the environment decides, the same for every request: the app checks it once when it
@@ -166,7 +300,7 @@ struct Plan {
 
 /// The routes outside the `web` group whose code logs in or out, by `connector::route_id`: it has
 /// no remember cookie there.
-fn logins_elsewhere(app: &crate::ir::App) -> BTreeMap<String, String> {
+fn logins_elsewhere(app: &App) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     late::visit_routes(app, |id, module, function, r, _| {
         let web = app.routes.web.iter().any(|w| std::ptr::eq(w, r));
@@ -197,11 +331,13 @@ fn table(routes: &[PhpRoute], report: &Value, target: &str) -> Result<Table> {
 }
 
 impl Plan {
+    /// `of_version`: the routes that are PHP's when its version isn't told; `None` asks for those,
+    /// so that every route whose code may stop is.
     fn of(
         routes: &[PhpRoute],
         analysis: &Analysis,
         front: Front,
-        of_version: &BTreeMap<String, Vec<String>>,
+        of_version: Option<&BTreeMap<String, Vec<String>>>,
         render: &dyn Fn(Analysis) -> Generated,
     ) -> Result<Plan> {
         let report = render(analysis.clone()).report;
@@ -212,10 +348,39 @@ impl Plan {
         let stops = late::anywhere(&analysis.app, front.http);
         let asked = asks::of(&analysis.app);
         let logins = logins_elsewhere(&analysis.app);
+        let own_session = report.session == Some("own");
+        let hidden = |r: &PhpRoute| r.uri.split('/').next() == Some(BRIDGE);
+        let raw = serde_json::to_value(&report)
+            .map_err(|e| Error::new(format!("can't read the report: {e}")))?;
+        // PHP can answer a request that stopped: it did nothing before, and PHP knows its session.
+        let done = effects::stops(&analysis.app, front.http);
+        let with_session: BTreeSet<String> = if own_session {
+            let table = table(routes, &raw, front.name)?;
+            let session = table.routes.into_iter().filter(|r| r.session);
+            session.map(|r| r.id).collect()
+        } else {
+            BTreeSet::new()
+        };
+        let known = of_version.is_some();
+        let hands_over = |id: &str| known && !done.contains_key(id) && !with_session.contains(id);
+        let of_version = of_version.cloned().unwrap_or_default();
+        let mut handed: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut stopping: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for r in &ordered {
             let id = connector::route_id(&r.methods, r.domain.as_deref(), &r.uri);
-            if let Some(whys) = stops.get(&id) {
+            if let Some(whys) = stops.get(&id)
+                && hands_over(&id)
+                && !hidden(r)
+            {
+                handed.insert(id.clone(), whys.clone());
+            } else if let Some(whys) = stops.get(&id) {
+                stopping
+                    .entry(format!("route:{}", r.label()))
+                    .or_default()
+                    .extend(whys.iter().cloned());
+            } else if let Some(whys) = done.get(&id).filter(|_| known) {
+                // Only what it did before leaves its stop without an answer: a view after a request
+                // it sent, say.
                 stopping
                     .entry(format!("route:{}", r.label()))
                     .or_default()
@@ -249,11 +414,19 @@ impl Plan {
                     !left && matches!(asked.get(&id), Some(Ok(asks)) if asks.settled.contains(why))
                 })
         };
+        let all_handed = |unit: &str| {
+            let mut ids = ordered
+                .iter()
+                .filter(|r| format!("route:{}", r.label()) == unit)
+                .map(|r| connector::route_id(&r.methods, r.domain.as_deref(), &r.uri))
+                .peekable();
+            ids.peek().is_some() && ids.all(|id| hands_over(&id))
+        };
         for u in report.units.iter().filter(|u| u.kind == Kind::Route) {
             for key in [late::DETAIL, guards::DETAIL] {
                 let whys = u.details.get(key).and_then(Value::as_array);
                 for why in whys.into_iter().flatten().filter_map(Value::as_str) {
-                    if key == late::DETAIL && settled(&u.id, why) {
+                    if key == late::DETAIL && (settled(&u.id, why) || all_handed(&u.id)) {
                         continue;
                     }
                     let known = stopping.entry(u.id.clone()).or_default();
@@ -263,8 +436,7 @@ impl Plan {
                 }
             }
         }
-        let mut ruled = serde_json::to_value(&report)
-            .map_err(|e| Error::new(format!("can't read the report: {e}")))?;
+        let mut ruled = raw;
         for u in ruled["units"].as_array_mut().into_iter().flatten() {
             let stops = u["id"].as_str().is_some_and(|id| stopping.contains_key(id));
             if stops && u["status"] == json!("generated") {
@@ -272,7 +444,6 @@ impl Plan {
             }
         }
 
-        let own_session = report.session == Some("own");
         let mut splits_session = false;
         if own_session {
             let mut joint = ruled.clone();
@@ -287,6 +458,12 @@ impl Plan {
             report.units.iter().map(|u| (u.id.as_str(), u)).collect();
         let inputs = late::reads_input(&analysis.app);
         let raw = late::takes_raw_body(&analysis.app);
+        let may_stop: Vec<bool> = ordered
+            .iter()
+            .zip(&table.routes)
+            .map(|(r, t)| t.owner != PHP && !hidden(r) && handed.contains_key(&t.id))
+            .collect();
+        let views = stopping_views(&analysis.app);
         let shapes: Vec<route_order::Facts> =
             ordered.iter().map(|r| route_order::Facts::of(r)).collect();
         // A package's prefix forwards these already (`BridgeWiring::forward`).
@@ -296,7 +473,6 @@ impl Plan {
                     && u.details.get("body").and_then(Value::as_str) == Some("forwarded")
             })
         };
-        let hidden = |r: &PhpRoute| r.uri.split('/').next() == Some(BRIDGE);
         let php: Vec<bool> = ordered
             .iter()
             .zip(&table.routes)
@@ -326,15 +502,23 @@ impl Plan {
             .collect();
         // PHP can answer for a visitor only where it knows the session. An app that leaves it no
         // route isn't made to need it for the session's sake.
-        let looked_at: Vec<bool> = reads
+        let mut looked_at: Vec<bool> = reads
             .iter()
             .zip(&table.routes)
-            .zip(&versioned)
-            .map(|((reads, t), versioned)| {
-                *versioned || *reads && (some_php || !own_session || !t.session)
+            .zip(versioned.iter().zip(&may_stop))
+            .map(|((reads, t), (versioned, stops))| {
+                *versioned || *stops || *reads && (some_php || !own_session || !t.session)
             })
             .collect();
         let behind = some_php || looked_at.contains(&true);
+        // With PHP behind the app anyway, it keeps every request until its code is through: a stop
+        // that nothing above foresaw is PHP's to answer too.
+        if behind {
+            for (looked_at, (r, t)) in looked_at.iter_mut().zip(ordered.iter().zip(&table.routes)) {
+                *looked_at |=
+                    t.owner != PHP && !hidden(r) && !raw.contains(&t.id) && hands_over(&t.id);
+            }
+        }
         splits_session |= own_session
             && looked_at
                 .iter()
@@ -386,6 +570,12 @@ impl Plan {
                         why: of_version[&t.id].clone(),
                     });
                 }
+                if may_stop[i] {
+                    plan.summary.may_stop.push(RouteWhy {
+                        route: t.id.clone(),
+                        why: handed[&t.id].clone(),
+                    });
+                }
                 if let Some(Ok(asks)) = asked.get(&t.id) {
                     plan.asks.insert(t.id.clone(), asks.clone());
                 }
@@ -408,6 +598,7 @@ impl Plan {
                 php: php[i],
                 shared,
                 looked_at: looked_at[i],
+                stops: may_stop[i] || (looked_at[i] && views.contains(&t.id)),
                 of_version: versioned[i],
             });
         }
@@ -453,8 +644,13 @@ pub(crate) fn summary(routes: &report::PhpRoutes) -> String {
     }
     let _ = writeln!(
         lines,
-        "answered here, but for the requests whose input only PHP can judge: {} routes",
+        "answered here, but for the requests only PHP can answer: {} routes",
         routes.looked_at.len()
+    );
+    let _ = writeln!(
+        lines,
+        "with code known to stop at some value, where PHP answers instead: {} of them",
+        routes.may_stop.len()
     );
     if let Some(version) = &routes.version {
         let _ = writeln!(

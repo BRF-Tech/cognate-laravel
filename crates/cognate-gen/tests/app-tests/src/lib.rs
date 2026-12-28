@@ -11,6 +11,7 @@ mod driver_values;
 mod error_pages;
 mod http_settings;
 mod in_rule;
+mod input_types;
 mod json_flags;
 mod ledger_pages;
 mod loom_values;

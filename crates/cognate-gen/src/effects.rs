@@ -1,0 +1,524 @@
+//! What a request may have done outside itself when its code answers 501, for the routes PHP can't
+//! take over any more: a request that did nothing yet is PHP's from the start.
+//!
+//! A row written inside a transaction is undone with it, so it counts from the outermost commit
+//! on. A value put into the session is kept with the response only. All else counts where it
+//! happens: a row outside a transaction or of another connection, a job, a request sent, a file,
+//! the cache, a new session ID that drops the old one. A write that leaves nothing PHP would see
+//! (`untraced.rs`) isn't one.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::body::app::{AppE, AppS, QEnd};
+use crate::body::console::ConsoleE;
+use crate::body::login::LoginE;
+use crate::body::session::SessionOp;
+use crate::body::walk::{Visit, each_call, each_call_in_stmts};
+use crate::body::worker::WorkerE;
+use crate::body::{E, S};
+use crate::ir::App;
+use crate::late::{self, Look, Step};
+use crate::sifted::Sift;
+
+/// How far a request has come.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct State {
+    /// Something outside it may be done.
+    done: bool,
+    /// Rows may be written that the open transaction still undoes.
+    pending: bool,
+    /// A transaction is open, and rows are written on its connection.
+    open: bool,
+}
+
+impl State {
+    fn or(self, other: Self) -> Self {
+        Self {
+            done: self.done || other.done,
+            pending: self.pending || other.pending,
+            open: self.open,
+        }
+    }
+
+    fn after(&mut self, effect: Effect) {
+        match effect {
+            Effect::Row if self.open => self.pending = true,
+            Effect::Row | Effect::Now => self.done = true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Effect {
+    /// A row of the current connection is written.
+    Row,
+    Now,
+}
+
+/// What `e` itself does, not what it is made of.
+fn of_expr(e: &E) -> Option<Effect> {
+    let row = |connection: &Option<String>| match connection {
+        Some(_) => Effect::Now,
+        None => Effect::Row,
+    };
+    match e {
+        E::Http(_) => Some(Effect::Now),
+        E::Worker(w) => matches!(**w, WorkerE::Fs { .. }).then_some(Effect::Now),
+        E::Console(c) => match &**c {
+            ConsoleE::PackageWrite { .. }
+            | ConsoleE::CacheRemember { .. }
+            | ConsoleE::CacheForget(_) => Some(Effect::Now),
+            _ => None,
+        },
+        E::OnConnection(_, x) => of_expr(x).map(|_| Effect::Now),
+        E::App(a) => match &**a {
+            AppE::Create { .. } => Some(Effect::Row),
+            AppE::Upsert(u) => Some(row(&u.connection)),
+            AppE::Query(q) => match q.end {
+                QEnd::Delete | QEnd::Update(_) | QEnd::MySqlUpsert(_) => Some(row(&q.connection)),
+                _ => None,
+            },
+            AppE::Login(l) => match l {
+                LoginE::User { .. } | LoginE::May { .. } => None,
+                LoginE::Session(what) => (*what != "regenerateToken").then_some(Effect::Now),
+                LoginE::IssueToken { .. }
+                | LoginE::ForgetToken
+                | LoginE::Attempt { .. }
+                | LoginE::Login { .. }
+                | LoginE::Logout { .. } => Some(Effect::Now),
+            },
+            AppE::Upload(_) => Some(Effect::Now),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The same of a statement.
+fn of_stmt(s: &S) -> Option<Effect> {
+    match s {
+        S::Update { .. } => Some(Effect::Row),
+        S::PackageCall { .. } | S::Worker(_) => Some(Effect::Now),
+        S::SessionWrite(w) => w
+            .ops
+            .iter()
+            .any(|op| {
+                matches!(
+                    op,
+                    SessionOp::Regenerate { destroy: true } | SessionOp::Migrate { destroy: true }
+                )
+            })
+            .then_some(Effect::Now),
+        S::App(a) => match &**a {
+            AppS::Write { .. } | AppS::Save { .. } | AppS::Fill { .. } => Some(Effect::Row),
+            AppS::DraftSave(d) => Some(match d.connection {
+                Some(_) => Effect::Now,
+                None => Effect::Row,
+            }),
+            AppS::Dispatch { .. } => Some(Effect::Now),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A body of a route, by the place it is written at.
+type Written<'a> = (&'a str, &'a [S]);
+
+/// Runs what it is given on each part of a body.
+type Each<'e> = dyn Fn(&mut dyn FnMut(Visit<'_>)) + 'e;
+
+struct Walk<'l, 'a> {
+    look: &'l Look<'a>,
+    /// The route's middleware, then its handler.
+    chain: Vec<Written<'a>>,
+    /// What the look at the request settles in the handler, and the handler's place.
+    sift: Sift<'a>,
+    handler: &'a str,
+    reasons: Vec<String>,
+    /// The functions and jobs that are looked at now.
+    open: BTreeSet<(String, State)>,
+    /// What the ones looked at leave.
+    left: BTreeMap<(String, State), State>,
+}
+
+/// Where a statement list goes on: the state after it, `None` where every path leaves it, and the
+/// state of those that do.
+#[derive(Default)]
+struct Ends {
+    on: Option<State>,
+    out: Option<State>,
+}
+
+fn either(a: Option<State>, b: Option<State>) -> Option<State> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a.or(b)),
+        (a, b) => a.or(b),
+    }
+}
+
+impl<'a> Walk<'_, 'a> {
+    fn add(&mut self, source: &str, why: &str) {
+        let text = format!("{source}: {why}");
+        if !self.reasons.contains(&text) {
+            self.reasons.push(text);
+        }
+    }
+
+    /// The body `at` of the chain and what it passes the request to. The state after it.
+    fn link(&mut self, at: usize, state: State) -> State {
+        let Some(&(source, body)) = self.chain.get(at) else {
+            return state;
+        };
+        let ends = self.list(source, body, state, at);
+        either(ends.on, ends.out).unwrap_or(state)
+    }
+
+    fn list(&mut self, source: &str, body: &[S], mut state: State, at: usize) -> Ends {
+        let mut out = None;
+        for s in body {
+            let ends = self.stmt(source, s, state, at);
+            out = either(out, ends.out);
+            match ends.on {
+                Some(next) => state = next,
+                None => return Ends { on: None, out },
+            }
+        }
+        Ends {
+            on: Some(state),
+            out,
+        }
+    }
+
+    /// A body that runs any number of times.
+    fn again(&mut self, source: &str, body: &[S], state: State, at: usize) -> Ends {
+        let once = self.list(source, body, state, at);
+        let next = once.on.map_or(state, |s| s.or(state));
+        let twice = self.list(source, body, next, at);
+        Ends {
+            on: either(Some(next), twice.on),
+            out: either(once.out, twice.out),
+        }
+    }
+
+    fn stmt(&mut self, source: &str, s: &S, state: State, at: usize) -> Ends {
+        let on = |state| Ends {
+            on: Some(state),
+            out: None,
+        };
+        match s {
+            S::If {
+                branches,
+                otherwise,
+            } => {
+                let mut state = state;
+                let mut ends = Ends::default();
+                for (test, body) in branches {
+                    state = self.expr(source, test, state);
+                    let branch = self.list(source, body, state, at);
+                    ends.on = either(ends.on, branch.on);
+                    ends.out = either(ends.out, branch.out);
+                }
+                let last = self.list(source, otherwise.as_deref().unwrap_or_default(), state, at);
+                Ends {
+                    on: either(ends.on, last.on),
+                    out: either(ends.out, last.out),
+                }
+            }
+            S::ForEach { iter, body, .. } => {
+                let state = self.expr(source, iter, state);
+                self.again(source, body, state, at)
+            }
+            S::LetSome {
+                value, otherwise, ..
+            } => {
+                let state = self.expr(source, value, state);
+                let none = self.list(source, otherwise, state, at);
+                Ends {
+                    on: either(Some(state), none.on),
+                    out: none.out,
+                }
+            }
+            S::InTenant { tenant, body } => self.elsewhere(source, Some(tenant), body, state, at),
+            S::Next => Ends {
+                on: None,
+                out: Some(self.link(at + 1, state)),
+            },
+            S::NextInto { .. } => on(self.link(at + 1, state)),
+            S::NotTranslated(_) => {
+                if state.done {
+                    self.add(source, "the rest of the body, which isn't translated");
+                }
+                Ends::default()
+            }
+            S::Return(_)
+            | S::Abort(_)
+            | S::AbortWith(..)
+            | S::ReturnUnit
+            | S::ReturnValue(_)
+            | S::ReturnCode(_)
+            | S::ReturnNextResponse(_) => Ends {
+                on: None,
+                out: Some(self.leaf(source, s, state)),
+            },
+            S::App(a) => match &**a {
+                AppS::Return(_) | AppS::ReturnResponse(_) | AppS::ReturnVoid | AppS::Throw(_) => {
+                    Ends {
+                        on: None,
+                        out: Some(self.leaf(source, s, state)),
+                    }
+                }
+                AppS::InTenant { tenant, body } => {
+                    self.elsewhere(source, Some(tenant), body, state, at)
+                }
+                // The cache is written once the block has its value.
+                AppS::Transaction {
+                    body,
+                    tenant: Some(cache @ E::Console(c)),
+                    ..
+                } if matches!(**c, ConsoleE::CacheRemember { .. }) => {
+                    let ends = self.list(source, body, state, at);
+                    on(self.expr(source, cache, either(ends.on, ends.out).unwrap_or(state)))
+                }
+                AppS::Transaction {
+                    body,
+                    tenant: Some(tenant),
+                    ..
+                } => {
+                    let ends = self.elsewhere(source, Some(tenant), body, state, at);
+                    on(either(ends.on, ends.out).unwrap_or(state))
+                }
+                AppS::Transaction {
+                    body, tenant: None, ..
+                } => {
+                    let inside = State {
+                        open: true,
+                        ..state
+                    };
+                    let ends = self.list(source, body, inside, at);
+                    let mut left = either(ends.on, ends.out).unwrap_or(inside);
+                    left.open = state.open;
+                    if !left.open {
+                        left.done |= left.pending;
+                        left.pending = false;
+                    }
+                    on(left)
+                }
+                AppS::Try(t) => {
+                    let body = self.list(source, &t.body, state, at);
+                    let caught = either(either(body.on, body.out), Some(state)).unwrap_or(state);
+                    let mut ends = body;
+                    for c in &t.catches {
+                        let one = self.list(source, &c.body, caught, at);
+                        ends.on = either(ends.on, one.on);
+                        ends.out = either(ends.out, one.out);
+                    }
+                    ends
+                }
+                AppS::ForEachJson(l) => {
+                    let state = self.expr(source, &l.iter, state);
+                    self.again(source, &l.body, state, at)
+                }
+                AppS::While { cond, body } => {
+                    let state = self.expr(source, cond, state);
+                    self.again(source, body, state, at)
+                }
+                AppS::MustSome { body, .. } => self.list(source, body, state, at),
+                _ => on(self.leaf(source, s, state)),
+            },
+            _ => on(self.leaf(source, s, state)),
+        }
+    }
+
+    /// A block on another connection than the open transaction's.
+    fn elsewhere(
+        &mut self,
+        source: &str,
+        tenant: Option<&E>,
+        body: &[S],
+        state: State,
+        at: usize,
+    ) -> Ends {
+        let state = tenant.map_or(state, |t| self.expr(source, t, state));
+        let inside = State {
+            open: false,
+            ..state
+        };
+        let back = |s: Option<State>| {
+            s.map(|s| State {
+                open: state.open,
+                ..s
+            })
+        };
+        let ends = self.list(source, body, inside, at);
+        Ends {
+            on: back(ends.on),
+            out: back(ends.out),
+        }
+    }
+
+    fn expr(&mut self, source: &str, e: &E, state: State) -> State {
+        self.visits(source, state, &|f| each_call(e, f))
+    }
+
+    /// A statement without one inside.
+    fn leaf(&mut self, source: &str, s: &S, state: State) -> State {
+        self.visits(source, state, &|f| {
+            each_call_in_stmts(std::slice::from_ref(s), f);
+        })
+    }
+
+    fn visits(&mut self, source: &str, mut state: State, each: &Each<'_>) -> State {
+        let known = &self.look.app().bridge.untraced;
+        let open = state.open;
+        let untraced =
+            |s: &S| !open && crate::untraced::clock_write(s).is_some_and(|w| known.contains(&w));
+        let mut n = 0_usize;
+        // What an expression does comes after the parts it is made of: (the first visit after
+        // them, the effect).
+        let mut due: Vec<(usize, Effect)> = Vec::new();
+        each(&mut |v| {
+            due.retain(|&(at, effect)| {
+                if at <= n {
+                    state.after(effect);
+                }
+                at > n
+            });
+            let own = match v {
+                Visit::Expr(e) => of_expr(e).map(|effect| {
+                    let mut parts = 0;
+                    each_call(e, &mut |_| parts += 1);
+                    (n + parts, effect)
+                }),
+                Visit::Stmt(s) => of_stmt(s).filter(|_| !untraced(s)).map(|effect| {
+                    let mut parts = 0;
+                    each_call_in_stmts(std::slice::from_ref(s), &mut |_| parts += 1);
+                    (n + parts, effect)
+                }),
+                _ => None,
+            };
+            due.extend(own);
+            n += 1;
+            let settled = source == self.handler && self.sift.probe(v).is_some();
+            let Some(step) = crate::body::step_of(v).filter(|_| !settled) else {
+                return;
+            };
+            match step {
+                Step::Call(name) => {
+                    // An observer runs after the row is written.
+                    for (_, effect) in due.drain(..) {
+                        state.after(effect);
+                    }
+                    state = self.call(&name, state);
+                }
+                Step::Job(name) => {
+                    self.job(&name, state);
+                    state.done = true;
+                }
+                step if state.done => {
+                    for why in self.look.reasons(&step) {
+                        self.add(source, &why);
+                    }
+                }
+                _ => {}
+            }
+        });
+        for (_, effect) in due {
+            state.after(effect);
+        }
+        state
+    }
+
+    fn call(&mut self, name: &str, state: State) -> State {
+        let Some(f) = self.look.function(name) else {
+            return state;
+        };
+        if state.done && f.cut.is_some() {
+            let why = format!("a call of `{}`, which isn't translated in full", f.key);
+            self.add(&f.source, &why);
+        }
+        let key = (name.to_owned(), state);
+        if let Some(left) = self.left.get(&key) {
+            return *left;
+        }
+        if !self.open.insert(key.clone()) {
+            return state;
+        }
+        let body = f.body.as_deref().unwrap_or_default();
+        let ends = self.list(&f.source, body, state, usize::MAX - 1);
+        let left = either(ends.on, ends.out).unwrap_or(state);
+        self.open.remove(&key);
+        self.left.insert(key, left);
+        left
+    }
+
+    /// On the `sync` queue the job runs in the request.
+    fn job(&mut self, name: &str, state: State) {
+        let Some(j) = self.look.app().jobs.iter().find(|j| j.name == name) else {
+            return;
+        };
+        let key = (format!("job {name}"), state);
+        if !self.open.insert(key.clone()) {
+            return;
+        }
+        let last = usize::MAX - 1;
+        let mut after = state;
+        if let Some(body) = &j.body {
+            let ends = self.list(&j.source, body, state, last);
+            after = either(ends.on, ends.out).unwrap_or(state);
+        }
+        if let Some((_, body)) = &j.failed {
+            self.list(&j.source, body, after, last);
+        }
+        self.open.remove(&key);
+    }
+}
+
+/// Why a route's translated code may answer 501 once the request has done something outside itself,
+/// by `connector::route_id`. `http`: as [`late::anywhere`] takes it.
+pub fn stops(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
+    let look = Look::new(app, http);
+    let mut out = BTreeMap::new();
+    late::visit_routes(app, |id, module, function, r, _| {
+        let Some((h, t)) = late::translated_handler(app, module, function) else {
+            return;
+        };
+        let handler = h.source.as_deref().unwrap_or(&h.php);
+        let mut chain: Vec<Written<'_>> = late::translated_middleware(app, r)
+            .map(|m| {
+                let source = m.source.as_deref().unwrap_or(&m.php_class);
+                (source, m.body.as_deref().unwrap_or_default())
+            })
+            .collect();
+        chain.push((handler, &t.stmts));
+        let sift = Sift::new(app.driver, &id, &t.params, &t.stmts);
+        let mut walk = Walk {
+            look: &look,
+            chain,
+            sift,
+            handler,
+            reasons: Vec::new(),
+            open: BTreeSet::new(),
+            left: BTreeMap::new(),
+        };
+        walk.link(0, State::default());
+        if !walk.reasons.is_empty() {
+            out.insert(id, walk.reasons);
+        }
+    });
+    out
+}
+
+/// The key of [`stops`] in a route's `details`.
+pub const DETAIL: &str = "stops_after_effect";
+
+/// Writes what [`stops`] gives into the report.
+pub fn note(report: &mut crate::report::Report, found: &BTreeMap<String, Vec<String>>) {
+    for unit in &mut report.units {
+        let id = unit.id.strip_prefix("route:");
+        if let Some(reasons) = id.and_then(|id| found.get(id)) {
+            unit.details
+                .insert(DETAIL.to_owned(), serde_json::json!(reasons));
+        }
+    }
+}

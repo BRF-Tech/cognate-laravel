@@ -50,6 +50,10 @@ if grep -oE 'livewire-[0-9a-f]{8}/' "$work/facts-1.json" "$work/facts-2.json"; t
   exit 1
 fi
 
+# The report repeats when the facts were read, all that may differ.
+sed -i -E 's/("generated_at": *)"[^"]*"/\1"2026-01-01T00:00:00Z"/' "$work/facts-1.json" "$work/facts-2.json"
+grep -q '"generated_at": *"2026-01-01T00:00:00Z"' "$work/facts-2.json" || { echo "the facts don't say when they were read" >&2; exit 1; }
+
 echo "== the generated programs"
 cargo build --locked --manifest-path "$repo/Cargo.toml" -p cargo-cognate -p cargo-cognate-go
 tools="${CARGO_TARGET_DIR:-$repo/target}/debug"
@@ -110,16 +114,16 @@ answers 8440
 
 livewire="$(php -r 'echo substr(hash("sha256", getenv("APP_KEY")."livewire-endpoint"), 0, 8);')"
 printf 'a file' > "$work/file.txt"
-# Over the 2 MiB a form without files may have.
-head -c 3145728 /dev/zero > "$work/large.bin"
+# On both sides of the 2 MiB a form without files may have and of the 64 MiB the bridge takes, in KiB.
+sizes=(1945 2150 3072 64512 66560)
+for size in "${sizes[@]}"; do head -c "$((size * 1024))" /dev/zero > "$work/$size.bin"; done
 failed=0
 # ask <port> <path> <curl options..>: the status, and what PHP was asked for it
 ask() {
-  curl -q -s --noproxy '*' -o /dev/null --max-time 20 -w '%{http_code}' -X POST "http://127.0.0.1:$1$2" "${@:3}"
+  curl -q -s --noproxy '*' -o /dev/null --max-time 60 -w '%{http_code}' -X POST "http://127.0.0.1:$1$2" "${@:3}"
 }
 update=(-H 'Content-Type: application/json' -H 'X-Livewire: 1' --data '{"components":[]}')
 upload=(-F "files[]=@$work/file.txt")
-large=(-F "files[]=@$work/large.bin")
 direct_update="$(ask 8410 "/livewire-$livewire/update" "${update[@]}")"
 direct_upload="$(ask 8410 "/livewire-$livewire/upload-file" "${upload[@]}")"
 echo "PHP itself: update $direct_update, upload $direct_upload"
@@ -130,20 +134,39 @@ for status in "$direct_update" "$direct_upload"; do
 done
 for front in rust:8421 go:8431 connector:8440; do
   name="${front%:*}" port="${front#*:}"
-  for what in update upload large; do
+  for what in update upload; do
     path="/livewire-$livewire/update"
     options=("${update[@]}")
     want="$direct_update"
     if [ "$what" != update ]; then
       path="/livewire-$livewire/upload-file"
       want="$direct_upload"
-      [ "$what" = upload ] && options=("${upload[@]}") || options=("${large[@]}")
+      options=("${upload[@]}")
     fi
     before="$(grep -cF "/forward$path" "$work/php.log" || true)"
     got="$(ask "$port" "$path" "${options[@]}")"
     after="$(grep -cF "/forward$path" "$work/php.log" || true)"
     echo "$name: $what $got"
     [ "$got" = "$want" ] && [ "$after" -gt "$before" ] || { echo "  want $want, from PHP" >&2; failed=1; }
+  done
+  for size in "${sizes[@]}"; do
+    for what in multipart raw; do
+      options=(-F "files[]=@$work/$size.bin")
+      [ "$what" = raw ] && options=(-H 'Content-Type: application/octet-stream' --data-binary "@$work/$size.bin")
+      path="/livewire-$livewire/upload-file"
+      # The most of any body is the bridge's own limit; PHP isn't asked over it.
+      want=413 asked=0
+      if [ "$size" -le 65536 ]; then
+        # The route takes files and doesn't read a raw body, so the check before PHP refuses one of any size.
+        if [ "$what" = raw ]; then want=415; else want="$(ask 8410 "$path" "${options[@]}")" asked=1; fi
+      fi
+      before="$(grep -cF "/forward$path" "$work/php.log" || true)"
+      got="$(ask "$port" "$path" "${options[@]}")"
+      after="$(grep -cF "/forward$path" "$work/php.log" || true)"
+      echo "$name: $what of $size KiB $got"
+      [ "$got" = "$want" ] && [ "$((after - before))" = "$asked" ] ||
+        { echo "  want $want and PHP asked $asked times, not $((after - before))" >&2; failed=1; }
+    done
   done
   # A path of another key: no route of this app, and no permission to upload.
   got="$(ask "$port" /livewire-00000000/upload-file "${upload[@]}")"

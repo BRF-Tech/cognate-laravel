@@ -478,6 +478,9 @@ pub struct BridgeWiring {
     /// in its own code (`service_stops.rs`), and what only the environment decides is checked when
     /// the app starts.
     pub leaves_routes: bool,
+    /// The writes that leave nothing PHP would see when it takes the request over
+    /// (`untraced.rs`), where some routes are left to PHP.
+    pub untraced: std::collections::BTreeSet<crate::untraced::Write>,
     /// The PHP version the app was generated for (`Options::php`), such as `8.4`.
     pub php: Option<String>,
     /// What the PHP routes read of a forwarded request that has to be listed, as JSON
@@ -503,6 +506,9 @@ pub struct FrontRoute {
     pub shared: bool,
     /// The app answers it, but for the requests whose input only PHP can judge (`asks.rs`).
     pub looked_at: bool,
+    /// Its code may stop where only PHP knows the answer: PHP then answers the request from the
+    /// start, when it did nothing yet (`target/marks.rs`).
+    pub stops: bool,
     /// Its code does what one PHP version does (`Options::php`): the app looks at its requests, and
     /// PHP gets them until it says that it runs that version.
     pub of_version: bool,
