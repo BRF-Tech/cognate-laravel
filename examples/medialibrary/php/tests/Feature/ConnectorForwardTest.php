@@ -178,12 +178,36 @@ class ConnectorForwardTest extends TestCase
         $this->forward('GET', '/connector/a')->assertStatus(404)->assertJsonPath('error.code', 'not_forwarded');
     }
 
+    public function test_a_route_without_a_table_is_accepted_by_the_route_list(): void
+    {
+        Route::post('/connector/a', static function () {
+            self::$ran++;
+
+            return response('saved');
+        });
+        config(['cognate-bridge.forward.prefixes' => [], 'cognate-bridge.forward.routes' => ['POST connector/a', 'GET|HEAD connector/b']]);
+
+        $this->forward('POST', '/connector/a', ['route' => 'POST connector/a'])->assertOk()->assertSee('saved');
+        $this->assertSame(1, self::$ran);
+
+        // The same path's GET isn't listed, whether the forward names it, another route or none.
+        $directive = $this->directive($this->forward('GET', '/connector/a', ['route' => 'GET|HEAD connector/a'], nonce: $nonce), $nonce);
+        $this->assertSame(['code' => 'route_not_php', 'expected' => 'GET|HEAD connector/a', 'kind' => 'error', 'v' => 1], $directive);
+        $directive = $this->directive($this->forward('GET', '/connector/a', ['route' => 'POST connector/a'], nonce: $nonce), $nonce);
+        $this->assertSame(['code' => 'route_mismatch', 'expected' => 'POST connector/a', 'kind' => 'error', 'matched' => 'GET|HEAD connector/a', 'v' => 1], $directive);
+        $this->forward('GET', '/connector/a')->assertStatus(404)->assertJsonPath('error.code', 'not_forwarded');
+        $this->forward('GET', '/connector/../connector/b', ['route' => 'GET|HEAD connector/b'])->assertStatus(400);
+        $this->assertSame(1, self::$ran);
+
+        // An answer PHP gives before its router matches a route is PHP's own.
+        $this->forward('GET', '/connector/missing', ['route' => 'GET|HEAD connector/b'])->assertStatus(404);
+    }
+
     public function test_routing_fields_without_a_table_or_with_bad_values_are_refused(): void
     {
         $table = $this->table(['GET|HEAD connector/a' => 'php']);
         config(['cognate-bridge.connector.table' => $table[0], 'cognate-bridge.forward.prefixes' => ['/connector']]);
 
-        $this->forward('GET', '/connector/a', ['route' => 'GET|HEAD connector/a'])->assertStatus(400);
         $this->forward('GET', '/connector/a', ['fallback' => 'unmatched'])->assertStatus(400);
         $this->routed('/connector/a', $table, ['route' => 'GET|HEAD connector/a', 'fallback' => 'approx'])->assertStatus(400);
         $this->routed('/connector/a', $table, [])->assertStatus(400);

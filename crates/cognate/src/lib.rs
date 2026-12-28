@@ -60,7 +60,9 @@ pub use config::BridgeConfig;
 pub use database::{context_connection, using_context_connection};
 pub use download::Download;
 pub use error::{BridgeError, PhpError};
-pub use forward::{ForwardClient, ForwardContexts, ForwardReplay, ForwardRequest, ForwardResponse};
+pub use forward::{
+    ForwardClient, ForwardContexts, ForwardReplay, ForwardRequest, ForwardResponse, ForwardRoute,
+};
 pub use forward::{LIVEWIRE_PREFIX, forward_prefix, livewire_prefix};
 #[cfg(feature = "laravel")]
 pub use forward::{forward_routes, forward_to_php};

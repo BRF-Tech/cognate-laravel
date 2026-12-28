@@ -53,6 +53,16 @@ pub struct ForwardClient {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ForwardContexts(pub BTreeMap<String, String>);
 
+/// The PHP route a request is forwarded to by name: its ID, as `route:list` shows its methods and
+/// URI (`POST posts`), with `//domain/` before the URI of a domain route. In a [`ForwardRequest`]'s
+/// extensions it replaces the prefix list: [`BridgeConfig::forward_routes`] must list the ID, and
+/// so must `cognate-bridge.forward.routes` on the PHP side, whose router must match the request
+/// to that very route.
+///
+/// [`BridgeConfig::forward_routes`]: crate::BridgeConfig::forward_routes
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ForwardRoute(pub String);
+
 /// A differential-test replay (`cargo cognate diff`, docs/diff.md) that the Rust app checked and
 /// passes on to the PHP app: the user the recorded test acted as, the clock it ran at, the
 /// answers of the request's HTTP client calls, the config keys its test changed, and the replay
@@ -149,7 +159,15 @@ pub(crate) async fn send(
         .uri
         .path_and_query()
         .map_or_else(|| path.to_owned(), |target| target.as_str().to_owned());
-    if !target.starts_with('/') || !config.forwards(path) {
+    let route = parts.extensions.get::<ForwardRoute>().cloned();
+    if let Some(ForwardRoute(id)) = &route
+        && !config.forward_routes.contains(id)
+    {
+        return Err(BridgeError::config(format!(
+            "the route `{id}` isn't one of the routes forwarded to PHP"
+        )));
+    }
+    if !target.starts_with('/') || (route.is_none() && !config.forwards(path)) {
         return Err(BridgeError::refused(
             404,
             format!("`{path}` isn't under a forwarded prefix (COGNATE_BRIDGE_FORWARD)"),
@@ -231,6 +249,9 @@ pub(crate) async fn send(
         block.insert("token".to_owned(), json!(replay.token));
         envelope["replay"] = serde_json::Value::Object(block);
     }
+    if let Some(ForwardRoute(id)) = &route {
+        envelope["route"] = json!(id);
+    }
     let envelope = protocol::encode_envelope(&envelope);
     let timestamp = unix_time();
     let nonce = protocol::nonce()?;
@@ -296,6 +317,18 @@ pub(crate) async fn send(
             "the forwarded request's {} answer isn't signed by the PHP app: is the bridge enabled there, \
              with the same APP_KEY, and `{path}` under cognate-bridge.forward.prefixes?",
             parts.status
+        )));
+    }
+    // PHP's refusal of the named route (docs/bridge.md, `http_forward`): nothing of it ran.
+    if let Some(ForwardRoute(id)) = &route
+        && parts.status == http::StatusCode::CONFLICT
+        && parts
+            .headers
+            .contains_key(protocol::HEADER_COGNATE_DIRECTIVE)
+    {
+        return Err(BridgeError::invalid(format!(
+            "PHP didn't take `{target}` for the route `{id}`: does cognate-bridge.forward.routes list it, \
+             and does the PHP app still have the routes this app was generated from?"
         )));
     }
 
@@ -462,7 +495,37 @@ pub async fn forward_to_php(
     bridge: laravel::container::Inject<dyn crate::PhpBridge>,
     request: laravel::axum::extract::Request,
 ) -> laravel::Result<laravel::axum::response::Response> {
-    match bridge.forward(from_laravel(request)).await {
+    answer(bridge.forward(from_laravel(request)).await)
+}
+
+/// Forwards a raw request to the PHP route with this ID ([`ForwardRoute`]), for a route the app
+/// has but leaves to PHP. Call it before anything reads the body.
+///
+/// The ID must be one of [`BridgeConfig::forward_routes`](crate::BridgeConfig::forward_routes).
+/// The errors are [`forward_to_php`]'s.
+///
+/// # Errors
+///
+/// `400` or `413` when the request can't be forwarded, `502` when PHP can't be reached, doesn't
+/// sign its answer or doesn't take the request for that route.
+#[cfg(feature = "laravel")]
+pub async fn forward_route_to_php(
+    bridge: &dyn crate::PhpBridge,
+    route: &str,
+    request: laravel::axum::extract::Request,
+) -> laravel::Result<laravel::axum::response::Response> {
+    let mut request = from_laravel(request);
+    request
+        .extensions_mut()
+        .insert(ForwardRoute(route.to_owned()));
+    answer(bridge.forward(request).await)
+}
+
+#[cfg(feature = "laravel")]
+fn answer(
+    answer: Result<ForwardResponse, BridgeError>,
+) -> laravel::Result<laravel::axum::response::Response> {
+    match answer {
         Ok(response) => Ok(response.map(laravel::axum::body::Body::new)),
         Err(BridgeError::Refused { status, .. }) => Err(laravel::abort(status)),
         Err(error) => Err(error.into()),

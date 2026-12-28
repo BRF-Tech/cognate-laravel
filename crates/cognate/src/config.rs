@@ -68,6 +68,10 @@ pub struct BridgeConfig {
     /// The path prefixes [`forward`](crate::PhpBridge::forward) may send to PHP. Empty: nothing
     /// is forwarded. The PHP side has its own list (`cognate-bridge.forward.prefixes`).
     pub forward: Vec<String>,
+    /// The IDs of the PHP routes a request may be forwarded to by name
+    /// ([`ForwardRoute`](crate::ForwardRoute)), such as `POST posts`. The PHP side has its own list
+    /// (`cognate-bridge.forward.routes`).
+    pub forward_routes: Vec<String>,
     /// The largest forwarded request body, in bytes.
     pub forward_max_body: usize,
     /// How many forwarded requests may be in flight at once, bodies included.
@@ -96,6 +100,7 @@ impl Default for BridgeConfig {
             pool: true,
             pool_idle_timeout: Duration::from_secs(20),
             forward: Vec::new(),
+            forward_routes: Vec::new(),
             forward_max_body: 64 * 1024 * 1024,
             forward_max_concurrency: 32,
             callback_allow: vec!["loopback".to_owned()],
@@ -165,6 +170,7 @@ impl BridgeConfig {
                 .get::<String>("COGNATE_BRIDGE_FORWARD")
                 .map(|prefixes| parse_prefixes(&prefixes))
                 .unwrap_or_default(),
+            forward_routes: defaults.forward_routes,
             forward_max_body: env
                 .get("COGNATE_BRIDGE_FORWARD_MAX_BODY")
                 .unwrap_or(defaults.forward_max_body),
@@ -198,6 +204,18 @@ impl BridgeConfig {
         for prefix in prefixes {
             self.forward.extend(parse_prefixes(prefix.as_ref()));
         }
+        self
+    }
+
+    /// Adds the IDs of PHP routes a request may be forwarded to by name.
+    #[must_use]
+    pub fn forwarding_routes<I, S>(mut self, routes: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.forward_routes
+            .extend(routes.into_iter().map(Into::into));
         self
     }
 

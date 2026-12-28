@@ -43,6 +43,7 @@ use crate::protocol::PROTOCOL;
 pub struct PhpBridgeServiceProvider {
     expected_digest: Option<&'static str>,
     forward: &'static [&'static str],
+    forward_routes: &'static [&'static str],
 }
 
 impl PhpBridgeServiceProvider {
@@ -52,6 +53,7 @@ impl PhpBridgeServiceProvider {
         Self {
             expected_digest: None,
             forward: &[],
+            forward_routes: &[],
         }
     }
 
@@ -61,6 +63,7 @@ impl PhpBridgeServiceProvider {
         Self {
             expected_digest: Some(digest),
             forward: &[],
+            forward_routes: &[],
         }
     }
 
@@ -72,11 +75,21 @@ impl PhpBridgeServiceProvider {
         self.forward = prefixes;
         self
     }
+
+    /// Sets the IDs of the PHP routes the app may forward a request to by name
+    /// ([`ForwardRoute`](crate::ForwardRoute)): the routes `cargo cognate generate` left to PHP.
+    #[must_use]
+    pub const fn forwarding_routes(mut self, routes: &'static [&'static str]) -> Self {
+        self.forward_routes = routes;
+        self
+    }
 }
 
 impl ServiceProvider for PhpBridgeServiceProvider {
     fn config(&self, config: &mut Config, env: &Env) {
-        let mut bridge = BridgeConfig::from_env(env).forwarding(self.forward);
+        let mut bridge = BridgeConfig::from_env(env)
+            .forwarding(self.forward)
+            .forwarding_routes(self.forward_routes.iter().copied());
         bridge.forward.sort();
         bridge.forward.dedup();
         config.set(bridge);

@@ -45,6 +45,10 @@ use Throwable;
  * router must match the rebuilt request to that same route before any of its middleware or its
  * handler runs. Otherwise the answer is a signed `409` whose X-Cognate-Directive says why
  * (`table_unknown`, `route_not_php`, `route_mismatch`); the connector answers the client `502`.
+ *
+ * A generated app forwards the routes it couldn't translate the same way without a table: the
+ * envelope names the `route`, which `cognate-bridge.forward.routes` must list, and PHP's router
+ * must match it. The other methods of the same path and the paths below it stay closed.
  */
 final class ForwardedRequests
 {
@@ -101,7 +105,7 @@ final class ForwardedRequests
             );
             $envelope = self::envelope($header);
             $expected = $this->routing($envelope);
-            $this->checkTarget($target, $envelope['table'] === null);
+            $this->checkTarget($target, $envelope['table'] === null && $expected === null);
             $this->checkBody($request, $envelope);
             $this->contexts->enter($envelope['context']);
             $request->attributes->set(self::ENTERED_ATTRIBUTE, $envelope['context'] !== []);
@@ -126,7 +130,9 @@ final class ForwardedRequests
 
         if ($expected !== null) {
             $matched = $forwarded->attributes->get(self::MATCHED_ROUTE_ATTRIBUTE);
-            if ($matched !== $expected) {
+            // Without a table, an answer PHP gave before its router matched a route is its own:
+            // maintenance mode, a global middleware's, or a 404 of its router.
+            if ($matched !== $expected && ($matched !== null || $envelope['table'] !== null)) {
                 $refusal = new ConnectorRefusal('route_mismatch', 'PHP\'s router matches another route than the connector named.', $expected, is_string($matched) ? $matched : null);
 
                 return self::sign(self::refusal($request, $refusal, (string) $nonce, (string) $key), $nonce, $key);
@@ -137,8 +143,9 @@ final class ForwardedRequests
     }
 
     /**
-     * The route the connector says PHP's router will match, for a forward that names a table and
-     * a route; null for a forward without a table, or with a fallback.
+     * The route the sender says PHP's router will match, for a forward that names one; null for
+     * a forward by prefix, or with a fallback. A forward with a table is accepted by the table;
+     * one without, by `cognate-bridge.forward.routes`.
      *
      * @param  array{route: string|null, table: array{version: int, digest: string}|null, fallback: string|null}  $envelope
      */
@@ -146,11 +153,14 @@ final class ForwardedRequests
     {
         $named = $envelope['table'];
         if ($named === null) {
-            if ($envelope['route'] !== null || $envelope['fallback'] !== null) {
-                throw BridgeException::badRequest('A forward that names a route or a fallback names its routing table.');
+            if ($envelope['fallback'] !== null) {
+                throw BridgeException::badRequest('A forward that names a fallback names its routing table.');
+            }
+            if ($envelope['route'] !== null && ! in_array($envelope['route'], (array) $this->config->get('cognate-bridge.forward.routes', []), true)) {
+                throw new ConnectorRefusal('route_not_php', 'cognate-bridge.forward.routes doesn\'t list the route the forward names.', $envelope['route']);
             }
 
-            return null;
+            return $envelope['route'];
         }
         if (($envelope['route'] === null) === ($envelope['fallback'] === null)) {
             throw BridgeException::badRequest('A routed forward names a route or a fallback, not both.');
@@ -227,7 +237,7 @@ final class ForwardedRequests
     }
 
     /**
-     * RouteMatched, for a forward the connector named a route for: records the route PHP's router
+     * RouteMatched, for a forward that names a route: records the route PHP's router
      * matched, and stops a different one before its middleware and handler run.
      */
     public static function routeMatched(RouteMatched $event): void
@@ -356,7 +366,7 @@ final class ForwardedRequests
             ];
         }
 
-        // The connector's routing (docs/connector.md): left out of a forward it didn't route.
+        // The connector's routing (docs/connector.md), or the route alone: a generated app's.
         $route = $envelope['route'] ?? null;
         if ($route !== null && (! is_string($route) || $route === '' || strlen($route) > 4096)) {
             throw BridgeException::badRequest('The envelope\'s `route` must be a route ID.');

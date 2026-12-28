@@ -11,8 +11,8 @@ use base64::Engine as _;
 use bytes::Bytes;
 use cognate::protocol::{self, SigningKey};
 use cognate::{
-    BridgeBody, BridgeConfig, BridgeError, ForwardClient, ForwardRequest, HttpBridge, PhpBridge,
-    PhpContext,
+    BridgeBody, BridgeConfig, BridgeError, ForwardClient, ForwardRequest, ForwardRoute, HttpBridge,
+    PhpBridge, PhpContext,
 };
 use http_body_util::{BodyExt, Full};
 use hyper::body::{Frame, Incoming};
@@ -112,6 +112,18 @@ impl Server {
                 .header(protocol::HEADER_SIGNATURE, sign(200))
                 .body(Big { left: BIG }.boxed())
                 .unwrap(),
+            // Outside the prefixes: only a forward by route comes this far.
+            "/posts" => {
+                let refused = decoded["route"] != "POST posts";
+                let status = if refused { 409 } else { 201 };
+                let mut answer = Response::builder()
+                    .status(status)
+                    .header(protocol::HEADER_SIGNATURE, sign(status));
+                if refused {
+                    answer = answer.header(protocol::HEADER_COGNATE_DIRECTIVE, "refused");
+                }
+                answer.body(full(decoded.to_string())).unwrap()
+            }
             "/panel/unsigned" => Response::builder().body(full("not the PHP app")).unwrap(),
             _ => Response::builder()
                 .status(404)
@@ -288,6 +300,51 @@ async fn requests_the_client_must_not_forward_never_leave_it() {
     ));
 
     assert_eq!(server.requests.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_named_route_replaces_the_prefix_list() {
+    let (server, url) = server().await;
+    let config = BridgeConfig::new(&url).forwarding_routes(["POST posts", "GET|HEAD posts"]);
+    let bridge = HttpBridge::new(config, APP_KEY).unwrap();
+    let to = |method: &str, route: Option<&str>| {
+        let mut request = send(request(method, "/posts"), body(b""));
+        if let Some(route) = route {
+            request
+                .extensions_mut()
+                .insert(ForwardRoute(route.to_owned()));
+        }
+        request
+    };
+
+    let answer = bridge.forward(to("POST", Some("POST posts"))).await;
+    let (status, _, sent) = text(answer.unwrap()).await;
+    assert_eq!(status, 201);
+    assert_eq!(
+        std::str::from_utf8(&sent).unwrap(),
+        r#"{"context":{},"for":"203.0.113.9","host":"app.example.com","length":null,"proto":"https","route":"POST posts"}"#
+    );
+
+    // PHP's refusal of a route is no answer to the browser.
+    let error = bridge
+        .forward(to("GET", Some("GET|HEAD posts")))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, BridgeError::InvalidResponse(_)), "{error}");
+    assert_eq!(server.requests.load(Ordering::SeqCst), 2);
+
+    // A route that isn't listed, and the path without a route, never leave the app.
+    let error = bridge
+        .forward(to("DELETE", Some("DELETE posts")))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, BridgeError::Config(_)), "{error}");
+    let error = bridge.forward(to("POST", None)).await.unwrap_err();
+    assert!(
+        matches!(error, BridgeError::Refused { status: 404, .. }),
+        "{error}"
+    );
+    assert_eq!(server.requests.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test]
