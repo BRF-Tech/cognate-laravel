@@ -48,7 +48,9 @@ use Throwable;
  *
  * A generated app forwards the routes it couldn't translate the same way without a table: the
  * envelope names the `route`, which `cognate-bridge.forward.routes` must list, and PHP's router
- * must match it. The other methods of the same path and the paths below it stay closed.
+ * must match it. The other methods of the same path and the paths below it stay closed. When the
+ * app can't tell the route, the envelope has a `fallback` (`approx`, `unmatched`) instead, and the
+ * route PHP's router matches must be a listed one.
  */
 final class ForwardedRequests
 {
@@ -56,7 +58,7 @@ final class ForwardedRequests
 
     private const ENTERED_ATTRIBUTE = 'cognate.bridge.forward.contexts';
 
-    /** The route the connector matched, which PHP's router must match too (RouteMatched). */
+    /** The routes PHP's router may match (RouteMatched): the one the sender matched, or the listed ones. */
     public const EXPECTED_ROUTE_ATTRIBUTE = 'cognate.bridge.connector.expected';
 
     /** The route PHP's router matched for a forward that names one. */
@@ -132,8 +134,8 @@ final class ForwardedRequests
             $matched = $forwarded->attributes->get(self::MATCHED_ROUTE_ATTRIBUTE);
             // Without a table, an answer PHP gave before its router matched a route is its own:
             // maintenance mode, a global middleware's, or a 404 of its router.
-            if ($matched !== $expected && ($matched !== null || $envelope['table'] !== null)) {
-                $refusal = new ConnectorRefusal('route_mismatch', 'PHP\'s router matches another route than the connector named.', $expected, is_string($matched) ? $matched : null);
+            if (! in_array($matched, $expected, true) && ($matched !== null || $envelope['table'] !== null)) {
+                $refusal = new ConnectorRefusal('route_mismatch', 'PHP\'s router matches another route than the connector named.', $envelope['route'], is_string($matched) ? $matched : null);
 
                 return self::sign(self::refusal($request, $refusal, (string) $nonce, (string) $key), $nonce, $key);
             }
@@ -143,24 +145,34 @@ final class ForwardedRequests
     }
 
     /**
-     * The route the sender says PHP's router will match, for a forward that names one; null for
-     * a forward by prefix, or with a fallback. A forward with a table is accepted by the table;
-     * one without, by `cognate-bridge.forward.routes`.
+     * The routes PHP's router may match: the one the sender names, or every route of
+     * `cognate-bridge.forward.routes` for a fallback without a table. Null for a forward by
+     * prefix, or with a table and a fallback. A forward with a table is accepted by the table; one
+     * without, by the list.
      *
      * @param  array{route: string|null, table: array{version: int, digest: string}|null, fallback: string|null}  $envelope
+     * @return list<mixed>|null
      */
-    private function routing(array $envelope): ?string
+    private function routing(array $envelope): ?array
     {
         $named = $envelope['table'];
         if ($named === null) {
+            $listed = array_values((array) $this->config->get('cognate-bridge.forward.routes', []));
             if ($envelope['fallback'] !== null) {
-                throw BridgeException::badRequest('A forward that names a fallback names its routing table.');
+                if ($envelope['route'] !== null || $listed === [] || ! in_array($envelope['fallback'], ['approx', 'unmatched'], true)) {
+                    throw BridgeException::badRequest('A forward with a fallback names its routing table, or leaves the route to cognate-bridge.forward.routes (approx, unmatched).');
+                }
+
+                return $listed;
             }
-            if ($envelope['route'] !== null && ! in_array($envelope['route'], (array) $this->config->get('cognate-bridge.forward.routes', []), true)) {
+            if ($envelope['route'] === null) {
+                return null;
+            }
+            if (! in_array($envelope['route'], $listed, true)) {
                 throw new ConnectorRefusal('route_not_php', 'cognate-bridge.forward.routes doesn\'t list the route the forward names.', $envelope['route']);
             }
 
-            return $envelope['route'];
+            return [$envelope['route']];
         }
         if (($envelope['route'] === null) === ($envelope['fallback'] === null)) {
             throw BridgeException::badRequest('A routed forward names a route or a fallback, not both.');
@@ -181,7 +193,7 @@ final class ForwardedRequests
             throw new ConnectorRefusal('route_not_php', 'The routing table doesn\'t give this route to PHP.', $envelope['route']);
         }
 
-        return $envelope['route'];
+        return [$envelope['route']];
     }
 
     /**
@@ -237,20 +249,41 @@ final class ForwardedRequests
     }
 
     /**
-     * RouteMatched, for a forward that names a route: records the route PHP's router
-     * matched, and stops a different one before its middleware and handler run.
+     * RouteMatched, for a forward that may only match certain routes: records the route PHP's
+     * router matched, and stops any other before its middleware and handler run.
      */
     public static function routeMatched(RouteMatched $event): void
     {
         $expected = $event->request->attributes->get(self::EXPECTED_ROUTE_ATTRIBUTE);
-        if (! is_string($expected)) {
+        if (! is_array($expected)) {
             return;
         }
         $matched = RoutingTable::routeId($event->route);
+        if (! in_array($matched, $expected, true) && self::answersOptions($event, $matched)) {
+            return;
+        }
         $event->request->attributes->set(self::MATCHED_ROUTE_ATTRIBUTE, $matched);
-        if ($matched !== $expected) {
+        if (! in_array($matched, $expected, true)) {
             throw new HttpException(409, 'The route PHP matched isn\'t the one the connector named.');
         }
+    }
+
+    /**
+     * Whether this is the router's own answer to OPTIONS (AbstractRouteCollection::
+     * getRouteForMethods): a route it makes up for the request, which the app never registered.
+     */
+    private static function answersOptions(RouteMatched $event, string $matched): bool
+    {
+        if (! $event->request->isMethod('OPTIONS')) {
+            return false;
+        }
+        foreach (\Illuminate\Container\Container::getInstance()->make('router')->getRoutes()->getRoutes() as $route) {
+            if (RoutingTable::routeId($route) === $matched) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

@@ -53,15 +53,32 @@ pub struct ForwardClient {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ForwardContexts(pub BTreeMap<String, String>);
 
-/// The PHP route a request is forwarded to by name: its ID, as `route:list` shows its methods and
-/// URI (`POST posts`), with `//domain/` before the URI of a domain route. In a [`ForwardRequest`]'s
-/// extensions it replaces the prefix list: [`BridgeConfig::forward_routes`] must list the ID, and
-/// so must `cognate-bridge.forward.routes` on the PHP side, whose router must match the request
-/// to that very route.
-///
-/// [`BridgeConfig::forward_routes`]: crate::BridgeConfig::forward_routes
+/// The PHP route a request is forwarded to. In a [`ForwardRequest`]'s extensions it replaces the
+/// prefix list. PHP's router must match the request to a route `cognate-bridge.forward.routes`
+/// lists, before any of the route's code runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ForwardRoute(pub String);
+pub enum ForwardRoute {
+    /// This very route, by its ID: as `route:list` shows its methods and URI (`POST posts`), with
+    /// `//domain/` before the URI of a domain route. [`BridgeConfig::forward_routes`] must list
+    /// it.
+    ///
+    /// [`BridgeConfig::forward_routes`]: crate::BridgeConfig::forward_routes
+    Named(String),
+    /// The one PHP's router finds, for a request whose route the app can't tell. The value says
+    /// why: `approx` (PHP may read the request in another way), or `unmatched` (the path is a
+    /// forwarded route's and the method isn't: PHP answers `405`, or `OPTIONS`).
+    Router(&'static str),
+}
+
+impl ForwardRoute {
+    /// What the log calls it.
+    fn described(&self) -> String {
+        match self {
+            Self::Named(id) => format!("the route `{id}`"),
+            Self::Router(why) => format!("one of the forwarded routes ({why})"),
+        }
+    }
+}
 
 /// A differential-test replay (`cargo cognate diff`, docs/diff.md) that the Rust app checked and
 /// passes on to the PHP app: the user the recorded test acted as, the clock it ran at, the
@@ -160,11 +177,15 @@ pub(crate) async fn send(
         .path_and_query()
         .map_or_else(|| path.to_owned(), |target| target.as_str().to_owned());
     let route = parts.extensions.get::<ForwardRoute>().cloned();
-    if let Some(ForwardRoute(id)) = &route
-        && !config.forward_routes.contains(id)
-    {
+    let listed = match &route {
+        None => true,
+        Some(ForwardRoute::Named(id)) => config.forward_routes.contains(id),
+        Some(ForwardRoute::Router(_)) => !config.forward_routes.is_empty(),
+    };
+    if let Some(route) = route.as_ref().filter(|_| !listed) {
         return Err(BridgeError::config(format!(
-            "the route `{id}` isn't one of the routes forwarded to PHP"
+            "{} isn't one of the routes forwarded to PHP",
+            route.described()
         )));
     }
     if !target.starts_with('/') || (route.is_none() && !config.forwards(path)) {
@@ -249,8 +270,10 @@ pub(crate) async fn send(
         block.insert("token".to_owned(), json!(replay.token));
         envelope["replay"] = serde_json::Value::Object(block);
     }
-    if let Some(ForwardRoute(id)) = &route {
-        envelope["route"] = json!(id);
+    match &route {
+        Some(ForwardRoute::Named(id)) => envelope["route"] = json!(id),
+        Some(ForwardRoute::Router(why)) => envelope["fallback"] = json!(why),
+        None => {}
     }
     let envelope = protocol::encode_envelope(&envelope);
     let timestamp = unix_time();
@@ -320,15 +343,16 @@ pub(crate) async fn send(
         )));
     }
     // PHP's refusal of the named route (docs/bridge.md, `http_forward`): nothing of it ran.
-    if let Some(ForwardRoute(id)) = &route
+    if let Some(route) = &route
         && parts.status == http::StatusCode::CONFLICT
         && parts
             .headers
             .contains_key(protocol::HEADER_COGNATE_DIRECTIVE)
     {
         return Err(BridgeError::invalid(format!(
-            "PHP didn't take `{target}` for the route `{id}`: does cognate-bridge.forward.routes list it, \
-             and does the PHP app still have the routes this app was generated from?"
+            "PHP didn't take `{target}` for {}: does cognate-bridge.forward.routes list it, \
+             and does the PHP app still have the routes this app was generated from?",
+            route.described()
         )));
     }
 
@@ -498,11 +522,9 @@ pub async fn forward_to_php(
     answer(bridge.forward(from_laravel(request)).await)
 }
 
-/// Forwards a raw request to the PHP route with this ID ([`ForwardRoute`]), for a route the app
-/// has but leaves to PHP. Call it before anything reads the body.
-///
-/// The ID must be one of [`BridgeConfig::forward_routes`](crate::BridgeConfig::forward_routes).
-/// The errors are [`forward_to_php`]'s.
+/// Forwards a raw request to the PHP route the app leaves it to ([`ForwardRoute`]), such as the one
+/// [`FrontRoutes::choose`](crate::FrontRoutes::choose) found. Call it before anything reads the
+/// body. The errors are [`forward_to_php`]'s.
 ///
 /// # Errors
 ///
@@ -511,13 +533,11 @@ pub async fn forward_to_php(
 #[cfg(feature = "laravel")]
 pub async fn forward_route_to_php(
     bridge: &dyn crate::PhpBridge,
-    route: &str,
+    route: ForwardRoute,
     request: laravel::axum::extract::Request,
 ) -> laravel::Result<laravel::axum::response::Response> {
     let mut request = from_laravel(request);
-    request
-        .extensions_mut()
-        .insert(ForwardRoute(route.to_owned()));
+    request.extensions_mut().insert(route);
     answer(bridge.forward(request).await)
 }
 

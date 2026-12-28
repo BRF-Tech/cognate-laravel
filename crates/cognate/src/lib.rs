@@ -34,6 +34,8 @@ mod database;
 mod download;
 mod error;
 pub mod forward;
+#[cfg(feature = "laravel")]
+mod front;
 mod http;
 pub mod protocol;
 #[cfg(feature = "laravel")]
@@ -66,6 +68,8 @@ pub use forward::{
 pub use forward::{LIVEWIRE_PREFIX, forward_prefix, livewire_prefix};
 #[cfg(feature = "laravel")]
 pub use forward::{forward_routes, forward_to_php};
+#[cfg(feature = "laravel")]
+pub use front::{FrontRoute, FrontRoutes};
 pub use http::{HttpBridge, forwarded_cookies};
 pub use protocol::PROTOCOL;
 #[cfg(feature = "laravel")]

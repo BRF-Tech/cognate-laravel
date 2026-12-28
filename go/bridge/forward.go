@@ -177,7 +177,22 @@ type Forwarded struct {
 // headers, not the body. An answer without PHP's signature for this request is an
 // [*InvalidResponseError].
 func (c *Client) Forward(ctx context.Context, request *http.Request, client ClientInfo) (*Forwarded, error) {
-	return c.forward(ctx, request, client, nil, "")
+	return c.forward(ctx, request, client, nil, byRoute{})
+}
+
+// byRoute is a forward the PHP side accepts by its route list: the route's ID, or why the app
+// can't tell the route.
+type byRoute struct {
+	route    string
+	fallback string
+}
+
+func (b byRoute) String() string {
+	if b.route != "" {
+		return "the route " + strconv.Quote(b.route)
+	}
+
+	return "one of the forwarded routes (" + b.fallback + ")"
 }
 
 // ForwardRoute is [Client.Forward] for a request the app leaves to one PHP route, by the route's
@@ -190,24 +205,37 @@ func (c *Client) ForwardRoute(ctx context.Context, request *http.Request, client
 		return nil, &ConfigError{Reason: "the route " + strconv.Quote(route) + " isn't one of the routes forwarded to PHP"}
 	}
 
-	return c.forward(ctx, request, client, nil, route)
+	return c.forward(ctx, request, client, nil, byRoute{route: route})
+}
+
+// ForwardRouter is [Client.ForwardRoute] for a request whose route the app can't tell: PHP's
+// router finds it, and it must be one cognate-bridge.forward.routes lists. fallback says why:
+// "approx" (PHP may read the request in another way) or "unmatched" (the path is a forwarded
+// route's and the method isn't: PHP answers 405, or OPTIONS).
+func (c *Client) ForwardRouter(ctx context.Context, request *http.Request, client ClientInfo, fallback string) (*Forwarded, error) {
+	if len(c.cfg.ForwardRoutes) == 0 {
+		return nil, &ConfigError{Reason: "no route is forwarded to PHP"}
+	}
+
+	return c.forward(ctx, request, client, nil, byRoute{fallback: fallback})
 }
 
 // ForwardRouted is [Client.Forward] for a request the connector routed by its signed table: the
 // envelope names the table, the route or the fallback, and Config.Forward isn't consulted (the
 // PHP side checks the table). Dot segments and the body limit are refused as for Forward.
 func (c *Client) ForwardRouted(ctx context.Context, request *http.Request, client ClientInfo, routing Routing) (*Forwarded, error) {
-	return c.forward(ctx, request, client, &routing, "")
+	return c.forward(ctx, request, client, &routing, byRoute{})
 }
 
-func (c *Client) forward(ctx context.Context, request *http.Request, client ClientInfo, routing *Routing, route string) (*Forwarded, error) {
+func (c *Client) forward(ctx context.Context, request *http.Request, client ClientInfo, routing *Routing, by byRoute) (*Forwarded, error) {
+	named := by != byRoute{}
 	target, err := targetOf(request)
 	if err != nil {
 		return nil, err
 	}
 	rawPath, query, hasQuery := strings.Cut(target, "?")
 	path, err := url.PathUnescape(rawPath)
-	if routing != nil || route != "" {
+	if routing != nil || named {
 		// Routed by the table or by name: decoded as PHP decodes it (rawurldecode), which keeps a "%" that
 		// doesn't start an escape.
 		path, err = RawURLDecode(rawPath), nil
@@ -215,7 +243,7 @@ func (c *Client) forward(ctx context.Context, request *http.Request, client Clie
 	if err != nil {
 		return nil, &RefusedError{Status: http.StatusBadRequest, Reason: "the path isn't valid percent-encoding"}
 	}
-	if routing == nil && route == "" && !c.cfg.Forwards(path) {
+	if routing == nil && !named && !c.cfg.Forwards(path) {
 		return nil, &RefusedError{Status: http.StatusNotFound, Reason: path + " isn't under a forwarded prefix (COGNATE_BRIDGE_FORWARD)"}
 	}
 	if hasDotSegment(rawPath) || hasDotSegment(path) {
@@ -228,13 +256,14 @@ func (c *Client) forward(ctx context.Context, request *http.Request, client Clie
 	}
 
 	envelope := forwardEnvelope{
-		Context: ContextsOf(ctx),
-		For:     client.IP,
-		Host:    client.Host,
-		Length:  length,
-		Proto:   map[bool]string{true: "https", false: "http"}[client.Secure],
-		Replay:  replayOf(ctx),
-		Route:   route,
+		Context:  ContextsOf(ctx),
+		Fallback: by.fallback,
+		For:      client.IP,
+		Host:     client.Host,
+		Length:   length,
+		Proto:    map[bool]string{true: "https", false: "http"}[client.Secure],
+		Replay:   replayOf(ctx),
+		Route:    by.route,
 	}
 	if routing != nil {
 		table := routing.Table
@@ -326,7 +355,7 @@ func (c *Client) forward(ctx context.Context, request *http.Request, client Clie
 			allowed = "the connector's table loaded (cognate-bridge.connector.table)"
 		}
 
-		if route != "" {
+		if named {
 			allowed = "its routes in cognate-bridge.forward.routes"
 		}
 
@@ -334,11 +363,11 @@ func (c *Client) forward(ctx context.Context, request *http.Request, client Clie
 	}
 
 	// PHP's refusal of the named route: nothing of it ran.
-	if route != "" && response.StatusCode == http.StatusConflict && response.Header.Get(HeaderCognateDirective) != "" {
+	if named && response.StatusCode == http.StatusConflict && response.Header.Get(HeaderCognateDirective) != "" {
 		response.Body.Close()
 		done()
 
-		return nil, &InvalidResponseError{Reason: "PHP didn't take " + path + " for the route " + strconv.Quote(route) + ": does cognate-bridge.forward.routes list it, and does the PHP app still have the routes this app was generated from?"}
+		return nil, &InvalidResponseError{Reason: "PHP didn't take " + path + " for " + by.String() + ": does cognate-bridge.forward.routes list it, and does the PHP app still have the routes this app was generated from?"}
 	}
 
 	answer := ResponseHeaders(response.Header)
@@ -560,6 +589,14 @@ func (f Forwarder) Handle(r *web.Request, _ web.Next) *web.Response {
 func (c *Client) AnswerRoute(r *web.Request, route string) *web.Response {
 	return forwarded(r, func(client ClientInfo) (*Forwarded, error) {
 		return c.ForwardRoute(r, r.Request, client, route)
+	})
+}
+
+// AnswerRouter is [Client.AnswerRoute] for a request whose route only PHP's router can tell
+// ([Client.ForwardRouter]).
+func (c *Client) AnswerRouter(r *web.Request, fallback string) *web.Response {
+	return forwarded(r, func(client ClientInfo) (*Forwarded, error) {
+		return c.ForwardRouter(r, r.Request, client, fallback)
 	})
 }
 

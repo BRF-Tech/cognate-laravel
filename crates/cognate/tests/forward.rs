@@ -114,7 +114,7 @@ impl Server {
                 .unwrap(),
             // Outside the prefixes: only a forward by route comes this far.
             "/posts" => {
-                let refused = decoded["route"] != "POST posts";
+                let refused = decoded["route"] == "GET|HEAD posts";
                 let status = if refused { 409 } else { 201 };
                 let mut answer = Response::builder()
                     .status(status)
@@ -307,17 +307,16 @@ async fn a_named_route_replaces_the_prefix_list() {
     let (server, url) = server().await;
     let config = BridgeConfig::new(&url).forwarding_routes(["POST posts", "GET|HEAD posts"]);
     let bridge = HttpBridge::new(config, APP_KEY).unwrap();
-    let to = |method: &str, route: Option<&str>| {
+    let to = |method: &str, route: Option<ForwardRoute>| {
         let mut request = send(request(method, "/posts"), body(b""));
         if let Some(route) = route {
-            request
-                .extensions_mut()
-                .insert(ForwardRoute(route.to_owned()));
+            request.extensions_mut().insert(route);
         }
         request
     };
+    let named = |id: &str| Some(ForwardRoute::Named(id.to_owned()));
 
-    let answer = bridge.forward(to("POST", Some("POST posts"))).await;
+    let answer = bridge.forward(to("POST", named("POST posts"))).await;
     let (status, _, sent) = text(answer.unwrap()).await;
     assert_eq!(status, 201);
     assert_eq!(
@@ -327,15 +326,26 @@ async fn a_named_route_replaces_the_prefix_list() {
 
     // PHP's refusal of a route is no answer to the browser.
     let error = bridge
-        .forward(to("GET", Some("GET|HEAD posts")))
+        .forward(to("GET", named("GET|HEAD posts")))
         .await
         .unwrap_err();
     assert!(matches!(error, BridgeError::InvalidResponse(_)), "{error}");
     assert_eq!(server.requests.load(Ordering::SeqCst), 2);
 
+    // PHP's router finds the route, among the listed ones.
+    let router = Some(ForwardRoute::Router("unmatched"));
+    let answer = bridge.forward(to("PATCH", router.clone())).await;
+    let (_, _, sent) = text(answer.unwrap()).await;
+    let sent: serde_json::Value = serde_json::from_slice(&sent).unwrap();
+    assert_eq!(sent["fallback"], "unmatched");
+    assert_eq!(server.requests.load(Ordering::SeqCst), 3);
+    let none = HttpBridge::new(BridgeConfig::new(&url), APP_KEY).unwrap();
+    let error = none.forward(to("PATCH", router)).await.unwrap_err();
+    assert!(matches!(error, BridgeError::Config(_)), "{error}");
+
     // A route that isn't listed, and the path without a route, never leave the app.
     let error = bridge
-        .forward(to("DELETE", Some("DELETE posts")))
+        .forward(to("DELETE", named("DELETE posts")))
         .await
         .unwrap_err();
     assert!(matches!(error, BridgeError::Config(_)), "{error}");
@@ -344,7 +354,7 @@ async fn a_named_route_replaces_the_prefix_list() {
         matches!(error, BridgeError::Refused { status: 404, .. }),
         "{error}"
     );
-    assert_eq!(server.requests.load(Ordering::SeqCst), 2);
+    assert_eq!(server.requests.load(Ordering::SeqCst), 3);
 }
 
 #[tokio::test]

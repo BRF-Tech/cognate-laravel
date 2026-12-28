@@ -201,6 +201,16 @@ class ConnectorForwardTest extends TestCase
 
         // An answer PHP gives before its router matches a route is PHP's own.
         $this->forward('GET', '/connector/missing', ['route' => 'GET|HEAD connector/b'])->assertStatus(404);
+
+        // The sender can't tell the route: PHP's router finds it, and it must be a listed one.
+        $this->forward('POST', '/connector/a', ['fallback' => 'approx'])->assertOk()->assertSee('saved');
+        $this->assertSame(2, self::$ran);
+        $directive = $this->directive($this->forward('GET', '/connector/a', ['fallback' => 'approx'], nonce: $nonce), $nonce);
+        $this->assertSame(['code' => 'route_mismatch', 'kind' => 'error', 'matched' => 'GET|HEAD connector/a', 'v' => 1], $directive);
+        $this->forward('DELETE', '/connector/a', ['fallback' => 'unmatched'])->assertStatus(405);
+        $this->forward('OPTIONS', '/connector/a', ['fallback' => 'unmatched'])->assertOk()->assertHeader('Allow', 'GET,HEAD,POST');
+        $this->forward('POST', '/connector/a', ['fallback' => 'prefix'])->assertStatus(400);
+        $this->assertSame(2, self::$ran);
     }
 
     public function test_routing_fields_without_a_table_or_with_bad_values_are_refused(): void

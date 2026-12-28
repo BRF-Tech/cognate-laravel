@@ -198,6 +198,16 @@ func TestANamedRouteReplacesThePrefixList(t *testing.T) {
 		t.Errorf("envelope %s", got)
 	}
 
+	// PHP's router finds the route, among the listed ones.
+	answer, err = client.ForwardRouter(context.Background(), browser("PATCH", "/posts", nil), visitor, "unmatched")
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer.Body.Close()
+	if got := envelopeOf(t, s.seen()[1]); got != `{"context":{},"fallback":"unmatched","for":"203.0.113.9","host":"app.example.com","length":null,"proto":"https"}` {
+		t.Errorf("envelope %s", got)
+	}
+
 	// PHP's refusal of the route is no answer to the browser.
 	refuse.Store(true)
 	_, err = client.ForwardRoute(context.Background(), browser("POST", "/posts", nil), visitor, "POST posts")
@@ -213,7 +223,7 @@ func TestANamedRouteReplacesThePrefixList(t *testing.T) {
 	if _, err = client.Forward(context.Background(), browser("POST", "/posts", nil), visitor); !isRefused(err, http.StatusNotFound) {
 		t.Errorf("the path without a route: %v", err)
 	}
-	if sent := len(s.seen()); sent != 2 {
+	if sent := len(s.seen()); sent != 3 {
 		t.Errorf("%d requests reached PHP", sent)
 	}
 }
