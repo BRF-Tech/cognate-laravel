@@ -152,7 +152,7 @@ impl Output {
             session_user: self.session_user.clone(),
             routes: Vec::new(),
             start_connections: Vec::new(),
-            exact_services: false,
+            leaves_routes: false,
             asks: BTreeMap::new(),
             forward_policy: None,
         }

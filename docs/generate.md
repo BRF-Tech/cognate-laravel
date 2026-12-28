@@ -1296,8 +1296,15 @@ too, under a comment of its own: for some requests there only PHP's router can t
   them are translated (`translated`), the app's own routes on PHP's list (`listed_too`), the ones whose input it
   looks at first (`looked_at`), and the app's routes that may still answer 501 (`may_answer_501`: none, unless no
   route is PHP's). The command prints them.
+- **Services.** A route that calls a service of yours is the app's when nothing in the service, or in what it runs,
+  can answer 501: an integer that may overflow, a number the PHP versions you admit treat differently, a setting that
+  isn't read. The report names the operation and its place.
+- **Checked at the start.** What only the environment decides is the same for every request, so the app looks at it
+  once and doesn't start without it: a database connection a setting names, and the queue connection its routes' jobs
+  go to, with its tables. The error names the setting. Run `migrate` first; a command that doesn't serve skips the
+  queue's check.
 - **What can still answer 501.** What no analysis of the app sees: a stored value PHP wrote in a form the app
-  doesn't read, and settings of the machine the app doesn't support, such as a queue driver. Behind
+  doesn't read, and a table that goes away while the app runs. Behind
   [the connector](connector.md) the app doesn't look at the input first, so there such a request answers 501 too.
 
 Generate an app that is to run without PHP with `--untranslated=501`. The rest of this page says what answers

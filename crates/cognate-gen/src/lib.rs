@@ -915,7 +915,7 @@ fn analyze_with_models(
     };
     // The calls that round a float, when the app's PHP versions round some differently.
     app.guards = guards::read(&facts, &app, &units);
-    app.bridge.exact_services = options.untranslated == Untranslated::Php;
+    app.bridge.leaves_routes = options.untranslated == Untranslated::Php;
     let mut review_items = r.review;
     if php_session && let Some(item) = csrf::review(&app.csrf) {
         review_items.push(item);

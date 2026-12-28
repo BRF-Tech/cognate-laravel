@@ -119,7 +119,7 @@ struct Seen<'a> {
 
 impl<'a> Look<'a> {
     fn new(app: &'a App, http: Option<&'a str>) -> Self {
-        let services = app.bridge.exact_services.then(|| {
+        let services = app.bridge.leaves_routes.then(|| {
             let mut islands = Vec::new();
             for stmts in bodies(app) {
                 for step in crate::body::steps(stmts) {

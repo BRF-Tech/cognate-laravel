@@ -1242,6 +1242,12 @@ impl Target for LaravelGo {
                 include_str!("../../templates/laravel-go/php/start.go").to_owned(),
             );
         }
+        if !cognate_gen::queue_sites::at_start(app).is_empty() {
+            add(
+                "php/start_queue.go",
+                include_str!("../../templates/laravel-go/php/start_queue.go").to_owned(),
+            );
+        }
         if app.bridge.looks() {
             add(
                 "php/look.go",
@@ -3868,6 +3874,7 @@ fn bootstrap(
         ]);
     }
     fields.push(vec!["Configure:".to_owned(), "configure,".to_owned()]);
+    let queued = cognate_gen::queue_sites::at_start(app);
     if app.queue.is_some() {
         fields.push(vec![
             "LogHandler:".to_owned(),
@@ -3877,6 +3884,10 @@ fn bootstrap(
             "QueueConnections:".to_owned(),
             "map[string]queue.Connection{php.JobsWithin: {Driver: php.WithinDriver{}}},".to_owned(),
         ]);
+        // No request finds out that the app can't send a job.
+        if !queued.is_empty() {
+            fields.push(vec!["Services:".to_owned(), "startQueue,".to_owned()]);
+        }
     }
     fields.push(vec!["Middleware:".to_owned(), "stacks,".to_owned()]);
     fields.push(vec![
@@ -3885,6 +3896,13 @@ fn bootstrap(
     ]);
     s.push_str(&golang::align(&fields, "\t\t"));
     s.push_str("\t}\n}\n\n");
+    if !queued.is_empty() {
+        let _ = write!(
+            s,
+            "// startQueue stops the start of an app that can't send its routes' jobs. It makes no services.\nfunc startQueue(_ *config.Env, app *laravel.App) any {{\n\tphp.StartQueue(app, {})\n\n\treturn nil\n}}\n\n",
+            handlers::queue_list(&queued, "php.")
+        );
+    }
 
     // The database: PHP's DB_* names, as Laravel PHP reads them.
     let default_connection = default_connection(app.driver);

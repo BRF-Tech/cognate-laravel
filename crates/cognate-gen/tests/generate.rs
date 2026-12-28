@@ -14416,6 +14416,28 @@ fn a_connections_setting_is_checked_at_the_start() {
     }
 }
 
+/// The jobs of the routes the app answers are looked at when it starts, so the queue leaves none of
+/// them to PHP. Without PHP each request looks itself.
+#[test]
+fn a_queue_is_checked_at_the_start() {
+    let mut opts = options("tenant-app");
+    let stubs = cognate_gen::generate(&opts).unwrap();
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let generated = cognate_gen::generate(&opts).unwrap();
+    let checked = |g: &cognate_gen::Generated| {
+        let app = g.files.iter().find(|f| f.path == "src/app.rs");
+        app.unwrap().contents.contains("the app can't send its jobs")
+    };
+    assert!(checked(&generated));
+    assert!(!checked(&stubs));
+    let left = generated.report.routes.php.clone().expect("routes.php");
+    for route in &left.translated {
+        for why in &route.why {
+            assert!(!why.contains("queue readiness"), "{route:?}");
+        }
+    }
+}
+
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into
 /// the PHP app's configuration.
 #[test]
