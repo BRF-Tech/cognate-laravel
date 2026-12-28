@@ -44,10 +44,11 @@ The PHP app runs as its own process. A Rust or Go app sends it signed requests o
 - **Use Composer packages from Rust and Go.** Only PHP methods marked `#[Expose]` can be called. CI runs [common packages](https://cognate.brf.sh/docs/bridge#the-package-matrix) from Rust end to end, medialibrary, Excel and permission among them.
 - **Keep PHP's login.** The other app asks PHP who is logged in, and calls can run as that user, so gates and policies decide in PHP.
 - **Forward whole routes.** Filament, Livewire and Horizon pages go to PHP with their sessions and CSRF checks.
+- **Check requests before they reach PHP.** Malformed paths and bodies, oversized forms, unknown headers and uploads to routes you didn't list stop in Rust or Go. This narrows the attack surface that reaches PHP. It doesn't replace the app's own validation and authorization, and [it has limits](https://cognate.brf.sh/docs/bridge#the-check-before-php).
 - **Follow the tenant.** Calls and forwarded requests run in the stancl/tenancy tenant PHP resolves.
 - **Call Go packages from PHP and Rust**, through a [Go package host](https://cognate.brf.sh/docs/bridge-peers#the-go-package-host).
 
-[The bridge](https://cognate.brf.sh/docs/bridge) has the setup, the security model and [measurements](https://cognate.brf.sh/docs/bridge#performance). The [connector](https://cognate.brf.sh/docs/connector), one routing layer in front of every app, is in progress.
+[The bridge](https://cognate.brf.sh/docs/bridge) has the setup, the security model and [measurements](https://cognate.brf.sh/docs/bridge#performance). The [connector](https://cognate.brf.sh/docs/connector) is one routing layer in front of every app, in preview.
 
 ## 2. Convert
 
@@ -58,11 +59,19 @@ The PHP app runs as its own process. A Rust or Go app sends it signed requests o
 3. **Generate.** `cargo cognate generate` writes a Laravel Rust app. `cargo cognate-go generate` writes a Laravel Go app from the same facts.
 4. **Compare.** `cargo cognate diff` replays recorded requests on PHP and on the generated app. It compares status, headers, bodies and database changes.
 
-**What the generator can't translate isn't guessed: the route answers `501 Not Implemented`**, and the report says why, with the file and line. [What works, and what answers 501](https://cognate.brf.sh/docs/coverage) goes feature by feature. The limits to know first:
+**A route that is translated in full runs in Rust or Go. The rest stay in PHP.** The generator doesn't guess: when it can't translate a route, the generated app sends its requests to the PHP app, and the report says why, with the file and line. You choose what stands in front:
+
+| In front | Who answers |
+|---|---|
+| Laravel Rust | The Rust app its translated routes, PHP the rest |
+| Laravel Go | The Go app its translated routes, PHP the rest |
+| [The connector](https://cognate.brf.sh/docs/connector#the-three-layouts), with both | Each route goes to the app that translated it, or to PHP |
+
+Visitors see one site: the login, the CSRF token and flash messages are PHP's in every layout. [What is translated](https://cognate.brf.sh/docs/coverage) goes feature by feature. The limits to know first:
 
 - Go covers less than Rust today.
 - The databases are SQLite, PostgreSQL and MySQL 8.4. `cargo cognate diff` can't restore a MySQL database, so it doesn't prove a route there.
-- Queries without a model (`DB::table()`), queries on a second connection, `throttle` routes and most cache calls answer 501.
+- Queries without a model (`DB::table()`), queries on a second connection, `throttle` routes and most cache calls aren't translated.
 - Feature tests, notifications, mail and queued event listeners aren't generated.
 
 To see a result without running anything, compare [a PHP controller](https://github.com/BRF-Tech/cognate-laravel/blob/main/crates/cognate-gen/tests/fixtures/translate-app/app/app/Http/Controllers/PostController.php) with the [Rust](https://github.com/BRF-Tech/cognate-laravel/blob/main/crates/cognate-gen/tests/golden/translate-app/src/http/handlers/post_controller.rs) and [Go](https://github.com/BRF-Tech/cognate-laravel/blob/main/crates/cognate-go-gen/tests/golden/translate-app/handlers/post_controller.go) written from it.
@@ -73,7 +82,7 @@ To see a result without running anything, compare [a PHP controller](https://git
 |---|---|---|
 | 0 | Compatibility kit | Available |
 | 1 | Auditor | Preview |
-| 2 | Bridge and connector | Bridge in preview, connector in progress |
+| 2 | Bridge and connector | Preview, both |
 | 3 | Generators and differential testing | Beta, both targets; Go is catching up with Rust |
 | 4 | More handler bodies translated by rules, `cargo cognate convert` to run the steps unit by unit, and comparing on mirrored traffic | Planned; the `convert` command only prints a notice today |
 | 5 | Filament panels, once Filament for Rust has an API | Not started |

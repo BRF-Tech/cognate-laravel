@@ -472,6 +472,40 @@ choose (`ForwardRoute::Router`, `Client.AnswerRouter`): a `POST` body over 1 MiB
 `_method`, and a request with another method on such a path gets PHP's `405`. PHP's router must
 then match a listed route.
 
+#### The check before PHP
+
+Every request forwarded to PHP is checked first, however it was chosen: by prefix, by route, by
+PHP's router or by the connector. The Rust or Go app checks it before sending, and PHP checks it
+again before the app's middleware runs. A refused request gets an empty `400`, `413` or `415`; the
+log names the rule and the route, never a value the client sent.
+
+| Checked | What passes |
+|---|---|
+| Path | No malformed escapes, NUL bytes, dot segments or paths that end in `.php` |
+| Headers | The names a browser, Livewire and Inertia send, and the ones you add. Others are dropped |
+| JSON and forms | Well-formed, up to 2 MiB; JSON up to 64 levels deep |
+| Files | Only on routes you list. Livewire's upload route is always listed |
+| Other bodies | Only on routes you list, such as a webhook that reads the raw body |
+
+Set the same values on both sides:
+
+```dotenv
+COGNATE_BRIDGE_FORWARD_UPLOADS="POST /photos,POST /posts/{post}/cover"
+COGNATE_BRIDGE_FORWARD_RAW="POST /webhooks/example"
+COGNATE_BRIDGE_FORWARD_HEADERS=X-Example-Signature
+```
+
+This narrows the attack surface that reaches PHP. It doesn't make the PHP app safe:
+
+- A well-formed request passes, whatever its values mean. Validation, authorization, escaping and
+  bound query parameters are still the PHP app's work.
+- The query string isn't checked, and uploaded files aren't scanned.
+- It covers only requests that come through the Rust or Go app. Keep the PHP server on a Unix socket
+  or a private network, with no public address.
+
+`COGNATE_BRIDGE_FORWARD_GUARD=false` turns the check off. [The full rules](php-request-guard.md)
+list every header and limit.
+
 Livewire 4 derives its endpoint prefix from `APP_KEY`
 (`'/livewire-'.substr(hash('sha256', APP_KEY.'livewire-endpoint'), 0, 8)`); Livewire 3 uses
 `/livewire`. Read the prefixes from `php artisan route:list`, or write `{livewire}`

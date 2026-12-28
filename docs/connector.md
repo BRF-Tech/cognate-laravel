@@ -1,6 +1,6 @@
-# The connector (design)
+# The connector
 
-> **Status: design decided, step A in progress.** Every identifier carries the product's name,
+> **Status: preview.** CI runs the three layouts below on one test app. Every identifier carries the product's name,
 > Cognate for Laravel (`cognate.routes/1`, `X-Cognate-*`, `COGNATE_CONNECTOR_*`, the
 > `cognate.bridge/1` protocol, the `Cognate\` namespace, the crates). The table's format, the
 > signing contexts and the headers below can still change before 1.0.
@@ -85,6 +85,12 @@ visitor it stays one site:
 - **Flash.** Messages one app leaves are shown by the next page, whoever owns it.
 - **An app that is down** answers `502` on its own routes. The request isn't sent to another app, so
   a form can't run twice.
+
+**What goes to PHP is checked first.** The connector checks each such request once, whether its
+route is PHP's, nothing matched or an app sent it back, and PHP checks it again. Upload routes and
+webhooks have to be listed, in the connector's environment and in PHP's: see
+[the check before PHP](bridge.md#the-check-before-php). Requests a generated app answers itself
+aren't affected.
 
 Each generated app needs `TRUSTED_PROXIES` set to the connector's address, the PHP app's `APP_KEY`
 and `COGNATE_BRIDGE_URL`. When both run, give each a `SESSION_COOKIE` of its own (by default the
