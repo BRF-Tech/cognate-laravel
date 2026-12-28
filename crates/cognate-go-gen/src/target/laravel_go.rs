@@ -2178,7 +2178,10 @@ fn php_routes_go(app: &App) -> String {
             "\t\"app/php\"\n"
         };
         for (at, with) in [
-            ("\t\"context\"\n", "\t\"bytes\"\n\t\"context\"\n\t\"io\"\n\t\"strings\"\n"),
+            (
+                "\t\"context\"\n",
+                "\t\"bytes\"\n\t\"context\"\n\t\"io\"\n\t\"strings\"\n",
+            ),
             ("\t\"app/php\"\n", own),
             (
                 "\tchoice, ok := leftToPHP(r.Context())\n\tswitch {\n\tcase !ok:\n",

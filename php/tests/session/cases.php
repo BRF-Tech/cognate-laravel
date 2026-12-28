@@ -832,9 +832,9 @@ foreach ((array) ($options['left'] ?? []) as $program) {
                 : $browser->ask($at, '/board', form: $fields, keep: true, referer: 'http://localhost/board');
             $made = $calls($from);
             $lines = file_get_contents($options['log'], offset: $from);
-            $whole = max(substr_count($lines, ' POST /board'), substr_count($lines, ' [POST] URI: /board'));
+            $whole = substr_count($lines, '/_cognate-bridge/forward/board');
             if ($who === 'left') {
-                $check($multipart ? $whole === 1 && $made === '0+0' : $whole === 0 && str_starts_with($made, '1+0'), "$case, $name: PHP answered $whole requests, $made calls");
+                $check($multipart ? $whole === 1 && $made === '0+0 and 1 others' : $whole === 0 && str_starts_with($made, '1+0'), "$case, $name: PHP answered $whole requests, $made calls");
             }
             $first = $browser->ask((int) $port, '/board', keep: true);
             $again = $browser->ask((int) $port, '/board', keep: true);
