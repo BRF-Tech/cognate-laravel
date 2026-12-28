@@ -34,6 +34,13 @@ for (const page of pages) {
   if (/<meta name="robots" content="noindex">/.test(html[page]) !== prerelease) errors.push(`${page}: wrong robots tag`)
   if (page !== '404.html' && html[page].includes('class="prerelease"') !== prerelease) errors.push(`${page}: wrong pre-release label`)
 }
+// The main README sends its readers to these pages.
+const readme = fs.readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
+for (const [url, file, , hash] of readme.matchAll(/https:\/\/cognate\.brf\.sh\/?([^\s)#]*)(#([^\s)]+))?/g)) {
+  const target = [`${file}.html`, `${file}index.html`].find((f) => html[f])
+  if (!target) errors.push(`README.md: no page for ${url}`)
+  else if (hash && !ids[target].has(hash)) errors.push(`README.md: no anchor for ${url}`)
+}
 if (!pages.includes('404.html')) errors.push('404.html is missing')
 
 console.log(`${pages.length} pages, ${links} internal links, ${errors.length} problems`)

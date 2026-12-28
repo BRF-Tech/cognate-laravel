@@ -4,7 +4,7 @@
     "type": "library",
     "license": "MIT",
     "keywords": ["laravel", "rust", "go", "laravel-rust", "laravel-go", "migration", "bridge", "converter", "phpstan", "larastan"],
-    "homepage": "https://github.com/brf-tech/cognate-laravel",
+    "homepage": "https://cognate.brf.sh",
     "authors": [
         {
             "name": "BRF Tech",

@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createMarkdownRenderer } from 'vitepress'
 import { repo, github } from '../pages.mjs'
+import { readme } from '../readme.mjs'
 
 const posts = {
   php: 'crates/cognate-gen/tests/fixtures/translate-app/app/app/Http/Controllers/PostController.php',
@@ -55,21 +56,20 @@ for (const { lang, parts } of cognates) {
 }
 
 export default {
-  watch: [...Object.values(posts), ...Object.values(notes), 'README.md'].map((f) => path.join(repo, f)),
+  watch: [...Object.values(posts), ...Object.values(notes), 'README.md', 'docs/coverage.md'].map((f) => path.join(repo, f)),
   async load() {
     const { markdown } = globalThis.VITEPRESS_CONFIG
     const md = await createMarkdownRenderer(repo, markdown, '/')
-    // The README names its pages in full, for crates.io and Packagist. Here they are this site's own.
-    const readme = read('README.md').replaceAll(`${github}/blob/main/docs/`, 'docs/')
-    const table = readme.match(/^\| \| Laravel Rust .*(?:\n\|.*)+/m)
-    if (!table) throw new Error('README.md: the coverage table is gone')
-    // The note that opens "2. Convert". Its links are README anchors: keep their text only.
-    const note = readme.match(/^## 2\. Convert\n\n> (.+)$/m)
-    if (!note) throw new Error('README.md: the note that opens "2. Convert" is gone')
+    const { status, install, note } = readme()
+    const table = read('docs/coverage.md').match(/^\| \| Laravel Rust .*(?:\n\|.*)+/m)
+    if (!table) throw new Error('docs/coverage.md: the table is gone')
+    const env = { cleanUrls: true }
     return {
       cognates,
-      convertNote: md.renderInline(note[1].replace(/\[([^\]]+)\]\(#[^)]*\)/g, '$1'), {}),
-      coverage: md.render(table[0], {}),
+      status: md.renderInline(status, env),
+      install: md.render(install, env),
+      convertNote: md.renderInline(note, env),
+      coverage: md.render(table[0].replace(/\]\((?=[a-z-]+\.md)/g, '](/docs/'), env),
       samples: samples.map(({ id, files, ...starts }) => ({
         id,
         name: path.basename(files.php),

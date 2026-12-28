@@ -8,6 +8,7 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
 # Unicode data under its own license, read only by another crate's test, and files of Composer
