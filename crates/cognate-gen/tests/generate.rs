@@ -14406,8 +14406,16 @@ fn what_may_answer_501_is_left_to_php() {
 #[test]
 fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
     for (session, looked_at, may_stop) in [
-        (false, &["POST api/new/kValid", "POST api/new/kPicked"][..], &[][..]),
-        (true, &["POST api/new/kValid"][..], &["POST api/new/kPicked"][..]),
+        (
+            false,
+            &["POST api/new/kValid", "POST api/new/kPicked"][..],
+            &[][..],
+        ),
+        (
+            true,
+            &["POST api/new/kValid"][..],
+            &["POST api/new/kPicked"][..],
+        ),
     ] {
         let mut opts = options("yard-app");
         opts.untranslated = cognate_gen::Untranslated::Php;
