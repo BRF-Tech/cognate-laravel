@@ -1,27 +1,30 @@
 //! `cargo cognate connector-table`: the connector's routing table (`cognate.routes/1`,
-//! docs/connector.md) from php-facts and a generated app.
+//! docs/connector.md) from php-facts and the generated apps.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use cognate_gen::connector::{self, Inputs};
+use cognate_gen::connector::{self, App, Inputs};
 
 const USAGE: &str = "\
-Write the connector's routing table (cognate.routes/1) for a generated app (preview)
+Write the connector's routing table (cognate.routes/1) for the generated apps (preview)
 
 USAGE:
-    cargo cognate connector-table --php-facts <FILE> --generated <DIR> [OPTIONS]
+    cargo cognate connector-table --php-facts <FILE> --generated <DIR> [--generated <DIR>] [OPTIONS]
 
 The table lists every route of the PHP app in the order PHP's router tries it, with a Go regular
-expression that matches what Laravel matches, and its owner: the generated app owns the routes
-its report says it generated in full; PHP owns everything else. The table has no addresses,
-version or signature yet: `cognate-connector table sign` adds them where APP_KEY is.
+expression that matches what Laravel matches, and its owner: the generated app whose report says
+it generated the route in full, or PHP. With a Rust app and a Go app, the one given first owns the
+routes both generated. The table has no addresses, version or signature yet: `cognate-connector
+table sign` adds them where APP_KEY is.
 
 OPTIONS:
-    --php-facts <FILE>     The php-facts.json the app was generated from
-    --generated <DIR>      The generated app (its cognate/report.json and .env.example)
-    --placement <FILE>     A cognate.placement/1 file: {\"routes\": {\"<route id>\": \"php\" | \"rust\"}}
-    --out <FILE>           Where to write the table [default: <DIR>/cognate/routes.json]
+    --php-facts <FILE>     The php-facts.json the apps were generated from
+    --generated <DIR>      A generated app (its cognate/report.json and .env.example), of either
+                           target; twice for both, the preferred one first
+    --placement <FILE>     A cognate.placement/1 file:
+                           {\"routes\": {\"<route id>\": \"php\" | \"rust\" | \"go\"}}
+    --out <FILE>           Where to write the table [default: the first <DIR>/cognate/routes.json]
     -h, --help             Print this message
 
 Exit codes: 0 written, 1 failed, 2 bad arguments.
@@ -30,7 +33,7 @@ Docs: https://github.com/brf-tech/cognate-laravel/blob/main/docs/connector.md
 
 pub fn main(args: &[String]) -> ExitCode {
     let mut php_facts: Option<PathBuf> = None;
-    let mut generated: Option<PathBuf> = None;
+    let mut generated: Vec<PathBuf> = Vec::new();
     let mut placement: Option<PathBuf> = None;
     let mut out: Option<PathBuf> = None;
     let mut iter = args.iter();
@@ -40,13 +43,14 @@ pub fn main(args: &[String]) -> ExitCode {
             _ => (arg.as_str(), None),
         };
         let mut value = || inline.clone().or_else(|| iter.next().cloned());
+        let mut app = None;
         let target = match flag {
             "-h" | "--help" => {
                 print!("{USAGE}");
                 return ExitCode::SUCCESS;
             }
             "--php-facts" => &mut php_facts,
-            "--generated" => &mut generated,
+            "--generated" => &mut app,
             "--placement" => &mut placement,
             "--out" => &mut out,
             other => {
@@ -60,13 +64,14 @@ pub fn main(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         };
         *target = Some(PathBuf::from(v));
+        generated.extend(app);
     }
-    let (Some(php_facts), Some(generated)) = (php_facts, generated) else {
+    let (Some(php_facts), Some(first)) = (php_facts, generated.first()) else {
         eprintln!("--php-facts and --generated are required\n");
         eprint!("{USAGE}");
         return ExitCode::from(2);
     };
-    let out = out.unwrap_or_else(|| generated.join("cognate").join("routes.json"));
+    let out = out.unwrap_or_else(|| first.join("cognate").join("routes.json"));
     match run(&php_facts, &generated, placement.as_deref(), &out) {
         Ok(summary) => {
             println!("{summary}");
@@ -114,19 +119,29 @@ fn forwarded(generated: &Path) -> Result<Vec<String>, String> {
 
 fn run(
     php_facts: &Path,
-    generated: &Path,
+    generated: &[PathBuf],
     placement: Option<&Path>,
     out: &Path,
 ) -> Result<String, String> {
     let routes = cognate_gen::facts::load_routes(php_facts).map_err(|e| e.to_string())?;
-    let report = read_json(&generated.join(cognate_gen::MARKER))?;
-    let forward = forwarded(generated)?;
+    let mut read = Vec::new();
+    for dir in generated {
+        let report = read_json(&dir.join(cognate_gen::MARKER))?;
+        let name = connector::owner_of(&report).map_err(|e| format!("{}: {e}", dir.display()))?;
+        read.push((name, report, forwarded(dir)?));
+    }
+    let apps: Vec<App<'_>> = read
+        .iter()
+        .map(|(name, report, forward)| App {
+            name,
+            report,
+            forward,
+        })
+        .collect();
     let placement = placement.map(read_json).transpose()?;
     let table = connector::table(&Inputs {
         routes: &routes,
-        report: &report,
-        target: "rust",
-        forward: &forward,
+        apps: &apps,
         placement: placement.as_ref(),
     })
     .map_err(|e| e.to_string())?;
@@ -136,17 +151,17 @@ fn run(
     }
     std::fs::write(out, table.to_json())
         .map_err(|e| format!("can't write {}: {e}", out.display()))?;
-    let owned = table
-        .routes
-        .iter()
-        .filter(|r| r.owner != connector::PHP)
-        .count();
+    let owned = |name: &str| table.routes.iter().filter(|r| r.owner == name).count();
+    let mut owners = String::new();
+    for app in &apps {
+        owners.push_str(&format!("{} owned by {}, ", owned(app.name), app.name));
+    }
     let approx = table.routes.iter().filter(|r| r.approx).count();
     Ok(format!(
-        "{}: {} routes, {owned} owned by rust, {} by php ({approx} approximate), {} prefixes",
+        "{}: {} routes, {owners}{} by php ({approx} approximate), {} prefixes",
         out.display(),
         table.routes.len(),
-        table.routes.len() - owned,
+        owned(connector::PHP),
         table.prefixes.len()
     ))
 }
