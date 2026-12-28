@@ -73,6 +73,8 @@ type Config struct {
 	// such as "POST posts". [Config.ForwardingRoutes] adds to it. The PHP side has its own list
 	// (cognate-bridge.forward.routes).
 	ForwardRoutes []string
+	// ForwardGuard controls extra checks for HTTP requests sent to PHP.
+	ForwardGuard ForwardGuard
 	// ForwardMaxBody is the largest forwarded request body, in bytes.
 	ForwardMaxBody int64
 	// ForwardMaxConcurrency is how many forwarded requests may be in flight, bodies included.
@@ -163,6 +165,7 @@ func ConfigFrom(env *config.Env) Config {
 		appKey, _ := env.Lookup("APP_KEY")
 		cfg.Forward = ParsePrefixes(value, appKey)
 	}
+	cfg.ForwardGuard.ReadSettings(get)
 	size("COGNATE_BRIDGE_FORWARD_MAX_BODY", &cfg.ForwardMaxBody)
 	positive("COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY", &cfg.ForwardMaxConcurrency)
 

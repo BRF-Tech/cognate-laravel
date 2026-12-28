@@ -49,6 +49,10 @@ fn app(url: &str) -> Application {
             ("COGNATE_BRIDGE_URL".to_owned(), url.to_owned()),
             ("COGNATE_BRIDGE_TIMEOUT".to_owned(), "25".to_owned()),
             ("COGNATE_BRIDGE_FORWARD".to_owned(), forwarded().join(",")),
+            (
+                "COGNATE_BRIDGE_FORWARD_UPLOADS".to_owned(),
+                "POST /panel/upload".to_owned(),
+            ),
         ]))
         .create()
 }

@@ -221,6 +221,7 @@ func New(cfg Config) (*Connector, error) {
 	bridgeCfg.ForwardMaxBody = cfg.MaxBody
 	bridgeCfg.ForwardMaxConcurrency = cfg.PHPConcurrency
 	bridgeCfg.MaxConcurrency = 2
+	configurePHPGuard(&bridgeCfg)
 	if c.php, err = bridge.New(bridgeCfg, cfg.AppKey); err != nil {
 		return nil, err
 	}

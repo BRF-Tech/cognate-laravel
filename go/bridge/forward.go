@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -235,7 +236,7 @@ func (c *Client) forward(ctx context.Context, request *http.Request, client Clie
 	}
 	rawPath, query, hasQuery := strings.Cut(target, "?")
 	path, err := url.PathUnescape(rawPath)
-	if routing != nil || named {
+	if (routing != nil || named) && c.cfg.ForwardGuard.Disabled {
 		// Routed by the table or by name: decoded as PHP decodes it (rawurldecode), which keeps a "%" that
 		// doesn't start an escape.
 		path, err = RawURLDecode(rawPath), nil
@@ -250,10 +251,30 @@ func (c *Client) forward(ctx context.Context, request *http.Request, client Clie
 		return nil, &RefusedError{Status: http.StatusBadRequest, Reason: "the path has a . or .. segment"}
 	}
 
-	body, length, err := c.forwardBody(request)
+	release, err := c.acquire(ctx, c.forwards)
 	if err != nil {
 		return nil, err
 	}
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			release()
+		}
+	}()
+	fields, body, length, err := c.checkedForward(ctx, request, client.Host, path)
+	if err != nil {
+		if refused, ok := errors.AsType[*RefusedError](err); ok {
+			route := request.Method + " forward"
+			if routing != nil && routing.Route != "" {
+				route = routing.Route
+			} else if by.route != "" {
+				route = by.route
+			}
+			slog.Warn("PHP forward refused", "route", route, "rule", refused.Reason)
+		}
+		return nil, err
+	}
+	defer body.Close()
 
 	envelope := forwardEnvelope{
 		Context:  ContextsOf(ctx),
@@ -282,10 +303,7 @@ func (c *Client) forward(ctx context.Context, request *http.Request, client Clie
 	nonce := NewNonce()
 	signature := c.key.Sign(ForwardPayload(request.Method, target, timestamp, nonce, header))
 
-	release, err := c.acquire(ctx, c.forwards)
-	if err != nil {
-		return nil, err
-	}
+	handedOff = true
 	exchange, cancel := context.WithCancel(ctx)
 	done := sync.OnceFunc(func() {
 		cancel()
@@ -304,7 +322,7 @@ func (c *Client) forward(ctx context.Context, request *http.Request, client Clie
 		Proto:      "HTTP/1.1",
 		ProtoMajor: 1,
 		ProtoMinor: 1,
-		Header:     RequestHeaders(request.Header),
+		Header:     fields,
 		Host:       c.endpoint.host,
 		Body:       body,
 	}
@@ -488,6 +506,9 @@ func ResponseHeaders(header http.Header) http.Header {
 	out := http.Header{}
 	listed := connectionListed(header)
 	for name, values := range header {
+		if strings.EqualFold(name, "X-Powered-By") || strings.EqualFold(name, "X-PHP-Version") || strings.EqualFold(name, "Server") && strings.Contains(strings.ToLower(strings.Join(values, " ")), "php") {
+			continue
+		}
 		if !hopByHop[name] && !isBridgeAnswerHeader(name) && !listed[name] {
 			out[name] = append([]string(nil), values...)
 		}
@@ -565,8 +586,7 @@ func hasDotSegment(path string) bool {
 // as it comes. It must run on a route registered with routing.Router.Handle (a standard
 // route), whose body Laravel Go leaves unread: [Client.ForwardRoutes] registers them. It never
 // calls next.
-//
-// Refusals answer with their status (404, 400, 413), through the app's error rendering; a PHP
+// // Refusals answer with their status (404, 400, 413), through the app's error rendering; a PHP
 // app that can't be reached, doesn't answer in time or doesn't sign its answer, 502.
 type Forwarder struct {
 	Client *Client
@@ -605,7 +625,7 @@ func forwarded(r *web.Request, send func(client ClientInfo) (*Forwarded, error))
 	answer, err := send(ClientInfo{IP: r.IP(), Secure: r.IsSecure(), Host: r.Host})
 	if err != nil {
 		if refused, ok := errors.AsType[*RefusedError](err); ok {
-			return web.Fail(&web.Error{Status: refused.Status, Err: err})
+			return web.Fail(&web.Error{Status: refused.Status})
 		}
 
 		return web.Fail(&web.Error{Status: http.StatusBadGateway, Err: err})

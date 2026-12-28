@@ -183,6 +183,7 @@ async fn server() -> (Arc<Server>, String) {
 fn bridge(url: &str) -> HttpBridge {
     let mut config = BridgeConfig::new(url).forwarding(["/panel"]);
     config.forward_max_body = 1024;
+    config.forward_guard.raw.push("POST /panel/echo".to_owned());
     HttpBridge::new(config, APP_KEY).unwrap()
 }
 
@@ -525,4 +526,60 @@ async fn the_connectors_headers_are_dropped_on_a_forward() {
         !sent.iter().any(|name| connector.contains(name)),
         "{sent:?}"
     );
+}
+
+#[tokio::test]
+async fn php_request_guard_checks_the_shared_requests_before_sending() {
+    #[derive(serde::Deserialize)]
+    struct Case {
+        id: String,
+        method: String,
+        target: String,
+        #[serde(rename = "type")]
+        media: Option<String>,
+        encoding: Option<String>,
+        body: Option<String>,
+        hex: Option<String>,
+        expect: u16,
+    }
+
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/vectors/php-request-guard.json");
+    let mut vectors: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let cases: Vec<Case> = serde_json::from_value(vectors["requests"].take()).unwrap();
+    assert!(!cases.is_empty());
+    let (server, url) = server().await;
+    let config = BridgeConfig::new(&url).forwarding(["/panel"]);
+    let bridge = HttpBridge::new(config, APP_KEY).unwrap();
+    for case in cases {
+        let id = case.id;
+        let data = match case.hex {
+            Some(encoded) => hex::decode(encoded).unwrap(),
+            None => case.body.unwrap_or_default().into_bytes(),
+        };
+        let mut builder = request(&case.method, &case.target).header("content-length", data.len());
+        if let Some(media) = case.media {
+            builder = builder.header("content-type", media);
+        }
+        if let Some(encoding) = case.encoding {
+            builder = builder.header("content-encoding", encoding);
+        }
+        let stream = cognate::forward::body(Full::new(Bytes::copy_from_slice(&data)));
+        let before = server.requests.load(Ordering::SeqCst);
+        let answer = bridge.forward(send(builder, stream)).await;
+        let count = server.requests.load(Ordering::SeqCst) - before;
+        if case.expect == 0 {
+            let (status, _, body) = text(answer.unwrap()).await;
+            assert_eq!((count, status), (1, 201), "{id}");
+            let echo: Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(echo["body"].as_str().unwrap().as_bytes(), data, "{id}");
+            assert_eq!(echo["target"], case.target, "{id}");
+        } else {
+            assert_eq!(count, 0, "{id} reached PHP");
+            assert!(
+                matches!(answer, Err(BridgeError::Refused { status, .. }) if status == case.expect),
+                "{id} did not return the expected local refusal"
+            );
+        }
+    }
 }

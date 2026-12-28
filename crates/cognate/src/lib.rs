@@ -34,6 +34,7 @@ mod database;
 mod download;
 mod error;
 pub mod forward;
+pub mod forward_guard;
 #[cfg(feature = "laravel")]
 mod front;
 mod http;

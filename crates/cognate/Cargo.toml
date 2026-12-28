@@ -39,7 +39,7 @@ http-body = "1"
 http-body-util = "0.1"
 tower-service = "0.3"
 bytes = "1"
-tokio = { version = "1", features = ["net", "time", "sync", "rt"] }
+tokio = { version = "1", features = ["net", "time", "sync", "rt", "fs", "io-util"] }
 # Signatures: HMAC-SHA256 under a key derived from APP_KEY.
 hmac = "0.13"
 sha2 = "0.11"

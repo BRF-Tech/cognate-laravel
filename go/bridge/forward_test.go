@@ -236,7 +236,10 @@ func isRefused(err error, status int) bool {
 
 func TestForwardBodies(t *testing.T) {
 	s := newStandin(t, false)
-	client := s.client(t, func(cfg *Config) { cfg.Forward = []string{"/admin"} })
+	client := s.client(t, func(cfg *Config) {
+		cfg.Forward = []string{"/admin"}
+		cfg.ForwardGuard.Raw = []string{"POST /admin/upload"}
+	})
 	ctx := context.Background()
 	payload := bytes.Repeat([]byte("0123456789abcdef"), 5<<16)
 

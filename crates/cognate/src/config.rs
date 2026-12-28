@@ -72,6 +72,8 @@ pub struct BridgeConfig {
     /// ([`ForwardRoute`](crate::ForwardRoute)), such as `POST posts`. The PHP side has its own list
     /// (`cognate-bridge.forward.routes`).
     pub forward_routes: Vec<String>,
+    /// Additional checks for HTTP requests sent to PHP.
+    pub forward_guard: crate::forward_guard::ForwardGuard,
     /// The largest forwarded request body, in bytes.
     pub forward_max_body: usize,
     /// How many forwarded requests may be in flight at once, bodies included.
@@ -101,6 +103,7 @@ impl Default for BridgeConfig {
             pool_idle_timeout: Duration::from_secs(20),
             forward: Vec::new(),
             forward_routes: Vec::new(),
+            forward_guard: crate::forward_guard::ForwardGuard::default(),
             forward_max_body: 64 * 1024 * 1024,
             forward_max_concurrency: 32,
             callback_allow: vec!["loopback".to_owned()],
@@ -124,6 +127,15 @@ impl BridgeConfig {
     #[must_use]
     pub fn from_env(env: &Env) -> Self {
         let defaults = Self::default();
+        let list = |key: &str| {
+            env.get::<String>(key)
+                .unwrap_or_default()
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect()
+        };
         let seconds = |key: &str, default: Duration| {
             env.get::<f64>(key)
                 .filter(|seconds| seconds.is_finite() && *seconds > 0.0)
@@ -171,6 +183,22 @@ impl BridgeConfig {
                 .map(|prefixes| parse_prefixes(&prefixes))
                 .unwrap_or_default(),
             forward_routes: defaults.forward_routes,
+            forward_guard: crate::forward_guard::ForwardGuard {
+                disabled: !env
+                    .get::<bool>("COGNATE_BRIDGE_FORWARD_GUARD")
+                    .unwrap_or(true),
+                form_max_body: env
+                    .get::<usize>("COGNATE_BRIDGE_FORWARD_FORM_MAX_BODY")
+                    .filter(|n| *n > 0)
+                    .unwrap_or(2 << 20),
+                json_depth: env
+                    .get::<usize>("COGNATE_BRIDGE_FORWARD_JSON_DEPTH")
+                    .filter(|n| *n > 0)
+                    .unwrap_or(64),
+                headers: list("COGNATE_BRIDGE_FORWARD_HEADERS"),
+                raw: list("COGNATE_BRIDGE_FORWARD_RAW"),
+                uploads: list("COGNATE_BRIDGE_FORWARD_UPLOADS"),
+            },
             forward_max_body: env
                 .get("COGNATE_BRIDGE_FORWARD_MAX_BODY")
                 .unwrap_or(defaults.forward_max_body),
