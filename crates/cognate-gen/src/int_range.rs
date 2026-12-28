@@ -40,9 +40,9 @@ fn of(e: &E) -> Range {
     match e {
         E::Int(n) => (i128::from(*n), i128::from(*n)),
         // One past 64 bits stops there, or is PHP's.
-        E::Binary(..) => sum(e).map_or(INT, |(a, b)| {
-            (a.clamp(INT.0, INT.1), b.clamp(INT.0, INT.1))
-        }),
+        E::Binary(..) => {
+            sum(e).map_or(INT, |(a, b)| (a.clamp(INT.0, INT.1), b.clamp(INT.0, INT.1)))
+        }
         E::UnwrapOr(a, b) | E::IfElse(_, a, b) => either(of(a), of(b)),
         E::Func(name, args) => match (name.as_str(), args.as_slice()) {
             ("max", [a, b]) => (of(a).0.max(of(b).0), of(a).1.max(of(b).1)),

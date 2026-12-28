@@ -14500,28 +14500,33 @@ fn a_queue_is_checked_at_the_start() {
 /// version told it is the app's, once PHP says that it runs that one.
 #[test]
 fn a_told_php_version_gives_its_routes_back() {
-    let mut opts = options("coll-app");
+    let mut opts = options("events-app");
     opts.untranslated = cognate_gen::Untranslated::Php;
+    // Its rates as integers: a float may be too large for the JSON on any version.
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/PaymentController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = "(float $m): float => round(";
+    assert_eq!(source.matches(old).count(), 1);
+    let source = source.replace(old, "(float $m): int => (int) round(");
+    std::fs::write(&file, source).unwrap();
+    opts.app_dir = app;
     let generate = cognate_gen::generate;
     let any = generate(&opts).unwrap();
     let left = any.report.routes.php.clone().expect("routes.php");
-    let featured = |routes: &[cognate_gen::report::RouteWhy]| {
-        routes
-            .iter()
-            .any(|r| r.route.ends_with(" api/genres/featured"))
+    let rates = |routes: &[cognate_gen::report::RouteWhy]| {
+        routes.iter().any(|r| r.route.ends_with(" api/rates"))
     };
-    assert!(featured(&left.translated), "{left:?}");
+    assert!(rates(&left.translated), "{left:?}");
     assert!(left.of_version.is_empty() && left.version.is_none());
     opts.php = Some((8, 4));
     let told = generate(&opts).unwrap();
     let left = told.report.routes.php.clone().expect("routes.php");
-    assert!(!featured(&left.translated), "{left:?}");
-    assert!(featured(&left.of_version), "{left:?}");
-    assert!(
-        left.looked_at
-            .iter()
-            .any(|r| r.ends_with(" api/genres/featured"))
-    );
+    assert!(!rates(&left.translated), "{left:?}");
+    assert!(rates(&left.of_version), "{left:?}");
+    assert!(left.looked_at.iter().any(|r| r.ends_with(" api/rates")));
     let file = |g: &cognate_gen::Generated| {
         let file = g.files.iter().find(|f| f.path == "src/php_routes.rs");
         file.unwrap().contents.clone()

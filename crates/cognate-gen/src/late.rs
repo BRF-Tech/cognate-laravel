@@ -226,7 +226,9 @@ impl<'a> Look<'a> {
                             seen.add(&at, &why);
                         }
                     }
-                    Step::Stop { why, early, .. } if now && (entered || !early) => seen.add(&at, why),
+                    Step::Stop { why, early, .. } if now && (entered || !early) => {
+                        seen.add(&at, why)
+                    }
                     _ => {}
                 }
             }
