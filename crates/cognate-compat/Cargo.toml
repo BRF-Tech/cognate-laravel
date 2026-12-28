@@ -1,6 +1,6 @@
 [package]
 name = "cognate-compat"
-description = "Cognate for Laravel: Laravel PHP <-> Laravel Rust compatibility kit (encryption, cookies, bcrypt, sessions) (pre-alpha)"
+description = "Cognate for Laravel: Laravel PHP <-> Laravel Rust compatibility kit (encryption, cookies, bcrypt, sessions) (beta)"
 readme = "../../README.md"
 version.workspace = true
 edition.workspace = true

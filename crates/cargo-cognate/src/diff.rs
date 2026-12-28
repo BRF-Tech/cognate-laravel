@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use cognate_diff::run::{Candidate, Options, Reset};
 
 pub const USAGE: &str = "\
-Replay recorded Laravel requests against two or more targets and compare (pre-alpha)
+Replay recorded Laravel requests against two or more targets and compare (beta)
 
 USAGE:
     cargo cognate diff <RECORDING_DIR> [OPTIONS]

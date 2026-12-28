@@ -30,7 +30,7 @@ which routes can be judged that way.
 | `--schema <FILE>` | A `cognate.db-schema/1` file instead of a database (every run writes one, see below). |
 | `--out <DIR>` | The crate's directory. Default `./cognate-generated`. A directory inside the app is refused; so is a non-empty directory that doesn't hold `cognate/report.json` from an earlier run. If a previous `cognate/bridge-adapters.json` or `cognate/php/cognate-bridge.php` would be left behind, generation stops before writing anything. Choose an empty `--out` or review and remove those files first. |
 | `--name <NAME>` | The crate's package name. Default `<app>-rust`. |
-| `--cognate-path <DIR>` | Take the `cognate` crate (the bridge's Rust side) from this path, written into `Cargo.toml` as given. Default: the git repository. Only apps that use the bridge depend on it. |
+| `--cognate-path <DIR>` | Take the `cognate` crate (the bridge's Rust side) from this path, written into `Cargo.toml` as given. Default: crates.io, at exactly the command's own version. Only apps that use the bridge depend on it. |
 | `--session php` | Keep PHP's session on the `web` routes through the bridge ([`session/touch`](bridge.md#phps-session-on-the-web-routes-sessiontouch)), for an app whose other pages stay in PHP. PHP logs in and out; the generated GET pages read who is logged in. |
 | `--decisions <FILE>` | A `cognate.decisions/1` file: a human's answers to the report's `needs_decision` questions, each bound to the code it answers ([Decisions](#decisions---decisions)). The `decisions` object of a run's `cognate/review.json`, once approved, is such a file. |
 | `--diff <FILE>` | A `cognate.diff/1` report ([diff.md](diff.md)) with this app's generated crate as the candidate. The report then says, per route, whether a recorded request ran it and what its answer proved ([Diff coverage](#diff-coverage-what-the-differential-test-judged)). |
@@ -5078,7 +5078,8 @@ diff_coverage?    { recorded, replayed, only[]?, complete { routes, verified_by_
 ## Not generated yet
 
 Feature tests (`#[laravel::test]`), event listeners, notifications and mail are
-counted in `deferred` (from the audit) and planned. Translating a feature test needs
+counted in `deferred` (from the audit) and planned as units of their own. A listener that a translated
+`dispatch()` runs at once is translated with it ([events](#transactions-jobs-and-model-events)). Translating a feature test needs
 what the differential test already replays (the request, the acting user, the database state),
 plus Pest's and PHPUnit's assertion APIs mapped to Laravel Rust's test client; until then the
 differential test covers behaviour, on the same requests.

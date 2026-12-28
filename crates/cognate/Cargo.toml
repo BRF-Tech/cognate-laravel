@@ -1,6 +1,6 @@
 [package]
 name = "cognate"
-description = "Cognate for Laravel: call native PHP Composer packages from a Laravel Rust app (pre-alpha)"
+description = "Cognate for Laravel: call native PHP Composer packages from a Laravel Rust app (beta)"
 readme = "../../README.md"
 version.workspace = true
 edition.workspace = true

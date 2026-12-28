@@ -1,8 +1,7 @@
 # Getting started
 
-> **Beta (0.1.0-beta.1).** The packages aren't published yet. On crates.io, `cognate` and `cargo-cognate` are 0.0.1 name
-> reservations with no code, and the Composer package isn't on Packagist. Build from source, and run
-> generated code against test data only.
+> **Beta (0.1.0-beta.1).** The commands are on crates.io and the PHP package is on Packagist. Run generated code
+> against test data only.
 
 Cognate has two uses. Pick one:
 
@@ -19,18 +18,27 @@ Cognate has two uses. Pick one:
 
 The app must be on Laravel 11.44.2+, 12.4.1+ or 13 for type facts. CI tests Laravel 12 and 13.
 
-## Install from source
+## Install
 
 ```sh
-git clone https://github.com/BRF-Tech/cognate-laravel.git
-cd cognate-laravel
-
-cargo install --locked --path crates/cargo-cognate      # cargo cognate
-cargo install --locked --path crates/cargo-cognate-go   # cargo cognate-go
+cargo install --locked cargo-cognate --version 0.1.0-beta.1      # cargo cognate
+cargo install --locked cargo-cognate-go --version 0.1.0-beta.1   # cargo cognate-go
 
 cargo cognate version
 cargo cognate-go version
 ```
+
+Name the version: Cargo doesn't pick a beta by itself. The sample app is in the repository, and so are
+the PHP tools this page runs, so get it too:
+
+```sh
+git clone https://github.com/BRF-Tech/cognate-laravel.git
+cd cognate-laravel
+```
+
+To build the commands from the checkout instead, use
+`cargo install --locked --path crates/cargo-cognate` and
+`cargo install --locked --path crates/cargo-cognate-go`.
 
 ## Translate the sample app
 
@@ -89,6 +97,8 @@ Expect many routes of an ordinary app to answer `501` today:
 [what works, and what answers 501](../README.md#what-works-and-what-answers-501).
 
 Your app is only read. The facts command copies it to a work directory and runs everything there.
+These steps run the PHP tools from the checkout. To have them in the app as `vendor/bin/cognate-facts`
+and `vendor/bin/cognate-diff`, run `composer require --dev brf-tech/cognate-laravel:0.1.0-beta.1` there.
 
 ```sh
 # 1. Types, routes and models. PHP only.
@@ -112,8 +122,13 @@ For PostgreSQL, use `--database pgsql:<name>`, and for MySQL 8.4 `--database mys
 
 For Laravel Go, run step 3 with `cargo cognate-go generate`. The options are the same, except that
 `--cognate-go-path <path to go/>` replaces `--cognate-path`, and `--all-gaps` lists every gap of a
-body. An app that uses the bridge needs `--cognate-go-path`. Go covers fewer constructs than Rust
-today: see [what it doesn't render yet](go.md#what-the-laravel-go-target-doesnt-render-yet).
+body. Go covers fewer constructs than Rust today: see
+[what it doesn't render yet](go.md#what-the-laravel-go-target-doesnt-render-yet).
+
+An app that uses the bridge takes Cognate's library at the command's own version. A Go app then needs one more
+command before its first build: `go mod download github.com/brf-tech/cognate-laravel/go`. To use the
+checkout's copy instead, give `--cognate-path <path to crates/cognate>`, or `--cognate-go-path <path to go/>`
+for Go.
 
 These files describe private code. Don't commit them to a public repository.
 
@@ -140,6 +155,8 @@ The comparison restores SQLite and PostgreSQL databases. It
 You can use the bridge without translating anything. Your PHP app marks the methods that may be
 called, and a Laravel Rust or Laravel Go app calls them:
 
+- **The PHP app:** `composer require brf-tech/cognate-laravel:0.1.0-beta.1`, then the
+  [PHP side](bridge.md#php-side) of the quick start.
 - **PHP and Rust:** follow the bridge's [quick start](bridge.md#quick-start).
 - **Go:** see [the bridge's Go client](go.md#the-bridges-go-client).
 - **A working example:** [`examples/packages`](../examples/packages) calls common Composer packages

@@ -15,7 +15,8 @@ pub use self::LaravelGo as LaravelGo02;
 pub use target::laravel_go::LaravelGo;
 
 /// The Go module of the Go target's own runtime (the bridge client), taken by a generated app that
-/// uses the bridge with a `replace` to a local path (`--cognate-go-path`).
+/// uses the bridge at the generator's own version, or with a `replace` to a local path
+/// (`--cognate-go-path`).
 pub const COGNATE_GO_MODULE: &str = "github.com/brf-tech/cognate-laravel/go";
 
 /// Renders an analysis with the Laravel Go target, then adds the target's own gaps and review

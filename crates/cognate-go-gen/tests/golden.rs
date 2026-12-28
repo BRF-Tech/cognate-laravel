@@ -211,6 +211,39 @@ fn outputs_of(options: &Options, all_gaps: bool) -> BTreeMap<String, String> {
     out
 }
 
+/// By default the app requires the bridge's Go module at the generator's own version, and nothing
+/// replaces it; `--cognate-go-path` is written as given.
+#[test]
+fn the_bridge_module_is_the_generators_own_version_or_the_given_path() {
+    let module = cognate_go_gen::COGNATE_GO_MODULE;
+    for (path, lines) in [
+        (
+            None,
+            vec![format!("require {module} v{}", env!("CARGO_PKG_VERSION"))],
+        ),
+        (
+            Some("../go"),
+            vec![
+                format!("require {module} v0.0.0"),
+                format!("replace {module} => ../go"),
+            ],
+        ),
+    ] {
+        let options = options("bridge-app");
+        let (facts, db) = cognate_gen::load(&options).expect("load");
+        let analysis = cognate_gen::analyze(&options, facts, db).expect("analyze");
+        let target = cognate_go_gen::LaravelGo::new(path.map(str::to_owned));
+        let generated = cognate_go_gen::render(analysis, &target);
+        let file = generated.files.iter().find(|f| f.path == "go.mod").unwrap();
+        let named: Vec<&str> = file
+            .contents
+            .lines()
+            .filter(|l| l.contains(module) && !l.starts_with("//"))
+            .collect();
+        assert_eq!(named, lines);
+    }
+}
+
 #[test]
 fn sqlite_tinyint_reads_are_runtime_gaps_only_where_used() {
     let options = options("tx-app");

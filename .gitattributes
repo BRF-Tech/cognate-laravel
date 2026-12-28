@@ -2,3 +2,20 @@
 *.png binary
 *.jpg binary
 *.sqlite binary
+
+# What `composer require` downloads: composer.json, php/bin, php/src, README.md and LICENSE. Go's
+# module archives ignore these lines.
+/.gitattributes export-ignore
+/.github export-ignore
+/.gitignore export-ignore
+/Cargo.lock export-ignore
+/Cargo.toml export-ignore
+/compat export-ignore
+/crates export-ignore
+/docker export-ignore
+/docs export-ignore
+/docs-site export-ignore
+/examples export-ignore
+/go export-ignore
+/php/tests export-ignore
+/tools export-ignore

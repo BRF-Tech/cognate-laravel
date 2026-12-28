@@ -8,7 +8,7 @@ use cognate_gen::{Options, SchemaSource};
 use cognate_go_gen::LaravelGo;
 
 const USAGE: &str = "\
-Write a Laravel Go app from a Laravel PHP app, by rules (pre-alpha)
+Write a Laravel Go app from a Laravel PHP app, by rules (beta)
 
 USAGE:
     cargo cognate-go generate <APP_DIR> --php-facts <FILE> (--database <URL> | --schema <FILE>) [OPTIONS]
@@ -31,7 +31,8 @@ OPTIONS:
     --out <DIR>            Where to write the app [default: ./cognate-go-generated]
     --name <NAME>          The app's name, for its comments [default: <app>-go]
     --cognate-go-path <DIR>      Take the Go target's Go module (the bridge client) from this path, written into
-                           go.mod as a `replace` [default: none; the app uses the bridge only then]
+                           go.mod as a `replace` [default: the published module, at this
+                           command's version]
     --session php          Keep PHP's session on the web routes through the bridge, for an app
                            whose other pages stay in PHP: PHP logs in and out, and the
                            generated GET pages read who is logged in

@@ -426,18 +426,13 @@ pub enum PhpCast {
 }
 
 /// Where the generated crate takes the `cognate` crate (the bridge's Rust side) from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum CognateDep {
-    /// A git repository (the default: `https://github.com/brf-tech/cognate-laravel`).
-    Git(String),
+    /// The release on crates.io with exactly the generator's version.
+    #[default]
+    Release,
     /// A path, written as given (relative to the generated crate, or absolute).
     Path(String),
-}
-
-impl Default for CognateDep {
-    fn default() -> Self {
-        CognateDep::Git("https://github.com/brf-tech/cognate-laravel".to_owned())
-    }
 }
 
 /// The bridge wiring of the generated app.

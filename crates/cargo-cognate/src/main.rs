@@ -1,6 +1,6 @@
 //! `cargo cognate`: audit and convert Laravel PHP apps to Laravel Rust.
 //!
-//! Pre-alpha: `audit` is a preview (Phase 1); `convert` is a placeholder until Phase 3-4.
+//! Beta: `audit` is a preview (Phase 1); `convert` is a placeholder until Phase 3-4.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -13,7 +13,7 @@ mod diff;
 mod generate;
 
 const USAGE: &str = "\
-Cognate for Laravel (pre-alpha)
+Cognate for Laravel (beta)
 
 USAGE:
     cargo cognate <COMMAND>
@@ -24,7 +24,7 @@ COMMANDS:
     connector-table
                Write the connector's routing table for a generated app (preview)
     diff       Replay recorded requests against PHP and candidate targets and compare
-    generate   Write a Laravel Rust app from a Laravel PHP app's facts, by rules (pre-alpha)
+    generate   Write a Laravel Rust app from a Laravel PHP app's facts, by rules (beta)
     convert    Convert a Laravel PHP app to Laravel Rust, unit by unit (Phase 3-4)
     version    Print the CLI and framework versions
     help       Print this message

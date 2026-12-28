@@ -5,7 +5,7 @@ editLink: true
 
 # Documentation
 
-New here? [Getting started](getting-started.md) builds the tools from source and translates a small sample app.
+New here? [Getting started](getting-started.md) installs the tools and translates a small sample app.
 
 ## Connect
 

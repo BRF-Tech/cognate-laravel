@@ -406,7 +406,7 @@ pub fn dependency(app: &App) -> String {
         return String::new();
     }
     let source = match &app.cognate {
-        CognateDep::Git(url) => format!("git = {}", lit(url)),
+        CognateDep::Release => concat!("version = \"=", env!("CARGO_PKG_VERSION"), "\"").to_owned(),
         CognateDep::Path(path) => format!("path = {}", lit(path)),
     };
     // `context_connection` (a tenant's PostgreSQL schema or MySQL database) is behind the feature
