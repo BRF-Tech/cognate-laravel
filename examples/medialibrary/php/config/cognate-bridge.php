@@ -75,4 +75,9 @@ return [
         'guards' => ['web'],
         'attributes' => ['name', 'email'],
     ],
+
+    // session/write: none, except the keys e2e.sh names for the go/ module's end-to-end tests.
+    'session' => [
+        'keys' => array_values(array_filter(explode(',', (string) env('MEDIA_EXAMPLE_SESSION_KEYS', '')))),
+    ],
 ];

@@ -1,0 +1,201 @@
+<?php
+
+declare(strict_types=1);
+
+// One visitor through the connector, with the routes shared out between PHP and the generated programs: the
+// same user on every page whoever answers it, a flash and a CSRF token of one shown and taken by another, out
+// everywhere after the logout, and no answer from PHP for a program that is down. run.sh starts the servers.
+//
+//   php fronts.php --layout=<name> --table=<routes.json> --owners=<the owners there must be, sorted>
+//     --connector=<port> --php=<port> --log=<the connector's log> --php-log=<the PHP server's log>
+//     --program=<name>:<port>:<pid>..
+
+$options = getopt('', ['layout:', 'table:', 'owners:', 'connector:', 'php:', 'log:', 'php-log:', 'program:']);
+$layout = $options['layout'];
+$connector = (int) $options['connector'];
+$php = (int) $options['php'];
+
+$done = 0;
+$failed = 0;
+$check = function (bool $same, string $what) use (&$done, &$failed, $layout): void {
+    if ($same) {
+        $done++;
+    } else {
+        $failed++;
+        echo "FAIL $layout: $what\n";
+    }
+};
+
+$owners = [];
+foreach (json_decode(file_get_contents($options['table']), true, flags: JSON_THROW_ON_ERROR)['routes'] as $route) {
+    foreach ($route['methods'] as $method) {
+        $owners["$method /".ltrim($route['uri'], '/')] = $route['owner'];
+    }
+}
+
+/** What was written to a log since. */
+$since = function (string $log, int $from): string {
+    usleep(30_000);
+
+    return (string) file_get_contents($log, offset: $from);
+};
+$size = function (string $log): int {
+    clearstatcache();
+
+    return filesize($log);
+};
+
+// A browser is a curl handle: it keeps the cookies of every program, and http://localhost is the connector or
+// PHP itself, by the port.
+$browser = function (): CurlHandle {
+    $curl = curl_init();
+    curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_COOKIEFILE => '', CURLOPT_TIMEOUT => 30, CURLOPT_PROXY => '', CURLOPT_FRESH_CONNECT => true]);
+
+    return $curl;
+};
+/** @return array{status: int, location: string, body: string} */
+$ask = function (CurlHandle $curl, int $port, string $page, ?array $form = null, bool $json = false, array $headers = []): array {
+    curl_setopt_array($curl, [
+        CURLOPT_URL => "http://localhost$page",
+        CURLOPT_CONNECT_TO => ["localhost:80:127.0.0.1:$port"],
+        CURLOPT_HTTPHEADER => ['User-Agent: lodge', 'Expect:', 'Accept: '.($json ? 'application/json' : 'text/html'), 'Referer: http://localhost/board', ...$headers],
+        CURLOPT_HTTPGET => true,
+    ]);
+    if ($form !== null) {
+        curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($form));
+    }
+    $answer = curl_exec($curl);
+    if ($answer === false) {
+        fwrite(STDERR, "$port$page: ".curl_error($curl)."\n");
+        exit(2);
+    }
+    $size = curl_getinfo($curl, CURLINFO_HEADER_SIZE);
+    preg_match('/^location: (.*?)\r$/im', substr($answer, 0, $size), $location);
+
+    return ['status' => curl_getinfo($curl, CURLINFO_RESPONSE_CODE), 'location' => $location[1] ?? '', 'body' => substr($answer, $size)];
+};
+$seen = [];
+// Asks the connector, whose log says who got the request: the owner the table names, and no one else but PHP
+// where the program sent it on for a flash.
+$through = function (CurlHandle $curl, string $page, ?array $form = null, bool $json = false, array $headers = []) use ($ask, $connector, $options, $owners, $since, $size, $check, &$seen): array {
+    $from = $size($options['log']);
+    $answer = $ask($curl, $connector, $page, $form, $json, $headers);
+    $lines = array_map(fn (string $line) => json_decode($line, true), array_filter(explode("\n", $since($options['log'], $from))));
+    $routed = array_values(array_filter($lines, fn (?array $line) => ($line['msg'] ?? '') === 'routed'));
+    $what = ($form === null ? 'GET' : 'POST')." $page";
+    $owner = $owners[$what] ?? 'nobody';
+    $check(count($routed) === 1 && $routed[0]['owner'] === $owner, "$what: the table says $owner, the connector ".json_encode($routed));
+    $seen[$owner] = true;
+
+    return $answer;
+};
+$short = fn (array $a) => "{$a['status']} {$a['location']} ".substr($a['body'], 0, 600);
+$token = function (array $answer): string {
+    preg_match('/name="_token" value="([A-Za-z0-9]{40})"/', $answer['body'], $found);
+
+    return $found[1] ?? '';
+};
+
+// In.
+$visitor = $browser();
+$guest = $through($visitor, '/desk');
+$check($guest['status'] === 302 && $guest['location'] === 'http://localhost/login', "a guest's /desk: {$short($guest)}");
+$credentials = ['email' => 'ada@example.com', 'password' => 'password'];
+$door = $through($visitor, '/login');
+$forged = $through($visitor, '/login', ['_token' => 'forged'] + $credentials);
+$check($forged['status'] === 419, "a login without the token: {$short($forged)}");
+$in = $through($visitor, '/login', ['_token' => $token($door)] + $credentials);
+$check($in['status'] === 302 && $in['location'] === 'http://localhost/desk', "the login, with the page's token: {$short($in)}");
+
+// Every page knows the same user, as PHP does.
+foreach ([['/', 200], ['/login', 302], ['/desk', 200], ['/me', 200], ['/verify', 200], ['/keys', 200], ['/board', 200]] as [$page, $status]) {
+    $got = $through($visitor, $page, null, $page === '/me');
+    $want = $ask($visitor, $php, $page, null, $page === '/me');
+    $check($got['status'] === $status && $got === $want, "$page: {$short($got)}, PHP {$short($want)}");
+}
+$me = $through($visitor, '/me', null, true);
+$check((json_decode($me['body'], true)['name'] ?? '') === 'Ada "the keys" Night', "/me: {$short($me)}");
+
+// A form of one program, the page after it of another: what the form left shows once, there or in PHP.
+$forms = [
+    ['/board', ['title' => 'Bread'], 'Pinned: Bread'],
+    ['/board', ['title' => ''], 'The title field is required.'],
+    ['/board/full', ['title' => 'Wood'], 'The board is full.'],
+    ['/board/turn', [], 'Pinned: Turned over'],
+];
+foreach ($forms as [$to, $fields, $shown]) {
+    foreach (['the connector', 'PHP'] as $reader) {
+        $what = "POST $to, then $reader's /board";
+        $page = $through($visitor, '/board');
+        $sent = $through($visitor, $to, ['_token' => $token($page)] + $fields);
+        $check($sent['status'] === 302 && $sent['location'] === 'http://localhost/board', "$what: {$short($sent)}");
+        $first = $reader === 'PHP' ? $ask($visitor, $php, '/board') : $through($visitor, '/board');
+        $check($first['status'] === 200 && str_contains($first['body'], $shown), "$what doesn't show it: {$short($first)}");
+        $again = $through($visitor, '/board');
+        $check($again['status'] === 200 && ! str_contains($again['body'], $shown), "$what shows it twice: {$short($again)}");
+    }
+    $refused = $through($visitor, $to, ['_token' => 'forged'] + $fields);
+    $check($refused['status'] === 419, "POST $to without the token: {$short($refused)}");
+}
+
+// A client can't name a route, and a program behind the connector answers no one else.
+$named = $through($visitor, '/desk', null, false, ['X-Cognate-Route: GET|HEAD /']);
+$check($named['status'] === 200 && str_contains($named['body'], 'The desk'), "a client that names a route: {$short($named)}");
+$programs = [];
+foreach ((array) $options['program'] as $program) {
+    [$name, $port, $pid] = explode(':', $program);
+    $programs[$name] = [(int) $port, (int) $pid];
+    $direct = $ask($visitor, (int) $port, '/desk');
+    $check($direct['status'] === 409, "$name asked past the connector: {$short($direct)}");
+}
+
+// Out: everywhere.
+$out = $through($visitor, '/logout', ['_token' => $token($through($visitor, '/'))]);
+$check($out['status'] === 302, "the logout: {$short($out)}");
+foreach ([['/desk', 302], ['/verify', 302], ['/keys', 302], ['/board', 302], ['/login', 200]] as [$page, $status]) {
+    foreach ([$through($visitor, $page), $ask($visitor, $php, $page)] as $answer) {
+        $check($answer['status'] === $status, "$page after the logout: {$short($answer)}");
+    }
+}
+$me = $through($visitor, '/me', null, true);
+$check($me['status'] === 401, "/me after the logout: {$short($me)}");
+$hall = $through($visitor, '/');
+$check(str_contains($hall['body'], 'Welcome, guest.'), "/ after the logout: {$short($hall)}");
+
+$answered = array_keys($seen);
+sort($answered);
+$check(implode(',', $answered) === $options['owners'], 'answered by '.implode(',', $answered).", not {$options['owners']}");
+
+// A program that is down: its routes are 502, PHP isn't asked in its place (a form could run twice), and the
+// others' routes go on.
+foreach ($programs as $name => [$port, $pid]) {
+    $visitor = $browser();
+    $in = $ask($visitor, $php, '/login', ['_token' => $token($ask($visitor, $php, '/login'))] + $credentials);
+    $check($in['status'] === 302, "the login before $name stops: {$short($in)}");
+    $fields = ['_token' => $token($ask($visitor, $php, '/board')), 'title' => 'Twice'];
+    exec("kill -9 $pid");
+    for ($i = 0; $i < 50 && ($open = @fsockopen('127.0.0.1', $port)) !== false; $i++) {
+        fclose($open);
+        usleep(100_000);
+    }
+    $asked = 0;
+    foreach (['GET /desk', 'GET /me', 'GET /board', 'POST /board', 'POST /board/full', 'POST /board/turn'] as $route) {
+        if (($owners[$route] ?? '') !== $name) {
+            continue;
+        }
+        $asked++;
+        [$method, $page] = explode(' ', $route);
+        $from = $size($options['php-log']);
+        $down = $through($visitor, $page, $method === 'POST' ? $fields : null);
+        $forwards = substr_count($since($options['php-log'], $from), '/_cognate-bridge/forward');
+        $check($down['status'] === 502 && $forwards === 0, "$route while $name is down: {$down['status']}, $forwards forwards to PHP");
+    }
+    $check($asked > 0, "no route of $name was asked while it was down");
+    $board = $ask($visitor, $php, '/board');
+    $check($board['status'] === 200 && ! str_contains($board['body'], 'Pinned'), "a form sent while $name was down ran: {$short($board)}");
+    $door = $through($browser(), '/logout', []);
+    $check($door['status'] === 419, "PHP's route while $name is down: {$short($door)}");
+}
+
+echo "$layout: $done checks passed, $failed failed\n";
+exit($failed === 0 ? 0 : 1);

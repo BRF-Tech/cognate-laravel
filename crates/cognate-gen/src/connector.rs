@@ -12,10 +12,12 @@
 //! match anything, a superset, and the connector sends what it matches to PHP. So is a route
 //! Symfony refuses to compile: PHP answers it with its own error.
 //!
-//! [`table`] decides the owners: the target owns a route only when the target's report says it
-//! generated the route in full and doesn't forward it; PHP owns everything else. A placement file
-//! (`cognate.placement/1`) may move a route to PHP, or give the target a route it registered with
-//! gaps; it never gives the target a route the target didn't register.
+//! [`table`] decides the owners, among PHP and one or more generated apps (a Laravel Rust app, a
+//! Laravel Go app): an app can own a route only when its report says it generated the route in full
+//! and doesn't forward it. Where several can, the first of them has it, in the order they are
+//! given; where none can, PHP. A placement file (`cognate.placement/1`) may move a route to PHP or
+//! to another app, one that registered it with gaps too; it never gives an app a route the app
+//! didn't register.
 //!
 //! A throttled route (`throttle:..`, `ThrottleRequests`) stays PHP's whatever the report says: the
 //! generated app answers 501 on it, because its limiter wouldn't count as PHP's does. A placement
@@ -40,6 +42,13 @@ pub const PLACEMENT_FORMAT: &str = "cognate.placement/1";
 
 /// The owner of everything a generated app doesn't own.
 pub const PHP: &str = "php";
+
+/// The owner name of a generated Laravel Rust app. Its router has an order of its own
+/// ([`order_pinned`]).
+pub const RUST: &str = "rust";
+
+/// The owner name of a generated Laravel Go app, which keeps PHP's order with its own routing.
+pub const GO: &str = "go";
 
 /// Symfony's `RouteCompiler::SEPARATORS`.
 const SEPARATORS: &str = "/,;.:-_~+*=@|";
@@ -829,6 +838,7 @@ pub struct Generator {
 pub struct Table {
     pub format: &'static str,
     pub generator: Generator,
+    /// The generated apps' owner names, joined by `+` in their order: `rust`, `go`, `rust+go`.
     pub target: String,
     pub prefixes: Vec<Prefix>,
     pub routes: Vec<Route>,
@@ -842,37 +852,195 @@ impl Table {
     }
 }
 
+/// A generated app that may own routes.
+pub struct App<'a> {
+    /// Its owner name in the table ([`owner_of`] its report).
+    pub name: &'a str,
+    /// Its `cognate/report.json`.
+    pub report: &'a Value,
+    /// Its forwarded package prefixes (`COGNATE_BRIDGE_FORWARD`).
+    pub forward: &'a [String],
+}
+
 /// What [`table`] reads.
 pub struct Inputs<'a> {
     /// php-facts' routes, with the router's order.
     pub routes: &'a [PhpRoute],
-    /// The generated app's `cognate/report.json`.
-    pub report: &'a Value,
-    /// The target's owner name in the table (`rust`).
-    pub target: &'a str,
-    /// The forwarded package prefixes (the generated app's `COGNATE_BRIDGE_FORWARD`).
-    pub forward: &'a [String],
+    /// The generated apps. The first that generated a route in full owns it.
+    pub apps: &'a [App<'a>],
     /// A `cognate.placement/1` document.
     pub placement: Option<&'a Value>,
 }
 
+/// The owner name of the app a report is about: its target's ID without `laravel-`.
+///
+/// # Errors
+///
+/// A report of a target the connector has no owner name for.
+pub fn owner_of(report: &Value) -> Result<&'static str> {
+    let id = report["target"]["id"].as_str();
+    let named = id.and_then(|id| id.strip_prefix("laravel-"));
+    [RUST, GO]
+        .into_iter()
+        .find(|name| named == Some(*name))
+        .ok_or_else(|| {
+            Error::new(format!(
+                "the report is of the target {id:?}; the connector knows `laravel-{RUST}` and `laravel-{GO}`"
+            ))
+        })
+}
+
+/// What a generated app's report says of its routes.
+struct Generated<'a> {
+    name: &'a str,
+    /// The route units by label: their status and body.
+    units: BTreeMap<String, (String, String)>,
+    /// Whose session its `web` routes use: `php` or its `own`.
+    session: Option<&'a str>,
+    /// The routes its router can't keep in PHP's order, and why.
+    pinned: BTreeMap<String, String>,
+}
+
+impl<'a> Generated<'a> {
+    fn read(app: &App<'a>, ordered: &[&PhpRoute]) -> Result<Generated<'a>> {
+        if app.report["schema"].as_str() != Some(crate::report::SCHEMA) {
+            return Err(Error::new(format!(
+                "the report isn't a {} report (schema {:?})",
+                crate::report::SCHEMA,
+                app.report["schema"]
+            )));
+        }
+        if !is_owner_name(app.name) || app.name == PHP {
+            return Err(Error::new(format!(
+                "`{}` can't own routes: owners are lowercase names other than `php`",
+                app.name
+            )));
+        }
+        let mut units = BTreeMap::new();
+        for u in app.report["units"].as_array().into_iter().flatten() {
+            if let Some(label) = u["id"].as_str().and_then(|id| id.strip_prefix("route:")) {
+                units.insert(
+                    label.to_owned(),
+                    (
+                        u["status"].as_str().unwrap_or("").to_owned(),
+                        u["details"]["body"].as_str().unwrap_or("").to_owned(),
+                    ),
+                );
+            }
+        }
+        Ok(Generated {
+            name: app.name,
+            units,
+            session: app.report["session"].as_str(),
+            // Laravel Go keeps PHP's order with its own routing; where it can't, the route's unit
+            // has the gap.
+            pinned: if app.name == RUST {
+                order_pinned(ordered, app.name)
+            } else {
+                BTreeMap::new()
+            },
+        })
+    }
+
+    /// Whether the app can own a route. `limited` says how the route is throttled, `single` that
+    /// no other route has its label, `approx` that PHP answers what its regex matches.
+    fn candidate(
+        &self,
+        id: &str,
+        label: &str,
+        limited: Option<&str>,
+        single: bool,
+        approx: bool,
+    ) -> Candidate {
+        let name = self.name;
+        let unit = self
+            .units
+            .get(label)
+            .map(|(status, body)| (status.as_str(), body.as_str()));
+        let pinned = self.pinned.get(id);
+        let full = match (pinned, unit) {
+            (Some(why), _) => Err(why.clone()),
+            (None, Some((_, "forwarded"))) => Err(format!("the {name} app forwards it")),
+            (None, Some(("generated", _))) => Ok(()),
+            (None, Some((status, _))) => Err(format!("{status} in the {name} app's report")),
+            (None, None) => Err(format!("not in the {name} app's report")),
+        };
+        let registered = matches!(
+            unit,
+            Some(("generated" | "partial", body)) if body != "forwarded"
+        );
+        let placeable = if let Some(limited) = limited {
+            Err(format!(
+                "the route is {limited}: {name}'s limiter doesn't count as PHP's does; throttled routes stay PHP's"
+            ))
+        } else if let Some(why) = pinned {
+            Err(format!(
+                "{name}'s router doesn't keep PHP's order for it: {why}"
+            ))
+        } else if approx || !single || !registered {
+            Err(format!("{name} didn't register it (it can only be PHP's)"))
+        } else {
+            Ok(())
+        };
+        Candidate { full, placeable }
+    }
+}
+
+/// Whether one app can own one route.
+struct Candidate {
+    /// The app answers the route in full, or why it doesn't.
+    full: std::result::Result<(), String>,
+    /// A placement can give the app the route, or why it can't.
+    placeable: std::result::Result<(), String>,
+}
+
+/// An owner: a generated app, by its place in the order, or PHP.
+type Owner = Option<usize>;
+
+/// What decides a route's owner.
+struct Choice {
+    /// The route starts a session.
+    session: bool,
+    /// PHP owns the route, whatever the apps generated.
+    php: bool,
+    /// Why, and why the route is approximate.
+    why: Vec<String>,
+    /// The apps, in their order.
+    apps: Vec<Candidate>,
+    /// The owner the placement names.
+    placed: Option<Owner>,
+}
+
+impl Choice {
+    /// The owner, and why it isn't an app that comes before it. `out` has the apps that own no
+    /// route with a session, and why.
+    fn owner(&self, apps: &[Generated<'_>], out: &[Option<String>]) -> (Owner, Vec<String>) {
+        if let Some(Some(app)) = self.placed {
+            return (Some(app), vec![format!("placed in {}", apps[app].name)]);
+        }
+        let mut why = self.why.clone();
+        if self.php {
+            return (None, why);
+        }
+        for (i, candidate) in self.apps.iter().enumerate() {
+            match (&candidate.full, &out[i]) {
+                (Err(gap), _) => why.push(gap.clone()),
+                (Ok(()), _) if self.placed.is_some() => {
+                    why.push("placed in PHP".to_owned());
+                    break;
+                }
+                (Ok(()), Some(split)) if self.session => why.push(split.clone()),
+                (Ok(()), _) => return (Some(i), why),
+            }
+        }
+        (None, why)
+    }
+}
+
 /// Compiles the table. Fails, naming the cause, on anything it can't decide by rule: a route
 /// without the router's order, a report of another kind, a placement that names an unknown route
-/// or gives the target a route it didn't register.
+/// or gives an app a route it didn't register.
 pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
-    if inputs.report["schema"].as_str() != Some(crate::report::SCHEMA) {
-        return Err(Error::new(format!(
-            "the report isn't a {} report (schema {:?})",
-            crate::report::SCHEMA,
-            inputs.report["schema"]
-        )));
-    }
-    if !is_owner_name(inputs.target) || inputs.target == PHP {
-        return Err(Error::new(format!(
-            "`{}` can't own routes: owners are lowercase names other than `php`",
-            inputs.target
-        )));
-    }
     let mut ordered: Vec<&PhpRoute> = Vec::new();
     for r in inputs.routes {
         if r.order.is_none() {
@@ -887,20 +1055,24 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
     if ordered.windows(2).any(|w| w[0].order == w[1].order) {
         return Err(Error::new("two routes share a router order".to_owned()));
     }
-
-    // The target's units, by route label: (status, body), and labels more than one route has.
-    let mut units: BTreeMap<String, (String, String)> = BTreeMap::new();
-    for u in inputs.report["units"].as_array().into_iter().flatten() {
-        if let Some(label) = u["id"].as_str().and_then(|id| id.strip_prefix("route:")) {
-            units.insert(
-                label.to_owned(),
-                (
-                    u["status"].as_str().unwrap_or("").to_owned(),
-                    u["details"]["body"].as_str().unwrap_or("").to_owned(),
-                ),
-            );
+    let apps = inputs
+        .apps
+        .iter()
+        .map(|app| Generated::read(app, &ordered))
+        .collect::<Result<Vec<_>>>()?;
+    if apps.is_empty() {
+        return Err(Error::new("no generated app is given".to_owned()));
+    }
+    let mut names = BTreeSet::new();
+    for app in &apps {
+        if !names.insert(app.name) {
+            return Err(Error::new(format!(
+                "two generated apps are `{}`: an owner is one app",
+                app.name
+            )));
         }
     }
+
     let mut labels: BTreeMap<String, usize> = BTreeMap::new();
     for r in &ordered {
         *labels.entry(r.label()).or_default() += 1;
@@ -919,13 +1091,8 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
         }
     }
 
-    // Pairs the target's router orders differently from PHP's and the generated app can't keep in
-    // PHP's order: the routes it answers with 501 stay PHP's.
-    let order_pinned = order_pinned(&ordered, inputs.target);
-
     let mut routes = Vec::new();
-    let mut registered: BTreeMap<String, bool> = BTreeMap::new();
-    let mut throttled: BTreeMap<String, String> = BTreeMap::new();
+    let mut choices = Vec::new();
     for r in &ordered {
         let id = route_id(&r.methods, r.domain.as_deref(), &r.uri);
         let compiled = compile(&r.uri, r.domain.as_deref(), &r.wheres);
@@ -954,74 +1121,45 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
             );
         }
         let label = r.label();
-        let unit = units.get(&label);
-        let throttle = throttle(r);
-        match &throttle {
-            Throttle::Limited(limiter) => {
-                throttled.insert(id.clone(), format!("throttled by `{limiter}`"));
-            }
-            Throttle::Unknown(name) => {
-                throttled.insert(
-                    id.clone(),
-                    format!("possibly throttled inside `{name}` (throttle unknown)"),
-                );
-            }
-            Throttle::None => {}
-        }
-        let (owner, own_why) = if approx {
-            (PHP.to_owned(), None)
-        } else if let Throttle::Limited(limiter) = &throttle {
-            (
-                PHP.to_owned(),
+        let single = labels.get(&label).copied() == Some(1);
+        // Why PHP owns the route whatever the apps generated.
+        let (limited, only_php) = match throttle(r) {
+            Throttle::Limited(limiter) => (
+                Some(format!("throttled by `{limiter}`")),
                 Some(format!(
-                    "throttled by `{limiter}`: the {} app's limiter doesn't count as PHP's does",
-                    inputs.target
+                    "throttled by `{limiter}`: a generated app's limiter doesn't count as PHP's does"
                 )),
-            )
-        } else if let Throttle::Unknown(name) = &throttle {
-            (
-                PHP.to_owned(),
+            ),
+            Throttle::Unknown(name) => (
+                Some(format!(
+                    "possibly throttled inside `{name}` (throttle unknown)"
+                )),
                 Some(format!(
                     "throttle unknown: these php-facts don't resolve the middleware group or alias `{name}` (no middleware_expanded), which may hold a throttle; run php-facts again"
                 )),
-            )
-        } else if let Some(why) = order_pinned.get(&id) {
-            (PHP.to_owned(), Some(why.clone()))
-        } else if labels.get(&label).copied().unwrap_or(0) > 1 {
-            (
-                PHP.to_owned(),
+            ),
+            Throttle::None if !single => (
+                None,
                 Some(format!(
                     "the report names more than one route `{label}` (different domains)"
                 )),
-            )
-        } else {
-            match unit {
-                Some((status, body)) if status == "generated" && body != "forwarded" => {
-                    (inputs.target.to_owned(), None)
-                }
-                Some((_, body)) if body == "forwarded" => (
-                    PHP.to_owned(),
-                    Some(format!("the {} app forwards it", inputs.target)),
-                ),
-                Some((status, _)) => (
-                    PHP.to_owned(),
-                    Some(format!("{status} in the {} app's report", inputs.target)),
-                ),
-                None => (
-                    PHP.to_owned(),
-                    Some(format!("not in the {} app's report", inputs.target)),
-                ),
-            }
+            ),
+            Throttle::None => (None, None),
         };
-        why.extend(own_why);
-        registered.insert(
-            id.clone(),
-            !approx
-                && labels.get(&label).copied().unwrap_or(0) == 1
-                && unit.is_some_and(|(status, body)| {
-                    (status == "generated" || status == "partial") && body != "forwarded"
-                }),
-        );
+        let session = crate::routes::starts_session(r);
+        let php = approx || only_php.is_some();
+        // An approximate route's reasons say it all.
+        why.extend(only_php.filter(|_| !approx));
+        choices.push(Choice {
+            session,
+            php,
+            why,
+            apps: apps
+                .iter()
+                .map(|app| app.candidate(&id, &label, limited.as_deref(), single, approx))
+                .collect(),
+            placed: None,
+        });
         routes.push(Route {
             id,
             order: r.order.unwrap_or_default(),
@@ -1032,32 +1170,25 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
             regex: compiled.regex,
             host_regex: compiled.host_regex,
             approx,
-            session: crate::routes::starts_session(r),
-            owner,
-            why,
+            session,
+            owner: String::new(),
+            why: Vec::new(),
         });
     }
 
     if let Some(placement) = inputs.placement {
-        apply_placement(
-            &mut routes,
-            placement,
-            inputs.target,
-            &registered,
-            &throttled,
-            &order_pinned,
-        )?;
+        apply_placement(&routes, &mut choices, placement, &apps)?;
     }
-    one_session(
-        &mut routes,
-        inputs.report["session"].as_str(),
-        inputs.target,
-    )?;
+    let owners = owners(&routes, &choices, &apps)?;
+    for (route, (owner, why)) in routes.iter_mut().zip(owners) {
+        route.owner = owner_name(&apps, owner).to_owned();
+        route.why = why;
+    }
 
-    let mut prefixes = Vec::new();
-    for p in inputs.forward {
+    let mut prefixes: Vec<Prefix> = Vec::new();
+    for p in inputs.apps.iter().flat_map(|app| app.forward) {
         let p = p.trim();
-        if p.is_empty() {
+        if p.is_empty() || prefixes.iter().any(|known| known.prefix == p) {
             continue;
         }
         let valid = p == "{livewire}"
@@ -1084,53 +1215,75 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
             name: "cognate-gen",
             version: env!("CARGO_PKG_VERSION"),
         },
-        target: inputs.target.to_owned(),
+        target: apps.iter().map(|a| a.name).collect::<Vec<_>>().join("+"),
         prefixes,
         routes,
         unmatched: PHP,
     })
 }
 
-/// Gives every route with a session one owner, when the target app keeps a session of its own.
+fn owner_name<'a>(apps: &[Generated<'a>], owner: Owner) -> &'a str {
+    owner.map_or(PHP, |app| apps[app].name)
+}
+
+/// Every route's owner, and why. A visitor's session has one owner.
 ///
-/// A visitor has one session. Split between two, a login on one side is a guest on the other, a
-/// message flashed for a page of the other side never shows, and a logout ends half of it. So the
-/// target gets these routes only when it answers all of them; an app that keeps PHP's session
-/// through the bridge has no such limit.
+/// Split between two, a login on one side is a guest on the other, a message flashed for a page of
+/// the other side never shows, and a logout ends half of it. PHP and the apps that keep PHP's
+/// session through the bridge share one. An app with a session of its own owns the routes with a
+/// session only when it answers all of them: otherwise the apps after it have them, and PHP the
+/// rest.
 ///
 /// # Errors
 ///
 /// A report that doesn't say whose session the app uses, when the routes would be split, and a
 /// placement that asks for the split.
-fn one_session(routes: &mut [Route], session: Option<&str>, target: &str) -> Result<()> {
-    if session == Some("php") || !routes.iter().any(|r| r.session && r.owner == target) {
-        return Ok(());
-    }
-    let Some(kept) = routes
-        .iter()
-        .find(|r| r.session && r.owner != target)
-        .map(|r| r.id.clone())
-    else {
-        return Ok(());
-    };
-    if session != Some("own") {
-        return Err(Error::new(format!(
-            "the report doesn't say whose session the {target} app uses, and PHP answers `{kept}`: generate the app again"
-        )));
-    }
-    for r in routes.iter_mut().filter(|r| r.session && r.owner == target) {
-        if r.why.iter().any(|w| *w == format!("placed in {target}")) {
+fn owners(
+    routes: &[Route],
+    choices: &[Choice],
+    apps: &[Generated<'_>],
+) -> Result<Vec<(Owner, Vec<String>)>> {
+    let mut out: Vec<Option<String>> = apps.iter().map(|_| None).collect();
+    loop {
+        let owners: Vec<_> = choices.iter().map(|c| c.owner(apps, &out)).collect();
+        // The routes with a session: their place and their owner.
+        let sessions: Vec<(usize, Owner)> = (0..routes.len())
+            .filter(|i| choices[*i].session)
+            .map(|i| (i, owners[i].0))
+            .collect();
+        let split = apps.iter().enumerate().find_map(|(app, generated)| {
+            if generated.session == Some("php") || !sessions.iter().any(|(_, o)| *o == Some(app)) {
+                return None;
+            }
+            let (kept, owner) = sessions.iter().find(|(_, o)| *o != Some(app))?;
+            Some((app, &routes[*kept].id, *owner))
+        });
+        let Some((app, kept, owner)) = split else {
+            return Ok(owners);
+        };
+        let name = apps[app].name;
+        let other = match owner {
+            Some(o) => format!("the {} app", apps[o].name),
+            None => "PHP".to_owned(),
+        };
+        if apps[app].session != Some("own") {
             return Err(Error::new(format!(
-                "the placement gives `{}` to {target}, which keeps a session of its own, but PHP answers `{kept}`: a visitor would have two sessions",
-                r.id
+                "the report doesn't say whose session the {name} app uses, and {other} answers `{kept}`: generate the app again"
             )));
         }
-        r.owner = PHP.to_owned();
-        r.why.push(format!(
-            "the {target} app keeps a session of its own, and PHP answers `{kept}`: a visitor would have two sessions"
+        if let Some((i, _)) = sessions
+            .iter()
+            .find(|(i, _)| choices[*i].placed == Some(Some(app)))
+        {
+            return Err(Error::new(format!(
+                "the placement gives `{}` to {name}, which keeps a session of its own, but {other} answers `{kept}`: a visitor would have two sessions",
+                routes[*i].id
+            )));
+        }
+        out[app] = Some(format!(
+            "the {name} app keeps a session of its own, and {other} answers `{kept}`: a visitor would have two sessions"
         ));
     }
-    Ok(())
 }
 
 /// What the facts say of a route's rate limiting.
@@ -1253,14 +1406,12 @@ pub fn order_pinned(ordered: &[&PhpRoute], target: &str) -> BTreeMap<String, Str
     order_pinned
 }
 
-/// `{"format": "cognate.placement/1", "routes": {"<route id>": "php" | "<target>"}}`.
+/// `{"format": "cognate.placement/1", "routes": {"<route id>": "php" | "<app>"}}`.
 fn apply_placement(
-    routes: &mut [Route],
+    routes: &[Route],
+    choices: &mut [Choice],
     placement: &Value,
-    target: &str,
-    registered: &BTreeMap<String, bool>,
-    throttled: &BTreeMap<String, String>,
-    order_pinned: &BTreeMap<String, String>,
+    apps: &[Generated<'_>],
 ) -> Result<()> {
     if placement["format"].as_str() != Some(PLACEMENT_FORMAT) {
         return Err(Error::new(format!(
@@ -1286,38 +1437,26 @@ fn apply_placement(
                 "the placement of `{id}` isn't an owner name"
             )));
         };
-        let Some(route) = routes.iter_mut().find(|r| &r.id == id) else {
+        let Some(route) = routes.iter().position(|r| &r.id == id) else {
             return Err(Error::new(format!(
                 "the placement names `{id}`, which isn't a route of the app"
             )));
         };
+        let choice = &mut choices[route];
         if owner == PHP {
-            if route.owner != PHP {
-                route.owner = PHP.to_owned();
-                route.why.push("placed in PHP".to_owned());
-            }
-        } else if owner == target {
-            if let Some(limiter) = throttled.get(id) {
+            choice.placed = Some(None);
+        } else if let Some(app) = apps.iter().position(|a| a.name == owner) {
+            if let Err(why) = &choice.apps[app].placeable {
                 return Err(Error::new(format!(
-                    "the placement gives `{id}` to {target}, but the route is {limiter}: {target}'s limiter doesn't count as PHP's does; throttled routes stay PHP's"
+                    "the placement gives `{id}` to {owner}, but {why}"
                 )));
             }
-            if let Some(why) = order_pinned.get(id) {
-                return Err(Error::new(format!(
-                    "the placement gives `{id}` to {target}, but {target}'s router doesn't keep PHP's order for it: {why}"
-                )));
-            }
-            if !registered.get(id).copied().unwrap_or(false) {
-                return Err(Error::new(format!(
-                    "the placement gives `{id}` to {target}, which didn't register it (it can only be PHP's)"
-                )));
-            }
-            route.owner = target.to_owned();
-            route.why.clear();
-            route.why.push(format!("placed in {target}"));
+            choice.placed = Some(Some(app));
         } else {
+            let names: Vec<String> = apps.iter().map(|a| format!("`{}`", a.name)).collect();
             return Err(Error::new(format!(
-                "the placement gives `{id}` to `{owner}`: the owners are `php` and `{target}`"
+                "the placement gives `{id}` to `{owner}`: the owners are `php` and {}",
+                names.join(" and ")
             )));
         }
     }
@@ -1455,6 +1594,45 @@ mod tests {
         })
     }
 
+    /// The table of a Rust app alone.
+    fn compile_for(
+        routes: &[PhpRoute],
+        report: &Value,
+        forward: &[String],
+        placement: Option<&Value>,
+    ) -> Result<Table> {
+        table(&Inputs {
+            routes,
+            apps: &[App {
+                name: RUST,
+                report,
+                forward,
+            }],
+            placement,
+        })
+    }
+
+    /// The table of several apps, by name and report.
+    fn compile_apps(
+        routes: &[PhpRoute],
+        apps: &[(&str, &Value)],
+        placement: Option<&Value>,
+    ) -> Result<Table> {
+        let apps: Vec<App<'_>> = apps
+            .iter()
+            .map(|(name, report)| App {
+                name,
+                report,
+                forward: &[],
+            })
+            .collect();
+        table(&Inputs {
+            routes,
+            apps: &apps,
+            placement,
+        })
+    }
+
     #[test]
     fn the_vectors_routes_compile_as_the_vectors_say() {
         let v = vectors();
@@ -1498,14 +1676,7 @@ mod tests {
         let units: Vec<(&str, &str, &str)> =
             units.iter().map(|(l, s, b)| (l.as_str(), *s, *b)).collect();
         let report = report(&units);
-        let table = table(&Inputs {
-            routes: &routes,
-            report: &report,
-            target: "rust",
-            forward: &[],
-            placement: None,
-        })
-        .unwrap();
+        let table = compile_for(&routes, &report, &[], None).unwrap();
         for ((r, expected), facts) in table
             .routes
             .iter()
@@ -1688,15 +1859,7 @@ mod tests {
             ("GET|HEAD api/labels/{label}", "generated", "translated"),
             ("GET|HEAD api/labels/new", "generated", "translated"),
         ]);
-        let run = |placement: Option<&Value>| {
-            table(&Inputs {
-                routes: &routes,
-                report: &report,
-                target: "rust",
-                forward: &[],
-                placement,
-            })
-        };
+        let run = |placement: Option<&Value>| compile_for(&routes, &report, &[], placement);
         let t = run(None).unwrap();
         assert_eq!(
             owners(&t),
@@ -1760,15 +1923,7 @@ mod tests {
             ("GET|HEAD api/stats", "generated", "translated"),
         ]);
         let forward = vec!["/admin".to_owned(), "{livewire}".to_owned()];
-        let run = |placement: Option<&Value>| {
-            table(&Inputs {
-                routes: &routes,
-                report: &report,
-                target: "rust",
-                forward: &forward,
-                placement,
-            })
-        };
+        let run = |placement: Option<&Value>| compile_for(&routes, &report, &forward, placement);
         let t = run(None).unwrap();
         assert_eq!(
             owners(&t),
@@ -1815,6 +1970,163 @@ mod tests {
         }
     }
 
+    fn owner_names(t: &Table) -> Vec<String> {
+        t.routes.iter().map(|r| r.owner.clone()).collect()
+    }
+
+    /// The first app that generated a route in full owns it; a placement picks another.
+    #[test]
+    fn two_apps_share_the_routes_by_their_order_and_the_placement() {
+        let routes = vec![
+            route("GET|HEAD notes", 0, &["web"]),
+            route("POST notes", 1, &["web"]),
+            route("GET|HEAD tags", 2, &["web"]),
+            route("GET|HEAD reports", 3, &["web"]),
+            route("GET|HEAD api/stats", 4, &["api", "throttle:60,1"]),
+        ];
+        let rust = report(&[
+            ("GET|HEAD notes", "generated", "translated"),
+            ("POST notes", "generated", "translated"),
+            ("GET|HEAD tags", "partial", "stub"),
+            ("GET|HEAD reports", "partial", "stub"),
+            ("GET|HEAD api/stats", "generated", "translated"),
+        ]);
+        let go = report(&[
+            ("GET|HEAD notes", "generated", "translated"),
+            ("POST notes", "partial", "stub"),
+            ("GET|HEAD tags", "generated", "translated"),
+            ("GET|HEAD reports", "forwarded", "forwarded"),
+            ("GET|HEAD api/stats", "generated", "translated"),
+        ]);
+
+        let t = compile_apps(&routes, &[(RUST, &rust), (GO, &go)], None).unwrap();
+        assert_eq!(t.target, "rust+go");
+        assert_eq!(owner_names(&t), [RUST, RUST, GO, PHP, PHP]);
+        assert_eq!(t.routes[2].why, ["partial in the rust app's report"]);
+        assert_eq!(t.routes[3].why[1], "the go app forwards it");
+        let t = compile_apps(&routes, &[(GO, &go), (RUST, &rust)], None).unwrap();
+        assert_eq!(t.target, "go+rust");
+        assert_eq!(owner_names(&t), [GO, RUST, GO, PHP, PHP]);
+        // Alone, each has what it generated.
+        let t = compile_apps(&routes, &[(GO, &go)], None).unwrap();
+        assert_eq!(t.target, "go");
+        assert_eq!(owner_names(&t), [GO, PHP, GO, PHP, PHP]);
+
+        let both = [(RUST, &rust), (GO, &go)];
+        let placed = |id: &str, owner: &str| {
+            let placement = serde_json::json!({"format": PLACEMENT_FORMAT, "routes": {id: owner}});
+            compile_apps(&routes, &both, Some(&placement))
+        };
+        assert_eq!(placed("GET|HEAD notes", GO).unwrap().routes[0].owner, GO);
+        assert_eq!(placed("GET|HEAD tags", PHP).unwrap().routes[2].owner, PHP);
+        for (id, owner, why) in [
+            ("GET|HEAD reports", GO, "go didn't register it"),
+            ("GET|HEAD api/stats", GO, "throttle:60,1"),
+            ("GET|HEAD notes", "java", "`php` and `rust` and `go`"),
+        ] {
+            let error = placed(id, owner).unwrap_err().to_string();
+            assert!(error.contains(why), "{id} -> {owner}: {error}");
+        }
+        let error = compile_apps(&routes, &[(GO, &go), (GO, &go)], None).unwrap_err();
+        assert!(error.to_string().contains("two generated apps"), "{error}");
+    }
+
+    /// Only laravel-rust's router has an order of its own: a pair it can't keep in PHP's order is
+    /// the Go app's, or PHP's where Go has a gap.
+    #[test]
+    fn a_pair_only_the_rust_router_cant_keep_goes_to_the_go_app() {
+        let routes = vec![
+            route("GET|HEAD api/tags/{tag}", 0, &["api"]),
+            route("GET|HEAD api/tags/fresh", 1, &["api", "auth"]),
+        ];
+        let rust = report(&[
+            ("GET|HEAD api/tags/{tag}", "generated", "translated"),
+            ("GET|HEAD api/tags/fresh", "generated", "translated"),
+        ]);
+        let go = report(&[
+            ("GET|HEAD api/tags/{tag}", "generated", "translated"),
+            ("GET|HEAD api/tags/fresh", "partial", "translated"),
+        ]);
+        let t = compile_apps(&routes, &[(RUST, &rust), (GO, &go)], None).unwrap();
+        assert_eq!(
+            owners(&t),
+            [
+                ("GET|HEAD api/tags/{tag}", GO),
+                ("GET|HEAD api/tags/fresh", PHP),
+            ]
+        );
+        assert!(t.routes[0].why[0].starts_with("rust-route-order"));
+    }
+
+    /// One visitor, one session: the apps that keep PHP's share it with PHP and with each other; an
+    /// app with its own has every page or none.
+    #[test]
+    fn a_session_has_one_owner_among_several_apps() {
+        let routes = vec![
+            route("GET|HEAD login", 0, &["web"]),
+            route("GET|HEAD account", 1, &["web"]),
+            route("GET|HEAD api/notes", 2, &["api"]),
+        ];
+        let app = |session: &str, login: &str, account: &str| {
+            let mut report = report(&[
+                ("GET|HEAD login", login, "translated"),
+                ("GET|HEAD account", account, "translated"),
+                ("GET|HEAD api/notes", "generated", "translated"),
+            ]);
+            report["session"] = session.into();
+            report
+        };
+        let of = |rust: &Value, go: &Value, placement: Option<&Value>| {
+            compile_apps(&routes, &[(RUST, rust), (GO, go)], placement)
+                .map(|t| owner_names(&t))
+                .map_err(|e| e.to_string())
+        };
+        let (full, part) = ("generated", "partial");
+
+        // PHP's session: any split.
+        let shared = app("php", full, part);
+        assert_eq!(
+            of(&shared, &app("php", full, full), None).unwrap(),
+            [RUST, GO, RUST]
+        );
+        // The Rust app's own session, and a page it can't answer: the Go app has the pages, with
+        // PHP's session or with one of its own that covers them all.
+        let own = app("own", full, part);
+        for go in [app("php", full, full), app("own", full, full)] {
+            assert_eq!(of(&own, &go, None).unwrap(), [GO, GO, RUST]);
+        }
+        // Neither has them all: with PHP's session the Go app keeps its page, without it PHP has
+        // both.
+        assert_eq!(
+            of(&own, &app("php", full, part), None).unwrap(),
+            [GO, PHP, RUST]
+        );
+        assert_eq!(
+            of(&own, &app("own", full, part), None).unwrap(),
+            [PHP, PHP, RUST]
+        );
+        // A session of its own that covers every page stays whole.
+        let whole = app("own", full, full);
+        assert_eq!(of(&whole, &shared, None).unwrap(), [RUST, RUST, RUST]);
+        // A page placed in the other app takes the others along where that app has them all, and is
+        // an error where a session of its own would be split.
+        let placement = serde_json::json!({
+            "format": PLACEMENT_FORMAT,
+            "routes": {"GET|HEAD login": GO},
+        });
+        assert_eq!(
+            of(&whole, &whole, Some(&placement)).unwrap(),
+            [GO, GO, RUST]
+        );
+        let error = of(&whole, &own, Some(&placement)).unwrap_err();
+        assert!(error.contains("two sessions"), "{error}");
+        // A report that doesn't name the session: the app is generated again before a split.
+        let mut unnamed = app("own", full, part);
+        unnamed["session"] = Value::Null;
+        let error = of(&unnamed, &shared, None).unwrap_err();
+        assert!(error.contains("generate the app again"), "{error}");
+    }
+
     /// A visitor's session has one owner where the target app keeps its own: a login, a flashed
     /// message or a form's token of one side isn't there on the other.
     #[test]
@@ -1839,13 +2151,7 @@ mod tests {
             |units: &[(&str, &str, &str)], session: Option<&str>, placement: Option<&Value>| {
                 let mut report = report(units);
                 report["session"] = session.map_or(Value::Null, Value::from);
-                table(&Inputs {
-                    routes: &routes,
-                    report: &report,
-                    target: "rust",
-                    forward: &[],
-                    placement,
-                })
+                compile_for(&routes, &report, &[], placement)
             };
         let all_php = [
             ("GET|HEAD login", PHP),
@@ -1954,15 +2260,7 @@ mod tests {
             .map(|l| (l.as_str(), "generated", "translated"))
             .collect();
         let report = report(&units);
-        let run = |placement: Option<&Value>| {
-            table(&Inputs {
-                routes: &routes,
-                report: &report,
-                target: "rust",
-                forward: &[],
-                placement,
-            })
-        };
+        let run = |placement: Option<&Value>| compile_for(&routes, &report, &[], placement);
         let t = run(None).unwrap();
         assert_eq!(
             owners(&t),
@@ -1995,40 +2293,29 @@ mod tests {
         let mut routes = vec![route("GET|HEAD a", 0, &[])];
         routes[0].order = None;
         let report = report(&[]);
-        let err = table(&Inputs {
-            routes: &routes,
-            report: &report,
-            target: "rust",
-            forward: &[],
-            placement: None,
-        })
-        .unwrap_err();
+        let err = compile_for(&routes, &report, &[], None).unwrap_err();
         assert!(err.to_string().contains("router order"), "{err}");
         let routes = vec![route("GET|HEAD a", 0, &[])];
         for forward in [vec!["admin".to_owned()], vec!["/a/../b".to_owned()]] {
             assert!(
-                table(&Inputs {
-                    routes: &routes,
-                    report: &report,
-                    target: "rust",
-                    forward: &forward,
-                    placement: None,
-                })
-                .is_err(),
+                compile_for(&routes, &report, &forward, None).is_err(),
                 "{forward:?}"
             );
         }
         let other = serde_json::json!({"schema": "something/1"});
-        assert!(
-            table(&Inputs {
-                routes: &routes,
-                report: &other,
-                target: "rust",
-                forward: &[],
-                placement: None,
-            })
-            .is_err()
-        );
+        assert!(compile_for(&routes, &other, &[], None).is_err());
+        let err = table(&Inputs {
+            routes: &routes,
+            apps: &[],
+            placement: None,
+        })
+        .unwrap_err();
+        assert!(err.to_string().contains("no generated app"), "{err}");
+        // An app is its target's: the table knows two.
+        let of = |id: &str| owner_of(&serde_json::json!({"target": {"id": id}}));
+        assert_eq!(of("laravel-rust").unwrap(), RUST);
+        assert_eq!(of("laravel-go").unwrap(), GO);
+        assert!(of("laravel-php").is_err() && owner_of(&other).is_err());
     }
 
     #[test]
@@ -2041,14 +2328,7 @@ mod tests {
         assert_eq!(routes[0].scheme, None);
         assert_eq!(routes[1].scheme.as_deref(), Some("https"));
         let report = report(&[("GET|HEAD a", "generated", "translated")]);
-        let t = table(&Inputs {
-            routes: &routes,
-            report: &report,
-            target: "rust",
-            forward: &[],
-            placement: None,
-        })
-        .unwrap();
+        let t = compile_for(&routes, &report, &[], None).unwrap();
         assert_eq!(t.routes[0].scheme, None);
         assert_eq!(t.routes[1].scheme.as_deref(), Some("https"));
     }

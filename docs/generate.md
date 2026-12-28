@@ -792,9 +792,10 @@ laravel-rust's dependency tree, which every generated `Cargo.toml` now lists.
 `src/app.rs` trusts the proxies `TRUSTED_PROXIES` names (comma-separated addresses or CIDRs,
 the connector's), so only the connector names the client in `X-Forwarded-For`, `-Proto` and
 `-Host`; unset, the proxies are the PHP app's own (below, "The settings of Laravel's middleware"). `cargo cognate connector-table --php-facts F
---generated OUT [--placement P]` writes the connector's routing table (`OUT/cognate/routes.json`):
-the generated app owns the routes its report says it generated in full, and PHP owns the rest,
-throttled routes included.
+--generated OUT [--generated OUT2] [--placement P]` writes the connector's routing table
+(`OUT/cognate/routes.json`) for a Rust app, a Go app or both
+([The three layouts](connector.md#the-three-layouts)): a generated app owns the routes its report
+says it generated in full, and PHP owns the rest, throttled routes included.
 
 **`/up`** renders the app's own `health-up.blade.php` (or, without `vendor/`, Laravel 11-13's copy
 in `templates/laravel/`) by Blade's rules: the app's name escaped like `e()`, `$exception = null`,
