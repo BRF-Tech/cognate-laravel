@@ -290,3 +290,28 @@ func TestForwardPermissions(t *testing.T) {
 		})
 	}
 }
+
+func TestGeneratedForwardPermissions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "forward-guard.json")
+	guard := ForwardGuard{Policy: path, Headers: []string{"X-Local"}}
+	if guard.load() == nil {
+		t.Fatal("an explicit policy file must be readable")
+	}
+	data := []byte(`{"headers":["stripe-signature"],"raw":["POST hooks.example/events"],"uploads":["POST /accounts/{id}/avatar"]}`)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := guard.load(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(guard.Headers, []string{"X-Local", "stripe-signature"}) {
+		t.Fatal("configured and discovered headers must both survive")
+	}
+	if !granted(guard.Raw, "POST", "hooks.example", "/events") ||
+		granted(guard.Raw, "POST", "other.example", "/events") ||
+		granted(guard.Raw, "PUT", "hooks.example", "/events") ||
+		!granted(guard.Uploads, "POST", "other.example", "/accounts/2/avatar") ||
+		granted(guard.Uploads, "POST", "other.example", "/accounts/2/avatar/more") {
+		t.Fatal("the generated grants changed scope")
+	}
+}

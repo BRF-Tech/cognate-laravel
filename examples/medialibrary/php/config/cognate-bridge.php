@@ -64,6 +64,7 @@ return [
         'guard' => filter_var(env('COGNATE_BRIDGE_FORWARD_GUARD', true), FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? true,
         'form_max_body' => (int) env('COGNATE_BRIDGE_FORWARD_FORM_MAX_BODY', 2097152),
         'json_depth' => (int) env('COGNATE_BRIDGE_FORWARD_JSON_DEPTH', 64),
+        'policy' => env('COGNATE_BRIDGE_FORWARD_POLICY', ''),
         'headers' => env('COGNATE_BRIDGE_FORWARD_HEADERS', ''),
         'raw' => env('COGNATE_BRIDGE_FORWARD_RAW', 'POST /panel/whoami'),
         'uploads' => env('COGNATE_BRIDGE_FORWARD_UPLOADS', 'POST /panel/upload'),

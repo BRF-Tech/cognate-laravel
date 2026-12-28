@@ -26,6 +26,7 @@ import (
 type ForwardGuard struct {
 	Disabled              bool
 	FormMaxBody           int64
+	Policy                string
 	JSONDepth             int
 	Headers, Raw, Uploads []string
 }
@@ -33,6 +34,7 @@ type ForwardGuard struct {
 // ReadSettings adds the same guard settings to a bridge or a connector.
 func (g *ForwardGuard) ReadSettings(get func(string) (string, bool)) {
 	value := func(s string) string { v, _ := get("COGNATE_BRIDGE_FORWARD_" + s); return strings.TrimSpace(v) }
+	g.Policy = value("POLICY")
 	if v, e := strconv.ParseBool(value("GUARD")); e == nil {
 		g.Disabled = !v
 	}
@@ -49,6 +51,30 @@ func (g *ForwardGuard) ReadSettings(get func(string) (string, bool)) {
 			}
 		}
 	}
+}
+
+// Missing default files mean there were no inferred grants. Explicit policy
+// paths must load successfully, including on connector-only installations.
+func (g *ForwardGuard) load() error {
+	if g.Disabled {
+		return nil
+	}
+	path := g.Policy
+	if path == "" {
+		path = "cognate/forward-guard.json"
+	}
+	data, err := os.ReadFile(path)
+	if g.Policy == "" && errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	var policy struct{ Headers, Raw, Uploads []string }
+	if err != nil || json.Unmarshal(data, &policy) != nil {
+		return &ConfigError{Reason: "cannot read forward guard policy"}
+	}
+	g.Headers = slices.Concat(g.Headers, policy.Headers)
+	g.Raw = slices.Concat(g.Raw, policy.Raw)
+	g.Uploads = slices.Concat(g.Uploads, policy.Uploads)
+	return nil
 }
 
 func granted(grants []string, method, host, path string) bool {

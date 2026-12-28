@@ -178,6 +178,9 @@ impl BridgeConfig {
                 .map(|prefixes| parse_prefixes(&prefixes))
                 .unwrap_or_default(),
             forward_guard: crate::forward_guard::ForwardGuard {
+                policy: env
+                    .get::<String>("COGNATE_BRIDGE_FORWARD_POLICY")
+                    .filter(|s| !s.is_empty()),
                 disabled: !env
                     .get::<bool>("COGNATE_BRIDGE_FORWARD_GUARD")
                     .unwrap_or(true),

@@ -16,6 +16,9 @@ final class ForwardGuard
     /** @var array<string, true> */
     private static array $reported = [];
 
+    /** @var array<string, list<string>>|null */
+    private ?array $inferred = null;
+
     public function __construct(private readonly Config $config)
     {
     }
@@ -30,7 +33,27 @@ final class ForwardGuard
     {
         $names = $this->option($setting, []);
 
-        return array_map('trim', is_array($names) ? $names : explode(',', (string) $names));
+        if ($this->inferred === null) {
+            $explicit = (string) $this->option('policy', '');
+            $path = $explicit !== '' ? $explicit : base_path('cognate/forward-guard.json');
+            $this->inferred = [];
+            if ($explicit !== '' || is_file($path)) {
+                $data = @file_get_contents($path);
+                $policy = is_string($data) ? json_decode($data, true) : null;
+                if (! is_array($policy)) {
+                    throw new \RuntimeException('Cannot load forward guard policy.');
+                }
+                foreach (['headers', 'raw', 'uploads'] as $field) {
+                    $entries = $policy[$field] ?? [];
+                    if (! is_array($entries) || array_filter($entries, 'is_string') !== $entries) {
+                        throw new \RuntimeException('Invalid forward guard policy.');
+                    }
+                    $this->inferred[$field] = $entries;
+                }
+            }
+        }
+
+        return array_merge($this->inferred[$setting] ?? [], array_map('trim', is_array($names) ? $names : explode(',', (string) $names)));
     }
 
     private function allowed(string $setting, string $method, string $host, string $path): bool

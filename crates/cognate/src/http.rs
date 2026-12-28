@@ -98,6 +98,7 @@ impl HttpBridge {
     ///
     /// Fails when the URL is missing or invalid, or `app_key` is empty or invalid.
     pub fn new(mut config: BridgeConfig, app_key: &str) -> Result<Self, BridgeError> {
+        config.forward_guard.load()?;
         let prefix = crate::forward::livewire_prefix(app_key);
         config.forward_guard.uploads.extend([
             format!("POST {prefix}/upload-file"),
