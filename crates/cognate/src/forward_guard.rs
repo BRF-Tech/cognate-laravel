@@ -243,13 +243,18 @@ impl ForwardGuard {
         }
         let method = parts.method.as_str();
         let value = |name: &str| {
-            parts.headers.get(name).map_or(Ok(""), |v| {
-                v.to_str().map_err(|_| bad("media_parameters"))
-            })
+            parts
+                .headers
+                .get(name)
+                .map_or(Ok(""), |v| v.to_str().map_err(|_| bad("media_parameters")))
         };
         let content_type = value("content-type")?;
         let mut params = content_type.split(';');
-        let media = params.next().unwrap_or_default().trim().to_ascii_lowercase();
+        let media = params
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
         let json = media == "application/json"
             || (media.starts_with("application/") && media.ends_with("+json"));
         let form = media == "application/x-www-form-urlencoded";

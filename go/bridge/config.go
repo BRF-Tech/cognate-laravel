@@ -223,23 +223,27 @@ func (c Config) Forwarding(appKey string, prefixes ...string) Config {
 // and the paths below it ("/admin" matches "/admin" and "/admin/users", never
 // "/administrator"), "/" matches every path, and one ending in "$" only its exact path.
 func (c Config) Forwards(path string) bool {
+	return c.forwardPrefixFor(path) != ""
+}
+
+func (c Config) forwardPrefixFor(path string) string {
 	for _, prefix := range c.Forward {
 		if exact, ok := strings.CutSuffix(prefix, "$"); ok {
 			if path == exact {
-				return true
+				return prefix
 			}
 
 			continue
 		}
 		if prefix == "/" || path == prefix {
-			return true
+			return prefix
 		}
 		if rest, ok := strings.CutPrefix(path, prefix); ok && strings.HasPrefix(rest, "/") {
-			return true
+			return prefix
 		}
 	}
 
-	return false
+	return ""
 }
 
 // An endpoint is where the PHP app listens.

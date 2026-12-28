@@ -237,14 +237,18 @@ impl BridgeConfig {
     /// prefix ending in `$` matches only its exact path: `/$` is the home page alone.
     #[must_use]
     pub fn forwards(&self, path: &str) -> bool {
-        self.forward.iter().any(|prefix| {
+        self.forward_prefix_for(path).is_some()
+    }
+
+    pub(crate) fn forward_prefix_for(&self, path: &str) -> Option<&str> {
+        self.forward.iter().map(String::as_str).find(|&prefix| {
             if let Some(exact) = prefix.strip_suffix('$') {
                 return path == exact;
             }
             prefix == "/"
                 || path == prefix
                 || path
-                    .strip_prefix(prefix.as_str())
+                    .strip_prefix(prefix)
                     .is_some_and(|rest| rest.starts_with('/'))
         })
     }
