@@ -14499,7 +14499,7 @@ fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
         let dir = tempfile::tempdir().unwrap();
         opts.php_facts = dir.path().join("php-facts.json");
         std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
-        let here = cognate_dir().join("crates/cognate");
+        let here = root().join("../cognate");
         opts.cognate = cognate_gen::ir::CognateDep::Path(here.display().to_string());
         let generated = cognate_gen::generate(&opts).unwrap();
         for f in &generated.files {

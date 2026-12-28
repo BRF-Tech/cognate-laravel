@@ -8630,10 +8630,16 @@ fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
     for fixture in ["routes-app", "keyed-app", "tenant-app", "apiary-app"] {
         let mut opts = options(fixture);
         opts.untranslated = cognate_gen::Untranslated::Php;
-        let (mut facts, db) = cognate_gen::load(&opts).unwrap();
-        for (i, r) in facts.routes.iter_mut().enumerate() {
-            r.order = Some(i);
+        let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
+        let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
+        // Two of its routes share a router order, which no app's do.
+        for (i, r) in facts["laravel"]["routes"].as_array_mut().unwrap().iter_mut().enumerate() {
+            r["order"] = serde_json::json!(i);
         }
+        let dir = tempfile::tempdir().unwrap();
+        opts.php_facts = dir.path().join("php-facts.json");
+        std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        let (facts, db) = cognate_gen::load(&opts).unwrap();
         let go = cognate_dir().join("go").display().to_string();
         let target = cognate_go_gen::LaravelGo::new(Some(go));
         let generated = cognate_go_gen::generate(&opts, facts, db, &target).unwrap();
