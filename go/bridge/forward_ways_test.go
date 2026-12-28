@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // However a request is sent to PHP, the same check comes first: nothing refused leaves the app, and an
@@ -75,7 +76,13 @@ func TestEveryWayToPHPIsChecked(t *testing.T) {
 			if len(sent) != 1 || !bytes.Equal(sent[0].Body, []byte(upload)) || sent[0].Header.Get("X-Unlisted") != "" {
 				t.Errorf("the upload didn't arrive once, whole and without its unknown header")
 			}
-			if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
+			// The transport may close the sent file just after the answer arrives.
+			files, err := os.ReadDir(dir)
+			for end := time.Now().Add(5 * time.Second); len(files) != 0 && time.Now().Before(end); {
+				time.Sleep(10 * time.Millisecond)
+				files, err = os.ReadDir(dir)
+			}
+			if err != nil || len(files) != 0 {
 				t.Errorf("%d temporary files are left (%v)", len(files), err)
 			}
 		})
