@@ -35,6 +35,7 @@ which routes can be judged that way.
 | `--name <NAME>` | The crate's package name. Default `<app>-rust`. |
 | `--cognate-path <DIR>` | Take the `cognate` crate (the bridge's Rust side) from this path, written into `Cargo.toml` as given. Default: crates.io, at exactly the command's own version. Only apps that use the bridge depend on it. |
 | `--session php` | Keep PHP's session on the `web` routes through the bridge ([`session/touch`](bridge.md#phps-session-on-the-web-routes-sessiontouch)), for an app whose other pages stay in PHP. PHP logs in and out; the generated GET pages read who is logged in. |
+| `--php <8.x>` | The PHP version the PHP app runs, `8.3` to `8.6`. The generated code then does what that version does, where the versions composer.json admits differ ([Routes left to PHP](#routes-left-to-php)). |
 | `--untranslated <php\|501>` | Who answers a route whose code may answer 501. Default `php`: the PHP app, through the bridge ([Routes left to PHP](#routes-left-to-php)). With `501` the generated app answers it itself, for an app that runs without PHP. |
 | `--decisions <FILE>` | A `cognate.decisions/1` file: a human's answers to the report's `needs_decision` questions, each bound to the code it answers ([Decisions](#decisions---decisions)). The `decisions` object of a run's `cognate/review.json`, once approved, is such a file. |
 | `--diff <FILE>` | A `cognate.diff/1` report ([diff.md](diff.md)) with this app's generated crate as the candidate. The report then says, per route, whether a recorded request ran it and what its answer proved ([Diff coverage](#diff-coverage-what-the-differential-test-judged)). |
@@ -1306,6 +1307,12 @@ too, under a comment of its own: for some requests there only PHP's router can t
 - **Services.** A route that calls a service of yours is the app's when nothing in the service, or in what it runs,
   can answer 501: an integer that may overflow, a number the PHP versions you admit treat differently, a setting that
   isn't read. The report names the operation and its place.
+- **The PHP version.** PHP's versions round, convert and trim some values differently. An app whose composer.json
+  admits several has such a route answered by PHP. Say with `--php=8.4` which one runs, and the route is the app's.
+  PHP answers it until its signed health answer names that version, once for each process. If PHP runs another one it
+  keeps the route, and the log has one warning. Restart the app after a PHP upgrade. Behind the connector the app sends
+  the request back in the meantime; one whose body the connector doesn't hold gets a `503`. Without PHP nothing checks
+  the version. The report lists these routes under `routes.php.of_version`.
 - **Checked at the start.** What only the environment decides is the same for every request, so the app looks at it
   once and doesn't start without it: a database connection a setting names, and the queue connection its routes' jobs
   go to, with its tables. The error names the setting. Run `migrate` first; a command that doesn't serve skips the

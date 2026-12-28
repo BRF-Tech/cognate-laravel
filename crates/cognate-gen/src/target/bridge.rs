@@ -567,6 +567,37 @@ pub fn php_routes(app: &App) -> String {
         ));
         s.push_str(&asks(app));
     }
+    let versioned: Vec<&str> = app
+        .bridge
+        .routes
+        .iter()
+        .filter(|r| r.of_version)
+        .map(|r| r.id.as_str())
+        .collect();
+    if let Some(version) = app.bridge.php.as_deref().filter(|_| !versioned.is_empty()) {
+        for (at, with) in [
+            ("    if stops {\n", "    if stops || unproven(id).await {\n"),
+            (
+                "        return Ok(next.run(named(request)).await);\n",
+                "        let request = named(request);\n        refuse_unproven(&request).await?;\n        return Ok(next.run(request).await);\n",
+            ),
+        ] {
+            assert_eq!(s.matches(at).count(), 1, "src/php_routes.rs: {at}");
+            s = s.replace(at, with);
+        }
+        s.push_str(include_str!(
+            "../../templates/laravel-rust/php_routes_version.rs"
+        ));
+        let _ = writeln!(
+            s,
+            "\n/// The PHP version the app was generated for (`--php`).\nstatic PHP: cognate::PhpVersion = cognate::PhpVersion::new({});\n\n/// The routes whose code does what that version does where PHP's versions differ.\nconst OF_VERSION: &[&str] = &[",
+            lit(version)
+        );
+        for id in versioned {
+            let _ = writeln!(s, "    {},", lit(id));
+        }
+        s.push_str("];\n");
+    }
     s.push_str("\n/// The IDs of the routes PHP may get requests of: the ones left to it");
     s.push_str(if app.bridge.looks() {
         ",\n/// then the app's own that [`look`] looks at.\n"

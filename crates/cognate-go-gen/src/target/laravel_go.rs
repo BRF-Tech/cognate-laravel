@@ -2221,6 +2221,38 @@ fn php_routes_go(app: &App) -> String {
         ));
         s.push_str(&asks);
     }
+    let versioned: Vec<String> = app
+        .bridge
+        .routes
+        .iter()
+        .filter(|r| r.of_version)
+        .map(|r| r.id.clone())
+        .collect();
+    if let Some(version) = app.bridge.php.as_deref().filter(|_| !versioned.is_empty()) {
+        for (at, with) in [
+            ("\t\"strings\"\n", "\t\"slices\"\n\t\"strings\"\n"),
+            (
+                "\tif php.Stops(probe, ",
+                "\tif unproven(r, id) || php.Stops(probe, ",
+            ),
+            (
+                "\tif Client == nil || php.BehindConnector() {\n",
+                "\tif refused(r) {\n\t\treturn web.Fail(php.HTTP(http.StatusServiceUnavailable, \"PHP hasn't said that it runs the version this route was generated for\"))\n\t}\n\tif Client == nil || php.BehindConnector() {\n",
+            ),
+        ] {
+            assert_eq!(s.matches(at).count(), 1, "bridgeapp/phproutes.go: {at}");
+            s = s.replace(at, with);
+        }
+        s.push_str(include_str!(
+            "../../templates/laravel-go/bridgeapp/phproutes_version.go"
+        ));
+        let _ = write!(
+            s,
+            "\n// phpVersion is the PHP version the app was generated for (--php).\nvar phpVersion = &bridge.PHPVersion{{Minor: {}}}\n\n// ofVersion are the routes whose code does what that version does where PHP's versions differ.\nvar ofVersion = {}\n",
+            quote(version),
+            strings(&versioned)
+        );
+    }
     s.push_str("\n// left are the IDs of the routes PHP may get requests of: the ones left to it");
     s.push_str(if looks {
         ",\n// then the app's own that look looks at.\n"

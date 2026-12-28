@@ -493,6 +493,13 @@ pub struct PhpRoutes {
     /// The app's own routes whose requests are looked at first: PHP gets the ones whose input
     /// only it can judge.
     pub looked_at: Vec<String>,
+    /// The PHP version `--php` named, whose behaviour the code has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// Those of `looked_at` whose code depends on that version, each with why: PHP gets their
+    /// requests until it says that it runs it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub of_version: Vec<RouteWhy>,
     /// The app's own routes that may answer 501 with PHP connected, each with why.
     pub may_answer_501: Vec<RouteWhy>,
 }

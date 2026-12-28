@@ -478,6 +478,8 @@ pub struct BridgeWiring {
     /// in its own code (`service_stops.rs`), and what only the environment decides is checked when
     /// the app starts.
     pub leaves_routes: bool,
+    /// The PHP version the app was generated for (`Options::php`), such as `8.4`.
+    pub php: Option<String>,
     /// What the PHP routes read of a forwarded request that has to be listed, as JSON
     /// (`cognate/forward-guard.json`); `None` from php-facts that don't say.
     pub forward_policy: Option<String>,
@@ -501,6 +503,9 @@ pub struct FrontRoute {
     pub shared: bool,
     /// The app answers it, but for the requests whose input only PHP can judge (`asks.rs`).
     pub looked_at: bool,
+    /// Its code does what one PHP version does (`Options::php`): the app looks at its requests, and
+    /// PHP gets them until it says that it runs that version.
+    pub of_version: bool,
 }
 
 /// The Laravel Rust app's own `guest`, for a home other than `/`: a [`MiddlewareRef::Stub`].

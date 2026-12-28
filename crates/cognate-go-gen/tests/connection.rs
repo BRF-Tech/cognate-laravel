@@ -70,6 +70,7 @@ fn made(driver: &str, connection: Option<&str>) -> Result<Made, String> {
         decisions: None,
         php_session: false,
         untranslated: cognate_gen::Untranslated::Stub,
+        php: None,
         diff: None,
     };
     let rust = cognate_gen::generate(&options).map_err(|e| e.to_string())?;

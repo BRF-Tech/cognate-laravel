@@ -38,6 +38,8 @@ pub mod forward_guard;
 #[cfg(feature = "laravel")]
 mod front;
 mod http;
+#[cfg(feature = "laravel")]
+mod php_version;
 pub mod protocol;
 #[cfg(feature = "laravel")]
 mod provider;
@@ -72,6 +74,8 @@ pub use forward::{forward_routes, forward_to_php};
 #[cfg(feature = "laravel")]
 pub use front::{FrontRoute, FrontRoutes, OwnRoute, look_at_body};
 pub use http::{HttpBridge, forwarded_cookies};
+#[cfg(feature = "laravel")]
+pub use php_version::PhpVersion;
 pub use protocol::PROTOCOL;
 #[cfg(feature = "laravel")]
 pub use provider::PhpBridgeServiceProvider;
