@@ -468,6 +468,9 @@ pub struct BridgeWiring {
     pub session_user: Option<SessionUser>,
     /// Every route of the PHP app, when some are left to PHP (`php_routes.rs`); else none.
     pub routes: Vec<FrontRoute>,
+    /// What the PHP routes read of a forwarded request that has to be listed, as JSON
+    /// (`cognate/forward-guard.json`); `None` from php-facts that don't say.
+    pub forward_policy: Option<String>,
 }
 
 /// A route of the PHP app, as the generated app looks at it before its own router

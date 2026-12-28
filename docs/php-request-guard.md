@@ -20,22 +20,28 @@ raw paths, queries or bodies. PHP still signs the status.
 
 ## Shipping the policy
 
-Generation writes `cognate/forward-guard.json` when there are inferred grants or
-warnings. Review the per-method entries in `cognate/report.json`. Deploy the generated
-file with the PHP application, the connector and each generated host. Keep it in a
-trusted application directory. The default is relative to the working directory
-of the front end and the Laravel base path of the receiver. Set
-`COGNATE_BRIDGE_FORWARD_POLICY` to an explicit file to require its presence.
-With no policy and no manual body grants the bridge logs a startup warning and
-allows raw bodies and uploads for compatibility. Method, path, type, size, JSON,
-multipart and header checks still apply. An explicit empty policy (`{}`) grants
-neither. An unreadable explicit policy stops startup. Remove stale grants when the
-application changes. Never use an upload directory as a source of configuration.
+Generation writes `cognate/forward-guard.json` from php-facts that carry the list, even
+when it is empty. Review it and the warnings in `cognate/report.json`. It ships inside
+what is generated from it:
+
+- the Rust and Go apps are built with it,
+- `cognate/php/cognate-bridge.php` has it as `forward.policy`,
+- the connector's signed table has it as `forward_guard`.
+
+`COGNATE_BRIDGE_FORWARD_POLICY` names a file to use in its place. A file that can't be
+read stops startup. Keep it in a trusted directory, never in an upload directory.
+
+With no list and no manual body grants, raw bodies and uploads are allowed for
+compatibility, and a warning is logged. Method, path, type, size, JSON, multipart and
+header checks still apply. An empty list (`{}`) grants neither.
 
 The generated `raw` and `uploads` arrays contain connector IDs, for example
 `POST|PUT //{tenant}.example.com/a/{x?}`. For a prefix without a matched ID,
 `routes` contains the connector's ordered method, scheme, host and path patterns.
-The first matching route decides, even if it has no grant. A validation rule
+The first matching route decides, even if it has no grant. A pattern marked `approx`
+doesn't settle it, so the routes after it count too. A POST without a matched ID also
+gets the grants of the PUT, PATCH and DELETE routes, because a form can name its method
+in `_method`. A validation rule
 accepting a file counts even when the controller uses a validated field or a
 request property. Where a dynamic rule or unreadable action makes the decision
 uncertain, the report names the permission granted for compatibility.

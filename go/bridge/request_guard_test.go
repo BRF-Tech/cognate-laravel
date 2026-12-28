@@ -363,3 +363,66 @@ func TestForwardPolicyUsesRouterIdentity(t *testing.T) {
 		}
 	}
 }
+
+// The list an app was built with decides, unless a file is named; a file that can't be read stops
+// the app. Without any list, files and raw bodies pass as they did before the check.
+func TestTheEmbeddedPolicy(t *testing.T) {
+	const file = "--Box\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\n\r\nx\r\n--Box--\r\n"
+	const embedded = `{"uploads":["PUT panel/{id}","POST panel/late"],"routes":[
+		{"id":"PUT panel/{id}","methods":["PUT"],"regex":"^/panel/[0-9]+$"},
+		{"id":"POST panel/{any}","methods":["POST"],"regex":"^/panel/l.*$","approx":true},
+		{"id":"POST panel/late","methods":["POST"],"regex":"^/panel/late$"},
+		{"id":"POST panel/{rest}","methods":["POST"],"regex":"^/panel/.*$"}
+	]}`
+	s := newStandin(t, false)
+	empty := filepath.Join(t.TempDir(), "policy.json")
+	if err := os.WriteFile(empty, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, embedded, policy, path, media, body string
+		refused                                   int
+	}{
+		{"a form that names PUT", embedded, "", "/panel/7", "multipart/form-data; boundary=Box", file, 0},
+		{"a route after an approximate one", embedded, "", "/panel/late", "multipart/form-data; boundary=Box", file, 0},
+		{"another route", embedded, "", "/panel/other", "multipart/form-data; boundary=Box", file, 415},
+		{"a raw body", embedded, "", "/panel/7", "text/plain", "a", 415},
+		{"a file in its place", embedded, empty, "/panel/7", "multipart/form-data; boundary=Box", file, 415},
+		{"no list, a file", "", "", "/panel/7", "multipart/form-data; boundary=Box", file, 0},
+		{"no list, a raw body", "", "", "/panel/7", "text/plain", "a", 0},
+		{"no list, bad JSON", "", "", "/panel/7", "application/json", "{", 400},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			client := s.client(t, func(cfg *Config) {
+				cfg.Forward = []string{"/panel"}
+				cfg.ForwardGuard.Policy = c.policy
+				*cfg = cfg.ForwardingPolicy(c.embedded)
+			})
+			before := len(s.seen())
+			r := browser("POST", c.path, strings.NewReader(c.body))
+			r.Header.Set("Content-Type", c.media)
+			r.Header.Set("X-Unlisted", "1")
+			answer, err := client.Forward(t.Context(), r, visitor)
+			if answer != nil {
+				answer.Body.Close()
+			}
+			sent := s.seen()[before:]
+			if c.refused != 0 {
+				if !isRefused(err, c.refused) || len(sent) != 0 {
+					t.Fatalf("%v and %d forwards", err, len(sent))
+				}
+
+				return
+			}
+			if err != nil || len(sent) != 1 || string(sent[0].Body) != c.body || sent[0].Header.Get("X-Unlisted") != "" {
+				t.Fatalf("%v and %d forwards", err, len(sent))
+			}
+		})
+	}
+
+	lost := filepath.Join(t.TempDir(), "lost.json")
+	guard := ForwardGuard{Policy: lost, Embedded: embedded}
+	if err := guard.load(); err == nil || !strings.Contains(err.Error(), "lost.json") {
+		t.Errorf("a file that isn't there: %v", err)
+	}
+}

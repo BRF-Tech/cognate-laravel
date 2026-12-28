@@ -653,7 +653,7 @@ final class FactsCommand
         }
 
         $matched = self::mergeRouter($this->routes, $router);
-        $this->forwardGuard = ForwardReads::policy($router);
+        $this->forwardGuard = ForwardReads::policy($router) ?? ['headers' => []];
 
         return $matched;
     }

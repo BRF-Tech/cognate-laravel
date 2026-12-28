@@ -565,6 +565,79 @@ async fn prefix_permissions_use_ordered_connector_ids() {
     assert_eq!(server.requests.load(Ordering::SeqCst), 2);
 }
 
+const FILE: &str = "--Box\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\n\r\nx\r\n--Box--\r\n";
+
+/// An app from before the check has no list. Its uploads and raw bodies keep passing; the other
+/// checks hold.
+#[tokio::test]
+async fn without_a_list_files_and_raw_bodies_pass() {
+    let (server, url) = server().await;
+    let config = BridgeConfig::new(&url).forwarding(["/panel"]);
+    let bridge = HttpBridge::new(config, APP_KEY).unwrap();
+
+    for (media, data) in [(MULTIPART, FILE), ("text/plain", "a")] {
+        let answer = bridge.forward(chunked("/panel/echo", media, data)).await;
+        assert_eq!(answer.unwrap().status(), 201, "{media}");
+    }
+    let sent = server.bodies.lock().unwrap().clone();
+    assert_eq!(sent.len(), 2);
+    let unlisted = |names: &[String]| names.iter().any(|name| name == "x-unlisted");
+    assert!(!sent.iter().any(|(names, _)| unlisted(names)));
+
+    let large = format!("a={}", "a".repeat(2 << 20));
+    for (media, data, status) in [("application/json", "{", 400), (FORM, large.as_str(), 413)] {
+        let error = bridge.forward(chunked("/panel/echo", media, data)).await;
+        assert!(
+            matches!(error, Err(BridgeError::Refused { status: s, .. }) if s == status),
+            "{media}"
+        );
+    }
+}
+
+fn refused(answer: Result<cognate::ForwardResponse, BridgeError>) -> bool {
+    matches!(answer, Err(BridgeError::Refused { status: 415, .. }))
+}
+
+/// The list the app was built with decides, unless a file is named; a file that can't be read
+/// stops the app.
+#[tokio::test]
+async fn the_embedded_list_decides_unless_a_file_is_named() {
+    let (_, url) = server().await;
+    let mut config = BridgeConfig::new(&url).forwarding(["/panel"]);
+    let route = r#""routes":[{"id":"PUT panel/echo","methods":["PUT"],"regex":"^/panel/echo$"}]"#;
+    config.forward_guard.embedded = Some(format!(r#"{{"uploads":["PUT panel/echo"],{route}}}"#));
+
+    // The form is a POST that names PUT in `_method`.
+    let bridge = HttpBridge::new(config.clone(), APP_KEY).unwrap();
+    let answer = bridge
+        .forward(chunked("/panel/echo", MULTIPART, FILE))
+        .await;
+    assert_eq!(answer.unwrap().status(), 201);
+    assert!(refused(
+        bridge
+            .forward(chunked("/panel/other", MULTIPART, FILE))
+            .await
+    ));
+    assert!(refused(
+        bridge
+            .forward(chunked("/panel/echo", "text/plain", "a"))
+            .await
+    ));
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("policy.json").display().to_string();
+    config.forward_guard.policy = Some(path.clone());
+    let error = HttpBridge::new(config.clone(), APP_KEY).unwrap_err();
+    assert!(error.to_string().contains(&path), "{error}");
+    std::fs::write(&path, "{}").unwrap();
+    let bridge = HttpBridge::new(config, APP_KEY).unwrap();
+    assert!(refused(
+        bridge
+            .forward(chunked("/panel/echo", MULTIPART, FILE))
+            .await
+    ));
+}
+
 #[tokio::test]
 async fn php_request_guard_checks_the_shared_requests_before_sending() {
     #[derive(serde::Deserialize)]

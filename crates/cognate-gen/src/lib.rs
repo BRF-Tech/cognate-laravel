@@ -962,6 +962,7 @@ fn analyze_with_models(
                             "regex": compiled.regex,
                             "host_regex": compiled.host_regex,
                             "scheme": r.scheme,
+                            "approx": !compiled.approx.is_empty(),
                         })
                     })
                     .collect(),
@@ -972,6 +973,7 @@ fn analyze_with_models(
             contents: serde_json::to_string_pretty(&policy).expect("JSON policy") + "\n",
         }
     });
+    app.bridge.forward_policy = forward_guard.as_ref().map(|f| f.contents.clone());
     let deferred = deferred(&facts);
     let mut report = Report {
         schema: report::SCHEMA,

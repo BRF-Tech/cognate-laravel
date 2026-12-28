@@ -194,8 +194,26 @@ func newHarness(t *testing.T, configure func(*Config)) *harness {
 
 func newHarnessWithApps(t *testing.T, configure func(*Config), apps func(map[string]App)) *harness {
 	t.Helper()
+
+	return newHarnessWithTable(t, configure, apps, nil)
+}
+
+// newHarnessWithTable lets a test add to the compiled table before it is signed.
+func newHarnessWithTable(t *testing.T, configure func(*Config), apps func(map[string]App), table func(map[string]any)) *harness {
+	t.Helper()
 	h := &harness{t: t, php: newPHPStandIn(t), rust: newRustStandIn(t), logs: &bytes.Buffer{}}
 	compiled := compiledTable(t, testRoutes(), []Prefix{{Prefix: "/admin", Owner: PHP}})
+	if table != nil {
+		var document map[string]any
+		if err := json.Unmarshal(compiled, &document); err != nil {
+			t.Fatal(err)
+		}
+		table(document)
+		var err error
+		if compiled, err = json.Marshal(document); err != nil {
+			t.Fatal(err)
+		}
+	}
 	listed := testApps(h.php.server.URL, h.rust.server.URL)
 	if apps != nil {
 		apps(listed)

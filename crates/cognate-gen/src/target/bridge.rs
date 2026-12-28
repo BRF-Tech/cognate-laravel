@@ -513,7 +513,12 @@ pub fn module(app: &App) -> String {
     } else {
         ".forwarding_routes(crate::php_routes::LEFT).optional()"
     };
-    s = s.replace("// cognate: routes", routes);
+    let policy = if app.bridge.forward_policy.is_some() {
+        ".forward_policy(include_str!(\"../cognate/forward-guard.json\"))"
+    } else {
+        ""
+    };
+    s = s.replace("// cognate: routes", &format!("{policy}{routes}"));
     let api = lit(app.routes.api_prefix.as_deref().unwrap_or("/api"));
     let _ = writeln!(
         s,

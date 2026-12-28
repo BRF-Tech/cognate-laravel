@@ -104,6 +104,7 @@ fn table(routes: &[PhpRoute], report: &Value, target: &str) -> Result<Table> {
             name: target,
             report,
             forward: &[],
+            policy: None,
         }],
         placement: None,
     })

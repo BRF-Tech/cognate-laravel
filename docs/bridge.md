@@ -495,12 +495,30 @@ COGNATE_BRIDGE_FORWARD_RAW="POST /webhooks/example"
 COGNATE_BRIDGE_FORWARD_HEADERS=X-Example-Signature
 ```
 
-`cognate-facts` finds many of these in the PHP app's code, and the generator writes them to
-`cognate/forward-guard.json`. The Rust app, the Go app and the connector read that file from the
-directory they start in, and PHP from its base path: copy it there, or name it with
-`COGNATE_BRIDGE_FORWARD_POLICY`. The variables add to it. The generator also prints the list, with a
-warning where the code reads a request in a way it can't follow. Check it: a missing upload route
-answers `415`.
+`cognate-facts` finds many of these in the PHP app's code. The generator writes them to
+`cognate/forward-guard.json` and builds that list into the Rust and Go apps. The PHP side has it in
+the generated `cognate/php/cognate-bridge.php`, next to the forwarded routes, and
+`cargo cognate connector-table --generated` puts it in the connector's signed table. There is no other
+file to install. The variables above add to the list; `COGNATE_BRIDGE_FORWARD_POLICY` names a file to
+use in its place, and an app doesn't start when it can't read that file. The generator also prints the
+list, with a warning where the code reads a request in a way it can't follow: such a route is let
+through.
+
+A form with a file often names its method in `_method`. When no route is known yet, a `POST` may
+therefore also use what the `PUT`, `PATCH` and `DELETE` routes of its path may.
+
+**Upgrading, or using the bridge without the generator.** An app without a list keeps working: files
+and raw bodies pass on every forwarded route, and the log says so (the Rust and Go apps when they
+start, PHP when such a body comes, at most once a day). The checks of the path, the headers, the form,
+JSON and the sizes still run. Two things can change for such an app:
+
+- A header outside the usual set no longer reaches PHP; the log names it once. If your PHP code reads
+  one, run `cognate-facts` and generate again, or add its name to `COGNATE_BRIDGE_FORWARD_HEADERS`.
+- JSON or a form over 2 MiB answers `413`. List the route in `COGNATE_BRIDGE_FORWARD_RAW`, or raise
+  `COGNATE_BRIDGE_FORWARD_FORM_MAX_BODY`.
+
+Setting `COGNATE_BRIDGE_FORWARD_UPLOADS` or `COGNATE_BRIDGE_FORWARD_RAW` makes a list: from then on
+only the routes in them take files and raw bodies.
 
 This narrows the attack surface that reaches PHP. It doesn't make the PHP app safe:
 

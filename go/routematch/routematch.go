@@ -9,6 +9,7 @@ package routematch
 
 import (
 	"fmt"
+	"iter"
 	"regexp"
 	"slices"
 	"strings"
@@ -169,6 +170,17 @@ func (rs *Routes) First(method, path, host string, secure bool) int {
 	}
 
 	return fallback
+}
+
+// Matching are the routes that match, in order, whether or not one is a fallback.
+func (rs *Routes) Matching(method, path, host string, secure bool) iter.Seq[int] {
+	return func(yield func(int) bool) {
+		for _, i := range rs.byMethod[method] {
+			if rs.matches(i, path, host, secure) && !yield(i) {
+				return
+			}
+		}
+	}
 }
 
 // Alternates is checkForAlternateVerbs (Illuminate/Routing/AbstractRouteCollection.php:56-69):

@@ -843,6 +843,9 @@ pub struct Table {
     pub prefixes: Vec<Prefix>,
     pub routes: Vec<Route>,
     pub unmatched: &'static str,
+    /// `None`: the apps' php-facts don't say, and files and raw bodies pass on every route.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub forward_guard: Option<ForwardGuard>,
 }
 
 impl Table {
@@ -860,6 +863,40 @@ pub struct App<'a> {
     pub report: &'a Value,
     /// Its forwarded package prefixes (`COGNATE_BRIDGE_FORWARD`).
     pub forward: &'a [String],
+    /// Its `cognate/forward-guard.json`, if it has one.
+    pub policy: Option<&'a Value>,
+}
+
+/// What the PHP routes read of a request that the check before PHP doesn't let through by itself
+/// (docs/bridge.md, "The check before PHP").
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
+pub struct ForwardGuard {
+    /// Request headers.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub headers: BTreeSet<String>,
+    /// The routes that read the raw body.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub raw: BTreeSet<String>,
+    /// The routes that take files.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub uploads: BTreeSet<String>,
+}
+
+/// The lists of all the apps' policies together; `None` when no app has one.
+fn forward_guard(apps: &[App<'_>]) -> Option<ForwardGuard> {
+    let mut guard = None;
+    for policy in apps.iter().filter_map(|app| app.policy) {
+        let guard: &mut ForwardGuard = guard.get_or_insert_default();
+        for (key, list) in [
+            ("headers", &mut guard.headers),
+            ("raw", &mut guard.raw),
+            ("uploads", &mut guard.uploads),
+        ] {
+            let entries = policy[key].as_array().into_iter().flatten();
+            list.extend(entries.filter_map(Value::as_str).map(str::to_owned));
+        }
+    }
+    guard
 }
 
 /// What [`table`] reads.
@@ -1219,6 +1256,7 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
         prefixes,
         routes,
         unmatched: PHP,
+        forward_guard: forward_guard(inputs.apps),
     })
 }
 
@@ -1465,6 +1503,8 @@ fn apply_placement(
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     fn wheres(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -1607,6 +1647,7 @@ mod tests {
                 name: RUST,
                 report,
                 forward,
+                policy: None,
             }],
             placement,
         })
@@ -1624,6 +1665,7 @@ mod tests {
                 name,
                 report,
                 forward: &[],
+                policy: None,
             })
             .collect();
         table(&Inputs {
@@ -1631,6 +1673,48 @@ mod tests {
             apps: &apps,
             placement,
         })
+    }
+
+    #[test]
+    fn the_table_lists_what_php_reads_of_a_request() {
+        let routes = [route("POST photos", 0, &[])];
+        let rust = report(&[]);
+        let go = report(&[]);
+        let policies = [
+            json!({"headers": ["x-region"], "uploads": ["POST photos"], "routes": []}),
+            json!({"headers": ["x-region", "x-other"], "raw": ["POST hooks"]}),
+        ];
+        let compiled = |policies: [Option<&Value>; 2]| {
+            let table = table(&Inputs {
+                routes: &routes,
+                apps: &[
+                    App {
+                        name: RUST,
+                        report: &rust,
+                        forward: &[],
+                        policy: policies[0],
+                    },
+                    App {
+                        name: GO,
+                        report: &go,
+                        forward: &[],
+                        policy: policies[1],
+                    },
+                ],
+                placement: None,
+            });
+            serde_json::to_value(table.unwrap()).unwrap()
+        };
+        assert_eq!(
+            compiled([Some(&policies[0]), Some(&policies[1])])["forward_guard"],
+            json!({"headers": ["x-other", "x-region"], "raw": ["POST hooks"], "uploads": ["POST photos"]})
+        );
+        // Facts that name nothing are a list too; none at all isn't.
+        assert_eq!(
+            compiled([Some(&json!({})), None])["forward_guard"],
+            json!({})
+        );
+        assert!(compiled([None, None]).get("forward_guard").is_none());
     }
 
     #[test]

@@ -74,6 +74,35 @@ class ForwardGuardTest extends TestCase
         }
     }
 
+    public function test_the_configured_list_decides_and_a_missing_one_lets_bodies_through(): void
+    {
+        $check = function (array $forward, string $type, string $body): ?int {
+            config(['cognate-bridge.forward' => $forward]);
+            $guard = new \Cognate\Bridge\Http\ForwardGuard(app('config'));
+            $guard->boot();
+            $request = Request::create('/panel/7', 'POST', [], [], [], ['CONTENT_TYPE' => $type], $body);
+
+            return $guard->check($request, '/panel/7', 'app.example.com', strlen($body), null, 'https')[0] ?? null;
+        };
+        $file = "--Box\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\n\r\nx\r\n--Box--\r\n";
+        $multipart = 'multipart/form-data; boundary=Box';
+        // As the generated cognate-bridge.php has it. The form is a POST that names PUT in _method.
+        $policy = ['uploads' => ['PUT panel/{id}'], 'routes' => [
+            ['id' => 'PUT panel/{id}', 'methods' => ['PUT'], 'regex' => '^/panel/[^/]+$', 'host_regex' => null, 'scheme' => null, 'approx' => false],
+        ]];
+        $this->assertNull($check(['policy' => $policy], $multipart, $file));
+        $this->assertSame(415, $check(['policy' => $policy], 'text/plain', 'a'));
+        $this->assertSame(415, $check(['policy' => ['headers' => []]], $multipart, $file));
+
+        // No list: what passed before the check keeps passing, and the other checks hold.
+        $this->assertNull($check([], $multipart, $file));
+        $this->assertNull($check([], 'text/plain', 'a'));
+        $this->assertSame(400, $check([], 'application/json', '{'));
+
+        $this->expectExceptionMessage('/nowhere/policy.json (COGNATE_BRIDGE_FORWARD_POLICY) cannot be read');
+        $check(['policy' => '/nowhere/policy.json'], 'text/plain', 'a');
+    }
+
     public function test_extra_headers_and_raw_permissions_are_explicit(): void
     {
         config(['cognate-bridge.forward.headers' => ['X-Region'], 'cognate-bridge.forward.raw' => ['POST /panel/hook']]);

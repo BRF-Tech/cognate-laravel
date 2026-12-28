@@ -23,8 +23,10 @@ use crate::transport::BridgeBody;
 pub struct ForwardGuard {
     /// Disable extra checks, retaining the original transport and size restrictions.
     pub disabled: bool,
-    /// Explicit path to the generated permission file.
+    /// The path of a permission list to use in the place of `embedded`.
     pub policy: Option<String>,
+    /// The permission list a generated app was built with (`cognate/forward-guard.json`).
+    pub embedded: Option<String>,
     /// Maximum bytes in JSON, forms and field-only multipart.
     pub form_max_body: usize,
     /// Maximum nested JSON containers.
@@ -59,6 +61,7 @@ struct Route {
     scheme: Option<String>,
     path: Pattern,
     host: Option<Pattern>,
+    approx: bool,
 }
 
 /// The connector compiler's route patterns, in PHP order.
@@ -70,7 +73,9 @@ pub struct RoutePolicy {
 }
 
 impl RoutePolicy {
-    fn first(&self, method: &str, host: &str, path: &str, secure: bool) -> Option<&str> {
+    /// Whether the route PHP's router takes for the request is one of `ids`. A route whose pattern
+    /// is only an approximation doesn't settle it: the ones after it count as well.
+    fn takes(&self, ids: &[String], method: &str, host: &str, path: &str, secure: bool) -> bool {
         let host = host.trim().to_ascii_lowercase();
         let host = host
             .rsplit_once(':')
@@ -78,18 +83,25 @@ impl RoutePolicy {
             .map_or(host.as_str(), |(name, _)| name);
         let scheme = if secure { "https" } else { "http" };
         let path = path.trim_end_matches('/');
-        let path = percent_decode_str(if path.is_empty() { "/" } else { path })
-            .decode_utf8()
-            .ok()?;
-        self.routes
-            .iter()
-            .find(|r| {
-                r.methods.iter().any(|v| v == method)
-                    && r.scheme.as_deref().is_none_or(|s| s == scheme)
-                    && r.path.0.is_match(&path)
-                    && r.host.as_ref().is_none_or(|p| p.0.is_match(host))
-            })
-            .map(|r| r.id.as_str())
+        let path = if path.is_empty() { "/" } else { path };
+        let Ok(path) = percent_decode_str(path).decode_utf8() else {
+            return false;
+        };
+        for route in &self.routes {
+            if route.methods.iter().any(|m| m == method)
+                && route.scheme.as_deref().is_none_or(|s| s == scheme)
+                && route.path.0.is_match(&path)
+                && route.host.as_ref().is_none_or(|p| p.0.is_match(host))
+            {
+                if ids.contains(&route.id) {
+                    return true;
+                }
+                if !route.approx {
+                    return false;
+                }
+            }
+        }
+        false
     }
 }
 
@@ -98,6 +110,7 @@ impl Default for ForwardGuard {
         Self {
             disabled: false,
             policy: None,
+            embedded: None,
             form_max_body: 2 << 20,
             json_depth: 64,
             headers: Vec::new(),
@@ -210,6 +223,19 @@ fn allowed(grants: &[String], method: &str, host: &str, path: &str) -> bool {
 }
 
 impl ForwardGuard {
+    /// Says once, when the app starts, that there is no permission list. An app that worked before
+    /// this check keeps its uploads.
+    pub(crate) fn warn_unlisted(&self) {
+        static WARN: std::sync::Once = std::sync::Once::new();
+        if !self.disabled && !self.restrict_unlisted {
+            WARN.call_once(|| {
+                eprintln!(
+                    "cognate: no list says which PHP routes take files or raw bodies, so every forwarded route may. Run cognate-facts and generate again, or set COGNATE_BRIDGE_FORWARD_UPLOADS and COGNATE_BRIDGE_FORWARD_RAW."
+                );
+            });
+        }
+    }
+
     pub(crate) fn load(&mut self) -> Result<(), BridgeError> {
         #[derive(Default, serde::Deserialize)]
         #[serde(default)]
@@ -226,30 +252,25 @@ impl ForwardGuard {
             scheme: Option<String>,
             regex: String,
             host_regex: Option<String>,
+            #[serde(default)]
+            approx: bool,
         }
         if self.disabled {
             return Ok(());
         }
         self.restrict_unlisted |= !self.raw.is_empty() || !self.uploads.is_empty();
-        let path = self
-            .policy
-            .as_deref()
-            .unwrap_or("cognate/forward-guard.json");
-        let data = match std::fs::read(path) {
-            Ok(data) => data,
-            Err(e) if self.policy.is_none() && e.kind() == io::ErrorKind::NotFound => {
-                if !self.restrict_unlisted {
-                    static WARN: std::sync::Once = std::sync::Once::new();
-                    WARN.call_once(|| {
-                        eprintln!("PHP forward policy missing, raw bodies and uploads permitted")
-                    });
-                }
-                return Ok(());
-            }
-            Err(_) => return Err(BridgeError::config("cannot read forward guard policy")),
+        let data = match (&self.policy, self.embedded.take()) {
+            (Some(path), _) => std::fs::read(path).map_err(|error| {
+                BridgeError::config(format!(
+                    "the permission list `{path}` (COGNATE_BRIDGE_FORWARD_POLICY) can't be read: {error}"
+                ))
+            })?,
+            (None, Some(embedded)) => embedded.into_bytes(),
+            (None, None) => return Ok(()),
         };
-        let policy: Policy = serde_json::from_slice(&data)
-            .map_err(|_| BridgeError::config("invalid forward guard policy"))?;
+        let policy: Policy = serde_json::from_slice(&data).map_err(|error| {
+            BridgeError::config(format!("the permission list for PHP: {error}"))
+        })?;
         self.headers.extend(policy.headers);
         self.restrict_unlisted = true;
         self.generated.raw = policy.raw;
@@ -269,6 +290,7 @@ impl ForwardGuard {
                 scheme: r.scheme,
                 path: compile(&r.regex)?,
                 host: r.host_regex.as_deref().map(compile).transpose()?,
+                approx: r.approx,
             });
         }
         Ok(())
@@ -339,11 +361,24 @@ impl ForwardGuard {
         }
         let method = parts.method.as_str();
         let host = client.host.as_str();
+        // A form sent as a POST can name another method (`_method`), so the routes of those methods
+        // count as well.
+        let every = [method, "PUT", "PATCH", "DELETE"];
+        let methods = if method == "POST" {
+            &every[..]
+        } else {
+            &every[..1]
+        };
         let granted = |configured: &[String], ids: &[String]| {
-            allowed(configured, method, host, &decoded)
-                || matched
-                    .or_else(|| self.generated.first(method, host, encoded, client.secure))
-                    .is_some_and(|id| ids.iter().any(|entry| entry == id))
+            methods
+                .iter()
+                .any(|m| allowed(configured, m, host, &decoded))
+                || match matched {
+                    Some(id) => ids.iter().any(|listed| listed == id),
+                    None => methods
+                        .iter()
+                        .any(|m| self.generated.takes(ids, m, host, encoded, client.secure)),
+                }
         };
         let value = |name: &str| {
             parts

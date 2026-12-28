@@ -49,6 +49,25 @@ fn php_config_text(bridge: &BridgeWiring) -> String {
         }
         s.push_str("        ],\n");
     }
+    if let Some(policy) = &bridge.forward_policy {
+        s.push_str("\n        // What the app's routes read of a forwarded request (cognate/forward-guard.json): headers,\n        // and the routes that take files or a raw body. The headers, raw and uploads settings add to it.\n        'policy' => env('COGNATE_BRIDGE_FORWARD_POLICY') ?: [\n");
+        let policy: serde_json::Value = serde_json::from_str(policy).expect("our own JSON");
+        for key in ["headers", "raw", "uploads", "routes"] {
+            let Some(entries) = policy[key].as_array().filter(|e| !e.is_empty()) else {
+                continue;
+            };
+            let _ = writeln!(s, "            '{key}' => [");
+            for entry in entries {
+                let _ = writeln!(s, "                {},", php_literal(entry));
+            }
+            s.push_str("            ],\n");
+        }
+        s.push_str("        ],\n");
+        for key in ["headers", "raw", "uploads"] {
+            let env = format!("COGNATE_BRIDGE_FORWARD_{}", key.to_uppercase());
+            let _ = writeln!(s, "        '{key}' => env('{env}', ''),");
+        }
+    }
     s.push_str("    ],\n");
     if !bridge.adapters.is_empty() {
         s.push_str("\n    // adapter_call: register the PHP adapters for the generated app.\n    // See docs/bridge.md for the `cargo cognate bridge adapters` command\n    // that reads cognate/bridge-adapters.json.\n    'services' => [\n        ...require app_path('Cognate/Adapters/services.php'),\n    ],\n");
@@ -117,5 +136,26 @@ pub(crate) fn written_prefix(f: &crate::ir::ForwardPrefix) -> String {
         "{livewire}".to_owned()
     } else {
         f.prefix.clone()
+    }
+}
+
+/// A JSON value as PHP writes it, on one line.
+fn php_literal(value: &serde_json::Value) -> String {
+    use serde_json::Value;
+
+    match value {
+        Value::String(text) => format!("'{}'", text.replace('\\', "\\\\").replace('\'', "\\'")),
+        Value::Array(entries) => {
+            let entries: Vec<String> = entries.iter().map(php_literal).collect();
+            format!("[{}]", entries.join(", "))
+        }
+        Value::Object(fields) => {
+            let fields: Vec<String> = fields
+                .iter()
+                .map(|(key, value)| format!("'{key}' => {}", php_literal(value)))
+                .collect();
+            format!("[{}]", fields.join(", "))
+        }
+        other => other.to_string(),
     }
 }

@@ -20,8 +20,8 @@ table sign` adds them where APP_KEY is.
 
 OPTIONS:
     --php-facts <FILE>     The php-facts.json the apps were generated from
-    --generated <DIR>      A generated app (its cognate/report.json and .env.example), of either
-                           target; twice for both, the preferred one first
+    --generated <DIR>      A generated app (its cognate/report.json, cognate/forward-guard.json and
+                           .env.example), of either target; twice for both, the preferred one first
     --placement <FILE>     A cognate.placement/1 file:
                            {\"routes\": {\"<route id>\": \"php\" | \"rust\" | \"go\"}}
     --out <FILE>           Where to write the table [default: the first <DIR>/cognate/routes.json]
@@ -128,14 +128,17 @@ fn run(
     for dir in generated {
         let report = read_json(&dir.join(cognate_gen::MARKER))?;
         let name = connector::owner_of(&report).map_err(|e| format!("{}: {e}", dir.display()))?;
-        read.push((name, report, forwarded(dir)?));
+        let policy = dir.join("cognate").join("forward-guard.json");
+        let policy = policy.is_file().then(|| read_json(&policy)).transpose()?;
+        read.push((name, report, forwarded(dir)?, policy));
     }
     let apps: Vec<App<'_>> = read
         .iter()
-        .map(|(name, report, forward)| App {
+        .map(|(name, report, forward, policy)| App {
             name,
             report,
             forward,
+            policy: policy.as_ref(),
         })
         .collect();
     let placement = placement.map(read_json).transpose()?;

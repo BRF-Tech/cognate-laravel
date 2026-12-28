@@ -31,16 +31,27 @@ final class ForwardGuard
     public function boot(): void
     {
         if ($this->option('guard', true)) {
+            // A list that can't be read stops the app here.
             $this->names('headers');
-            if ($this->unrestricted()) {
-                logger()->warning('PHP forward policy missing, raw bodies and uploads permitted');
-            }
         }
     }
 
     private function unrestricted(): bool
     {
         return $this->missing && ! $this->option('raw', '') && ! $this->option('uploads', '');
+    }
+
+    /** PHP boots for every request, so this is logged when such a body comes, once a day. */
+    private function warnUnlisted(): void
+    {
+        try {
+            $first = cache()->add('cognate-bridge:forward-unlisted', true, 86400);
+        } catch (\Throwable) {
+            $first = true;
+        }
+        if ($first) {
+            logger()->warning('cognate: no list says which routes take files or raw bodies, so every forwarded route may. Run cognate-facts and generate again, or set COGNATE_BRIDGE_FORWARD_UPLOADS and COGNATE_BRIDGE_FORWARD_RAW.');
+        }
     }
 
     private function option(string $name, mixed $default): mixed
@@ -54,15 +65,21 @@ final class ForwardGuard
         $names = $this->option($setting, []);
 
         if ($this->inferred === null) {
-            $explicit = (string) $this->option('policy', '');
-            $path = $explicit !== '' ? $explicit : base_path('cognate/forward-guard.json');
+            // The generated configuration has the list itself; the setting can name a file instead.
+            $policy = $this->option('policy', '');
             $this->inferred = [];
-            $this->missing = $explicit === '' && ! file_exists($path);
+            $this->missing = ! is_array($policy) && (string) $policy === '';
             if (! $this->missing) {
-                $data = @file_get_contents($path);
-                $policy = is_string($data) ? json_decode($data, true) : null;
                 if (! is_array($policy)) {
-                    throw new \RuntimeException('Cannot load forward guard policy.');
+                    $path = (string) $policy;
+                    $data = @file_get_contents($path);
+                    if (! is_string($data)) {
+                        throw new \RuntimeException('The permission list '.$path.' (COGNATE_BRIDGE_FORWARD_POLICY) cannot be read.');
+                    }
+                    $policy = json_decode($data, true);
+                }
+                if (! is_array($policy)) {
+                    throw new \RuntimeException('The permission list for forwarded requests is not valid.');
                 }
                 if (! is_array($policy['routes'] ?? [])) {
                     throw new \RuntimeException('Invalid forward routes.');
@@ -94,25 +111,52 @@ final class ForwardGuard
         return array_merge($setting === 'headers' ? ($this->inferred['headers'] ?? []) : [], array_map('trim', is_array($names) ? $names : explode(',', (string) $names)));
     }
 
-    private function matchPrefix(string $method, string $host, string $encoded, string $scheme): ?string
+    /**
+     * Whether the route the router takes for the request is one of the setting's. A route whose
+     * pattern is only an approximation does not settle it: the ones after it count as well.
+     */
+    private function matches(string $setting, string $method, string $host, string $encoded, string $scheme): bool
     {
         $host = strtolower((string) preg_replace('/:[0-9]+$/D', '', trim($host)));
         $path = rawurldecode(rtrim($encoded, '/') ?: '/');
         foreach ($this->routes as $route) {
             if (in_array($method, $route['methods'], true) && ($route['scheme'] ?? $scheme) === $scheme
                 && preg_match($route['regex'], $path) && (! isset($route['host_regex']) || preg_match($route['host_regex'], $host))) {
-                return $route['id'];
+                if (in_array($route['id'], $this->inferred[$setting] ?? [], true)) {
+                    return true;
+                }
+                if (! ($route['approx'] ?? false)) {
+                    return false;
+                }
             }
         }
 
-        return null;
+        return false;
     }
 
-    private function allowed(string $setting, string $method, string $host, string $path, ?string $route): bool
+    private function allowed(string $setting, string $method, string $host, string $encoded, ?string $route, string $scheme): bool
     {
-        if ($this->unrestricted() || ($route !== null && in_array($route, $this->inferred[$setting] ?? [], true))) {
+        if ($this->unrestricted()) {
+            $this->warnUnlisted();
+
             return true;
         }
+        if ($route !== null && in_array($route, $this->inferred[$setting] ?? [], true)) {
+            return true;
+        }
+        // A form sent as a POST can name another method (_method): the routes of those count as well.
+        foreach ($method === 'POST' ? ['POST', 'PUT', 'PATCH', 'DELETE'] : [$method] as $verb) {
+            if ($this->granted($setting, $verb, $host, rawurldecode($encoded))
+                || ($route === null && $this->matches($setting, $verb, $host, $encoded, $scheme))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function granted(string $setting, string $method, string $host, string $path): bool
+    {
         if ($setting === 'uploads' && $method === 'POST' && in_array($path, [
             '/livewire/upload-file',
             ForwardedRequests::livewirePrefix((string) $this->config->get('app.key')).'/upload-file',
@@ -212,13 +256,12 @@ final class ForwardGuard
         if (strtolower((string) $request->headers->get('content-encoding', 'identity')) !== 'identity') {
             return [415, 'content_encoding'];
         }
-        $route ??= $this->matchPrefix($method, $host, $encoded, $scheme);
         $type = (string) $request->headers->get('content-type');
         $media = strtolower(trim(explode(';', $type, 2)[0]));
         $limit = (int) $this->option('form_max_body', 2097152);
         $limit = $limit > 0 ? $limit : 2097152;
         if ($media === 'multipart/form-data' || $files !== []) {
-            $allowed = $this->allowed('uploads', $method, $host, $path, $route);
+            $allowed = $this->allowed('uploads', $method, $host, $encoded, $route, $scheme);
             if ($media !== 'multipart/form-data' && $length > 0) {
                 return [400, 'upload_media'];
             }
@@ -247,9 +290,9 @@ final class ForwardGuard
         }
         $json = $media === 'application/json' || (str_starts_with($media, 'application/') && str_ends_with($media, '+json'));
         if (! $json && $media !== 'application/x-www-form-urlencoded') {
-            return $this->allowed('raw', $method, $host, $path, $route) ? null : [415, 'media_type'];
+            return $this->allowed('raw', $method, $host, $encoded, $route, $scheme) ? null : [415, 'media_type'];
         }
-        if ($length > $limit && ($this->unrestricted() || ! $this->allowed('raw', $method, $host, $path, $route))) {
+        if ($length > $limit && ($this->unrestricted() || ! $this->allowed('raw', $method, $host, $encoded, $route, $scheme))) {
             return [413, 'body_limit'];
         }
         if (preg_match('/;\s*charset\s*=\s*"?([^";\s]+)/i', $type, $charset) && strcasecmp($charset[1], 'utf-8') !== 0) {
