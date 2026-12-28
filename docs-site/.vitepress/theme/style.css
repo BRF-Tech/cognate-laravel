@@ -497,3 +497,10 @@ code {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+
+/* Between the phone menu and the full bar, the links need the room: search is its icon only. */
+@media (min-width: 768px) and (max-width: 959px) {
+  .VPNavBarSearch :is(.DocSearch-Button-Placeholder, .DocSearch-Button-Keys) {
+    display: none;
+  }
+}
