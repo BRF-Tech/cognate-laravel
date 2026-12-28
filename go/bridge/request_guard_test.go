@@ -5,12 +5,14 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 type guardFields struct {
@@ -24,6 +26,11 @@ type guardVectors struct {
 	Requests []struct {
 		ID, Method, Target, Type, Encoding, Body, Hex string
 		Expect                                        int
+	}
+	Policies []struct {
+		guardFields
+		Method, Target, Policy, Type, Body, Hex string
+		Chunked                                 bool
 	}
 	Headers, Responses []guardFields
 	Limits             []struct {
@@ -155,9 +162,29 @@ func TestPHPRequestGuardLimits(t *testing.T) {
 	s := newStandin(t, false)
 	c := s.client(t, func(cfg *Config) { cfg.Forward = []string{"/panel"} })
 	for _, v := range readGuardVectors(t).Limits {
-		if v.Kind == "upload" {
+		if v.Kind == "upload" || v.Kind == "fields" {
+			t.Run(v.ID, func(t *testing.T) {
+				head := "--Box\r\nContent-Disposition: form-data; name=\"field\""
+				if v.Kind == "upload" {
+					head += "; filename=\"a\""
+				}
+				head += "\r\n\r\n"
+				tail := "\r\n--Box--\r\n"
+				src := io.MultiReader(strings.NewReader(head), io.LimitReader(zeroPayload{}, int64(v.Bytes-len(head)-len(tail))), strings.NewReader(tail))
+				sent, n, err := spool(t.Context(), src, -1, 64<<20, 2<<20, "Box", v.Kind == "upload")
+				if sent != nil {
+					defer sent.Close()
+				}
+				if v.Expect == 0 {
+					if err != nil || n == nil || *n != int64(v.Bytes) {
+						t.Fatal("multipart at limit")
+					}
+				} else if !isRefused(err, v.Expect) {
+					t.Errorf("want %d, got %T", v.Expect, err)
+				}
+			})
 			continue
-		} // Requires the explicit upload policy.
+		}
 		t.Run(v.ID, func(t *testing.T) {
 			var body, media string
 			switch v.Kind {
@@ -187,6 +214,78 @@ func TestPHPRequestGuardLimits(t *testing.T) {
 				}
 			} else if !isRefused(err, v.Expect) || len(sent) != 0 {
 				t.Errorf("want local %d, got %T and %d forwards", v.Expect, err, len(sent))
+			}
+		})
+	}
+}
+
+type zeroPayload struct{}
+
+func (zeroPayload) Read(p []byte) (int, error) { clear(p); return len(p), nil }
+
+func TestForwardPermissions(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("TMPDIR", dir)
+	cases := readGuardVectors(t)
+	if len(cases.Policies) == 0 {
+		t.Fatal("no guard policies")
+	}
+	for _, v := range cases.Policies {
+		t.Run(v.ID, func(t *testing.T) {
+			s := newStandin(t, false)
+			c := s.client(t, func(cfg *Config) {
+				cfg.Forward = []string{"/"}
+				g := &cfg.ForwardGuard
+				switch v.Policy {
+				case "upload":
+					g.Uploads = []string{"POST /panel/upload", "POST /livewire-12345678/upload-file"}
+				case "raw":
+					g.Raw = []string{"POST /panel/hook"}
+				case "extra":
+					g.Headers = []string{"X-App-Region", "X-Hook-Signature", "X-Forwarded-For", "X-Cognate-Example"}
+				case "disabled":
+					g.Disabled = true
+				case "depth-one":
+					g.JSONDepth = 1
+				case "one-byte":
+					g.FormMaxBody = 1
+				default:
+					t.Fatalf("unknown policy %s", v.Policy)
+				}
+			})
+			data := []byte(v.Body)
+			if v.Hex != "" {
+				var err error
+				data, err = hex.DecodeString(v.Hex)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			r := browser(v.Method, v.Target, bytes.NewReader(data))
+			r.Header = v.header()
+			if v.Type != "" {
+				r.Header.Set("Content-Type", v.Type)
+			}
+			if v.Chunked {
+				r.Body = io.NopCloser(iotest.OneByteReader(r.Body))
+				r.ContentLength = -1
+				r.TransferEncoding = []string{"chunked"}
+			}
+			answer, err := c.Forward(t.Context(), r, visitor)
+			if answer != nil {
+				answer.Body.Close()
+			}
+			sent := s.seen()
+			if v.Expect == 0 {
+				if err != nil || len(sent) != 1 || !bytes.Equal(sent[0].Body, data) {
+					t.Fatalf("expected one unchanged forward, got %T", err)
+				}
+				v.check(t, sent[0].Header)
+			} else if !isRefused(err, v.Expect) || len(sent) != 0 {
+				t.Errorf("expected %d and no forward, got %T", v.Expect, err)
+			}
+			if files, e := os.ReadDir(dir); e != nil || len(files) != 0 {
+				t.Fatal("upload spool was not released")
 			}
 		})
 	}

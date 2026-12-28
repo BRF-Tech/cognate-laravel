@@ -78,6 +78,8 @@ func setup(t *testing.T) *env {
 		"COGNATE_BRIDGE_URL":              phpURL,
 		"COGNATE_BRIDGE_TIMEOUT":          "25",
 		"COGNATE_BRIDGE_FORWARD":          "/panel," + bridge.LivewirePrefix,
+		"COGNATE_BRIDGE_FORWARD_RAW":      "POST /panel/whoami",
+		"COGNATE_BRIDGE_FORWARD_UPLOADS":  "POST /panel/upload",
 		"COGNATE_BRIDGE_FORWARD_MAX_BODY": strconv.Itoa(8 << 20),
 	}
 	cfg := bridge.ConfigFrom(config.NewEnv(vars))
