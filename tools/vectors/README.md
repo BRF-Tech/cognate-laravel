@@ -64,3 +64,12 @@ A vector changes only when this script changes; read the diff of the JSON before
 differs from what the script writes fails the workspace tests. The test runs the first of
 `python3` and `python` that is Python 3.8 or later (always with `-I`), and fails when there is
 none.
+
+## PHP request decisions
+
+[php-request-guard.json](php-request-guard.json) contains hand-written cases for
+[HTTP forwarding](../../docs/php-request-guard.md). They are independent of the
+generated signing files. The three suites read the same request bytes. Go exercises
+both direct and routed forwarding, including visible duplicate fields and limits.
+The PHP suite signs its own requests and checks that refusals precede dispatch.
+The policy cases describe the extra grants needed for raw routes and uploads.
