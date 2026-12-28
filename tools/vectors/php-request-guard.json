@@ -40,7 +40,13 @@
     {"id":"binary","method":"POST","target":"/panel/echo","type":"application/octet-stream","hex":"00ff0a","expect":415},
     {"id":"text","method":"POST","target":"/panel/echo","type":"text/plain","body":"data","expect":415},
     {"id":"unknown","method":"POST","target":"/panel/echo","type":"application/example","body":"{}","expect":415},
-    {"id":"json-content-encoding","method":"POST","target":"/panel/echo","type":"application/json","body":"{}","encoding":"gzip","expect":415}
+    {"id":"json-content-encoding","method":"POST","target":"/panel/echo","type":"application/json","body":"{}","encoding":"gzip","expect":415},
+    {"id":"ordinary-form-data","method":"POST","target":"/panel/echo","type":"multipart/form-data; boundary=Box","body":"--Box\r\nContent-Disposition: form-data; name=\"upload\"\r\nContent-Type: text/plain\r\n\r\nfirst\r\nsecond\r\n--Box--\r\n","expect":0},
+    {"id":"unselected-file","method":"POST","target":"/panel/echo","type":"multipart/form-data; boundary=Box","body":"--Box\r\nContent-Disposition: form-data; name=\"upload\"; filename=\"\"\r\nContent-Type: text/plain\r\n\r\n\r\n--Box--\r\n","expect":0},
+    {"id":"unnamed-file-with-data","method":"POST","target":"/panel/echo","type":"multipart/form-data; boundary=Box","body":"--Box\r\nContent-Disposition: form-data; name=\"upload\"; filename=\"\"\r\nContent-Type: text/plain\r\n\r\nfirst\r\nsecond\r\n--Box--\r\n","expect":415},
+    {"id":"named-empty-file","method":"POST","target":"/panel/echo","type":"multipart/form-data; boundary=Box","body":"--Box\r\nContent-Disposition: form-data; name=\"upload\"; filename=\"note.txt\"\r\nContent-Type: text/plain\r\n\r\n\r\n--Box--\r\n","expect":415},
+    {"id":"multipart-no-end","method":"POST","target":"/panel/echo","type":"multipart/form-data; boundary=Box","body":"--Box\r\nContent-Disposition: form-data; name=\"upload\"\r\nContent-Type: text/plain\r\n\r\nfirst\r\nsecond\r\n--Box","expect":400},
+    {"id":"late-file","method":"POST","target":"/panel/echo","type":"multipart/form-data; boundary=Box","body":"--Box\r\nContent-Disposition: form-data; name=\"upload\"\r\nContent-Type: text/plain\r\n\r\nfirst\r\nsecond\r\n--Box\r\nContent-Disposition: form-data; name=\"upload\"; filename=\"note.txt\"\r\nContent-Type: text/plain\r\n\r\nfirst\r\nsecond\r\n--Box--\r\n","expect":415}
   ],
   "headers": [
     {"id":"browser-and-framework","fields":[["Accept","sample"],["Accept-Language","sample"],["Accept-Encoding","sample"],["Authorization","sample"],["Cookie","sample"],["User-Agent","sample"],["Origin","sample"],["Referer","sample"],["If-None-Match","sample"],["Range","sample"],["X-Requested-With","sample"],["X-CSRF-Token","sample"],["X-XSRF-Token","sample"],["X-Livewire","sample"],["X-Livewire-Navigate","sample"],["X-Inertia","sample"],["X-Inertia-Version","sample"],["X-Inertia-Partial-Component","sample"],["X-Inertia-Partial-Data","sample"],["X-Inertia-Partial-Except","sample"],["X-Inertia-Reset","sample"],["X-Inertia-Error-Bag","sample"],["X-Socket-Id","sample"],["X-HTTP-Method-Override","PATCH"]],"expect":0,"keep":["Accept","Accept-Language","Accept-Encoding","Authorization","Cookie","User-Agent","Origin","Referer","If-None-Match","Range","X-Requested-With","X-CSRF-Token","X-XSRF-Token","X-Livewire","X-Livewire-Navigate","X-Inertia","X-Inertia-Version","X-Inertia-Partial-Component","X-Inertia-Partial-Data","X-Inertia-Partial-Except","X-Inertia-Reset","X-Inertia-Error-Bag","X-Socket-Id","X-HTTP-Method-Override"],"drop":[]},
@@ -55,7 +61,8 @@
     {"id":"control-in-dropped","fields":[["X-Extra","a\u0001b"]],"expect":400,"keep":[],"drop":[]},
     {"id":"delete-byte","fields":[["Accept","ab"]],"expect":400,"keep":[],"drop":[]},
     {"id":"line-break","fields":[["Accept","a\r\nb"]],"expect":400,"keep":[],"drop":[]},
-    {"id":"name-too-long","fields":[["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","x"]],"expect":400,"keep":[],"drop":[]}
+    {"id":"name-too-long","fields":[["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","x"]],"expect":400,"keep":[],"drop":[]},
+    {"id":"sse","fields":[["Last-Event-ID","42"]],"keep":["Last-Event-ID"],"drop":[],"expect":0}
   ],
   "policies": [
     {"id":"livewire-upload","method":"POST","target":"/livewire-12345678/upload-file?expires=10","policy":"upload","type":"multipart/form-data; boundary=Box","body":"--Box\r\nContent-Disposition: form-data; name=\"upload\"; filename=\"note.txt\"\r\nContent-Type: text/plain\r\n\r\nfirst\r\nsecond\r\n--Box--\r\n","expect":0},
@@ -71,7 +78,10 @@
     {"id":"raw-wrong-method","method":"PUT","target":"/panel/hook","policy":"raw","type":"application/octet-stream","body":"data","expect":415},
     {"id":"raw-still-checks-json","method":"POST","target":"/panel/hook","policy":"raw","type":"application/json","body":"{","expect":400},
     {"id":"raw-is-not-upload","method":"POST","target":"/panel/hook","policy":"raw","type":"multipart/form-data; boundary=Box","body":"--Box\r\nContent-Disposition: form-data; name=\"upload\"; filename=\"note.txt\"\r\nContent-Type: text/plain\r\n\r\nfirst\r\nsecond\r\n--Box--\r\n","expect":415},
-    {"id":"application-and-user","method":"POST","target":"/panel/hook","policy":"extra","type":"application/json","body":"{}","fields":[["X-App-Region","west"],["X-Hook-Signature","sample"],["X-Forwarded-For","sample"],["X-Cognate-Example","sample"]],"keep":["X-App-Region","X-Hook-Signature"],"drop":["X-Forwarded-For","X-Cognate-Example"],"expect":0}
+    {"id":"application-and-user","method":"POST","target":"/panel/hook","policy":"extra","type":"application/json","body":"{}","fields":[["X-App-Region","west"],["X-Hook-Signature","sample"],["X-Forwarded-For","sample"],["X-Cognate-Example","sample"]],"keep":["X-App-Region","X-Hook-Signature"],"drop":["X-Forwarded-For","X-Cognate-Example"],"expect":0},
+    {"id":"guard-off","method":"POST","target":"/panel/echo","policy":"disabled","type":"application/octet-stream","hex":"00ff","expect":0},
+    {"id":"smaller-depth","method":"POST","target":"/panel/echo","policy":"depth-one","type":"application/json","body":"[[1]]","expect":400},
+    {"id":"smaller-size","method":"POST","target":"/panel/echo","policy":"one-byte","type":"application/json","body":"{}","expect":413}
   ],
   "responses": [
     {"id":"strip-runtime","fields":[["X-Powered-By","PHP"],["X-PHP-Version","example"],["Server","Example PHP/8"],["Set-Cookie","a=1"],["Set-Cookie","b=2"],["Location","/next"]],"keep":["Set-Cookie","Location"],"drop":["X-Powered-By","X-PHP-Version","Server"]},
@@ -85,6 +95,18 @@
     {"id":"form-at","kind":"form","bytes":2097152,"expect":0},
     {"id":"form-over","kind":"form","bytes":2097153,"expect":413},
     {"id":"upload-at","kind":"upload","bytes":67108864,"expect":0},
-    {"id":"upload-over","kind":"upload","bytes":67108865,"expect":413}
+    {"id":"upload-over","kind":"upload","bytes":67108865,"expect":413},
+    {"id":"multipart-fields-at","kind":"fields","bytes":2097152,"expect":0},
+    {"id":"multipart-fields-over","kind":"fields","bytes":2097153,"expect":413}
+  ],
+  "discovery": [
+    {"id":"app-webhook","origin":"app","source":"$request->getContent(); $request->header('X-Hook-Signature');","headers":["x-hook-signature"],"raw":true,"warn":false},
+    {"id":"package-webhook","origin":"vendor","source":"file_get_contents('php://input'); $request->headers->get('Stripe-Signature');","headers":["stripe-signature"],"raw":true,"warn":false},
+    {"id":"dynamic-name","origin":"vendor","source":"$request->header($name);","headers":[],"raw":false,"warn":true}
+  ],
+  "refusals": [
+    {"id":"generic-refusal","request":"json-invalid-utf8","expect":400,"log":["route","rule"],"expose":[]},
+    {"id":"media-refusal","request":"binary","expect":415,"log":["route","rule"],"expose":[]},
+    {"id":"size-refusal","request":"json-over","expect":413,"log":["route","rule"],"expose":[]}
   ]
 }

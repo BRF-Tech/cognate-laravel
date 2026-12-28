@@ -5,6 +5,19 @@ It applies to HTTP forwards, including connector fallbacks and reroutes. Bridge 
 downloads, callbacks and requests served by a generated app keep their own contracts.
 The [shared cases](../tools/vectors/php-request-guard.json) specify the decisions.
 
+## Settings
+
+The guard defaults to on. Use `COGNATE_BRIDGE_FORWARD_FORM_MAX_BODY` (2097152 bytes,
+shared with JSON and field-only multipart) and `COGNATE_BRIDGE_FORWARD_JSON_DEPTH`
+(64 containers) to change these positive limits. The outer forward cap always applies.
+`COGNATE_BRIDGE_FORWARD_GUARD=false` disables the additional checks. This weakens
+protection and is discouraged. It never turns off authentication, routing, transport
+filtering or the original size limit. Configure both ends consistently.
+
+For a refused request return only the HTTP status 400, 413 or 415 and at most its
+standard reason phrase. Log the rule name and route identifier without client values,
+raw paths, queries or bodies. PHP still signs the status.
+
 ## Order of checks
 
 1. Resolve ownership and check that the target is eligible for PHP. A permission to accept
@@ -57,7 +70,7 @@ Pass these fields by default. Preserve their values and the order of repeated va
 
 | Purpose | Names |
 | --- | --- |
-| Browser | Accept, Accept-Encoding, Accept-Language, Authorization, Cache-Control, Content-Type, Cookie, DNT, Origin, Pragma, Referer, User-Agent |
+| Browser | Accept, Accept-Encoding, Accept-Language, Authorization, Cache-Control, Last-Event-ID, Content-Type, Cookie, DNT, Origin, Pragma, Referer, User-Agent |
 | Conditional and range | If-Match, If-Modified-Since, If-None-Match, If-Range, If-Unmodified-Since, Range |
 | Browser context | Sec-Fetch-Dest, Sec-Fetch-Mode, Sec-Fetch-Site, Sec-Fetch-User, Sec-CH-UA, Sec-CH-UA-Mobile, Sec-CH-UA-Platform, Access-Control-Request-Headers, Access-Control-Request-Method |
 | Laravel and Livewire | X-Requested-With, X-CSRF-Token, X-XSRF-Token, X-HTTP-Method-Override, X-Socket-Id, X-Livewire, X-Livewire-Navigate |
@@ -88,7 +101,7 @@ malformed data of an accepted type and 415 for an unsupported representation.
 | Non-identity Content-Encoding | 415. Do not decompress or reinterpret the bytes. |
 | application/json or application/*+json | One UTF-8 JSON value, including scalars. No BOM, stray bytes, unpaired surrogate escapes or invalid UTF-8. At most 64 nested objects and arrays, excluding delimiters inside strings. Validate number syntax without a floating point conversion. |
 | application/x-www-form-urlencoded | Validate each percent escape and the decoded UTF-8, reject NUL. Preserve repeated keys, brackets, plus signs, bare names, empty values and order. |
-| multipart/form-data | Only on an upload route. Require a valid boundary and complete multipart framing. Missing permission gives 415. Invalid framing on a permitted route gives 400. |
+| multipart/form-data | Require a valid boundary and complete framing (400 on failure). Ordinary FormData is allowed everywhere up to the form limit. A file part requires upload permission (415). A missing filename or an empty filename with zero bytes counts as a field. A named empty file or an empty filename with data counts as a file. |
 | Missing type, application/octet-stream or another unsupported type | 415 unless the route explicitly accepts raw bytes. |
 
 Compare media types and parameter names without regard to ASCII case. Parse quoted
@@ -102,12 +115,17 @@ Scope permission to the effective route, including method, domain and whole path
 pattern. Query parameters cannot widen permission. A substring, path prefix, upload
 filename or browser header never grants access. Preserve recognized package upload
 routes (including the resolved Livewire upload endpoint used by Filament), routes
-identified as accepting files and explicit upload grants. A raw grant is separate.
+identified as accepting files and explicit upload grants. A raw grant is separate. PHP facts scan application code and the vendor packages
+behind PHP routes for header reads and raw body access (`getContent()` or
+`php://input`). Report inferred raw grants by route. Warn about unresolved dynamic
+lookups instead of granting arbitrary names. A package webhook can for example
+read Stripe-Signature.
 
 Scan multipart incrementally with bounded buffers. Keep the original stream in a
 private temporary file while checking its delimiters and part headers. Rewind and
 send that file with its exact length only after successful validation. Clean up
-on errors, cancellation and success. This includes unknown lengths and boundaries
+on errors, cancellation and success. Acquire a slot before spooling. Bound total
+temporary file bytes by the forward cap times the forward concurrency limit. This includes unknown lengths and boundaries
 split across reads. Do not collect files in memory or re-encode a part. Follow
 [the multipart boundary rules](https://www.rfc-editor.org/rfc/rfc7578.html#section-4.1).
 The [PHP input stream](https://www.php.net/manual/en/wrappers.php.php) may already
@@ -129,8 +147,11 @@ The fixture's paths are eligible for forwarding unless a case specifies otherwis
 - `policies` use an upload grant for POST /panel/upload and the test Livewire
   POST /livewire-12345678/upload-file, a raw grant for POST /panel/hook, or
   `extra` with discovered X-App-Region and configured X-Hook-Signature. Include
-  the two reserved names in that last attempted extension. They still drop.
+  the two reserved names in that last attempted extension. The other policies disable the guard, set depth to one or set the form limit to one byte. They still drop.
   `chunked` means the input length is unknown and `chunkBytes` is the read size.
 - `limits` describe exact sizes to generate. Use an Accept value of repeated
   `a`, a quoted JSON string, a form starting with `a=`, or the file-route
   multipart case with file payload resized to reach the specified total length.
+  For `fields` resize the ordinary FormData field instead.
+- `discovery` describes PHP fragments in routed handlers. `refusals` requires
+  route and rule diagnostics in the log only.
