@@ -8641,7 +8641,10 @@ fn an_input_without_rules_has_none_to_judge() {
             .strip_prefix("return ")
             .and_then(|l| l.split_once(".Judge("))
         {
-            assert!(file.contents.contains(&format!("\nvar {rules} = ")), "{rules}");
+            assert!(
+                file.contents.contains(&format!("\nvar {rules} = ")),
+                "{rules}"
+            );
         }
         judges += usize::from(line.starts_with("func Judge"));
     }
