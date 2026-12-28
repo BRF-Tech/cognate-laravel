@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Cognate\Bridge\Connector\RoutingTable;
@@ -211,6 +212,43 @@ class ConnectorForwardTest extends TestCase
         $this->forward('OPTIONS', '/connector/a', ['fallback' => 'unmatched'])->assertOk()->assertHeader('Allow', 'GET,HEAD,POST');
         $this->forward('POST', '/connector/a', ['fallback' => 'prefix'])->assertStatus(400);
         $this->assertSame(2, self::$ran);
+    }
+
+    public function test_every_way_in_is_checked_before_the_route_runs(): void
+    {
+        Route::post('/connector/a', static function (Request $request) {
+            self::$ran++;
+
+            return response()->json([$request->input('a'), $request->header('X-Unlisted')]);
+        });
+        [$path, $version, $digest] = $this->table(['POST connector/a' => 'php']);
+        config([
+            'cognate-bridge.connector.table' => $path,
+            'cognate-bridge.forward.prefixes' => ['/connector'],
+            'cognate-bridge.forward.routes' => ['POST connector/a'],
+        ]);
+        $table = ['table' => ['version' => $version, 'digest' => $digest], 'replayable' => true];
+
+        $ways = [
+            'a prefix' => [],
+            'a listed route' => ['route' => 'POST connector/a'],
+            'a listed fallback' => ['fallback' => 'approx'],
+            'the table' => $table + ['route' => 'POST connector/a'],
+            'the table\'s fallback' => $table + ['fallback' => 'unmatched'],
+        ];
+        foreach ($ways as $way => $envelope) {
+            $send = fn (string $type, string $body): TestResponse => $this->forward(
+                'POST', '/connector/a', $envelope, ['X-Unlisted' => '1'], $body, ['CONTENT_TYPE' => $type],
+            );
+            self::$ran = 0;
+            $this->assertSame(400, $send('application/json', '{"a": 1')->getStatusCode(), $way);
+            $this->assertSame(400, $send('application/x-www-form-urlencoded', 'a=%zz')->getStatusCode(), $way);
+            $this->assertSame(415, $send('text/plain', 'a')->getStatusCode(), $way);
+            $this->assertSame(0, self::$ran, $way);
+            $answer = $send('application/json', '{"a": 1}');
+            $this->assertSame([200, '[1,null]'], [$answer->getStatusCode(), $answer->getContent()], $way);
+            $this->assertSame(1, self::$ran, $way);
+        }
     }
 
     public function test_routing_fields_without_a_table_or_with_bad_values_are_refused(): void

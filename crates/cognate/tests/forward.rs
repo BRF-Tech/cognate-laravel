@@ -28,6 +28,8 @@ const BIG: usize = 20 * 1024 * 1024;
 #[derive(Default)]
 struct Server {
     requests: AtomicUsize,
+    /// The body of each request, with the names of its headers.
+    bodies: std::sync::Mutex<Vec<(Vec<String>, Bytes)>>,
 }
 
 type Body = http_body_util::combinators::BoxBody<Bytes, Infallible>;
@@ -81,6 +83,8 @@ impl Server {
         )
         .unwrap();
         let body = body.collect().await.unwrap().to_bytes();
+        let names = parts.headers.keys().map(ToString::to_string).collect();
+        self.bodies.lock().unwrap().push((names, body.clone()));
 
         let sign = |status: u16| key.sign(&protocol::forward_response_payload(&nonce, status));
         let response = match target.split('?').next().unwrap_or_default() {
@@ -581,5 +585,167 @@ async fn php_request_guard_checks_the_shared_requests_before_sending() {
                 "{id} did not return the expected local refusal"
             );
         }
+    }
+}
+
+/// A form whose length isn't declared.
+fn chunked(uri: &str, media: &str, data: &str) -> ForwardRequest {
+    let builder = request("POST", uri)
+        .header("transfer-encoding", "chunked")
+        .header("content-type", media)
+        .header("x-unlisted", "1");
+    let data = Bytes::copy_from_slice(data.as_bytes());
+    send(builder, cognate::forward::body(Full::new(data)))
+}
+
+const FORM: &str = "application/x-www-form-urlencoded";
+const MULTIPART: &str = "multipart/form-data; boundary=Box";
+
+fn upload(size: usize) -> String {
+    format!(
+        "--Box\r\nContent-Disposition: form-data; name=\"_method\"\r\n\r\nPUT\r\n\
+         --Box\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\n\r\n\
+         {}\r\n--Box--\r\n",
+        "a".repeat(size)
+    )
+}
+
+#[tokio::test]
+async fn every_way_to_php_is_checked() {
+    let (server, url) = server().await;
+    let mut config = BridgeConfig::new(&url)
+        .forwarding(["/panel"])
+        .forwarding_routes(["POST panel/echo"]);
+    let uploads = &mut config.forward_guard.uploads;
+    uploads.push("POST /panel/echo".to_owned());
+    let bridge = HttpBridge::new(config, APP_KEY).unwrap();
+
+    for route in [
+        None,
+        Some(ForwardRoute::Named("POST panel/echo".to_owned())),
+        Some(ForwardRoute::Router("approx")),
+    ] {
+        let to = |uri: &str, media: &str, data: &str| {
+            let mut request = chunked(uri, media, data);
+            if let Some(route) = &route {
+                request.extensions_mut().insert(route.clone());
+            }
+            request
+        };
+        server.bodies.lock().unwrap().clear();
+        let deep = format!("{}{}", "[".repeat(65), "]".repeat(65));
+        let large = format!("a={}", "a".repeat(2 << 20));
+        for (uri, media, data, status) in [
+            ("/panel/echo", "application/json", deep.as_str(), 400),
+            ("/panel/echo", FORM, "a=%zz", 400),
+            ("/panel/echo", "text/plain", "a", 415),
+            ("/panel/echo", FORM, large.as_str(), 413),
+            ("/panel/echo.php", FORM, "a=1", 400),
+        ] {
+            let error = bridge.forward(to(uri, media, data)).await.unwrap_err();
+            assert!(
+                matches!(error, BridgeError::Refused { status: s, .. } if s == status),
+                "{route:?} {uri} {media}: {error}"
+            );
+        }
+        assert!(server.bodies.lock().unwrap().is_empty(), "{route:?}");
+
+        let sent = upload(3 << 20);
+        let answer = bridge.forward(to("/panel/echo", MULTIPART, &sent)).await;
+        assert_eq!(answer.unwrap().status(), 201, "{route:?}");
+        let got = server.bodies.lock().unwrap().clone();
+        assert_eq!(got.len(), 1, "{route:?}");
+        assert!(got[0].1 == sent.as_bytes(), "{route:?}: another body");
+        assert!(!got[0].0.iter().any(|name| name == "x-unlisted"));
+    }
+}
+
+/// The choice reads up to 1 MiB of a form for its `_method`, and the check before PHP reads it all,
+/// into a temporary file when it is multipart. PHP still gets every byte, once.
+#[cfg(feature = "laravel")]
+#[tokio::test]
+async fn a_body_read_for_its_method_reaches_php_whole() {
+    use cognate::forward::forward_route_to_php;
+    use cognate::{FrontRoute, FrontRoutes};
+    use laravel::axum::body::Body as AxumBody;
+
+    let route = |id, methods, php| FrontRoute {
+        id,
+        methods,
+        scheme: None,
+        regex: "(?s)^/posts/(?:[^/]+)$",
+        host_regex: None,
+        approx: false,
+        php,
+    };
+    let routes = FrontRoutes::new(&[
+        route("PUT posts/{post}", &["PUT"], true),
+        route("DELETE posts/{post}", &["DELETE"], false),
+    ])
+    .unwrap();
+    let (server, url) = server().await;
+    let mut config = BridgeConfig::new(&url).forwarding_routes(["PUT posts/{post}"]);
+    let uploads = &mut config.forward_guard.uploads;
+    uploads.push("POST /posts/{post}".to_owned());
+    let bridge = HttpBridge::new(config, APP_KEY).unwrap();
+
+    let form = |size: usize| format!("_method=PUT&a={}", "a".repeat(size));
+    let named = ForwardRoute::Named("PUT posts/{post}".to_owned());
+    let router = ForwardRoute::Router("approx");
+    for (media, data, choice, reaches) in [
+        (FORM, form(1000), &named, true),
+        (FORM, form(1 << 20), &router, true),
+        (FORM, form(2 << 20), &router, false),
+        (MULTIPART, upload(1000), &named, true),
+        (MULTIPART, upload(3 << 20), &router, true),
+    ] {
+        for declared in [true, false] {
+            let what = format!("{media}, {} bytes, declared: {declared}", data.len());
+            server.bodies.lock().unwrap().clear();
+            let builder = request("POST", "/posts/7")
+                .header("host", "localhost")
+                .header("content-type", media);
+            let builder = if declared {
+                builder.header("content-length", data.len())
+            } else {
+                builder.header("transfer-encoding", "chunked")
+            };
+            // In pieces, as a server reads it from the network.
+            let pieces = Pieces(Bytes::from(data.clone()));
+            let request = builder.body(AxumBody::new(pieces)).unwrap();
+            let request = laravel::http::Request::from_http(request);
+            let request = routes.choose(request).await.unwrap().into_http();
+            let chosen = request.extensions().get::<ForwardRoute>().cloned();
+            assert_eq!(chosen.as_ref(), Some(choice), "{what}");
+            let answer = forward_route_to_php(&bridge, choice.clone(), request).await;
+            let got = server.bodies.lock().unwrap().clone();
+            assert_eq!(answer.is_ok(), reaches, "{what}");
+            assert_eq!(got.len(), usize::from(reaches), "{what}");
+            if reaches {
+                assert!(got[0].1 == data.as_bytes(), "{what}: another body");
+            }
+        }
+    }
+}
+
+/// A body in pieces of 64 KiB.
+#[cfg(feature = "laravel")]
+struct Pieces(Bytes);
+
+#[cfg(feature = "laravel")]
+impl hyper::body::Body for Pieces {
+    type Data = Bytes;
+    type Error = Infallible;
+
+    fn poll_frame(
+        mut self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+        if self.0.is_empty() {
+            return std::task::Poll::Ready(None);
+        }
+        let size = self.0.len().min(65_536);
+        let piece = self.0.split_to(size);
+        std::task::Poll::Ready(Some(Ok(Frame::data(piece))))
     }
 }
