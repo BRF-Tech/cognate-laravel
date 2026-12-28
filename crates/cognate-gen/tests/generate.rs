@@ -14405,13 +14405,28 @@ fn what_may_answer_501_is_left_to_php() {
 /// says so.
 #[test]
 fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
-    let (mut looked_at, mut may_stop) = (0, 0);
-    for fixture in ["writes-app", "yard-app", "lodge-app"] {
-        let mut opts = options(fixture);
+    for (session, looked_at, may_stop) in [
+        (false, &["POST api/new/kValid", "POST api/new/kPicked"][..], &[][..]),
+        (true, &["POST api/new/kValid"][..], &["POST api/new/kPicked"][..]),
+    ] {
+        let mut opts = options("yard-app");
         opts.untranslated = cognate_gen::Untranslated::Php;
-        opts.php_session = false;
         let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
         let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
+        let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+        for r in routes.iter_mut().filter(|r| r["uri"] == "api/new/kPicked") {
+            if session {
+                r["middleware"] = serde_json::json!(["web"]);
+                r["middleware_expanded"] = serde_json::json!([
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings",
+                ]);
+            }
+        }
         let dir = tempfile::tempdir().unwrap();
         opts.php_facts = dir.path().join("php-facts.json");
         // The app without the routes it leaves to PHP.
@@ -14434,30 +14449,25 @@ fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
                 let label = [&r["method"], &r["uri"]].map(|t| t.as_str().unwrap_or_default());
                 !forwarded.contains(&label.join(" "))
             });
-            assert!(routes.len() < all, "{fixture}: {forwarded:?}");
+            assert!(routes.len() < all, "{forwarded:?}");
         };
         let left = generated.report.routes.php.clone().expect("routes.php");
-        assert_eq!(left.routes, 0, "{fixture}");
-        looked_at += left.looked_at.len();
-        may_stop += left.may_answer_501.len();
+        assert_eq!(left.routes, 0, "{left:?}");
+        assert_eq!(left.looked_at, looked_at, "{left:?}");
+        let stopping: Vec<&str> = left.may_answer_501.iter().map(|r| &*r.route).collect();
+        assert_eq!(stopping, may_stop, "{left:?}");
         for r in &left.may_answer_501 {
-            assert!(
-                r.why[0].contains("a session of its own"),
-                "{fixture}: {r:?}"
-            );
+            assert!(r.why[0].contains("a session of its own"), "{r:?}");
         }
-        let file = |path: &str| generated.files.iter().find(|f| f.path == path);
-        assert_eq!(
-            file("src/php_routes.rs").is_some(),
-            !left.looked_at.is_empty(),
-            "{fixture}"
-        );
-        if !left.looked_at.is_empty() {
-            let bridge = &file("src/bridge.rs").expect("src/bridge.rs").contents;
-            assert!(bridge.contains("(crate::php_routes::LEFT)"), "{bridge}");
-        }
+        let file = |path: &str| {
+            let file = generated.files.iter().find(|f| f.path == path);
+            file.unwrap_or_else(|| panic!("{path}")).contents.as_str()
+        };
+        // It starts without PHP's address.
+        let optional = "forwarding_routes(crate::php_routes::LEFT).optional()";
+        assert!(file("src/bridge.rs").contains(optional));
+        assert!(file("src/php_routes.rs").contains("async fn look("));
     }
-    assert!(looked_at > 0 && may_stop > 0, "{looked_at}, {may_stop}");
 }
 
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into

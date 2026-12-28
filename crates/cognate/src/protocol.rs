@@ -622,11 +622,7 @@ mod tests {
 
     type Sign = fn(&SigningKey, &str) -> Result<(String, String), BridgeError>;
 
-    fn the_list_matches(
-        name: &str,
-        json: &str,
-        sign: Sign,
-    ) {
+    fn the_list_matches(name: &str, json: &str, sign: Sign) {
         let vectors = connector_vectors();
         let app_key = text(&vectors, "/signing/app_key");
         let list = vectors
