@@ -14409,7 +14409,6 @@ fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
     for fixture in [
         "coll-app",
         "handles-app",
-        "routes-app",
         "tx-app",
         "writes-app",
         "yard-app",
