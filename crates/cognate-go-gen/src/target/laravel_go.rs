@@ -432,11 +432,18 @@ impl Target for LaravelGo {
                 let query = source[start..end].replace("count, err := ", "asked := ");
                 source.replace_range(
                     start..end,
-                    &format!("{query}\n\t\t{judged}\n\t\t\treturn true\n\t\t}}\n\t\tcount, err := asked"),
+                    &format!(
+                        "{query}\n\t\t{judged}\n\t\t\treturn true\n\t\t}}\n\t\tcount, err := asked"
+                    ),
                 );
                 let list = "\tcount, err := q.WhereIn(";
-                assert_eq!(source.matches(list).count(), 1, "php/validate_database.go changed");
-                source = source.replace(list, &format!("\t{judged}\n\t\treturn true\n\t}}\n{list}"));
+                assert_eq!(
+                    source.matches(list).count(),
+                    1,
+                    "php/validate_database.go changed"
+                );
+                source =
+                    source.replace(list, &format!("\t{judged}\n\t\treturn true\n\t}}\n{list}"));
             }
             if *path == "php/models.go" && app.driver == cognate_gen::ir::Driver::MySql {
                 source.push_str(include_str!(
@@ -2126,7 +2133,9 @@ fn asks_go(app: &App) -> String {
     if cases.is_empty() {
         return format!("{doc}func asks(_ *web.Request, _ string) error {{\n\treturn nil\n}}\n");
     }
-    format!("{doc}func asks(r *web.Request, id string) error {{\n\tswitch id {{\n{cases}\t}}\n\n\treturn nil\n}}\n")
+    format!(
+        "{doc}func asks(r *web.Request, id string) error {{\n\tswitch id {{\n{cases}\t}}\n\n\treturn nil\n}}\n"
+    )
 }
 
 /// The read of a validated field, for what it stops at.
@@ -2169,7 +2178,10 @@ fn php_routes_go(app: &App) -> String {
             "\t\"app/php\"\n"
         };
         for (at, with) in [
-            ("\t\"context\"\n", "\t\"bytes\"\n\t\"context\"\n\t\"io\"\n\t\"strings\"\n"),
+            (
+                "\t\"context\"\n",
+                "\t\"bytes\"\n\t\"context\"\n\t\"io\"\n\t\"strings\"\n",
+            ),
             ("\t\"app/php\"\n", own),
             (
                 "\tchoice, ok := leftToPHP(r.Context())\n\tswitch {\n\tcase !ok:\n",

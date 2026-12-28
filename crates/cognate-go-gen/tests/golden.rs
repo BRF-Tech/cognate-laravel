@@ -8599,7 +8599,7 @@ fn what_may_answer_501_is_left_to_php() {
         assert!(unit.reasons[0].starts_with("PHP answers it: "), "{unit:?}");
     }
     assert!(left.routes >= 2, "{left:?}");
-    assert_eq!(left.may_answer_501, [""; 0], "{left:?}");
+    assert!(left.may_answer_501.is_empty(), "{left:?}");
     for id in ["POST board", "POST board/full"] {
         assert!(left.looked_at.iter().any(|l| l == id), "{left:?}");
     }
