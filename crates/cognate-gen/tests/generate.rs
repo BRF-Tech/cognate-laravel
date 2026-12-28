@@ -14535,7 +14535,8 @@ fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
         let stopping: Vec<&str> = left.may_answer_501.iter().map(|r| &*r.route).collect();
         assert_eq!(stopping, may_stop, "{left:?}");
         for r in &left.may_answer_501 {
-            assert!(r.why[0].contains("a session of its own"), "{r:?}");
+            let told = |w: &str| w.contains("a session of its own") || w.contains(".php: ");
+            assert!(r.why.iter().all(|w| told(w)), "{r:?}");
         }
         let file = |path: &str| {
             let file = generated.files.iter().find(|f| f.path == path);
@@ -14734,6 +14735,14 @@ fn a_services_sum_stays_an_integer_where_its_parts_say_so() {
     let dir = tempfile::tempdir().unwrap();
     let app = dir.path().join("app");
     copy_app(&opts.app_dir, &app);
+    // The routes' middleware is known: none of them is PHP's for a throttle.
+    let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
+    let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
+    for route in facts["laravel"]["routes"].as_array_mut().unwrap() {
+        route["middleware_expanded"] = serde_json::json!([]);
+    }
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
     let file = app.join("app/Services/Handles/Counter.php");
     let source = std::fs::read_to_string(&file).unwrap();
     let old = "    public function count(): int\n    {\n        return $this->n;\n";
@@ -14744,8 +14753,10 @@ fn a_services_sum_stays_an_integer_where_its_parts_say_so() {
         std::fs::write(&file, source.replace(old, &new)).unwrap();
         let generated = cognate_gen::generate(&opts).unwrap();
         let left = generated.report.routes.php.expect("routes.php");
-        let whys = left.translated.iter().flat_map(|r| &r.why);
-        let mut whys = whys.filter(|w| w.contains("Counter::count`"));
+        let kept = left.may_stop.iter().chain(&left.may_answer_501);
+        let mut whys = (left.translated.iter().chain(kept))
+            .flat_map(|r| &r.why)
+            .filter(|w| w.contains("Counter::count`"));
         whys.any(|w| w.contains("may leave the integers"))
     };
     let window = |cut: &str| {
@@ -14808,6 +14819,99 @@ fn a_stop_inside_a_transaction_comes_before_its_rows() {
         ))),
         0
     );
+}
+
+/// A stop only PHP's version decides leaves its route to PHP too once a row is written for good.
+#[test]
+fn a_trim_after_a_write_leaves_the_route_to_php() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("tx-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/OrderController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let start = source.find("        $order->status = 'revised';").unwrap();
+    let end = start + source[start..].find("    }\n").unwrap();
+    opts.app_dir = app;
+    let phps = |body: &str| {
+        let new = format!("{}{body}{}", &source[..start], &source[end..]);
+        std::fs::write(&file, new).unwrap();
+        let report = cognate_gen::generate(&opts).unwrap().report;
+        let left = report.routes.php.expect("routes.php");
+        let revise = |r: &&cognate_gen::report::RouteWhy| r.route.ends_with("/revise");
+        let route = left.translated.iter().find(revise);
+        assert!(route.is_some() || left.may_stop.iter().any(|r| revise(&r)));
+        route.is_some_and(|r| r.why.iter().any(|w| w.contains("`trim()`")))
+    };
+    let write = "        $order->update(['status' => 'revised']);\n";
+    let answer = "        return response()->json(['status' => trim($order->status)]);\n";
+    let inside = "        DB::transaction(function () use ($order) {\n            $order->update(['status' => 'revised']);\n        });\n";
+    assert!(!phps(answer));
+    assert!(phps(&format!("{write}{answer}")));
+    assert!(phps(&format!("{inside}{answer}")));
+    let first = format!(
+        "        $status = trim($order->status);\n{write}\n        return response()->json(['status' => $status]);\n"
+    );
+    assert!(!phps(&first));
+}
+
+/// A MySQL app that leaves routes to PHP has each of its runtime's functions once.
+#[test]
+fn a_mysql_app_behind_php_names_no_function_twice() {
+    let dir = tempfile::tempdir().unwrap();
+    let function = regex::Regex::new(r"(?m)^(?:pub(?:\([^)]*\))? )?(?:async )?fn (\w+)").unwrap();
+    for fixture in ["handles-app", "services-app"] {
+        let mut opts = options(fixture);
+        opts.untranslated = cognate_gen::Untranslated::Php;
+        let SchemaSource::File(schema) = &opts.schema else {
+            panic!("{fixture}: no schema file");
+        };
+        let schema = std::fs::read_to_string(schema).unwrap();
+        let mut schema: serde_json::Value = serde_json::from_str(&schema).unwrap();
+        schema["driver"] = serde_json::json!("mysql");
+        let path = dir.path().join(format!("{fixture}.json"));
+        std::fs::write(&path, schema.to_string()).unwrap();
+        opts.schema = SchemaSource::File(path);
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let file = generated.files.iter().find(|f| f.path == "src/php.rs");
+        let mut seen = BTreeSet::new();
+        for name in function.captures_iter(&file.unwrap().contents) {
+            assert!(seen.insert(name[1].to_owned()), "{fixture}: `{}`", &name[1]);
+        }
+    }
+}
+
+/// What a stored value, a page, an answer or a caught error may stop at is counted after an effect.
+#[test]
+fn a_stop_at_a_stored_value_after_an_effect_is_counted() {
+    let stored = [
+        "a stored JSON text too deep or with a number too large",
+        "a stored NaN or infinity",
+        "a stored far date",
+        "the JSON of NaN or infinity",
+        "a page past the integers or its links",
+    ];
+    let caught = [
+        "a caught error's message",
+        "a `catch` of an error the generated code may not raise as PHP's",
+    ];
+    for (fixture, texts) in [
+        ("tenant-app", stored.as_slice()),
+        ("events-app", caught.as_slice()),
+    ] {
+        let mut opts = options(fixture);
+        opts.untranslated = cognate_gen::Untranslated::Php;
+        opts.php = Some((8, 4));
+        let report = cognate_gen::generate(&opts).unwrap().report;
+        let details = report.units.iter().map(|u| &u.details);
+        let whys = details.filter_map(|d| d.get("stops_after_effect")?.as_array());
+        let whys: Vec<&str> = whys.flatten().filter_map(|w| w.as_str()).collect();
+        for text in texts {
+            let counted = whys.iter().any(|w| w.ends_with(text));
+            assert!(counted, "{fixture}: {text}: {whys:?}");
+        }
+    }
 }
 
 /// What PHP's float past 64 bits comes to is raised where it is an error of PHP's: PostgreSQL

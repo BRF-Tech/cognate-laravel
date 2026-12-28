@@ -582,7 +582,11 @@ func DecodeJSON(text string) (any, error) {
 	return decodeOrdered(dec)
 }
 
-func decodeOrdered(dec *json.Decoder) (any, error) {
+func decodeOrdered(dec *json.Decoder) (any, error) { return decodeJSON(dec, false) }
+
+// decodeJSON is decodeOrdered. infinite: a number past float64's range is INF, as json_decode()
+// reads it; an error otherwise.
+func decodeJSON(dec *json.Decoder, infinite bool) (any, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
@@ -598,7 +602,7 @@ func decodeOrdered(dec *json.Decoder) (any, error) {
 					return nil, err
 				}
 				key, _ := keyTok.(string)
-				value, err := decodeOrdered(dec)
+				value, err := decodeJSON(dec, infinite)
 				if err != nil {
 					return nil, err
 				}
@@ -609,7 +613,7 @@ func decodeOrdered(dec *json.Decoder) (any, error) {
 		case '[':
 			list := []any{}
 			for dec.More() {
-				value, err := decodeOrdered(dec)
+				value, err := decodeJSON(dec, infinite)
 				if err != nil {
 					return nil, err
 				}
@@ -623,6 +627,9 @@ func decodeOrdered(dec *json.Decoder) (any, error) {
 			return i, nil
 		}
 		f, err := strconv.ParseFloat(string(t), 64)
+		if infinite && math.IsInf(f, 0) {
+			return f, nil
+		}
 		return f, err
 	case string, bool, nil:
 		return t, nil

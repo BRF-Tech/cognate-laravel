@@ -137,15 +137,14 @@ func HeldSent(row Object, sent map[string]bool) Object {
 
 // JSONColumn is a JSON column as Eloquent's `array` cast reads it (fromJson(): null for an empty
 // text, else json_decode($raw, true), which is null for text it refuses): PHP's array, a list when
-// its keys are 0..n-1 in order, so `{}` is `[]`. A number past float64's range is null here
-// where PHP reads INF.
+// its keys are 0..n-1 in order, so `{}` is `[]`. A number past float64's range is INF.
 func JSONColumn(raw string) any {
 	if raw == "" || !utf8.ValidString(raw) || !jsonTextOK(raw) {
 		return nil
 	}
 	dec := json.NewDecoder(strings.NewReader(raw))
 	dec.UseNumber()
-	v, err := decodeOrdered(dec)
+	v, err := decodeJSON(dec, true)
 	if err != nil {
 		return nil
 	}

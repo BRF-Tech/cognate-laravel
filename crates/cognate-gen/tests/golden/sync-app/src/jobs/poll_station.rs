@@ -37,7 +37,7 @@ impl PollStation {
     /// cognate: translated by rules from `failed()`; PHP's exception is the error that failed the job.
     async fn failed(self, cognate_error: &laravel::Error) -> laravel::Result<()> {
         let e = crate::errors::Exception::caught(cognate_error, &[]);
-        let _ = laravel::model::create!(JournalEntry { topic: "poll.gave_up".to_owned(), subject: format!("{}: {}", self.slug.clone(), (e.clone()).message.clone()), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
+        let _ = laravel::model::create!(JournalEntry { topic: "poll.gave_up".to_owned(), subject: format!("{}: {}", self.slug.clone(), (e.clone()).text()?), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?;
         Ok(())
     }
 }

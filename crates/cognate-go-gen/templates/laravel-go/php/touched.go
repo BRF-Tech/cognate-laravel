@@ -582,8 +582,8 @@ func sqlKind(query string, mysql bool) sqlEffect {
 	return sqlReads
 }
 
-// Remembered reports whether the visitor sent a remember-me cookie: a touch that saves PHP's session
+// SentRememberCookie reports whether the visitor sent a remember-me cookie: a touch that saves PHP's session
 // logs them in then, under another ID.
-func Remembered(r *web.Request) bool {
+func SentRememberCookie(r *web.Request) bool {
 	return strings.Contains(strings.Join(r.Header.Values("Cookie"), ";"), "remember_")
 }

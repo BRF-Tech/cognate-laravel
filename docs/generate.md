@@ -1324,11 +1324,14 @@ too, under a comment of its own: for some requests there only PHP's router can t
   warning, and these routes, and input only PHP can judge, answer 501.
 - **When no route is left to PHP,** the app looks at the input all the same. A route with a session is the
   exception: PHP doesn't know the app's own session, so that input answers 501 unless you generate with
-  `--session php`.
+  `--session php`. So does a value its code can't take as PHP does: a stored date past the year 9999, a JSON column
+  with a number past a float's range, `NaN` in a JSON answer, the text of a caught driver error. The command says
+  how many routes that may be.
 - **The report.** Such a route is `forwarded`, with the reason first. `routes.php` has how many there are, which of
   them are translated (`translated`), the app's own routes on PHP's list (`listed_too`), the ones whose input it
   looks at first (`looked_at`), the ones with code known to stop (`may_stop`), and the app's routes that may still answer 501 (`may_answer_501`: only
-  the ones with a session, when no route is PHP's). The command prints them.
+  the ones with a session, when no route is PHP's). The command prints them. `looked_at` may be longer for Go: Laravel Go
+  reads the body of every request before the route's code runs, so the app looks at the health page and a disk's files too.
 - **Services.** A route that calls a service of yours is the app's when nothing in the service, or in what it runs,
   can answer 501: an integer that may overflow, a number the PHP versions you admit treat differently, a setting that
   isn't read. The report names the operation and its place.
@@ -1732,8 +1735,9 @@ view composer, creator or shared data the app or a package registers (other than
 own namespaced views) each make it one. A `web` route with no view and a translated handler is
 never one.
 
-**Cost.** One bridge call per request of the `web` group, and the touch is a request to the PHP
-app, which boots Laravel for it. Measured on the observatory fixture (1,000
+**Cost.** A page that shares PHP's session makes at least one bridge call per request, and a second one where
+its code may stop and hand the request to PHP. Each is a request to the PHP app, which boots Laravel for it, so
+a light page can be slower than PHP's own. An `api` route without a session doesn't make this call. Measured on the observatory fixture (1,000
 `GET /charts` after 50, one browser, the PHP app under PHP 8.4's `php artisan serve` with one
 worker and database sessions): p50 33.6 ms and p99 48.8 ms with the session touch, against 1.7 ms and 2.5 ms
 before it; an `api` route has no session and stayed at 1.8 ms and 2.5 ms in the same run. A second

@@ -56,6 +56,7 @@ pub mod mysql;
 mod mysql_queries;
 pub mod names;
 mod number_use;
+mod open_stops;
 /// Not an API: public only for the two commands, which run all of `generate` on it.
 #[doc(hidden)]
 pub mod own_stack;

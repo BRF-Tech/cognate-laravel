@@ -1,4 +1,4 @@
-go bridgeapp/tenancy.go EndTenant 1 open:the end of a tenant inside it
+go bridgeapp/tenancy.go EndTenant 1 also:the end of a tenant inside it
 go bridgeapp/websession.go Handle 1 session
 go mysql_columns.go.inc KeyText 1 op
 go mysql_insert.go.inc DecimalSent 1 op
@@ -21,7 +21,7 @@ go php/clock.go DateFromText 2 op
 go php/clock.go UncastTimeText 1 op
 go php/coll.go looseScalarEqual 1 also:`unique()`
 go php/cors.go Handle 1 before
-go php/errors.go ExceptionMessage 1 open:a caught error's message
+go php/errors.go ExceptionMessage 1 also:a caught error's message
 go php/errors.go Handle 2 before
 go php/errors.go NotTranslated 1 raise
 go php/errors.go Render 1 raise
@@ -61,13 +61,13 @@ go php/models.go FindJSON 1 asked
 go php/models.go IntFromText 1 op
 go php/models.go Pluck 1 rows
 go php/models.go TextBindings 1 late:int_key
-go php/models.go fromDB 1 open:a stored NaN, infinity or far date
+go php/models.go fromDB 1 also:a stored NaN or infinity|a stored far date
 go php/models.go intKey 1 op
 go php/models.go plainInt 1 late:int_key
 go php/models.go postgresInt 1 late:int_key
-go php/numbers.go NumFromJSON 2 open:a number of a JSON column
-go php/page.go PageState 2 open:a page past the integers
-go php/page.go pageQuery 2 open:a paginator's links
+go php/numbers.go NumFromJSON 2 start
+go php/page.go PageState 2 also:a page past the integers or its links
+go php/page.go pageQuery 2 also:a page past the integers or its links
 go php/pivot.go joinIDs 1 late:pivot_attach
 go php/queue_redis.go redisReady 1 asked
 go php/queueing.go Dispatch 2 asked
@@ -79,7 +79,7 @@ go php/queueing.go pushedInside 1 asked
 go php/queueing.go ready 3 asked
 go php/queueing.go unsentDriver 1 asked
 go php/queueing.go within 1 asked
-go php/responses.go jsonResponse 3 open:the JSON of NaN, infinity or a stored value
+go php/responses.go jsonResponse 3 also:the JSON of NaN or infinity|a stored JSON text too deep or with a number too large
 go php/routing.go Match 1 before
 go php/routing.go Unrendered 1 raise
 go php/strings.go caseRunes 1 late:mb_strtolower
@@ -93,7 +93,7 @@ go php/validate.go message 2 judged
 go php/validate.go untranslatedRule 1 judged
 go php/validate.go untranslatedValue 1 judged
 go php/validate_database.go refused 1 judged
-go php/validate_files.go StoreFile 2 open:a file its disk refuses
+go php/validate_files.go StoreFile 2 also:a file its disk refuses
 go php/validate_files.go extension 1 judged
 go php/validate_files.go filePasses 1 judged
 go php/validate_files.go noFiles 1 judged
@@ -130,32 +130,33 @@ rust clock.rs parts 1 late:date_from_text
 rust cors.rs handle_cors 1 before
 rust csrf_input.rs csrf_input 1 before
 rust errors.rs json_key_text 1 asked
-rust errors.rs not_raised_as_php 1 open:a caught error's message
+rust errors.rs not_raised_as_php 1 also:a `catch` of an error
+rust errors.rs text 1 also:a caught error's message
 rust filament_notifications.rs livewire_answers 2 before
 rust join_table.rs join_ids 1 late:pivot_attach
 rust lang_mod.rs group_as_text 1 late:trans_text
 rust lang_mod.rs settled 1 late:trans_text
-rust mysql.rs column_decode 2 open:a stored value MySQL gives and PHP reads otherwise
+rust mysql.rs column_decode 2 also:a stored far date
 rust mysql.rs whole_number 1 late:int_key
 rust mysql_columns.rs key_text 1 op
 rust mysql_float.rs decimal_sent 1 op
-rust mysql_float.rs decode 1 open:a stored DECIMAL that is no number
+rust mysql_float.rs decode 1 start
 rust mysql_float.rs fits_char 1 op
 rust mysql_float.rs fits_decimal 1 op
 rust mysql_float.rs float_sent 1 op
 rust mysql_float.rs number_text 1 late:float_text
 rust mysql_float.rs opt_decimal_sent 1 op
 rust mysql_float.rs opt_float_sent 1 op
-rust page.rs query_of 2 open:a paginator's links
-rust page.rs state 2 open:a page past the integers
-rust php.rs check_json_gap 1 open:the JSON of NaN or infinity
-rust php.rs checked_finite 4 open:the JSON of NaN, infinity or a stored value
+rust page.rs query_of 2 also:a page past the integers or its links
+rust page.rs state 2 also:a page past the integers or its links
+rust php.rs check_json_gap 1 also:the JSON of NaN or infinity
+rust php.rs checked_finite 4 also:the JSON of NaN or infinity|a stored JSON text too deep or with a number too large
 rust php.rs connection_name 2 start
 rust php.rs date_cast_from_text 2 op
 rust php.rs date_from_text_in 1 late:date_from_text
 rust php.rs enum_from_text 1 op
-rust php.rs fits 1 late:hashed_fits
-rust php.rs float_param 1 open:a float bound to a query
+rust php.rs fits 1 also:a stored JSON text too deep or with a number too large
+rust php.rs float_param 1 also:a stored NaN or infinity
 rust php.rs hash_check 1 op
 rust php.rs hash_make 1 op
 rust php.rs hashed_cast 1 late:hash_make
@@ -164,30 +165,30 @@ rust php.rs in_array_loose 1 op
 rust php.rs input_text_or 1 op
 rust php.rs int_from_text 1 op
 rust php.rs int_key_on 1 late:int_key
-rust php.rs json_held 1 open:the JSON of a model
-rust php.rs json_leaf 1 open:the JSON of NaN or infinity
+rust php.rs json_held 1 start
+rust php.rs json_leaf 1 also:the JSON of NaN or infinity
 rust php.rs loose_scalar_eq 1 also:`unique()`
 rust php.rs mb_strtolower 1 op
 rust php.rs mb_strtoupper 1 op
-rust php.rs numeric_decode 3 open:a stored NaN, infinity or far date
+rust php.rs numeric_decode 3 also:a stored NaN or infinity|a stored far date
 rust php.rs overflow 1 late:int_arithmetic
 rust php.rs password_fits 1 late:hash_make
 rust php.rs password_text 1 late:hash_make
 rust php.rs plain_int 1 late:int_key
 rust php.rs postgres_int 1 late:int_key
-rust php.rs read 2 open:a stored JSON text too deep or with a number too large, or a response nested too deep
+rust php.rs used 1 also:a stored JSON text too deep or with a number too large
 rust php.rs sent 1 op
 rust php.rs sent_other 1 late:sent_int
-rust php.rs sqlite_float_param 1 open:NaN or infinity bound to a query
+rust php.rs sqlite_float_param 1 also:a stored NaN or infinity
 rust php.rs trans_text 1 op
 rust php.rs uncast_time_text 2 op
-rust php.rs versioned 1 version
+rust php.rs versioned 1 also:`trim()` of a text|a number no integer holds|a stored NaN or infinity
 rust php.rs view_float 1 view
 rust php.rs where_opt_int 1 op
 rust php.rs where_opt_text 1 op
-rust php_cache.rs fail 1 open:PHP's cache
+rust php_cache.rs fail 1 also:PHP's cache
 rust php_input.rs not_here 1 before
-rust php_numbers.rs num_from_json 1 open:a number of a JSON column
+rust php_numbers.rs num_from_json 1 start
 rust php_numbers.rs num_int 1 late:int_arithmetic
 rust php_session.rs intended 1 session
 rust php_session.rs php_csrf 1 before
@@ -199,7 +200,7 @@ rust queue_redis.rs sendable 1 asked
 rust queue_within.rs only_sends 1 start
 rust queue_within.rs push 2 asked
 rust queue_within.rs schema 1 asked
-rust queueing.rs run 1 open:a job whose connection has no driver here
+rust queueing.rs run 1 start
 rust queueing.rs unsent 1 asked
 rust rules.rs all 1 judged
 rust rules.rs attribute 1 judged
@@ -221,7 +222,7 @@ rust rules.rs value 1 judged
 rust rules_database.rs row_exists 2 judged
 rust rules_database_mysql.rs rows_found 3 judged
 rust rules_files.rs file_extension 1 judged
-rust rules_files.rs store_file 2 open:a file its disk refuses
+rust rules_files.rs store_file 2 also:a file its disk refuses
 rust sqlite_tiny.rs tiny_read 1 op
 rust views.rs float_to 1 view
 rust views.rs php 1 view

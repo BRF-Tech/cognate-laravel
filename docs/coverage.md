@@ -5,8 +5,10 @@ This page says what those routes are: each `501` below is what the generated app
 `--untranslated=501`. With PHP connected, two cases can still answer `501`. [Routes left to
 PHP](generate.md#routes-left-to-php) explains both:
 
-- An app that leaves PHP no route and keeps a session of its own, on a route with a session, for input only PHP
-  can judge. Generate it with `--session php` to avoid this.
+- An app that leaves PHP no route and keeps a session of its own, on a route with a session: for input only PHP
+  can judge, and for a stored value, an answer or an error only PHP handles, such as a date past the year 9999 or
+  `NaN` in a JSON answer. `generate` says how many routes that may be. Generate the app with `--session php` to
+  avoid it.
 - A route that did something that can't be taken back, and then meets a value no analysis of the app foresees: a
   stored value in a form the app doesn't read. Before that, PHP answers the request instead.
 

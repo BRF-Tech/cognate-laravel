@@ -105,7 +105,7 @@ pub async fn text(cognate_locale: crate::lang::Locale, mut request: laravel::htt
             if cognate_caught.is("Throwable") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "message": (crate::php::json_finite(&((e.clone()).message.clone()))?) })).checked()?.with_status(409));
+                return Ok(Json(serde_json::json!({ "message": (crate::php::json_finite(&((e.clone()).text()?))?) })).checked()?.with_status(409));
             }
             return Err(cognate_error_35);
         }

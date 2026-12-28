@@ -45,7 +45,7 @@ pub(crate) async fn run(
             match volume.as_mut() {
                 Some(volume) => {
                     {
-                        let cognate_v0 = crate::php::opt_php_json(crate::php::json_union(serde_json::json!({ "lang": ("en".to_owned()) }), match crate::php::json_of(volume.extra.clone()) { Some(value) => value, None => serde_json::json!([]) })?);
+                        let cognate_v0 = crate::php::opt_php_json(crate::php::json_union(serde_json::json!({ "lang": ("en".to_owned()) }), match crate::php::json_of(volume.extra.clone())? { Some(value) => value, None => serde_json::json!([]) })?);
                         if !crate::php::json_identical_opt(cognate_v0.as_deref(), volume.extra.as_deref()) {
                             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
                             laravel::model::update!(Volume::query().filter(Volume::id.eq(volume.id)) { extra: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, volume.updated_at) { cognate_now.clone() } else { volume.updated_at.clone() } }).await?;
@@ -64,7 +64,7 @@ pub(crate) async fn run(
             match volume.as_mut() {
                 Some(volume) => {
                     {
-                        let cognate_v0 = crate::php::opt_php_json(crate::php::json_union(serde_json::json!({ "lang": ("en".to_owned()) }), match crate::php::json_of(volume.extra.clone()) { Some(value) => value, None => serde_json::json!([]) })?);
+                        let cognate_v0 = crate::php::opt_php_json(crate::php::json_union(serde_json::json!({ "lang": ("en".to_owned()) }), match crate::php::json_of(volume.extra.clone())? { Some(value) => value, None => serde_json::json!([]) })?);
                         if !crate::php::json_identical_opt(cognate_v0.as_deref(), volume.extra.as_deref()) {
                             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
                             laravel::model::update!(Volume::query().filter(Volume::id.eq(volume.id)) { extra: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, volume.updated_at) { cognate_now.clone() } else { volume.updated_at.clone() } }).await?;

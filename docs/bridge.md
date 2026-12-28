@@ -1135,7 +1135,9 @@ with the response, whatever the response is; the CSRF middleware sends `XSRF-TOK
 route the Rust app answers does the same through the bridge, so the PHP session the browser uses
 stays alive (its cookie's expiry slides, its `last_activity` moves) and the CSRF token PHP's
 pages hand out is the one the Rust app checks (the generators wire it,
-[generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes)):
+[generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes)). That is at least one bridge call per
+request, so a light page can be slower than PHP's own; an `api` route without a session doesn't make it. Serve
+the PHP side in [worker mode](#performance): each call is then answered without booting Laravel again:
 
 ```rust
 let touched = bridge.session_touch(&cookie_header, previous_url).await?;

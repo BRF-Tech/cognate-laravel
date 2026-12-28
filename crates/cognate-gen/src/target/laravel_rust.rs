@@ -839,7 +839,7 @@ fn cargo_toml(app: &App) -> String {
          {http}\
          serde = {{ version = \"1\", features = [\"derive\"] }}\n\
          # PHP's json_decode() reads a number to the nearest float; serde_json does with this feature.\n\
-         serde_json = {{ version = \"1\", features = [\"float_roundtrip\"] }}\n\
+         serde_json = {{ version = \"1\", features = [\"float_roundtrip\", \"unbounded_depth\"] }}\n\
          {csrf}\
          {body_util}\
          # src/clock.rs: the request's frozen time is a task-local value.\n\
@@ -1887,7 +1887,7 @@ fn errors_rs(app: &App) -> String {
             s = replaced(
                 &s,
                 "serde_json::Value::Number(n) => Ok(Some(n.to_string())),",
-                "serde_json::Value::Number(n) => Ok(Some(crate::php::number_text(n))),",
+                "serde_json::Value::Number(n) => Ok(Some(crate::php::json_number_text(n))),",
             );
         }
     }
@@ -6357,11 +6357,12 @@ fn translated(app: &App, h: &Handler, t: &crate::body::Translated) -> String {
         }
     }
     // A body that only lends the request out (`&request`: a PHP guard's user), reads the
-    // client's address or the logged-in user (`request.ip()` and `request.user()` borrow it
-    // shared) doesn't need it `mut` (warnings are errors).
+    // client's address, the logged-in user or the session (`request.ip()`, `request.user()` and
+    // `request.session()` borrow it shared) doesn't need it `mut` (warnings are errors).
     let uses = body
         .replace("request.ip()", "")
-        .replace("request.user::<", "");
+        .replace("request.user::<", "")
+        .replace("request.session()", "");
     if !uses.contains("&mut request") && !uses.contains("request.") {
         for a in &mut args {
             if a == "mut request: laravel::http::Request" {
@@ -7210,7 +7211,7 @@ fn expr(e: &E) -> String {
                 // A model's time field holds the column time: its point in time.
                 format!("crate::clock::at({base}.{f})")
             } else if is_json(ty) {
-                format!("crate::php::json_of({base}.{f}.clone())")
+                format!("crate::php::json_of({base}.{f}.clone())?")
             } else {
                 format!("{base}.{f}.clone()")
             }

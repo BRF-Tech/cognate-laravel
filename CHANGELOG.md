@@ -73,6 +73,13 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
   this version. Your PHP code doesn't change.
 - `Model::find()` of a list, from a signed token's claim for one, found nothing where PHP finds a collection. It
   stops now too.
+- **`getMessage()` in a catch gave a driver's text (Rust).** Where a `catch` took an error of the database, Redis
+  or HTTP client that has no PHP class here, `$e->getMessage()` was the Rust driver's text. PHP's text isn't
+  known, so the app stops there now, as the Go app did. This is in 0.1.0-beta.1.
+- **A number past a float's range in a JSON column (Go).** PHP reads `1e999` as INF. The Go app read the whole
+  column as null, and now has INF. This is in 0.1.0-beta.1.
+- **JSON columns nested deeper than 128 levels (Rust)** answered `501`. They are read up to PHP's 511 levels, and
+  a deeper one is null, as in PHP. A number past a float's range stops only code that uses the column.
 
 ## 0.1.0-beta.1 (2026-12-28)
 

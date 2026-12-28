@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -3843,6 +3844,25 @@ func TestJSONColumnLikeFromJSON(t *testing.T) {
 		raw := c.raw
 		if got := JSONEncode(JSONColumnPtr(&raw), 0); got != c.json {
 			t.Errorf("JSONColumnPtr(%.40q) = %.80s; want %.80s", c.raw, got, c.json)
+		}
+	}
+	// PHP 8.4 reads INF.
+	digits := strings.Repeat("9", 400)
+	for _, c := range []struct {
+		raw  string
+		want any
+	}{
+		{"1e999", math.Inf(1)},
+		{"[1,-1E+999]", []any{int64(1), math.Inf(-1)}},
+		{digits, math.Inf(1)},
+		{digits + "e1", math.Inf(1)},
+		{"[1e999", nil},
+		{"[1.e999]", nil},
+		{"01e999", nil},
+		{"[1e999]x", nil},
+	} {
+		if got := JSONColumn(c.raw); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("JSONColumn(%.40q) = %#v; want %#v", c.raw, got, c.want)
 		}
 	}
 	if got := JSONColumnPtr(nil); got != nil {

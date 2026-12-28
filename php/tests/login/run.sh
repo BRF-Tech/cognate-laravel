@@ -29,19 +29,22 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "== the app, without the middleware that is translated only with PHP's session"
-cp -R "$repo/php/tests/fixtures/lodge-app" "$work/app"
-rm -f -- "$work/app/bootstrap/cache/"*.php
-mkdir -p "$work/app/storage/"{app,logs,framework/{cache/data,sessions,views}}
-sed -i '/authenticateSessions/d' "$work/app/bootstrap/app.php"
-export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1
-(cd "$work/app" && composer install --no-progress --prefer-dist --no-scripts)
-php "$repo/php/bin/cognate-facts" "$work/app" --out "$work/facts.json" > "$work/facts.log" 2>&1
+echo "== the app, without the two middleware that are translated only with PHP's session"
+bash "$here/app.sh" "$work"
+# Who may submit the login form is a human's decision (docs/generate.md); without it both programs refuse it.
+php -r '
+  $file = "app/Http/Controllers/DoorController.php";
+  echo json_encode(["format" => "cognate.decisions/1", "decisions" => [[
+    "id" => "D-1", "unit" => "input:DoorEnterInput", "answer" => "anyone", "by" => "fixture", "at" => "2026-12-28",
+    "binds" => ["input" => ["file" => $file, "sha256" => hash_file("sha256", "$argv[1]/$file")]],
+    "note" => "synthetic: the login form of a test fixture",
+  ]]], JSON_THROW_ON_ERROR);
+' "$work/app" > "$work/decisions.json"
 
 echo "== the generated programs"
 cargo build --locked --manifest-path "$repo/Cargo.toml" -p cargo-cognate -p cargo-cognate-go
 tools="${CARGO_TARGET_DIR:-$repo/target}/debug"
-from=("$work/app" --php-facts "$work/facts.json" --schema "$repo/crates/cognate-gen/tests/fixtures/lodge-app/schema.json")
+from=("$work/app" --php-facts "$work/facts.json" --schema "$repo/crates/cognate-gen/tests/fixtures/lodge-app/schema.json" --decisions "$work/decisions.json")
 "$tools/cargo-cognate" generate "${from[@]}" --name lodge-fixture-rust --cognate-path "$repo/crates/cognate" --out "$work/rust" > "$work/generate-rust.log" 2>&1
 "$tools/cargo-cognate-go" cognate-go generate "${from[@]}" --name lodge-fixture-go --cognate-go-path "$repo/go" --out "$work/go" > "$work/generate-go.log" 2>&1
 for name in rust go; do

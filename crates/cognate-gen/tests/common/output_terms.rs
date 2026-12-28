@@ -65,6 +65,10 @@ const CODE: &[(&str, &str)] = &[
         "a file of this repository, or a unit's Rust file, which the Go target replaces with its own",
     ),
     (
+        r"^(?:_test)?\.go$|^cognate-(?:go-)?gen/templates/laravel-(?:go|rust)$",
+        "where a test of this repository finds both runtimes",
+    ),
+    (
         r"^crate(?:::[\w{}]+)*$",
         "a path in the representation; each target writes its own name for it",
     ),

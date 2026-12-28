@@ -47,7 +47,7 @@ pub(crate) async fn run(
             match hull.as_mut() {
                 Some(hull) => {
                     {
-                        let cognate_v0 = crate::php::opt_php_json(crate::php::json_union(serde_json::json!({ "keel": ("fin".to_owned()) }), match crate::php::json_of(hull.specs.clone()) { Some(value) => value, None => serde_json::json!([]) })?);
+                        let cognate_v0 = crate::php::opt_php_json(crate::php::json_union(serde_json::json!({ "keel": ("fin".to_owned()) }), match crate::php::json_of(hull.specs.clone())? { Some(value) => value, None => serde_json::json!([]) })?);
                         let cognate_d0 = !crate::php::json_identical_opt(cognate_v0.as_deref(), hull.specs.as_deref());
                         if cognate_d0 {
                             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
@@ -70,7 +70,7 @@ pub(crate) async fn run(
             match hull.as_mut() {
                 Some(hull) => {
                     {
-                        let cognate_v0 = crate::php::opt_php_json(crate::php::json_union(serde_json::json!({ "keel": ("fin".to_owned()) }), match crate::php::json_of(hull.specs.clone()) { Some(value) => value, None => serde_json::json!([]) })?);
+                        let cognate_v0 = crate::php::opt_php_json(crate::php::json_union(serde_json::json!({ "keel": ("fin".to_owned()) }), match crate::php::json_of(hull.specs.clone())? { Some(value) => value, None => serde_json::json!([]) })?);
                         let cognate_d0 = !crate::php::json_identical_opt(cognate_v0.as_deref(), hull.specs.as_deref());
                         if cognate_d0 {
                             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));

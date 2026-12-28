@@ -185,10 +185,9 @@ pub(crate) fn also(v: Visit<'_>) -> Option<(&'static str, Proof)> {
             _ => None,
         },
         Visit::Stmt(S::App(a)) => match &**a {
-            AppS::Try(t) if t.catches.iter().any(|c| c.foreign_fails_closed) => Some((
-                "a `catch` of an error the generated code may not raise as PHP's",
-                Proof::None,
-            )),
+            AppS::Try(t) if t.catches.iter().any(|c| c.foreign_fails_closed) => {
+                Some((crate::open_stops::CATCH, Proof::None))
+            }
             _ => None,
         },
         _ => None,

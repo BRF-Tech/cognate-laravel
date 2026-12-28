@@ -363,6 +363,12 @@ impl Plan {
         };
         let known = of_version.is_some();
         let hands_over = |id: &str| known && !done.contains_key(id) && !with_session.contains(id);
+        // What stops a route with a session of the app's own at a value of the app's: nobody answers.
+        let unanswered = if own_session {
+            crate::open_stops::anywhere(&analysis.app)
+        } else {
+            BTreeMap::new()
+        };
         let of_version = of_version.cloned().unwrap_or_default();
         let mut handed: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut stopping: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -579,11 +585,18 @@ impl Plan {
                 if let Some(Ok(asks)) = asked.get(&t.id) {
                     plan.asks.insert(t.id.clone(), asks.clone());
                 }
-            } else if reads[i] {
-                plan.summary.may_answer_501.push(RouteWhy {
-                    route: t.id.clone(),
-                    why: vec![INPUT.to_owned()],
-                });
+            } else if t.owner != PHP && !hidden(r) {
+                let mut why = Vec::new();
+                if reads[i] {
+                    why.push(INPUT.to_owned());
+                }
+                if t.session {
+                    why.extend(unanswered.get(&t.id).into_iter().flatten().cloned());
+                }
+                if !why.is_empty() {
+                    let route = t.id.clone();
+                    plan.summary.may_answer_501.push(RouteWhy { route, why });
+                }
             }
             if shared {
                 plan.summary.listed_too.push(t.id.clone());
@@ -659,11 +672,19 @@ pub(crate) fn summary(routes: &report::PhpRoutes) -> String {
             routes.of_version.len()
         );
     }
-    // [`INPUT`] is the only reason; the report has it with each route.
+    // The report has the reasons with each route.
+    let with = |stored: bool| {
+        let has = |r: &&RouteWhy| r.why.iter().any(|w| (w != INPUT) == stored);
+        routes.may_answer_501.iter().filter(has).count()
+    };
     let why = if routes.may_answer_501.is_empty() {
-        ""
+        String::new()
     } else {
-        ", at input only PHP can judge: the app has a session of its own, which PHP doesn't know; `--session php` shares PHP's"
+        format!(
+            " ({} at input only PHP can judge, {} at a stored value, an answer or an error only PHP handles): the app has a session of its own, which PHP doesn't know; `--session php` shares PHP's",
+            with(false),
+            with(true)
+        )
     };
     let _ = writeln!(
         lines,
@@ -702,12 +723,16 @@ mod tests {
             last(&routes),
             "may still answer 501 with PHP connected: 0 routes"
         );
-        routes.may_answer_501 = vec![RouteWhy {
-            route: "POST notes".to_owned(),
-            why: vec![INPUT.to_owned()],
-        }];
+        let stored = "NoteController.php: a stored far date".to_owned();
+        routes.may_answer_501 = [vec![INPUT.to_owned(), stored.clone()], vec![stored]]
+            .map(|why| RouteWhy {
+                route: "POST notes".to_owned(),
+                why,
+            })
+            .into();
         let line = last(&routes);
-        assert!(line.contains(": 1 routes, "), "{line}");
+        assert!(line.contains(": 2 routes (1 at input"), "{line}");
+        assert!(line.contains(", 2 at a stored value"), "{line}");
         assert!(line.contains("a session of its own"), "{line}");
         assert!(line.contains("`--session php`"), "{line}");
     }

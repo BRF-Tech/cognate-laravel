@@ -27,7 +27,7 @@ pub async fn all() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn answer_column() -> laravel::Result<Response> {
     let locket = { let cognate_find_key = 2_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Locket::query().filter(Locket::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locket", cognate_find_ids)) } };
-    Ok(crate::php::content(crate::php::json_finite(&(crate::php::json_of(locket.extra.clone())))?, 202)?)
+    Ok(crate::php::content(crate::php::json_finite(&(crate::php::json_of(locket.extra.clone())?))?, 202)?)
 }
 
 /// PHP: `App\Http\Controllers\LocketController@answerFalse` (app/Http/Controllers/LocketController.php:159).
@@ -84,7 +84,7 @@ pub async fn answer_none() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn answer_notes() -> laravel::Result<Response> {
     let locket = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Locket::query().filter(Locket::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locket", cognate_find_ids)) } };
-    Ok(crate::php::content(crate::php::json_finite(&(crate::php::json_of(locket.notes.clone())))?, 202)?)
+    Ok(crate::php::content(crate::php::json_finite(&(crate::php::json_of(locket.notes.clone())?))?, 202)?)
 }
 
 /// PHP: `App\Http\Controllers\LocketController@answerNull` (app/Http/Controllers/LocketController.php:111).
@@ -130,7 +130,7 @@ pub async fn bare() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn column() -> laravel::Result<Response> {
     let locket = { let cognate_find_key = 2_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Locket::query().filter(Locket::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locket", cognate_find_ids)) } };
-    Ok(Json(crate::php::json_finite(&(crate::php::json_of(locket.extra.clone())))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::php::json_of(locket.extra.clone())?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LocketController@emptied` (app/Http/Controllers/LocketController.php:28).
@@ -149,7 +149,7 @@ pub async fn emptied() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn filled() -> laravel::Result<Response> {
     let locket = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Locket::query().filter(Locket::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locket", cognate_find_ids)) } };
-    Ok(Json(crate::php::json_finite(&(crate::php::json_of(locket.extra.clone())))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(crate::php::json_of(locket.extra.clone())?))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\LocketController@found` (app/Http/Controllers/LocketController.php:231).
@@ -325,7 +325,7 @@ pub async fn pluck_was() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn returned_column() -> laravel::Result<Response> {
     let locket = { let cognate_find_key = 2_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Locket::query().filter(Locket::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locket", cognate_find_ids)) } };
-    Ok(crate::php::content(crate::php::json_finite(&(crate::php::json_of(locket.extra.clone())))?, 200)?)
+    Ok(crate::php::content(crate::php::json_finite(&(crate::php::json_of(locket.extra.clone())?))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\LocketController@returnedFalse` (app/Http/Controllers/LocketController.php:104).
@@ -335,7 +335,7 @@ pub async fn returned_column() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn returned_false() -> laravel::Result<Response> {
     let locket = { let cognate_find_key = 4_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Locket::query().filter(Locket::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locket", cognate_find_ids)) } };
-    Ok(crate::php::content(crate::php::json_finite(&(crate::php::json_of(locket.notes.clone())))?, 200)?)
+    Ok(crate::php::content(crate::php::json_finite(&(crate::php::json_of(locket.notes.clone())?))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\LocketController@returnedNotes` (app/Http/Controllers/LocketController.php:90).
@@ -345,7 +345,7 @@ pub async fn returned_false() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn returned_notes() -> laravel::Result<Response> {
     let locket = { let cognate_find_key = 1_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Locket::query().filter(Locket::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locket", cognate_find_ids)) } };
-    Ok(crate::php::content(crate::php::json_finite(&(crate::php::json_of(locket.notes.clone())))?, 200)?)
+    Ok(crate::php::content(crate::php::json_finite(&(crate::php::json_of(locket.notes.clone())?))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\LocketController@returnedText` (app/Http/Controllers/LocketController.php:97).
@@ -355,7 +355,7 @@ pub async fn returned_notes() -> laravel::Result<Response> {
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn returned_text() -> laravel::Result<Response> {
     let locket = { let cognate_find_key = 3_i64; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Locket::query().filter(Locket::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Locket", cognate_find_ids)) } };
-    Ok(crate::php::content(crate::php::json_finite(&(crate::php::json_of(locket.notes.clone())))?, 200)?)
+    Ok(crate::php::content(crate::php::json_finite(&(crate::php::json_of(locket.notes.clone())?))?, 200)?)
 }
 
 /// PHP: `App\Http\Controllers\LocketController@some` (app/Http/Controllers/LocketController.php:214).

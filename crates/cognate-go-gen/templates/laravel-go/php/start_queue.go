@@ -26,7 +26,13 @@ func StartQueue(app interface {
 	if !serves || tested || app.Config().App.Env == config.Testing {
 		return
 	}
-	r := web.NewRequest(new(http.Request)).WithContext(app.Context(context.Background()))
+	ctx := app.Context(context.Background())
+	// Laravel Go reads the URL of any request, so an empty one won't do.
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
+	if err != nil {
+		panic(err)
+	}
+	r := web.NewRequest(request).WithContext(ctx)
 	if err := QueueReady(r, sites...); err != nil {
 		panic(fmt.Sprintf("the app can't send its jobs, so it doesn't start (QUEUE_CONNECTION, config/queue.php): %v", err))
 	}

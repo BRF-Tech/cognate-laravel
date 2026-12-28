@@ -279,7 +279,7 @@ pub(super) fn parts(
 pub(super) fn job_parts(stmts: &[S], marks: &[Mark]) -> Vec<Part> {
     let mut out = parts(stmts, marks, None, None, &[]);
     for step in out.iter_mut().flat_map(|p| &mut p.steps) {
-        if let Step::Stop { early, .. } = step {
+        if let Step::Stop { early, .. } | Step::Connection { early, .. } = step {
             *early = false;
         }
     }
@@ -303,14 +303,7 @@ pub(crate) fn steps_but(stmts: &[S], settled: &dyn Fn(Visit<'_>) -> bool) -> Vec
                 bits,
             }),
             None if matches!(v, Visit::View(_) | Visit::ViewComputed { .. }) => None,
-            None => step(v, &early).or_else(|| {
-                let (why, proof) = crate::sifted::also(v)?;
-                Some(Step::Stop {
-                    why: why.to_owned(),
-                    early: false,
-                    proof,
-                })
-            }),
+            None => step(v, &early).or_else(|| also(v)),
         };
         let stops = matches!(step, Some(Step::Key { .. } | Step::Stop { .. }));
         if !(stops && settled(v)) {
@@ -320,6 +313,16 @@ pub(crate) fn steps_but(stmts: &[S], settled: &dyn Fn(Visit<'_>) -> bool) -> Vec
     out
 }
 
+/// The stop at `v` that is no operation's.
+fn also(v: Visit<'_>) -> Option<Step> {
+    let (why, proof) = crate::sifted::also(v)?;
+    Some(Step::Stop {
+        why: why.to_owned(),
+        early: false,
+        proof,
+    })
+}
+
 /// The step of one place of a body, wherever it stands; a view is one here.
 pub(crate) fn step_of(v: Visit<'_>) -> Option<Step> {
     match crate::sifted::key(v) {
@@ -327,13 +330,16 @@ pub(crate) fn step_of(v: Visit<'_>) -> Option<Step> {
             text: crate::sifted::is_text(value),
             bits,
         }),
-        None => step(v, &early(&[], &[], 0, &[])),
+        None => step(v, &early(&[], &[], 0, &[])).or_else(|| also(v)),
     }
 }
 
 fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
     if let Some(key) = set_connection(v) {
-        return Some(Step::Connection(key.to_owned()));
+        return Some(Step::Connection {
+            key: key.to_owned(),
+            early: true,
+        });
     }
     match v {
         Visit::Expr(E::Island { value, back, .. }) => {

@@ -248,7 +248,7 @@ pub async fn coupon_printer_print(mut roll: Roll) -> laravel::Result<i64> {
 
 /// PHP: `App\Weaving\WeavingDesk::fault` (app/Weaving/WeavingDesk.php:64).
 pub async fn weaving_desk_fault(mut e: crate::errors::Exception) -> laravel::Result<crate::errors::Exception> {
-    let reason = (e.clone()).message.clone();
+    let reason = (e.clone()).text()?;
     return Ok(crate::errors::Exception::value(&["App\\Weaving\\WeavingFault", "RuntimeException", "Exception", "Throwable"], {
         let reason = crate::php_rt::Str::from(reason.clone().as_str());
         #[allow(unused_parens)]

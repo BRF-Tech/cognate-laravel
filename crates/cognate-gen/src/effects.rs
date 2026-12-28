@@ -18,6 +18,7 @@ use crate::body::worker::WorkerE;
 use crate::body::{E, S};
 use crate::ir::App;
 use crate::late::{self, Look, Step};
+use crate::open_stops::Open;
 use crate::sifted::Sift;
 
 /// How far a request has come.
@@ -307,6 +308,9 @@ impl<'a> Walk<'_, 'a> {
                 AppS::Try(t) => {
                     let body = self.list(source, &t.body, state, at);
                     let caught = either(either(body.on, body.out), Some(state)).unwrap_or(state);
+                    if caught.done && t.catches.iter().any(|c| c.foreign_fails_closed) {
+                        self.add(source, crate::open_stops::CATCH);
+                    }
                     let mut ends = body;
                     for c in &t.catches {
                         let one = self.list(source, &c.body, caught, at);
@@ -377,6 +381,7 @@ impl<'a> Walk<'_, 'a> {
         // What an expression does comes after the parts it is made of: (the first visit after
         // them, the effect).
         let mut due: Vec<(usize, Effect)> = Vec::new();
+        let mut others = Open::new(self.look.app());
         each(&mut |v| {
             due.retain(|&(at, effect)| {
                 if at <= n {
@@ -399,6 +404,12 @@ impl<'a> Walk<'_, 'a> {
             };
             due.extend(own);
             n += 1;
+            let more = others.why(v);
+            if state.done {
+                for why in more {
+                    self.add(source, &why);
+                }
+            }
             let settled = source == self.handler && self.sift.probe(v).is_some();
             let Some(step) = crate::body::step_of(v).filter(|_| !settled) else {
                 return;
@@ -521,4 +532,86 @@ pub fn note(report: &mut crate::report::Report, found: &BTreeMap<String, Vec<Str
                 .insert(DETAIL.to_owned(), serde_json::json!(reasons));
         }
     }
+}
+
+/// What the walk itself says of each operation of `ops` and of one sample of every other stop,
+/// after an effect. What a column's type may hold is `open_stops::column`'s.
+#[cfg(test)]
+pub(crate) fn counted(ops: &[String]) -> Vec<String> {
+    use crate::body::Ty;
+    use crate::body::coll::CollOp;
+    use crate::body::try_::{CatchS, ExcE, TryS};
+    use crate::body::upload::Upload;
+
+    let int = || Box::new(E::Int(1));
+    let text = || E::Var("text".into(), Ty::Str);
+    let app = |e| S::Expr(E::App(Box::new(e)));
+    let attempt = LoginE::Attempt {
+        model: "User".into(),
+        login: Box::new(text()),
+        password: Box::new(text()),
+        remember: Box::new(E::Bool(false)),
+    };
+    let samples = vec![
+        S::Expr(E::Func("trim".into(), vec![text()])),
+        app(AppE::Login(attempt)),
+        app(AppE::Clock {
+            op: "add_days",
+            args: vec![text(), E::Var("days".into(), Ty::Int)],
+        }),
+        app(AppE::ModelColl(Box::new(CollOp::JsonUnique(text())))),
+        app(AppE::PageState {
+            total: int(),
+            per_page: int(),
+            sides: 3,
+            query: false,
+            previous: int(),
+            next: int(),
+        }),
+        app(AppE::Upload(Upload {
+            of: int(),
+            key: "file".into(),
+            store: None,
+        })),
+        app(AppE::Exc(Box::new(ExcE::Message(E::Null)))),
+        S::Expr(E::Console(Box::new(ConsoleE::CacheForget(text())))),
+        S::Expr(E::ToJson(Box::new(E::Var("rate".into(), Ty::Float)))),
+        S::EndTenant(String::new()),
+        S::App(Box::new(AppS::Try(Box::new(TryS {
+            declared: Vec::new(),
+            body: Vec::new(),
+            catches: vec![CatchS {
+                classes: Vec::new(),
+                var: None,
+                body: Vec::new(),
+                foreign_fails_closed: true,
+            }],
+            error: String::new(),
+            models: Vec::new(),
+        })))),
+    ];
+    let app = App::default();
+    let look = Look::new(&app, Some("the HTTP client"));
+    let mut walk = Walk {
+        look: &look,
+        chain: Vec::new(),
+        sift: Sift::new(app.driver, "GET samples", &[], &[]),
+        handler: "",
+        reasons: Vec::new(),
+        open: BTreeSet::new(),
+        left: BTreeMap::new(),
+    };
+    let done = State {
+        done: true,
+        ..State::default()
+    };
+    walk.list("samples", &samples, done, 0);
+    walk.visits("samples", done, &|f| {
+        for op in ops {
+            f(Visit::Op { op, args: &[] });
+        }
+        f(Visit::View("a.view"));
+        f(Visit::Http);
+    });
+    walk.reasons
 }

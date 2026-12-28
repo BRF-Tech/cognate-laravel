@@ -13,7 +13,7 @@ pub(crate) fn infinite(f: f64) -> serde_json::Number {
 }
 
 /// PHP's `(string)` of a number of an array.
-pub(crate) fn number_text(n: &serde_json::Number) -> String {
+pub(crate) fn json_number_text(n: &serde_json::Number) -> String {
     const NEGATIVE: u64 = u64::MAX - 1;
     const NONE: u64 = u64::MAX - 2;
     match n.as_u64() {

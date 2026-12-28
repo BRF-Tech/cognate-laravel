@@ -2010,7 +2010,7 @@ pub const MARKS: &[Mark] = &[
     Mark {
         path: "bridgeapp/websession.go",
         at: "\t// PHP holds the session of a remembered visitor too.\n",
-        mark: "\tif !left.held && !touched.Held && (touched.FlashConsumed || php.Remembered(r)) {\n\t\tphp.Touch(r, \"PHP's session\")\n\t}\n",
+        mark: "\tif !left.held && !touched.Held && (touched.FlashConsumed || php.SentRememberCookie(r)) {\n\t\tphp.Touch(r, \"PHP's session\")\n\t}\n",
         sometimes: false,
     },
     // PHP answers the request instead, with its session as it was.

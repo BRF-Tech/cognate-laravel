@@ -141,3 +141,32 @@ fn every_effect_of_the_runtime_is_marked() {
     assert!(free.is_empty(), "no such effect any more: {free:?}");
     assert!(seen > 12, "{seen}");
 }
+
+/// The files of `php/` are one Go package, and which of them an app gets differs: a name two of them
+/// declare breaks only the app that gets both.
+#[test]
+fn no_two_files_of_the_php_package_declare_one_name() {
+    static NAME: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?m)^(?:func|type|var|const) (\w+)").unwrap());
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates/laravel-go/php");
+    let mut found: Vec<(String, String)> = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let file = path.file_name().unwrap().to_str().unwrap().to_owned();
+        if file.ends_with(".go") {
+            let text = std::fs::read_to_string(&path).unwrap();
+            found.extend(
+                NAME.captures_iter(&text)
+                    .map(|c| (c[1].to_owned(), file.clone())),
+            );
+        }
+    }
+    assert!(found.len() > 500, "only {} names", found.len());
+    found.sort();
+    // The generator takes the one of transaction.go out where queueing.go wraps it.
+    let twice: Vec<_> = found
+        .windows(2)
+        .filter(|w| w[0].0 == w[1].0 && !["TransactionValue", "init"].contains(&w[0].0.as_str()))
+        .collect();
+    assert!(twice.is_empty(), "{twice:#?}");
+}

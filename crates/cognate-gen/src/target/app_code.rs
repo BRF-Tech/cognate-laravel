@@ -784,7 +784,7 @@ fn exc_expr(e: &crate::body::try_::ExcE) -> String {
             )
         }
         ExcE::Raise(x) => format!("({}).raise()", top(x)),
-        ExcE::Message(x) => format!("({}).message.clone()", expr(x)),
+        ExcE::Message(x) => format!("({}).text()?", expr(x)),
         ExcE::Prop { of, name, int } => format!(
             "({}).prop_{}({})",
             expr(of),
@@ -1370,7 +1370,7 @@ pub fn app_expr(e: &AppE) -> String {
                 s = format!("crate::clock::at({s})");
             }
             if *json {
-                s = format!("crate::php::json_of({s})");
+                s = format!("crate::php::json_of({s})?");
             }
             s
         }
@@ -1387,7 +1387,7 @@ pub fn app_expr(e: &AppE) -> String {
             let read = if *time {
                 format!("crate::clock::at({read})")
             } else if *json {
-                format!("crate::php::json_of({read})")
+                format!("crate::php::json_of({read})?")
             } else {
                 read
             };

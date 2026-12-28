@@ -37,9 +37,8 @@ pub enum Step {
     Rows { model: String, path: String },
     /// It compares a value, a `text` or any other one, with an integer column of `bits` bits.
     Key { text: bool, bits: i64 },
-    /// It queries the connection this setting names. The same check runs before the body's first
-    /// write too.
-    Connection(String),
+    /// It queries the connection the setting `key` names. `early`: as below.
+    Connection { key: String, early: bool },
     /// It may answer 501. `early`: the same check runs before the body's first write too.
     Stop {
         why: String,
@@ -216,7 +215,7 @@ impl<'a> Look<'a> {
                 .then(|| sifted::KEY.to_owned())
                 .into_iter()
                 .collect(),
-            Step::Connection(key) => self.connection(key).into_iter().collect(),
+            Step::Connection { key, .. } => self.connection(key).into_iter().collect(),
             Step::Stop { proof, .. } if self.proven(*proof) => Vec::new(),
             Step::Stop { why, .. } => vec![why.clone()],
         }
@@ -283,7 +282,7 @@ impl<'a> Look<'a> {
                         if seen.lines_checked
                             && seen.open.is_empty()
                             && Some(why.as_str()) == self::why("trans_text") => {}
-                    Step::Connection(key) if now && entered => {
+                    Step::Connection { key, early } if now && (entered || !early) => {
                         if let Some(why) = self.connection(key) {
                             seen.add(&at, &why);
                         }
@@ -432,7 +431,7 @@ pub(crate) fn connection_settings(app: &App) -> BTreeSet<String> {
     let mut keys = BTreeSet::new();
     for stmts in bodies(app) {
         for step in crate::body::steps(stmts) {
-            if let Step::Connection(key) = step {
+            if let Step::Connection { key, .. } = step {
                 keys.insert(key);
             }
         }

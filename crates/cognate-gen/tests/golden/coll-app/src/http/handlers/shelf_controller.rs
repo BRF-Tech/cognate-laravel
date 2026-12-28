@@ -30,7 +30,7 @@ pub async fn card(Params(code): Params<String>) -> laravel::Result<Response> {
 pub async fn note(Params(code): Params<String>) -> laravel::Result<Response> {
     let book = match Book::query().filter(Book::title.eq(code.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Book", Vec::new())) };
     let entry = { let cognate_j0 = crate::php::opt_php_json(serde_json::json!({ "title": (crate::php::json_leaf(&(book.title.clone()))?), "path": ("a/b".to_owned()), "price": (crate::php::json_leaf(&(book.price))?) })); let mut cognate_row = laravel::model::create!(TrailEntry { action: "noted".to_owned(), actor: "api".to_owned(), changes: cognate_j0.clone(), created_at: Some(crate::clock::db_time(crate::clock::now())), updated_at: Some(crate::clock::db_time(crate::clock::now())), .. }).await?; cognate_row.changes = cognate_j0; cognate_row };
-    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(entry.id))?), "changes": (crate::php::json_finite(&(crate::php::json_of(entry.changes.clone())))?) })).checked()?.with_status(201))
+    Ok(Json(serde_json::json!({ "id": (crate::php::json_finite(&(entry.id))?), "changes": (crate::php::json_finite(&(crate::php::json_of(entry.changes.clone())?))?) })).checked()?.with_status(201))
 }
 
 /// PHP: `App\Http\Controllers\ShelfController@summary` (app/Http/Controllers/ShelfController.php:59).
@@ -143,5 +143,5 @@ pub async fn relabel(Params(name): Params<String>) -> laravel::Result<Response> 
         laravel::model::update!(Shelf::query().filter(Shelf::id.eq(shelf.id)) { labels: shelf.labels.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, shelf.updated_at) { cognate_now.clone() } else { shelf.updated_at.clone() } }).await?;
         shelf.updated_at = cognate_now;
     }
-    Ok(Json(serde_json::json!({ "labels": (crate::php::json_finite(&(crate::php::json_of(shelf.labels.clone())))?) })).checked()?.into_response())
+    Ok(Json(serde_json::json!({ "labels": (crate::php::json_finite(&(crate::php::json_of(shelf.labels.clone())?))?) })).checked()?.into_response())
 }
