@@ -26,9 +26,10 @@ final class Browser
 
     /**
      * @param  array<string, string>|null  $form
+     * @param  array{string, string}|null  $raw  the body as it is, after its type
      * @return array{status: int, location: string, kind: string, body: string, cookies: list<string>, xsrf: string}
      */
-    public function ask(int $port, string $page, bool $json = false, ?array $form = null, bool $keep = false, string $referer = ''): array
+    public function ask(int $port, string $page, bool $json = false, ?array $form = null, bool $keep = false, string $referer = '', ?array $raw = null): array
     {
         $headers = ['Host: localhost', 'User-Agent: lodge', 'Expect:', 'Accept: '.($json ? 'application/json' : 'text/html')];
         if ($referer !== '') {
@@ -41,6 +42,9 @@ final class Browser
         curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => 30, CURLOPT_PROXY => '']);
         if ($form !== null) {
             curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($form));
+        }
+        if ($raw !== null) {
+            curl_setopt_array($curl, [CURLOPT_POSTFIELDS => $raw[1], CURLOPT_HTTPHEADER => ["Content-Type: $raw[0]", ...$headers]]);
         }
         $answer = curl_exec($curl);
         if ($answer === false) {
@@ -805,6 +809,50 @@ foreach ((array) ($options['left'] ?? []) as $program) {
             $check($got['stub']['status'] === 501, "$case, $name without its routes left to PHP: {$short($got['stub'])}");
         }
     }
+    // The app's own form: what its code reads as PHP does it answers. PHP answers the rest of the requests,
+    // which it gets once and whole, before the program asked for the session.
+    $box = function (array $fields): array {
+        $parts = array_map(fn ($name, $value) => "--Box\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n", array_keys($fields), $fields);
+
+        return ['multipart/form-data; boundary=Box', implode('', $parts)."--Box--\r\n"];
+    };
+    foreach ([
+        'a title' => [['title' => 'Bread'], false, 'Pinned: Bread'],
+        'no title' => [['title' => ''], false, 'The title field is required.'],
+        'a title in a multipart form' => [['title' => 'Bread'], true, 'Pinned: Bread'],
+        'no title in a multipart form' => [['title' => ''], true, 'The title field is required.'],
+    ] as $case => [$fields, $multipart, $shown]) {
+        $got = [];
+        foreach (['php' => $php, 'left' => (int) $port] as $who => $at) {
+            [$browser, $email, $id] = $visitor($states[0]);
+            $fields['_token'] = $open($browser->cookies['XSRF-TOKEN']);
+            $from = $logged();
+            $sent = $multipart
+                ? $browser->ask($at, '/board', keep: true, referer: 'http://localhost/board', raw: $box($fields))
+                : $browser->ask($at, '/board', form: $fields, keep: true, referer: 'http://localhost/board');
+            $made = $calls($from);
+            $lines = file_get_contents($options['log'], offset: $from);
+            $whole = max(substr_count($lines, ' POST /board'), substr_count($lines, ' [POST] URI: /board'));
+            if ($who === 'left') {
+                $check($multipart ? $whole === 1 && $made === '0+0' : $whole === 0 && str_starts_with($made, '1+0'), "$case, $name: PHP answered $whole requests, $made calls");
+            }
+            $first = $browser->ask((int) $port, '/board', keep: true);
+            $again = $browser->ask((int) $port, '/board', keep: true);
+            $check(str_contains($first['body'], $shown) && ! str_contains($again['body'], $shown), "$case, $name, $who: the board shows it ".substr_count($first['body'], $shown).' and '.substr_count($again['body'], $shown).' times');
+            $got[$who] = [$plain($sent, $email, $id), $plain($first, $email, $id)];
+            $forget($email);
+        }
+        $check($got['left'] === $got['php'], "$case, $name: {$short($got['left'][0])}, PHP {$short($got['php'][0])}");
+    }
+    [$browser, $email] = $visitor($states[0]);
+    foreach (['{', '{"title": "Bread"', "{\"title\": \"\xFF\"}"] as $body) {
+        $from = $logged();
+        $refused = $browser->ask((int) $port, '/board', true, raw: ['application/json', $body]);
+        usleep(30_000);
+        $lines = file_get_contents($options['log'], offset: $from);
+        $check($refused['status'] === 400 && $lines === '', "a body that isn't JSON, $name: {$short($refused)}, PHP's log: $lines");
+    }
+    $forget($email);
     // The page at the same path stays the program's.
     [$browser, $email] = $visitor($states[4]);
     $from = $logged();
