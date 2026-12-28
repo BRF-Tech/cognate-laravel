@@ -87,7 +87,7 @@ answers() {
   return 1
 }
 (cd "$work/app" && "${php_env[@]}" php artisan migrate --force --quiet)
-(cd "$work/app/public" && exec "${php_env[@]}" PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8410 \
+(cd "$work/app/public" && exec "${php_env[@]}" PHP_CLI_SERVER_WORKERS=4 php -d upload_max_filesize=64M -d post_max_size=64M -S 127.0.0.1:8410 \
   ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php) > "$work/php.log" 2>&1 &
 pids+=("$!")
 answers 8410
@@ -110,6 +110,8 @@ answers 8440
 
 livewire="$(php -r 'echo substr(hash("sha256", getenv("APP_KEY")."livewire-endpoint"), 0, 8);')"
 printf 'a file' > "$work/file.txt"
+# Over the 2 MiB a form without files may have.
+head -c 3145728 /dev/zero > "$work/large.bin"
 failed=0
 # ask <port> <path> <curl options..>: the status, and what PHP was asked for it
 ask() {
@@ -117,6 +119,7 @@ ask() {
 }
 update=(-H 'Content-Type: application/json' -H 'X-Livewire: 1' --data '{"components":[]}')
 upload=(-F "files[]=@$work/file.txt")
+large=(-F "files[]=@$work/large.bin")
 direct_update="$(ask 8410 "/livewire-$livewire/update" "${update[@]}")"
 direct_upload="$(ask 8410 "/livewire-$livewire/upload-file" "${upload[@]}")"
 echo "PHP itself: update $direct_update, upload $direct_upload"
@@ -127,14 +130,14 @@ for status in "$direct_update" "$direct_upload"; do
 done
 for front in rust:8421 go:8431 connector:8440; do
   name="${front%:*}" port="${front#*:}"
-  for what in update upload; do
+  for what in update upload large; do
     path="/livewire-$livewire/update"
     options=("${update[@]}")
     want="$direct_update"
-    if [ "$what" = upload ]; then
+    if [ "$what" != update ]; then
       path="/livewire-$livewire/upload-file"
-      options=("${upload[@]}")
       want="$direct_upload"
+      [ "$what" = upload ] && options=("${upload[@]}") || options=("${large[@]}")
     fi
     before="$(grep -cF "/forward$path" "$work/php.log" || true)"
     got="$(ask "$port" "$path" "${options[@]}")"
