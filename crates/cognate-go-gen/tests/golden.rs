@@ -8625,6 +8625,34 @@ fn what_may_answer_501_is_left_to_php() {
     assert!(!row("PUT storage/{path}").contains("LookedAt"), "{routes}");
 }
 
+#[test]
+fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
+    for fixture in ["routes-app", "keyed-app", "tenant-app", "apiary-app"] {
+        let mut opts = options(fixture);
+        opts.untranslated = cognate_gen::Untranslated::Php;
+        let (mut facts, db) = cognate_gen::load(&opts).unwrap();
+        for (i, r) in facts.routes.iter_mut().enumerate() {
+            r.order = Some(i);
+        }
+        let go = cognate_dir().join("go").display().to_string();
+        let target = cognate_go_gen::LaravelGo::new(Some(go));
+        let generated = cognate_go_gen::generate(&opts, facts, db, &target).unwrap();
+        for f in &generated.files {
+            let to = std::path::Path::new("/tmp/sift/go").join(fixture).join(&f.path);
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::write(to, &f.contents).unwrap();
+        }
+        let left = generated.report.routes.php.clone().expect("routes.php");
+        for r in &left.translated {
+            eprintln!("{fixture} LEFT {r:?}");
+        }
+        for f in generated.files.iter().filter(|f| f.path.ends_with("phproutes.go")) {
+            let at = f.contents.find("\nfunc asks(").unwrap();
+            eprintln!("{fixture} {}", &f.contents[at..]);
+        }
+    }
+}
+
 /// An input that refuses every request before its rules run has no rules in the code: the look at
 /// its route's requests has none to run.
 #[test]

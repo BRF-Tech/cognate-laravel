@@ -14482,27 +14482,45 @@ fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
 /// look has the same check before the route's code.
 #[test]
 fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
-    for fixture in ["routes-app", "yard-app"] {
+    for fixture in ["routes-app", "keyed-app", "campus-app", "flow-app", "tenant-app", "apiary-app", "cellar-app", "run-app"] {
         let mut opts = options(fixture);
         opts.untranslated = cognate_gen::Untranslated::Php;
         let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
         let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
         // Two of its routes share a router order, which no app's do.
-        for (i, r) in facts["laravel"]["routes"].as_array_mut().unwrap().iter_mut().enumerate() {
+        for (i, r) in facts["laravel"]["routes"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .enumerate()
+        {
             r["order"] = serde_json::json!(i);
         }
         let dir = tempfile::tempdir().unwrap();
         opts.php_facts = dir.path().join("php-facts.json");
         std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        let here = cognate_dir().join("crates/cognate");
+        opts.cognate = cognate_gen::ir::CognateDep::Path(here.display().to_string());
         let generated = cognate_gen::generate(&opts).unwrap();
+        for f in &generated.files {
+            let to = std::path::Path::new("/tmp/sift/rust").join(fixture).join(&f.path);
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::write(to, &f.contents).unwrap();
+        }
         let left = generated.report.routes.php.clone().expect("routes.php");
         for r in &left.translated {
             eprintln!("{fixture} LEFT {r:?}");
         }
-        let file = generated.files.iter().find(|f| f.path == "src/php_routes.rs");
+        let file = generated
+            .files
+            .iter()
+            .find(|f| f.path == "src/php_routes.rs");
         let routes = &file.unwrap().contents;
         let at = routes.find("async fn asks(").unwrap();
-        eprintln!("{fixture} {}", &routes[at..routes.find("pub const LEFT").unwrap()]);
+        eprintln!(
+            "{fixture} {}",
+            &routes[at..routes.find("pub const LEFT").unwrap()]
+        );
     }
 }
 

@@ -187,8 +187,7 @@ impl Plan {
                         whys.iter()
                             .any(|w| w.split_once(": ").is_some_and(|(_, w)| w == why))
                     });
-                    !left
-                        && matches!(asked.get(&id), Some(Ok(asks)) if asks.settled.contains(why))
+                    !left && matches!(asked.get(&id), Some(Ok(asks)) if asks.settled.contains(why))
                 })
         };
         for u in report.units.iter().filter(|u| u.kind == Kind::Route) {
@@ -252,9 +251,8 @@ impl Plan {
             .zip(&table.routes)
             .map(|(r, t)| {
                 let probed = matches!(asked.get(&t.id), Some(Ok(a)) if !a.probes.is_empty());
-                let reads = (front.reads_all && !raw.contains(&t.id))
-                    || inputs.contains(&t.id)
-                    || probed;
+                let reads =
+                    (front.reads_all && !raw.contains(&t.id)) || inputs.contains(&t.id) || probed;
                 reads && t.owner != PHP && !hidden(r)
             })
             .collect();

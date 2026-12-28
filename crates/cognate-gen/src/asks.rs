@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::body::walk::{Visit, each_call, each_call_in_stmts};
-use crate::body::{Absent, AppE, AppS, Body, E, HParam, InputRead, S, Ty};
+use crate::body::{Absent, AppE, AppS, E, HParam, InputRead, S, Ty};
 use crate::ir::{App, Input, PhpRule};
 use crate::late;
 use crate::sifted::{Probe, Sift};
@@ -40,7 +40,10 @@ pub struct Asks {
 pub enum Size {
     Fixed(i64),
     /// `$request->integer('key', $default)`.
-    Sent { key: String, default: i64 },
+    Sent {
+        key: String,
+        default: i64,
+    },
 }
 
 /// A validated input.

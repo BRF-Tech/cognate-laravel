@@ -2114,7 +2114,10 @@ fn asks_go(app: &App) -> String {
             let size = match size {
                 Size::Fixed(size) => size.to_string(),
                 Size::Sent { key, default } => {
-                    format!("php.InputInteger(php.InputOpt(r, {}), {default})", quote(key))
+                    format!(
+                        "php.InputInteger(php.InputOpt(r, {}), {default})",
+                        quote(key)
+                    )
                 }
             };
             let _ = writeln!(
@@ -2140,7 +2143,11 @@ fn asks_go(app: &App) -> String {
                     "\t\tif _, _, err := {judge}; err != nil {{\n\t\t\treturn err\n\t\t}}"
                 );
             } else {
-                let name = if fields.contains("(valid, ") { "valid" } else { "_" };
+                let name = if fields.contains("(valid, ") {
+                    "valid"
+                } else {
+                    "_"
+                };
                 let _ = writeln!(
                     reads,
                     "\t\t{name}, passes, err := {judge}\n\t\tif err != nil {{\n\t\t\treturn err\n\t\t}}\n\t\tif passes {{\n{fields}\t\t}}"
@@ -2161,7 +2168,8 @@ fn asks_go(app: &App) -> String {
             .iter()
             .filter(|(name, _)| {
                 let called = [format!(" := {name}("), format!("({name}(")];
-                called.iter().any(|call| cases.contains(call)) || cases.contains(&format!("(r, {name}("))
+                called.iter().any(|call| cases.contains(call))
+                    || cases.contains(&format!("(r, {name}("))
             })
             .map(|(_, code)| *code)
             .collect::<String>()

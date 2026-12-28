@@ -626,7 +626,11 @@ fn asks(app: &App) -> String {
             if fields.is_empty() {
                 let _ = writeln!(reads, "            {judge};");
             } else {
-                let name = if fields.contains("valid.") { "valid" } else { "_" };
+                let name = if fields.contains("valid.") {
+                    "valid"
+                } else {
+                    "_"
+                };
                 let _ = writeln!(
                     reads,
                     "            if let Some({name}) = {judge} {{\n{fields}            }}"

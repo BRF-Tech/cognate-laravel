@@ -218,11 +218,7 @@ impl<'a> Sift<'a> {
 
     /// Every check of the look for `stmts`, and why the code would stop without them. `valid`: the
     /// first statement that runs only once the input is valid.
-    pub fn probes(
-        &self,
-        stmts: &[S],
-        valid: Option<usize>,
-    ) -> (BTreeSet<Probe>, BTreeSet<String>) {
+    pub fn probes(&self, stmts: &[S], valid: Option<usize>) -> (BTreeSet<Probe>, BTreeSet<String>) {
         let (mut probes, mut whys) = (BTreeSet::new(), BTreeSet::new());
         for (i, s) in stmts.iter().enumerate() {
             crate::body::walk::each_call_in_stmts(std::slice::from_ref(s), &mut |v| {

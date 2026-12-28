@@ -756,7 +756,10 @@ mod tests {
             let request = Request::from_http(request.body(Body::empty()).unwrap());
             routes.parameter(note.id, &request, name)
         };
-        assert_eq!(read("/notes/%200x1F?note=2", "note").as_deref(), Some(" 0x1F"));
+        assert_eq!(
+            read("/notes/%200x1F?note=2", "note").as_deref(),
+            Some(" 0x1F")
+        );
         assert_eq!(read("/notes/7/2/", "page").as_deref(), Some("2"));
         assert_eq!(read("/notes/7", "page"), None);
         assert_eq!(read("/notes/7", "other"), None);
