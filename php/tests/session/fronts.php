@@ -171,8 +171,10 @@ if ($looks['POST /board'] ?? false) {
     foreach (['{', '{"title": "Bread"', "{\"title\": \"\xFF\"}"] as $body) {
         $from = $size($options['php-log']);
         $refused = $through($visitor, '/board', $body, true, ['Content-Type: application/json']);
-        $asked = $since($options['php-log'], $from);
-        $check($refused['status'] === 400 && $asked === '', "a body that isn't JSON: {$short($refused)}, PHP's log: $asked");
+        // The connector asks PHP's health every two seconds, whatever is requested.
+        preg_match_all('~(?:\[[A-Z]+\] URI: | [A-Z]+ )(/\S*)~', $since($options['php-log'], $from), $requests);
+        $asked = implode(' ', array_diff($requests[1], ['/_cognate-bridge/health']));
+        $check($refused['status'] === 400 && $asked === '', "a body that isn't JSON: {$short($refused)}, PHP was asked $asked");
     }
 }
 
