@@ -161,7 +161,9 @@ impl Untranslated {
         match value {
             "php" => Ok(Self::Php),
             "501" => Ok(Self::Stub),
-            other => Err(format!("--untranslated takes `php` or `501`, not `{other}`")),
+            other => Err(format!(
+                "--untranslated takes `php` or `501`, not `{other}`"
+            )),
         }
     }
 }
@@ -247,9 +249,8 @@ pub fn generate_with(
         name: "rust",
         http: None,
     };
-    let analyze = |options: &Options, facts, db| {
-        analyze_with_models(options, facts, db, ModelRules::Rust)
-    };
+    let analyze =
+        |options: &Options, facts, db| analyze_with_models(options, facts, db, ModelRules::Rust);
     php_routes::settle(options, facts, db, front, &analyze, &render_rust)
 }
 
