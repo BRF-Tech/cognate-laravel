@@ -199,11 +199,12 @@ for mode in $MODES; do
     go)
       echo "== the go/ module, php artisan serve on TCP"
       export COGNATE_CONNECTOR_TABLE="$work/routes.signed.json"
+      export MEDIA_EXAMPLE_SESSION_KEYS=cognate_go_e2e_note,password_hash_web
       serve_tcp
       external_ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
       [ -z "$external_ip" ] || export COGNATE_GO_E2E_EXTERNAL_URL="http://$external_ip:8000"
       run_go_e2e || { tail -n 40 "$work/serve.log"; tail -n 20 storage/logs/laravel.log; tail -n 20 "$work/worker.log"; exit 1; }
-      unset COGNATE_CONNECTOR_TABLE
+      unset COGNATE_CONNECTOR_TABLE MEDIA_EXAMPLE_SESSION_KEYS
       stop_server
       ;;
     uds)
