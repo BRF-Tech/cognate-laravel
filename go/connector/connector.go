@@ -502,8 +502,8 @@ func (c *Connector) toPHP(w http.ResponseWriter, r *http.Request, decision Decis
 // reroutes are the reasons an app may send a request back for, and the fallback PHP gets it with.
 var reroutes = map[string]string{"flash_pending": FallbackReroute, "input": FallbackInput}
 
-// multipart reports whether a request's body is a multipart form.
-func multipart(header http.Header) bool {
+// multipartForm reports whether a request's body is a multipart form.
+func multipartForm(header http.Header) bool {
 	media, _, _ := strings.Cut(header.Get("Content-Type"), ";")
 
 	return strings.HasPrefix(asciiLower(strings.TrimSpace(media)), "multipart/")
@@ -519,7 +519,7 @@ func (c *Connector) toUpstream(w http.ResponseWriter, r *http.Request, decision 
 		return
 	}
 	held := (decision.Session || decision.Input) && b.whole(c.cfg.ReplayMaxBody)
-	if decision.Input && (!held || multipart(r.Header)) {
+	if decision.Input && (!held || multipartForm(r.Header)) {
 		// The app reads neither: it would send the request back, and only a held one can be sent
 		// again.
 		c.toPHP(w, r, Decision{Owner: PHP, Fallback: FallbackInput}, client, b, replay)

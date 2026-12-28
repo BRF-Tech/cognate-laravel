@@ -342,12 +342,12 @@ func TestInputOnlyPHPCanJudgeGoesToPHP(t *testing.T) {
 		status            int
 		asked, forwards   int
 	}{
-		"the owner answers":              {form, "title=x", "", 200, 1, 0},
-		"the owner sends it back":        {form, "title=x", "input", 200, 1, 1},
-		"another reason":                 {form, "title=x", "other", 502, 1, 0},
-		"JSON that doesn't parse":        {"application/json", "{", "input", 400, 1, 0},
-		"a body the connector can't hold": {form, large, "input", 200, 0, 1},
-		"a multipart form":               {`Multipart/form-data; boundary=B`, "--B\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nx\r\n--B--\r\n", "input", 200, 0, 1},
+		"the owner answers":       {form, "title=x", "", 200, 1, 0},
+		"the owner sends it back": {form, "title=x", "input", 200, 1, 1},
+		"another reason":          {form, "title=x", "other", 502, 1, 0},
+		"JSON that doesn't parse": {"application/json", "{", "input", 400, 1, 0},
+		"a body not held":         {form, large, "input", 200, 0, 1},
+		"a multipart form":        {`Multipart/form-data; boundary=B`, "--B\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nx\r\n--B--\r\n", "input", 200, 0, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarnessWithTable(t, nil, nil, func(document map[string]any) {
