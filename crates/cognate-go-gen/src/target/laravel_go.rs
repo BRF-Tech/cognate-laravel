@@ -2010,7 +2010,11 @@ fn bridge_go(app: &App) -> String {
             "// forward lists the forwarded prefixes. COGNATE_BRIDGE_FORWARD adds to them.\nvar forward = []string{\n",
         );
         for f in &app.bridge.forward {
-            let _ = writeln!(list, "\t{},", quote(&cognate_gen::bridge_php::written_prefix(f)));
+            let _ = writeln!(
+                list,
+                "\t{},",
+                quote(&cognate_gen::bridge_php::written_prefix(f))
+            );
         }
         list.push_str("}\n\n");
         for (at, with) in [
@@ -3632,7 +3636,11 @@ fn bridge_env(bridge: &BridgeWiring) -> String {
     if !bridge.is_used() {
         return String::new();
     }
-    let prefixes: Vec<String> = bridge.forward.iter().map(cognate_gen::bridge_php::written_prefix).collect();
+    let prefixes: Vec<String> = bridge
+        .forward
+        .iter()
+        .map(cognate_gen::bridge_php::written_prefix)
+        .collect();
     format!(
         "# The PHP app, for the bridge: a Unix socket (unix:///run/php/app.sock) or loopback HTTP.\nCOGNATE_BRIDGE_URL=http://127.0.0.1:8000\n# The routes a package owns (http_forward); the PHP app's cognate-bridge.forward.prefixes\n# must list them too.\nCOGNATE_BRIDGE_FORWARD={}\n",
         prefixes.join(",")

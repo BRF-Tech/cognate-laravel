@@ -1210,10 +1210,9 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
                     "the report names more than one route `{label}` (different domains)"
                 )),
             ),
-            Throttle::None if r.uri.contains(LIVEWIRE_KEY) => (
-                None,
-                Some("its path is computed from `APP_KEY`".to_owned()),
-            ),
+            Throttle::None if r.uri.contains(LIVEWIRE_KEY) => {
+                (None, Some("its path is computed from `APP_KEY`".to_owned()))
+            }
             Throttle::None => (None, None),
         };
         let session = crate::routes::starts_session(r);
@@ -2031,10 +2030,7 @@ mod tests {
         ]);
         let t = compile_for(&routes, &report, &[], None).unwrap();
         assert!(t.routes.iter().all(|r| r.owner == PHP));
-        assert_eq!(
-            t.routes[0].regex,
-            r"(?s)^/livewire\-@livewire_key@/update$"
-        );
+        assert_eq!(t.routes[0].regex, r"(?s)^/livewire\-@livewire_key@/update$");
         assert!(!t.routes[0].approx);
         assert_eq!(t.routes[1].regex, "(?s)^/files/[^/]+/show$");
         assert!(t.routes[1].approx);

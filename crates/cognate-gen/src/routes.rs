@@ -1875,15 +1875,12 @@ fn under(uri: &str, prefix: &str) -> bool {
 /// Whether a segment of a path is computed from `APP_KEY`, so no literal prefix has it. Livewire's own
 /// first segment is one the bridge can write (`{livewire}`).
 fn keyed(at: usize, segment: &str) -> bool {
-    let livewire = at == 0
-        && segment.strip_prefix("livewire-") == Some(crate::connector::LIVEWIRE_KEY);
+    let livewire =
+        at == 0 && segment.strip_prefix("livewire-") == Some(crate::connector::LIVEWIRE_KEY);
     !livewire
-        && [
-            crate::connector::LIVEWIRE_KEY,
-            crate::connector::APP_KEY,
-        ]
-        .iter()
-        .any(|token| segment.contains(token))
+        && [crate::connector::LIVEWIRE_KEY, crate::connector::APP_KEY]
+            .iter()
+            .any(|token| segment.contains(token))
 }
 
 /// The `http_forward` prefixes: for each package route, the shortest run of its leading

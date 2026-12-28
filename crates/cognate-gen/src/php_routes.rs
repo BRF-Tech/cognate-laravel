@@ -100,7 +100,12 @@ fn keyed(routes: &[PhpRoute]) -> Vec<String> {
     let ids: Vec<String> = routes
         .iter()
         .filter(|r| r.uri.contains(connector::APP_KEY))
-        .map(|r| format!("`{}`", connector::route_id(&r.methods, r.domain.as_deref(), &r.uri)))
+        .map(|r| {
+            format!(
+                "`{}`",
+                connector::route_id(&r.methods, r.domain.as_deref(), &r.uri)
+            )
+        })
         .collect();
     if ids.is_empty() {
         return Vec::new();
@@ -223,8 +228,7 @@ impl Plan {
             .iter()
             .zip(&table.routes)
             .map(|(r, t)| {
-                let reads =
-                    (front.reads_all && !raw.contains(&t.id)) || inputs.contains(&t.id);
+                let reads = (front.reads_all && !raw.contains(&t.id)) || inputs.contains(&t.id);
                 reads && t.owner != PHP && !hidden(r)
             })
             .collect();
