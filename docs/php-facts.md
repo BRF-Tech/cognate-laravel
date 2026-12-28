@@ -56,16 +56,20 @@ It writes one JSON file, schema `cognate.php-facts/1`, which the auditor takes w
 
 ## Quick start
 
-brf-tech/cognate-laravel is in beta and not on Packagist yet; run the command from a checkout of this
-repository. Nothing is installed into the app itself:
+Install the package in the app as a development dependency. Name the version, because Composer doesn't
+pick a beta by itself:
+
+```sh
+composer require --dev brf-tech/cognate-laravel:0.1.0-beta.1
+php vendor/bin/cognate-facts . --out php-facts.json
+```
+
+Or run the command from a checkout of this repository. Then nothing is installed into the app:
 
 ```sh
 php /path/to/cognate/php/bin/cognate-facts /path/to/app --out php-facts.json
 php /path/to/cognate/php/bin/cognate-facts /path/to/app --out php-facts.json --run-tests   # also record lazy loading
 ```
-
-Once the package is published, `composer require --dev brf-tech/cognate-laravel` makes it
-`vendor/bin/cognate-facts`.
 
 The app directory is **only read**. The command copies the app to a work directory and does
 everything there (see [What it runs](#what-it-runs)). PHP 8.3 or newer and Composer are needed;
@@ -262,8 +266,8 @@ All three give the same answer on a small app, so the choice rests on what happe
   lists the packages that needed it). Only the copy's `composer.json` and `composer.lock` change.
 
 brf-tech/cognate-laravel is required at `Cognate::VERSION` from a path repository
-(`options.versions` pins the version, `symlink: true`), so neither Packagist nor a published
-release is involved, and the copy uses the very code that runs the command.
+(`options.versions` pins the version, `symlink: true`), so Packagist isn't
+involved, and the copy uses the very code that runs the command.
 
 ## PHPStan level
 

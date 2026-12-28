@@ -1,9 +1,9 @@
 {
     "name": "brf-tech/cognate-laravel",
-    "description": "Cognate for Laravel: the PHP side of the Laravel PHP to Laravel Rust bridge and converter (beta)",
+    "description": "Cognate for Laravel: the PHP side of the bridge and converter from Laravel PHP to Laravel Rust and Laravel Go (beta)",
     "type": "library",
     "license": "MIT",
-    "keywords": ["laravel", "rust", "laravel-rust", "migration", "bridge", "converter", "phpstan", "larastan"],
+    "keywords": ["laravel", "rust", "go", "laravel-rust", "laravel-go", "migration", "bridge", "converter", "phpstan", "larastan"],
     "homepage": "https://github.com/brf-tech/cognate-laravel",
     "authors": [
         {

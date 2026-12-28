@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Cognate;
 
 /**
- * Cognate for Laravel: PHP side of the Laravel PHP to Laravel Rust bridge.
+ * Cognate for Laravel: the PHP side of the bridge and converter to Laravel Rust and Laravel Go.
  *
  * Beta. Phase 1: the auditor's PHP side, `vendor/bin/cognate-facts` (PHPStan + Larastan
  * type facts, route:list, model:show and the optional lazy-loading recorder; see

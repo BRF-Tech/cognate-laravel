@@ -156,8 +156,8 @@ then any `partial` trigger; then the layer's default.
 ## php-facts
 
 Types, routes and models need the booted app, so they come from the PHP side of Cognate:
-`php/bin/cognate-facts` in this repository, `vendor/bin/cognate-facts` once the Composer package `brf-tech/cognate-laravel` is published (see
-[php-facts.md](php-facts.md)). It writes `php-facts.json` (schema `cognate.php-facts/1`);
+`php/bin/cognate-facts` in this repository, or `vendor/bin/cognate-facts` in an app that
+requires the Composer package `brf-tech/cognate-laravel` (see [php-facts.md](php-facts.md)). It writes `php-facts.json` (schema `cognate.php-facts/1`);
 `--php-facts` merges it:
 
 - **types**: the share of `mixed` parameter, return and property types, and the 20 files with

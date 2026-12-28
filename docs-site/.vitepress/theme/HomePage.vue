@@ -1,10 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useData } from 'vitepress'
 import Tabs from './Tabs.vue'
 import { data } from './samples.data.js'
-
-const { theme } = useData()
 
 const cases = [
   {
@@ -41,8 +38,8 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
           <a class="button" href="/docs/getting-started">Get started</a>
           <a class="button quiet" href="https://github.com/BRF-Tech/cognate-laravel">View on GitHub</a>
         </p>
-        <p v-if="theme.prerelease" class="status">
-          Beta. Not for production yet. You build it from source.
+        <p class="status">
+          Beta. Run generated code against test data, and compare every route with PHP before you rely on it.
         </p>
       </div>
       <figure class="cognates">

@@ -59,7 +59,8 @@ export default {
   async load() {
     const { markdown } = globalThis.VITEPRESS_CONFIG
     const md = await createMarkdownRenderer(repo, markdown, '/')
-    const readme = read('README.md')
+    // The README names its pages in full, for crates.io and Packagist. Here they are this site's own.
+    const readme = read('README.md').replaceAll(`${github}/blob/main/docs/`, 'docs/')
     const table = readme.match(/^\| \| Laravel Rust .*(?:\n\|.*)+/m)
     if (!table) throw new Error('README.md: the coverage table is gone')
     // The note that opens "2. Convert". Its links are README anchors: keep their text only.

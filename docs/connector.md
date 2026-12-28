@@ -3,7 +3,7 @@
 > **Status: design decided, step A in progress.** Every identifier carries the product's name,
 > Cognate for Laravel (`cognate.routes/1`, `X-Cognate-*`, `COGNATE_CONNECTOR_*`, the
 > `cognate.bridge/1` protocol, the `Cognate\` namespace, the crates). The table's format, the
-> signing contexts and the headers below can still change before the first release.
+> signing contexts and the headers below can still change before 1.0.
 
 The connector is one routing layer for a Laravel app that runs in several languages: the PHP
 app as it is, a Laravel Rust app generated from it, a Laravel Go app, and later targets. It is
