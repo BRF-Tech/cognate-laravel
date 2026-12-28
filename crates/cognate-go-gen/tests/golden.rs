@@ -8628,7 +8628,25 @@ fn what_may_answer_501_is_left_to_php() {
 
 #[test]
 fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
-    for fixture in ["routes-app", "keyed-app", "tenant-app", "apiary-app"] {
+    const CHECKS: [(&str, &[(&str, &str)], &[&str]); 2] = [
+        (
+            "routes-app",
+            &[
+                ("GET|HEAD api/pages/books", "php.InputInteger(php.InputOpt(r, \"per_page\"), 15)"),
+                ("POST api/hampers/crew", "ids(php.InputRaw(valid, \"skills\", true))"),
+                ("POST api/hampers/seal", "password(php.InputRaw(valid, \"word\", true))"),
+                ("POST api/parcels", "aCase(php.InputRaw(valid, \"state\", true), "),
+            ],
+            // Its text is trimmed: the look doesn't have the value the column gets.
+            &["POST api/hampers/pack"],
+        ),
+        (
+            "keyed-app",
+            &[("GET|HEAD api/posts-by-id/{post}", "key(r, leftRoutes().Parameter(r.Request, id, \"post\"), 64, \"eq\")")],
+            &[],
+        ),
+    ];
+    for (fixture, checks, left_out) in CHECKS {
         let mut opts = options(fixture);
         opts.untranslated = cognate_gen::Untranslated::Php;
         let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
@@ -8650,12 +8668,16 @@ fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
             std::fs::write(to, &f.contents).unwrap();
         }
         let left = generated.report.routes.php.clone().expect("routes.php");
-        for r in &left.translated {
-            eprintln!("{fixture} LEFT {r:?}");
+        let file = generated.files.iter().find(|f| f.path == "bridgeapp/phproutes.go");
+        let routes = &file.unwrap().contents;
+        for (id, check) in checks {
+            assert!(left.looked_at.iter().any(|l| l == id), "{id}: {left:?}");
+            let arm = routes.split(&format!("\tcase \"{id}\":\n")).nth(1);
+            let arm = arm.unwrap_or_else(|| panic!("{id}")).split("\n\tcase ").next();
+            assert!(arm.unwrap().contains(check), "{id}: {arm:?}");
         }
-        for f in generated.files.iter().filter(|f| f.path.ends_with("phproutes.go")) {
-            let at = f.contents.find("\nfunc asks(").unwrap();
-            eprintln!("{fixture} {}", &f.contents[at..]);
+        for id in left_out {
+            assert!(left.translated.iter().any(|r| r.route == *id), "{id}: {left:?}");
         }
     }
 }

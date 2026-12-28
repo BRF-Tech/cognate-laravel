@@ -4890,8 +4890,13 @@ fn native_csrf_used(app: &App) -> bool {
 
 /// Whether the app carries `src/http/php_input.rs` (and arms it): a route reads its input, or
 /// something in the crate reads the request's input (a validated input, a middleware or a
-/// handler that reads it).
+/// handler that reads it), or the look at a request for a route PHP may get judges its body.
 pub(super) fn carries_php_input(app: &App) -> bool {
+    app.bridge.looks() || reads_input(app)
+}
+
+/// [`carries_php_input`] for what the app's own code reads.
+fn reads_input(app: &App) -> bool {
     !input_routes(app, false).is_empty()
         || !app.inputs.is_empty()
         || app
@@ -4912,7 +4917,7 @@ pub(super) fn carries_php_input(app: &App) -> bool {
 /// Laravel's 404 page). Where the `web` group keeps laravel-rust's CSRF check (no PHP session), the
 /// check reads `_token` from the query too (boot_php_input_csrf.rs). Any other app has none.
 fn php_input_boot(app: &App, refuses_404: bool) -> Option<String> {
-    if !carries_php_input(app) {
+    if !reads_input(app) {
         return None;
     }
     let (method, uri) = app.routes.web.iter().find_map(|r| {

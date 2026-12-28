@@ -14483,7 +14483,25 @@ fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
 /// look has the same check before the route's code.
 #[test]
 fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
-    for fixture in ["routes-app", "keyed-app", "campus-app", "flow-app", "tenant-app", "apiary-app", "cellar-app", "run-app"] {
+    const CHECKS: [(&str, &[(&str, &str)], &[&str]); 2] = [
+        (
+            "routes-app",
+            &[
+                ("GET|HEAD api/pages/books", "let size = crate::php::input_integer(size, 15)?;"),
+                ("POST api/hampers/crew", "crate::php::ids_fit(valid.value(\"skills\")?)"),
+                ("POST api/hampers/seal", "password(valid.value(\"word\")?)?;"),
+                ("POST api/parcels", "case::<crate::models::ParcelState>(valid.value(\"state\")?)?;"),
+            ],
+            // Its text is trimmed: the look doesn't have the value the column gets.
+            &["POST api/hampers/pack"],
+        ),
+        (
+            "keyed-app",
+            &[("GET|HEAD api/posts-by-id/{post}", "crate::php::int_key(FRONT.parameter(\"GET|HEAD api/posts-by-id/{post}\", request, \"post\")")],
+            &[],
+        ),
+    ];
+    for (fixture, checks, left_out) in CHECKS {
         let mut opts = options(fixture);
         opts.untranslated = cognate_gen::Untranslated::Php;
         let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
@@ -14509,19 +14527,17 @@ fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
             std::fs::write(to, &f.contents).unwrap();
         }
         let left = generated.report.routes.php.clone().expect("routes.php");
-        for r in &left.translated {
-            eprintln!("{fixture} LEFT {r:?}");
-        }
-        let file = generated
-            .files
-            .iter()
-            .find(|f| f.path == "src/php_routes.rs");
+        let file = generated.files.iter().find(|f| f.path == "src/php_routes.rs");
         let routes = &file.unwrap().contents;
-        let at = routes.find("async fn asks(").unwrap();
-        eprintln!(
-            "{fixture} {}",
-            &routes[at..routes.find("pub const LEFT").unwrap()]
-        );
+        for (id, check) in checks {
+            assert!(left.looked_at.iter().any(|l| l == id), "{id}: {left:?}");
+            let arm = routes.split(&format!("        \"{id}\" => {{\n")).nth(1);
+            let arm = arm.unwrap_or_else(|| panic!("{id}")).split("\n        }\n").next();
+            assert!(arm.unwrap().contains(check), "{id}: {arm:?}");
+        }
+        for id in left_out {
+            assert!(left.translated.iter().any(|r| r.route == *id), "{id}: {left:?}");
+        }
     }
 }
 
