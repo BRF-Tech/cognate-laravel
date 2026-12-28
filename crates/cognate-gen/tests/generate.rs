@@ -14361,7 +14361,7 @@ fn what_may_answer_501_is_left_to_php() {
         assert!(unit.reasons[0].starts_with("PHP answers it: "), "{unit:?}");
     }
     assert!(left.routes >= 2, "{left:?}");
-    assert_eq!(left.may_answer_501, [""; 0], "{left:?}");
+    assert!(left.may_answer_501.is_empty(), "{left:?}");
     for id in ["POST board", "POST board/full"] {
         assert!(left.looked_at.iter().any(|l| l == id), "{left:?}");
     }
@@ -14379,10 +14379,19 @@ fn what_may_answer_501_is_left_to_php() {
         let row = routes.lines().find(|l| l.contains(&name));
         row.unwrap_or_else(|| panic!("{id}: {routes}"))
     };
-    assert!(row("POST login").ends_with("php: true, looked_at: false },"), "{routes}");
+    assert!(
+        row("POST login").ends_with("php: true, looked_at: false },"),
+        "{routes}"
+    );
     assert!(row("GET|HEAD login").contains("php: false,"), "{routes}");
-    assert!(row("POST board").ends_with("php: false, looked_at: true },"), "{routes}");
-    assert!(routes.contains("rules::judge::<crate::http::inputs::"), "{routes}");
+    assert!(
+        row("POST board").ends_with("php: false, looked_at: true },"),
+        "{routes}"
+    );
+    assert!(
+        routes.contains("rules::judge::<crate::http::inputs::"),
+        "{routes}"
+    );
 }
 
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into
