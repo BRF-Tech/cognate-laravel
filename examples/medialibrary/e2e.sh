@@ -3,10 +3,12 @@
 # socket), and the Rust app's e2e tests against each. Run from anywhere; needs php, composer's
 # vendor/ in php/, cargo, and curl (FrankenPHP is downloaded and checked against its SHA-256).
 # Alongside, the Rust app itself is served on 127.0.0.1:8095 (the PHP app's callbacks go there)
-# and a PHP queue worker runs (queued calls, queued callbacks).
+# and a PHP queue worker runs (queued calls, queued callbacks). The mode `go` runs the end-to-end tests of
+# the go/ module (its bridge client and the connector) against the same PHP app; it needs go, too.
 #
 #   bash examples/medialibrary/e2e.sh            # both transports
 #   COGNATE_BRIDGE_E2E_MODES=tcp bash examples/medialibrary/e2e.sh
+#   COGNATE_BRIDGE_E2E_MODES="tcp uds go" bash examples/medialibrary/e2e.sh
 set -euo pipefail
 
 # 1.13.6 embeds PHP 8.5. 1.14.0 moved its static binary to PHP 8.6, which Laravel 12 doesn't run
@@ -137,23 +139,52 @@ run_rust_e2e() {
   cargo test --manifest-path "$rust_dir/Cargo.toml" --test e2e -- --test-threads=1
 }
 
+# php artisan serve on every address, port 8000; its log is serve.log.
+serve_tcp() {
+  # An earlier mode's server has let go of the port.
+  for _ in $(seq 1 50); do
+    php -r 'exit(@fsockopen("127.0.0.1", 8000) ? 1 : 0);' && break
+    sleep 0.2
+  done
+  if ! php -r 'exit(@fsockopen("127.0.0.1", 8000) ? 1 : 0);'; then
+    echo "something else answers on port 8000" >&2
+    return 1
+  fi
+  # Serve with opcache's function JIT on, as setup-php configures PHP in CI (opcache.jit=1235;
+  # opcache stays off in the CLI, but the built-in server uses it). PHP 8.3's JIT crashed the
+  # server here (see php/src/Bridge/Schema/Canonical.php); this way a local run covers it too.
+  # Without opcache these settings do nothing.
+  mkdir -p "$work/php-ini"
+  printf 'opcache.enable=1\nopcache.jit_buffer_size=64M\nopcache.jit=1235\n' > "$work/php-ini/99-cognate-e2e.ini"
+  # The app logs to a file, so serve.log only has the server's own lines.
+  : > storage/logs/laravel.log
+  PHP_INI_SCAN_DIR="${PHP_INI_SCAN_DIR:-}:$work/php-ini" LOG_CHANNEL=single PHP_CLI_SERVER_WORKERS=4 \
+    php artisan serve --host=0.0.0.0 --port=8000 --no-reload > "$work/serve.log" 2>&1 &
+  server_pid=$!
+  wait_for_tcp
+  warm_up http://127.0.0.1:8000/login
+}
+
+# The end-to-end tests of go/: every one of them has to run. The connector's need a table: the example's
+# login, a route a stand-in answers for a generated app, and one PHP's router doesn't have.
+run_go_e2e() {
+  local go_dir="$here/../../go" wanted passed
+  export COGNATE_E2E_PHP_URL=http://127.0.0.1:8000 COGNATE_GO_E2E_PHP_URL=http://127.0.0.1:8000
+  export COGNATE_E2E_TABLE="$COGNATE_CONNECTOR_TABLE" COGNATE_E2E_UPSTREAM=127.0.0.1:8097 COGNATE_GO_E2E_TIMINGS=20
+  (cd "$go_dir" && go run ./cmd/cognate-connector table sign --in connector/e2etest/routes.json --out "$COGNATE_E2E_TABLE" \
+    --app php="$COGNATE_E2E_PHP_URL" --app rust="http://$COGNATE_E2E_UPSTREAM")
+  (cd "$go_dir" && go test -count=1 -p 1 -v ./bridge/e2etest ./connector/e2etest) | tee "$work/go-e2e.log"
+  wanted="$(cat "$go_dir"/{bridge,connector}/e2etest/*_test.go | grep -c '^func Test')"
+  passed="$(grep -c '^--- PASS: ' "$work/go-e2e.log")"
+  echo "go e2e: $passed of $wanted tests passed"
+  [ "$passed" = "$wanted" ]
+}
+
 for mode in $MODES; do
   case "$mode" in
     tcp)
       echo "== php artisan serve on TCP"
-      # Serve with opcache's function JIT on, as setup-php configures PHP in CI (opcache.jit=1235;
-      # opcache stays off in the CLI, but the built-in server uses it). PHP 8.3's JIT crashed the
-      # server here (see php/src/Bridge/Schema/Canonical.php); this way a local run covers it too.
-      # Without opcache these settings do nothing.
-      mkdir -p "$work/php-ini"
-      printf 'opcache.enable=1\nopcache.jit_buffer_size=64M\nopcache.jit=1235\n' > "$work/php-ini/99-cognate-e2e.ini"
-      # The app logs to a file, so serve.log only has the server's own lines.
-      : > storage/logs/laravel.log
-      PHP_INI_SCAN_DIR="${PHP_INI_SCAN_DIR:-}:$work/php-ini" LOG_CHANNEL=single PHP_CLI_SERVER_WORKERS=4 \
-        php artisan serve --host=0.0.0.0 --port=8000 --no-reload > "$work/serve.log" 2>&1 &
-      server_pid=$!
-      wait_for_tcp
-      warm_up http://127.0.0.1:8000/login
+      serve_tcp
       external_ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
       export COGNATE_BRIDGE_E2E_PHP_URL="http://127.0.0.1:8000"
       if [ -n "$external_ip" ]; then
@@ -163,6 +194,16 @@ for mode in $MODES; do
         unset COGNATE_BRIDGE_E2E_EXTERNAL_URL
       fi
       run_rust_e2e || { tail -n 40 "$work/serve.log"; tail -n 20 storage/logs/laravel.log; tail -n 20 "$work/worker.log"; tail -n 20 "$work/rust.log"; exit 1; }
+      stop_server
+      ;;
+    go)
+      echo "== the go/ module, php artisan serve on TCP"
+      export COGNATE_CONNECTOR_TABLE="$work/routes.signed.json"
+      serve_tcp
+      external_ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+      [ -z "$external_ip" ] || export COGNATE_GO_E2E_EXTERNAL_URL="http://$external_ip:8000"
+      run_go_e2e || { tail -n 40 "$work/serve.log"; tail -n 20 storage/logs/laravel.log; tail -n 20 "$work/worker.log"; exit 1; }
+      unset COGNATE_CONNECTOR_TABLE
       stop_server
       ;;
     uds)
@@ -218,7 +259,7 @@ CADDY
       stop_server
       ;;
     *)
-      echo "unknown mode $mode (tcp or uds)" >&2
+      echo "unknown mode $mode (tcp, uds or go)" >&2
       exit 2
       ;;
   esac
