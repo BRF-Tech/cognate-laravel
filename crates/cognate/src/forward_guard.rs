@@ -48,7 +48,7 @@ impl Default for ForwardGuard {
     }
 }
 
-const FIELDS: &[&str] = [
+const FIELDS: &[&str] = &[
     "accept",
     "accept-encoding",
     "accept-language",

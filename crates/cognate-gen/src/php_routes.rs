@@ -100,9 +100,11 @@ struct Plan {
 fn table(routes: &[PhpRoute], report: &Value, target: &str) -> Result<Table> {
     connector::table(&connector::Inputs {
         routes,
-        report,
-        target,
-        forward: &[],
+        apps: &[connector::App {
+            name: target,
+            report,
+            forward: &[],
+        }],
         placement: None,
     })
 }
