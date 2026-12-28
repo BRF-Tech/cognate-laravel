@@ -25,7 +25,8 @@ use serde_json::Value;
 use crate::error::BridgeError;
 use crate::forward::{ForwardRoute, client_of};
 
-/// The most of a `POST`'s body read to find its `_method`, as the connector's.
+/// The most of a body read before the choice: of a `POST`'s to find its `_method`, as the
+/// connector's, and of the one [`look_at_body`] gives.
 const OVERRIDE_BODY: usize = 1024 * 1024;
 
 /// PHP's `max_input_vars`: it drops the fields after them.
@@ -49,7 +50,14 @@ pub struct FrontRoute {
     pub approx: bool,
     /// The app leaves it to PHP.
     pub php: bool,
+    /// The app answers it, but for the requests whose input only PHP can judge.
+    pub looked_at: bool,
 }
+
+/// The ID of the app's own route a request takes, on one with [`FrontRoute::looked_at`]: the app
+/// looks at the input and may still give the request to PHP's route of that name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OwnRoute(pub &'static str);
 
 #[derive(Debug)]
 struct Compiled {
@@ -117,7 +125,8 @@ impl FrontRoutes {
         Ok(Self(compiled))
     }
 
-    /// The request, with a [`ForwardRoute`] in its extensions when it is PHP's. The body of a
+    /// The request, with a [`ForwardRoute`] in its extensions when it is PHP's, and an
+    /// [`OwnRoute`] when it takes a route of the app's that looks at its requests. The body of a
     /// `POST` that may stand for another method is read, and put back.
     ///
     /// # Errors
@@ -140,7 +149,7 @@ impl FrontRoutes {
             headers: probe.headers(),
         };
         let Some(path) = self.asks_php(&head) else {
-            return Ok(with_body(probe, body, None));
+            return Ok(with_body(probe, body, None, None));
         };
         let mut body = body;
         let found = match self.matched(&head, &path, &Read::Unread) {
@@ -153,16 +162,21 @@ impl FrontRoutes {
             }
         };
         let route = self.owner(found, &head, &path);
-        Ok(with_body(probe, body, route))
+        let own = match found {
+            Match::Route(i) if self.0[i].route.looked_at => Some(OwnRoute(self.0[i].route.id)),
+            _ => None,
+        };
+        Ok(with_body(probe, body, route, own))
     }
 
-    /// The path PHP's router matches, when a route left to PHP matches it with any method.
+    /// The path PHP's router matches, when a route PHP gets requests of matches it with any
+    /// method.
     fn asks_php(&self, head: &Head<'_>) -> Option<String> {
         let raw = head.target.split('?').next().unwrap_or_default();
         let path = normalized(raw)?;
         self.0
             .iter()
-            .any(|r| r.route.php && r.takes(&path, head))
+            .any(|r| (r.route.php || r.route.looked_at) && r.takes(&path, head))
             .then_some(path)
     }
 
@@ -561,9 +575,29 @@ impl http_body::Body for Rest {
     }
 }
 
-/// The request with its body back, and the route left to PHP, if it is one's.
-fn with_body(probe: Request, body: Body, route: Option<ForwardRoute>) -> Request {
+/// The request, and its whole body when that is up to 1 MiB. The request keeps every byte.
+///
+/// # Errors
+///
+/// `400` when the client's body can't be read.
+pub async fn look_at_body(request: Request) -> laravel::Result<(Request, Option<Bytes>)> {
+    let (parts, body) = request.into_http().into_parts();
+    let (whole, body) = read(body).await?;
+    let request = Request::from_http(http::Request::from_parts(parts, body));
+    Ok((request, whole))
+}
+
+/// The request with its body back, and whose route it takes.
+fn with_body(
+    probe: Request,
+    body: Body,
+    route: Option<ForwardRoute>,
+    own: Option<OwnRoute>,
+) -> Request {
     let (mut parts, _) = probe.into_http().into_parts();
+    if let Some(own) = own {
+        parts.extensions.insert(own);
+    }
     if let Some(route) = route {
         parts.extensions.insert(route);
     }
@@ -603,6 +637,7 @@ mod tests {
                 host_regex: compiled["host_regex"].as_str().map(leak),
                 approx: compiled["approx"] == true || r["shared"] == true,
                 php: false,
+                looked_at: false,
             }
         });
         (
@@ -657,7 +692,13 @@ mod tests {
             host_regex: None,
             approx: false,
             php,
+            looked_at: false,
         }
+    }
+
+    const fn looked_at(mut route: FrontRoute) -> FrontRoute {
+        route.looked_at = true;
+        route
     }
 
     const POST: &str = "(?s)^/posts/(?:[^/]+)$";
@@ -667,6 +708,7 @@ mod tests {
         route("PUT posts/{post}", &["PUT"], POST, true),
         route("DELETE posts/{post}", &["DELETE"], POST, false),
         route("GET|HEAD keys", &["GET", "HEAD"], "(?s)^/keys$", true),
+        looked_at(route("POST notes", &["POST"], "(?s)^/notes$", false)),
     ];
 
     async fn chosen(method: &str, target: &str, form: Option<Vec<u8>>) -> (String, usize) {
@@ -683,7 +725,10 @@ mod tests {
         let (parts, body) = request.into_http().into_parts();
         let sent = body.collect().await.unwrap().to_bytes().len();
         let owner = match parts.extensions.get::<ForwardRoute>() {
-            None => "app".to_owned(),
+            None => match parts.extensions.get::<OwnRoute>() {
+                None => "app".to_owned(),
+                Some(OwnRoute(id)) => format!("app: {id}"),
+            },
             Some(ForwardRoute::Named(id)) => id.clone(),
             Some(ForwardRoute::Router(why)) => format!("router: {why}"),
         };
@@ -708,6 +753,9 @@ mod tests {
             ("GET", "/keys", None, "GET|HEAD keys"),
             ("DELETE", "/keys", None, "router: unmatched"),
             ("OPTIONS", "/keys", None, "router: unmatched"),
+            ("POST", "/notes", form("a=1"), "app: POST notes"),
+            ("POST", "/notes", form("_method=%FF"), "router: approx"),
+            ("GET", "/notes", None, "app"),
         ] {
             let sent = body.as_ref().map_or(0, Vec::len);
             assert_eq!(
@@ -725,5 +773,16 @@ mod tests {
             chosen("POST", "/posts/7", Some(large)).await,
             ("router: approx".to_owned(), OVERRIDE_BODY + 100)
         );
+    }
+
+    #[tokio::test]
+    async fn a_body_looked_at_stays_whole() {
+        for (size, whole) in [(0, true), (OVERRIDE_BODY, true), (OVERRIDE_BODY + 1, false)] {
+            let request = http::Request::new(Body::from(vec![b'a'; size]));
+            let looked = look_at_body(Request::from_http(request)).await.unwrap();
+            assert_eq!(looked.1.map(|b| b.len()), whole.then_some(size));
+            let body = looked.0.into_http().into_body().collect().await.unwrap();
+            assert_eq!(body.to_bytes().len(), size);
+        }
     }
 }

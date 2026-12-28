@@ -12,6 +12,7 @@
 //! handlers' islands as the typed tree of [`php_ir`], the `withExceptions` callbacks as that of
 //! [`error_ir`]); a [`target`] writes code for one Laravel Rust release.
 
+pub mod asks;
 pub mod attributes;
 pub mod blade;
 pub mod body;
@@ -248,6 +249,7 @@ pub fn generate_with(
     let front = php_routes::Front {
         name: "rust",
         http: None,
+        reads_all: false,
     };
     let analyze =
         |options: &Options, facts, db| analyze_with_models(options, facts, db, ModelRules::Rust);

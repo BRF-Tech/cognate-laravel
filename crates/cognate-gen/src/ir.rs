@@ -468,6 +468,8 @@ pub struct BridgeWiring {
     pub session_user: Option<SessionUser>,
     /// Every route of the PHP app, when some are left to PHP (`php_routes.rs`); else none.
     pub routes: Vec<FrontRoute>,
+    /// What the code of each route with [`FrontRoute::looked_at`] asks of the input, by its ID.
+    pub asks: std::collections::BTreeMap<String, crate::asks::Asks>,
     /// What the PHP routes read of a forwarded request that has to be listed, as JSON
     /// (`cognate/forward-guard.json`); `None` from php-facts that don't say.
     pub forward_policy: Option<String>,
@@ -486,8 +488,11 @@ pub struct FrontRoute {
     pub approx: bool,
     /// PHP answers it.
     pub php: bool,
-    /// The app answers it, and PHP's list has it too: it shares a path with one of PHP's.
+    /// The app answers it, and PHP's list has it too: PHP gets some of its requests, or it shares
+    /// a path with one PHP gets requests of.
     pub shared: bool,
+    /// The app answers it, but for the requests whose input only PHP can judge (`asks.rs`).
+    pub looked_at: bool,
 }
 
 /// The Laravel Rust app's own `guest`, for a home other than `/`: a [`MiddlewareRef::Stub`].
@@ -514,6 +519,12 @@ pub struct Verified {
 }
 
 impl BridgeWiring {
+    /// Whether the app looks at some requests' input before its code runs
+    /// ([`FrontRoute::looked_at`]).
+    pub fn looks(&self) -> bool {
+        self.routes.iter().any(|r| r.looked_at)
+    }
+
     pub fn is_used(&self) -> bool {
         self.is_needed() || !self.routes.is_empty()
     }

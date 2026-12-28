@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use cognate_gen::ir::{Authorization, Input, InputModule, PhpRule, PhpRules};
+use cognate_gen::ir::{App, Authorization, Input, InputModule, PhpRule, PhpRules};
 
 use crate::golang::{self, quote};
 
@@ -246,6 +246,27 @@ fn input(i: &Input) -> String {
         rules_name(&i.name),
         rule_set(&i.rules)
     );
+    s
+}
+
+/// `Judge<Name>` of each input a route's look at its request runs (`bridgeapp/phproutes.go`).
+pub(super) fn judges(m: &InputModule, app: &App) -> String {
+    let asked: BTreeSet<&str> = app
+        .bridge
+        .asks
+        .values()
+        .filter_map(|asks| asks.validated.as_ref())
+        .filter(|asked| asked.module == m.module)
+        .map(|asked| asked.name.as_str())
+        .collect();
+    let mut s = String::new();
+    for name in asked {
+        let _ = write!(
+            s,
+            "\n// Judge{name} says what Validate{name} stops at (php.RuleSet's Judge).\nfunc Judge{name}(r *web.Request, ignored int) ({name}, bool, error) {{\n\treturn {}.Judge(r, ignored)\n}}\n",
+            rules_name(name)
+        );
+    }
     s
 }
 

@@ -16,6 +16,7 @@ var routes = []Route{
 	{ID: "PUT posts/{post}", Methods: []string{"PUT"}, Regex: post, PHP: true},
 	{ID: "DELETE posts/{post}", Methods: []string{"DELETE"}, Regex: post},
 	{ID: "GET|HEAD keys", Methods: []string{"GET", "HEAD"}, Regex: "(?s)^/keys$", PHP: true},
+	{ID: "POST notes", Methods: []string{"POST"}, Regex: "(?s)^/notes$", LookedAt: true},
 	{ID: "GET|HEAD //a.example.com/door", Methods: []string{"GET", "HEAD"}, Regex: "(?s)^/door$", HostRegex: `(?is)^a\.example\.com$`, PHP: true},
 }
 
@@ -45,6 +46,9 @@ func TestOnePathHasTwoOwners(t *testing.T) {
 		{"DELETE", "/keys", "", Choice{Router: "unmatched"}},
 		{"OPTIONS", "/keys", "", Choice{Router: "unmatched"}},
 		{"GET", "/door", "", Choice{}},
+		// The app's own, whose input it looks at first.
+		{"POST", "/notes", "a=1", Choice{Own: "POST notes"}},
+		{"GET", "/notes", "", Choice{}},
 	} {
 		for _, chunked := range []bool{false, true} {
 			r := httptest.NewRequest(c.method, c.target, strings.NewReader(c.form))
@@ -55,7 +59,7 @@ func TestOnePathHasTwoOwners(t *testing.T) {
 				r.ContentLength = -1
 			}
 			name := c.method + " " + c.target
-			if got := rs.Choose(r, "localhost:8000", false); got != c.want || got.PHP() != (c.want != Choice{}) {
+			if got := rs.Choose(r, "localhost:8000", false); got != c.want || got.PHP() != (c.want != Choice{} && c.want.Own == "") {
 				t.Errorf("%s: %+v, not %+v", name, got, c.want)
 			}
 			if sent, err := io.ReadAll(r.Body); err != nil || string(sent) != c.form {
@@ -67,6 +71,20 @@ func TestOnePathHasTwoOwners(t *testing.T) {
 	door := httptest.NewRequest(http.MethodGet, "/door", nil)
 	if got := rs.Choose(door, "A.example.com:8000", true); got.Route != "GET|HEAD //a.example.com/door" {
 		t.Errorf("the domain route: %+v", got)
+	}
+}
+
+func TestABodyLookedAtStaysWhole(t *testing.T) {
+	for _, size := range []int{0, overrideBody, overrideBody + 1} {
+		r := httptest.NewRequest(http.MethodPost, "/notes", strings.NewReader(strings.Repeat("a", size)))
+		r.ContentLength = -1
+		body, whole := Body(r)
+		if whole != (size <= overrideBody) || whole && len(body) != size {
+			t.Errorf("%d bytes: %d read, whole %v", size, len(body), whole)
+		}
+		if sent, err := io.ReadAll(r.Body); err != nil || len(sent) != size {
+			t.Errorf("%d bytes: %d are left (%v)", size, len(sent), err)
+		}
 	}
 }
 

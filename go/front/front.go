@@ -42,23 +42,28 @@ type Route struct {
 	Approx bool
 	// PHP marks a route the app leaves to PHP.
 	PHP bool
+	// LookedAt marks a route the app answers, but for the requests whose input only PHP can judge.
+	LookedAt bool
 }
 
 // Routes are PHP's routes, compiled.
 type Routes struct {
 	matcher *connector.Matcher
-	// php and own are the routes of each owner, for any method.
-	php *routematch.Routes
-	own *routematch.Routes
+	// asked are the routes PHP gets requests of, own the app's, for any method.
+	asked *routematch.Routes
+	own   *routematch.Routes
+	// lookedAt are the IDs of the routes with LookedAt.
+	lookedAt map[string]bool
 }
 
-// anyMethod is the one method the routes of php and own are compiled for.
+// anyMethod is the one method the routes of asked and own are compiled for.
 var anyMethod = []string{"ANY"}
 
 // New compiles the routes, given in PHP's router order. A regex that doesn't compile is an error.
 func New(routes []Route) (*Routes, error) {
 	table := &connector.Table{}
-	var php, own []routematch.Route
+	var asked, own []routematch.Route
+	lookedAt := map[string]bool{}
 	for _, r := range routes {
 		owner := app
 		if r.PHP {
@@ -74,18 +79,20 @@ func New(routes []Route) (*Routes, error) {
 		table.Routes = append(table.Routes, entry)
 
 		path := routematch.Route{Methods: anyMethod, Regex: r.Regex, HostRegex: r.HostRegex, Scheme: r.Scheme}
-		if r.PHP {
-			php = append(php, path)
-		} else {
+		if r.PHP || r.LookedAt {
+			asked = append(asked, path)
+		}
+		if !r.PHP {
 			own = append(own, path)
+			lookedAt[r.ID] = r.LookedAt
 		}
 	}
 	matcher, err := connector.NewMatcher(table, connector.MatcherOptions{MaxOverrideBody: overrideBody})
 	if err != nil {
 		return nil, err
 	}
-	rs := &Routes{matcher: matcher}
-	if rs.php, err = routematch.Compile(php); err != nil {
+	rs := &Routes{matcher: matcher, lookedAt: lookedAt}
+	if rs.asked, err = routematch.Compile(asked); err != nil {
 		return nil, err
 	}
 	if rs.own, err = routematch.Compile(own); err != nil {
@@ -95,18 +102,21 @@ func New(routes []Route) (*Routes, error) {
 	return rs, nil
 }
 
-// Choice is where a request goes: the app's when it is the zero Choice, else PHP's.
+// Choice is where a request goes: PHP's with a Route or a Router, else the app's.
 type Choice struct {
 	// Route is the ID of PHP's route.
 	Route string
 	// Router is why only PHP's router can tell the route: "approx" or "unmatched"
 	// (bridge.Client.ForwardRouter).
 	Router string
+	// Own is the ID of the app's own route, for one with LookedAt: the app looks at the input and
+	// may still give the request to PHP's route of that name.
+	Own string
 }
 
 // PHP reports whether the request is PHP's.
 func (c Choice) PHP() bool {
-	return c != Choice{}
+	return c.Route != "" || c.Router != ""
 }
 
 // Choose says whose a request is. host is the client's host and secure whether it used HTTPS, as
@@ -117,7 +127,7 @@ func (rs *Routes) Choose(r *http.Request, host string, secure bool) Choice {
 	raw, _, _ := strings.Cut(target, "?")
 	path, ok := routematch.Normalize(raw)
 	name := hostname(host)
-	if !ok || rs.php.First(anyMethod[0], path, name, secure) < 0 {
+	if !ok || rs.asked.First(anyMethod[0], path, name, secure) < 0 {
 		return Choice{}
 	}
 	decision := rs.matcher.Decide(connector.Request{
@@ -129,6 +139,8 @@ func (rs *Routes) Choose(r *http.Request, host string, secure bool) Choice {
 		Body:   peeker{r},
 	})
 	switch {
+	case decision.Owner != connector.PHP && rs.lookedAt[decision.Route]:
+		return Choice{Own: decision.Route}
 	case decision.Owner != connector.PHP:
 		return Choice{}
 	case decision.Route != "":
@@ -139,6 +151,13 @@ func (rs *Routes) Choose(r *http.Request, host string, secure bool) Choice {
 	default:
 		return Choice{Router: decision.Fallback}
 	}
+}
+
+// Body is the request's whole body when that is up to 1 MiB. The request keeps every byte.
+func Body(r *http.Request) ([]byte, bool) {
+	body, whole, err := peeker{r}.Peek(overrideBody)
+
+	return body, whole && err == nil
 }
 
 // hostname is Symfony's getHost(): the host in lower case, without its port.

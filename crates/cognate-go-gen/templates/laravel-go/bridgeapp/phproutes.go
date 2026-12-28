@@ -10,17 +10,19 @@ import (
 )
 
 // The routes left to PHP (Cognate docs/generate.md, "Routes left to PHP"): the ones that aren't
-// translated, or whose code may answer 501 to some request. PHP answers them whole.
+// translated, or whose code may answer 501 to some request. PHP answers them whole. Of the app's
+// own routes PHP answers the requests whose input only it can judge.
 //
 // This app's router has only its own routes and can't tell which one PHP would take. So the
 // choice is made before it, from PHP's list in PHP's order (phpRoutes): Choose names the PHP route
 // in the request's context when the request is PHP's, and ForwardLeft sends such a request there
-// before any other middleware reads it.
+// before any other middleware reads it. It looks at the input of a request for one of the app's own
+// routes first, on a copy.
 //
 // Without COGNATE_BRIDGE_URL neither does anything, and the routes answer here as far as they are
 // translated. Nor do they behind the connector, which sends PHP's requests to PHP itself.
 
-// leftKey holds the front.Choice of a request that is PHP's.
+// leftKey holds the front.Choice of a request.
 type leftKey struct{}
 
 // leftRoutes are phpRoutes, compiled when the app starts.
@@ -37,7 +39,7 @@ var leftRoutes = func() *front.Routes {
 func leftToPHP(ctx context.Context) (front.Choice, bool) {
 	choice, ok := ctx.Value(leftKey{}).(front.Choice)
 
-	return choice, ok
+	return choice, ok && choice.PHP()
 }
 
 // Choose says whose the request is, once.
@@ -46,7 +48,7 @@ var Choose = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Respons
 		return next(r)
 	}
 	choice := leftRoutes.Choose(r.Request, r.Host, r.IsSecure())
-	if !choice.PHP() {
+	if choice == (front.Choice{}) {
 		return next(r)
 	}
 

@@ -277,7 +277,7 @@ impl Look<'_> {
 }
 
 /// The translated middleware of a route.
-fn translated_middleware<'a>(
+pub(crate) fn translated_middleware<'a>(
     app: &'a App,
     r: &'a crate::ir::Route,
 ) -> impl Iterator<Item = &'a crate::ir::MiddlewareStub> {
@@ -425,7 +425,10 @@ pub(crate) fn each_registration(app: &App, mut visit: impl FnMut(String, &str, &
     });
 }
 
-fn visit_routes(app: &App, mut visit: impl FnMut(String, &str, &str, &crate::ir::Route, bool)) {
+pub(crate) fn visit_routes(
+    app: &App,
+    mut visit: impl FnMut(String, &str, &str, &crate::ir::Route, bool),
+) {
     for r in registrations(app) {
         let id = |methods: &[String], uri: &str| {
             crate::connector::route_id(methods, r.domain.as_deref(), uri)

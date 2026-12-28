@@ -8599,13 +8599,16 @@ fn what_may_answer_501_is_left_to_php() {
         assert!(unit.reasons[0].starts_with("PHP answers it: "), "{unit:?}");
     }
     assert!(left.routes >= 2, "{left:?}");
-    assert_eq!(left.listed_too, ["GET|HEAD login"], "{left:?}");
+    assert_eq!(left.may_answer_501, [""; 0], "{left:?}");
+    for id in ["POST board", "POST board/full"] {
+        assert!(left.looked_at.iter().any(|l| l == id), "{left:?}");
+    }
     let file = |path: &str| {
         let file = generated.files.iter().find(|f| f.path == path);
         file.unwrap_or_else(|| panic!("{path}")).contents.as_str()
     };
     let php = file("cognate/php/cognate-bridge.php");
-    for id in ["POST login", "POST logout", "GET|HEAD login"] {
+    for id in ["POST login", "POST logout", "GET|HEAD login", "POST board"] {
         assert!(php.contains(&format!("            '{id}',\n")), "{php}");
     }
     let routes = file("bridgeapp/phproutes.go");
@@ -8616,6 +8619,8 @@ fn what_may_answer_501_is_left_to_php() {
     };
     assert!(row("POST login").ends_with("PHP: true},"), "{routes}");
     assert!(!row("GET|HEAD login").contains("PHP: true"), "{routes}");
+    assert!(row("POST board").ends_with("LookedAt: true},"), "{routes}");
+    assert!(routes.contains(":= inputs.Judge"), "{routes}");
 }
 
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into

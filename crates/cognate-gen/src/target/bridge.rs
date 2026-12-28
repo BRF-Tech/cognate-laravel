@@ -448,6 +448,84 @@ pub fn env_example(app: &App) -> String {
     s
 }
 
+/// `asks()` of `src/php_routes.rs`: the reads of the input each route's code does.
+fn asks(app: &App) -> String {
+    let mut arms = String::new();
+    for (id, asks) in &app.bridge.asks {
+        let mut reads = String::new();
+        for key in &asks.queries {
+            let _ = writeln!(
+                reads,
+                "            crate::http::middleware::query_text(request, {})?;",
+                lit(key)
+            );
+        }
+        for key in &asks.texts {
+            let _ = writeln!(
+                reads,
+                "            crate::http::middleware::input_text(request, {}).await?;",
+                lit(key)
+            );
+        }
+        for key in &asks.values {
+            let _ = writeln!(
+                reads,
+                "            crate::http::middleware::input_value(request, {}).await?;",
+                lit(key)
+            );
+        }
+        if asks.all {
+            reads.push_str("            crate::http::php_input::all(request).await?;\n");
+        }
+        for (size, query) in &asks.pages {
+            let _ = writeln!(
+                reads,
+                "            crate::http::page::state(request, 0, {size}, 0, {query}, String::new(), String::new()).await?;"
+            );
+        }
+        if let Some(asked) = &asks.validated {
+            let judge = format!(
+                "crate::http::rules::judge::<crate::http::inputs::{}::{}>(request, {}).await?",
+                asked.module, asked.name, asked.ignored
+            );
+            let fields: Vec<String> = asked
+                .reads
+                .iter()
+                .filter_map(|r| {
+                    let reader = super::laravel_rust::input_reader(&r.ty, r.read)?;
+                    let (key, get) = (lit(&r.key), if r.or_null { "value" } else { "index" });
+                    Some(format!(
+                        "                crate::php::only_stops(valid.{get}({key}).and_then(|v| crate::http::rules::{reader}({key}, v)))?;\n"
+                    ))
+                })
+                .collect();
+            if fields.is_empty() {
+                let _ = writeln!(reads, "            {judge};");
+            } else {
+                let _ = writeln!(
+                    reads,
+                    "            if let Some(valid) = {judge} {{\n{}            }}",
+                    fields.concat()
+                );
+            }
+        }
+        if !reads.is_empty() {
+            let _ = writeln!(arms, "        {} => {{\n{reads}        }}", lit(id));
+        }
+    }
+    let mut s = "\n/// Reads of the input what the code of the route `id` reads, and stops where that stops.\n"
+        .to_owned();
+    if arms.is_empty() {
+        s.push_str("async fn asks(_id: &str, request: &mut Request) -> laravel::Result<()> {\n    crate::http::php_input::judge(request).await\n}\n");
+    } else {
+        let _ = write!(
+            s,
+            "async fn asks(id: &str, request: &mut Request) -> laravel::Result<()> {{\n    crate::http::php_input::judge(request).await?;\n    match id {{\n{arms}        _ => {{}}\n    }}\n    Ok(())\n}}\n"
+        );
+    }
+    s
+}
+
 /// `src/php_routes.rs`: the routes left to PHP, and the two steps that send their requests there.
 pub fn php_routes(app: &App) -> String {
     let list = |items: &[String]| {
@@ -462,22 +540,44 @@ pub fn php_routes(app: &App) -> String {
         "{HEADER}\n{}",
         include_str!("../../templates/laravel-rust/php_routes.rs")
     );
-    s.push_str("\n/// The IDs of the routes left to PHP.\npub const LEFT: &[&str] = &[\n");
+    if app.bridge.looks() {
+        s = s
+            .replace("FrontRoute, FrontRoutes};", "FrontRoute, FrontRoutes, OwnRoute};")
+            .replace(
+                "    let Some(route) = request.extension::<ForwardRoute>()",
+                "    let request = look(request).await?;\n    let Some(route) = request.extension::<ForwardRoute>()",
+            );
+        s.push_str(include_str!(
+            "../../templates/laravel-rust/php_routes_look.rs"
+        ));
+        s.push_str(&asks(app));
+    }
+    s.push_str("\n/// The IDs of the routes PHP may get requests of: the ones left to it");
+    s.push_str(if app.bridge.looks() {
+        ",\n/// then the app's own that [`look`] looks at.\n"
+    } else {
+        ".\n"
+    });
+    s.push_str("pub const LEFT: &[&str] = &[\n");
     for id in crate::php_routes::listed(&app.bridge.routes).0 {
         let _ = writeln!(s, "    {},", lit(id));
+    }
+    for r in app.bridge.routes.iter().filter(|r| r.looked_at) {
+        let _ = writeln!(s, "    {},", lit(&r.id));
     }
     s.push_str("];\n\n/// Every route of the PHP app, in the order its router tries them.\nconst ROUTES: &[FrontRoute] = &[\n");
     for r in &app.bridge.routes {
         let _ = writeln!(
             s,
-            "    FrontRoute {{ id: {}, methods: &[{}], scheme: {}, regex: {}, host_regex: {}, approx: {}, php: {} }},",
+            "    FrontRoute {{ id: {}, methods: &[{}], scheme: {}, regex: {}, host_regex: {}, approx: {}, php: {}, looked_at: {} }},",
             lit(&r.id),
             list(&r.methods),
             maybe(&r.scheme),
             lit(&r.regex),
             maybe(&r.host_regex),
             r.approx,
-            r.php
+            r.php,
+            r.looked_at
         );
     }
     s.push_str("];\n");
