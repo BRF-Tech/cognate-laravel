@@ -1295,11 +1295,14 @@ too, under a comment of its own: for some requests there only PHP's router can t
 - **Session.** When PHP answers some of the routes with a session and the app the others, both use PHP's
   session, as with `--session php`.
 - **Without PHP.** An app that uses the bridge for nothing else starts without `COGNATE_BRIDGE_URL`. It logs one
-  warning, and these routes answer 501.
+  warning, and these routes, and input only PHP can judge, answer 501.
+- **When no route is left to PHP,** the app looks at the input all the same. A route with a session is the
+  exception: PHP doesn't know the app's own session, so that input answers 501 unless you generate with
+  `--session php`.
 - **The report.** Such a route is `forwarded`, with the reason first. `routes.php` has how many there are, which of
   them are translated (`translated`), the app's own routes on PHP's list (`listed_too`), the ones whose input it
-  looks at first (`looked_at`), and the app's routes that may still answer 501 (`may_answer_501`: none, unless no
-  route is PHP's). The command prints them.
+  looks at first (`looked_at`), and the app's routes that may still answer 501 (`may_answer_501`: only
+  the ones with a session, when no route is PHP's). The command prints them.
 - **What can still answer 501.** What no analysis of the app sees: a stored value PHP wrote in a form the app
   doesn't read, and settings of the machine the app doesn't support, such as a queue driver. Behind
   [the connector](connector.md) the app looks at the input too, and sends such a request back to the connector,

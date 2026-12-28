@@ -12,6 +12,8 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
 
 - **Upgrade the PHP package first,** then the Rust and Go apps. A generated app now names the PHP route a request
   is for, and the older package accepts only path prefixes, so it refuses those requests.
+- **Upgrade the connector and its table together.** The connector of 0.1.0-beta.1 refuses a table compiled by this
+  version, and says the table has an unknown field.
 - **Collect the facts and generate again.** Facts collected by an older version have no list of the routes that
   take files, raw bodies or headers of their own.
 - **Merge the new `cognate/php/cognate-bridge.php`** into the PHP app's `config/cognate-bridge.php`. It lists the

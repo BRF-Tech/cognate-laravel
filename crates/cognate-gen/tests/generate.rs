@@ -14400,6 +14400,53 @@ fn what_may_answer_501_is_left_to_php() {
     );
 }
 
+/// An app that leaves PHP no route still gives it the input only it can judge, and starts without it.
+/// PHP doesn't know a session of the app's own, so a route with one keeps its 501, and the report
+/// says so.
+#[test]
+fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
+    let mut found = Vec::new();
+    for fixture in [
+        "coll-app",
+        "handles-app",
+        "routes-app",
+        "tx-app",
+        "writes-app",
+        "yard-app",
+        "granary-app",
+        "herbarium-app",
+        "kiln-app",
+        "cellar-app",
+        "keyed-app",
+    ] {
+        let mut opts = options(fixture);
+        opts.untranslated = cognate_gen::Untranslated::Php;
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let left = generated.report.routes.php.clone().expect("routes.php");
+        if left.routes > 0 {
+            continue;
+        }
+        for r in &left.may_answer_501 {
+            assert!(r.why[0].contains("a session of its own"), "{fixture}: {r:?}");
+        }
+        if left.looked_at.is_empty() {
+            continue;
+        }
+        let bridge = generated.files.iter().find(|f| f.path == "src/bridge.rs");
+        let bridge = &bridge.expect("src/bridge.rs").contents;
+        assert!(bridge.contains(".optional()"), "{fixture}: {bridge}");
+        assert!(
+            generated
+                .files
+                .iter()
+                .any(|f| f.path == "src/php_routes.rs"),
+            "{fixture}"
+        );
+        found.push(fixture);
+    }
+    assert!(!found.is_empty(), "every fixture leaves a route to PHP");
+}
+
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into
 /// the PHP app's configuration.
 #[test]

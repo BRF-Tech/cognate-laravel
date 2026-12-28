@@ -38,8 +38,8 @@ pub struct Front {
     pub reads_all: bool,
 }
 
-/// Why a route may answer 501 in an app that leaves no route to PHP, and so has none behind it.
-const INPUT: &str = "it reads the request, and the app leaves no route to PHP: input the generated app can't read as PHP does (JSON that doesn't parse, a value only PHP's validator can judge) answers 501 before the route's code runs";
+/// Why a route may answer 501 in an app that leaves no route to PHP and keeps the session itself.
+const INPUT: &str = "it reads the request, and the app leaves no route to PHP and has a session of its own, which PHP doesn't know: input the generated app can't read as PHP does (a value only PHP's validator can judge) answers 501 before the route's code runs; with `--session php` PHP answers it";
 
 /// The bridge's own endpoints on the PHP side, which no client of the app may reach.
 const BRIDGE: &str = "_cognate-bridge";
@@ -83,7 +83,7 @@ pub fn settle(
         analysis = analyze(&shared, facts, schema)?;
         plan = Plan::of(&routes, &analysis, front, render)?;
     }
-    if plan.routes.iter().any(|r| r.php) {
+    if plan.routes.iter().any(|r| r.php || r.looked_at) {
         analysis.app.bridge.routes.clone_from(&plan.routes);
         analysis.app.bridge.asks = std::mem::take(&mut plan.asks);
     }
@@ -223,8 +223,8 @@ impl Plan {
                 t.owner == PHP && !hidden(r) && !by_prefix(&format!("route:{}", r.label()))
             })
             .collect();
-        let behind = php.contains(&true);
-        let looked_at: Vec<bool> = ordered
+        let some_php = php.contains(&true);
+        let reads: Vec<bool> = ordered
             .iter()
             .zip(&table.routes)
             .map(|(r, t)| {
@@ -232,8 +232,15 @@ impl Plan {
                 reads && t.owner != PHP && !hidden(r)
             })
             .collect();
+        // PHP can answer for a visitor only where it knows the session. An app that leaves it no
+        // route isn't made to need it for the session's sake.
+        let looked_at: Vec<bool> = reads
+            .iter()
+            .zip(&table.routes)
+            .map(|(reads, t)| *reads && (some_php || !own_session || !t.session))
+            .collect();
+        let behind = some_php || looked_at.contains(&true);
         splits_session |= own_session
-            && behind
             && looked_at
                 .iter()
                 .zip(&table.routes)
@@ -273,12 +280,12 @@ impl Plan {
                 }
                 plan.summary.routes += 1;
                 plan.whys.insert(unit, why.join("; "));
-            } else if looked_at[i] && behind {
+            } else if looked_at[i] {
                 plan.summary.looked_at.push(t.id.clone());
                 if let Some(Ok(asks)) = asked.get(&t.id) {
                     plan.asks.insert(t.id.clone(), asks.clone());
                 }
-            } else if looked_at[i] {
+            } else if reads[i] {
                 plan.summary.may_answer_501.push(RouteWhy {
                     route: t.id.clone(),
                     why: vec![INPUT.to_owned()],
@@ -296,7 +303,7 @@ impl Plan {
                 approx: t.approx,
                 php: php[i],
                 shared,
-                looked_at: behind && looked_at[i],
+                looked_at: looked_at[i],
             });
         }
         Ok(plan)
