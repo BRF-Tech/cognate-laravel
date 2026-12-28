@@ -10,18 +10,21 @@
 //!   input of a request for one of the app's own routes first, on a copy.
 //!
 //! Without `COGNATE_BRIDGE_URL` neither does anything, and the routes answer here as far as they
-//! are translated. Nor do they behind the connector, which sends PHP's requests to PHP itself.
+//! are translated. Behind the connector, which sends PHP's requests to PHP itself, only the look at
+//! the input is left: the connector gets such a request back, signed, and sends it to PHP.
 
 use std::sync::LazyLock;
 
 use cognate::{ForwardRoute, FrontRoute, FrontRoutes};
 use laravel::http::{Next, Request, Response, middleware};
 
+use crate::route_check::behind_connector;
+
 static FRONT: LazyLock<FrontRoutes> =
     LazyLock::new(|| FrontRoutes::new(ROUTES).expect("PHP's routes compile"));
 
 fn connected() -> bool {
-    !crate::route_check::behind_connector()
+    !behind_connector()
         && laravel::config().section::<cognate::BridgeConfig>().url.is_some()
 }
 

@@ -240,9 +240,10 @@ fn key(k: &str) -> String {
         .split('/')
         .map(|s| {
             let hashed = s.strip_prefix("livewire-").is_some_and(|h| {
-                h.len() == 8
-                    && h.bytes()
-                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                h == crate::connector::LIVEWIRE_KEY
+                    || (h.len() == 8
+                        && h.bytes()
+                            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
             });
             if hashed { "livewire-{key}" } else { s }
         })

@@ -62,6 +62,15 @@ const MAX_REPEAT: u32 = 1000;
 /// What matches anything, slashes and line ends included.
 const ANYTHING: &str = "(?s)^.*$";
 
+/// Stands in a path for the 8 hex digits Livewire computes from `APP_KEY`. The facts write it, and
+/// each side of the bridge puts in the running app's value: `cognate::keyed`, `bridge.Keyed` in Go,
+/// `ForwardedRequests::keyed` in PHP.
+pub const LIVEWIRE_KEY: &str = "@livewire_key@";
+
+/// Stands in a path for a part that is another in every app, computed in a way Cognate doesn't
+/// know. Only PHP's router can tell such a route.
+pub const APP_KEY: &str = "@app_key@";
+
 /// The route's ID in the table: what Laravel's `RouteCollection` files it under (its methods,
 /// domain and URI). `GET|HEAD notes/{note}`, `GET|HEAD //{account}.example.com/dashboard`.
 pub fn route_id(methods: &[String], domain: Option<&str>, uri: &str) -> String {
@@ -132,6 +141,12 @@ pub fn compile(uri: &str, domain: Option<&str>, wheres: &BTreeMap<String, String
             regex
         }
         Err(why) => return refused(why),
+    };
+    let regex = if regex.contains(APP_KEY) {
+        approx.push("a part of its path is another in every app".to_owned());
+        regex.replace(APP_KEY, "[^/]+")
+    } else {
+        regex
     };
     Compiled {
         regex,
@@ -812,6 +827,10 @@ pub struct Route {
     pub approx: bool,
     /// The route's middleware starts a session (the `web` group).
     pub session: bool,
+    /// The owner looks at the input first and leaves the requests to PHP whose input only PHP can
+    /// judge.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub input: bool,
     pub owner: String,
     /// Why the owner is PHP, or why the route is approximate.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -934,6 +953,8 @@ struct Generated<'a> {
     units: BTreeMap<String, (String, String)>,
     /// Whose session its `web` routes use: `php` or its `own`.
     session: Option<&'a str>,
+    /// The routes whose input it looks at first, by their ID.
+    looks: BTreeSet<&'a str>,
     /// The routes its router can't keep in PHP's order, and why.
     pinned: BTreeMap<String, String>,
 }
@@ -969,6 +990,14 @@ impl<'a> Generated<'a> {
             name: app.name,
             units,
             session: app.report["session"].as_str(),
+            looks: app
+                .report
+                .pointer("/routes/php/looked_at")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect(),
             // Laravel Go keeps PHP's order with its own routing; where it can't, the route's unit
             // has the gap.
             pinned: if app.name == RUST {
@@ -1181,6 +1210,9 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
                     "the report names more than one route `{label}` (different domains)"
                 )),
             ),
+            Throttle::None if r.uri.contains(LIVEWIRE_KEY) => {
+                (None, Some("its path is computed from `APP_KEY`".to_owned()))
+            }
             Throttle::None => (None, None),
         };
         let session = crate::routes::starts_session(r);
@@ -1208,6 +1240,7 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
             host_regex: compiled.host_regex,
             approx,
             session,
+            input: false,
             owner: String::new(),
             why: Vec::new(),
         });
@@ -1218,6 +1251,7 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
     }
     let owners = owners(&routes, &choices, &apps)?;
     for (route, (owner, why)) in routes.iter_mut().zip(owners) {
+        route.input = owner.is_some_and(|app| apps[app].looks.contains(route.id.as_str()));
         route.owner = owner_name(&apps, owner).to_owned();
         route.why = why;
     }
@@ -1978,6 +2012,28 @@ mod tests {
             .iter()
             .map(|r| (r.id.as_str(), r.owner.as_str()))
             .collect()
+    }
+
+    #[test]
+    fn a_path_computed_from_the_app_key_is_php_s() {
+        let routes = vec![
+            route("POST livewire-@livewire_key@/update", 0, &["web"]),
+            route("GET|HEAD files/@app_key@/show", 1, &["web"]),
+        ];
+        let report = report(&[
+            (
+                "POST livewire-@livewire_key@/update",
+                "generated",
+                "translated",
+            ),
+            ("GET|HEAD files/@app_key@/show", "generated", "translated"),
+        ]);
+        let t = compile_for(&routes, &report, &[], None).unwrap();
+        assert!(t.routes.iter().all(|r| r.owner == PHP));
+        assert_eq!(t.routes[0].regex, r"(?s)^/livewire\-@livewire_key@/update$");
+        assert!(!t.routes[0].approx);
+        assert_eq!(t.routes[1].regex, "(?s)^/files/[^/]+/show$");
+        assert!(t.routes[1].approx);
     }
 
     #[test]

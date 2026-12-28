@@ -10,7 +10,7 @@ import (
 // empty answer whose X-Cognate-Directive tells the connector what to do instead, signed with the
 // app's peer key and bound to the connector's nonce for the request. The connector checks it
 // (go/connector's DirectivePayload); the shared vectors (php/tests/fixtures/connector-vectors.json,
-// signing.directive.flash_reroute) pin both sides.
+// signing.directive.flash_reroute and input_reroute) pin both sides.
 const (
 	// HeaderCognateNonce is the connector's nonce for a request it sends an app.
 	HeaderCognateNonce = "X-Cognate-Nonce"
@@ -30,6 +30,9 @@ const (
 // for it, in the connector's canonical JSON (sorted keys).
 const flashReroute = `{"kind":"reroute","reason":"flash_pending","to":"php","v":1}`
 
+// inputReroute is the same for a request whose input only PHP can judge.
+const inputReroute = `{"kind":"reroute","reason":"input","to":"php","v":1}`
+
 // FlashRerouteDirective returns the X-Cognate-Directive value and its signature that send a
 // request to PHP because PHP's session holds a flash for it (flash_pending): the answer to the
 // connector's request nonce, of [RerouteStatus], signed with the peer key of audience (such as
@@ -37,6 +40,16 @@ const flashReroute = `{"kind":"reroute","reason":"flash_pending","to":"php","v":
 // the connector's: an error, and the app fails closed (as the Rust crate's
 // cognate::protocol::flash_reroute_directive).
 func FlashRerouteDirective(appKey, audience, nonce string) (string, string, error) {
+	return rerouteDirective(appKey, audience, nonce, flashReroute)
+}
+
+// InputRerouteDirective is [FlashRerouteDirective] for a request whose input only PHP can judge
+// (input).
+func InputRerouteDirective(appKey, audience, nonce string) (string, string, error) {
+	return rerouteDirective(appKey, audience, nonce, inputReroute)
+}
+
+func rerouteDirective(appKey, audience, nonce, json string) (string, string, error) {
 	if !IsCognateNonce(nonce) {
 		return "", "", &ConfigError{Reason: "X-Cognate-Nonce isn't 32 lowercase hex digits"}
 	}
@@ -44,7 +57,7 @@ func FlashRerouteDirective(appKey, audience, nonce string) (string, string, erro
 	if err != nil {
 		return "", "", err
 	}
-	header := base64.RawURLEncoding.EncodeToString([]byte(flashReroute))
+	header := base64.RawURLEncoding.EncodeToString([]byte(json))
 	payload := ContextCognateDirective + "\n" + nonce + "\n" + strconv.Itoa(RerouteStatus) + "\n" + SHA256Hex([]byte(header))
 
 	return header, key.Sign(payload), nil

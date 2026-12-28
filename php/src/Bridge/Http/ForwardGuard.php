@@ -90,7 +90,7 @@ final class ForwardGuard
                     }
                     foreach (['regex', 'host_regex'] as $field) {
                         if (isset($entry[$field])) {
-                            $entry[$field] = "\x01".$entry[$field]."\x01uD";
+                            $entry[$field] = "\x01".ForwardedRequests::keyed($entry[$field], (string) $this->config->get('app.key'))."\x01uD";
                             if (@preg_match($entry[$field], '') === false) {
                                 throw new \RuntimeException('Invalid forward route pattern.');
                             }

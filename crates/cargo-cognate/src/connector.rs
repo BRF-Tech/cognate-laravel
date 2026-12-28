@@ -25,6 +25,9 @@ OPTIONS:
     --placement <FILE>     A cognate.placement/1 file:
                            {\"routes\": {\"<route id>\": \"php\" | \"rust\" | \"go\"}}
     --out <FILE>           Where to write the table [default: the first <DIR>/cognate/routes.json]
+    --php-config <FILE>    With two apps: where to write their cognate-bridge.php files as one, for
+                           the PHP app's config/cognate-bridge.php
+                           [default: cognate-bridge.php beside the table]
     -h, --help             Print this message
 
 Exit codes: 0 written, 1 failed, 2 bad arguments.
@@ -36,6 +39,7 @@ pub fn main(args: &[String]) -> ExitCode {
     let mut generated: Vec<PathBuf> = Vec::new();
     let mut placement: Option<PathBuf> = None;
     let mut out: Option<PathBuf> = None;
+    let mut php_config: Option<PathBuf> = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         let (flag, inline) = match arg.split_once('=') {
@@ -53,6 +57,7 @@ pub fn main(args: &[String]) -> ExitCode {
             "--generated" => &mut app,
             "--placement" => &mut placement,
             "--out" => &mut out,
+            "--php-config" => &mut php_config,
             other => {
                 eprintln!("unknown argument `{other}`\n");
                 eprint!("{USAGE}");
@@ -72,9 +77,18 @@ pub fn main(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
     };
     let out = out.unwrap_or_else(|| first.join("cognate").join("routes.json"));
-    match run(&php_facts, &generated, placement.as_deref(), &out) {
-        Ok(summary) => {
+    let php_config = php_config.unwrap_or_else(|| out.with_file_name("cognate-bridge.php"));
+    let written = run(&php_facts, &generated, placement.as_deref(), &out)
+        .and_then(|summary| Ok((summary, join_php_config(&generated, &php_config)?)));
+    match written {
+        Ok((summary, config)) => {
             println!("{summary}");
+            if config {
+                println!(
+                    "{}: what both apps need in PHP's config/cognate-bridge.php",
+                    php_config.display()
+                );
+            }
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -115,6 +129,33 @@ fn forwarded(generated: &Path) -> Result<Vec<String>, String> {
         .filter(|p| !p.is_empty())
         .map(str::to_owned)
         .collect())
+}
+
+/// Writes the two apps' `cognate/php/cognate-bridge.php` as one file. An app that doesn't use the
+/// bridge has none; with one app, its own file is all PHP needs.
+fn join_php_config(generated: &[PathBuf], out: &Path) -> Result<bool, String> {
+    if generated.len() < 2 {
+        return Ok(false);
+    }
+    let mut all: Option<String> = None;
+    for dir in generated {
+        let path = dir.join("cognate").join("php").join("cognate-bridge.php");
+        if !path.is_file() {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| format!("can't read {}: {e}", path.display()))?;
+        all = Some(match all {
+            None => text,
+            Some(first) => cognate_gen::bridge_php::merged(&first, &text)
+                .map_err(|e| format!("{}: {e}; generate the app again", path.display()))?,
+        });
+    }
+    let Some(text) = all else {
+        return Ok(false);
+    };
+    std::fs::write(out, text).map_err(|e| format!("can't write {}: {e}", out.display()))?;
+    Ok(true)
 }
 
 fn run(

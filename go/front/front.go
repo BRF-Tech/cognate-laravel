@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/brf-tech/cognate-laravel/go/bridge"
 	"github.com/brf-tech/cognate-laravel/go/connector"
 	"github.com/brf-tech/cognate-laravel/go/routematch"
 )
@@ -59,12 +60,14 @@ type Routes struct {
 // anyMethod is the one method the routes of asked and own are compiled for.
 var anyMethod = []string{"ANY"}
 
-// New compiles the routes, given in PHP's router order. A regex that doesn't compile is an error.
-func New(routes []Route) (*Routes, error) {
+// New compiles the routes, given in PHP's router order. A path computed from APP_KEY gets appKey's
+// value. A regex that doesn't compile is an error.
+func New(routes []Route, appKey string) (*Routes, error) {
 	table := &connector.Table{}
 	var asked, own []routematch.Route
 	lookedAt := map[string]bool{}
 	for _, r := range routes {
+		r.Regex = bridge.Keyed(r.Regex, appKey)
 		owner := app
 		if r.PHP {
 			owner = connector.PHP

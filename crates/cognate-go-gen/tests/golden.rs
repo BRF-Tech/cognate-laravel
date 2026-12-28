@@ -8621,6 +8621,8 @@ fn what_may_answer_501_is_left_to_php() {
     assert!(!row("GET|HEAD login").contains("PHP: true"), "{routes}");
     assert!(row("POST board").ends_with("LookedAt: true},"), "{routes}");
     assert!(routes.contains(":= inputs.Judge"), "{routes}");
+    // A disk's upload takes any body, and PHP has no permission for one.
+    assert!(!row("PUT storage/{path}").contains("LookedAt"), "{routes}");
 }
 
 /// An input that refuses every request before its rules run has no rules in the code: the look at

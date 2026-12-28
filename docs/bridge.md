@@ -562,10 +562,10 @@ What is carried, and how:
 | | |
 |---|---|
 | Method, path, query | As the browser sent them, signed (`target` in the signature). |
-| Headers | All, except hop-by-hop headers (`Connection` and the ones it lists, `Keep-Alive`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, `Proxy-*`), any `X-Cognate-*`, `Host`, and every header that claims to know the client (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `X-Client-IP`, `True-Client-IP`, `CF-Connecting-IP`). |
+| Headers | The ones [the check](#the-check-before-php) lets through. Never hop-by-hop headers (`Connection` and the ones it lists, `Keep-Alive`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, `Proxy-*`), an `X-Cognate-*`, `Host`, or a header that claims to know the client (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `X-Client-IP`, `True-Client-IP`, `CF-Connecting-IP`). |
 | Client address, scheme, host | Only from the signed envelope: PHP sets `REMOTE_ADDR`, `HTTPS`, `HTTP_HOST`, `SERVER_NAME`, `SERVER_PORT` from it, so `$request->ip()`, `isSecure()`, `url()` and redirects are the browser's, with no `TrustProxies` setting. |
 | Cookies, `Set-Cookie` | Unchanged both ways, every `Set-Cookie` header kept. |
-| Body | Streamed when it has a `Content-Length`, so uploads aren't held in memory; read up to the limit and sent with a length when it is chunked (`php -S` can't read chunked bodies). Multipart forms reach PHP's own parser: `$request->file()` works. |
+| Body | Read whole and checked, then sent with its length, a chunked one too (`php -S` can't read chunked bodies). A multipart form waits in a temporary file, so uploads aren't held in memory; other bodies are. With the check off, a body with a `Content-Length` streams. Multipart forms reach PHP's own parser: `$request->file()` works. |
 | Response | Status, headers (minus hop-by-hop and `X-Cognate-*`) and a streamed body: downloads, `BinaryFileResponse`, `StreamedResponse` and assets are never buffered, and aren't held to `COGNATE_BRIDGE_MAX_RESPONSE`. Redirects, `HEAD` and `304 Not Modified` pass through. |
 | Contexts | A `ForwardContexts` in the request's extensions (set by the handler or a middleware) goes in the envelope; PHP enters the contexts before its kernel handles the request and leaves them after the response was sent. |
 | Replay | A `ForwardReplay` in the request's extensions (set by a generated app's replay shim after its own checks, [diff.md](diff.md#5-the-contract-a-candidate-meets)) goes in the envelope as `replay: {act_as, now, token}`; PHP puts the `X-Cognate-*` replay headers back on the rebuilt request, where the diff harness's ActAs shim (registered only in a replay copy, and ordered after `ForwardedRequests`) checks and applies them. Without it, the envelope has no `replay` key. For replays only, it may also carry `http_fakes` (the `X-Cognate-Replay-Http-Fakes` text: the recorded answers of the request's HTTP client calls) and `config` (the `X-Cognate-Replay-Config` text), each at most 256 KiB of text; PHP passes them on only in a replay copy (anywhere else they are dropped and logged, never applied), and ActAs parses and bounds them as it does the direct headers. |
@@ -1507,7 +1507,7 @@ them leaves out, so the bytes above don't change:
 ```
 table      = {"version": n, "digest": "sha256:..."}   the signed routing table it matched with
 route      = "GET|HEAD things/{thing}"                the PHP route it matched, or
-fallback   = "unmatched" | "approx" | "prefix" | "reroute:flash_pending"
+fallback   = "unmatched" | "approx" | "prefix" | "reroute:flash_pending" | "reroute:input"
 replayable = true | false                             whether the connector holds the whole body
 replay.reconnect = true                               a differential replay after a database reset
 ```
@@ -1692,6 +1692,9 @@ Laravel 13 with PHP 8.4:
 - **Freshness**: the committed schema fixture, the example's generated clients and its generated
   adapters must match what the PHP app and the manifest produce (`cognate:schema`,
   `bridge generate --check`, `bridge adapters --check`).
+- **Livewire's paths** ([`php/tests/app-key/run.sh`](../php/tests/app-key/run.sh), the `session` job): the
+  facts of one app, read with different keys, generate the same files. With a third key, Livewire's update
+  and upload reach PHP through the Rust app, the Go app and the connector.
 - **The user of PHP's session** ([`php/tests/session/run.sh`](../php/tests/session/run.sh), the
   [`session` workflow](../.github/workflows/session.yml)): a small app as PHP serves it, and the
   programs both generators write from it, which share its session. Every state of a login

@@ -90,6 +90,28 @@ func TestAPOSTThatGoesToPHPEitherWayIsntRead(t *testing.T) {
 	}
 }
 
+func TestAPathComputedFromTheAppKey(t *testing.T) {
+	const id = "POST livewire-@livewire_key@/upload-file"
+	table := &Table{
+		Format: Format, Unmatched: PHP,
+		Apps:   testApps("unix:///p.sock", "http://127.0.0.1:1"),
+		Routes: []Route{plainRoute(id, PHP, 0, []string{"POST"}, `(?s)^/livewire\-@livewire_key@/upload\-file$`)},
+	}
+	m, err := NewMatcher(table, MatcherOptions{AppKey: "base64:c3ludGhldGljLWtleS1mb3ItdGhlLXRlc3QtMDAwMDA="})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decide := func(target string) Decision {
+		return m.Decide(Request{Method: "POST", Target: target, Host: "example.com", Header: http.Header{}, Body: &body{}})
+	}
+	if d := decide("/livewire-b457d691/upload-file"); d.Owner != PHP || d.Route != id {
+		t.Fatalf("this app's path: %+v", d)
+	}
+	if d := decide("/livewire-00000000/upload-file"); d.Fallback != FallbackUnmatched {
+		t.Fatalf("another app's path: %+v", d)
+	}
+}
+
 func TestPrefixesGoToPHPFirst(t *testing.T) {
 	table := &Table{
 		Format: Format, Unmatched: PHP,

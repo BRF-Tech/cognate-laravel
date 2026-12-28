@@ -72,6 +72,16 @@ $policy = Cognate\Audit\Facts\ForwardReads::policy([
 ]);
 $check(($policy['headers'] ?? []) === ['stripe-signature'], 'an action supplies its literal header');
 $check(($policy['raw'] ?? []) === ['POST //hooks.example/events'], 'raw access stays with its own action');
+$paths = static fn (string $key, string $other): array => array_map(static fn (string $uri): object => (object) ['uri' => $uri], [
+    'notes/{note}',
+    'livewire-'.substr(hash('sha256', $key.'livewire-endpoint'), 0, 8).'/update',
+    'files/v1-'.$other.'/{file}',
+]);
+[$written, $warnings] = Cognate\Audit\Facts\KeyedUris::written($paths('k1', 'a1b2'), $paths('k2', 'a1c3'), 'k1', 'k2');
+$check(array_values($written) === ['livewire-@livewire_key@/update', 'files/v1-@app_key@/{file}'], 'a path computed from the app key is written with a placeholder');
+$check(count($warnings) === 1 && str_contains($warnings[0], 'files/v1-@app_key@/{file}'), 'an unknown computed path is a warning');
+[$written, $warnings] = Cognate\Audit\Facts\KeyedUris::written($paths('k1', 'a'), [], 'k1', 'k2');
+$check(array_values($written) === ['livewire-@livewire_key@/update'] && count($warnings) === 1, 'without a second list only Livewire\'s is known');
 $check(! Cognate\Audit\Facts\ForwardReads::inspect('$response->getContent();')['raw'], 'a response never grants raw access');
 
 // Rules can establish a file input even when a handler never calls file().

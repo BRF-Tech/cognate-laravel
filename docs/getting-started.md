@@ -69,10 +69,11 @@ cargo cognate-go generate php/tests/fixtures/diff-app \
 
 Open the generated `NoteController` handlers next to the
 [PHP controller](../php/tests/fixtures/diff-app/app/Http/Controllers/NoteController.php). `index` is
-translated in full. `destroy` finds the note and stops with `501` before its first write, because
-that write, on a polymorphic relation, isn't translated yet.
+translated in full. `destroy` isn't: its write, on a polymorphic relation, isn't translated yet. The code finds
+the note and stops with `501` before that write. With PHP connected no request gets there, because
+[PHP answers the route](generate.md#routes-left-to-php).
 
-The repository keeps the expected output, with another package name:
+The repository keeps the output of `--untranslated=501`, with another package name:
 [Rust](../crates/cognate-gen/tests/golden/diff-app), [Go](../crates/cognate-go-gen/tests/golden/diff-app).
 
 ## Read the report

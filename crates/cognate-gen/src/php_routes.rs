@@ -34,12 +34,12 @@ pub struct Front {
     pub name: &'static str,
     /// Why its HTTP client may answer 501, if it may.
     pub http: Option<&'static str>,
-    /// It reads the body of every request before the route's code runs.
+    /// It reads the body of every request before the route's code runs, but for a disk's upload.
     pub reads_all: bool,
 }
 
-/// Why a route may answer 501 in an app that leaves no route to PHP, and so has none behind it.
-const INPUT: &str = "it reads the request, and the app leaves no route to PHP: input the generated app can't read as PHP does (JSON that doesn't parse, a value only PHP's validator can judge) answers 501 before the route's code runs";
+/// Why a route may answer 501 in an app that leaves no route to PHP and keeps the session itself.
+const INPUT: &str = "it reads the request, and the app leaves no route to PHP and has a session of its own, which PHP doesn't know: input the generated app can't read as PHP does (a value only PHP's validator can judge) answers 501 before the route's code runs; with `--session php` PHP answers it";
 
 /// The bridge's own endpoints on the PHP side, which no client of the app may reach.
 const BRIDGE: &str = "_cognate-bridge";
@@ -63,6 +63,7 @@ pub fn settle(
     let routes = load_routes(&options.php_facts)?;
     let schema = db.clone();
     let mut analysis = analyze(options, facts, db)?;
+    let keyed = keyed(&routes);
     if routes.iter().any(|r| r.order.is_none()) {
         analysis.report.warnings.push(
             "the php-facts don't have the router's order, so no route is left to PHP and what isn't translated answers 501: run php-facts again".to_owned(),
@@ -84,13 +85,14 @@ pub fn settle(
         check_at_start(&mut analysis);
         plan = Plan::of(&routes, &analysis, front, render)?;
     }
-    if plan.routes.iter().any(|r| r.php) {
+    if plan.routes.iter().any(|r| r.php || r.looked_at) {
         analysis.app.bridge.routes.clone_from(&plan.routes);
         analysis.app.bridge.asks = std::mem::take(&mut plan.asks);
     }
     let bridge = analysis.app.bridge.clone();
     let mut generated = render(analysis);
     plan.note(&mut generated.report);
+    generated.report.warnings.extend(keyed);
     generated.report.needs_php = NeedsPhp::of(&bridge, &generated.report.units);
     Ok(generated)
 }
@@ -100,6 +102,27 @@ pub fn settle(
 fn check_at_start(analysis: &mut Analysis) {
     let settings = late::connection_settings(&analysis.app);
     analysis.app.bridge.start_connections = settings.into_iter().collect();
+}
+
+/// What the report says of the routes whose path only the running PHP app knows.
+fn keyed(routes: &[PhpRoute]) -> Vec<String> {
+    let ids: Vec<String> = routes
+        .iter()
+        .filter(|r| r.uri.contains(connector::APP_KEY))
+        .map(|r| {
+            format!(
+                "`{}`",
+                connector::route_id(&r.methods, r.domain.as_deref(), &r.uri)
+            )
+        })
+        .collect();
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    vec![format!(
+        "a part of these paths is another in every app, and Cognate doesn't know how it is computed, so any value is taken there and PHP's router decides: {}",
+        ids.join(", ")
+    )]
 }
 
 /// Who answers each route.
@@ -191,6 +214,7 @@ impl Plan {
         let units: BTreeMap<&str, &report::Unit> =
             report.units.iter().map(|u| (u.id.as_str(), u)).collect();
         let inputs = late::reads_input(&analysis.app);
+        let raw = late::takes_raw_body(&analysis.app);
         let shapes: Vec<route_order::Facts> =
             ordered.iter().map(|r| route_order::Facts::of(r)).collect();
         // A package's prefix forwards these already (`BridgeWiring::forward`).
@@ -208,17 +232,24 @@ impl Plan {
                 t.owner == PHP && !hidden(r) && !by_prefix(&format!("route:{}", r.label()))
             })
             .collect();
-        let behind = php.contains(&true);
-        let looked_at: Vec<bool> = ordered
+        let some_php = php.contains(&true);
+        let reads: Vec<bool> = ordered
             .iter()
             .zip(&table.routes)
             .map(|(r, t)| {
-                let reads = front.reads_all || inputs.contains(&t.id);
+                let reads = (front.reads_all && !raw.contains(&t.id)) || inputs.contains(&t.id);
                 reads && t.owner != PHP && !hidden(r)
             })
             .collect();
+        // PHP can answer for a visitor only where it knows the session. An app that leaves it no
+        // route isn't made to need it for the session's sake.
+        let looked_at: Vec<bool> = reads
+            .iter()
+            .zip(&table.routes)
+            .map(|(reads, t)| *reads && (some_php || !own_session || !t.session))
+            .collect();
+        let behind = some_php || looked_at.contains(&true);
         splits_session |= own_session
-            && behind
             && looked_at
                 .iter()
                 .zip(&table.routes)
@@ -258,12 +289,12 @@ impl Plan {
                 }
                 plan.summary.routes += 1;
                 plan.whys.insert(unit, why.join("; "));
-            } else if looked_at[i] && behind {
+            } else if looked_at[i] {
                 plan.summary.looked_at.push(t.id.clone());
                 if let Some(Ok(asks)) = asked.get(&t.id) {
                     plan.asks.insert(t.id.clone(), asks.clone());
                 }
-            } else if looked_at[i] {
+            } else if reads[i] {
                 plan.summary.may_answer_501.push(RouteWhy {
                     route: t.id.clone(),
                     why: vec![INPUT.to_owned()],
@@ -281,7 +312,7 @@ impl Plan {
                 approx: t.approx,
                 php: php[i],
                 shared,
-                looked_at: behind && looked_at[i],
+                looked_at: looked_at[i],
             });
         }
         Ok(plan)
@@ -329,18 +360,17 @@ pub(crate) fn summary(routes: &report::PhpRoutes) -> String {
         "answered here, but for the requests whose input only PHP can judge: {} routes",
         routes.looked_at.len()
     );
+    // [`INPUT`] is the only reason; the report has it with each route.
+    let why = if routes.may_answer_501.is_empty() {
+        ""
+    } else {
+        ", at input only PHP can judge: the app has a session of its own, which PHP doesn't know; `--session php` shares PHP's"
+    };
     let _ = writeln!(
         lines,
-        "may still answer 501 with PHP connected: {} routes",
+        "may still answer 501 with PHP connected: {} routes{why}",
         routes.may_answer_501.len()
     );
-    let mut whys: BTreeMap<String, Vec<&str>> = BTreeMap::new();
-    for r in &routes.may_answer_501 {
-        whys.entry(r.why.join("; ")).or_default().push(&r.route);
-    }
-    for (why, ids) in whys {
-        let _ = writeln!(lines, "  {}: {why}", ids.join(", "));
-    }
     lines
 }
 
@@ -356,4 +386,30 @@ pub fn listed(routes: &[FrontRoute]) -> (Vec<&str>, Vec<&str>) {
         ids.into_iter().collect::<Vec<_>>()
     };
     (ids(&|r| r.php), ids(&|r| r.shared && !r.php))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_command_says_in_one_line_what_may_still_answer_501() {
+        let mut routes = report::PhpRoutes::default();
+        let last = |routes: &report::PhpRoutes| {
+            let lines = summary(routes);
+            lines.lines().last().unwrap_or_default().to_owned()
+        };
+        assert_eq!(
+            last(&routes),
+            "may still answer 501 with PHP connected: 0 routes"
+        );
+        routes.may_answer_501 = vec![RouteWhy {
+            route: "POST notes".to_owned(),
+            why: vec![INPUT.to_owned()],
+        }];
+        let line = last(&routes);
+        assert!(line.contains(": 1 routes, "), "{line}");
+        assert!(line.contains("a session of its own"), "{line}");
+        assert!(line.contains("`--session php`"), "{line}");
+    }
 }

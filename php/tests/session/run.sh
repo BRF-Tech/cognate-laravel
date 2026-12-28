@@ -76,12 +76,9 @@ fixture="$repo/crates/cognate-gen/tests/fixtures/lodge-app"
 from=("$repo/php/tests/fixtures/lodge-app" --php-facts "$fixture/php-facts.json" --schema "$fixture/schema.json" --session php)
 "$tools/cargo-cognate" generate "${from[@]}" --name lodge-fixture-rust --cognate-path "$repo/crates/cognate" --out "$work/left/rust"
 "$tools/cargo-cognate-go" cognate-go generate "${from[@]}" --name lodge-fixture-go --cognate-go-path "$repo/go" --out "$work/left/go"
-# One PHP app serves both. The Go program looks at the input of every route of its own, the Rust one where the
-# code reads it, so the Go program's list has the other's and more.
-if diff "$work/left/rust/cognate/php/cognate-bridge.php" "$work/left/go/cognate/php/cognate-bridge.php" | grep '^<'; then
-  echo "the Rust program's configuration of PHP has lines the Go one's doesn't" >&2
-  exit 1
-fi
+# One PHP app serves both, with what either program needs.
+"$tools/cargo-cognate" connector-table --php-facts "$fixture/php-facts.json" --generated "$work/left/rust" --generated "$work/left/go" \
+  --out "$work/left/routes.json"
 cp "$rust_golden/Cargo.lock" "$work/left/rust/Cargo.lock"
 cargo build --locked --manifest-path "$work/left/rust/Cargo.toml"
 (cd "$work/left/go" && go build -o "$work/lodge-go-left" .)
@@ -94,7 +91,7 @@ rm -f -- "$work/app/bootstrap/cache/"*.php
 mkdir -p "$work/app/storage/"{app,logs,framework/{cache/data,sessions,views}}
 # What the generated app may ask PHP for, as `cargo cognate generate` lists it.
 mkdir -p "$work/app/config"
-cp "$work/left/go/cognate/php/cognate-bridge.php" "$work/app/config/cognate-bridge.php"
+cp "$work/left/cognate-bridge.php" "$work/app/config/cognate-bridge.php"
 # No garbage collection by chance: where it deletes an expired row between the read and the save, Laravel's
 # database handler updates no row and the new session is lost. The mode database-collected is about that.
 echo "<?php return ['lottery' => [0, 100]];" > "$work/app/config/session.php"
@@ -177,7 +174,7 @@ front() {
   echo "{\"format\": \"cognate.placement/1\", \"routes\": {$4}}" > "$dir/placement.json"
   php_app "$mode" COGNATE_CONNECTOR_TABLE="$dir/signed.json"
   for program in $programs; do
-    if [ "$program" = rust ]; then golden=$rust_golden port=8340; else golden=$go_golden port=8350; fi
+    if [ "$program" = rust ]; then golden=${from_rust:-$rust_golden} port=8340; else golden=${from_go:-$go_golden} port=8350; fi
     program "$program" "$port" http://127.0.0.1:8310 TRUSTED_PROXIES=127.0.0.1 SESSION_COOKIE="lodge-own-$program"
     generated+=(--generated "$golden")
     apps+=(--app "$program=http://127.0.0.1:$port")
@@ -186,7 +183,7 @@ front() {
   "$cargo_cognate" cognate connector-table --php-facts "$repo/crates/cognate-gen/tests/fixtures/lodge-app/php-facts.json" \
     "${generated[@]}" --placement "$dir/placement.json" --out "$dir/routes.json"
   "$work/cognate-connector" table sign --in "$dir/routes.json" --out "$dir/signed.json" "${apps[@]}"
-  COGNATE_CONNECTOR_LISTEN=127.0.0.1:8360 COGNATE_CONNECTOR_TABLE="$dir/signed.json" COGNATE_CONNECTOR_LOG_LEVEL=debug \
+  COGNATE_CONNECTOR_REPLAY_MAX_BODY=1536000 COGNATE_CONNECTOR_LISTEN=127.0.0.1:8360 COGNATE_CONNECTOR_TABLE="$dir/signed.json" COGNATE_CONNECTOR_LOG_LEVEL=debug \
     "$work/cognate-connector" serve > "$work/connector-$name.log" 2>&1 &
   pids+=("$!")
   answers 8360
@@ -208,6 +205,10 @@ fronts() {
   front go-pages go go,php "$forms"
   front rust-go "rust go" go,php,rust '"GET|HEAD board": "go", "GET|HEAD me": "go", "GET|HEAD keys": "go", "POST board/full": "php"'
   front go-rust "go rust" go,php,rust '"GET|HEAD board": "rust", "GET|HEAD me": "rust", "GET|HEAD verify": "rust", "POST board/full": "php"'
+  # The programs that look at the input first and leave to PHP what only it can judge.
+  local from_rust="$work/left/rust" from_go="$work/left/go" kind=-left
+  front rust-left rust php,rust ''
+  front go-left go go,php ''
 }
 
 failed=0

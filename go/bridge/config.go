@@ -185,6 +185,15 @@ func Livewire(appKey string) string {
 	return "/livewire-" + hex.EncodeToString(sum[:])[:8]
 }
 
+// livewireKey stands in a generated route's regex for the 8 hex digits Livewire computes from
+// APP_KEY.
+const livewireKey = "@livewire_key@"
+
+// Keyed is a route's regex as the running app has it, for a path computed from APP_KEY.
+func Keyed(regex, appKey string) string {
+	return strings.ReplaceAll(regex, livewireKey, strings.TrimPrefix(Livewire(appKey), "/livewire-"))
+}
+
 // ParsePrefixes splits a comma-separated list of forwarded prefixes, such as
 // "/admin, /livewire/", into "/admin" and "/livewire". Each starts with "/", has no trailing
 // "/" (except "/" itself) and no "." or ".." segment; an entry with one, or with a brace other

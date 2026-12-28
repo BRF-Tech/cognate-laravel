@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Cognate\Bridge\Connector\RoutingTable;
+use Cognate\Bridge\Http\ForwardedRequests;
 use Cognate\Bridge\Schema\Canonical;
 use Cognate\Bridge\Signer;
 use Tests\TestCase;
@@ -211,6 +212,36 @@ class ConnectorForwardTest extends TestCase
         $this->forward('DELETE', '/connector/a', ['fallback' => 'unmatched'])->assertStatus(405);
         $this->forward('OPTIONS', '/connector/a', ['fallback' => 'unmatched'])->assertOk()->assertHeader('Allow', 'GET,HEAD,POST');
         $this->forward('POST', '/connector/a', ['fallback' => 'prefix'])->assertStatus(400);
+        $this->assertSame(2, self::$ran);
+    }
+
+    public function test_a_path_computed_from_the_app_key_is_named_by_its_placeholder(): void
+    {
+        $livewire = trim(ForwardedRequests::livewirePrefix((string) config('app.key')), '/');
+        foreach ([$livewire.'/probe', 'livewire-00000000/probe', 'files/k1/probe', 'files/k1/other'] as $uri) {
+            Route::post($uri, static function () {
+                self::$ran++;
+
+                return response('ran');
+            });
+        }
+        $named = 'POST livewire-@livewire_key@/probe';
+        [$path, $version, $digest] = $this->table([$named => 'php']);
+        config([
+            'cognate-bridge.connector.table' => $path,
+            'cognate-bridge.forward.prefixes' => [],
+            'cognate-bridge.forward.routes' => [$named, 'POST files/@app_key@/probe'],
+        ]);
+        $table = ['table' => ['version' => $version, 'digest' => $digest], 'replayable' => true];
+
+        foreach ([[], $table] as $with) {
+            self::$ran = 0;
+            $this->forward('POST', '/'.$livewire.'/probe', $with + ['route' => $named])->assertOk()->assertSee('ran');
+            $this->forward('POST', '/livewire-00000000/probe', $with + ['route' => $named])->assertStatus(409);
+            $this->assertSame(1, self::$ran);
+        }
+        $this->forward('POST', '/files/k1/probe', ['fallback' => 'approx'])->assertOk();
+        $this->forward('POST', '/files/k1/other', ['fallback' => 'approx'])->assertStatus(409);
         $this->assertSame(2, self::$ran);
     }
 

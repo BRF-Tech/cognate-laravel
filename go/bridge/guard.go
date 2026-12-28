@@ -127,7 +127,7 @@ func (g ForwardGuard) warnMissing() {
 
 // load reads the permission list. Without one, an app that worked before the check keeps its
 // uploads: files and raw bodies pass on every route. A path that is set must be readable.
-func (g *ForwardGuard) load() error {
+func (g *ForwardGuard) load(appKey string) error {
 	if g.Disabled {
 		return nil
 	}
@@ -155,7 +155,7 @@ func (g *ForwardGuard) load() error {
 		if r.ID == "" || r.Regex == "" {
 			return &ConfigError{Reason: "invalid forward route pattern"}
 		}
-		routes[i] = routematch.Route{Methods: r.Methods, Regex: r.Regex, HostRegex: r.HostRegex, Scheme: r.Scheme}
+		routes[i] = routematch.Route{Methods: r.Methods, Regex: Keyed(r.Regex, appKey), HostRegex: r.HostRegex, Scheme: r.Scheme}
 	}
 	compiled, err := routematch.Compile(routes)
 	if err != nil {

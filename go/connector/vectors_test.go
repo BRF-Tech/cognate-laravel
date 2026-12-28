@@ -170,17 +170,24 @@ func TestTheTableSignatureMatchesTheVectors(t *testing.T) {
 	}
 }
 
-// TestEachAppsFlashRerouteVerifies: every signed entry of signing.directive.flash_reroute (one per
+// TestEachAppsReroutesVerify: every signed entry of flash_reroute and input_reroute (one per
 // peer audience: the generated Rust and Go apps' reroutes) reads back through the connector's
 // directive reader, with that audience's key, for its nonce and 409 only, as a reroute to PHP.
-func TestEachAppsFlashRerouteVerifies(t *testing.T) {
+func TestEachAppsReroutesVerify(t *testing.T) {
+	for name, reason := range map[string]string{"flash_reroute": "flash_pending", "input_reroute": "input"} {
+		t.Run(name, func(t *testing.T) { reroutesVerify(t, name, reason) })
+	}
+}
+
+func reroutesVerify(t *testing.T, name, reason string) {
+	t.Helper()
 	v := loadVectors(t).Signing
 	var list []struct {
 		vectorDirective
 		Nonce   string `json:"nonce"`
 		Refused bool   `json:"refused"`
 	}
-	if err := json.Unmarshal(v.Directive["flash_reroute"], &list); err != nil {
+	if err := json.Unmarshal(v.Directive[name], &list); err != nil {
 		t.Fatal(err)
 	}
 	audiences := map[string]bool{}
@@ -197,7 +204,7 @@ func TestEachAppsFlashRerouteVerifies(t *testing.T) {
 		answer.Set(HeaderDirective, d.Header)
 		answer.Set(HeaderDirectiveSignature, d.Signature)
 		got, err := directiveOf(answer, []bridge.SigningKey{key}, d.Nonce, d.Status)
-		if err != nil || got == nil || got.Kind != KindReroute || got.To != PHP {
+		if err != nil || got == nil || got.Kind != KindReroute || got.To != PHP || got.Reason != reason {
 			t.Fatalf("%s: read back %+v (%v)", d.Audience, got, err)
 		}
 		if _, err := directiveOf(answer, []bridge.SigningKey{key}, strings.Repeat("ab", 16), d.Status); err == nil {
@@ -216,7 +223,7 @@ func TestEachAppsFlashRerouteVerifies(t *testing.T) {
 func TestTheDirectiveSignaturesMatchTheVectors(t *testing.T) {
 	v := loadVectors(t).Signing
 	for name, raw := range v.Directive {
-		if name == "context" || name == "route_mismatch" || name == "flash_reroute" {
+		if name == "context" || name == "route_mismatch" || strings.HasSuffix(name, "_reroute") {
 			continue
 		}
 		var d vectorDirective

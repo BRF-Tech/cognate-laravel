@@ -208,6 +208,8 @@ HTTP responses, affected-row counts and stored values.
     errors.rs               PHP's exceptions, and the app's `withExceptions` render callbacks
     queueing.rs             PHP's rules for a job a translated body dispatches, and the app's
                             `config/queue.php` connections (when a body dispatches one)
+    php_routes.rs           PHP's route list and the routes left to PHP, asked before the app's own
+                            router (when there are any)
     bridge.rs               the bridge provider, the forwarded routes (http_forward) and the
                             tenant's resolution (tenant_context), when the app uses the bridge
     models/                 one #[model] per PHP model, enums.rs for backed-enum casts
@@ -238,6 +240,8 @@ HTTP responses, affected-row counts and stored values.
                             proposed decision and a fix for the code owner (when there is any)
     schema.json             cognate.db-schema/1: the schema the run read
     cognate-diff.toml        `cargo cognate diff --config` for this app as the candidate
+    forward-guard.json      the headers, uploads and raw bodies PHP's routes read, which the check in
+                            front of PHP lets through (when php-facts has them); built into the app
     php/cognate-bridge.php   the keys the PHP app's config/cognate-bridge.php needs (bridge apps)
     service-driver.php      the PHP side of the services' equivalence test (with services)
 ```
@@ -1210,13 +1214,13 @@ app forwards it to the PHP app whole, through the bridge ([bridge.md](bridge.md#
 - **Prefixes from `route:list`.** For each package route, the generator takes its leading literal
   segments (up to the first parameter) and keeps the shortest run that holds no route of the
   Rust app's own; prefixes under a shorter one merge into it. `/admin` covers `/admin` and
-  `/admin/users`, never `/administrator`. Livewire 4's `/livewire-<8 hex>` prefix comes from
-  `route:list` as the facts' copy had it, with that copy's `APP_KEY`; since v0.8 the generated
-  app writes it as `{livewire}` and both sides of the bridge compute it from the running app's
-  key, as Livewire's `EndpointResolver::prefix()` does (`/livewire-` and the first 8 hex digits
-  of `sha256(APP_KEY . 'livewire-endpoint')`; `cognate::forward_prefix`, and the PHP side's
-  `forward.prefixes`). A smoke request to Livewire's assets in a copy with another key found the
-  hard-coded prefix answering `404`.
+  `/admin/users`, never `/administrator`.
+- **Paths computed from `APP_KEY`.** Livewire 4's paths start with `/livewire-` and the first 8 hex
+  digits of `sha256(APP_KEY . 'livewire-endpoint')`. `cognate-facts` reads the routes with two
+  throwaway keys and writes `@livewire_key@` for that part, so the same app gives the same files each
+  time. The prefix is `{livewire}` in the generated files. Rust, Go, the connector and PHP compute the
+  real value from the running app's key. A part of a path that changes with the key in any other way is
+  `@app_key@`: the generated app takes any value there, PHP's router decides, and the report warns.
 - **Generated code.** `src/bridge.rs` supplies one list to the bridge provider and
   `cognate::forward::forward_routes_with_api_prefix`. In `src/app.rs` the default API
   miss handler comes first. The bridge registers next, outside the `web` and `api` groups.
@@ -1291,11 +1295,14 @@ too, under a comment of its own: for some requests there only PHP's router can t
 - **Session.** When PHP answers some of the routes with a session and the app the others, both use PHP's
   session, as with `--session php`.
 - **Without PHP.** An app that uses the bridge for nothing else starts without `COGNATE_BRIDGE_URL`. It logs one
-  warning, and these routes answer 501.
+  warning, and these routes, and input only PHP can judge, answer 501.
+- **When no route is left to PHP,** the app looks at the input all the same. A route with a session is the
+  exception: PHP doesn't know the app's own session, so that input answers 501 unless you generate with
+  `--session php`.
 - **The report.** Such a route is `forwarded`, with the reason first. `routes.php` has how many there are, which of
   them are translated (`translated`), the app's own routes on PHP's list (`listed_too`), the ones whose input it
-  looks at first (`looked_at`), and the app's routes that may still answer 501 (`may_answer_501`: none, unless no
-  route is PHP's). The command prints them.
+  looks at first (`looked_at`), and the app's routes that may still answer 501 (`may_answer_501`: only
+  the ones with a session, when no route is PHP's). The command prints them.
 - **Services.** A route that calls a service of yours is the app's when nothing in the service, or in what it runs,
   can answer 501: an integer that may overflow, a number the PHP versions you admit treat differently, a setting that
   isn't read. The report names the operation and its place.
@@ -1305,7 +1312,8 @@ too, under a comment of its own: for some requests there only PHP's router can t
   queue's check.
 - **What can still answer 501.** What no analysis of the app sees: a stored value PHP wrote in a form the app
   doesn't read, and a table that goes away while the app runs. Behind
-  [the connector](connector.md) the app doesn't look at the input first, so there such a request answers 501 too.
+  [the connector](connector.md) the app looks at the input too, and sends such a request back to the connector,
+  which gives it to PHP.
 
 Generate an app that is to run without PHP with `--untranslated=501`. The rest of this page says what answers
 501 there.
@@ -1956,7 +1964,8 @@ write ([Validated inputs](#validated-inputs)) and nothing is written. These stay
 
 The report names each such handler and its routes in `details.stops_after_write`, with the
 `file:line` and the reason, and `cargo cognate generate` prints the list. Their status doesn't
-change. Compare these routes with the values your app gets, or serve them from PHP.
+change. With PHP connected such a route is [PHP's from the start](#routes-left-to-php). Without PHP, compare
+these routes with the values your app gets.
 
 The list doesn't name what almost any route could meet: a number in the answer that isn't finite,
 an answer nested deeper than 512 levels, a PostgreSQL `numeric` that is no number, and code of a
@@ -5057,7 +5066,9 @@ target            { id: "laravel-rust", version: "0.5.0" }
 inputs            { app, php_facts { schema, generated_at }, audit?, database { driver, schemas, tables, views } }
 summary           { units, by_status { status: n }, by_kind { kind: { status: n } } }
 routes            { total, registered, complete, body_only, stub_categories { category: n },
-                    route_gaps[] { route, gap, class } }
+                    route_gaps[] { route, gap, class },
+                    php? { routes, translated[] { route, why[] }, listed_too[], looked_at[],
+                    may_answer_501[] { route, why[] } } }   the routes left to PHP
 coverage          { methods_total, methods_translated, expressions_total, expressions_translated,
                     methods_forwarded?, expressions_forwarded? }
 lang?             { locales[], groups, lines, json_lines, locale, fallback_locale, uses }
@@ -5250,8 +5261,9 @@ differential test covers behaviour, on the same requests.
   `post_max_size` before routing. A request can therefore reach different limits or
   get a different answer on a missing route. Forwarded requests also have their own
   [bridge limits](bridge.md#http_forward-routes-a-package-owns).
-- **Unsupported input.** A route that needs input the generator cannot interpret
-  consistently with PHP, such as malformed JSON, reports the reason and returns `501`.
+- **Unsupported input.** Without PHP, a route that needs input the generator cannot interpret
+  consistently with PHP, such as malformed JSON, reports the reason and returns `501`. With PHP
+  connected, [PHP gets the request](#routes-left-to-php), and malformed JSON answers `400`.
   A failed CSRF token check is handled separately as `419`.
 
 ## Tests

@@ -143,8 +143,9 @@ impl ServiceProvider for PhpBridgeServiceProvider {
         if !config.forward.is_empty() || !config.forward_routes.is_empty() {
             // The bridge itself is made when something first asks for it; a list that can't be read
             // stops the app here.
+            let key = app.config().app.key.clone().unwrap_or_default();
             let mut guard = config.forward_guard.clone();
-            guard.load()?;
+            guard.load(&key)?;
             guard.warn_unlisted();
         }
         if !config.boot_check {
