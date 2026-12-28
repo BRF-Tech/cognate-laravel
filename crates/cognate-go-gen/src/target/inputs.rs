@@ -250,7 +250,9 @@ fn input(i: &Input) -> String {
 }
 
 /// `Judge<Name>` of each input a route's look at its request runs (`bridgeapp/phproutes.go`).
-pub(super) fn judges(m: &InputModule, app: &App) -> String {
+/// `code`: the module's, without them. An input that refuses every request before its rules run has
+/// none there, and nothing to stop at.
+pub(super) fn judges(m: &InputModule, app: &App, code: &str) -> String {
     let asked: BTreeSet<&str> = app
         .bridge
         .asks
@@ -261,10 +263,17 @@ pub(super) fn judges(m: &InputModule, app: &App) -> String {
         .collect();
     let mut s = String::new();
     for name in asked {
+        let rules = rules_name(name);
+        if !code.contains(&format!("\nvar {rules} = ")) {
+            let _ = write!(
+                s,
+                "\n// Judge{name} stops at nothing: Validate{name} refuses every request before its rules run.\nfunc Judge{name}(*web.Request, int) ({name}, bool, error) {{\n\treturn php.Validated{{}}, false, nil\n}}\n"
+            );
+            continue;
+        }
         let _ = write!(
             s,
-            "\n// Judge{name} says what Validate{name} stops at (php.RuleSet's Judge).\nfunc Judge{name}(r *web.Request, ignored int) ({name}, bool, error) {{\n\treturn {}.Judge(r, ignored)\n}}\n",
-            rules_name(name)
+            "\n// Judge{name} says what Validate{name} stops at (php.RuleSet's Judge).\nfunc Judge{name}(r *web.Request, ignored int) ({name}, bool, error) {{\n\treturn {rules}.Judge(r, ignored)\n}}\n"
         );
     }
     s

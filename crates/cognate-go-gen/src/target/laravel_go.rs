@@ -670,7 +670,8 @@ impl Target for LaravelGo {
         let invalid_guard = session_user(app).err();
         for m in &app.inputs {
             let (mut code, ok, failed) = inputs::module(HEADER, m, invalid_guard);
-            code.push_str(&inputs::judges(m, app));
+            let judges = inputs::judges(m, app, &code);
+            code.push_str(&judges);
             let file = format!("inputs/{}.go", m.module);
             for name in &ok {
                 n.file(format!("input:{name}"), file.clone());
