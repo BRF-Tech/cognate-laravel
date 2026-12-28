@@ -8655,7 +8655,7 @@ fn an_input_without_rules_has_none_to_judge() {
 /// app it is checked once, when the app starts, and leaves no route to PHP.
 #[test]
 fn a_connections_setting_is_checked_at_the_start() {
-    let mut opts = options("tenant-app");
+    let mut opts = options("run-app");
     let target = cognate_go_gen::LaravelGo::new(None);
     let generate = |opts: &cognate_gen::Options| {
         let (facts, db) = cognate_gen::load(opts).unwrap();
@@ -8684,7 +8684,7 @@ fn a_connections_setting_is_checked_at_the_start() {
 /// them to PHP. Without PHP each request looks itself.
 #[test]
 fn a_queue_is_checked_at_the_start() {
-    let mut opts = options("tenant-app");
+    let mut opts = options("tx-app");
     let target = cognate_go_gen::LaravelGo::new(None);
     let generate = |opts: &cognate_gen::Options| {
         let (facts, db) = cognate_gen::load(opts).unwrap();

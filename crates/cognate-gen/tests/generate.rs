@@ -14398,7 +14398,7 @@ fn what_may_answer_501_is_left_to_php() {
 /// app it is checked once, when the app starts, and leaves no route to PHP.
 #[test]
 fn a_connections_setting_is_checked_at_the_start() {
-    let mut opts = options("tenant-app");
+    let mut opts = options("run-app");
     let stubs = cognate_gen::generate(&opts).unwrap();
     opts.untranslated = cognate_gen::Untranslated::Php;
     let generated = cognate_gen::generate(&opts).unwrap();
@@ -14420,7 +14420,7 @@ fn a_connections_setting_is_checked_at_the_start() {
 /// them to PHP. Without PHP each request looks itself.
 #[test]
 fn a_queue_is_checked_at_the_start() {
-    let mut opts = options("tenant-app");
+    let mut opts = options("tx-app");
     let stubs = cognate_gen::generate(&opts).unwrap();
     opts.untranslated = cognate_gen::Untranslated::Php;
     let generated = cognate_gen::generate(&opts).unwrap();
