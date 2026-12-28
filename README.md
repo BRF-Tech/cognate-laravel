@@ -58,7 +58,7 @@ The PHP app runs as its own process. A Rust or Go app sends it signed requests o
 3. **Generate.** `cargo cognate generate` writes a Laravel Rust app. `cargo cognate-go generate` writes a Laravel Go app from the same facts.
 4. **Compare.** `cargo cognate diff` replays recorded requests on PHP and on the generated app. It compares status, headers, bodies and database changes.
 
-**What the generator can't translate isn't guessed: the route answers `501 Not Implemented`**, and the report says why, with the file and line. [What works, and what answers 501](https://cognate.brf.sh/docs/coverage) goes feature by feature. The limits to know first:
+**What the generator can't translate isn't guessed: PHP keeps the route, and without PHP it answers `501 Not Implemented`**, and the report says why, with the file and line. [What works, and what answers 501](https://cognate.brf.sh/docs/coverage) goes feature by feature. The limits to know first:
 
 - Go covers less than Rust today.
 - The databases are SQLite, PostgreSQL and MySQL 8.4. `cargo cognate diff` can't restore a MySQL database, so it doesn't prove a route there.

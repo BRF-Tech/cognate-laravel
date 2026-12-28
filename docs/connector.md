@@ -141,7 +141,8 @@ where `APP_KEY` and the apps' addresses are; `cognate-connector table check` ver
 table.
 
 Ownership in step A: a generated app owns the routes whose report unit is `generated` and not
-forwarded; PHP owns everything else, partial routes (a `501` stub, a stubbed middleware) included.
+forwarded; PHP owns everything else, partial routes (a `501` stub, a stubbed middleware) included. The
+generated app follows the same rule without a connector: see [Routes left to PHP](generate.md#routes-left-to-php).
 A placement file (`{"format": "cognate.placement/1", "routes": {"<route id>": "php" | "rust"}}`)
 can give such a route to the target explicitly or move a route back to PHP; it can never give a
 target a route the target didn't register.

@@ -35,6 +35,7 @@ which routes can be judged that way.
 | `--name <NAME>` | The crate's package name. Default `<app>-rust`. |
 | `--cognate-path <DIR>` | Take the `cognate` crate (the bridge's Rust side) from this path, written into `Cargo.toml` as given. Default: crates.io, at exactly the command's own version. Only apps that use the bridge depend on it. |
 | `--session php` | Keep PHP's session on the `web` routes through the bridge ([`session/touch`](bridge.md#phps-session-on-the-web-routes-sessiontouch)), for an app whose other pages stay in PHP. PHP logs in and out; the generated GET pages read who is logged in. |
+| `--untranslated <php\|501>` | Who answers a route whose code may answer 501. Default `php`: the PHP app, through the bridge ([Routes left to PHP](#routes-left-to-php)). With `501` the generated app answers it itself, for an app that runs without PHP. |
 | `--decisions <FILE>` | A `cognate.decisions/1` file: a human's answers to the report's `needs_decision` questions, each bound to the code it answers ([Decisions](#decisions---decisions)). The `decisions` object of a run's `cognate/review.json`, once approved, is such a file. |
 | `--diff <FILE>` | A `cognate.diff/1` report ([diff.md](diff.md)) with this app's generated crate as the candidate. The report then says, per route, whether a recorded request ran it and what its answer proved ([Diff coverage](#diff-coverage-what-the-differential-test-judged)). |
 
@@ -1254,6 +1255,41 @@ app forwards it to the PHP app whole, through the bridge ([bridge.md](bridge.md#
   counterpart is written. One that any route of the Rust app's own runs is translated.
 - **Never by default.** Only prefixes that hold package routes and nothing else are written; `/`
   is never a prefix.
+
+## Routes left to PHP
+
+A route is the generated app's only when it is translated in full. PHP answers every other one from the
+start, whole, through the bridge:
+
+- a route that isn't translated, or only in part, and one the target's router can't register;
+- a translated route with code that may answer 501 to some request or some row: a value only PHP converts,
+  a [guard](#run-time-guards), a [501 after a write](#a-501-after-a-write);
+- a throttled route, and the others [the connector's table](connector.md) gives to PHP. The owners are the same.
+
+The choice is made when the app is generated. Nothing is handed to PHP halfway through a request, so nothing
+runs twice.
+
+The app has PHP's whole route list, in PHP's order (`src/php_routes.rs`, `bridgeapp/phproutes.go`). It looks
+there before its own router and before any other middleware, by method and by the route's own pattern: `GET /posts`
+can be the app's and `POST /posts` PHP's. `cognate/php/cognate-bridge.php` lists the same routes under
+`forward.routes`, and PHP refuses any other. An app route that shares a path with one of PHP's is on that list
+too, under a comment of its own: for some requests there only PHP's router can tell which route it is.
+
+- **Session.** When PHP answers some of the routes with a session and the app the others, both use PHP's
+  session, as with `--session php`.
+- **Without PHP.** An app that uses the bridge for nothing else starts without `COGNATE_BRIDGE_URL`. It logs one
+  warning, and these routes answer 501.
+- **The report.** Such a route is `forwarded`, with the reason first. `routes.php` has how many there are, which of
+  them are translated (`translated`), the app's own routes on PHP's list (`listed_too`), and the app's routes
+  that may still answer 501 (`may_answer_501`). The command prints them.
+- **What still answers 501.** A route that reads its input refuses input the generated app can't read as PHP
+  does, such as JSON that doesn't parse, before its code runs.
+
+Generate an app that is to run without PHP with `--untranslated=501`. The rest of this page says what answers
+501 there.
+
+With php-facts from before the router's order was in them, no route is left to PHP; the report has a warning.
+Run `php-facts` again.
 
 ## The bridge: `adapter_call`
 
