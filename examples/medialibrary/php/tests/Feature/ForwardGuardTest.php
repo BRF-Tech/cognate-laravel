@@ -14,6 +14,7 @@ class ForwardGuardTest extends TestCase
         $file = __DIR__.'/../../../../../tools/vectors/php-request-guard.json';
         $vectors = json_decode(file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
         $this->assertNotEmpty($vectors['requests']);
+        config(['cognate-bridge.forward.raw' => ['POST /panel/hook']]);
         $seen = [];
         Route::any('/panel/echo', function (Request $request) use (&$seen) {
             $seen[] = $request->getContent();
@@ -44,6 +45,32 @@ class ForwardGuardTest extends TestCase
             } else {
                 $this->assertSame('', $response->getContent(), $id);
             }
+        }
+    }
+
+    public function test_prefix_policy_uses_the_matched_id_or_the_first_connector_pattern(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'guard');
+        $id = 'POST //{tenant}.example.com/panel/{x?}';
+        try {
+            file_put_contents($path, json_encode([
+                'raw' => [$id],
+                'routes' => [
+                    ['id' => 'POST panel/reserved', 'methods' => ['POST'], 'regex' => '^/panel/reserved$'],
+                    ['id' => $id, 'methods' => ['POST'], 'regex' => '^/panel(?:/[^/]+)?$', 'host_regex' => '^[^.]+[.]example[.]com$'],
+                ],
+            ], JSON_THROW_ON_ERROR));
+            config(['cognate-bridge.forward.policy' => $path]);
+            $guard = new \Cognate\Bridge\Http\ForwardGuard(app('config'));
+            $guard->boot();
+            $request = Request::create('/panel', 'POST', [], [], [], ['CONTENT_TYPE' => 'text/plain'], 'raw');
+            $this->assertNull($guard->check($request, '/panel', 'shop.example.com:8080', 3, null, 'https'));
+            $this->assertNull($guard->check($request, '/panel/ok', 'shop.example.com', 3, $id, 'https'));
+            $this->assertSame(415, $guard->check($request, '/panel/reserved', 'shop.example.com', 3, null, 'https')[0]);
+            $this->assertSame(415, $guard->check($request, '/panel', 'example.com', 3, null, 'https')[0]);
+            $this->assertSame(415, $guard->check($request, '/panel', 'shop.example.com', 3, 'POST panel', 'https')[0]);
+        } finally {
+            unlink($path);
         }
     }
 
