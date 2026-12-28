@@ -69,6 +69,7 @@ pub fn settle(
         );
         return Ok(render(analysis));
     }
+    check_at_start(&mut analysis);
     let mut plan = Plan::of(&routes, &analysis, front, render)?;
     if plan.splits_session {
         // Both sides answer pages of one visitor: the app keeps PHP's session.
@@ -80,6 +81,7 @@ pub fn settle(
             options.audit.as_deref(),
         )?;
         analysis = analyze(&shared, facts, schema)?;
+        check_at_start(&mut analysis);
         plan = Plan::of(&routes, &analysis, front, render)?;
     }
     if plan.routes.iter().any(|r| r.php) {
@@ -91,6 +93,13 @@ pub fn settle(
     plan.note(&mut generated.report);
     generated.report.needs_php = NeedsPhp::of(&bridge, &generated.report.units);
     Ok(generated)
+}
+
+/// What only the environment decides, the same for every request: the app checks it once when it
+/// starts, and doesn't start without it.
+fn check_at_start(analysis: &mut Analysis) {
+    let settings = late::connection_settings(&analysis.app);
+    analysis.app.bridge.start_connections = settings.into_iter().collect();
 }
 
 /// Who answers each route.

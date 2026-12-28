@@ -300,12 +300,7 @@ pub(crate) fn steps(stmts: &[S]) -> Vec<Step> {
 
 fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
     if let Some(key) = set_connection(v) {
-        return Some(Step::Stop {
-            why: format!(
-                "the connection `config('{key}')` names, which the environment may change"
-            ),
-            early: true,
-        });
+        return Some(Step::Connection(key.to_owned()));
     }
     Some(match v {
         Visit::Call { function, .. } => Step::Call(function.to_owned()),
@@ -490,7 +485,7 @@ fn conversions(
 
 /// The setting that names the connection a query uses: whether it has a name, and the one the
 /// generated application knows, is seen when the application runs.
-fn set_connection(v: Visit<'_>) -> Option<&str> {
+pub(crate) fn set_connection(v: Visit<'_>) -> Option<&str> {
     let name = match v {
         Visit::Query(q) => q.connection.as_deref(),
         Visit::Expr(E::OnConnection(name, _)) => Some(name.as_str()),

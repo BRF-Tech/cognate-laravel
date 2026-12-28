@@ -26,6 +26,9 @@ pub enum Step {
     Http,
     /// It reads rows of a model, or of the relation `path` of one.
     Rows { model: String, path: String },
+    /// It queries the connection this setting names. The same check runs before the body's first
+    /// write too.
+    Connection(String),
     /// It may answer 501. `early`: the same check runs before the body's first write too.
     Stop { why: String, early: bool },
 }
@@ -142,6 +145,11 @@ impl<'a> Look<'a> {
                         if seen.lines_checked
                             && seen.open.is_empty()
                             && Some(why.as_str()) == self::why("trans_text") => {}
+                    Step::Connection(key) if now && entered => {
+                        if let Some(why) = self.connection(key) {
+                            seen.add(&at, &why);
+                        }
+                    }
                     Step::Stop { why, early } if now && (entered || !early) => seen.add(&at, why),
                     _ => {}
                 }
@@ -185,6 +193,15 @@ impl<'a> Look<'a> {
         let wrote = self.walk(file, &j.parts, written, seen);
         self.walk(file, &j.failed_parts, wrote, seen);
         seen.open.remove(&(j.name.as_str(), written));
+    }
+
+    /// Why a query on the connection the setting `key` names may stop: nothing where the app
+    /// checks the name when it starts.
+    fn connection(&self, key: &str) -> Option<String> {
+        let checked = &self.app.bridge.start_connections;
+        (!checked.iter().any(|k| k == key)).then(|| {
+            format!("the connection `config('{key}')` names, which the environment may change")
+        })
     }
 
     /// Why a row of `model` (of its relation `path`) may stop when it is read: a column whose
@@ -270,10 +287,45 @@ impl Look<'_> {
                         found.seen.add(source, &why);
                     }
                 }
+                Step::Connection(key) => {
+                    if let Some(why) = self.connection(&key) {
+                        found.seen.add(source, &why);
+                    }
+                }
                 Step::Stop { why, .. } => found.seen.add(source, &why),
             }
         }
     }
+}
+
+/// The settings that name the connection of a query the app's requests may run.
+pub(crate) fn connection_settings(app: &App) -> BTreeSet<String> {
+    let mut keys = BTreeSet::new();
+    let mut look = |stmts: &[S]| {
+        for step in crate::body::steps(stmts) {
+            if let Step::Connection(key) = step {
+                keys.insert(key);
+            }
+        }
+    };
+    for h in app.handlers.iter().flat_map(|m| &m.handlers) {
+        if let Body::Translated(t) = &h.body {
+            look(&t.stmts);
+        }
+    }
+    for f in &app.app_fns {
+        look(f.body.as_deref().unwrap_or_default());
+    }
+    for m in &app.middleware {
+        look(m.body.as_deref().unwrap_or_default());
+    }
+    for j in &app.jobs {
+        let failed = j.failed.iter().map(|(_, body)| body);
+        for body in j.body.iter().chain(failed) {
+            look(body);
+        }
+    }
+    keys
 }
 
 /// The translated middleware of a route.

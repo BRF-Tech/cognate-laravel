@@ -14394,6 +14394,28 @@ fn what_may_answer_501_is_left_to_php() {
     );
 }
 
+/// The setting that names a query's connection is the same for every request: with PHP behind the
+/// app it is checked once, when the app starts, and leaves no route to PHP.
+#[test]
+fn a_connections_setting_is_checked_at_the_start() {
+    let mut opts = options("tenant-app");
+    let stubs = cognate_gen::generate(&opts).unwrap();
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let generated = cognate_gen::generate(&opts).unwrap();
+    let checked = |g: &cognate_gen::Generated| {
+        let app = g.files.iter().find(|f| f.path == "src/app.rs");
+        app.unwrap().contents.contains("(\"DB_CONNECTION (config('tenancy.database.central_connection'))\", crate::php::config_text(")
+    };
+    assert!(checked(&generated));
+    assert!(!checked(&stubs));
+    let left = generated.report.routes.php.clone().expect("routes.php");
+    for route in &left.translated {
+        for why in &route.why {
+            assert!(!why.contains("the connection `config("), "{route:?}");
+        }
+    }
+}
+
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into
 /// the PHP app's configuration.
 #[test]

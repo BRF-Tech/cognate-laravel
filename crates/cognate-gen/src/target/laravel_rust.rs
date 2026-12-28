@@ -1701,6 +1701,36 @@ pub(super) fn connection(name: &str) -> String {
     }
 }
 
+/// The check, when the app starts, of the settings that name a query's connection
+/// ([`crate::ir::BridgeWiring::start_connections`]): with PHP behind the app no request may find
+/// out that the app doesn't set one up.
+fn start_connections(app: &App) -> String {
+    use crate::ir::PhpConfigValue;
+    let mut rows = String::new();
+    for key in &app.bridge.start_connections {
+        let variable = app.php_config.iter().find_map(|(k, value)| match value {
+            PhpConfigValue::Env { name, .. } if k == key => Some(name.as_str()),
+            _ => None,
+        });
+        let setting = match variable {
+            Some(name) => format!("{name} (config('{key}'))"),
+            None => format!("config('{key}')"),
+        };
+        let _ = writeln!(
+            rows,
+            "                ({}, {CONFIG_TEXT}{})?),",
+            lit(&setting),
+            lit(key)
+        );
+    }
+    if rows.is_empty() {
+        return rows;
+    }
+    format!(
+        "\n        // The settings that name a query's connection: no request finds out that one is wrong.\n        .booted(|_| async {{\n            for (setting, name) in [\n{rows}            ] {{\n                if name.is_empty() || laravel::db::connection(&name).is_err() {{\n                    return Err(laravel::Error::msg(format!(\n                        \"{{setting}} names the database connection `{{name}}`, which this app doesn't set up: it has the one DB_CONNECTION names, `{{}}`\",\n                        laravel::config().database.default\n                    )));\n                }}\n            }}\n            Ok(())\n        }})"
+    )
+}
+
 /// `config_text()` of an app without services, whose generated code reads only the settings that
 /// name a model's connection.
 fn setting_reader(app: &App) -> String {
@@ -2188,6 +2218,7 @@ fn app_rs(app: &App) -> String {
             "None"
         }
     );
+    s.push_str(&start_connections(app));
     s.push_str(&connection_settings(app));
     if own_queue(app) {
         let named = jobs_database_named(app);

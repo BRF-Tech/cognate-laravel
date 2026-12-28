@@ -470,6 +470,10 @@ pub struct BridgeWiring {
     pub routes: Vec<FrontRoute>,
     /// What the code of each route with [`FrontRoute::looked_at`] asks of the input, by its ID.
     pub asks: std::collections::BTreeMap<String, crate::asks::Asks>,
+    /// The settings that name the database connection of generated queries, which the app checks
+    /// once when it starts (`php_routes.rs`): one it doesn't set up stops the start, so no request
+    /// meets it. Empty where the app answers 501 instead.
+    pub start_connections: Vec<String>,
     /// What the PHP routes read of a forwarded request that has to be listed, as JSON
     /// (`cognate/forward-guard.json`); `None` from php-facts that don't say.
     pub forward_policy: Option<String>,
