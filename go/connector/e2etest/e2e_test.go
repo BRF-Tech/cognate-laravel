@@ -64,6 +64,8 @@ func setup(t *testing.T) *env {
 	standIn.Start()
 	t.Cleanup(standIn.Close)
 
+	t.Setenv("COGNATE_BRIDGE_FORWARD_RAW", "POST /panel/whoami")
+	t.Setenv("COGNATE_BRIDGE_FORWARD_UPLOADS", "POST /panel/upload")
 	logs := &bytes.Buffer{}
 	c, err := connector.New(connector.Config{
 		Table: os.Getenv("COGNATE_E2E_TABLE"), AppKey: appKey, AppEnv: "local",
