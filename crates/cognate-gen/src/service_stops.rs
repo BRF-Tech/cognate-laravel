@@ -198,7 +198,7 @@ type Marks = BTreeSet<(Taint, String)>;
 /// A constant's value, of a class's own.
 enum Constant {
     Scalar(ScalarLit, bool),
-    Array(Expr),
+    Array(Box<Expr>),
 }
 
 /// What the app's services may stop at.
@@ -289,7 +289,7 @@ impl<'a> Services<'a> {
                 for c in &s.consts {
                     let value = match &c.value {
                         ConstValue::Scalar { lit, neg } => Constant::Scalar(lit.clone(), *neg),
-                        ConstValue::Array(e) => Constant::Array((**e).clone()),
+                        ConstValue::Array(e) => Constant::Array(e.clone()),
                     };
                     self.consts.insert((fqn.clone(), c.name.clone()), value);
                 }
@@ -435,7 +435,7 @@ impl<'a> Services<'a> {
     }
 
     /// The member a call names, and its arguments.
-    fn call<'e>(e: &'e Expr) -> Option<(String, &'e [Expr])> {
+    fn call(e: &Expr) -> Option<(String, &[Expr])> {
         let of = |class: Option<&crate::php_ir::ClassRef>, method: &str| {
             member_key(class.map_or("?", |c| &c.fqn), method)
         };
@@ -910,13 +910,11 @@ impl<'a> Services<'a> {
                 args.get(2).and_then(Option::as_ref).map(|n| &peel(n).kind),
                 Some(ExprKind::Int(0..=15) | ExprKind::RawInt(0..=15))
             ),
-            ExprKind::Var(v) => {
-                code.vars().of(v).is_some_and(|values| {
-                    values.iter().all(|x| {
-                        !matches!(peel(x).kind, ExprKind::Var(_)) && self.short(code, x)
-                    })
-                })
-            }
+            ExprKind::Var(v) => code.vars().of(v).is_some_and(|values| {
+                values
+                    .iter()
+                    .all(|x| !matches!(peel(x).kind, ExprKind::Var(_)) && self.short(code, x))
+            }),
             _ => false,
         }
     }
@@ -1031,7 +1029,7 @@ impl<'a> Services<'a> {
             }
             Node::Expr(e) => {
                 if let Some(Constant::Array(a)) = self.constant(e) {
-                    consts.push(a.clone());
+                    consts.push((**a).clone());
                 }
                 found.extend(self.reason(code, vars, e));
             }
@@ -1098,7 +1096,8 @@ impl<'a> Services<'a> {
             ExprKind::Match(m)
                 if m.default.is_none()
                     && self.split(4)
-                    && (matches!(scalar(&peel(&m.subject).ty), Ty::Obj(_)) || loose(&m.subject)) =>
+                    && (matches!(scalar(&peel(&m.subject).ty), Ty::Obj(_))
+                        || loose(&m.subject)) =>
             {
                 "a `match` without an arm for an enum's case, which PHP versions word differently"
             }
@@ -1113,30 +1112,17 @@ impl<'a> Services<'a> {
 
     /// Why the runtime function `f` may stop with these arguments. Every function is listed, so a
     /// new one says here what it does.
-    fn runtime(
-        &self,
-        code: &Code,
-        vars: &Given,
-        f: RtFn,
-        args: &[Option<Expr>],
-    ) -> Option<String> {
+    fn runtime(&self, code: &Code, vars: &Given, f: RtFn, args: &[Option<Expr>]) -> Option<String> {
         let arg = |i: usize| args.get(i).and_then(Option::as_ref);
         let loose = |i: usize| arg(i).is_some_and(|a| self.loose(code, vars, a));
         let items = |i: usize| arg(i).is_some_and(|a| self.loose_items(code, vars, a));
         let words = || self.split(4) || self.split(5) || self.split(6);
         let filled = |i: usize| arg(i).is_none_or(|a| text(a).is_some_and(|t| !t.is_empty()));
         let range = |x: &Expr| self.range(code, vars, x, &mut Vec::new());
-        let rounds = || {
-            !matches!(
-                self.app.rounding,
-                Some(Rounding::Php83 | Rounding::Php84)
-            )
-        };
+        let rounds = || !matches!(self.app.rounding, Some(Rounding::Php83 | Rounding::Php84));
         let decimals = || {
             arg(1).is_some_and(|d| {
-                range(d).is_none_or(|(a, b)| {
-                    a < i128::from(i32::MIN) || b > i128::from(i32::MAX)
-                })
+                range(d).is_none_or(|(a, b)| a < i128::from(i32::MIN) || b > i128::from(i32::MAX))
             })
         };
         let why = match f {
@@ -1162,14 +1148,15 @@ impl<'a> Services<'a> {
             RtFn::Trim | RtFn::Rtrim | RtFn::Ltrim => (self.split(6) && arg(1).is_none())
                 .then_some("a form feed at the edge of trimmed text, which PHP 8.6 trims")?,
             RtFn::Hexdec => (self.split(6) && !arg(0).is_some_and(|a| self.short(code, a)))
-                .then_some("a hexadecimal number too large for an integer, which PHP 8.6 warns of")?,
+                .then_some(
+                    "a hexadecimal number too large for an integer, which PHP 8.6 warns of",
+                )?,
             RtFn::Explode => (words() && !filled(0))
                 .then_some("an empty separator, which PHP versions word differently")?,
             RtFn::StrPad => (words() && !filled(2))
                 .then_some("an empty padding, which PHP versions word differently")?,
-            RtFn::ArrayRand => {
-                words().then_some("`array_rand()` of no elements, which PHP versions word differently")?
-            }
+            RtFn::ArrayRand => words()
+                .then_some("`array_rand()` of no elements, which PHP versions word differently")?,
             RtFn::Sprintf => {
                 let all = arg(0).and_then(text).and_then(formats);
                 let kinds = |ok: &dyn Fn(char) -> bool| {
@@ -1191,7 +1178,8 @@ impl<'a> Services<'a> {
             }
             RtFn::JsonEncode => {
                 let known = arg(1).is_none_or(|e| flags(e).is_some_and(|n| n & !JSON_FLAGS == 0));
-                (!known).then_some("`json_encode()` with flags the generated code doesn't follow")?
+                (!known)
+                    .then_some("`json_encode()` with flags the generated code doesn't follow")?
             }
             RtFn::Config => arg(0)
                 .is_none_or(|k| self.config_stops(k))
@@ -1394,7 +1382,8 @@ fn steps(e: &Expr, name: &str) -> bool {
     let same = match &peel(place).kind {
         ExprKind::Var(v) => name.strip_prefix('|') == Some(v.as_str()),
         ExprKind::Prop { object, field } => {
-            matches!(object.kind, ExprKind::This) && name.strip_prefix('$') == Some(field.php.as_str())
+            matches!(object.kind, ExprKind::This)
+                && name.strip_prefix('$') == Some(field.php.as_str())
         }
         _ => false,
     };
