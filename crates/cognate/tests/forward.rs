@@ -171,6 +171,7 @@ async fn server() -> (Arc<Server>, String) {
 fn bridge(url: &str) -> HttpBridge {
     let mut config = BridgeConfig::new(url).forwarding(["/panel"]);
     config.forward_max_body = 1024;
+    config.forward_guard.raw.push("POST /panel/echo".to_owned());
     HttpBridge::new(config, APP_KEY).unwrap()
 }
 
@@ -481,7 +482,8 @@ async fn php_request_guard_checks_the_shared_requests_before_sending() {
     let cases: Vec<Case> = serde_json::from_value(vectors["requests"].take()).unwrap();
     assert!(!cases.is_empty());
     let (server, url) = server().await;
-    let bridge = bridge(&url);
+    let config = BridgeConfig::new(&url).forwarding(["/panel"]);
+    let bridge = HttpBridge::new(config, APP_KEY).unwrap();
     for case in cases {
         let id = case.id;
         let data = match case.hex {

@@ -177,8 +177,17 @@ pub(crate) async fn send(
     crate::bridge::add_current_contexts(&mut contexts.0);
     let replay = parts.extensions.get::<ForwardReplay>().cloned();
 
-    // The body: streamed when its length is known, else read up to the limit, because some PHP
-    // servers (`php -S`) can't read a chunked request body.
+    // Hold a permit from the first byte of a spool to the end of the response.
+    let permit = acquire(&bridge.forward_permits, config.queue_timeout).await?;
+    let guard = &config.forward_guard;
+    let connection = connection_listed(&parts.headers);
+    if !guard.disabled
+        && connection
+            .iter()
+            .any(|n| matches!(n.as_str(), "content-type" | "content-length" | "content-encoding"))
+    {
+        return Err(BridgeError::refused(400, "connection_framing"));
+    }
     let max = config.forward_max_body;
     let declared = parts
         .headers
@@ -194,16 +203,29 @@ pub(crate) async fn send(
             ),
         )
     };
-    // A declared length is exact: the server that received the request holds the body to it.
-    let (body, length) = match declared {
-        Some(length) if length > max as u64 => return Err(too_large()),
-        Some(length) => (body, Some(length)),
-        None if chunked => {
-            let bytes = read_up_to(body, max).await?.ok_or_else(too_large)?;
-            let length = bytes.len() as u64;
-            (full(bytes), Some(length))
+    let (body, length) = if guard.disabled {
+        match declared {
+            Some(length) if length > max as u64 => return Err(too_large()),
+            Some(length) => (body, Some(length)),
+            None if chunked => {
+                let bytes = read_up_to(body, max).await?.ok_or_else(too_large)?;
+                let length = bytes.len() as u64;
+                (full(bytes), Some(length))
+            }
+            None => (full(Bytes::new()), None),
         }
-        None => (full(Bytes::new()), None),
+    } else {
+        let result = async {
+            guard.check_headers(&parts.headers)?;
+            guard
+                .check_body(&parts, &client.host, body, declared, max)
+                .await
+        }
+        .await;
+        if let Err(BridgeError::Refused { reason, .. }) = &result {
+            eprintln!("PHP forward refused route={} forward rule={reason}", parts.method);
+        }
+        result?
     };
 
     // Keys in sorted order, so the text is the same with or without serde_json's
@@ -242,7 +264,6 @@ pub(crate) async fn send(
         &envelope,
     ));
 
-    let connection = connection_listed(&parts.headers);
     let mut outgoing = Request::builder()
         .method(parts.method.clone())
         .uri(bridge.uri(&format!("/{}/forward{target}", config.prefix)))
@@ -250,7 +271,7 @@ pub(crate) async fn send(
         .map_err(|error| BridgeError::config(format!("couldn't build the request: {error}")))?;
     let headers = outgoing.headers_mut();
     for (name, value) in &parts.headers {
-        if !dropped_on_request(name, &connection) {
+        if !dropped_on_request(name, &connection) && guard.keep(name.as_str()) {
             headers.append(name.clone(), value.clone());
         }
     }
@@ -267,7 +288,6 @@ pub(crate) async fn send(
     headers.insert(HEADER_NONCE, header(&nonce)?);
     headers.insert(HEADER_SIGNATURE, header(&signature)?);
 
-    let permit = acquire(&bridge.forward_permits, config.queue_timeout).await?;
     let response = match tokio::time::timeout(config.timeout, bridge.client.request(outgoing)).await
     {
         Ok(Ok(response)) => response,
@@ -305,6 +325,12 @@ pub(crate) async fn send(
         // The bridge's own and the replay's headers never reach the browser; the connector's
         // directives (x-cognate-directive, ...) stay, the connector reads them.
         let drop = HOP_BY_HOP.contains(&name.as_str())
+            || matches!(name.as_str(), "x-powered-by" | "x-php-version")
+            || (name == header::SERVER
+                && value
+                    .as_bytes()
+                    .windows(3)
+                    .any(|v| v.eq_ignore_ascii_case(b"php")))
             || name.as_str().starts_with("x-cognate-bridge-")
             || name.as_str().starts_with("x-cognate-replay-")
             || connection.iter().any(|listed| listed == name.as_str());
@@ -366,7 +392,7 @@ fn has_dot_segment(path: &str) -> bool {
     })
 }
 
-fn full(bytes: Bytes) -> BridgeBody {
+pub(crate) fn full(bytes: Bytes) -> BridgeBody {
     Full::new(bytes)
         .map_err(|never| match never {})
         .boxed_unsync()
