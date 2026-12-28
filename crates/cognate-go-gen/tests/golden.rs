@@ -8698,7 +8698,9 @@ fn a_queue_is_checked_at_the_start() {
     let generated = generate(&opts);
     let checked = |g: &cognate_gen::Generated| {
         let app = g.files.iter().find(|f| f.path == "bootstrap/app.go");
-        app.unwrap().contents.contains("php.StartQueue(app, php.QueueSite{")
+        app.unwrap()
+            .contents
+            .contains("php.StartQueue(app, php.QueueSite{")
     };
     assert!(checked(&generated));
     assert!(!checked(&stubs));
@@ -8714,7 +8716,7 @@ fn a_queue_is_checked_at_the_start() {
 /// version told it is the app's, once PHP says that it runs that one.
 #[test]
 fn a_told_php_version_gives_its_routes_back() {
-    let mut opts = options("events-app");
+    let mut opts = options("coll-app");
     opts.untranslated = cognate_gen::Untranslated::Php;
     let target = cognate_go_gen::LaravelGo::new(None);
     let generate = |opts: &cognate_gen::Options| {
@@ -8723,23 +8725,33 @@ fn a_told_php_version_gives_its_routes_back() {
     };
     let any = generate(&opts).unwrap();
     let left = any.report.routes.php.clone().expect("routes.php");
-    let rates = |routes: &[cognate_gen::report::RouteWhy]| {
-        routes.iter().any(|r| r.route.ends_with(" api/rates"))
+    let featured = |routes: &[cognate_gen::report::RouteWhy]| {
+        routes
+            .iter()
+            .any(|r| r.route.ends_with(" api/genres/featured"))
     };
-    assert!(rates(&left.translated), "{left:?}");
+    assert!(featured(&left.translated), "{left:?}");
     assert!(left.of_version.is_empty() && left.version.is_none());
     opts.php = Some((8, 4));
     let told = generate(&opts).unwrap();
     let left = told.report.routes.php.clone().expect("routes.php");
-    assert!(!rates(&left.translated), "{left:?}");
-    assert!(rates(&left.of_version), "{left:?}");
-    assert!(left.looked_at.iter().any(|r| r.ends_with(" api/rates")));
+    assert!(!featured(&left.translated), "{left:?}");
+    assert!(featured(&left.of_version), "{left:?}");
+    assert!(
+        left.looked_at
+            .iter()
+            .any(|r| r.ends_with(" api/genres/featured"))
+    );
     let file = |g: &cognate_gen::Generated| {
         let file = g.files.iter().find(|f| f.path == "bridgeapp/phproutes.go");
         file.unwrap().contents.clone()
     };
     assert!(!file(&any).contains("ofVersion"));
-    for part in ["bridge.PHPVersion{Minor: \"8.4\"}", "if unproven(r, id) || php.Stops(", "if refused(r) {"] {
+    for part in [
+        "bridge.PHPVersion{Minor: \"8.4\"}",
+        "if unproven(r, id) || php.Stops(",
+        "if refused(r) {",
+    ] {
         assert!(file(&told).contains(part), "{part}");
     }
     // The app's own range has to admit it.

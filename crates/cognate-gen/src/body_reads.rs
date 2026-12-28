@@ -11,7 +11,7 @@ use super::app::{AppE, AppS};
 use super::walk::{Visit, each_call_in_stmts};
 use super::{E, InputRead, S, Ty, WRITE_METHODS, php_write_count};
 use crate::inputs::is_request;
-use crate::late::{Part, Step};
+use crate::late::{Part, Proof, Step};
 use crate::php::{self, Expr, Stmt};
 use crate::service_stops::Island;
 
@@ -329,10 +329,12 @@ fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
         Visit::View(name) => Step::Stop {
             why: format!("the view `{name}`, whose own values may stop it"),
             early: false,
+            proof: Proof::None,
         },
         Visit::ViewComputed { .. } => Step::Stop {
             why: "a view whose name is computed".to_owned(),
             early: false,
+            proof: Proof::None,
         },
         Visit::Reads(model) | Visit::Rows(model) => Step::Rows {
             model: model.to_owned(),
@@ -349,6 +351,7 @@ fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
         Visit::Op { op, args } => Step::Stop {
             why: crate::late::why(op)?.to_owned(),
             early: conversion(op, args, early, &mut 0).is_some(),
+            proof: Proof::of(op, args),
         },
         Visit::Dispatch(AppS::Dispatch { path, .. }) => {
             Step::Job(path.rsplit("::").next().unwrap_or(path).to_owned())

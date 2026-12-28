@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::body::{AppFn, Body, HParam, S};
+use crate::body::{AppFn, Body, E, HParam, S};
 use crate::ir::{App, Driver, FieldType, Model};
 use crate::report::{Kind, Report, Status};
 use crate::service_stops::{Island, Services};
@@ -35,7 +35,31 @@ pub enum Step {
     /// write too.
     Connection(String),
     /// It may answer 501. `early`: the same check runs before the body's first write too.
-    Stop { why: String, early: bool },
+    Stop {
+        why: String,
+        early: bool,
+        proof: Proof,
+    },
+}
+
+/// Why a [`Step::Stop`] never happens, where the app leaves its routes to PHP.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Proof {
+    None,
+    /// Its values never get there.
+    Never,
+    /// The app runs on one PHP version, whose answer the code gives.
+    OneVersion,
+}
+
+impl Proof {
+    pub(crate) fn of(op: &str, args: &[E]) -> Self {
+        match op {
+            "int_arithmetic" if args.first().is_some_and(crate::int_range::stays) => Self::Never,
+            "json_int" | "float_text" | "opt_float_text" | "implode" => Self::OneVersion,
+            _ => Self::None,
+        }
+    }
 }
 
 /// A PHP statement of a body.
@@ -149,6 +173,17 @@ impl<'a> Look<'a> {
         }
     }
 
+    /// Whether a stop with this proof never happens. An app that answers 501 itself reports every
+    /// one.
+    fn proven(&self, proof: Proof) -> bool {
+        self.services.is_some()
+            && match proof {
+                Proof::None => false,
+                Proof::Never => true,
+                Proof::OneVersion => self.app.php_versions.minors.len() == 1,
+            }
+    }
+
     /// Walks `parts` of `file`, entered with rows `written` or not. Returns whether it may have
     /// written any.
     fn walk(&self, file: &str, parts: &'a [Part], mut written: bool, seen: &mut Seen<'a>) -> bool {
@@ -180,6 +215,7 @@ impl<'a> Look<'a> {
                             seen.add(&at, &why);
                         }
                     }
+                    Step::Stop { proof, .. } if self.proven(*proof) => {}
                     // A check before the body's own first write comes after its caller's.
                     Step::Stop { why, .. }
                         if seen.lines_checked
@@ -190,7 +226,7 @@ impl<'a> Look<'a> {
                             seen.add(&at, &why);
                         }
                     }
-                    Step::Stop { why, early } if now && (entered || !early) => seen.add(&at, why),
+                    Step::Stop { why, early, .. } if now && (entered || !early) => seen.add(&at, why),
                     _ => {}
                 }
             }
@@ -333,6 +369,7 @@ impl Look<'_> {
                         found.seen.add(source, &why);
                     }
                 }
+                Step::Stop { proof, .. } if self.proven(proof) => {}
                 Step::Stop { why, .. } => found.seen.add(source, &why),
             }
         }

@@ -42,6 +42,7 @@ mod hooks;
 pub mod http_middleware;
 pub mod http_settings;
 pub mod inputs;
+mod int_range;
 pub mod ir;
 pub mod lang;
 pub mod late;
