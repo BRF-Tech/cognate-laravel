@@ -326,10 +326,51 @@ fn guards(config: &QueueConfig, sites: &[QueueSite], out: &mut Vec<String>) {
     }
 }
 
-/// Record only the checks the target actually runs at the start of a handler.
+/// The places the routes this app answers may send a job from, which an app that leaves its other
+/// routes to PHP checks when it starts: no request may find out that a queue can't be used.
+pub fn at_start(app: &App) -> Vec<QueueSite> {
+    let mut found: Vec<QueueSite> = Vec::new();
+    if app.queue.is_none() || !app.bridge.leaves_routes {
+        return found;
+    }
+    let mut add = |sites: Vec<QueueSite>| {
+        for site in sites {
+            if !found.contains(&site) {
+                found.push(site);
+            }
+        }
+    };
+    let of_php = |id: &str| app.bridge.routes.iter().any(|r| r.php && r.id == id);
+    crate::late::visit_routes(app, |id, module, function, route, unavailable| {
+        if unavailable || of_php(&id) {
+            return;
+        }
+        for m in &app.middleware {
+            let runs = route.middleware.iter().any(|x| {
+                matches!(x, MiddlewareRef::Stub(path) if path.split("::").next() == Some(&m.module))
+            });
+            if let Some(body) = m.body.as_ref().filter(|_| runs) {
+                add(queue_sites(app, body, None));
+            }
+        }
+        let modules = app.handlers.iter().filter(|m| m.module == module);
+        for h in modules.flat_map(|m| &m.handlers) {
+            if let Body::Translated(t) = &h.body
+                && h.function == function
+                && t.cut.is_none()
+            {
+                add(queue_sites(app, &t.stmts, Some(&t.runtime_gaps)));
+            }
+        }
+    });
+    found
+}
+
+/// Record only the checks the target actually runs at the start of a handler, and that the start of
+/// the app ([`at_start`]) doesn't.
 pub fn readiness(app: &App) -> BTreeMap<String, Vec<String>> {
     let mut found = BTreeMap::new();
-    let Some(config) = &app.queue else {
+    let Some(config) = app.queue.as_ref().filter(|_| !app.bridge.leaves_routes) else {
         return found;
     };
     for h in app.handlers.iter().flat_map(|module| &module.handlers) {

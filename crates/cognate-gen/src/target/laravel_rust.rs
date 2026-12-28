@@ -1701,6 +1701,50 @@ pub(super) fn connection(name: &str) -> String {
     }
 }
 
+/// The check, when the app starts, of the settings that name a query's connection
+/// ([`crate::ir::BridgeWiring::start_connections`]): with PHP behind the app no request may find
+/// out that the app doesn't set one up.
+fn start_connections(app: &App) -> String {
+    use crate::ir::PhpConfigValue;
+    let mut rows = String::new();
+    for key in &app.bridge.start_connections {
+        let variable = app.php_config.iter().find_map(|(k, value)| match value {
+            PhpConfigValue::Env { name, .. } if k == key => Some(name.as_str()),
+            _ => None,
+        });
+        let setting = match variable {
+            Some(name) => format!("{name} (config('{key}'))"),
+            None => format!("config('{key}')"),
+        };
+        let _ = writeln!(
+            rows,
+            "                ({}, {CONFIG_TEXT}{})?),",
+            lit(&setting),
+            lit(key)
+        );
+    }
+    if rows.is_empty() {
+        return rows;
+    }
+    format!(
+        "\n        // The settings that name a query's connection: no request finds out that one is wrong.\n        .booted(|_| async {{\n            for (setting, name) in [\n{rows}            ] {{\n                if name.is_empty() || laravel::db::connection(&name).is_err() {{\n                    return Err(laravel::Error::msg(format!(\n                        \"{{setting}} names the database connection `{{name}}`, which this app doesn't set up: it has the one DB_CONNECTION names, `{{}}`\",\n                        laravel::config().database.default\n                    )));\n                }}\n            }}\n            Ok(())\n        }})"
+    )
+}
+
+/// The check, when the app starts to serve, that it can send its routes' jobs
+/// ([`crate::queue_sites::at_start`]). A command that doesn't serve starts: `migrate` makes the
+/// tables.
+fn start_queue(app: &App) -> String {
+    let sites = crate::queue_sites::at_start(app);
+    if sites.is_empty() {
+        return String::new();
+    }
+    format!(
+        "\n        // The jobs of the routes: no request finds out that the app can't send one.\n        .booted(|_| async {{\n            let command = std::env::args().nth(1);\n            let serves = command.is_none_or(|c| c == \"serve\" || c.starts_with('-'));\n            if serves && laravel::config().app.env.as_str() != \"testing\" {{\n                crate::queueing::ready({}).await.map_err(|e| {{\n                    laravel::Error::msg(format!(\n                        \"the app can't send its jobs, so it doesn't start (QUEUE_CONNECTION, config/queue.php): {{e}}\"\n                    ))\n                }})?;\n            }}\n            Ok(())\n        }})",
+        queue_site_list(&sites)
+    )
+}
+
 /// `config_text()` of an app without services, whose generated code reads only the settings that
 /// name a model's connection.
 fn setting_reader(app: &App) -> String {
@@ -2188,6 +2232,7 @@ fn app_rs(app: &App) -> String {
             "None"
         }
     );
+    s.push_str(&start_connections(app));
     s.push_str(&connection_settings(app));
     if own_queue(app) {
         let named = jobs_database_named(app);
@@ -2206,6 +2251,7 @@ fn app_rs(app: &App) -> String {
             "\n        // A job sent inside a transaction (src/queue_within.rs).\n        .with_config(|config, _| crate::queue_within::configure(config))\n        .with_services(|app| crate::queue_within::register(app))\n        // Jobs that wait for a worker are no error, so the log names it (src/queueing.rs).\n        .booted(|_| async { crate::queueing::note_worker() })",
         );
     }
+    s.push_str(&start_queue(app));
     if app.driver == Driver::Sqlite {
         let mode = match &app.journal_mode {
             JournalMode::File => "None".to_owned(),

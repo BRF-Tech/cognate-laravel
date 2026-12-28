@@ -19,6 +19,7 @@ fn generated() -> cognate_gen::Generated {
         decisions: None,
         php_session: false,
         untranslated: cognate_gen::Untranslated::Stub,
+        php: None,
         diff: None,
     };
     cognate_gen::generate(&options).expect("generate")

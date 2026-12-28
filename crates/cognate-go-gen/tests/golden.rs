@@ -179,6 +179,7 @@ fn options(fixture: &str) -> Options {
         decisions: Some(fixtures.join("decisions.json")).filter(|p| p.is_file()),
         php_session: fixture == "lodge-app",
         untranslated: cognate_gen::Untranslated::Stub,
+        php: None,
         diff: Some(fixtures.join("diff.json")).filter(|p| p.is_file()),
     }
 }
@@ -8685,6 +8686,117 @@ fn an_input_without_rules_has_none_to_judge() {
         judges += usize::from(line.starts_with("func Judge"));
     }
     assert!(judges > 0, "{}", file.contents);
+}
+
+/// The setting that names a query's connection is the same for every request: with PHP behind the
+/// app it is checked once, when the app starts, and leaves no route to PHP.
+#[test]
+fn a_connections_setting_is_checked_at_the_start() {
+    let mut opts = options("run-app");
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generate = |opts: &cognate_gen::Options| {
+        let (facts, db) = cognate_gen::load(opts).unwrap();
+        cognate_go_gen::generate(opts, facts, db, &target).unwrap()
+    };
+    let stubs = generate(&opts);
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let generated = generate(&opts);
+    let checked = |g: &cognate_gen::Generated| {
+        let app = g.files.iter().find(|f| f.path == "bootstrap/app.go");
+        app.unwrap().contents.contains(
+            "php.StartConnection(env, \"tenancy.database.central_connection\", \"DB_CONNECTION\", ",
+        )
+    };
+    assert!(checked(&generated));
+    assert!(!checked(&stubs));
+    let left = generated.report.routes.php.clone().expect("routes.php");
+    for route in &left.translated {
+        for why in &route.why {
+            assert!(!why.contains("the connection `config("), "{route:?}");
+        }
+    }
+}
+
+/// The jobs of the routes the app answers are looked at when it starts, so the queue leaves none of
+/// them to PHP. Without PHP each request looks itself.
+#[test]
+fn a_queue_is_checked_at_the_start() {
+    let mut opts = options("tx-app");
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generate = |opts: &cognate_gen::Options| {
+        let (facts, db) = cognate_gen::load(opts).unwrap();
+        cognate_go_gen::generate(opts, facts, db, &target).unwrap()
+    };
+    let stubs = generate(&opts);
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let generated = generate(&opts);
+    let checked = |g: &cognate_gen::Generated| {
+        let app = g.files.iter().find(|f| f.path == "bootstrap/app.go");
+        app.unwrap()
+            .contents
+            .contains("php.StartQueue(app, php.QueueSite{")
+    };
+    assert!(checked(&generated));
+    assert!(!checked(&stubs));
+    let left = generated.report.routes.php.clone().expect("routes.php");
+    for route in &left.translated {
+        for why in &route.why {
+            assert!(!why.contains("queue readiness"), "{route:?}");
+        }
+    }
+}
+
+/// A route whose code depends on the PHP version is PHP's when the app may run several. With the
+/// version told it is the app's, once PHP says that it runs that one.
+#[test]
+fn a_told_php_version_gives_its_routes_back() {
+    let mut opts = options("events-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    // Its rates as integers: a float may be too large for the JSON on any version.
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/PaymentController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = "(float $m): float => round(";
+    assert_eq!(source.matches(old).count(), 1);
+    let source = source.replace(old, "(float $m): int => (int) round(");
+    std::fs::write(&file, source).unwrap();
+    opts.app_dir = app;
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generate = |opts: &cognate_gen::Options| {
+        let (facts, db) = cognate_gen::load(opts)?;
+        cognate_go_gen::generate(opts, facts, db, &target)
+    };
+    let any = generate(&opts).unwrap();
+    let left = any.report.routes.php.clone().expect("routes.php");
+    let rates = |routes: &[cognate_gen::report::RouteWhy]| {
+        routes.iter().any(|r| r.route.ends_with(" api/rates"))
+    };
+    assert!(rates(&left.translated), "{left:?}");
+    assert!(left.of_version.is_empty() && left.version.is_none());
+    opts.php = Some((8, 4));
+    let told = generate(&opts).unwrap();
+    let left = told.report.routes.php.clone().expect("routes.php");
+    assert!(!rates(&left.translated), "{left:?}");
+    assert!(rates(&left.of_version), "{left:?}");
+    assert!(left.looked_at.iter().any(|r| r.ends_with(" api/rates")));
+    let file = |g: &cognate_gen::Generated| {
+        let file = g.files.iter().find(|f| f.path == "bridgeapp/phproutes.go");
+        file.unwrap().contents.clone()
+    };
+    assert!(!file(&any).contains("ofVersion"));
+    for part in [
+        "bridge.PHPVersion{Minor: \"8.4\"}",
+        "if unproven(r, id) || php.Stops(",
+        "if refused(r) {",
+    ] {
+        assert!(file(&told).contains(part), "{part}");
+    }
+    // The app's own range has to admit it.
+    opts.php = Some((8, 2));
+    let refused = generate(&opts).err().unwrap().to_string();
+    assert!(refused.contains("--php=8.2"), "{refused}");
 }
 
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into

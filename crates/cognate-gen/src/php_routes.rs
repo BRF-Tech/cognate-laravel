@@ -41,6 +41,9 @@ pub struct Front {
 /// Why a route may answer 501 in an app that leaves no route to PHP and keeps the session itself.
 const INPUT: &str = "it reads the request, and the app leaves no route to PHP and has a session of its own, which PHP doesn't know: input the generated app can't read as PHP does (a value only PHP's validator can judge) answers 501 before the route's code runs; with `--session php` PHP answers it";
 
+/// Why a route depends on the PHP version, when it isn't translated without one.
+const PARTLY: &str = "a part of it is translated for this PHP version only";
+
 /// The bridge's own endpoints on the PHP side, which no client of the app may reach.
 const BRIDGE: &str = "_cognate-bridge";
 
@@ -70,18 +73,43 @@ pub fn settle(
         );
         return Ok(render(analysis));
     }
-    let mut plan = Plan::of(&routes, &analysis, front, render)?;
+    check_at_start(&mut analysis);
+    let load = || {
+        Facts::load(
+            &options.app_dir,
+            &options.php_facts,
+            options.audit.as_deref(),
+        )
+    };
+    // The routes PHP has when the PHP version isn't told: the others don't depend on it.
+    let of_version = |options: &Options| -> Result<BTreeMap<String, Vec<String>>> {
+        if options.php.is_none() {
+            return Ok(BTreeMap::new());
+        }
+        let mut any = options.clone();
+        any.php = None;
+        let mut analysis = analyze(&any, load()?, schema.clone())?;
+        check_at_start(&mut analysis);
+        let plan = Plan::of(&routes, &analysis, front, &BTreeMap::new(), render)?;
+        let mut found: BTreeMap<String, Vec<String>> = plan
+            .routes
+            .into_iter()
+            .filter(|r| r.php)
+            .map(|r| (r.id, vec![PARTLY.to_owned()]))
+            .collect();
+        for r in plan.summary.translated {
+            found.insert(r.route, r.why);
+        }
+        Ok(found)
+    };
+    let mut plan = Plan::of(&routes, &analysis, front, &of_version(options)?, render)?;
     if plan.splits_session {
         // Both sides answer pages of one visitor: the app keeps PHP's session.
         let mut shared = options.clone();
         shared.php_session = true;
-        let facts = Facts::load(
-            &options.app_dir,
-            &options.php_facts,
-            options.audit.as_deref(),
-        )?;
-        analysis = analyze(&shared, facts, schema)?;
-        plan = Plan::of(&routes, &analysis, front, render)?;
+        analysis = analyze(&shared, load()?, schema.clone())?;
+        check_at_start(&mut analysis);
+        plan = Plan::of(&routes, &analysis, front, &of_version(&shared)?, render)?;
     }
     if plan.routes.iter().any(|r| r.php || r.looked_at) {
         analysis.app.bridge.routes.clone_from(&plan.routes);
@@ -93,6 +121,13 @@ pub fn settle(
     generated.report.warnings.extend(keyed);
     generated.report.needs_php = NeedsPhp::of(&bridge, &generated.report.units);
     Ok(generated)
+}
+
+/// What only the environment decides, the same for every request: the app checks it once when it
+/// starts, and doesn't start without it.
+fn check_at_start(analysis: &mut Analysis) {
+    let settings = late::connection_settings(&analysis.app);
+    analysis.app.bridge.start_connections = settings.into_iter().collect();
 }
 
 /// What the report says of the routes whose path only the running PHP app knows.
@@ -148,6 +183,7 @@ impl Plan {
         routes: &[PhpRoute],
         analysis: &Analysis,
         front: Front,
+        of_version: &BTreeMap<String, Vec<String>>,
         render: &dyn Fn(Analysis) -> Generated,
     ) -> Result<Plan> {
         let report = render(analysis.clone()).report;
@@ -245,7 +281,16 @@ impl Plan {
                 t.owner == PHP && !hidden(r) && !by_prefix(&format!("route:{}", r.label()))
             })
             .collect();
-        let some_php = php.contains(&true);
+        // The code of these is PHP's of one version, which PHP has yet to say it runs.
+        let versioned: Vec<bool> = ordered
+            .iter()
+            .zip(&table.routes)
+            .zip(&php)
+            .map(|((r, t), php)| {
+                !php && t.owner != PHP && !hidden(r) && of_version.contains_key(&t.id)
+            })
+            .collect();
+        let some_php = php.contains(&true) || versioned.contains(&true);
         let reads: Vec<bool> = ordered
             .iter()
             .zip(&table.routes)
@@ -261,7 +306,10 @@ impl Plan {
         let looked_at: Vec<bool> = reads
             .iter()
             .zip(&table.routes)
-            .map(|(reads, t)| *reads && (some_php || !own_session || !t.session))
+            .zip(&versioned)
+            .map(|((reads, t), versioned)| {
+                *versioned || *reads && (some_php || !own_session || !t.session)
+            })
             .collect();
         let behind = some_php || looked_at.contains(&true);
         splits_session |= own_session
@@ -273,7 +321,10 @@ impl Plan {
         let mut plan = Plan {
             routes: Vec::new(),
             whys: BTreeMap::new(),
-            summary: report::PhpRoutes::default(),
+            summary: report::PhpRoutes {
+                version: analysis.app.bridge.php.clone(),
+                ..report::PhpRoutes::default()
+            },
             asks: BTreeMap::new(),
             splits_session,
         };
@@ -306,6 +357,12 @@ impl Plan {
                 plan.whys.insert(unit, why.join("; "));
             } else if looked_at[i] {
                 plan.summary.looked_at.push(t.id.clone());
+                if versioned[i] {
+                    plan.summary.of_version.push(RouteWhy {
+                        route: t.id.clone(),
+                        why: of_version[&t.id].clone(),
+                    });
+                }
                 if let Some(Ok(asks)) = asked.get(&t.id) {
                     plan.asks.insert(t.id.clone(), asks.clone());
                 }
@@ -328,6 +385,7 @@ impl Plan {
                 php: php[i],
                 shared,
                 looked_at: looked_at[i],
+                of_version: versioned[i],
             });
         }
         Ok(plan)
@@ -375,6 +433,13 @@ pub(crate) fn summary(routes: &report::PhpRoutes) -> String {
         "answered here, but for the requests whose input only PHP can judge: {} routes",
         routes.looked_at.len()
     );
+    if let Some(version) = &routes.version {
+        let _ = writeln!(
+            lines,
+            "answered here once PHP says it runs PHP {version}: {} of them",
+            routes.of_version.len()
+        );
+    }
     // [`INPUT`] is the only reason; the report has it with each route.
     let why = if routes.may_answer_501.is_empty() {
         ""

@@ -85,7 +85,7 @@ pub enum Visit<'a> {
     Leaves(&'a [super::redirect::Flash]),
 }
 
-/// `+`, `-` or `*` of integers.
+/// `+=` or `-=` of an integer column. A `+`, `-` or `*` of integers has itself as its argument.
 const INT_ARITHMETIC: Visit<'static> = Visit::Op {
     op: "int_arithmetic",
     args: &[],
@@ -384,7 +384,10 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             each_call(l, f);
             each_call(r, f);
             if matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul) && *ty == Ty::Int {
-                f(INT_ARITHMETIC);
+                f(Visit::Op {
+                    op: "int_arithmetic",
+                    args: std::slice::from_ref(e),
+                });
             }
         }
         E::Not(x) => each_call(x, f),

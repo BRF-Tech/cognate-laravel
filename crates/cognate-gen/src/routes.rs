@@ -151,6 +151,9 @@ impl Output {
             php_session: false,
             session_user: self.session_user.clone(),
             routes: Vec::new(),
+            start_connections: Vec::new(),
+            leaves_routes: false,
+            php: None,
             asks: BTreeMap::new(),
             forward_policy: None,
         }

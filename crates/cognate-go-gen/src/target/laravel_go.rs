@@ -1238,6 +1238,18 @@ impl Target for LaravelGo {
         if leaves_routes(app) {
             add("bridgeapp/phproutes.go", php_routes_go(app));
         }
+        if !app.bridge.start_connections.is_empty() {
+            add(
+                "php/start.go",
+                include_str!("../../templates/laravel-go/php/start.go").to_owned(),
+            );
+        }
+        if !cognate_gen::queue_sites::at_start(app).is_empty() {
+            add(
+                "php/start_queue.go",
+                include_str!("../../templates/laravel-go/php/start_queue.go").to_owned(),
+            );
+        }
         if app.bridge.looks() {
             add(
                 "php/look.go",
@@ -2407,6 +2419,38 @@ fn php_routes_go(app: &App) -> String {
         ));
         s.push_str(&asks);
     }
+    let versioned: Vec<String> = app
+        .bridge
+        .routes
+        .iter()
+        .filter(|r| r.of_version)
+        .map(|r| r.id.clone())
+        .collect();
+    if let Some(version) = app.bridge.php.as_deref().filter(|_| !versioned.is_empty()) {
+        for (at, with) in [
+            ("\t\"strings\"\n", "\t\"slices\"\n\t\"strings\"\n"),
+            (
+                "\tif php.Stops(probe, ",
+                "\tif unproven(r, id) || php.Stops(probe, ",
+            ),
+            (
+                "\tif Client == nil || php.BehindConnector() {\n",
+                "\tif refused(r) {\n\t\treturn web.Fail(php.HTTP(http.StatusServiceUnavailable, \"PHP hasn't said that it runs the version this route was generated for\"))\n\t}\n\tif Client == nil || php.BehindConnector() {\n",
+            ),
+        ] {
+            assert_eq!(s.matches(at).count(), 1, "bridgeapp/phproutes.go: {at}");
+            s = s.replace(at, with);
+        }
+        s.push_str(include_str!(
+            "../../templates/laravel-go/bridgeapp/phproutes_version.go"
+        ));
+        let _ = write!(
+            s,
+            "\n// phpVersion is the PHP version the app was generated for (--php).\nvar phpVersion = &bridge.PHPVersion{{Minor: {}}}\n\n// ofVersion are the routes whose code does what that version does where PHP's versions differ.\nvar ofVersion = {}\n",
+            quote(version),
+            strings(&versioned)
+        );
+    }
     s.push_str("\n// left are the IDs of the routes PHP may get requests of: the ones left to it");
     s.push_str(if looks {
         ",\n// then the app's own that look looks at.\n"
@@ -3569,6 +3613,35 @@ fn connection_name_test_go(mut test: String, driver: Driver, jobs: bool, named: 
     test
 }
 
+/// The check, when the app starts, of the settings that name a query's connection
+/// (`BridgeWiring::start_connections`): with PHP behind the app no request may find out that the app
+/// doesn't set one up.
+fn start_connections(app: &App, default_connection: &str) -> String {
+    use cognate_gen::ir::{PhpConfigValue, PhpLiteral};
+    let text = |value: &PhpLiteral| match value {
+        PhpLiteral::Str(s) => s.clone(),
+        _ => String::new(),
+    };
+    let mut s = String::new();
+    for key in &app.bridge.start_connections {
+        let value = app.php_config.iter().find(|(k, _)| k == key);
+        let (variable, given) = match value.map(|(_, value)| value) {
+            Some(PhpConfigValue::Env { name, default }) => (name.as_str(), text(default)),
+            Some(PhpConfigValue::Literal(v)) => ("", text(v)),
+            _ => ("", String::new()),
+        };
+        let _ = writeln!(
+            s,
+            "\t// A query's connection by its setting: no request finds out that the name is wrong.\n\tphp.StartConnection(env, {}, {}, {}, env.String(\"DB_CONNECTION\", {}))",
+            quote(key),
+            quote(variable),
+            quote(&given),
+            quote(default_connection)
+        );
+    }
+    s
+}
+
 /// The session PHP's SQLite or PostgreSQL connection opens (config/database.php).
 fn connection_settings(app: &App) -> String {
     let settings = &app.connection;
@@ -4031,6 +4104,7 @@ fn bootstrap(
         ]);
     }
     fields.push(vec!["Configure:".to_owned(), "configure,".to_owned()]);
+    let queued = cognate_gen::queue_sites::at_start(app);
     if app.queue.is_some() {
         fields.push(vec![
             "LogHandler:".to_owned(),
@@ -4040,6 +4114,10 @@ fn bootstrap(
             "QueueConnections:".to_owned(),
             "map[string]queue.Connection{php.JobsWithin: {Driver: php.WithinDriver{}}},".to_owned(),
         ]);
+        // No request finds out that the app can't send a job.
+        if !queued.is_empty() {
+            fields.push(vec!["Services:".to_owned(), "startQueue,".to_owned()]);
+        }
     }
     fields.push(vec!["Middleware:".to_owned(), "stacks,".to_owned()]);
     fields.push(vec![
@@ -4048,6 +4126,13 @@ fn bootstrap(
     ]);
     s.push_str(&golang::align(&fields, "\t\t"));
     s.push_str("\t}\n}\n\n");
+    if !queued.is_empty() {
+        let _ = write!(
+            s,
+            "// startQueue stops the start of an app that can't send its routes' jobs. It makes no services.\nfunc startQueue(_ *config.Env, app *laravel.App) any {{\n\tphp.StartQueue(app, {})\n\n\treturn nil\n}}\n\n",
+            handlers::queue_list(&queued, "php.")
+        );
+    }
 
     // The database: PHP's DB_* names, as Laravel PHP reads them.
     let default_connection = default_connection(app.driver);
@@ -4084,6 +4169,7 @@ fn bootstrap(
         );
     }
     s.push_str(&connection_settings(app));
+    s.push_str(&start_connections(app, default_connection));
     if tenancy(app) && app.driver != Driver::Sqlite {
         s.push_str("\t// A tenant's connection is the default one, in the tenant's schema or database.\n\tbridgeapp.Database = cfg.Database.Connection\n");
     }

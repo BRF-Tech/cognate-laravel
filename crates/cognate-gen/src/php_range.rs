@@ -287,7 +287,44 @@ fn minor_of(version: &str) -> Option<Minor> {
     Some((major, minor))
 }
 
+/// `--php`'s value: one of [`RUNTIME_MINORS`].
+///
+/// # Errors
+///
+/// Any other text.
+pub fn from_option(value: &str) -> Result<Minor, String> {
+    let found = RUNTIME_MINORS
+        .iter()
+        .find(|(major, minor)| value == format!("{major}.{minor}"));
+    found.copied().ok_or_else(|| {
+        format!(
+            "--php takes the PHP version the app runs, {}, not `{value}`",
+            list(RUNTIME_MINORS)
+        )
+    })
+}
+
 impl Range {
+    /// The range of an app that runs `minor`, as the command was told.
+    ///
+    /// # Errors
+    ///
+    /// The app's own range doesn't admit it.
+    pub fn settled(&self, minor: Minor) -> crate::Result<Range> {
+        match self {
+            Range::Declared { text, minors } if !minors.contains(&minor) => {
+                Err(crate::Error::new(format!(
+                    "--php={}.{}: the app's composer.json has `{text}` as `require.php`, which doesn't admit it",
+                    minor.0, minor.1
+                )))
+            }
+            _ => Ok(Range::Declared {
+                text: format!("{}.{}, as `--php` says,", minor.0, minor.1),
+                minors: vec![minor],
+            }),
+        }
+    }
+
     /// The versions the runtime's `php_version` answers for: the ones the range admits. A range
     /// that isn't known, or one that admits a version nobody measured, stands for every measured
     /// one: then only what they all answer alike is answered.

@@ -42,6 +42,7 @@ mod hooks;
 pub mod http_middleware;
 pub mod http_settings;
 pub mod inputs;
+mod int_range;
 pub mod ir;
 pub mod lang;
 pub mod late;
@@ -80,6 +81,7 @@ pub mod route_conditions;
 pub mod route_order;
 pub mod routes;
 pub mod schema;
+mod service_stops;
 pub mod services;
 pub mod sifted;
 pub mod target;
@@ -190,6 +192,9 @@ pub struct Options {
     pub php_session: bool,
     /// Who answers the routes that may answer 501.
     pub untranslated: Untranslated,
+    /// The one PHP version the PHP app runs (`--php`): the generated code does what it does where
+    /// the versions composer.json admits differ.
+    pub php: Option<php_range::Minor>,
 }
 
 /// What `generate` produces: the files and the report. Nothing is written yet.
@@ -371,6 +376,9 @@ fn analyze_with_models(
     db: schema::DbSchema,
     rules: ModelRules,
 ) -> Result<Analysis> {
+    if let Some(minor) = options.php {
+        facts.php_range = facts.php_range.settled(minor)?;
+    }
     let driver = db.database()?;
     facts.mysql = driver == ir::Driver::MySql;
     let mysql = if driver == ir::Driver::MySql {
@@ -915,6 +923,8 @@ fn analyze_with_models(
     };
     // The calls that round a float, when the app's PHP versions round some differently.
     app.guards = guards::read(&facts, &app, &units);
+    app.bridge.leaves_routes = options.untranslated == Untranslated::Php;
+    app.bridge.php = options.php.map(|(major, minor)| format!("{major}.{minor}"));
     let mut review_items = r.review;
     if php_session && let Some(item) = csrf::review(&app.csrf) {
         review_items.push(item);

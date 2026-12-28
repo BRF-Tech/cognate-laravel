@@ -92,6 +92,7 @@ fn generate(fixture: &Fixture, edits: &[Edit], route: Option<&Value>) -> [Genera
         decisions: None,
         php_session: false,
         untranslated: cognate_gen::Untranslated::Stub,
+        php: None,
         diff: None,
     };
     let rust = cognate_gen::generate(&options).unwrap();
