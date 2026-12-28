@@ -1284,6 +1284,11 @@ as it came, for that very route.
 - A multipart form and a body over 1 MiB on such a route always go to PHP.
 - Input that is broken, such as JSON that doesn't parse, gets the `400`, `413` or `415` of
   [the check in front of PHP](php-request-guard.md), and PHP isn't asked.
+- The look also runs the checks of the code's own operations on the request's values: an id that isn't written as a
+  plain whole number (`0x1F`, `1_000`, ` 1`) in the path, the query or the input, a text that is no case of the
+  enum, a password over 72 bytes, a page size the request names. Such a request is PHP's, any other one the app's.
+- This needs the request's own value. Where the code changes it first (`trim($id)`), or an app function or
+  middleware does the operation, the route stays PHP's.
 - A route whose reads can't be told beforehand is PHP's from the start: input changed with `merge()`, a page size
   the code computes, more than one `validate()`, the rule `current_password`.
 

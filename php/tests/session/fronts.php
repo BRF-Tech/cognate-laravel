@@ -77,16 +77,16 @@ $ask = function (CurlHandle $curl, int $port, string $page, array|string|null $f
     return ['status' => curl_getinfo($curl, CURLINFO_RESPONSE_CODE), 'location' => $location[1] ?? '', 'body' => substr($answer, $size)];
 };
 $seen = [];
-// Asks the connector, whose log says who got the request: the owner the table names, and no one else but PHP
-// where the program sent it on for a flash.
-$through = function (CurlHandle $curl, string $page, array|string|null $form = null, bool $json = false, array $headers = []) use ($ask, $connector, $options, $owners, $since, $size, $check, &$seen): array {
+// Asks the connector, whose log says who got the request: `$owner`, or the one the table names, and no one
+// else but PHP where the program sent it on for a flash.
+$through = function (CurlHandle $curl, string $page, array|string|null $form = null, bool $json = false, array $headers = [], ?string $owner = null) use ($ask, $connector, $options, $owners, $since, $size, $check, &$seen): array {
     $from = $size($options['log']);
     $answer = $ask($curl, $connector, $page, $form, $json, $headers);
     $lines = array_map(fn (string $line) => json_decode($line, true), array_filter(explode("\n", $since($options['log'], $from))));
     $routed = array_values(array_filter($lines, fn (?array $line) => ($line['msg'] ?? '') === 'routed'));
     $what = ($form === null ? 'GET' : 'POST')." $page";
-    $owner = $owners[$what] ?? 'nobody';
-    $check(count($routed) === 1 && $routed[0]['owner'] === $owner, "$what: the table says $owner, the connector ".json_encode($routed));
+    $owner ??= $owners[$what] ?? 'nobody';
+    $check(count($routed) === 1 && $routed[0]['owner'] === $owner, "$what: it is $owner's, the connector ".json_encode($routed));
     $seen[$owner] = true;
 
     return $answer;
@@ -149,15 +149,16 @@ if ($looks['POST /board'] ?? false) {
         return max(substr_count($lines, ' POST /_cognate-bridge/forward'), substr_count($lines, ' [POST] URI: /_cognate-bridge/forward'));
     };
     foreach ([
-        'a form over 1 MiB' => [1_200_000, [], true],
-        'a form the connector does not hold' => [1_800_000, [], false],
-        'a multipart form' => [0, ['multipart'], false],
-    ] as $case => [$pad, $headers, $rerouted]) {
+        'a form over 1 MiB' => [1_200_000, [], true, null],
+        // Its `_method` can't be read, so its route isn't known.
+        'a form the connector does not hold' => [1_800_000, [], false, 'php'],
+        'a multipart form' => [0, ['multipart'], false, null],
+    ] as $case => [$pad, $headers, $rerouted, $owner]) {
         foreach (['Bread' => 'Pinned: Bread', '' => 'The title field is required.'] as $title => $shown) {
             $what = "$case, title '$title'";
             $fields = ['_token' => $token($through($visitor, '/board')), 'title' => $title, 'password' => str_repeat('x', $pad)];
             [$from, $log] = [$size($options['php-log']), $size($options['log'])];
-            $sent = $through($visitor, '/board', $fields, false, $headers);
+            $sent = $through($visitor, '/board', $fields, false, $headers, $owner);
             $asked = $forwards($from);
             $back = substr_count($since($options['log'], $log), '"msg":"rerouted"');
             $check($sent['status'] === 302 && $sent['location'] === 'http://localhost/board', "$what: {$short($sent)}");

@@ -14487,17 +14487,32 @@ fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
         (
             "routes-app",
             &[
-                ("GET|HEAD api/pages/books", "let size = crate::php::input_integer(size, 15)?;"),
-                ("POST api/hampers/crew", "crate::php::ids_fit(valid.value(\"skills\")?)"),
-                ("POST api/hampers/seal", "password(valid.value(\"word\")?)?;"),
-                ("POST api/parcels", "case::<crate::models::ParcelState>(valid.value(\"state\")?)?;"),
+                (
+                    "GET|HEAD api/pages/books",
+                    "let size = crate::php::input_integer(size, 15)?;",
+                ),
+                (
+                    "POST api/hampers/crew",
+                    "crate::php::ids_fit(valid.value(\"skills\")?)",
+                ),
+                (
+                    "POST api/hampers/seal",
+                    "password(valid.value(\"word\")?)?;",
+                ),
+                (
+                    "POST api/parcels",
+                    "case::<crate::models::ParcelState>(valid.value(\"state\")?)?;",
+                ),
             ],
             // Its text is trimmed: the look doesn't have the value the column gets.
             &["POST api/hampers/pack"],
         ),
         (
             "keyed-app",
-            &[("GET|HEAD api/posts-by-id/{post}", "crate::php::int_key(FRONT.parameter(\"GET|HEAD api/posts-by-id/{post}\", request, \"post\")")],
+            &[(
+                "GET|HEAD api/posts-by-id/{post}",
+                "crate::php::int_key(FRONT.parameter(\"GET|HEAD api/posts-by-id/{post}\", request, \"post\")",
+            )],
             &[],
         ),
     ];
@@ -14518,25 +14533,27 @@ fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
         let dir = tempfile::tempdir().unwrap();
         opts.php_facts = dir.path().join("php-facts.json");
         std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
-        let here = root().join("../cognate");
-        opts.cognate = cognate_gen::ir::CognateDep::Path(here.display().to_string());
         let generated = cognate_gen::generate(&opts).unwrap();
-        for f in &generated.files {
-            let to = std::path::Path::new("/tmp/sift/rust").join(fixture).join(&f.path);
-            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
-            std::fs::write(to, &f.contents).unwrap();
-        }
         let left = generated.report.routes.php.clone().expect("routes.php");
-        let file = generated.files.iter().find(|f| f.path == "src/php_routes.rs");
+        let file = generated
+            .files
+            .iter()
+            .find(|f| f.path == "src/php_routes.rs");
         let routes = &file.unwrap().contents;
         for (id, check) in checks {
             assert!(left.looked_at.iter().any(|l| l == id), "{id}: {left:?}");
             let arm = routes.split(&format!("        \"{id}\" => {{\n")).nth(1);
-            let arm = arm.unwrap_or_else(|| panic!("{id}")).split("\n        }\n").next();
+            let arm = arm
+                .unwrap_or_else(|| panic!("{id}"))
+                .split("\n        }\n")
+                .next();
             assert!(arm.unwrap().contains(check), "{id}: {arm:?}");
         }
         for id in left_out {
-            assert!(left.translated.iter().any(|r| r.route == *id), "{id}: {left:?}");
+            assert!(
+                left.translated.iter().any(|r| r.route == *id),
+                "{id}: {left:?}"
+            );
         }
     }
 }
