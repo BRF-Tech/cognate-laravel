@@ -1214,13 +1214,13 @@ app forwards it to the PHP app whole, through the bridge ([bridge.md](bridge.md#
 - **Prefixes from `route:list`.** For each package route, the generator takes its leading literal
   segments (up to the first parameter) and keeps the shortest run that holds no route of the
   Rust app's own; prefixes under a shorter one merge into it. `/admin` covers `/admin` and
-  `/admin/users`, never `/administrator`. Livewire 4's `/livewire-<8 hex>` prefix comes from
-  `route:list` as the facts' copy had it, with that copy's `APP_KEY`; since v0.8 the generated
-  app writes it as `{livewire}` and both sides of the bridge compute it from the running app's
-  key, as Livewire's `EndpointResolver::prefix()` does (`/livewire-` and the first 8 hex digits
-  of `sha256(APP_KEY . 'livewire-endpoint')`; `cognate::forward_prefix`, and the PHP side's
-  `forward.prefixes`). A smoke request to Livewire's assets in a copy with another key found the
-  hard-coded prefix answering `404`.
+  `/admin/users`, never `/administrator`.
+- **Paths computed from `APP_KEY`.** Livewire 4's paths start with `/livewire-` and the first 8 hex
+  digits of `sha256(APP_KEY . 'livewire-endpoint')`. `cognate-facts` reads the routes with two
+  throwaway keys and writes `@livewire_key@` for that part, so the same app gives the same files each
+  time. The prefix is `{livewire}` in the generated files. Rust, Go, the connector and PHP compute the
+  real value from the running app's key. A part of a path that changes with the key in any other way is
+  `@app_key@`: the generated app takes any value there, PHP's router decides, and the report warns.
 - **Generated code.** `src/bridge.rs` supplies one list to the bridge provider and
   `cognate::forward::forward_routes_with_api_prefix`. In `src/app.rs` the default API
   miss handler comes first. The bridge registers next, outside the `web` and `api` groups.

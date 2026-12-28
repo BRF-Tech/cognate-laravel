@@ -336,7 +336,9 @@ types
   symbols[]     {kind: method|function|property, class, name, file, line, params[{name, type, native}], return}
 laravel
   routes        route:list --json, plus per route: wheres {param: regex} and order (the
-                position PHP tries it at; fallback routes last)
+                position PHP tries it at; fallback routes last);
+                a part of the uri computed from APP_KEY is a placeholder (generate.md,
+                "Paths computed from APP_KEY")
   models[]      {class, raw}   raw = model:show --json, as it is
   providers[]   the app's own service providers (not `vendor/`'s) the booted app loaded, in
                 registration order: their register() ran in this order, then their boot();

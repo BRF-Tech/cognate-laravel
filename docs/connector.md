@@ -187,7 +187,8 @@ Decided on 2026-12-06:
   domain, URI): its methods joined by `|`, a space, `//` with its domain and `/` for a domain
   route, then its URI as `route:list` prints it (`GET|HEAD things/{thing}`,
   `GET|HEAD //{account}.example.com/dashboard`). `session` says whether the route's middleware
-  starts a session (the `web` group or `StartSession`).
+  starts a session (the `web` group or `StartSession`). `@livewire_key@` in an `id`, `uri` or `regex`
+  stands for the part of Livewire's paths that it computes from `APP_KEY`; each side puts in its own.
 - `regex` and `host_regex` are Go regular expressions (RE2 syntax) that match exactly what PHP's
   compiled route matches, or, with `approx`, a superset of it.
 - `prefixes` carry the package prefixes `http_forward` uses today; `{livewire}` is Livewire 4's

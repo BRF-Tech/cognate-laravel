@@ -1692,6 +1692,9 @@ Laravel 13 with PHP 8.4:
 - **Freshness**: the committed schema fixture, the example's generated clients and its generated
   adapters must match what the PHP app and the manifest produce (`cognate:schema`,
   `bridge generate --check`, `bridge adapters --check`).
+- **Livewire's paths** ([`php/tests/app-key/run.sh`](../php/tests/app-key/run.sh), the `session` job): the
+  facts of one app, read with different keys, generate the same files. With a third key, Livewire's update
+  and upload reach PHP through the Rust app, the Go app and the connector.
 - **The user of PHP's session** ([`php/tests/session/run.sh`](../php/tests/session/run.sh), the
   [`session` workflow](../.github/workflows/session.yml)): a small app as PHP serves it, and the
   programs both generators write from it, which share its session. Every state of a login

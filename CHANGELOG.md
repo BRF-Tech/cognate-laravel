@@ -45,6 +45,8 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
 
 ### Changed
 
+- `cognate-facts` no longer writes a path computed from its throwaway `APP_KEY`. Livewire's paths have a
+  placeholder, and each running app computes the real value, so the same app gives the same facts and files.
 - A refused forwarded request gets an empty `400`, `413` or `415`. The log names the rule and the route, never a
   value the client sent.
 - A body is read and checked whole before it goes to PHP. A multipart form waits in a temporary file.

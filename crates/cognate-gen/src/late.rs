@@ -361,6 +361,17 @@ pub(crate) fn reads_input(app: &App) -> BTreeSet<String> {
     out
 }
 
+/// The routes that take the body as it came, whatever its type: a disk's signed upload.
+pub(crate) fn takes_raw_body(app: &App) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    visit_routes(app, |id, module, function, _, _| {
+        if module == "storage" && function.starts_with("receive_") {
+            out.insert(id);
+        }
+    });
+    out
+}
+
 impl Seen<'_> {
     fn add(&mut self, at: &str, why: &str) {
         let text = format!("{at}: {why}");

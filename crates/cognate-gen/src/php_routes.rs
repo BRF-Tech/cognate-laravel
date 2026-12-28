@@ -34,7 +34,7 @@ pub struct Front {
     pub name: &'static str,
     /// Why its HTTP client may answer 501, if it may.
     pub http: Option<&'static str>,
-    /// It reads the body of every request before the route's code runs.
+    /// It reads the body of every request before the route's code runs, but for a disk's upload.
     pub reads_all: bool,
 }
 
@@ -200,6 +200,7 @@ impl Plan {
         let units: BTreeMap<&str, &report::Unit> =
             report.units.iter().map(|u| (u.id.as_str(), u)).collect();
         let inputs = late::reads_input(&analysis.app);
+        let raw = late::takes_raw_body(&analysis.app);
         let shapes: Vec<route_order::Facts> =
             ordered.iter().map(|r| route_order::Facts::of(r)).collect();
         // A package's prefix forwards these already (`BridgeWiring::forward`).
@@ -222,7 +223,8 @@ impl Plan {
             .iter()
             .zip(&table.routes)
             .map(|(r, t)| {
-                let reads = front.reads_all || inputs.contains(&t.id);
+                let reads =
+                    (front.reads_all && !raw.contains(&t.id)) || inputs.contains(&t.id);
                 reads && t.owner != PHP && !hidden(r)
             })
             .collect();

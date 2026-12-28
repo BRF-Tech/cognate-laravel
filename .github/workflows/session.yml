@@ -16,7 +16,8 @@ on:
       - 'crates/cognate-gen/**'
       - 'crates/cognate-go-gen/**'
       - 'go/**'
-      - 'php/src/Bridge/**'
+      - 'php/src/**'
+      - 'php/tests/app-key/**'
       - 'php/tests/session/**'
       - 'php/tests/fixtures/lodge-app/**'
       - 'composer.json'
@@ -29,7 +30,8 @@ on:
       - 'crates/cognate-gen/**'
       - 'crates/cognate-go-gen/**'
       - 'go/**'
-      - 'php/src/Bridge/**'
+      - 'php/src/**'
+      - 'php/tests/app-key/**'
       - 'php/tests/session/**'
       - 'php/tests/fixtures/lodge-app/**'
       - 'composer.json'
@@ -91,6 +93,13 @@ jobs:
           COGNATE_SESSION_LARAVEL: ${{ matrix.laravel }}
           COGNATE_SESSION_MODES: ${{ matrix.modes }}
         run: bash php/tests/session/run.sh
+      - name: Livewire's paths, with a key the facts never saw
+        if: matrix.laravel == ''
+        env:
+          RUSTFLAGS: -D warnings
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target-golden
+          GOFLAGS: -mod=readonly
+        run: bash php/tests/app-key/run.sh
       - name: The bridge's own session tests on Laravel ${{ matrix.laravel }}
         if: matrix.laravel != ''
         working-directory: examples/medialibrary/php
