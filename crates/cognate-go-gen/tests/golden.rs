@@ -8625,6 +8625,34 @@ fn what_may_answer_501_is_left_to_php() {
     assert!(!row("PUT storage/{path}").contains("LookedAt"), "{routes}");
 }
 
+/// An input that refuses every request before its rules run has no rules in the code: the look at
+/// its route's requests has none to run.
+#[test]
+fn an_input_without_rules_has_none_to_judge() {
+    let mut opts = options("yard-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let (facts, db) = cognate_gen::load(&opts).unwrap();
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generated = cognate_go_gen::generate(&opts, facts, db, &target).unwrap();
+    let inputs = "inputs/yard_controller_inputs.go";
+    let file = generated.files.iter().find(|f| f.path == inputs).unwrap();
+    let mut judges = 0;
+    for line in file.contents.lines() {
+        let line = line.trim();
+        if let Some((rules, _)) = line
+            .strip_prefix("return ")
+            .and_then(|l| l.split_once(".Judge("))
+        {
+            assert!(
+                file.contents.contains(&format!("\nvar {rules} = ")),
+                "{rules}"
+            );
+        }
+        judges += usize::from(line.starts_with("func Judge"));
+    }
+    assert!(judges > 0, "{}", file.contents);
+}
+
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into
 /// the PHP app's configuration.
 #[test]
