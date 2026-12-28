@@ -2010,7 +2010,7 @@ fn bridge_go(app: &App) -> String {
             "// forward lists the forwarded prefixes. COGNATE_BRIDGE_FORWARD adds to them.\nvar forward = []string{\n",
         );
         for f in &app.bridge.forward {
-            let _ = writeln!(list, "\t{},", quote(&written_prefix(f)));
+            let _ = writeln!(list, "\t{},", quote(&cognate_gen::bridge_php::written_prefix(f)));
         }
         list.push_str("}\n\n");
         for (at, with) in [
@@ -3617,22 +3617,6 @@ fn env_example(driver: Driver, bridge: &BridgeWiring) -> String {
     )
 }
 
-/// A forwarded prefix as the generated app writes it: Livewire's endpoint prefix (`/livewire-` and
-/// 8 hex digits, from the app key) as `{livewire}`, which both sides expand with the running app's
-/// key.
-fn written_prefix(f: &cognate_gen::ir::ForwardPrefix) -> String {
-    let hashed = f.prefix.strip_prefix("/livewire-").is_some_and(|h| {
-        h.len() == 8
-            && h.bytes()
-                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-    });
-    if hashed && f.packages.iter().any(|p| p == "livewire/livewire") {
-        "{livewire}".to_owned()
-    } else {
-        f.prefix.clone()
-    }
-}
-
 /// The bridge's variables (the Go target's go/bridge reads Cognate's COGNATE_BRIDGE_* names), when the
 /// app uses the bridge: the PHP app's address and the forwarded prefixes, Livewire's endpoint
 /// prefix (`/livewire-` and 8 hex digits, from the app key) written as `{livewire}`.
@@ -3640,7 +3624,7 @@ fn bridge_env(bridge: &BridgeWiring) -> String {
     if !bridge.is_used() {
         return String::new();
     }
-    let prefixes: Vec<String> = bridge.forward.iter().map(written_prefix).collect();
+    let prefixes: Vec<String> = bridge.forward.iter().map(cognate_gen::bridge_php::written_prefix).collect();
     format!(
         "# The PHP app, for the bridge: a Unix socket (unix:///run/php/app.sock) or loopback HTTP.\nCOGNATE_BRIDGE_URL=http://127.0.0.1:8000\n# The routes a package owns (http_forward); the PHP app's cognate-bridge.forward.prefixes\n# must list them too.\nCOGNATE_BRIDGE_FORWARD={}\n",
         prefixes.join(",")

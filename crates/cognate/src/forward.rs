@@ -620,6 +620,13 @@ mod livewire_prefix_tests {
             "/livewire-b457d691"
         );
         assert_eq!(super::forward_prefix("/admin"), "/admin");
+        assert_eq!(
+            super::keyed(
+                "^/livewire-@livewire_key@/update$",
+                "base64:c3ludGhldGljLWtleS1mb3ItdGhlLXRlc3QtMDAwMDA="
+            ),
+            "^/livewire-b457d691/update$"
+        );
     }
 }
 
@@ -628,6 +635,20 @@ pub fn livewire_prefix(app_key: &str) -> String {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(format!("{app_key}livewire-endpoint").as_bytes());
     format!("/livewire-{}", &hex::encode(digest)[..8])
+}
+
+/// Stands in a generated route's regex for the 8 hex digits Livewire computes from `APP_KEY`.
+const LIVEWIRE_KEY: &str = "@livewire_key@";
+
+/// A route's regex as the running app has it, for a path computed from `APP_KEY`.
+pub(crate) fn keyed<'a>(regex: &'a str, app_key: &str) -> std::borrow::Cow<'a, str> {
+    if regex.contains(LIVEWIRE_KEY) {
+        let prefix = livewire_prefix(app_key);
+        let key = prefix.trim_start_matches("/livewire-");
+        regex.replace(LIVEWIRE_KEY, key).into()
+    } else {
+        regex.into()
+    }
 }
 
 /// A forwarded prefix as the running app has it: [`LIVEWIRE_PREFIX`] becomes Livewire's prefix

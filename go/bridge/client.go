@@ -74,7 +74,7 @@ func New(cfg Config, appKey string) (*Client, error) {
 	if cfg.ForwardMaxConcurrency <= 0 {
 		cfg.ForwardMaxConcurrency = defaults.ForwardMaxConcurrency
 	}
-	if err := cfg.ForwardGuard.load(); err != nil {
+	if err := cfg.ForwardGuard.load(appKey); err != nil {
 		return nil, err
 	}
 	if len(cfg.Forward)+len(cfg.ForwardRoutes) > 0 {

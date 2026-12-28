@@ -236,7 +236,7 @@ impl ForwardGuard {
         }
     }
 
-    pub(crate) fn load(&mut self) -> Result<(), BridgeError> {
+    pub(crate) fn load(&mut self, app_key: &str) -> Result<(), BridgeError> {
         #[derive(Default, serde::Deserialize)]
         #[serde(default)]
         struct Policy {
@@ -276,7 +276,7 @@ impl ForwardGuard {
         self.generated.raw = policy.raw;
         self.generated.uploads = policy.uploads;
         let compile = |s: &str| {
-            regex::Regex::new(s)
+            regex::Regex::new(&crate::forward::keyed(s, app_key))
                 .map(Pattern)
                 .map_err(|_| BridgeError::config("invalid forward route pattern"))
         };
@@ -679,5 +679,29 @@ impl Body for Upload {
         let n = buf.filled().len();
         storage.truncate(n);
         Poll::Ready((n != 0).then(|| Ok(Frame::data(Bytes::from(storage)))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_path_computed_from_the_app_key_is_this_apps_only() {
+        let id = "POST livewire-@livewire_key@/files";
+        let mut guard = super::ForwardGuard {
+            embedded: Some(format!(
+                r#"{{"uploads":["{id}"],"routes":[{{"id":"{id}","methods":["POST"],"regex":"^/livewire\\-@livewire_key@/files$"}}]}}"#
+            )),
+            ..super::ForwardGuard::default()
+        };
+        guard
+            .load("base64:c3ludGhldGljLWtleS1mb3ItdGhlLXRlc3QtMDAwMDA=")
+            .unwrap();
+        let takes = |path: &str| {
+            guard
+                .generated
+                .takes(&guard.generated.uploads, "POST", "a.example", path, false)
+        };
+        assert!(takes("/livewire-b457d691/files"));
+        assert!(!takes("/livewire-00000000/files"));
     }
 }

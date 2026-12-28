@@ -100,14 +100,16 @@ enum Read<'a> {
 }
 
 impl FrontRoutes {
-    /// Compiles the routes, in PHP's router order.
+    /// Compiles the routes, in PHP's router order. A path computed from `APP_KEY` gets this app's
+    /// value.
     ///
     /// # Errors
     ///
     /// A regex that doesn't compile.
     pub fn new(routes: &[FrontRoute]) -> Result<Self, BridgeError> {
+        let app_key = std::env::var("APP_KEY").unwrap_or_default();
         let compile = |route: &FrontRoute, regex: &str| {
-            Regex::new(regex).map_err(|error| {
+            Regex::new(&crate::forward::keyed(regex, &app_key)).map_err(|error| {
                 BridgeError::config(format!("the regex of the route `{}`: {error}", route.id))
             })
         };

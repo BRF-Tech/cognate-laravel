@@ -98,7 +98,7 @@ impl HttpBridge {
     ///
     /// Fails when the URL is missing or invalid, or `app_key` is empty or invalid.
     pub fn new(mut config: BridgeConfig, app_key: &str) -> Result<Self, BridgeError> {
-        config.forward_guard.load()?;
+        config.forward_guard.load(app_key)?;
         if !config.forward.is_empty() || !config.forward_routes.is_empty() {
             config.forward_guard.warn_unlisted();
         }

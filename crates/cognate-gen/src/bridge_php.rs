@@ -124,13 +124,15 @@ fn php_config_text(bridge: &BridgeWiring) -> String {
 }
 
 /// A forwarded prefix as the generated app writes it: Livewire's endpoint prefix, which Livewire
-/// computes from the app key (`/livewire-` and 8 hex digits), becomes `{livewire}`, expanded at
-/// run time by the bridge clients and PHP with the running app's key.
-pub(crate) fn written_prefix(f: &crate::ir::ForwardPrefix) -> String {
+/// computes from the app key, becomes `{livewire}`, expanded at run time by the bridge clients and
+/// PHP with the running app's key. Older php-facts have 8 hex digits where newer ones have
+/// [`LIVEWIRE_KEY`](crate::connector::LIVEWIRE_KEY).
+pub fn written_prefix(f: &crate::ir::ForwardPrefix) -> String {
     let hashed = f.prefix.strip_prefix("/livewire-").is_some_and(|h| {
-        h.len() == 8
-            && h.bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        h == crate::connector::LIVEWIRE_KEY
+            || (h.len() == 8
+                && h.bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
     });
     if hashed && f.packages.iter().any(|p| p == "livewire/livewire") {
         "{livewire}".to_owned()

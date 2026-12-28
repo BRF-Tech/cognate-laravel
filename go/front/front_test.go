@@ -20,8 +20,26 @@ var routes = []Route{
 	{ID: "GET|HEAD //a.example.com/door", Methods: []string{"GET", "HEAD"}, Regex: "(?s)^/door$", HostRegex: `(?is)^a\.example\.com$`, PHP: true},
 }
 
+func TestAPathComputedFromTheAppKey(t *testing.T) {
+	const key = "base64:c3ludGhldGljLWtleS1mb3ItdGhlLXRlc3QtMDAwMDA="
+	rs, err := New([]Route{
+		{ID: "POST livewire-@livewire_key@/upload-file", Methods: []string{"POST"}, Regex: `(?s)^/livewire\-@livewire_key@/upload\-file$`, PHP: true},
+	}, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for target, want := range map[string]Choice{
+		"/livewire-b457d691/upload-file": {Route: "POST livewire-@livewire_key@/upload-file"},
+		"/livewire-00000000/upload-file": {},
+	} {
+		if got := rs.Choose(httptest.NewRequest("POST", target, nil), "example.com", false); got != want {
+			t.Errorf("%s: %+v, want %+v", target, got, want)
+		}
+	}
+}
+
 func TestOnePathHasTwoOwners(t *testing.T) {
-	rs, err := New(routes)
+	rs, err := New(routes, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +107,7 @@ func TestABodyLookedAtStaysWhole(t *testing.T) {
 }
 
 func TestARegexThatDoesntCompileIsAnError(t *testing.T) {
-	if _, err := New([]Route{{ID: "GET a", Methods: []string{"GET"}, Regex: "("}}); err == nil {
+	if _, err := New([]Route{{ID: "GET a", Methods: []string{"GET"}, Regex: "("}}, ""); err == nil {
 		t.Error("no error")
 	}
 }

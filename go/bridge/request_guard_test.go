@@ -299,14 +299,14 @@ func TestForwardPermissions(t *testing.T) {
 func TestGeneratedForwardPermissions(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "forward-guard.json")
 	guard := ForwardGuard{Policy: path, Headers: []string{"X-Local"}}
-	if guard.load() == nil {
+	if guard.load("") == nil {
 		t.Fatal("an explicit policy file must be readable")
 	}
 	data := []byte(`{"headers":["stripe-signature"],"raw":["POST //hooks.example/events"],"uploads":["POST accounts/{id}/avatar"]}`)
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := guard.load(); err != nil {
+	if err := guard.load(""); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(guard.Headers, []string{"X-Local", "stripe-signature"}) {
@@ -316,6 +316,19 @@ func TestGeneratedForwardPermissions(t *testing.T) {
 		!slices.Equal(guard.uploadIDs, []string{"POST accounts/{id}/avatar"}) ||
 		len(guard.Raw) != 0 || len(guard.Uploads) != 0 {
 		t.Fatal("the generated grants changed scope")
+	}
+}
+
+func TestForwardPermissionForAPathComputedFromTheAppKey(t *testing.T) {
+	const id = "POST livewire-@livewire_key@/files"
+	guard := ForwardGuard{Embedded: `{"uploads":["` + id + `"],"routes":[{"id":"` + id + `","methods":["POST"],"regex":"^/livewire\\-@livewire_key@/files$"}]}`}
+	if err := guard.load("base64:c3ludGhldGljLWtleS1mb3ItdGhlLXRlc3QtMDAwMDA="); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]bool{"/livewire-b457d691/files": true, "/livewire-00000000/files": false} {
+		if guard.permits(guard.uploadIDs, nil, "", "POST", "example.com", path, path, false) != want {
+			t.Errorf("%s: want %v", path, want)
+		}
 	}
 }
 
@@ -422,7 +435,7 @@ func TestTheEmbeddedPolicy(t *testing.T) {
 
 	lost := filepath.Join(t.TempDir(), "lost.json")
 	guard := ForwardGuard{Policy: lost, Embedded: embedded}
-	if err := guard.load(); err == nil || !strings.Contains(err.Error(), "lost.json") {
+	if err := guard.load(""); err == nil || !strings.Contains(err.Error(), "lost.json") {
 		t.Errorf("a file that isn't there: %v", err)
 	}
 }

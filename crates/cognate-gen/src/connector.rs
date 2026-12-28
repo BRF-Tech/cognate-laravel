@@ -62,6 +62,15 @@ const MAX_REPEAT: u32 = 1000;
 /// What matches anything, slashes and line ends included.
 const ANYTHING: &str = "(?s)^.*$";
 
+/// Stands in a path for the 8 hex digits Livewire computes from `APP_KEY`. The facts write it, and
+/// each side of the bridge puts in the running app's value: `cognate::keyed`, `bridge.Keyed` in Go,
+/// `ForwardedRequests::keyed` in PHP.
+pub const LIVEWIRE_KEY: &str = "@livewire_key@";
+
+/// Stands in a path for a part that is another in every app, computed in a way Cognate doesn't
+/// know. Only PHP's router can tell such a route.
+pub const APP_KEY: &str = "@app_key@";
+
 /// The route's ID in the table: what Laravel's `RouteCollection` files it under (its methods,
 /// domain and URI). `GET|HEAD notes/{note}`, `GET|HEAD //{account}.example.com/dashboard`.
 pub fn route_id(methods: &[String], domain: Option<&str>, uri: &str) -> String {
@@ -132,6 +141,12 @@ pub fn compile(uri: &str, domain: Option<&str>, wheres: &BTreeMap<String, String
             regex
         }
         Err(why) => return refused(why),
+    };
+    let regex = if regex.contains(APP_KEY) {
+        approx.push("a part of its path is another in every app".to_owned());
+        regex.replace(APP_KEY, "[^/]+")
+    } else {
+        regex
     };
     Compiled {
         regex,
@@ -1181,6 +1196,10 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
                     "the report names more than one route `{label}` (different domains)"
                 )),
             ),
+            Throttle::None if r.uri.contains(LIVEWIRE_KEY) => (
+                None,
+                Some("its path is computed from `APP_KEY`".to_owned()),
+            ),
             Throttle::None => (None, None),
         };
         let session = crate::routes::starts_session(r);
@@ -1978,6 +1997,31 @@ mod tests {
             .iter()
             .map(|r| (r.id.as_str(), r.owner.as_str()))
             .collect()
+    }
+
+    #[test]
+    fn a_path_computed_from_the_app_key_is_php_s() {
+        let routes = vec![
+            route("POST livewire-@livewire_key@/update", 0, &["web"]),
+            route("GET|HEAD files/@app_key@/show", 1, &["web"]),
+        ];
+        let report = report(&[
+            (
+                "POST livewire-@livewire_key@/update",
+                "generated",
+                "translated",
+            ),
+            ("GET|HEAD files/@app_key@/show", "generated", "translated"),
+        ]);
+        let t = compile_for(&routes, &report, &[], None).unwrap();
+        assert!(t.routes.iter().all(|r| r.owner == PHP));
+        assert_eq!(
+            t.routes[0].regex,
+            r"(?s)^/livewire\-@livewire_key@/update$"
+        );
+        assert!(!t.routes[0].approx);
+        assert_eq!(t.routes[1].regex, "(?s)^/files/[^/]+/show$");
+        assert!(t.routes[1].approx);
     }
 
     #[test]

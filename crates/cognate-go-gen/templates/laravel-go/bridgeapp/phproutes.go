@@ -2,6 +2,7 @@ package bridgeapp
 
 import (
 	"context"
+	"sync"
 
 	"github.com/brf-tech/cognate-laravel/go/front"
 	"go.laravel.com/web"
@@ -25,15 +26,15 @@ import (
 // leftKey holds the front.Choice of a request.
 type leftKey struct{}
 
-// leftRoutes are phpRoutes, compiled when the app starts.
-var leftRoutes = func() *front.Routes {
-	routes, err := front.New(phpRoutes)
+// leftRoutes are phpRoutes, compiled once Setup has read APP_KEY: a path may be computed from it.
+var leftRoutes = sync.OnceValue(func() *front.Routes {
+	routes, err := front.New(phpRoutes, appKey)
 	if err != nil {
 		panic("PHP's routes: " + err.Error())
 	}
 
 	return routes
-}()
+})
 
 // leftToPHP is where in PHP a request goes, if Choose found it to be PHP's.
 func leftToPHP(ctx context.Context) (front.Choice, bool) {
@@ -47,7 +48,7 @@ var Choose = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Respons
 	if Client == nil || php.BehindConnector() {
 		return next(r)
 	}
-	choice := leftRoutes.Choose(r.Request, r.Host, r.IsSecure())
+	choice := leftRoutes().Choose(r.Request, r.Host, r.IsSecure())
 	if choice == (front.Choice{}) {
 		return next(r)
 	}

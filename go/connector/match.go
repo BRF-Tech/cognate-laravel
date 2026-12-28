@@ -53,7 +53,7 @@ type Matcher struct {
 
 // MatcherOptions are the matcher's limits.
 type MatcherOptions struct {
-	// AppKey expands the {livewire} prefix.
+	// AppKey is for the {livewire} prefix and the paths computed from APP_KEY.
 	AppKey string
 	// MaxOverrideBody is the most of a POST's body read to find its _method.
 	MaxOverrideBody int64
@@ -75,7 +75,7 @@ func NewMatcher(table *Table, options MatcherOptions) (*Matcher, error) {
 	// marked a fallback here.
 	routes := make([]routematch.Route, len(table.Routes))
 	for i, r := range table.Routes {
-		routes[i] = routematch.Route{Methods: r.Methods, Regex: r.Regex}
+		routes[i] = routematch.Route{Methods: r.Methods, Regex: bridge.Keyed(r.Regex, options.AppKey)}
 		if r.HostRegex != nil {
 			routes[i].HostRegex = *r.HostRegex
 		}

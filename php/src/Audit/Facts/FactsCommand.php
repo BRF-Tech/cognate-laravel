@@ -19,6 +19,9 @@ final class FactsCommand
 {
     public const SCHEMA = 'cognate.php-facts/1';
 
+    /** @var array{string, string}|null */
+    private ?array $appKeys = null;
+
     /** The work copy's database connection (EnvFile sets DB_CONNECTION to it). */
     private const WORK_CONNECTION = 'sqlite';
 
@@ -610,7 +613,7 @@ final class FactsCommand
     private function routeList(): array
     {
         $this->log('php artisan route:list --json');
-        $result = $this->shell->run($this->artisan(['route:list', '--json']), $this->appDir, $this->childEnv(), 600);
+        $result = $this->shell->run($this->artisan(['route:list', '--json']), $this->appDir, $this->childEnv(['APP_KEY' => $this->appKeys()[0]]), 600);
         $routes = self::decodeJson($result['stdout'], '[');
         if (is_array($routes)) {
             $this->routes = $routes;
@@ -637,7 +640,7 @@ final class FactsCommand
      */
     private function routerFacts(): int|string
     {
-        $result = $this->shell->run($this->copy->script(__DIR__.'/route-wheres.php'), $this->appDir, $this->childEnv(), 600);
+        $result = $this->shell->run($this->copy->script(__DIR__.'/route-wheres.php'), $this->appDir, $this->childEnv(['APP_KEY' => $this->appKeys()[0]]), 600);
         $router = self::decodeJson($result['stdout'], '[');
         if (! is_array($router)) {
             $this->error('route:list', "reading the routes' where() constraints from the router failed (exit ".$result['exit'].'): '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 6), 'warning');
@@ -653,9 +656,48 @@ final class FactsCommand
         }
 
         $matched = self::mergeRouter($this->routes, $router);
+        $this->writeKeyedUris($router);
         $this->forwardGuard = ForwardReads::policy($router) ?? ['headers' => []];
 
         return $matched;
+    }
+
+    /**
+     * Two throwaway keys: the routes are read with both, so a path computed from the key shows.
+     *
+     * @return array{string, string}
+     */
+    private function appKeys(): array
+    {
+        return $this->appKeys ??= ['base64:'.base64_encode(random_bytes(32)), 'base64:'.base64_encode(random_bytes(32))];
+    }
+
+    /**
+     * Writes the paths that are others with another app key as KeyedUris does, in route:list's
+     * entries and the router's.
+     *
+     * @param  list<object>  $router
+     */
+    private function writeKeyedUris(array $router): void
+    {
+        $result = $this->shell->run($this->copy->script(__DIR__.'/route-wheres.php'), $this->appDir, $this->childEnv(['APP_KEY' => $this->appKeys()[1]]), 600);
+        $again = self::decodeJson($result['stdout'], '[');
+        [$written, $warnings] = KeyedUris::written($router, is_array($again) ? $again : [], ...$this->appKeys());
+        foreach ($warnings as $warning) {
+            $this->error('route:list', $warning, 'warning');
+        }
+        if ($written === []) {
+            return;
+        }
+        foreach ([...$router, ...$this->routes] as $route) {
+            foreach (['uri', 'listed_uri', 'permission_uri'] as $field) {
+                if (isset($route->{$field})) {
+                    $route->{$field} = $written[$route->{$field}] ?? $route->{$field};
+                }
+            }
+        }
+        // route:list sorts by URI, and the key decided the place of these.
+        usort($this->routes, static fn (object $a, object $b): int => [$a->uri, $a->order ?? 0] <=> [$b->uri, $b->order ?? 0]);
     }
 
     /**

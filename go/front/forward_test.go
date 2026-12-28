@@ -34,7 +34,7 @@ func TestABodyReadForItsMethodReachesPHPWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.CloseIdleConnections()
-	rs, err := New(routes)
+	rs, err := New(routes, "")
 	if err != nil {
 		t.Fatal(err)
 	}

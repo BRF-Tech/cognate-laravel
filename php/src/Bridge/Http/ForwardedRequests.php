@@ -136,6 +136,8 @@ final class ForwardedRequests
 
         $forwarded = $this->rebuild($request, $target, $envelope);
         if ($expected !== null) {
+            $appKey = (string) $this->config->get('app.key', '');
+            $expected = array_map(static fn (mixed $id): string => self::keyed((string) $id, $appKey), $expected);
             $forwarded->attributes->set(self::EXPECTED_ROUTE_ATTRIBUTE, $expected);
         }
         // A forwarded request is the Rust app waiting too: synchronous callbacks are refused
@@ -151,7 +153,7 @@ final class ForwardedRequests
             $matched = $forwarded->attributes->get(self::MATCHED_ROUTE_ATTRIBUTE);
             // Without a table, an answer PHP gave before its router matched a route is its own:
             // maintenance mode, a global middleware's, or a 404 of its router.
-            if (! in_array($matched, $expected, true) && ($matched !== null || $envelope['table'] !== null)) {
+            if (! self::isOne($matched, $expected) && ($matched !== null || $envelope['table'] !== null)) {
                 $refusal = new ConnectorRefusal('route_mismatch', 'PHP\'s router matches another route than the connector named.', $envelope['route'], is_string($matched) ? $matched : null);
 
                 return self::sign(self::refusal($request, $refusal, (string) $nonce, (string) $key), $nonce, $key);
@@ -276,13 +278,45 @@ final class ForwardedRequests
             return;
         }
         $matched = RoutingTable::routeId($event->route);
-        if (! in_array($matched, $expected, true) && self::answersOptions($event, $matched)) {
+        if (! self::isOne($matched, $expected) && self::answersOptions($event, $matched)) {
             return;
         }
         $event->request->attributes->set(self::MATCHED_ROUTE_ATTRIBUTE, $matched);
-        if (! in_array($matched, $expected, true)) {
+        if (! self::isOne($matched, $expected)) {
             throw new HttpException(409, 'The route PHP matched isn\'t the one the connector named.');
         }
+    }
+
+    /**
+     * A route's ID or regex as this app has it. `@livewire_key@` stands for the part of
+     * Livewire's paths that it computes from the app key.
+     */
+    public static function keyed(string $text, string $appKey): string
+    {
+        return str_contains($text, '@livewire_key@')
+            ? str_replace('@livewire_key@', substr(self::livewirePrefix($appKey), strlen('/livewire-')), $text)
+            : $text;
+    }
+
+    /**
+     * Whether a route is one of these IDs. `@app_key@` stands for a part of the path that is
+     * another in every app: the router matched the route, so it may be anything there.
+     *
+     * @param  list<string>  $ids
+     */
+    private static function isOne(mixed $matched, array $ids): bool
+    {
+        if (! is_string($matched) || in_array($matched, $ids, true)) {
+            return is_string($matched);
+        }
+        foreach ($ids as $id) {
+            if (str_contains($id, '@app_key@')
+                && preg_match('#^'.str_replace('@app_key@', '[^/ ]+', preg_quote($id, '#')).'$#uD', $matched) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -63,6 +63,7 @@ pub fn settle(
     let routes = load_routes(&options.php_facts)?;
     let schema = db.clone();
     let mut analysis = analyze(options, facts, db)?;
+    let keyed = keyed(&routes);
     if routes.iter().any(|r| r.order.is_none()) {
         analysis.report.warnings.push(
             "the php-facts don't have the router's order, so no route is left to PHP and what isn't translated answers 501: run php-facts again".to_owned(),
@@ -89,8 +90,25 @@ pub fn settle(
     let bridge = analysis.app.bridge.clone();
     let mut generated = render(analysis);
     plan.note(&mut generated.report);
+    generated.report.warnings.extend(keyed);
     generated.report.needs_php = NeedsPhp::of(&bridge, &generated.report.units);
     Ok(generated)
+}
+
+/// What the report says of the routes whose path only the running PHP app knows.
+fn keyed(routes: &[PhpRoute]) -> Vec<String> {
+    let ids: Vec<String> = routes
+        .iter()
+        .filter(|r| r.uri.contains(connector::APP_KEY))
+        .map(|r| format!("`{}`", connector::route_id(&r.methods, r.domain.as_deref(), &r.uri)))
+        .collect();
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    vec![format!(
+        "a part of these paths is another in every app, and Cognate doesn't know how it is computed, so any value is taken there and PHP's router decides: {}",
+        ids.join(", ")
+    )]
 }
 
 /// Who answers each route.
