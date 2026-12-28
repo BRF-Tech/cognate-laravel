@@ -14405,48 +14405,59 @@ fn what_may_answer_501_is_left_to_php() {
 /// says so.
 #[test]
 fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
-    let mut found = Vec::new();
-    for fixture in [
-        "coll-app",
-        "handles-app",
-        "tx-app",
-        "writes-app",
-        "yard-app",
-        "granary-app",
-        "herbarium-app",
-        "kiln-app",
-        "cellar-app",
-        "keyed-app",
-    ] {
+    let (mut looked_at, mut may_stop) = (0, 0);
+    for fixture in ["writes-app", "yard-app", "lodge-app"] {
         let mut opts = options(fixture);
         opts.untranslated = cognate_gen::Untranslated::Php;
-        let generated = cognate_gen::generate(&opts).unwrap();
+        opts.php_session = false;
+        let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
+        let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        opts.php_facts = dir.path().join("php-facts.json");
+        // The app without the routes it leaves to PHP.
+        let generated = loop {
+            std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+            let generated = cognate_gen::generate(&opts).unwrap();
+            let forwarded: BTreeSet<String> = generated
+                .report
+                .units
+                .iter()
+                .filter(|u| u.status == cognate_gen::report::Status::Forwarded)
+                .filter_map(|u| u.id.strip_prefix("route:").map(str::to_owned))
+                .collect();
+            if forwarded.is_empty() {
+                break generated;
+            }
+            let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+            let all = routes.len();
+            routes.retain(|r| {
+                let label = [&r["method"], &r["uri"]].map(|t| t.as_str().unwrap_or_default());
+                !forwarded.contains(&label.join(" "))
+            });
+            assert!(routes.len() < all, "{fixture}: {forwarded:?}");
+        };
         let left = generated.report.routes.php.clone().expect("routes.php");
-        if left.routes > 0 {
-            continue;
-        }
+        assert_eq!(left.routes, 0, "{fixture}");
+        looked_at += left.looked_at.len();
+        may_stop += left.may_answer_501.len();
         for r in &left.may_answer_501 {
             assert!(
                 r.why[0].contains("a session of its own"),
                 "{fixture}: {r:?}"
             );
         }
-        if left.looked_at.is_empty() {
-            continue;
-        }
-        let bridge = generated.files.iter().find(|f| f.path == "src/bridge.rs");
-        let bridge = &bridge.expect("src/bridge.rs").contents;
-        assert!(bridge.contains(".optional()"), "{fixture}: {bridge}");
-        assert!(
-            generated
-                .files
-                .iter()
-                .any(|f| f.path == "src/php_routes.rs"),
+        let file = |path: &str| generated.files.iter().find(|f| f.path == path);
+        assert_eq!(
+            file("src/php_routes.rs").is_some(),
+            !left.looked_at.is_empty(),
             "{fixture}"
         );
-        found.push(fixture);
+        if !left.looked_at.is_empty() {
+            let bridge = &file("src/bridge.rs").expect("src/bridge.rs").contents;
+            assert!(bridge.contains("(crate::php_routes::LEFT)"), "{bridge}");
+        }
     }
-    assert!(!found.is_empty(), "every fixture leaves a route to PHP");
+    assert!(looked_at > 0 && may_stop > 0, "{looked_at}, {may_stop}");
 }
 
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into
