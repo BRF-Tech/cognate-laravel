@@ -24,7 +24,7 @@ class ForwardGuardTest extends TestCase
         foreach ($vectors['requests'] as $case) {
             $id = $case['id'];
             $body = isset($case['hex']) ? hex2bin($case['hex']) : ($case['body'] ?? '');
-            // Symfony's Request::create names a form's type itself where none is given.
+            // Symfony otherwise supplies a form media type for untyped POSTs.
             $server = ['CONTENT_TYPE' => $case['type'] ?? ''];
             if (isset($case['encoding'])) {
                 $server['HTTP_CONTENT_ENCODING'] = $case['encoding'];
@@ -46,6 +46,7 @@ class ForwardGuardTest extends TestCase
             }
         }
     }
+
     public function test_extra_headers_and_raw_permissions_are_explicit(): void
     {
         config(['cognate-bridge.forward.headers' => ['X-Region'], 'cognate-bridge.forward.raw' => ['POST /panel/hook']]);

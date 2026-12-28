@@ -31,8 +31,8 @@ use Throwable;
  * checks the target against `cognate-bridge.forward.prefixes`, and rebuilds the request as the
  * browser sent it: path, query, client address, scheme and host come from the signed envelope
  * only. The rest of the global middleware and the route's middleware (sessions, auth, CSRF) then
- * run as for any request. The body is never read here: uploads stream through to PHP's own
- * parsing.
+ * run as for any request. Validate the signed request before entering contexts. For parsed
+ * uploads, use PHP's file metadata without buffering the files.
  *
  * The response gets X-Cognate-Bridge-Signature over the request's nonce and the status; its body isn't
  * signed, because it is sent as it is produced.
@@ -108,7 +108,7 @@ final class ForwardedRequests
             $envelope = self::envelope($header);
             $expected = $this->routing($envelope);
             try {
-                $this->checkTarget($target, $envelope['table'] === null && $expected === null);
+                $prefix = $this->checkTarget($target, $envelope['table'] === null && $expected === null);
                 $this->checkBody($request, $envelope);
                 $failure = (new ForwardGuard($this->config))->check($request, $target, $envelope['host'], $envelope['length'] ?? 0);
             } catch (BridgeException $e) {
@@ -119,7 +119,7 @@ final class ForwardedRequests
             }
             if ($failure !== null) {
                 [$status, $rule] = $failure;
-                self::warn('PHP forward refused route='.($envelope['route'] ?? $method.' forward').' rule='.$rule);
+                self::warn('PHP forward refused route='.($envelope['route'] ?? $method.' '.($prefix ?? $envelope['fallback'] ?? 'forward')).' rule='.$rule);
 
                 return self::sign(new Response('', $status, ['Cache-Control' => 'no-store']), $nonce, $key);
             }
@@ -451,7 +451,7 @@ final class ForwardedRequests
      * compared after percent-decoding (as the router matches them), without `.` or `..`
      * segments, and never the bridge's own endpoints.
      */
-    private function checkTarget(string $target, bool $byPrefix = true): void
+    private function checkTarget(string $target, bool $byPrefix = true): ?string
     {
         $path = rawurldecode((string) strtok($target, '?'));
         $segments = explode('/', $path);
@@ -465,7 +465,7 @@ final class ForwardedRequests
             throw new BridgeException(404, 'not_forwarded', 'The bridge\'s own endpoints are never forwarded.');
         }
         if (! $byPrefix) {
-            return;
+            return null;
         }
 
         foreach ((array) $this->config->get('cognate-bridge.forward.prefixes', []) as $prefix) {
@@ -473,7 +473,7 @@ final class ForwardedRequests
                 $prefix = self::livewirePrefix((string) $this->config->get('app.key', ''));
             }
             if (is_string($prefix) && $prefix !== '' && self::under($path, '/'.trim($prefix, '/'))) {
-                return;
+                return $prefix;
             }
         }
 

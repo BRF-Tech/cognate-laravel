@@ -236,18 +236,34 @@ func (c *Client) forward(ctx context.Context, request *http.Request, client Clie
 	}
 	rawPath, query, hasQuery := strings.Cut(target, "?")
 	path, err := url.PathUnescape(rawPath)
+	report := func(rule string) {
+		route := request.Method + " " + c.cfg.forwardPrefixFor(path)
+		switch {
+		case routing != nil && routing.Route != "":
+			route = routing.Route
+		case routing != nil:
+			route = request.Method + " " + routing.Fallback
+		case by.route != "":
+			route = by.route
+		case named:
+			route = request.Method + " " + by.fallback
+		}
+		slog.Warn("PHP forward refused", "route", route, "rule", rule)
+	}
 	if (routing != nil || named) && c.cfg.ForwardGuard.Disabled {
 		// Routed by the table or by name: decoded as PHP decodes it (rawurldecode), which keeps a "%" that
 		// doesn't start an escape.
 		path, err = RawURLDecode(rawPath), nil
 	}
 	if err != nil {
+		report("path")
 		return nil, &RefusedError{Status: http.StatusBadRequest, Reason: "the path isn't valid percent-encoding"}
 	}
 	if routing == nil && !named && !c.cfg.Forwards(path) {
 		return nil, &RefusedError{Status: http.StatusNotFound, Reason: path + " isn't under a forwarded prefix (COGNATE_BRIDGE_FORWARD)"}
 	}
 	if hasDotSegment(rawPath) || hasDotSegment(path) {
+		report("path")
 		return nil, &RefusedError{Status: http.StatusBadRequest, Reason: "the path has a . or .. segment"}
 	}
 
@@ -264,13 +280,7 @@ func (c *Client) forward(ctx context.Context, request *http.Request, client Clie
 	fields, body, length, err := c.checkedForward(ctx, request, client.Host, path)
 	if err != nil {
 		if refused, ok := errors.AsType[*RefusedError](err); ok {
-			route := request.Method + " forward"
-			if routing != nil && routing.Route != "" {
-				route = routing.Route
-			} else if by.route != "" {
-				route = by.route
-			}
-			slog.Warn("PHP forward refused", "route", route, "rule", refused.Reason)
+			report(refused.Reason)
 		}
 		return nil, err
 	}
@@ -625,6 +635,12 @@ func forwarded(r *web.Request, send func(client ClientInfo) (*Forwarded, error))
 	answer, err := send(ClientInfo{IP: r.IP(), Secure: r.IsSecure(), Host: r.Host})
 	if err != nil {
 		if refused, ok := errors.AsType[*RefusedError](err); ok {
+			switch refused.Status {
+			case 400, 413, 415:
+				res := web.Stream(func(io.Writer) error { return nil })
+				res.Status = refused.Status
+				return res
+			}
 			return web.Fail(&web.Error{Status: refused.Status})
 		}
 

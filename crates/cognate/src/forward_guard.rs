@@ -23,6 +23,8 @@ use crate::transport::BridgeBody;
 pub struct ForwardGuard {
     /// Disable extra checks, retaining the original transport and size restrictions.
     pub disabled: bool,
+    /// Explicit path to the generated permission file.
+    pub policy: Option<String>,
     /// Maximum bytes in JSON, forms and field-only multipart.
     pub form_max_body: usize,
     /// Maximum nested JSON containers.
@@ -39,6 +41,7 @@ impl Default for ForwardGuard {
     fn default() -> Self {
         Self {
             disabled: false,
+            policy: None,
             form_max_body: 2 << 20,
             json_depth: 64,
             headers: Vec::new(),
@@ -148,6 +151,34 @@ fn allowed(grants: &[String], method: &str, host: &str, path: &str) -> bool {
 }
 
 impl ForwardGuard {
+    pub(crate) fn load(&mut self) -> Result<(), BridgeError> {
+        #[derive(Default, serde::Deserialize)]
+        #[serde(default)]
+        struct Policy {
+            headers: Vec<String>,
+            raw: Vec<String>,
+            uploads: Vec<String>,
+        }
+        if self.disabled {
+            return Ok(());
+        }
+        let path = self
+            .policy
+            .as_deref()
+            .unwrap_or("cognate/forward-guard.json");
+        let data = match std::fs::read(path) {
+            Ok(data) => data,
+            Err(e) if self.policy.is_none() && e.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(_) => return Err(BridgeError::config("cannot read forward guard policy")),
+        };
+        let policy: Policy = serde_json::from_slice(&data)
+            .map_err(|_| BridgeError::config("invalid forward guard policy"))?;
+        self.headers.extend(policy.headers);
+        self.raw.extend(policy.raw);
+        self.uploads.extend(policy.uploads);
+        Ok(())
+    }
+
     pub(crate) fn keep(&self, name: &str) -> bool {
         if self.disabled {
             return true;
@@ -212,13 +243,18 @@ impl ForwardGuard {
         }
         let method = parts.method.as_str();
         let value = |name: &str| {
-            parts.headers.get(name).map_or(Ok(""), |v| {
-                v.to_str().map_err(|_| bad("media_parameters"))
-            })
+            parts
+                .headers
+                .get(name)
+                .map_or(Ok(""), |v| v.to_str().map_err(|_| bad("media_parameters")))
         };
         let content_type = value("content-type")?;
         let mut params = content_type.split(';');
-        let media = params.next().unwrap_or_default().trim().to_ascii_lowercase();
+        let media = params
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
         let json = media == "application/json"
             || (media.starts_with("application/") && media.ends_with("+json"));
         let form = media == "application/x-www-form-urlencoded";

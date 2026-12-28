@@ -194,7 +194,19 @@ pub(crate) async fn send(
             format!("`{path}` isn't under a forwarded prefix (COGNATE_BRIDGE_FORWARD)"),
         ));
     }
+    let report = |rule: &str| {
+        let named = match &route {
+            Some(ForwardRoute::Named(id)) => id.clone(),
+            Some(ForwardRoute::Router(why)) => format!("{} {why}", parts.method),
+            None => {
+                let prefix = config.forward_prefix_for(path).unwrap_or("forward");
+                format!("{} {prefix}", parts.method)
+            }
+        };
+        eprintln!("PHP forward refused route={named} rule={rule}");
+    };
     if has_dot_segment(path) {
+        report("path");
         return Err(BridgeError::refused(
             400,
             "the path has a `.` or `..` segment",
@@ -221,10 +233,14 @@ pub(crate) async fn send(
     let guard = &config.forward_guard;
     let connection = connection_listed(&parts.headers);
     if !guard.disabled
-        && connection
-            .iter()
-            .any(|n| matches!(n.as_str(), "content-type" | "content-length" | "content-encoding"))
+        && connection.iter().any(|n| {
+            matches!(
+                n.as_str(),
+                "content-type" | "content-length" | "content-encoding"
+            )
+        })
     {
+        report("connection_framing");
         return Err(BridgeError::refused(400, "connection_framing"));
     }
     let max = config.forward_max_body;
@@ -262,11 +278,7 @@ pub(crate) async fn send(
         }
         .await;
         if let Err(BridgeError::Refused { reason, .. }) = &result {
-            let route = match &route {
-                Some(ForwardRoute::Named(id)) => id.clone(),
-                _ => format!("{} forward", parts.method),
-            };
-            eprintln!("PHP forward refused route={route} rule={reason}");
+            report(reason);
         }
         result?
     };
@@ -577,6 +589,11 @@ fn answer(
 ) -> laravel::Result<laravel::axum::response::Response> {
     match answer {
         Ok(response) => Ok(response.map(laravel::axum::body::Body::new)),
+        Err(BridgeError::Refused { status, .. }) if matches!(status, 400 | 413 | 415) => {
+            let mut response = Response::new(laravel::axum::body::Body::empty());
+            *response.status_mut() = http::StatusCode::from_u16(status).expect("fixed status");
+            Ok(response)
+        }
         Err(BridgeError::Refused { status, .. }) => Err(laravel::abort(status)),
         Err(error) => Err(error.into()),
     }

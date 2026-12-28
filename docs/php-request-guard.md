@@ -18,6 +18,27 @@ For a refused request return only the HTTP status 400, 413 or 415 and at most it
 standard reason phrase. Log the rule name and route identifier without client values,
 raw paths, queries or bodies. PHP still signs the status.
 
+## Shipping the policy
+
+Generation writes `cognate/forward-guard.json` when there are inferred grants or
+warnings. Review the per-method entries in `cognate/report.json`. Deploy the generated
+file with the PHP application, the connector and each generated host. Keep it in a
+trusted application directory. The default is relative to the working directory
+of the front end and the Laravel base path of the receiver. Set
+`COGNATE_BRIDGE_FORWARD_POLICY` to an explicit file to require its presence.
+A missing default file supplies no extra permissions. Remove stale grants when the
+application changes. Never use an upload directory as a source of configuration.
+
+Use these comma-separated settings for additional grants. A path is matched in
+full, without its query. A placeholder matches one nonempty segment. Include the
+host when a route belongs to one domain. Configure the same grants on each hop.
+
+```dotenv
+COGNATE_BRIDGE_FORWARD_HEADERS=X-Region,Stripe-Signature
+COGNATE_BRIDGE_FORWARD_RAW="POST /events,POST hooks.example.com/billing"
+COGNATE_BRIDGE_FORWARD_UPLOADS="POST /profile/{id}/photo"
+```
+
 ## Order of checks
 
 1. Resolve ownership and check that the target is eligible for PHP. A permission to accept
