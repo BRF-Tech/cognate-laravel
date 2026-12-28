@@ -182,6 +182,11 @@ fn may_share_a_path(a: &Shape, b: &Shape) -> bool {
     rest_overlaps(&a.segments, &b.segments)
 }
 
+/// Whether one path can be both routes' ([`may_share_a_path`]).
+pub(crate) fn share_a_path(a: &Facts, b: &Facts) -> bool {
+    may_share_a_path(&a.shape, &b.shape)
+}
+
 /// The methods PHP finds a route for on every path `a` matches, from `a` and `earlier`, the other
 /// routes it tries before the later route in question: `a`'s own unless a constraint of its may
 /// fail, and those of every plain route on `a`'s pattern and domain whose constraints can't. PHP

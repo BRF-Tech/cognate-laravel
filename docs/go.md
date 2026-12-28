@@ -48,6 +48,9 @@ differences:
 | `--all-gaps` | Lists every statement's gap of a body in the report, not only the first. The generated code is the same. |
 | `--out <DIR>` | Defaults to `./cognate-go-generated`. |
 
+A route that may answer 501 [is left to PHP](generate.md#routes-left-to-php), as in Rust, unless the app is
+generated with `--untranslated=501`.
+
 Read `cognate/report.json` first: it names what was generated, what answers 501 and why. Then compare
 the app with PHP. `cargo cognate diff` takes a base URL as the candidate, so it judges a Go app with
 the same recordings as a Rust one ([Differential testing](diff.md)).

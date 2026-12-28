@@ -1,0 +1,304 @@
+//! Which of the app's routes PHP answers (docs/generate.md, "Routes left to PHP").
+//!
+//! A route is the generated app's only when no request can get a 501 from its code. Every other
+//! one is PHP's from the start: a stub, a route the target's router can't register, and a
+//! translated one whose code may stop at some value ([`crate::late::anywhere`]). Nothing is decided
+//! again when a request comes: a handler that stopped halfway can't be run a second time in PHP.
+//!
+//! The owners are the connector's ([`crate::connector::table`]), so the app in front of PHP and
+//! the connector in front of both give a request to the same side. The target writes the list into
+//! the app, which looks at it before its own router runs (`cognate::FrontRoutes`, the Go target's
+//! `go/front`).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+
+use serde_json::{Value, json};
+
+use crate::connector::{self, PHP, Table};
+use crate::facts::{Facts, PhpRoute, load_routes};
+use crate::ir::FrontRoute;
+use crate::report::{self, Bridge, Bridged, Kind, NeedsPhp, Report, RouteWhy, Status};
+use crate::schema::DbSchema;
+use crate::{Analysis, Error, Generated, Options, Result, Untranslated, guards, late, route_order};
+
+/// What the rule needs to know of a target.
+#[derive(Debug, Clone, Copy)]
+pub struct Front {
+    /// Its name in the connector's table (`rust`, `go`).
+    pub name: &'static str,
+    /// Why its HTTP client may answer 501, if it may.
+    pub http: Option<&'static str>,
+}
+
+/// Why a route that reads its input is the app's all the same, though such a request gets a 501.
+const INPUT: &str = "it reads the request: input the generated app can't read as PHP does (JSON that doesn't parse, bytes that aren't UTF-8, a value only PHP's validator can judge) answers 501 before the route's code runs";
+
+/// The bridge's own endpoints on the PHP side, which no client of the app may reach.
+const BRIDGE: &str = "_cognate-bridge";
+
+/// Generates the app with the routes [`Options::untranslated`] leaves to PHP.
+///
+/// # Errors
+///
+/// `analyze`'s, and a route list the connector's table can't be made from.
+pub fn settle(
+    options: &Options,
+    facts: Facts,
+    db: DbSchema,
+    front: Front,
+    analyze: &dyn Fn(&Options, Facts, DbSchema) -> Result<Analysis>,
+    render: &dyn Fn(Analysis) -> Generated,
+) -> Result<Generated> {
+    if options.untranslated == Untranslated::Stub {
+        return Ok(render(analyze(options, facts, db)?));
+    }
+    let routes = load_routes(&options.php_facts)?;
+    let schema = db.clone();
+    let mut analysis = analyze(options, facts, db)?;
+    if routes.iter().any(|r| r.order.is_none()) {
+        analysis.report.warnings.push(
+            "the php-facts don't have the router's order, so no route is left to PHP and what isn't translated answers 501: run php-facts again".to_owned(),
+        );
+        return Ok(render(analysis));
+    }
+    let mut plan = Plan::of(&routes, &analysis, front, render)?;
+    if plan.splits_session {
+        // Both sides answer pages of one visitor: the app keeps PHP's session.
+        let mut shared = options.clone();
+        shared.php_session = true;
+        let facts = Facts::load(
+            &options.app_dir,
+            &options.php_facts,
+            options.audit.as_deref(),
+        )?;
+        analysis = analyze(&shared, facts, schema)?;
+        plan = Plan::of(&routes, &analysis, front, render)?;
+    }
+    if plan.routes.iter().any(|r| r.php) {
+        analysis.app.bridge.routes.clone_from(&plan.routes);
+    }
+    let bridge = analysis.app.bridge.clone();
+    let mut generated = render(analysis);
+    plan.note(&mut generated.report);
+    generated.report.needs_php = NeedsPhp::of(&bridge, &generated.report.units);
+    Ok(generated)
+}
+
+/// Who answers each route.
+struct Plan {
+    /// Every route of the PHP app, in its router's order.
+    routes: Vec<FrontRoute>,
+    /// Why PHP answers a route, by the route's unit.
+    whys: BTreeMap<String, String>,
+    summary: report::PhpRoutes,
+    /// The app has a session of its own, and PHP answers some of the routes with one.
+    splits_session: bool,
+}
+
+/// The connector's table for these routes.
+fn table(routes: &[PhpRoute], report: &Value, target: &str) -> Result<Table> {
+    connector::table(&connector::Inputs {
+        routes,
+        report,
+        target,
+        forward: &[],
+        placement: None,
+    })
+}
+
+impl Plan {
+    fn of(
+        routes: &[PhpRoute],
+        analysis: &Analysis,
+        front: Front,
+        render: &dyn Fn(Analysis) -> Generated,
+    ) -> Result<Plan> {
+        let report = render(analysis.clone()).report;
+        let mut ordered: Vec<&PhpRoute> = routes.iter().collect();
+        ordered.sort_by_key(|r| r.order);
+
+        // The routes whose code may answer 501 to some request, by unit.
+        let stops = late::anywhere(&analysis.app, front.http);
+        let mut stopping: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for r in &ordered {
+            let id = connector::route_id(&r.methods, r.domain.as_deref(), &r.uri);
+            if let Some(whys) = stops.get(&id) {
+                stopping
+                    .entry(format!("route:{}", r.label()))
+                    .or_default()
+                    .extend(whys.iter().cloned());
+            }
+        }
+        for u in report.units.iter().filter(|u| u.kind == Kind::Route) {
+            for key in [late::DETAIL, guards::DETAIL] {
+                let whys = u.details.get(key).and_then(Value::as_array);
+                for why in whys.into_iter().flatten().filter_map(Value::as_str) {
+                    let known = stopping.entry(u.id.clone()).or_default();
+                    if !known.iter().any(|k| k == why) {
+                        known.push(why.to_owned());
+                    }
+                }
+            }
+        }
+        let mut ruled = serde_json::to_value(&report)
+            .map_err(|e| Error::new(format!("can't read the report: {e}")))?;
+        for u in ruled["units"].as_array_mut().into_iter().flatten() {
+            let stops = u["id"].as_str().is_some_and(|id| stopping.contains_key(id));
+            if stops && u["status"] == json!("generated") {
+                u["status"] = json!("partial");
+            }
+        }
+
+        let own_session = report.session == Some("own");
+        let mut splits_session = false;
+        if own_session {
+            let mut joint = ruled.clone();
+            joint["session"] = json!("php");
+            let owners = table(routes, &joint, front.name)?.routes;
+            let one = |php: bool| owners.iter().any(|r| r.session && (r.owner == PHP) == php);
+            splits_session = one(true) && one(false);
+        }
+        let table = table(routes, &ruled, front.name)?;
+
+        let units: BTreeMap<&str, &report::Unit> =
+            report.units.iter().map(|u| (u.id.as_str(), u)).collect();
+        let inputs = late::reads_input(&analysis.app);
+        let shapes: Vec<route_order::Facts> =
+            ordered.iter().map(|r| route_order::Facts::of(r)).collect();
+        // A package's prefix forwards these already (`BridgeWiring::forward`).
+        let by_prefix = |label: &str| {
+            units.get(label).is_some_and(|u| {
+                u.status == Status::Forwarded
+                    && u.details.get("body").and_then(Value::as_str) == Some("forwarded")
+            })
+        };
+        let hidden = |r: &PhpRoute| r.uri.split('/').next() == Some(BRIDGE);
+        let php: Vec<bool> = ordered
+            .iter()
+            .zip(&table.routes)
+            .map(|(r, t)| {
+                t.owner == PHP && !hidden(r) && !by_prefix(&format!("route:{}", r.label()))
+            })
+            .collect();
+
+        let mut plan = Plan {
+            routes: Vec::new(),
+            whys: BTreeMap::new(),
+            summary: report::PhpRoutes::default(),
+            splits_session,
+        };
+        for (i, (r, t)) in ordered.iter().zip(&table.routes).enumerate() {
+            let unit = format!("route:{}", r.label());
+            let status = units.get(unit.as_str()).map(|u| u.status);
+            let known = stopping.get(&unit).cloned().unwrap_or_default();
+            // PHP's list has it too where only PHP's router can tell the two apart. Not one with
+            // a session of the app's own: PHP has another for the visitor.
+            let shared = !php[i]
+                && !hidden(r)
+                && !(own_session && t.session)
+                && shapes
+                    .iter()
+                    .zip(&php)
+                    .any(|(other, php)| *php && route_order::share_a_path(&shapes[i], other));
+            if php[i] {
+                let mut why = t.why.clone();
+                if status == Some(Status::Generated) {
+                    if !known.is_empty() {
+                        why = known;
+                    }
+                    plan.summary.translated.push(RouteWhy {
+                        route: t.id.clone(),
+                        why: why.clone(),
+                    });
+                }
+                plan.summary.routes += 1;
+                plan.whys.insert(unit, why.join("; "));
+            } else if !hidden(r) && t.owner != PHP && inputs.contains(&t.id) {
+                plan.summary.may_answer_501.push(RouteWhy {
+                    route: t.id.clone(),
+                    why: vec![INPUT.to_owned()],
+                });
+            }
+            if shared {
+                plan.summary.listed_too.push(t.id.clone());
+            }
+            plan.routes.push(FrontRoute {
+                id: t.id.clone(),
+                methods: t.methods.clone(),
+                scheme: t.scheme.clone(),
+                regex: t.regex.clone(),
+                host_regex: t.host_regex.clone(),
+                approx: t.approx,
+                php: php[i],
+                shared,
+            });
+        }
+        Ok(plan)
+    }
+
+    /// Says in the report who answers what.
+    fn note(self, report: &mut Report) {
+        for unit in report.units.iter_mut().filter(|u| u.kind == Kind::Route) {
+            let Some(why) = self.whys.get(&unit.id) else {
+                continue;
+            };
+            unit.status = Status::Forwarded;
+            unit.details.insert("body".to_owned(), json!("forwarded"));
+            // Of the code that runs only without PHP.
+            unit.details.remove(late::DETAIL);
+            unit.details.remove(guards::DETAIL);
+            unit.reasons.insert(0, format!("PHP answers it: {why}"));
+            unit.bridged.push(Bridged {
+                strategy: Bridge::HttpForward,
+                construct: "the whole route".to_owned(),
+                location: unit.source.clone(),
+                how: "The generated app forwards the request to PHP before its own router runs."
+                    .to_owned(),
+            });
+        }
+        report.routes.php = Some(self.summary);
+        report.finish();
+    }
+}
+
+/// The rule's lines in the summary the command prints.
+pub(crate) fn summary(routes: &report::PhpRoutes) -> String {
+    let mut lines = String::new();
+    let _ = writeln!(
+        lines,
+        "left to PHP: {} routes, {} of them translated",
+        routes.routes,
+        routes.translated.len()
+    );
+    for r in &routes.translated {
+        let _ = writeln!(lines, "  {}: {}", r.route, r.why.join("; "));
+    }
+    let _ = writeln!(
+        lines,
+        "may still answer 501 with PHP connected: {} routes",
+        routes.may_answer_501.len()
+    );
+    let mut whys: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for r in &routes.may_answer_501 {
+        whys.entry(r.why.join("; ")).or_default().push(&r.route);
+    }
+    for (why, ids) in whys {
+        let _ = writeln!(lines, "  {}: {why}", ids.join(", "));
+    }
+    lines
+}
+
+/// The routes PHP's list has (`cognate-bridge.forward.routes`): the ones left to PHP, then the
+/// app's own that share a path with one.
+pub fn listed(routes: &[FrontRoute]) -> (Vec<&str>, Vec<&str>) {
+    let ids = |wanted: &dyn Fn(&FrontRoute) -> bool| {
+        let ids: BTreeSet<&str> = routes
+            .iter()
+            .filter(|r| wanted(r))
+            .map(|r| r.id.as_str())
+            .collect();
+        ids.into_iter().collect::<Vec<_>>()
+    };
+    (ids(&|r| r.php), ids(&|r| r.shared && !r.php))
+}

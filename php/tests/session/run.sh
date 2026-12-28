@@ -69,6 +69,20 @@ cargo build --locked --manifest-path "$plain/rust/Cargo.toml"
 (cd "$plain/go" && go build -o "$work/lodge-go-plain" .)
 cp "${CARGO_TARGET_DIR:-$plain/rust/target}/debug/lodge-fixture-rust" "$work/lodge-rust-plain"
 
+echo "== the same, generated with the routes they can't answer left to PHP"
+cargo build --locked --manifest-path "$repo/Cargo.toml" -p cargo-cognate -p cargo-cognate-go
+tools="${CARGO_TARGET_DIR:-$repo/target}/debug"
+fixture="$repo/crates/cognate-gen/tests/fixtures/lodge-app"
+from=("$repo/php/tests/fixtures/lodge-app" --php-facts "$fixture/php-facts.json" --schema "$fixture/schema.json" --session php)
+"$tools/cargo-cognate" generate "${from[@]}" --name lodge-fixture-rust --cognate-path "$repo/crates/cognate" --out "$work/left/rust"
+"$tools/cargo-cognate-go" cognate-go generate "${from[@]}" --name lodge-fixture-go --cognate-go-path "$repo/go" --out "$work/left/go"
+# One PHP app serves both.
+diff "$work/left/rust/cognate/php/cognate-bridge.php" "$work/left/go/cognate/php/cognate-bridge.php"
+cp "$rust_golden/Cargo.lock" "$work/left/rust/Cargo.lock"
+cargo build --locked --manifest-path "$work/left/rust/Cargo.toml"
+(cd "$work/left/go" && go build -o "$work/lodge-go-left" .)
+cp "${CARGO_TARGET_DIR:-$work/left/rust/target}/debug/lodge-fixture-rust" "$work/lodge-rust-left"
+
 echo "== the PHP app, with the bridge's package"
 cp -R "$repo/php/tests/fixtures/lodge-app" "$work/app"
 # A list of packages an earlier install left there doesn't name the bridge's.
@@ -76,7 +90,7 @@ rm -f -- "$work/app/bootstrap/cache/"*.php
 mkdir -p "$work/app/storage/"{app,logs,framework/{cache/data,sessions,views}}
 # What the generated app may ask PHP for, as `cargo cognate generate` lists it.
 mkdir -p "$work/app/config"
-cp "$rust_golden/cognate/php/cognate-bridge.php" "$work/app/config/cognate-bridge.php"
+cp "$work/left/rust/cognate/php/cognate-bridge.php" "$work/app/config/cognate-bridge.php"
 # No garbage collection by chance: where it deletes an expired row between the read and the save, Laravel's
 # database handler updates no row and the new session is lost. The mode database-collected is about that.
 echo "<?php return ['lottery' => [0, 100]];" > "$work/app/config/session.php"
@@ -230,9 +244,16 @@ for mode in $modes; do
   program go 8330 http://127.0.0.1:8310
   program rust 8321 http://127.0.0.1:9
   program go 8331 http://127.0.0.1:9
+  left=()
+  if [ "$mode" = database-auth ]; then
+    kind=-left
+    program rust 8322 http://127.0.0.1:8310
+    program go 8332 http://127.0.0.1:8310
+    left=(--left=rust:8322 --left=go:8332)
+  fi
   "${php_env[@]}" php "$here/cases.php" --mode="$mode" --auth-session="$auth" --collect="$collect" --app="$app" --database="$DB_DATABASE" \
     --php=8310 --log="$work/php-$mode.log" --secrets="$work/secrets" \
-    --program=rust:8320:8321 --program=go:8330:8331 || failed=1
+    --program=rust:8320:8321 --program=go:8330:8331 "${left[@]}" || failed=1
   stop
 done
 

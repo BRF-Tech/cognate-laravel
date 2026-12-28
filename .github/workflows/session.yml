@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'crates/cargo-cognate/**'
+      - 'crates/cargo-cognate-go/**'
       - 'crates/cognate/**'
       - 'crates/cognate-gen/**'
       - 'crates/cognate-go-gen/**'
@@ -23,6 +24,7 @@ on:
   pull_request:
     paths:
       - 'crates/cargo-cognate/**'
+      - 'crates/cargo-cognate-go/**'
       - 'crates/cognate/**'
       - 'crates/cognate-gen/**'
       - 'crates/cognate-go-gen/**'

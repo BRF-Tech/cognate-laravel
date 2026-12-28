@@ -93,7 +93,8 @@ Read it before the code.
 
 ## Translate your own app
 
-Expect many routes of an ordinary app to answer `501` today:
+Expect many routes of an ordinary app to answer `501` without PHP today. With the bridge, PHP
+[answers them](generate.md#routes-left-to-php):
 [what works, and what answers 501](coverage.md).
 
 Your app is only read. The facts command copies it to a work directory and runs everything there.

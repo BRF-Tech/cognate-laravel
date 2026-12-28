@@ -370,6 +370,7 @@ fn options(fixture: &str) -> Options {
         decisions: Some(fixtures.join("decisions.json")).filter(|p| p.is_file()),
         // The one app asked for PHP's session; php/tests/session runs it beside PHP.
         php_session: fixture == "lodge-app",
+        untranslated: cognate_gen::Untranslated::Stub,
         // A fixture may carry a differential test's results (synthetic `cognate.diff/1`).
         diff: Some(fixtures.join("diff.json")).filter(|p| p.is_file()),
     }
@@ -14343,4 +14344,38 @@ fn a_translated_call_reads_all_of_its_arguments() {
         .filter(|name| !all.names.contains(**name))
         .collect();
     assert!(missed.is_empty(), "never asked: {missed:?} ({counts})");
+}
+
+/// A route that isn't translated, or may stop at some request, is PHP's from the start; the page
+/// at the same path stays the app's.
+#[test]
+fn what_may_answer_501_is_left_to_php() {
+    let mut opts = options("lodge-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let generated = cognate_gen::generate(&opts).unwrap();
+    let left = generated.report.routes.php.clone().expect("routes.php");
+    for id in ["route:POST login", "route:POST logout"] {
+        let unit = generated.report.units.iter().find(|u| u.id == id);
+        let unit = unit.unwrap_or_else(|| panic!("{id}"));
+        assert_eq!(unit.status, cognate_gen::report::Status::Forwarded, "{id}");
+        assert!(unit.reasons[0].starts_with("PHP answers it: "), "{unit:?}");
+    }
+    assert!(left.routes >= 2, "{left:?}");
+    assert_eq!(left.listed_too, ["GET|HEAD login"], "{left:?}");
+    let file = |path: &str| {
+        let file = generated.files.iter().find(|f| f.path == path);
+        file.unwrap_or_else(|| panic!("{path}")).contents.as_str()
+    };
+    let php = file("cognate/php/cognate-bridge.php");
+    for id in ["POST login", "POST logout", "GET|HEAD login"] {
+        assert!(php.contains(&format!("            '{id}',\n")), "{php}");
+    }
+    let routes = file("src/php_routes.rs");
+    let row = |id: &str| {
+        let name = format!("id: \"{id}\"");
+        let row = routes.lines().find(|l| l.contains(&name));
+        row.unwrap_or_else(|| panic!("{id}: {routes}"))
+    };
+    assert!(row("POST login").ends_with("php: true },"), "{routes}");
+    assert!(row("GET|HEAD login").ends_with("php: false },"), "{routes}");
 }

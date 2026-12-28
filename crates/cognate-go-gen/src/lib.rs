@@ -19,6 +19,26 @@ pub use target::laravel_go::LaravelGo;
 /// (`--cognate-go-path`).
 pub const COGNATE_GO_MODULE: &str = "github.com/brf-tech/cognate-laravel/go";
 
+/// Generates the app from what `cognate_gen::load` read, with the routes `Options::untranslated`
+/// leaves to PHP.
+///
+/// # Errors
+///
+/// `cognate_gen::php_routes::settle`'s.
+pub fn generate(
+    options: &cognate_gen::Options,
+    facts: cognate_gen::facts::Facts,
+    db: cognate_gen::schema::DbSchema,
+    target: &LaravelGo,
+) -> cognate_gen::Result<cognate_gen::Generated> {
+    let front = cognate_gen::php_routes::Front {
+        name: "go",
+        http: Some(notes::HTTP_STOPS),
+    };
+    let write = |analysis| render(analysis, target);
+    cognate_gen::php_routes::settle(options, facts, db, front, &cognate_gen::analyze, &write)
+}
+
 /// Renders an analysis with the Laravel Go target, then adds the target's own gaps and review
 /// entries to the report (and `cognate/review.json`).
 pub fn render(analysis: cognate_gen::Analysis, target: &LaravelGo) -> cognate_gen::Generated {

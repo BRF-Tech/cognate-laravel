@@ -21,6 +21,7 @@ fn a_deep_expression_is_translated_whatever_the_callers_stack() {
         cognate: cognate_gen::ir::CognateDep::default(),
         decisions: None,
         php_session: false,
+        untranslated: cognate_gen::Untranslated::Stub,
         diff: None,
     };
     let caller = std::thread::Builder::new().stack_size(512 * 1024);

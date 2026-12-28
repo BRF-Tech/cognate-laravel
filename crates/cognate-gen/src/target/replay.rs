@@ -14,7 +14,17 @@ const GUARDS: &[&str] = &["web"];
 
 pub fn module(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
-    s.push_str(include_str!("../../templates/laravel-rust/replay.rs"));
+    let shim = include_str!("../../templates/laravel-rust/replay.rs");
+    if app.bridge.routes.is_empty() {
+        s.push_str(shim);
+    } else {
+        const PATH: &str = "    if forwarded(http.uri().path()) {\n";
+        assert_eq!(shim.matches(PATH).count(), 1, "src/replay.rs");
+        s.push_str(&shim.replace(
+            PATH,
+            "    let left = http.extensions().get::<cognate::ForwardRoute>().is_some();\n    if left || forwarded(http.uri().path()) {\n",
+        ));
+    }
     let user = app.models.iter().find(|m| m.authenticatable);
     let key = user.and_then(|m| {
         m.fields

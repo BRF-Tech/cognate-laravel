@@ -44,6 +44,7 @@ pub struct PhpBridgeServiceProvider {
     expected_digest: Option<&'static str>,
     forward: &'static [&'static str],
     forward_routes: &'static [&'static str],
+    optional: bool,
 }
 
 impl PhpBridgeServiceProvider {
@@ -54,6 +55,7 @@ impl PhpBridgeServiceProvider {
             expected_digest: None,
             forward: &[],
             forward_routes: &[],
+            optional: false,
         }
     }
 
@@ -64,6 +66,7 @@ impl PhpBridgeServiceProvider {
             expected_digest: Some(digest),
             forward: &[],
             forward_routes: &[],
+            optional: false,
         }
     }
 
@@ -81,6 +84,14 @@ impl PhpBridgeServiceProvider {
     #[must_use]
     pub const fn forwarding_routes(mut self, routes: &'static [&'static str]) -> Self {
         self.forward_routes = routes;
+        self
+    }
+
+    /// Lets the app boot without `COGNATE_BRIDGE_URL`, with a warning, when it uses the bridge for
+    /// the routes left to PHP and nothing else: they answer 501 then.
+    #[must_use]
+    pub const fn optional(mut self) -> Self {
+        self.optional = true;
         self
     }
 }
@@ -109,6 +120,13 @@ impl ServiceProvider for PhpBridgeServiceProvider {
 
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         let config = app.config().section::<BridgeConfig>().clone();
+        if self.optional && config.url.is_none() {
+            tracing::warn!(
+                "cognate: COGNATE_BRIDGE_URL is not set: the {} routes left to PHP run here, and answer 501 where they aren't translated",
+                self.forward_routes.len()
+            );
+            return Ok(());
+        }
         if !config.boot_check {
             return Ok(());
         }

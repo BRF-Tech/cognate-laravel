@@ -474,6 +474,31 @@ pub struct RouteSummary {
     pub stub_categories: BTreeMap<String, usize>,
     /// Route-level gaps: what keeps a route out of the router or makes its chain a stub.
     pub route_gaps: Vec<RouteGap>,
+    /// What is left to PHP because it may answer 501 (`php_routes.rs`); none with
+    /// `--untranslated=501`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub php: Option<PhpRoutes>,
+}
+
+/// The routes left to PHP, and the ones that may answer 501 all the same.
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct PhpRoutes {
+    /// The routes PHP answers, those under a package's forwarded prefix apart.
+    pub routes: usize,
+    /// Those of them that are translated, each with why it is PHP's all the same.
+    pub translated: Vec<RouteWhy>,
+    /// The app's own routes PHP lists too: they share a path with one of PHP's, and of some
+    /// requests there only PHP's router can tell which route they take.
+    pub listed_too: Vec<String>,
+    /// The app's own routes that may answer 501 with PHP connected, each with why.
+    pub may_answer_501: Vec<RouteWhy>,
+}
+
+/// A route, by its ID in the connector's table, with reasons.
+#[derive(Debug, Clone, Serialize)]
+pub struct RouteWhy {
+    pub route: String,
+    pub why: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

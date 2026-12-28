@@ -448,6 +448,42 @@ pub fn env_example(app: &App) -> String {
     s
 }
 
+/// `src/php_routes.rs`: the routes left to PHP, and the two steps that send their requests there.
+pub fn php_routes(app: &App) -> String {
+    let list = |items: &[String]| {
+        let items: Vec<String> = items.iter().map(|i| lit(i)).collect();
+        items.join(", ")
+    };
+    let maybe = |text: &Option<String>| match text {
+        Some(text) => format!("Some({})", lit(text)),
+        None => "None".to_owned(),
+    };
+    let mut s = format!(
+        "{HEADER}\n{}",
+        include_str!("../../templates/laravel-rust/php_routes.rs")
+    );
+    s.push_str("\n/// The IDs of the routes left to PHP.\npub const LEFT: &[&str] = &[\n");
+    for id in crate::php_routes::listed(&app.bridge.routes).0 {
+        let _ = writeln!(s, "    {},", lit(id));
+    }
+    s.push_str("];\n\n/// Every route of the PHP app, in the order its router tries them.\nconst ROUTES: &[FrontRoute] = &[\n");
+    for r in &app.bridge.routes {
+        let _ = writeln!(
+            s,
+            "    FrontRoute {{ id: {}, methods: &[{}], scheme: {}, regex: {}, host_regex: {}, approx: {}, php: {} }},",
+            lit(&r.id),
+            list(&r.methods),
+            maybe(&r.scheme),
+            lit(&r.regex),
+            maybe(&r.host_regex),
+            r.approx,
+            r.php
+        );
+    }
+    s.push_str("];\n");
+    s
+}
+
 /// `src/bridge.rs`: the bridge provider and the forwarded routes.
 pub fn module(app: &App) -> String {
     let mut s = format!(
@@ -469,7 +505,15 @@ pub fn module(app: &App) -> String {
         let _ = writeln!(s, "    {},", lit(&crate::bridge_php::written_prefix(f)));
     }
     s.push_str("];\n\n");
-    s.push_str("/// The bridge's service provider (`Inject<dyn PhpBridge>`, `PhpUser`, the boot check of the PHP\n/// side), with the forwarded prefixes allowed on top of `COGNATE_BRIDGE_FORWARD`.\npub fn provider() -> cognate::PhpBridgeServiceProvider {\n    cognate::PhpBridgeServiceProvider::new().forwarding(FORWARD)\n}\n\n/// [`FORWARD`] as the running app has it: `{livewire}` is Livewire's endpoint prefix for this\n/// app's `APP_KEY` (`cognate::forward_prefix`; the provider's allow list expands it the same way).\npub fn forward() -> Vec<String> {\n    FORWARD.iter().map(|p| cognate::forward_prefix(p)).collect()\n}\n\n");
+    s.push_str("/// The bridge's service provider (`Inject<dyn PhpBridge>`, `PhpUser`, the boot check of the PHP\n/// side), with the forwarded prefixes allowed on top of `COGNATE_BRIDGE_FORWARD`.\npub fn provider() -> cognate::PhpBridgeServiceProvider {\n    cognate::PhpBridgeServiceProvider::new().forwarding(FORWARD)// cognate: routes\n}\n\n/// [`FORWARD`] as the running app has it: `{livewire}` is Livewire's endpoint prefix for this\n/// app's `APP_KEY` (`cognate::forward_prefix`; the provider's allow list expands it the same way).\npub fn forward() -> Vec<String> {\n    FORWARD.iter().map(|p| cognate::forward_prefix(p)).collect()\n}\n\n");
+    let routes = if app.bridge.routes.is_empty() {
+        ""
+    } else if app.bridge.is_needed() {
+        ".forwarding_routes(crate::php_routes::LEFT)"
+    } else {
+        ".forwarding_routes(crate::php_routes::LEFT).optional()"
+    };
+    s = s.replace("// cognate: routes", routes);
     let api = lit(app.routes.api_prefix.as_deref().unwrap_or("/api"));
     let _ = writeln!(
         s,

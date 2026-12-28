@@ -8,6 +8,7 @@ declare(strict_types=1);
 //
 //   php cases.php --mode=<name> --auth-session=yes|no --collect=yes|no --app=<dir> --database=<file> --php=<port>
 //     --log=<the PHP server's log> --secrets=<file> --program=<name>:<port>:<port without PHP>..
+//     [--left=<name>:<port of the program that leaves to PHP what it can't answer>..]
 
 const OWN_COOKIE = 'lodge-own';
 const SESSION_COOKIE = 'lodge-session';
@@ -79,7 +80,7 @@ final class Browser
     }
 }
 
-$options = getopt('', ['mode:', 'auth-session:', 'collect:', 'app:', 'database:', 'php:', 'log:', 'secrets:', 'program:']);
+$options = getopt('', ['mode:', 'auth-session:', 'collect:', 'app:', 'database:', 'php:', 'log:', 'secrets:', 'program:', 'left:']);
 $mode = $options['mode'];
 $authed = $options['auth-session'] === 'yes';
 $php = (int) $options['php'];
@@ -771,6 +772,46 @@ foreach ($programs as $program => [, $off]) {
             $forget($email);
         }
     }
+}
+
+// What a program can't answer is PHP's in the one generated to leave it there, and 501 in the other.
+foreach ((array) ($options['left'] ?? []) as $program) {
+    [$name, $port] = explode(':', $program);
+    $asked = ['php' => $php, 'left' => (int) $port, 'stub' => $programs[$name][0]];
+    foreach ([
+        'a login' => [$states[4], '/login', ['password' => 'password'], 200],
+        'a login, remembered' => [$states[4], '/login', ['password' => 'password', 'remember' => '1'], 200],
+        'a wrong password' => [$states[4], '/login', ['password' => 'wrong'], 401],
+        'no password' => [$states[4], '/login', [], 401],
+        'another token' => [$states[4], '/login', ['password' => 'password', '_token' => 'another'], 401],
+        'a login of a member who is in' => [$states[0], '/login', ['password' => 'password'], 200],
+        'a logout' => [$states[0], '/logout', [], 401],
+        'a logout of a guest' => [$states[4], '/logout', [], 401],
+    ] as $case => [$state, $page, $form, $after]) {
+        $got = [];
+        foreach ($asked as $who => $at) {
+            [$browser, $email, $id] = $visitor($state);
+            $form += ['_token' => ''];
+            $token = $form['_token'] ?: $open($browser->cookies['XSRF-TOKEN']);
+            $got[$who] = $plain($browser->ask($at, $page, form: ['_token' => $token, 'email' => $email] + $form, keep: true), $email, $id);
+            if ($who !== 'stub') {
+                $me = $browser->ask($at, '/me', true)['status'];
+                $check($me === $after, "$case, $name, $who: then /me answers $me");
+            }
+            $forget($email);
+        }
+        $check($got['left'] === $got['php'], "$case, $name: {$short($got['left'])}, PHP {$short($got['php'])}");
+        if (in_array($case, ['a login', 'a logout'], true)) {
+            $check($got['stub']['status'] === 501, "$case, $name without its routes left to PHP: {$short($got['stub'])}");
+        }
+    }
+    // The page at the same path stays the program's.
+    [$browser, $email] = $visitor($states[4]);
+    $from = $logged();
+    $page = $browser->ask((int) $port, '/login');
+    $made = $calls($from);
+    $check($page['status'] === 200 && $made === '1+0', "the page of the login, $name: {$short($page)}, $made calls");
+    $forget($email);
 }
 
 echo "$mode: $done checks passed, ".count($failures)." failed\n";
