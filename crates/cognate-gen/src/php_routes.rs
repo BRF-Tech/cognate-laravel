@@ -351,18 +351,17 @@ pub(crate) fn summary(routes: &report::PhpRoutes) -> String {
         "answered here, but for the requests whose input only PHP can judge: {} routes",
         routes.looked_at.len()
     );
+    // [`INPUT`] is the only reason; the report has it with each route.
+    let why = if routes.may_answer_501.is_empty() {
+        ""
+    } else {
+        ", at input only PHP can judge: the app has a session of its own, which PHP doesn't know; `--session php` shares PHP's"
+    };
     let _ = writeln!(
         lines,
-        "may still answer 501 with PHP connected: {} routes",
+        "may still answer 501 with PHP connected: {} routes{why}",
         routes.may_answer_501.len()
     );
-    let mut whys: BTreeMap<String, Vec<&str>> = BTreeMap::new();
-    for r in &routes.may_answer_501 {
-        whys.entry(r.why.join("; ")).or_default().push(&r.route);
-    }
-    for (why, ids) in whys {
-        let _ = writeln!(lines, "  {}: {why}", ids.join(", "));
-    }
     lines
 }
 
@@ -378,4 +377,30 @@ pub fn listed(routes: &[FrontRoute]) -> (Vec<&str>, Vec<&str>) {
         ids.into_iter().collect::<Vec<_>>()
     };
     (ids(&|r| r.php), ids(&|r| r.shared && !r.php))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_command_says_in_one_line_what_may_still_answer_501() {
+        let mut routes = report::PhpRoutes::default();
+        let last = |routes: &report::PhpRoutes| {
+            let lines = summary(routes);
+            lines.lines().last().unwrap_or_default().to_owned()
+        };
+        assert_eq!(
+            last(&routes),
+            "may still answer 501 with PHP connected: 0 routes"
+        );
+        routes.may_answer_501 = vec![RouteWhy {
+            route: "POST notes".to_owned(),
+            why: vec![INPUT.to_owned()],
+        }];
+        let line = last(&routes);
+        assert!(line.contains(": 1 routes, "), "{line}");
+        assert!(line.contains("a session of its own"), "{line}");
+        assert!(line.contains("`--session php`"), "{line}");
+    }
 }
