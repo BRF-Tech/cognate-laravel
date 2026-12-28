@@ -171,6 +171,15 @@ impl FrontRoutes {
         Ok(with_body(probe, body, route, own))
     }
 
+    /// The parameter `name` in the path of a request for the route `id`, decoded; `None` when the
+    /// path leaves it out.
+    pub fn parameter(&self, id: &str, request: &Request, name: &str) -> Option<String> {
+        let path = normalized(request.uri().path())?;
+        let route = self.0.iter().find(|r| r.route.id == id)?;
+        let found = route.path.captures(&path)?;
+        found.name(name).map(|text| text.as_str().to_owned())
+    }
+
     /// The path PHP's router matches, when a route PHP gets requests of matches it with any
     /// method.
     fn asks_php(&self, head: &Head<'_>) -> Option<String> {
@@ -735,6 +744,22 @@ mod tests {
             Some(ForwardRoute::Router(why)) => format!("router: {why}"),
         };
         (owner, sent)
+    }
+
+    #[test]
+    fn a_parameter_is_the_decoded_text_of_the_path() {
+        let mut note = route("GET|HEAD notes/{note}/{page?}", &["GET"], "", false);
+        note.regex = "(?s)^/notes/(?P<note>[^/]+)(?:/(?P<page>[^/]+))?$";
+        let routes = FrontRoutes::new(&[note]).unwrap();
+        let read = |target: &str, name: &str| {
+            let request = http::Request::builder().uri(target);
+            let request = Request::from_http(request.body(Body::empty()).unwrap());
+            routes.parameter(note.id, &request, name)
+        };
+        assert_eq!(read("/notes/%200x1F?note=2", "note").as_deref(), Some(" 0x1F"));
+        assert_eq!(read("/notes/7/2/", "page").as_deref(), Some("2"));
+        assert_eq!(read("/notes/7", "page"), None);
+        assert_eq!(read("/notes/7", "other"), None);
     }
 
     #[tokio::test]

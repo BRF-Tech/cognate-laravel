@@ -4,9 +4,11 @@
 
 use std::fmt::Write as _;
 
+use crate::asks::Size;
 use crate::ir::{App, CognateDep, FieldType};
 use crate::names::string_literal as lit;
 use crate::report::KnownDifference;
+use crate::sifted::{Check, Probe, Source};
 
 use super::laravel_rust::HEADER;
 
@@ -448,6 +450,108 @@ pub fn env_example(app: &App) -> String {
     s
 }
 
+/// The checks of `asks()`, by the name of the function: each stops for a value the route's code
+/// would stop at.
+const PROBES: &[(&str, &str)] = &[
+    (
+        "case",
+        r#"
+/// Text of one of the enum's cases, or null.
+fn case<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> laravel::Result<()> {
+    match value {
+        serde_json::Value::Null => Ok(()),
+        serde_json::Value::String(text) => crate::php::enum_from_text::<T>(text).map(|_| ()),
+        _ => Err(crate::php::not_translated("a value of another type than the enum's text")),
+    }
+}
+"#,
+    ),
+    (
+        "password",
+        r#"
+/// A password the code can hash: text of at most 72 bytes, or a whole number.
+fn password(value: serde_json::Value) -> laravel::Result<()> {
+    if value.is_null() {
+        return Err(crate::php::not_translated("a password that isn't text"));
+    }
+    crate::php::only_stops(crate::php::password_fits(value))
+}
+"#,
+    ),
+    (
+        "hashed",
+        r#"
+/// Text for a column with the `hashed` cast, or null.
+fn hashed(value: serde_json::Value) -> laravel::Result<()> {
+    match value {
+        serde_json::Value::Null => Ok(()),
+        serde_json::Value::String(text) => crate::php::only_stops(crate::php::hashed_fits(text)),
+        _ => Err(crate::php::not_translated("a value of another type than the column's text")),
+    }
+}
+"#,
+    ),
+    (
+        "whole",
+        r#"
+/// Text that spells a whole number the plain way, or null.
+fn whole(value: serde_json::Value) -> laravel::Result<()> {
+    match value {
+        serde_json::Value::Null => Ok(()),
+        serde_json::Value::String(text) => crate::php::int_from_text(text).map(|_| ()),
+        _ => Err(crate::php::not_translated("a value of another type than the text the code reads")),
+    }
+}
+"#,
+    ),
+    (
+        "tiny",
+        r#"
+/// Text compared with SQLite's one-byte integer, or null.
+fn tiny(value: serde_json::Value) -> laravel::Result<()> {
+    match value {
+        serde_json::Value::Null => Ok(()),
+        serde_json::Value::String(text) => crate::php::text_int_key(text).map(|_| ()),
+        _ => Err(crate::php::not_translated("a value of another type than the text the code reads")),
+    }
+}
+"#,
+    ),
+];
+
+/// A check of the look at a request for the route `id`.
+fn probe(id: &str, probe: &Probe) -> String {
+    let value = match &probe.of {
+        Source::Valid(key) => format!("valid.value({})?", lit(key)),
+        Source::Input(key) => format!(
+            "crate::http::middleware::input_value(request, {}).await?.unwrap_or_default()",
+            lit(key)
+        ),
+        Source::Query(key) => format!(
+            "crate::http::middleware::query_text(request, {})?.map_or(serde_json::Value::Null, serde_json::Value::String)",
+            lit(key)
+        ),
+        Source::Route(name) => format!(
+            "FRONT.parameter({}, request, {}).map_or(serde_json::Value::Null, serde_json::Value::String)",
+            lit(id),
+            lit(name)
+        ),
+    };
+    let call = match &probe.check {
+        Check::Case(name) => format!("case::<crate::models::{name}>({value})?"),
+        Check::Ids => format!("crate::php::only_stops(crate::php::ids_fit({value}))?"),
+        Check::Password => format!("password({value})?"),
+        Check::Hashed => format!("hashed({value})?"),
+        Check::Whole => format!("whole({value})?"),
+        Check::Key(8, _) => format!("tiny({value})?"),
+        Check::Key(bits, op) => format!(
+            "crate::php::only_stops(crate::php::int_key({value}, {bits}, {}.to_owned()))?",
+            lit(op)
+        ),
+    };
+    format!("{}{call};\n", " ".repeat(if probe.valid { 16 } else { 12 }))
+}
+
 /// `asks()` of `src/php_routes.rs`: the reads of the input each route's code does.
 fn asks(app: &App) -> String {
     let mut arms = String::new();
@@ -478,11 +582,30 @@ fn asks(app: &App) -> String {
             reads.push_str("            crate::http::php_input::all(request).await?;\n");
         }
         for (size, query) in &asks.pages {
+            let size = match size {
+                Size::Fixed(size) => size.to_string(),
+                Size::Sent { key, default } => {
+                    let _ = writeln!(
+                        reads,
+                        "            let size = crate::http::middleware::input_value(request, {}).await?;\n            let size = crate::php::input_integer(size, {default})?;",
+                        lit(key)
+                    );
+                    "size".to_owned()
+                }
+            };
             let _ = writeln!(
                 reads,
                 "            crate::http::page::state(request, 0, {size}, 0, {query}, String::new(), String::new()).await?;"
             );
         }
+        let probes = |valid: bool| -> String {
+            asks.probes
+                .iter()
+                .filter(|p| p.valid == valid)
+                .map(|p| probe(id, p))
+                .collect()
+        };
+        reads.push_str(&probes(false));
         if let Some(asked) = &asks.validated {
             let judge = format!(
                 "crate::http::rules::judge::<crate::http::inputs::{}::{}>(request, {}).await?",
@@ -499,13 +622,14 @@ fn asks(app: &App) -> String {
                     ))
                 })
                 .collect();
+            let fields = fields.concat() + &probes(true);
             if fields.is_empty() {
                 let _ = writeln!(reads, "            {judge};");
             } else {
+                let name = if fields.contains("valid.") { "valid" } else { "_" };
                 let _ = writeln!(
                     reads,
-                    "            if let Some(valid) = {judge} {{\n{}            }}",
-                    fields.concat()
+                    "            if let Some({name}) = {judge} {{\n{fields}            }}"
                 );
             }
         }
@@ -522,6 +646,11 @@ fn asks(app: &App) -> String {
             s,
             "async fn asks(id: &str, request: &mut Request) -> laravel::Result<()> {{\n    crate::http::php_input::judge(request).await?;\n    match id {{\n{arms}        _ => {{}}\n    }}\n    Ok(())\n}}\n"
         );
+    }
+    for (name, code) in PROBES {
+        if arms.contains(&format!(" {name}(")) || arms.contains(&format!(" {name}::<")) {
+            s.push_str(code);
+        }
     }
     s
 }

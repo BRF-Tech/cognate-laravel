@@ -288,11 +288,25 @@ pub(super) fn job_parts(stmts: &[S], marks: &[Mark]) -> Vec<Part> {
 /// Every step of `stmts`, wherever it is, for the 501s it may answer at all (`late.rs`,
 /// `anywhere`). A view apart: what fails in one is PHP's own error, a 500.
 pub(crate) fn steps(stmts: &[S]) -> Vec<Step> {
+    steps_but(stmts, &|_| false)
+}
+
+/// [`steps`] without the stops of what is `settled` before the body runs.
+pub(crate) fn steps_but(stmts: &[S], settled: &dyn Fn(Visit<'_>) -> bool) -> Vec<Step> {
     let early = early(stmts, &[], stmts.len(), &[]);
     let mut out = Vec::new();
     each_call_in_stmts(stmts, &mut |v| {
-        if !matches!(v, Visit::View(_) | Visit::ViewComputed { .. }) {
-            out.extend(step(v, &early));
+        let step = match crate::sifted::key(v) {
+            Some((value, bits, _)) => Some(Step::Key {
+                text: crate::sifted::is_text(value),
+                bits,
+            }),
+            None if matches!(v, Visit::View(_) | Visit::ViewComputed { .. }) => None,
+            None => step(v, &early),
+        };
+        let stops = matches!(step, Some(Step::Key { .. } | Step::Stop { .. }));
+        if !(stops && settled(v)) {
+            out.extend(step);
         }
     });
     out

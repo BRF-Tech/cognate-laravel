@@ -171,10 +171,33 @@ impl Plan {
                 known.or_default().push(format!("it reads {why}"));
             }
         }
+        // What the look at the request settles doesn't stop after a write either.
+        let settled = |unit: &str, why: &str| {
+            let Some((_, why)) = why.split_once(": ") else {
+                return false;
+            };
+            let mut ids = ordered
+                .iter()
+                .filter(|r| format!("route:{}", r.label()) == unit)
+                .map(|r| connector::route_id(&r.methods, r.domain.as_deref(), &r.uri))
+                .peekable();
+            ids.peek().is_some()
+                && ids.all(|id| {
+                    let left = stops.get(&id).is_some_and(|whys| {
+                        whys.iter()
+                            .any(|w| w.split_once(": ").is_some_and(|(_, w)| w == why))
+                    });
+                    !left
+                        && matches!(asked.get(&id), Some(Ok(asks)) if asks.settled.contains(why))
+                })
+        };
         for u in report.units.iter().filter(|u| u.kind == Kind::Route) {
             for key in [late::DETAIL, guards::DETAIL] {
                 let whys = u.details.get(key).and_then(Value::as_array);
                 for why in whys.into_iter().flatten().filter_map(Value::as_str) {
+                    if key == late::DETAIL && settled(&u.id, why) {
+                        continue;
+                    }
                     let known = stopping.entry(u.id.clone()).or_default();
                     if !known.iter().any(|k| k == why) {
                         known.push(why.to_owned());
@@ -228,7 +251,10 @@ impl Plan {
             .iter()
             .zip(&table.routes)
             .map(|(r, t)| {
-                let reads = (front.reads_all && !raw.contains(&t.id)) || inputs.contains(&t.id);
+                let probed = matches!(asked.get(&t.id), Some(Ok(a)) if !a.probes.is_empty());
+                let reads = (front.reads_all && !raw.contains(&t.id))
+                    || inputs.contains(&t.id)
+                    || probed;
                 reads && t.owner != PHP && !hidden(r)
             })
             .collect();

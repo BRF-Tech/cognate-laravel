@@ -11,6 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use cognate_gen::asks::Size;
 use cognate_gen::body::walk::reached;
 use cognate_gen::body::{Body, HParam, S, Ty};
 use cognate_gen::ir::{
@@ -19,6 +20,7 @@ use cognate_gen::ir::{
 };
 use cognate_gen::php_ir::member_key;
 use cognate_gen::report::{Gap, GapClass, Kind};
+use cognate_gen::sifted::{Check, Probe, Source};
 use cognate_gen::target::{OutFile, Target};
 
 use crate::golang::{self, quote};
@@ -2109,24 +2111,39 @@ fn asks_go(app: &App) -> String {
             reads.push_str("\t\tphp.AllInput(r)\n");
         }
         for (size, query) in &asks.pages {
+            let size = match size {
+                Size::Fixed(size) => size.to_string(),
+                Size::Sent { key, default } => {
+                    format!("php.InputInteger(php.InputOpt(r, {}), {default})", quote(key))
+                }
+            };
             let _ = writeln!(
                 reads,
                 "\t\tif _, err := php.PageState(r, 0, {size}, 0, {query}, \"\", \"\"); err != nil {{\n\t\t\treturn err\n\t\t}}"
             );
         }
+        let probes = |valid: bool| -> String {
+            asks.probes
+                .iter()
+                .filter(|p| p.valid == valid)
+                .map(|p| probe_go(app, p))
+                .collect()
+        };
+        reads.push_str(&probes(false));
         if let Some(asked) = &asks.validated {
             let judge = format!("inputs.Judge{}(r, {})", asked.name, asked.ignored);
-            let fields: Vec<String> = asked.reads.iter().map(asked_field).collect();
+            let fields: String = asked.reads.iter().map(asked_field).collect();
+            let fields = fields + &probes(true);
             if fields.is_empty() {
                 let _ = writeln!(
                     reads,
                     "\t\tif _, _, err := {judge}; err != nil {{\n\t\t\treturn err\n\t\t}}"
                 );
             } else {
+                let name = if fields.contains("(valid, ") { "valid" } else { "_" };
                 let _ = writeln!(
                     reads,
-                    "\t\tvalid, passes, err := {judge}\n\t\tif err != nil {{\n\t\t\treturn err\n\t\t}}\n\t\tif passes {{\n{}\t\t}}",
-                    fields.concat()
+                    "\t\t{name}, passes, err := {judge}\n\t\tif err != nil {{\n\t\t\treturn err\n\t\t}}\n\t\tif passes {{\n{fields}\t\t}}"
                 );
             }
         }
@@ -2139,8 +2156,181 @@ fn asks_go(app: &App) -> String {
         return format!("{doc}func asks(_ *web.Request, _ string) error {{\n\treturn nil\n}}\n");
     }
     format!(
-        "{doc}func asks(r *web.Request, id string) error {{\n\tswitch id {{\n{cases}\t}}\n\n\treturn nil\n}}\n"
+        "{doc}func asks(r *web.Request, id string) error {{\n\tswitch id {{\n{cases}\t}}\n\n\treturn nil\n}}\n{}",
+        PROBES
+            .iter()
+            .filter(|(name, _)| {
+                let called = [format!(" := {name}("), format!("({name}(")];
+                called.iter().any(|call| cases.contains(call)) || cases.contains(&format!("(r, {name}("))
+            })
+            .map(|(_, code)| *code)
+            .collect::<String>()
     )
+}
+
+/// The checks of `asks`, by the name of the function: each is an error for a value the route's
+/// code would stop at.
+const PROBES: &[(&str, &str)] = &[
+    (
+        "aCase",
+        r#"
+// aCase is text of one of the enum's cases, or null.
+func aCase(value any, cases ...string) error {
+	if value == nil {
+		return nil
+	}
+	text, ok := value.(string)
+	if !ok {
+		return php.NotTranslatedHere("a value of another type than the enum's text")
+	}
+	_, err := php.EnumFromText(text, cases...)
+
+	return err
+}
+"#,
+    ),
+    (
+        "ids",
+        r#"
+// ids are the ones a many-to-many write takes.
+func ids(value any) error {
+	_, err := php.IDsFit(value)
+
+	return php.OnlyStops(err)
+}
+"#,
+    ),
+    (
+        "password",
+        r#"
+// password is one the code can hash: text of at most 72 bytes, or a whole number.
+func password(value any) error {
+	if value == nil {
+		return php.NotTranslatedHere("a password that isn't text")
+	}
+	_, err := php.PasswordFits(value)
+
+	return php.OnlyStops(err)
+}
+"#,
+    ),
+    (
+        "hashed",
+        r#"
+// hashed is text for a column with the hashed cast, or null.
+func hashed(value any) error {
+	if value == nil {
+		return nil
+	}
+	text, ok := value.(string)
+	if !ok {
+		return php.NotTranslatedHere("a value of another type than the column's text")
+	}
+	_, err := php.HashedFits(&text)
+
+	return php.OnlyStops(err)
+}
+"#,
+    ),
+    (
+        "whole",
+        r#"
+// whole is text that spells a whole number the plain way, or null.
+func whole(value any) error {
+	if value == nil {
+		return nil
+	}
+	text, ok := value.(string)
+	if !ok {
+		return php.NotTranslatedHere("a value of another type than the text the code reads")
+	}
+	_, err := php.IntFromText(text)
+
+	return err
+}
+"#,
+    ),
+    (
+        "tiny",
+        r#"
+// tiny is text compared with SQLite's one-byte integer, or null.
+func tiny(value any) error {
+	if value == nil {
+		return nil
+	}
+	text, ok := value.(string)
+	if !ok {
+		return php.NotTranslatedHere("a value of another type than the text the code reads")
+	}
+	_, err := php.TextIntKey(text)
+
+	return err
+}
+"#,
+    ),
+    (
+        "key",
+        r#"
+// key is a value the database compares with an integer column.
+func key(r *web.Request, value any, bits int64, op string) error {
+	_, err := php.IntKey(r, value, bits, op)
+
+	return php.OnlyStops(err)
+}
+"#,
+    ),
+    (
+        "sent",
+        r#"
+// sent is a value of the request's input, null when it isn't there.
+func sent(r *web.Request, name string) any {
+	if value := php.InputOpt(r, name); value != nil {
+		return *value
+	}
+
+	return nil
+}
+"#,
+    ),
+    (
+        "queried",
+        r#"
+// queried is a text of the request's query, null when it isn't there.
+func queried(r *web.Request, name string) any {
+	if value := php.QueryText(r, name); value != nil {
+		return *value
+	}
+
+	return nil
+}
+"#,
+    ),
+];
+
+/// A check of the look at a request, whose route is `id` there.
+fn probe_go(app: &App, probe: &Probe) -> String {
+    let value = match &probe.of {
+        Source::Valid(key) => format!("php.InputRaw(valid, {}, true)", quote(key)),
+        Source::Input(key) => format!("sent(r, {})", quote(key)),
+        Source::Query(key) => format!("queried(r, {})", quote(key)),
+        Source::Route(name) => format!("leftRoutes().Parameter(r.Request, id, {})", quote(name)),
+    };
+    let call = match &probe.check {
+        Check::Case(name) => {
+            let cases = app.enums.iter().find(|e| &e.name == name);
+            let cases = cases.iter().flat_map(|e| &e.variants);
+            let cases: Vec<String> = cases.map(|(_, v)| quote(v)).collect();
+            format!("aCase({value}, {})", cases.join(", "))
+        }
+        Check::Ids => format!("ids({value})"),
+        Check::Password => format!("password({value})"),
+        Check::Hashed => format!("hashed({value})"),
+        Check::Whole => format!("whole({value})"),
+        Check::Key(8, _) => format!("tiny({value})"),
+        Check::Key(bits, op) => format!("key(r, {value}, {bits}, {})", quote(op)),
+    };
+    let tab = "\t".repeat(if probe.valid { 3 } else { 2 });
+    format!("{tab}if err := {call}; err != nil {{\n{tab}\treturn err\n{tab}}}\n")
 }
 
 /// The read of a validated field, for what it stops at.

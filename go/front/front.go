@@ -14,6 +14,7 @@ import (
 	"bytes"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
@@ -50,6 +51,8 @@ type Route struct {
 // Routes are PHP's routes, compiled.
 type Routes struct {
 	matcher *connector.Matcher
+	// paths are the regexes of the paths, by the routes' IDs.
+	paths map[string]*regexp.Regexp
 	// asked are the routes PHP gets requests of, own the app's, for any method.
 	asked *routematch.Routes
 	own   *routematch.Routes
@@ -94,7 +97,12 @@ func New(routes []Route, appKey string) (*Routes, error) {
 	if err != nil {
 		return nil, err
 	}
-	rs := &Routes{matcher: matcher, lookedAt: lookedAt}
+	rs := &Routes{matcher: matcher, paths: map[string]*regexp.Regexp{}, lookedAt: lookedAt}
+	for _, r := range table.Routes {
+		if rs.paths[r.ID], err = regexp.Compile(r.Regex); err != nil {
+			return nil, err
+		}
+	}
 	if rs.asked, err = routematch.Compile(asked); err != nil {
 		return nil, err
 	}
@@ -154,6 +162,23 @@ func (rs *Routes) Choose(r *http.Request, host string, secure bool) Choice {
 	default:
 		return Choice{Router: decision.Fallback}
 	}
+}
+
+// Parameter is the parameter name in the path of a request for the route id, decoded; nil when the
+// path leaves it out.
+func (rs *Routes) Parameter(r *http.Request, id, name string) any {
+	raw, _, _ := strings.Cut(r.RequestURI, "?")
+	path, ok := routematch.Normalize(raw)
+	regex := rs.paths[id]
+	if !ok || regex == nil {
+		return nil
+	}
+	found, at := regex.FindStringSubmatchIndex(path), 2*regex.SubexpIndex(name)
+	if found == nil || at < 0 || found[at] < 0 {
+		return nil
+	}
+
+	return path[found[at]:found[at+1]]
 }
 
 // Body is the request's whole body when that is up to 1 MiB. The request keeps every byte.

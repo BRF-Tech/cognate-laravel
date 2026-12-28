@@ -6,9 +6,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::body::{AppFn, Body, HParam, S};
-use crate::ir::{App, Driver, FieldType, Model};
+use crate::body::{AppFn, Body, HParam, S, Translated};
+use crate::ir::{App, Driver, FieldType, Handler, Model};
 use crate::report::{Kind, Report, Status};
+use crate::sifted::{self, Sift};
 
 /// The key of the reasons in a unit's `details`.
 pub const DETAIL: &str = "stops_after_write";
@@ -26,6 +27,8 @@ pub enum Step {
     Http,
     /// It reads rows of a model, or of the relation `path` of one.
     Rows { model: String, path: String },
+    /// It compares a value, a `text` or any other one, with an integer column of `bits` bits.
+    Key { text: bool, bits: i64 },
     /// It may answer 501. `early`: the same check runs before the body's first write too.
     Stop { why: String, early: bool },
 }
@@ -66,9 +69,7 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
         "int_arithmetic" => "an integer operation whose result may leave the integers",
         "in_array_loose" => "`in_array()` of two arrays without `strict`",
         "mb_strtolower" | "mb_strtoupper" => "a letter whose case PHP versions change differently",
-        "int_key" | "key_text" | "text_int_key" | "json_get_key" | "json_index" => {
-            "a key of another type than the code reads"
-        }
+        "int_key" | "key_text" | "text_int_key" | "json_get_key" | "json_index" => sifted::KEY,
         "where_opt_text" | "where_opt_int" | "where_opt_int_text" => {
             "a list where a query compares with one value"
         }
@@ -228,7 +229,11 @@ struct Stops {
 impl Look<'_> {
     /// Every 501 `stmts`, at `source`, may answer, with what they call.
     fn stops(&self, source: &str, stmts: &[S], found: &mut Stops) {
-        for step in crate::body::steps(stmts) {
+        self.stops_at(source, crate::body::steps(stmts), found);
+    }
+
+    fn stops_at(&self, source: &str, steps: Vec<Step>, found: &mut Stops) {
+        for step in steps {
             match step {
                 Step::Call(name) => {
                     let Some(f) = self.fns.get(name.as_str()) else {
@@ -270,6 +275,11 @@ impl Look<'_> {
                         found.seen.add(source, &why);
                     }
                 }
+                Step::Key { text, bits } => {
+                    if sifted::key_stops(self.app.driver, text, bits) {
+                        found.seen.add(source, sifted::KEY);
+                    }
+                }
                 Step::Stop { why, .. } => found.seen.add(source, &why),
             }
         }
@@ -292,24 +302,31 @@ pub(crate) fn translated_middleware<'a>(
     })
 }
 
+/// The translated handler of that name.
+pub(crate) fn translated_handler<'a>(
+    app: &'a App,
+    module: &str,
+    function: &str,
+) -> Option<(&'a Handler, &'a Translated)> {
+    let handlers = app.handlers.iter().filter(|m| m.module == module);
+    handlers
+        .flat_map(|m| &m.handlers)
+        .filter(|h| h.function == function)
+        .find_map(|h| match &h.body {
+            Body::Translated(t) => Some((h, t)),
+            Body::Stub(_) => None,
+        })
+}
+
 /// Why a route's translated code may answer 501 to some request, by `connector::route_id`: the
-/// steps [`found`] looks at, wherever they are, in the middleware too. `http`: as there.
+/// steps [`found`] looks at, wherever they are, in the middleware too. `http`: as there. What the
+/// look at the request settles before the code runs ([`sifted`]) isn't one.
 pub fn anywhere(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
     let look = Look {
         app,
         http,
         fns: app.app_fns.iter().map(|f| (f.rust.as_str(), f)).collect(),
     };
-    let mut handlers: BTreeMap<(&str, &str), Vec<String>> = BTreeMap::new();
-    for m in &app.handlers {
-        for h in &m.handlers {
-            if let Body::Translated(t) = &h.body {
-                let mut found = Stops::default();
-                look.stops(h.source.as_deref().unwrap_or(&h.php), &t.stmts, &mut found);
-                handlers.insert((m.module.as_str(), h.function.as_str()), found.seen.reasons);
-            }
-        }
-    }
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
     visit_routes(app, |id, module, function, r, _| {
         let mut found = Stops::default();
@@ -318,8 +335,12 @@ pub fn anywhere(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> 
             look.stops(source, m.body.as_deref().unwrap_or_default(), &mut found);
         }
         let mut reasons = found.seen.reasons;
-        if let Some(own) = handlers.get(&(module, function)) {
-            reasons.extend(own.iter().cloned());
+        if let Some((h, t)) = translated_handler(app, module, function) {
+            let sift = Sift::new(app.driver, &id, &t.params, &t.stmts);
+            let steps = crate::body::steps_but(&t.stmts, &|v| sift.probe(v).is_some());
+            let mut found = Stops::default();
+            look.stops_at(h.source.as_deref().unwrap_or(&h.php), steps, &mut found);
+            reasons.extend(found.seen.reasons);
         }
         if !reasons.is_empty() {
             out.insert(id, reasons);

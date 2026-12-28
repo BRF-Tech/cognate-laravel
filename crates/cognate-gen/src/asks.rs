@@ -12,6 +12,7 @@ use crate::body::walk::{Visit, each_call, each_call_in_stmts};
 use crate::body::{Absent, AppE, AppS, Body, E, HParam, InputRead, S, Ty};
 use crate::ir::{App, Input, PhpRule};
 use crate::late;
+use crate::sifted::{Probe, Sift};
 
 /// What a route's code asks of the request's input.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -27,7 +28,19 @@ pub struct Asks {
     /// `$request->validate([...])`.
     pub validated: Option<Asked>,
     /// `->paginate()`: the page's size, and whether the links carry the query.
-    pub pages: BTreeSet<(i64, bool)>,
+    pub pages: BTreeSet<(Size, bool)>,
+    /// The values its operations stop at.
+    pub probes: BTreeSet<Probe>,
+    /// Why they would stop there.
+    pub settled: BTreeSet<String>,
+}
+
+/// The size of a page.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Size {
+    Fixed(i64),
+    /// `$request->integer('key', $default)`.
+    Sent { key: String, default: i64 },
 }
 
 /// A validated input.
@@ -64,13 +77,7 @@ struct Walk<'a> {
 pub fn of(app: &App) -> BTreeMap<String, Result<Asks, String>> {
     let mut out = BTreeMap::new();
     late::visit_routes(app, |id, module, function, r, _| {
-        let handler = app
-            .handlers
-            .iter()
-            .filter(|m| m.module == module)
-            .flat_map(|m| &m.handlers)
-            .find(|h| h.function == function);
-        let Some(Body::Translated(t)) = handler.map(|h| &h.body) else {
+        let Some((_, t)) = late::translated_handler(app, module, function) else {
             return;
         };
         let mut walk = Walk {
@@ -97,9 +104,51 @@ pub fn of(app: &App) -> BTreeMap<String, Result<Asks, String>> {
             }
         }
         walk.stmts(&t.stmts);
+        // The input is valid after the models are bound, or where the body validates it.
+        let given = t.params.iter().any(|p| matches!(p, HParam::Valid { .. }));
+        let valid = if given {
+            Some(t.bindings())
+        } else {
+            t.stmts.iter().position(validates).map(|at| at + 1)
+        };
+        let sift = Sift::new(app.driver, &id, &t.params, &t.stmts);
+        (walk.asks.probes, walk.asks.settled) = sift.probes(&t.stmts, valid);
         out.insert(id, walk.done());
     });
     out
+}
+
+/// Whether the body goes on after `s` only with a valid input.
+fn validates(s: &S) -> bool {
+    let value = match s {
+        S::Let { value, .. } | S::Expr(value) => value,
+        _ => return false,
+    };
+    matches!(value, E::App(a) if matches!(**a, AppE::Validated { .. } | AppE::ValidatedJson { .. }))
+}
+
+/// The size `e` gives a page.
+fn size(e: &E) -> Option<Size> {
+    match e {
+        E::Int(size) => Some(Size::Fixed(*size)),
+        E::App(a) => match &**a {
+            AppE::Php {
+                op: "input_integer",
+                args,
+            } => match args.as_slice() {
+                [E::App(read), E::Int(default)] => match &**read {
+                    AppE::InputValue(key) => Some(Size::Sent {
+                        key: key.clone(),
+                        default: *default,
+                    }),
+                    _ => None,
+                },
+                _ => None,
+            },
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// Whether the value a `unique` rule leaves out is an integer's text.
@@ -182,11 +231,11 @@ impl Walk<'_> {
                 },
                 AppE::PageState {
                     per_page, query, ..
-                } => match &**per_page {
-                    E::Int(size) => {
-                        self.asks.pages.insert((*size, *query));
+                } => match size(per_page) {
+                    Some(size) => {
+                        self.asks.pages.insert((size, *query));
                     }
-                    _ => self.refuse("a page whose size the code computes"),
+                    None => self.refuse("a page whose size the code computes"),
                 },
                 AppE::Validated { path, ignored } | AppE::ValidatedJson { path, ignored, .. } => {
                     let mut names = path.rsplit("::");
