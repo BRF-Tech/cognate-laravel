@@ -220,7 +220,7 @@ table.
 
 Ownership: a generated app can own the routes whose report unit is `generated` and not forwarded.
 With two apps, the first one given that can own a route gets it. PHP owns everything else, partial
-routes (a `501` stub, a stubbed middleware) and translated ones that may answer 501 to some request included. A generated app follows the same rule without a
+routes (a `501` stub, a stubbed middleware) and translated ones that may answer 501 to some request included, unless only the request's input decides it. A generated app follows the same rule without a
 connector: see [Routes left to PHP](generate.md#routes-left-to-php). A placement file
 (`{"format": "cognate.placement/1", "routes": {"<route id>": "php" | "rust" | "go"}}`)
 can give a partial route to an app explicitly, or move a route to the other app or back to PHP; it
