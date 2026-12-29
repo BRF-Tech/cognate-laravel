@@ -783,3 +783,44 @@ func TestConfigFromEnvRefusesWhatDoesntParse(t *testing.T) {
 		t.Fatalf("%+v %v", cfg, err)
 	}
 }
+
+// A connection that breaks once the app has the request: the app may have done its work, so nothing sends the
+// request again, whatever its method. net/http does, for a GET or an Idempotency-Key on a connection it has
+// used before.
+func TestARequestAnAppHasReadIsntSentAgain(t *testing.T) {
+	h := newHarness(t, nil)
+	var from []string
+	h.rust.answer = func(w http.ResponseWriter, r *http.Request) {
+		from = append(from, r.RemoteAddr)
+		if len(from) == 1 {
+			return
+		}
+		conn, _, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Error(err)
+
+			return
+		}
+		conn.Close()
+	}
+	for _, c := range []struct {
+		method string
+		header http.Header
+	}{
+		{"GET", nil},
+		{"HEAD", nil},
+		{"PUT", http.Header{"Idempotency-Key": {"k"}}},
+	} {
+		from = nil
+		if first, _ := h.do("GET", "/things/1", nil, nil); first.StatusCode != http.StatusOK {
+			t.Fatalf("%s: the first request answers %d", c.method, first.StatusCode)
+		}
+		res, _ := h.do(c.method, "/things/2", nil, c.header)
+		if res.StatusCode != http.StatusBadGateway || len(from) != 2 {
+			t.Errorf("%s: %d, and the app had %d requests", c.method, res.StatusCode, len(from))
+		}
+		if len(from) > 1 && from[0] != from[1] {
+			t.Errorf("%s: the connection wasn't used again, so this tests nothing", c.method)
+		}
+	}
+}

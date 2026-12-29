@@ -504,3 +504,37 @@ func TestForwardDropsTheConnectorsHeaders(t *testing.T) {
 		}
 	}
 }
+
+// A connection that breaks once PHP has the forward: PHP may have run it, so it isn't sent again.
+func TestAForwardPHPHasReadIsntSentAgain(t *testing.T) {
+	var from []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		from = append(from, r.RemoteAddr)
+		if len(from) == 1 {
+			return
+		}
+		conn, _, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Error(err)
+
+			return
+		}
+		conn.Close()
+	}))
+	defer server.Close()
+	cfg := DefaultConfig(server.URL)
+	cfg.Forward = []string{"/admin"}
+	client, err := New(cfg, testAppKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first answer isn't signed, which is an error too, but its connection is kept.
+	for range 2 {
+		if _, err := client.Forward(context.Background(), browser("GET", "/admin/users", nil), visitor); err == nil {
+			t.Error("no error")
+		}
+	}
+	if len(from) != 2 || from[0] != from[1] {
+		t.Errorf("PHP had requests from %v", from)
+	}
+}
