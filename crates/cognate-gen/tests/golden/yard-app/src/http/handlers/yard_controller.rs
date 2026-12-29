@@ -43,7 +43,7 @@ pub async fn basin_save(Params(id_text): Params<String>) -> laravel::Result<Resp
     let mut row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Basin::query().filter(Basin::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Basin", cognate_find_ids)) } };
     let cognate_was_row_tags = row.tags.clone();
     row.tags = crate::php::opt_php_json(serde_json::json!({ "path": ("a/b".to_owned()), "word": ("şey".to_owned()), "one": (1.0_f64), "big": (1e25_f64), "half": (0.5_f64), "none": [], "list": [(1_i64), (2_i64)], "b": (1_i64), "a": null, "sub": { "0": ("x".to_owned()), "1": ("y".to_owned()) } }));
-    if !crate::php::json_identical_opt(row.tags.as_deref(), cognate_was_row_tags.as_deref()) {
+    if !crate::php::json_same_opt(row.tags.as_ref(), cognate_was_row_tags.as_ref()) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
         laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { tags: row.tags.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() } }).await?;
         row.updated_at = cognate_now;
@@ -72,7 +72,7 @@ pub async fn basin_update(Params(id_text): Params<String>) -> laravel::Result<Re
     let mut row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Basin::query().filter(Basin::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Basin", cognate_find_ids)) } };
     {
         let cognate_v0 = crate::php::opt_php_json(serde_json::json!({ "z": ("q/r".to_owned()), "y": (2.0_f64), "x": ("ığ".to_owned()) }));
-        if !crate::php::json_identical_opt(cognate_v0.as_deref(), row.tags.as_deref()) {
+        if !crate::php::json_same_opt(cognate_v0.as_ref(), row.tags.as_ref()) {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
             laravel::model::update!(Basin::query().filter(Basin::id.eq(row.id)) { tags: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() } }).await?;
             row.tags = cognate_v0;
@@ -185,7 +185,7 @@ pub async fn deck_save(Params(id_text): Params<String>) -> laravel::Result<Respo
     let mut row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Deck::query().filter(Deck::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Deck", cognate_find_ids)) } };
     let cognate_was_row_tags = row.tags.clone();
     row.tags = crate::php::opt_php_json(serde_json::json!({ "path": ("a/b".to_owned()), "word": ("şey".to_owned()), "one": (1.0_f64), "big": (1e25_f64), "half": (0.5_f64), "none": [], "list": [(1_i64), (2_i64)], "b": (1_i64), "a": null, "sub": { "0": ("x".to_owned()), "1": ("y".to_owned()) } }));
-    if !crate::php::json_identical_opt(row.tags.as_deref(), cognate_was_row_tags.as_deref()) {
+    if !crate::php::json_same_opt(row.tags.as_ref(), cognate_was_row_tags.as_ref()) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
         laravel::model::update!(Deck::query().filter(Deck::id.eq(row.id)) { tags: row.tags.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() } }).await?;
         row.updated_at = cognate_now;
@@ -214,7 +214,7 @@ pub async fn deck_update(Params(id_text): Params<String>) -> laravel::Result<Res
     let mut row = { let cognate_find_key = id; let cognate_find_ids = crate::php::model_ids(&cognate_find_key); match Deck::query().filter(Deck::id.eq(cognate_find_key)).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Deck", cognate_find_ids)) } };
     {
         let cognate_v0 = crate::php::opt_php_json(serde_json::json!({ "z": ("q/r".to_owned()), "y": (2.0_f64), "x": ("ığ".to_owned()) }));
-        if !crate::php::json_identical_opt(cognate_v0.as_deref(), row.tags.as_deref()) {
+        if !crate::php::json_same_opt(cognate_v0.as_ref(), row.tags.as_ref()) {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
             laravel::model::update!(Deck::query().filter(Deck::id.eq(row.id)) { tags: cognate_v0.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, row.updated_at) { cognate_now.clone() } else { row.updated_at.clone() } }).await?;
             row.tags = cognate_v0;

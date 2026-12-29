@@ -60,6 +60,12 @@ type ServedDisk struct {
 	// ExpiresFallback: the app's Laravel reads `expires` from the raw query string when the
 	// cleaned query has none (later 13.x releases).
 	ExpiresFallback bool
+	// SignatureMustBeText: the app's Laravel refuses a `signature` that isn't a string (an array);
+	// earlier releases cast it, and PHP's warning about it answers 500.
+	SignatureMustBeText bool
+	// ExpiresMustBeText: the app's Laravel refuses an `expires` that isn't a string; earlier
+	// releases compare it to the time, which PHP says is never past an array.
+	ExpiresMustBeText bool
 }
 
 // RawBody leaves a route's body unread by Laravel Go's input parsing, so ReceiveFile stores
@@ -274,7 +280,7 @@ func cleanQuery(rawQuery string) Object {
 
 // validRelativeSignature is UrlGenerator::hasValidSignature($request, absolute: false).
 func validRelativeSignature(r *web.Request, disk ServedDisk, app config.App, rawPath, rawQuery string) (bool, error) {
-	correct, err := correctSignature(app, rawPath, rawQuery)
+	correct, err := correctSignature(disk, app, rawPath, rawQuery)
 	if err != nil || !correct {
 		return false, err
 	}
@@ -284,7 +290,7 @@ func validRelativeSignature(r *web.Request, disk ServedDisk, app config.App, raw
 
 // correctSignature is hasCorrectSignature(): hash_hmac('sha256', $original, $key) under each
 // key against the `signature` query value as text (an empty one when there is none).
-func correctSignature(app config.App, rawPath, rawQuery string) (bool, error) {
+func correctSignature(disk ServedDisk, app config.App, rawPath, rawQuery string) (bool, error) {
 	path := strings.Trim(rawPath, "/")
 	if path == "" {
 		path = "/"
@@ -304,6 +310,9 @@ func correctSignature(app config.App, rawPath, rawQuery string) (bool, error) {
 		signature = v
 	case nil:
 	default:
+		if disk.SignatureMustBeText {
+			return false, nil
+		}
 		// (string) of an array: PHP's "Array to string conversion" warning, which Laravel
 		// turns into an ErrorException (a 500), before any key is tried.
 		return false, Thrown("Array to string conversion", "ErrorException", "Exception", "Throwable")
@@ -327,12 +336,20 @@ func correctSignature(app config.App, rawPath, rawQuery string) (bool, error) {
 }
 
 // signatureNotExpired is `! ($expires && Carbon::now()->getTimestamp() > $expires)`: now() is
-// the request's clock, as Carbon::setTestNow() freezes it for a replayed request.
+// the request's clock, as Carbon::setTestNow() freezes it for a replayed request. Later releases
+// refuse an `expires` that is an array first.
 func signatureNotExpired(ctx context.Context, disk ServedDisk, rawQuery string) bool {
 	expires, found := cleanQuery(rawQuery).Get("expires")
 	if (!found || expires == nil) && disk.ExpiresFallback {
 		// HeaderUtils::parseQuery($request->getQueryString()): the value as sent, untrimmed.
 		expires, found = rawQueryValue(rawQuery, "expires")
+	}
+	if disk.ExpiresMustBeText {
+		switch expires.(type) {
+		case nil, string:
+		default:
+			return false
+		}
 	}
 	if !found || !Truthy(expires) {
 		return true

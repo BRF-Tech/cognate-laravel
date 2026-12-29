@@ -433,10 +433,19 @@ pub fn json_identical(a: &Value, b: &Value) -> bool {
     }
 }
 
-/// [`json_identical`] on a nullable column: `null` is identical only to `null`.
-pub fn json_identical_opt(a: Option<&Value>, b: Option<&Value>) -> bool {
+/// [`json_identical`] of two values of a JSON column. One with an INF in it is the same only as
+/// itself: translated code can't make another.
+pub fn json_same(a: &PhpJson, b: &PhpJson) -> bool {
+    if a.infinite || b.infinite {
+        return a == b;
+    }
+    json_identical(&a.value, &b.value)
+}
+
+/// [`json_same`] on a nullable column: `null` is the same only as `null`.
+pub fn json_same_opt(a: Option<&PhpJson>, b: Option<&PhpJson>) -> bool {
     match (a, b) {
-        (Some(a), Some(b)) => json_identical(a, b),
+        (Some(a), Some(b)) => json_same(a, b),
         (None, None) => true,
         _ => false,
     }
@@ -4051,8 +4060,14 @@ mod tests {
         assert!(!json_identical(&json!({"07": 1}), &json!({"7": 1})));
         assert!(json_identical(&json!({"tiers": [3, {"k": null}]}), &json!({"tiers": [3, {"k": null}]})));
         assert!(!json_identical(&json!("1"), &json!(1)));
-        assert!(json_identical_opt(None, None));
-        assert!(!json_identical_opt(Some(&json!([])), None));
+        let column = |text: &str| PhpJson::read(text);
+        assert!(json_same(&column(r#"{"a": [1]}"#), &PhpJson::from(json!({"a": [1]}))));
+        assert!(!json_same(&column(r#"{"a": [1]}"#), &PhpJson::from(json!({"a": [2]}))));
+        // The INF of a column is no zero.
+        assert!(json_same(&column("[1e999]"), &column("[1e999]")));
+        assert!(!json_same(&column("[1e999]"), &column("[0]")));
+        assert!(json_same_opt(None, None));
+        assert!(!json_same_opt(Some(&column("[]")), None));
     }
 
     #[test]

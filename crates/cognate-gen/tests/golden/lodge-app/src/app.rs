@@ -124,6 +124,10 @@ pub fn configure() -> ApplicationBuilder {
                 api.prepend(crate::route_check::route_check);
             });
         })
+        // Behind the connector, a request's body is read to its end before it is answered.
+        .with_middleware(|middleware, _| {
+            middleware.prepend(crate::route_check::read_out);
+        })
         // The input the app keeps out of the session, next to the passwords.
         .with_errors(|errors, _| {
             errors.dont_flash(["pin", "card.cvc"]);

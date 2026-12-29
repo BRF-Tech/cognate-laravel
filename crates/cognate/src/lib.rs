@@ -46,6 +46,8 @@ mod provider;
 mod queue;
 mod transport;
 #[cfg(feature = "laravel")]
+mod unread;
+#[cfg(feature = "laravel")]
 mod user;
 
 #[doc(hidden)]
@@ -81,6 +83,8 @@ pub use protocol::PROTOCOL;
 pub use provider::PhpBridgeServiceProvider;
 pub use queue::{DispatchOptions, Dispatched, JobOutcome};
 pub use transport::{BoxError, BridgeBody};
+#[cfg(feature = "laravel")]
+pub use unread::{Unread, keep_unread};
 #[cfg(feature = "laravel")]
 pub use user::PhpUser;
 

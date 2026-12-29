@@ -39,7 +39,7 @@ starts() (
     fi
     : > "$out.sqlite"
     export DATABASE_URL="sqlite://$out.sqlite"
-    timeout 60 "$program" migrate || exit 1
+    timeout 60 "$program" migrate --force || exit 1
     "$program" &
     pid=$!
     answer=000

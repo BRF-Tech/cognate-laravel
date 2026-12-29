@@ -138,6 +138,7 @@ impl Output {
             guards,
             guard_attributes: self.guard_attributes.clone(),
             session_keys: session_keys.into_iter().collect(),
+            session_writes: !self.session_writes.is_empty(),
             session_flash: self
                 .flash_readers
                 .iter()

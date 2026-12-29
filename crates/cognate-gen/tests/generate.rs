@@ -1504,7 +1504,7 @@ fn the_sync_fixture_is_translated_in_full() {
         "let (mut roof, mut cognate_exists_roof) = match",
         "__connection: Default::default()",
         "if cognate_exists_roof {",
-        "crate::php::json_identical(&roof.settings, &cognate_was_roof_settings)",
+        "crate::php::json_same(&roof.settings, &cognate_was_roof_settings)",
         "Some(cognate_of) => Box::pin(crate::app_code::bed_tallest_seedling(",
         "i64::try_from(Bed::query().count().await?).unwrap_or(i64::MAX)",
     ] {
@@ -1936,6 +1936,11 @@ fn served_disks_are_generated_on_their_php_uris() {
         "{storage}"
     );
     assert!(storage.contains("public: true"), "{storage}");
+    // Without `vendor/` to read, the newest rules.
+    assert!(
+        storage.contains("    signature_must_be_text: true,\n    expires_must_be_text: true,\n"),
+        "{storage}"
+    );
 }
 
 fn file_of(generated: &cognate_gen::Generated, path: &str) -> Option<String> {
@@ -14854,6 +14859,72 @@ fn a_trim_after_a_write_leaves_the_route_to_php() {
         "        $status = trim($order->status);\n{write}\n        return response()->json(['status' => $status]);\n"
     );
     assert!(!phps(&first));
+}
+
+/// Another ID for PHP's session waits for the answer where the `web` group holds it, and a stop leaves
+/// it to PHP. A route outside that group sends it at once. Neither has a key the bridge lists.
+#[test]
+fn a_session_with_another_id_comes_before_a_stop_only_outside_the_web_group() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("tx-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/OrderController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let start = source.find("    public function revise(").unwrap();
+    let end = start + source[start..].find("    }\n").unwrap();
+    let new = "    public function revise(\\Illuminate\\Http\\Request $request, Order $order): JsonResponse\n    {\n        $request->session()->regenerate();\n\n        return response()->json(['status' => trim($order->status)]);\n";
+    std::fs::write(
+        &file,
+        format!("{}{new}{}", &source[..start], &source[end..]),
+    )
+    .unwrap();
+    opts.app_dir = app;
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+    opts.php_facts = dir.path().join("php-facts.json");
+    for web in [false, true] {
+        let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+        let revise = routes
+            .iter_mut()
+            .find(|r| r["uri"].as_str().unwrap().ends_with("/revise"));
+        if web {
+            let revise = revise.unwrap();
+            revise["uri"] = serde_json::json!("desk/{order}/revise");
+            revise["middleware"] = serde_json::json!(["web"]);
+            revise["middleware_expanded"] = serde_json::json!([
+                "Illuminate\\Session\\Middleware\\StartSession",
+                "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+            ]);
+        }
+        std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let left = generated.report.routes.php.expect("routes.php");
+        let is = |r: &&cognate_gen::report::RouteWhy| r.route.ends_with("/revise");
+        let phps = left.translated.iter().find(is);
+        assert_eq!(phps.is_some(), !web, "web: {web}, {left:?}");
+        if web {
+            assert!(left.may_stop.iter().any(|r| is(&r)), "{left:?}");
+            let bridge = generated
+                .files
+                .iter()
+                .find(|f| f.path == "src/bridge.rs")
+                .unwrap();
+            assert!(bridge.contents.contains("pub struct SessionWrites"));
+        }
+    }
+}
+
+/// Nothing follows the `throw` that ends a job, which Rust would warn about.
+#[test]
+fn a_job_that_ends_in_a_throw_returns_nothing_after_it() {
+    let generated = cognate_gen::generate(&options("courier-app")).unwrap();
+    let path = "src/jobs/reject_parcel.rs";
+    let job = generated.files.iter().find(|f| f.path == path).unwrap();
+    let thrown = job.contents.split("was refused").nth(1).unwrap();
+    let rest = thrown.split("async fn ").next().unwrap();
+    assert!(!rest.contains("Ok(())"), "{}", job.contents);
 }
 
 /// A MySQL app that leaves routes to PHP has each of its runtime's functions once.

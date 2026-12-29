@@ -1092,6 +1092,11 @@ differ. The generator writes the handlers itself instead (`src/http/handlers/sto
   when the cleaned one has none. The generator reads the app's
   `vendor/laravel/framework` and writes the rules it finds (the report's handler unit says
   which); without `vendor/` it writes Laravel 13.45's;
+- an array where the URL has text (`signature[]=x`, `expires[a]=1`) isn't a valid URL since Laravel
+  13.7, so it answers 404 or 403 as below. Earlier releases cast the signature, which answers 500
+  (the last 12.x releases don't), and take an array `expires` for a time to come. The generated
+  code does what the app's `vendor/` does. An array `upload` is false in every release. The `signed`
+  middleware is Laravel Rust's: it answers 403 to such a URL whatever the release;
 - a bad, expired or missing signature answers 404 when `APP_ENV` is `production` and 403
   otherwise (`abort_unless(..., $isProduction ? 404 : 403)`);
 - the path is the route parameter Laravel binds (`rawurldecode()` of the path, slashes trimmed;
@@ -5291,6 +5296,8 @@ differential test covers behaviour, on the same requests.
   `ConvertEmptyStringsToNull`); `post_max_size` isn't applied to uploads. Files a web server
   serves before PHP (the `public/storage` link of `storage:link`) aren't routes: serve `public/`
   in front of the Rust app the way it was served in front of PHP.
+- **A `GET` or `HEAD` with a body over 1 MiB (Go).** On a route that looks at its input before its code
+  runs, the Go app answers `400`. PHP and the Rust app answer the request.
 - **Request body timeouts.** Laravel Rust 0.5.0 returns `408 Request Timeout` when the
   server's body reader exceeds `SERVER_BODY_TIMEOUT` (seconds, default `60`, disabled
   with `0`). A short pause followed by a complete body can still succeed. A broken stream

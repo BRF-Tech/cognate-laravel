@@ -178,6 +178,61 @@ if ($looks['POST /board'] ?? false) {
     }
 }
 
+// A program that sends a request back has its answer at once, and the connector may still send the body:
+// it gets the answer whole, however slowly it sends.
+$slowly = function (int $port, string $method, string $page, string $body) use ($visitor): string {
+    $curl = curl_init();
+    foreach (curl_getinfo($visitor, CURLINFO_COOKIELIST) as $cookie) {
+        curl_setopt($curl, CURLOPT_COOKIELIST, $cookie);
+    }
+    $sent = 0;
+    curl_setopt_array($curl, [
+        CURLOPT_URL => "http://localhost$page",
+        CURLOPT_CONNECT_TO => ["localhost:80:127.0.0.1:$port"],
+        CURLOPT_PROXY => '',
+        CURLOPT_TIMEOUT => 30,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HEADER => true,
+        CURLOPT_UPLOAD => true,
+        CURLOPT_CUSTOMREQUEST => $method,
+        CURLOPT_INFILESIZE => strlen($body),
+        CURLOPT_READFUNCTION => function ($curl, $file, int $length) use ($body, &$sent): string {
+            usleep(40_000);
+            $part = substr($body, $sent, $length);
+            $sent += strlen($part);
+
+            return $part;
+        },
+        CURLOPT_HTTPHEADER => [
+            'User-Agent: lodge', 'Expect:', 'Accept: text/html', 'Content-Type: application/x-www-form-urlencoded',
+            'X-Cognate-Route: '.($method === 'GET' ? 'GET|HEAD' : $method).' '.ltrim($page, '/'),
+            'X-Cognate-Nonce: '.bin2hex(random_bytes(16)), 'X-Cognate-Replayable: 1',
+        ],
+    ]);
+    $answer = curl_exec($curl);
+    if ($answer === false) {
+        return 'no answer: '.curl_error($curl);
+    }
+    preg_match('/^x-cognate-directive: (\S+)/im', $answer, $directive);
+
+    return curl_getinfo($curl, CURLINFO_RESPONSE_CODE).' '.(json_decode(base64_decode(strtr($directive[1] ?? '', '-_', '+/')), true)['reason'] ?? substr($answer, 0, 300));
+};
+foreach ((array) $options['program'] as $program) {
+    [$name, $port] = explode(':', $program);
+    if ($owners['POST /board'] === $name && $looks['POST /board']) {
+        $fields = ['_token' => $token($through($visitor, '/board')), 'title' => 'Slow', 'password' => str_repeat('x', 1_200_000)];
+        $back = $slowly((int) $port, 'POST', '/board', http_build_query($fields));
+        $check($back === '409 input', "$name sends back a form that arrives slowly: $back");
+    }
+    if ($owners['GET /board'] === $name && ! $looks['GET /board']) {
+        $through($visitor, '/board', ['_token' => $token($through($visitor, '/board')), 'title' => '']);
+        $back = $slowly((int) $port, 'GET', '/board', str_repeat('x', 1_200_000));
+        $check($back === '409 flash_pending', "$name sends back a page with PHP's flash, whose body arrives slowly: $back");
+        $first = $through($visitor, '/board');
+        $check(str_contains($first['body'], 'The title field is required.'), "the page after it: {$short($first)}");
+    }
+}
+
 // A client can't name a route, and a program behind the connector answers no one else.
 $named = $through($visitor, '/desk', null, false, ['X-Cognate-Route: GET|HEAD /']);
 $check($named['status'] === 200 && str_contains($named['body'], 'The desk'), "a client that names a route: {$short($named)}");

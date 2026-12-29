@@ -116,6 +116,10 @@ pub fn configure() -> ApplicationBuilder {
                 api.prepend(crate::route_check::route_check);
             });
         })
+        // Behind the connector, a request's body is read to its end before it is answered.
+        .with_middleware(|middleware, _| {
+            middleware.prepend(crate::route_check::read_out);
+        })
         // The app's `withExceptions` render callbacks (bootstrap/app.php), then
         // the JSON PHP's exception handler sends, then
         // Laravel's HTML error pages (src/errors.rs).

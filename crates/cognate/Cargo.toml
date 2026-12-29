@@ -69,3 +69,7 @@ required-features = ["laravel"]
 [[test]]
 name = "forward_root"
 required-features = ["laravel"]
+
+[[test]]
+name = "unread"
+required-features = ["laravel"]

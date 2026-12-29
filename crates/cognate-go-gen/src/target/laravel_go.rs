@@ -1295,7 +1295,7 @@ impl Target for LaravelGo {
                 include_str!("../../templates/laravel-go/bridgeapp/sessionuser.go").to_owned(),
             );
         }
-        if !app.bridge.session_keys.is_empty() {
+        if app.bridge.session_writes {
             add(
                 "bridgeapp/session.go",
                 include_str!("../../templates/laravel-go/bridgeapp/session.go").to_owned(),
@@ -2086,7 +2086,7 @@ fn needs_bridge(app: &App) -> bool {
     forwards(app)
         || tenancy(app)
         || !app.bridge.guards.is_empty()
-        || !app.bridge.session_keys.is_empty()
+        || app.bridge.session_writes
 }
 
 /// Whether the generated app keeps PHP's session on its web routes (bridgeapp/websession.go):
@@ -2094,7 +2094,7 @@ fn needs_bridge(app: &App) -> bool {
 /// (`BridgeWiring::shares_session`; session/touch on every web request, as PHP's StartSession).
 fn php_sessions(app: &App) -> bool {
     (app.bridge.shares_session() || tenancy(app))
-        && (!app.routes.web.is_empty() || !app.bridge.session_keys.is_empty())
+        && (!app.routes.web.is_empty() || app.bridge.session_writes)
 }
 
 /// The web group's `bridgeapp.PreventRequestForgery` as the app configures it (ir::CsrfConfig).
@@ -4057,7 +4057,7 @@ fn storage_go(app: &App) -> String {
         let routes: Vec<String> = d.routes.iter().map(|r| format!("`{r}`")).collect();
         let _ = write!(
             s,
-            "\n// {var} is the `{}` disk{}: {}.\nvar {var} = php.ServedDisk{{Name: {}, URI: {}, Root: {}, Public: {}, UploadFromInput: {}, ExpiresFallback: {}}}\n\n// {serve} is ServeFile for the `{}` disk.\nfunc {serve}(r *web.Request, _ []string) *web.Response {{\n\treturn php.ServeFile({var}, r)\n}}\n\n// {receive} is ReceiveFile for the `{}` disk.\nfunc {receive}(r *web.Request, _ []string) *web.Response {{\n\treturn php.ReceiveFile({var}, r)\n}}\n",
+            "\n// {var} is the `{}` disk{}: {}.\nvar {var} = php.ServedDisk{{Name: {}, URI: {}, Root: {}, Public: {}, UploadFromInput: {}, ExpiresFallback: {}, SignatureMustBeText: {}, ExpiresMustBeText: {}}}\n\n// {serve} is ServeFile for the `{}` disk.\nfunc {serve}(r *web.Request, _ []string) *web.Response {{\n\treturn php.ServeFile({var}, r)\n}}\n\n// {receive} is ReceiveFile for the `{}` disk.\nfunc {receive}(r *web.Request, _ []string) *web.Response {{\n\treturn php.ReceiveFile({var}, r)\n}}\n",
             d.name,
             if d.public { " (visibility public)" } else { "" },
             routes.join(", "),
@@ -4067,6 +4067,8 @@ fn storage_go(app: &App) -> String {
             d.public,
             d.upload_from_input,
             d.expires_fallback,
+            d.signature_must_be_text,
+            d.expires_must_be_text,
             d.name,
             d.name,
         );

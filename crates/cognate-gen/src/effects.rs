@@ -2,8 +2,8 @@
 //! take over any more: a request that did nothing yet is PHP's from the start.
 //!
 //! A row written inside a transaction is undone with it, so it counts from the outermost commit
-//! on. A value put into the session is kept with the response only. All else counts where it
-//! happens: a row outside a transaction or of another connection, a job, a request sent, a file,
+//! on. What PHP's session is given (a value, another ID) is kept with the response only, where the
+//! `web` group holds that session; elsewhere it is sent. All else counts where it happens: a row outside a transaction or of another connection, a job, a request sent, a file,
 //! the cache, a new session ID that drops the old one. A write that leaves nothing PHP would see
 //! (`untraced.rs`) isn't one.
 
@@ -131,6 +131,8 @@ type Each<'e> = dyn Fn(&mut dyn FnMut(Visit<'_>)) + 'e;
 
 struct Walk<'l, 'a> {
     look: &'l Look<'a>,
+    /// The route saves PHP's session once, after its code, unless PHP answers instead.
+    holds_session: bool,
     /// The route's middleware, then its handler.
     chain: Vec<Written<'a>>,
     /// What the look at the request settles in the handler, and the handler's place.
@@ -375,6 +377,7 @@ impl<'a> Walk<'_, 'a> {
     fn visits(&mut self, source: &str, mut state: State, each: &Each<'_>) -> State {
         let known = &self.look.app().bridge.untraced;
         let open = state.open;
+        let sends = !self.holds_session;
         let untraced =
             |s: &S| !open && crate::untraced::clock_write(s).is_some_and(|w| known.contains(&w));
         let mut n = 0_usize;
@@ -395,6 +398,7 @@ impl<'a> Walk<'_, 'a> {
                     each_call(e, &mut |_| parts += 1);
                     (n + parts, effect)
                 }),
+                Visit::Stmt(S::SessionWrite(_)) if sends => Some((n, Effect::Now)),
                 Visit::Stmt(s) => of_stmt(s).filter(|_| !untraced(s)).map(|effect| {
                     let mut parts = 0;
                     each_call_in_stmts(std::slice::from_ref(s), &mut |_| parts += 1);
@@ -503,8 +507,10 @@ pub fn stops(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
             .collect();
         chain.push((handler, &t.stmts));
         let sift = Sift::new(app.driver, &id, &t.params, &t.stmts);
+        let web = app.routes.web.iter().any(|w| std::ptr::eq(w, r));
         let mut walk = Walk {
             look: &look,
+            holds_session: web && app.bridge.shares_session(),
             chain,
             sift,
             handler,
@@ -594,6 +600,7 @@ pub(crate) fn counted(ops: &[String]) -> Vec<String> {
     let look = Look::new(&app, Some("the HTTP client"));
     let mut walk = Walk {
         look: &look,
+        holds_session: true,
         chain: Vec::new(),
         sift: Sift::new(app.driver, "GET samples", &[], &[]),
         handler: "",
@@ -614,4 +621,318 @@ pub(crate) fn counted(ops: &[String]) -> Vec<String> {
         f(Visit::Http);
     });
     walk.reasons
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+    use crate::body::Ty;
+    use crate::body::http::HttpE;
+    use crate::body::session::SessionWrite;
+    use crate::body::upload::Upload;
+
+    /// What of a body comes to a place the runtime marks.
+    enum Done {
+        By(Vec<S>),
+        /// No code of a route's before or after it: why.
+        Apart(&'static str),
+    }
+
+    fn sends(op: SessionOp) -> S {
+        S::SessionWrite(SessionWrite {
+            ops: vec![op],
+            location: String::new(),
+            construct: String::new(),
+            keys: Vec::new(),
+        })
+    }
+
+    /// Every place both runtimes mark (`target::marks`, `laravel_go::MARKS`), by its file and the
+    /// start of its line, and every reason the runtime's own watch gives.
+    fn places() -> Vec<(&'static str, Done)> {
+        let null = || Box::new(E::Null);
+        let app = |e| S::Expr(E::App(Box::new(e)));
+        let http = || {
+            Done::By(vec![S::Expr(E::Http(Box::new(HttpE::Send {
+                method: "get",
+                url: E::Null,
+                options: Vec::new(),
+                data: None,
+                query: None,
+            })))])
+        };
+        let upload = || {
+            Done::By(vec![app(AppE::Upload(Upload {
+                of: null(),
+                key: "file".into(),
+                store: None,
+            }))])
+        };
+        let fs = || {
+            Done::By(vec![S::Expr(E::Worker(Box::new(WorkerE::Fs {
+                op: "make_directory",
+                args: Vec::new(),
+                fallible: true,
+            })))])
+        };
+        let job = || {
+            Done::By(vec![S::App(Box::new(AppS::Dispatch {
+                path: "Job".into(),
+                fields: Vec::new(),
+                after_commit: None,
+                connection: None,
+                queue: None,
+                site: String::new(),
+                tenant: false,
+            }))])
+        };
+        let session = || {
+            Done::By(vec![
+                sends(SessionOp::Put {
+                    key: "a".into(),
+                    value: E::Null,
+                }),
+                sends(SessionOp::Forget(vec!["a".into()])),
+                sends(SessionOp::Regenerate { destroy: false }),
+                sends(SessionOp::Regenerate { destroy: true }),
+                sends(SessionOp::Migrate { destroy: false }),
+                sends(SessionOp::Migrate { destroy: true }),
+            ])
+        };
+        let php = || {
+            Done::By(vec![
+                S::PackageCall {
+                    service: "a".into(),
+                    method: "b".into(),
+                    args: E::Null,
+                },
+                S::Expr(E::Console(Box::new(ConsoleE::PackageWrite {
+                    service: "a".into(),
+                    method: "b".into(),
+                    args: E::Null,
+                    model: "Note".into(),
+                    key_field: "id".into(),
+                    int_key: true,
+                }))),
+            ])
+        };
+        let write = || {
+            Done::By(vec![
+                S::Update {
+                    var: "note".into(),
+                    fields: Vec::new(),
+                    quietly: false,
+                    model: None,
+                },
+                app(AppE::Create {
+                    model: "Note".into(),
+                    fields: Vec::new(),
+                    held: None,
+                    sent: Default::default(),
+                }),
+                app(AppE::Login(LoginE::Session("regenerate"))),
+                app(AppE::Login(LoginE::Session("invalidate"))),
+                app(AppE::Login(LoginE::ForgetToken)),
+                app(AppE::Login(LoginE::Logout {
+                    model: "User".into(),
+                })),
+                app(AppE::Login(LoginE::Login {
+                    model: "User".into(),
+                    user: null(),
+                    remember: null(),
+                })),
+                app(AppE::Login(LoginE::Attempt {
+                    model: "User".into(),
+                    login: null(),
+                    password: null(),
+                    remember: null(),
+                })),
+                app(AppE::Login(LoginE::IssueToken {
+                    user: null(),
+                    name: null(),
+                })),
+            ])
+        };
+        let saved =
+            "the one save of a held session: PHP was asked first whether it answers instead";
+        let ended = "PHP ended the session: the visitor is sent away";
+        let used = "a page known to stop holds the session instead (`php_routes.rs`)";
+        vec![
+            ("src/http_client.rs let url = self.target();", http()),
+            (
+                "src/http/rules.rs let mut directories = std::fs::DirBuilder::new();",
+                upload(),
+            ),
+            (
+                "src/http/handlers/storage.rs if let Some(parent) = location.parent() {",
+                Done::Apart("a route of Laravel's own, without the app's code"),
+            ),
+            (
+                "src/console_php.rs let mut builder = std::fs::DirBuilder::new();",
+                fs(),
+            ),
+            (
+                "src/console_php.rs let mut target = std::fs::File::create(to)",
+                fs(),
+            ),
+            (
+                "src/queueing.rs let mut pending = laravel::queue::dispatch(job)",
+                job(),
+            ),
+            ("src/bridge.rs let written = bridge", session()),
+            (
+                "src/bridge.rs Ok(bridge.call(service, method, args).await?)",
+                php(),
+            ),
+            ("src/php_session.rs let saved = bridge", Done::Apart(saved)),
+            ("src/php_session.rs match bridge", Done::Apart(saved)),
+            ("src/php_session.rs let again = bridge", Done::Apart(saved)),
+            (
+                "src/php_session.rs let touched = bridge",
+                Done::Apart(ended),
+            ),
+            (
+                "src/php_session.rs let mut unread = None;",
+                Done::Apart(used),
+            ),
+            (
+                "php/http_client.go target, err := requestURL(p.url)",
+                http(),
+            ),
+            (
+                "php/storage.go _ = os.MkdirAll(filepath.Dir(location), 0o755)",
+                Done::Apart("as in storage.rs"),
+            ),
+            ("php/validate_files.go if err := file.write(", upload()),
+            ("php/queueing.go _, err := q.Dispatch(on, job)", job()),
+            (
+                "bridgeapp/session.go written, err := Client.SessionWriteFrom(",
+                session(),
+            ),
+            (
+                "bridgeapp/websession.go saved, err := Client.SessionClose(",
+                Done::Apart(saved),
+            ),
+            (
+                "bridgeapp/websession.go after, err := Client.SessionTouchFrom(",
+                Done::Apart(saved),
+            ),
+            (
+                "bridgeapp/sessionuser.go after, err := Client.SessionTouchUser(",
+                Done::Apart(ended),
+            ),
+            (
+                "bridgeapp/websession.go // PHP holds the session of a remembered visitor too.",
+                Done::Apart(used),
+            ),
+            ("watch: a statement", write()),
+            ("watch: a transaction", write()),
+            (
+                "watch: a table a rollback doesn't reach",
+                Done::Apart("only the database tells it"),
+            ),
+        ]
+    }
+
+    /// The marks of both targets and of the runtimes' watch, read from their sources.
+    fn marked() -> BTreeSet<String> {
+        let place = |path: &str, at: &str| {
+            let first = at.lines().find(|l| !l.trim().is_empty()).unwrap();
+            format!("{path} {}", first.trim())
+        };
+        let mut out = BTreeSet::new();
+        for m in crate::target::marks::RUST {
+            assert!(m.mark.contains("crate::php::touch("), "{}", m.mark);
+            assert!(out.insert(place(m.path, m.at)), "{}", m.at);
+        }
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let read = |file: &str| std::fs::read_to_string(crates.join("..").join(file)).unwrap();
+        let go = read("cognate-go-gen/src/target/laravel_go.rs").replace("\r\n", "\n");
+        let list = go.split("pub const MARKS: &[Mark] = &[\n").nth(1).unwrap();
+        let field = regex::Regex::new(r#"(?m)^        (path|at|mark): "(.*)",$"#).unwrap();
+        for one in list
+            .split("\n];")
+            .next()
+            .unwrap()
+            .split("    Mark {\n")
+            .skip(1)
+        {
+            let of = |name: &str| {
+                let found = field.captures_iter(one).find(|c| &c[1] == name);
+                let text = found.unwrap_or_else(|| panic!("{name} of {one}"))[2].to_owned();
+                text.replace("\\n", "\n")
+                    .replace("\\t", "\t")
+                    .replace("\\\"", "\"")
+            };
+            if of("mark").contains("Touch(") {
+                out.insert(place(&of("path"), &of("at")));
+            }
+        }
+        let own = regex::Regex::new(
+            r#"(?:\btouch|touched\.get_or_insert)\("([^"]+)"\)|touched = "([^"]+)""#,
+        )
+        .unwrap();
+        for file in [
+            "cognate-gen/templates/laravel-rust/php_touched.rs",
+            "cognate-go-gen/templates/laravel-go/php/touched.go",
+        ] {
+            let text = read(file);
+            for c in own.captures_iter(text.split("#[cfg(test)]").next().unwrap()) {
+                let what = c.get(1).or(c.get(2)).unwrap().as_str();
+                out.insert(format!("watch: {what}"));
+            }
+        }
+        out
+    }
+
+    /// What marks a request as done at run time has to be an effect of the analysis: a stop after
+    /// one it doesn't know of leaves the route to the app, which then answers 501.
+    #[test]
+    fn whatever_the_runtime_marks_is_an_effect_here() {
+        let places = places();
+        let listed: BTreeSet<String> = places.iter().map(|(at, _)| (*at).to_owned()).collect();
+        assert_eq!(
+            marked(),
+            listed,
+            "left: the runtimes' marks, right: this list"
+        );
+        let app = App::default();
+        let look = Look::new(&app, None);
+        let stop = S::Expr(E::Func("trim".into(), vec![E::Var("a".into(), Ty::Str)]));
+        let stops = |held: bool, body: &[S]| {
+            let mut walk = Walk {
+                look: &look,
+                holds_session: held,
+                chain: Vec::new(),
+                sift: Sift::new(app.driver, "GET a", &[], &[]),
+                handler: "",
+                reasons: Vec::new(),
+                open: BTreeSet::new(),
+                left: BTreeMap::new(),
+            };
+            walk.list("a", body, State::default(), 0);
+            !walk.reasons.is_empty()
+        };
+        assert!(!stops(false, std::slice::from_ref(&stop)));
+        // What a held session is given waits for the answer.
+        let renewed = sends(SessionOp::Regenerate { destroy: false });
+        assert!(!stops(true, &[renewed, stop.clone()]));
+        for (at, done) in places {
+            let bodies = match done {
+                Done::By(bodies) => bodies,
+                Done::Apart(why) => {
+                    assert!(!why.is_empty());
+                    continue;
+                }
+            };
+            for s in bodies {
+                assert!(
+                    stops(false, &[s.clone(), stop.clone()]),
+                    "{at}: no effect: {s:?}"
+                );
+            }
+        }
+    }
 }

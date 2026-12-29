@@ -138,7 +138,7 @@ pub async fn relabel(Params(name): Params<String>) -> laravel::Result<Response> 
     let mut shelf = match Shelf::query().filter(Shelf::name.eq(name.clone())).first().await? { Some(cognate_found) => cognate_found, None => return Err(crate::errors::Exception::model_not_found("App\\Models\\Shelf", Vec::new())) };
     let cognate_was_shelf_labels = shelf.labels.clone();
     shelf.labels = crate::php::opt_php_json(serde_json::json!({ "en": (crate::php::json_leaf(&(name.clone()))?), "path": ("a/b".to_owned()) }));
-    if !crate::php::json_identical_opt(shelf.labels.as_deref(), cognate_was_shelf_labels.as_deref()) {
+    if !crate::php::json_same_opt(shelf.labels.as_ref(), cognate_was_shelf_labels.as_ref()) {
         let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
         laravel::model::update!(Shelf::query().filter(Shelf::id.eq(shelf.id)) { labels: shelf.labels.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, shelf.updated_at) { cognate_now.clone() } else { shelf.updated_at.clone() } }).await?;
         shelf.updated_at = cognate_now;

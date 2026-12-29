@@ -457,6 +457,8 @@ pub struct BridgeWiring {
     /// `session_write`: the PHP session keys translated handlers write through the bridge, each
     /// with the `file:line`s that write it (`cognate-bridge.session.keys`, the allow list).
     pub session_keys: Vec<(String, Vec<String>)>,
+    /// A translated handler writes PHP's session: one that only gives it another ID has no key.
+    pub session_writes: bool,
     /// The flash keys the generated app writes to PHP's session and reads from it
     /// (`cognate-bridge.session.flash`); the old input and the messages need no entry.
     pub session_flash: Vec<String>,
@@ -555,7 +557,7 @@ impl BridgeWiring {
             || self.tenant
             || !self.adapters.is_empty()
             || !self.guards.is_empty()
-            || !self.session_keys.is_empty()
+            || self.session_writes
             || self.end_tenant
             || self.php_session
     }
@@ -570,7 +572,7 @@ impl BridgeWiring {
             || self.tenant
             || self.queue_tenant
             || !self.guards.is_empty()
-            || !self.session_keys.is_empty()
+            || self.session_writes
             || self.end_tenant
             || self.php_session
     }
@@ -608,6 +610,11 @@ pub struct ServedDisk {
     /// The app's Laravel reads `expires` from the raw query string when the cleaned query has
     /// none.
     pub expires_fallback: bool,
+    /// The app's Laravel refuses a `signature` that isn't a string, where earlier releases cast it.
+    pub signature_must_be_text: bool,
+    /// The app's Laravel refuses an `expires` that isn't a string, where earlier releases compare
+    /// it to the time.
+    pub expires_must_be_text: bool,
 }
 
 /// A `Route::redirect('/from', '/to', $status)` route: its handler answers as PHP's

@@ -44,7 +44,7 @@ pub enum Cmp {
     /// A `boolean` cast on a column of numbers: `(bool)` of both, so the row may hold 2 for `true`.
     Bool,
     /// An `array`/`json` cast: `fromJson($attribute) === fromJson($original)`, the decoded arrays
-    /// with their keys in order (`crate::php::json_identical`).
+    /// with their keys in order (`crate::php::json_same`).
     Json,
     /// The same on a nullable column (`Option<serde_json::Value>`).
     JsonOpt,

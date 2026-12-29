@@ -11,6 +11,8 @@ pub const EXPORTS: ServedDisk = ServedDisk {
     public: true,
     upload_from_input: false,
     expires_fallback: true,
+    signature_must_be_text: true,
+    expires_must_be_text: true,
 };
 
 /// `ServeFile` for the `exports` disk.
@@ -31,6 +33,8 @@ pub const LOCAL: ServedDisk = ServedDisk {
     public: false,
     upload_from_input: false,
     expires_fallback: true,
+    signature_must_be_text: true,
+    expires_must_be_text: true,
 };
 
 /// `ServeFile` for the `local` disk.
@@ -88,6 +92,12 @@ pub struct ServedDisk {
     /// The app's Laravel reads `expires` from the raw query string when the cleaned query has
     /// none (later 13.x releases).
     pub expires_fallback: bool,
+    /// The app's Laravel refuses a `signature` that isn't a string (an array); earlier releases
+    /// cast it, and PHP's warning about it answers 500.
+    pub signature_must_be_text: bool,
+    /// The app's Laravel refuses an `expires` that isn't a string; earlier releases compare it to
+    /// the time, which PHP says is never past an array.
+    pub expires_must_be_text: bool,
 }
 
 /// `ServeFile::__invoke()`.
@@ -106,7 +116,7 @@ pub async fn serve_file(disk: &ServedDisk, request: Request) -> laravel::Result<
     let upload = upload(disk, &Input::new(&parts.method, &parts.headers, &query, &body));
     let config = laravel::config();
     let valid = !upload
-        && (disk.public || has_valid_relative_signature(disk, &config.app, &raw_path, &query));
+        && (disk.public || has_valid_relative_signature(disk, &config.app, &raw_path, &query)?);
     if !valid {
         return Err(laravel::abort(denied(&config.app)));
     }
@@ -174,7 +184,7 @@ pub async fn receive_file(disk: &ServedDisk, request: Request) -> laravel::Resul
         .map_err(|_| laravel::abort(400))?;
     let upload = upload(disk, &Input::new(&parts.method, &parts.headers, &query, &body));
     let config = laravel::config();
-    if !(upload && has_valid_relative_signature(disk, &config.app, &raw_path, &query)) {
+    if !(upload && has_valid_relative_signature(disk, &config.app, &raw_path, &query)?) {
         return Err(laravel::abort(denied(&config.app)));
     }
     let normalized = match normalize(&path) {
@@ -281,11 +291,16 @@ fn has_valid_relative_signature(
     app: &laravel::config::app::App,
     raw_path: &str,
     query: &str,
-) -> bool {
-    has_correct_signature(app, raw_path, query) && signature_has_not_expired(disk, query)
+) -> laravel::Result<bool> {
+    Ok(has_correct_signature(disk, app, raw_path, query)? && signature_has_not_expired(disk, query))
 }
 
-fn has_correct_signature(app: &laravel::config::app::App, raw_path: &str, query: &str) -> bool {
+fn has_correct_signature(
+    disk: &ServedDisk,
+    app: &laravel::config::app::App,
+    raw_path: &str,
+    query: &str,
+) -> laravel::Result<bool> {
     // `'/'.$request->path()`: the raw path, trimmed of `/` (`/` itself stays `/`).
     let trimmed = raw_path.trim_matches('/');
     let url = format!("/{}", if trimmed.is_empty() { "/" } else { trimmed });
@@ -295,17 +310,22 @@ fn has_correct_signature(app: &laravel::config::app::App, raw_path: &str, query:
         .collect();
     let original = format!("{url}?{}", kept.join("&"));
     let original = original.trim_end_matches('?');
-    let Some(Value::Str(signature)) = query_value(query, "signature") else {
-        return false;
+    let signature = match query_value(query, "signature") {
+        Some(Value::Str(signature)) => signature,
+        // `(string)` of an array: PHP's "Array to string conversion", an ErrorException.
+        Some(Value::Array) if !disk.signature_must_be_text => return Err(laravel::abort(500)),
+        _ => return Ok(false),
     };
     // `[app.key, ...app.previous_keys]`: the raw strings, `base64:` prefix included.
     let mut keys = vec![app.key.clone().unwrap_or_default()];
     keys.extend(app.previous_keys.iter().filter(|k| !k.is_empty()).cloned());
-    keys.iter()
-        .any(|key| hash_equals(&hmac_sha256_hex(key.as_bytes(), original.as_bytes()), &signature))
+    Ok(keys
+        .iter()
+        .any(|key| hash_equals(&hmac_sha256_hex(key.as_bytes(), original.as_bytes()), &signature)))
 }
 
-/// `! ($expires && Carbon::now()->getTimestamp() > $expires)`, with an array `expires` failing.
+/// `! ($expires && Carbon::now()->getTimestamp() > $expires)`. An array `expires` fails since
+/// Laravel 13.7; before, it is never past: PHP orders an array after any number.
 fn signature_has_not_expired(disk: &ServedDisk, query: &str) -> bool {
     let mut expires = query_value(query, "expires");
     if expires.is_none() && disk.expires_fallback {
@@ -314,7 +334,7 @@ fn signature_has_not_expired(disk: &ServedDisk, query: &str) -> bool {
     }
     let expires = match expires {
         None => return true,
-        Some(Value::Array) => return false,
+        Some(Value::Array) => return !disk.expires_must_be_text,
         Some(Value::Str(s)) => s,
     };
     if expires.is_empty() || expires == "0" {

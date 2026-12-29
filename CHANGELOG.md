@@ -71,6 +71,13 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
   value before it uses it: PHP answers the request, or `501` without a bridge. Fields that a `string` rule had
   checked, forms and query strings were never affected. This is in 0.1.0-beta.1: generate your app again with
   this version. Your PHP code doesn't change.
+- **An array as the signature of a served file's URL** (`/storage/a.txt?signature[]=x`) got `500` from the Go app,
+  where PHP answers `404` (`403` outside production). Both apps now follow the rules of your app's Laravel for an
+  array in `signature` and `expires`: these changed in Laravel 13.7.
+- **A form whose body arrived late could end in `502`.** Behind the connector, a page or form that had to go to PHP
+  (for a flash PHP left, or input the app can't read) was sent back before the app had read the body. The Rust app
+  then closed the connection, and the connector could lose the answer. Both apps now read the body first, up to
+  `COGNATE_BRIDGE_FORWARD_MAX_BODY`.
 - `Model::find()` of a list, from a signed token's claim for one, found nothing where PHP finds a collection. It
   stops now too.
 - **`getMessage()` in a catch gave a driver's text (Rust).** Where a `catch` took an error of the database, Redis

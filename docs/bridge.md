@@ -162,7 +162,7 @@ COGNATE_BRIDGE_URL=unix:///run/php/app.sock  # or http://127.0.0.1:8000
 | `COGNATE_BRIDGE_URL` | none | `unix:///path.sock`, or `http://host:port[/base]` (no https: the bridge stays on a socket or a private network) |
 | `COGNATE_BRIDGE_PREFIX` | `_cognate-bridge` | must match the PHP side's `cognate-bridge.prefix` |
 | `COGNATE_BRIDGE_HOST` | `localhost` | the `Host` header over a Unix socket |
-| `COGNATE_BRIDGE_TIMEOUT` | `10` | seconds per call, end to end |
+| `COGNATE_BRIDGE_TIMEOUT` | `10` | seconds per call, end to end; also how long an app behind the connector reads a body it answers without using |
 | `COGNATE_BRIDGE_QUEUE_TIMEOUT` | `5` | seconds a call may wait for a free slot |
 | `COGNATE_BRIDGE_MAX_CONCURRENCY` | `8` | calls in flight at once |
 | `COGNATE_BRIDGE_RETRIES` | `2` | retries of idempotent calls |
@@ -173,7 +173,7 @@ COGNATE_BRIDGE_URL=unix:///run/php/app.sock  # or http://127.0.0.1:8000
 | `COGNATE_BRIDGE_POOL` | `true` | keep connections to PHP open and reuse them (HTTP/1.1 keep-alive) |
 | `COGNATE_BRIDGE_POOL_IDLE_TIMEOUT` | `20` | seconds an idle connection stays open; keep it under the PHP server's keep-alive timeout |
 | `COGNATE_BRIDGE_FORWARD` | none | comma-separated path prefixes forwarded to PHP (`http_forward`) |
-| `COGNATE_BRIDGE_FORWARD_MAX_BODY` | `67108864` | bytes of a forwarded request's body |
+| `COGNATE_BRIDGE_FORWARD_MAX_BODY` | `67108864` | bytes of a forwarded request's body, and of one an app behind the connector reads without using it |
 | `COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY` | `32` | forwarded requests in flight, bodies included |
 | `COGNATE_BRIDGE_CALLBACK_ALLOW` | `loopback` | who may send callbacks: `loopback` (always), `unix` (no peer address), CIDRs |
 | `COGNATE_BRIDGE_CALLBACK_MAX_BODY` | `1048576` | bytes of a callback's body |

@@ -645,6 +645,46 @@ foreach ($bad as [$name, $spoil]) {
         }
     }
 }
+// A file of the disk Laravel serves, through a signed URL, and with arrays where the URL has text.
+$file = 'storage/app/private/signed.txt';
+$bases = [$options['app']];
+foreach ($programs as $program => [$port]) {
+    $bases[] = dirname($options['app'])."/run-$program-$port";
+}
+foreach ($bases as $base) {
+    if (! is_dir(dirname("$base/$file"))) {
+        mkdir(dirname("$base/$file"), recursive: true);
+    }
+    file_put_contents("$base/$file", 'signed');
+}
+$signed = fn (string $query): string => "/storage/signed.txt?$query".($query === '' ? '' : '&').'signature='.hash_hmac('sha256', rtrim("/storage/signed.txt?$query", '?'), getenv('APP_KEY'));
+$until = 'expires='.(time() + 3600);
+// Laravel before 13.7 reads an array in another way, and the programs are generated from a later one.
+$urls = file_get_contents($options['app'].'/vendor/laravel/framework/src/Illuminate/Routing/UrlGenerator.php');
+$strict = str_contains($urls, '! is_string($signature)') && str_contains($urls, '! is_string($expires)');
+foreach ([
+    'signed' => [$signed($until), 200],
+    'signed, for ever' => [$signed(''), 200],
+    'expired' => [$signed('expires=1'), 404],
+    'without a signature' => ["/storage/signed.txt?$until", 404],
+    'a list as the upload' => [$signed("$until&upload[]=1"), 200],
+    'an upload' => [$signed("$until&upload=1"), 404],
+    ...$strict ? [
+        'a list as the signature' => ["/storage/signed.txt?$until&signature[]=x", 404],
+        'an array as the signature' => ["/storage/signed.txt?$until&signature[a]=1", 404],
+        'the signature, then a list' => [$signed($until).'&signature[]=x', 404],
+        'a list as the expiry, signed' => [$signed('expires[]=9999999999'), 404],
+        'an array as the expiry, signed' => [$signed('expires[a]=9999999999'), 404],
+    ] : [],
+] as $case => [$page, $status]) {
+    $want = null;
+    foreach (['php' => [$php]] + $programs as $program => [$port]) {
+        $answer = (new Browser)->ask($port, $page);
+        $got = [$answer['status'], $status === 200 ? $answer['body'] : ''];
+        $want ??= $got;
+        $check($got === $want && $got[0] === $status, "a served file, $case, $program: ".json_encode($got).', PHP '.json_encode($want));
+    }
+}
 // A session that lost its login and keeps the hash of an earlier one: AuthenticateSession ends it.
 foreach ([['/', false], ['/desk', false], ['/me', true], ['/back', false], ['/resume', false]] as [$page, $json]) {
     $want = null;
@@ -809,6 +849,20 @@ foreach ((array) ($options['left'] ?? []) as $program) {
             $check($got['stub']['status'] === 501, "$case, $name without its routes left to PHP: {$short($got['stub'])}");
         }
     }
+    // A page of the app's own whose view stops at what only PHP prints: PHP answers it, once.
+    $got = [];
+    foreach (['php' => $php, 'left' => (int) $port] as $who => $at) {
+        [$browser, $email, $id] = $visitor($states[0]);
+        $db->prepare('update users set name = ? where email = ?')->execute(['界界界', $email]);
+        $from = $logged();
+        $got[$who] = $plain($browser->ask($at, '/desk', keep: true), $email, $id);
+        $whole = substr_count(file_get_contents($options['log'], offset: $from), '/_cognate-bridge/forward/desk');
+        $check($whole === ($who === 'left' ? 1 : 0), "a page that stops in its view, $name, $who: PHP answered $whole forwarded requests");
+        $me = $browser->ask($at, '/me', true)['status'];
+        $check($me === 200, "a page that stops in its view, $name, $who: then /me answers $me");
+        $forget($email);
+    }
+    $check($got['left'] === $got['php'] && str_contains($got['php']['body'], '界界界'), "a page that stops in its view, $name: {$short($got['left'])}, PHP {$short($got['php'])}");
     // The app's own form: what its code reads as PHP does it answers. PHP answers the rest of the requests,
     // which it gets once and whole, before the program asked for the session.
     $box = function (array $fields): array {

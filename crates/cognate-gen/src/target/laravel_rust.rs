@@ -1601,6 +1601,7 @@ fn php_rs(app: &App) -> String {
     }
     if app.bridge.leaves_routes {
         s.push_str("\n/// What a request did that can't be taken back (src/php_touched.rs).\npub use crate::php_touched::{touch, unmarked};\n");
+        s.push_str("\n/// PHP answers the request instead: why this app's code stopped ([`stop_request`]) says nothing of\n/// that answer.\npub fn answered_by_php() {\n    let _ = JSON_GAP.try_with(|gap| gap.set(None));\n}\n");
         s.push_str(include_str!("../../templates/laravel-rust/php_sums.rs"));
         s.push_str(include_str!(
             "../../templates/laravel-rust/php_sums_errors.rs"
@@ -2474,6 +2475,11 @@ fn app_rs(app: &App) -> String {
     s.push_str(
         "\n        // The connector's route check: this app's match must be the route the connector named\n        // (X-Cognate-Route; src/route_check.rs), before sessions and everything else.\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::route_check::route_claim);\n            middleware.web(|web| {\n                web.prepend(crate::route_check::route_check);\n            });\n            middleware.api(|api| {\n                api.prepend(crate::route_check::route_check);\n            });\n        })",
     );
+    if app.bridge.is_used() {
+        s.push_str(
+            "\n        // Behind the connector, a request's body is read to its end before it is answered.\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::route_check::read_out);\n        })",
+        );
+    }
     if app.php_cache.is_some() {
         // Each request's own `array` cache store, as PHP boots an application per request
         // (src/php_cache.rs).
@@ -4665,6 +4671,16 @@ fn cognate_rs(app: &App) -> String {
         );
     }
     let mut check = include_str!("../../templates/laravel-rust/route_check.rs").to_owned();
+    if app.bridge.is_used() {
+        check = super::marks::swap(
+            &check,
+            "/// The global half: behind the connector",
+            &format!(
+                "{}/// The global half: behind the connector",
+                include_str!("../../templates/laravel-rust/read_out.rs")
+            ),
+        );
+    }
     let lines = crate::late::early_lines(app);
     if !lines.is_empty() {
         use crate::late::KeyPart;
@@ -5719,6 +5735,8 @@ fn unit_body(s: &mut String, stmts: &[S], success: &str) {
     let last = stmts.len().saturating_sub(1);
     for (i, st) in stmts.iter().enumerate() {
         match st {
+            // The analysis ends each body with a return, one that ends in a `throw` too.
+            S::ReturnUnit if i == last && crate::body::leaves(&stmts[..last]) => {}
             S::ReturnUnit if i == last => {
                 let _ = writeln!(body, "        Ok({success})");
             }

@@ -760,7 +760,7 @@ pub fn php_routes(app: &App) -> String {
         for (at, with) in [
             (
                 "    let Some(route) = request.extension::<ForwardRoute>().cloned() else {\n        return Ok(next.run(request).await);\n    };\n",
-                "    let request = match answer(request, next).await {\n        ControlFlow::Break(response) => return Ok(response),\n        ControlFlow::Continue(request) => request,\n    };\n    let Some(route) = request.extension::<ForwardRoute>().cloned() else {\n        return Err(laravel::abort(500));\n    };\n",
+                "    let request = match answer(request, next).await {\n        ControlFlow::Break(response) => return Ok(response),\n        ControlFlow::Continue(request) => request,\n    };\n    let Some(route) = request.extension::<ForwardRoute>().cloned() else {\n        return Err(laravel::abort(500));\n    };\n    crate::php::answered_by_php();\n",
             ),
             (
                 "use std::sync::LazyLock;\n",
@@ -893,7 +893,7 @@ pub fn module(app: &App) -> String {
     if !app.bridge.adapters.is_empty() {
         s.push_str(ADAPTER_CALL);
     }
-    if !app.bridge.session_keys.is_empty() {
+    if app.bridge.session_writes {
         s.push_str(&session_write(php_session_used(app)));
     }
     if app.bridge.end_tenant {

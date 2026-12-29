@@ -73,7 +73,11 @@ echo "== the same, generated with the routes they can't answer left to PHP"
 cargo build --locked --manifest-path "$repo/Cargo.toml" -p cargo-cognate -p cargo-cognate-go
 tools="${CARGO_TARGET_DIR:-$repo/target}/debug"
 fixture="$repo/crates/cognate-gen/tests/fixtures/lodge-app"
-from=("$repo/php/tests/fixtures/lodge-app" --php-facts "$fixture/php-facts.json" --schema "$fixture/schema.json" --session php)
+mkdir -p "$work/left"
+cp -R "$repo/php/tests/fixtures/lodge-app" "$work/left/app"
+# Prints every name here as PHP's own page does, and stops at one with wide characters.
+other "$work/left/app/resources/views/desk.blade.php" '{{ $name }}' '{{ Str::limit($name, 40) }}'
+from=("$work/left/app" --php-facts "$fixture/php-facts.json" --schema "$fixture/schema.json" --session php)
 "$tools/cargo-cognate" generate "${from[@]}" --name lodge-fixture-rust --cognate-path "$repo/crates/cognate" --out "$work/left/rust"
 "$tools/cargo-cognate-go" cognate-go generate "${from[@]}" --name lodge-fixture-go --cognate-go-path "$repo/go" --out "$work/left/go"
 # One PHP app serves both, with what either program needs.
