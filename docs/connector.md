@@ -522,7 +522,8 @@ receiver, the PHP user, contexts, PHP's session and CSRF middleware, package cal
 |---|---|
 | Connector down | Everything is down: it is the entry. It is stateless (the table is a file, nonces are in flight), so run two behind the web server; a restart loses nothing |
 | App down | `502` for its routes, at once after the failed probes; no failover |
-| A connection that breaks after the request | `502`, and the request isn't sent again: the app may have run it. One that breaks before the request leaves costs a request without a body nothing: it takes another connection |
+| A connection that breaks after the request | `502`, and the request isn't sent again: the app may have run it. Only a request without a body of which not one byte was written takes another connection. The connector closes a connection after 4 idle seconds, before the servers behind it do: Apache's `KeepAliveTimeout` is 5 by default, nginx's 75. Give a server with a shorter one more time |
+| A `TRACE` request | `405`: it isn't forwarded |
 | PHP down | every route of every app that needs PHP's session fails too: `502` |
 | Table missing or badly signed | the connector doesn't start; an app refuses every forward that names it |
 | Mixed versions while deploying | an app that doesn't know the table answers a signed `409 table_unknown`; the connector answers `502` and logs it |

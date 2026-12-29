@@ -295,7 +295,7 @@ func newUpstream(name string, app App, cfg Config) (*upstream, error) {
 		DisableCompression:    true,
 		MaxIdleConns:          256,
 		MaxIdleConnsPerHost:   256,
-		IdleConnTimeout:       20 * time.Second,
+		IdleConnTimeout:       once.IdleTimeout,
 		ResponseHeaderTimeout: cfg.Timeout,
 		ForceAttemptHTTP2:     false,
 	})
@@ -337,6 +337,12 @@ func (c *Connector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	client, err := c.trust.clientOf(r)
 	if err != nil {
 		c.fail(w, http.StatusBadRequest, err)
+
+		return
+	}
+	if r.Method == http.MethodTrace {
+		// Neither Laravel nor the generated apps answer it.
+		c.fail(w, http.StatusMethodNotAllowed, errors.New("TRACE isn't forwarded"))
 
 		return
 	}
