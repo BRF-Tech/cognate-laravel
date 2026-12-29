@@ -31,6 +31,9 @@ const PENDING: &str = "pending";
 /// The browser whose pages take a while.
 const SLOW: &str = "slow";
 
+/// The browser of the other test, which runs beside the first one: `ASKED` leaves it out.
+const OTHER_TEST: &str = "another test";
+
 /// What each request asked of PHP's session: whether a touch held it, and what a close wrote.
 #[derive(Debug, Clone, PartialEq)]
 enum Asked {
@@ -105,7 +108,9 @@ impl PhpBridge for Php {
                 })
             });
         }
-        ASKED.lock().unwrap().push(Asked::Touch(ask.hold));
+        if visitor.user_agent != OTHER_TEST {
+            ASKED.lock().unwrap().push(Asked::Touch(ask.hold));
+        }
         let previous_url = ask.read_previous.then(|| BEFORE.to_owned());
         Box::pin(async {
             Ok(SessionTouched {
@@ -353,6 +358,7 @@ async fn the_name_of_php_s_session_cookie_is_refused(app: laravel::Application) 
         .request(Method::GET, "/notes/new")
         .header("host", "localhost")
         .header("accept", "text/html")
+        .header("user-agent", OTHER_TEST)
         .await;
     assert_eq!(page.status().as_u16(), 500);
     // This app's own neither, which would replace PHP's in the browser.
