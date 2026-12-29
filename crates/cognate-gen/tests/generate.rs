@@ -14556,9 +14556,17 @@ fn a_page_that_may_stop_holds_the_session_only_for_php() {
     std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
     assert_eq!(tables(&opts), [false, false]);
     let report = cognate_gen::generate(&opts).unwrap().report;
-    let unit = report.units.iter().find(|u| u.id == "route:GET|HEAD desk").unwrap();
+    let unit = report
+        .units
+        .iter()
+        .find(|u| u.id == "route:GET|HEAD desk")
+        .unwrap();
     assert_eq!(unit.status, cognate_gen::report::Status::Forwarded);
-    assert!(unit.reasons[0].contains("the session's lock"), "{:?}", unit.reasons);
+    assert!(
+        unit.reasons[0].contains("the session's lock"),
+        "{:?}",
+        unit.reasons
+    );
     opts.php_facts = known;
 
     std::fs::create_dir_all(app.join("app/Http/Middleware")).unwrap();

@@ -1215,10 +1215,9 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
                     "throttle unknown: these php-facts don't resolve the middleware group or alias `{name}` (no middleware_expanded), which may hold a throttle; run php-facts again"
                 )),
             ),
-            Throttle::None if session && r.session_lock => (
-                Some(SESSION_LOCK.to_owned()),
-                Some(SESSION_LOCK.to_owned()),
-            ),
+            Throttle::None if session && r.session_lock => {
+                (Some(SESSION_LOCK.to_owned()), Some(SESSION_LOCK.to_owned()))
+            }
             Throttle::None if !single => (
                 None,
                 Some(format!(
@@ -2144,7 +2143,8 @@ mod tests {
         let t = compile_for(&routes, &report, &[], None).unwrap();
         assert_eq!(owner_names(&t), ["rust", PHP, "rust"]);
         assert_eq!(t.routes[1].why, [SESSION_LOCK]);
-        let placement = serde_json::json!({"format": PLACEMENT_FORMAT, "routes": {"GET|HEAD desk": "rust"}});
+        let placement =
+            serde_json::json!({"format": PLACEMENT_FORMAT, "routes": {"GET|HEAD desk": "rust"}});
         let err = compile_for(&routes, &report, &[], Some(&placement)).unwrap_err();
         assert!(err.to_string().contains("session's lock"), "{err}");
     }
