@@ -3,7 +3,7 @@
 Cognate for Laravel is in beta: until 1.0, any release can change what the last one did. The crates, the PHP
 package and the Go module share one version.
 
-## 0.1.0-beta.2 (unreleased)
+## 0.1.0-beta.2 (2026-12-29)
 
 PHP now answers what the generated app can't, and every request that goes to PHP is checked first. You can put
 Laravel Rust, Laravel Go or both in front of the same PHP app.
@@ -16,27 +16,43 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
   one clean-up took 2 of 2. On PostgreSQL and MySQL nothing was deleted, but those pages answered `500`, in the Rust
   and the Go app. `cache:clear` empties PHP's `cache` table on all three, and `cache:prune` took a valid row on SQLite (Rust
   and Go) and MySQL (Rust). Until you upgrade, give the generated app `SESSION_DRIVER=file` and don't run these two commands.
+- **Never run `migrate:fresh` from a generated app on the database PHP uses.** It drops every table, PHP's too, and
+  `--force` skips its question. An app that 0.1.0-beta.1 generated does this without a word, until you generate it
+  again. This version's apps refuse it where `migrations` has PHP's rows.
+  [What they can't tell](docs/generate.md#the-base-migration).
+- **Empty the Go app's queue first.** Its jobs move to tables and Redis keys of their own (`cognate_go_jobs`
+  instead of `cognate_jobs`). Before you replace the 0.1.0-beta.1 Go app, stop sending jobs, let its worker
+  empty the queue, and retry or drop its failed jobs. The new version doesn't run what is left; its
+  `migrate --force`, which makes the new tables, says how many jobs that are. A Rust app's queue stays as it is.
 - **Upgrade the PHP package first,** then the Rust and Go apps. A generated app now names the PHP route a request
   is for, and the older package accepts only path prefixes, so it refuses those requests.
 - **Upgrade the connector and its table together.** The connector of 0.1.0-beta.1 refuses a table compiled by this
   version, and says the table has an unknown field.
 - **Collect the facts and generate again.** Facts collected by an older version have no list of the routes that
-  take files, raw bodies or headers of their own.
+  take files, raw bodies or headers of their own, and don't say which routes take the session's lock (`->block()`,
+  `session.block`). Such a route stays with PHP only with new facts. What [Fixed](#fixed) says is in 0.1.0-beta.1 is in
+  the apps it generated, and stays there until you generate again.
 - **Merge the new `cognate/php/cognate-bridge.php`** into the PHP app's `config/cognate-bridge.php`. It lists the
   routes PHP answers (`forward.routes`) and what they read (`forward.policy`).
+- **Run `<app> migrate --force` before you start each app.** It leaves PHP's tables as they are and makes the app's own: for a
+  `database` queue, and now with `SESSION_DRIVER=database` or `CACHE_STORE=database` for its sessions and its cache too. Without
+  them the app doesn't start, or its `queue:work` doesn't. If you wrote the base migration's row into `migrations` by
+  hand for 0.1.0-beta.1, leave it there. Visitors who logged in through a generated app with sessions of its own in the database log in again.
 - **Custom request headers.** A forwarded request keeps only the headers a browser, Livewire and Inertia send. If
   your PHP code reads another one, run `cognate-facts` and generate again, or name it in
   `COGNATE_BRIDGE_FORWARD_HEADERS` on both sides.
 - **JSON and forms over 2 MiB** that are forwarded get `413`. List the route in `COGNATE_BRIDGE_FORWARD_RAW`, or
   raise `COGNATE_BRIDGE_FORWARD_FORM_MAX_BODY`.
+- **`GET` and `HEAD` with a body** that are forwarded get `400`. Some search clients send JSON with a `GET`. Let them
+  send a `POST`, or put the values in the query. `COGNATE_BRIDGE_FORWARD_RAW` doesn't allow it. Only
+  `COGNATE_BRIDGE_FORWARD_GUARD=false` on both sides does, and that turns off the new checks for every route.
 - **Uploads and raw bodies** on an app without a list keep passing, and the log says so.
-- **Run `<app> migrate --force` once more.** With `SESSION_DRIVER=database` or `CACHE_STORE=database` the generated app
-  now has tables of its own for its sessions and its cache. It doesn't start, or its `queue:work` doesn't, until they
-  are there. Visitors who logged in through a generated app with sessions of its own in the database log in again.
-- **Empty the Go app's queue first.** Its jobs move to tables and Redis keys of their own (`cognate_go_jobs`
-  instead of `cognate_jobs`). Before you replace the 0.1.0-beta.1 Go app, stop sending jobs, let its worker
-  empty the queue, and retry or drop its failed jobs. The new version doesn't run what is left; its
-  `migrate --force`, which makes the new tables, says how many jobs that are. A Rust app's queue stays as it is.
+- **Your own tests of the Rust app:** with an `https://` `APP_URL`, a test of a route PHP answers gets `400`. In
+  that test, trust `127.0.0.1` as a proxy and send `X-Forwarded-Proto: https`.
+  [Why](docs/php-request-guard.md#order-of-checks).
+- **`config/cognate-bridge.php`:** a variable can start to count now, where your file has the section it belongs to but not
+  its key. For example, a `forward` without `prefixes` now takes them from `COGNATE_BRIDGE_FORWARD`. Unset the
+  ones you don't want.
 - **The old behaviour,** `501` for what isn't translated: generate with `--untranslated=501`. An app without a
   bridge URL answers `501` too.
 
@@ -63,6 +79,11 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
 - **Rust, Go or both in front.** `cargo cognate connector-table` takes `--generated` twice. The routes are shared
   out one by one, and PHP answers the rest. It also writes what both apps need in PHP's settings as one
   `cognate-bridge.php`. [The three layouts](docs/connector.md#the-three-layouts).
+- **The PHP version.** `--php=8.4` says which PHP your app runs. Where the versions your `composer.json` admits
+  round, convert or trim a value differently, the generated code then does what that one does, and the route is the
+  app's. PHP answers it until it confirms its version.
+- **Brotli and Zstandard in the Go app.** A response in `br` or `zstd` that Laravel's HTTP client gets is decoded.
+  It answered `501` before.
 - **Forwarding one route.** An app can forward a single route by its ID, without opening a path prefix:
   `ForwardRoute::Named` in Rust, `Client.AnswerRoute` in Go.
 
@@ -78,6 +99,12 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
   bodies: a file or field name with a NUL or bytes that aren't UTF-8, and a part with more than 16 KiB of headers, get
   `400`. [The rules](docs/php-request-guard.md#body-decisions).
 - A body is read and checked whole before it goes to PHP. A multipart form waits in a temporary file.
+- An app that leaves routes to PHP checks at its start what only the environment decides, and doesn't start without
+  it: a database connection that a setting names, and the queue its jobs go to, with its tables. The error names the
+  setting. Run `migrate` first.
+- The PHP package fills in what your `config/cognate-bridge.php` leaves out at every level, not only the first. Before,
+  a file with some keys of `forward` lost the others and their variables. What your file sets stays as it is, and a list isn't
+  mixed with the package's.
 - When PHP answers some of the routes with a session, the generated app uses PHP's session, as with `--session php`.
 
 ### Fixed
@@ -102,10 +129,11 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
   app an application with no other job didn't compile. The routes that send such a job stay with PHP.
 - **`cache:clear` in Redis** emptied the whole Redis database, PHP's keys too. The generated app now refuses it.
 - **`migrate:fresh` on the database PHP uses** dropped every table, PHP's too. The generated app now refuses it
-  where `migrations` has PHP's rows. This is in 0.1.0-beta.1: don't run it there.
+  where `migrations` has PHP's rows. This is in 0.1.0-beta.1: [don't run it there](#upgrading-from-010-beta1).
 - **Uploads over 2 MiB to a package PHP answers** (Livewire's file uploads, for one) got `400` from the Rust app.
   They now reach PHP up to `COGNATE_BRIDGE_FORWARD_MAX_BODY` (64 MiB), as they do from the Go app.
   Laravel Rust's own route timeout no longer applies to these routes either: `COGNATE_BRIDGE_TIMEOUT` does.
+  This is in 0.1.0-beta.1.
 - **A number or `true` in a JSON body passed for text.** Where a handler or a middleware kept
   `$request->input('key')`, `$request->key` or `$request['key']` in a variable, gave it to a `?string` parameter
   or compared it with `===`, the generated Rust and Go apps read a JSON `7` as `"7"`. With `strict_types` PHP
@@ -115,11 +143,15 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
   this version. Your PHP code doesn't change.
 - **An array as the signature of a served file's URL** (`/storage/a.txt?signature[]=x`) got `500` from the Go app,
   where PHP answers `404` (`403` outside production). Both apps now follow the rules of your app's Laravel for an
-  array in `signature` and `expires`: these changed in Laravel 13.7.
+  array in `signature` and `expires`: these changed in Laravel 13.7. This is in 0.1.0-beta.1.
 - **A form whose body arrived late could end in `502`.** Behind the connector, a page or form that had to go to PHP
   (for a flash PHP left, or input the app can't read) was sent back before the app had read the body. The Rust app
   then closed the connection, and the connector could lose the answer. Both apps now read the body first, up to
-  `COGNATE_BRIDGE_FORWARD_MAX_BODY`.
+  `COGNATE_BRIDGE_FORWARD_MAX_BODY`. This is in 0.1.0-beta.1 for a form sent to a route that shows flash data,
+  while PHP had some waiting for that visitor.
+- **An app that only gives the session a new ID didn't build.** Where translated code called
+  `$request->session()->regenerate()` or `migrate()`, and none named a key of PHP's session, the generated
+  code used a type that wasn't generated. This is in 0.1.0-beta.1.
 - `Model::find()` of a list, from a signed token's claim for one, found nothing where PHP finds a collection. It
   stops now too.
 - **`getMessage()` in a catch gave a driver's text (Rust).** Where a `catch` took an error of the database, Redis
@@ -127,6 +159,8 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
   known, so the app stops there now, as the Go app did. This is in 0.1.0-beta.1.
 - **A number past a float's range in a JSON column (Go).** PHP reads `1e999` as INF. The Go app read the whole
   column as null, and now has INF. This is in 0.1.0-beta.1.
+- **A job whose `handle()` ends in a `throw` (Rust)** gave the compiler warning "unreachable expression". A build
+  that treats warnings as errors stopped there. This is in 0.1.0-beta.1.
 - **JSON columns nested deeper than 128 levels (Rust)** answered `501`. They are read up to PHP's 511 levels, and
   a deeper one is null, as in PHP. A number past a float's range stops only code that uses the column.
 

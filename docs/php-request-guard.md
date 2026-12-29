@@ -106,8 +106,8 @@ or overflowing length, conflicting framing, or a length inconsistent with the re
 Return 400 when a field that has one value comes twice: Host, Content-Type, Content-Length,
 Content-Encoding, Authorization, If-Modified-Since, If-Range, If-Unmodified-Since, Origin, Range,
 Referer or User-Agent. Equal ones are duplicates too. Cookie and lists such as Accept may repeat.
-Send If-Match and If-None-Match on as one field, because nginx refuses two. An HTTP server can reject or coalesce fields before this
-code runs. Enforce the duplicate rule at the first parser that still sees both fields.
+Send If-Match and If-None-Match on as one field, because nginx refuses two.
+An HTTP server can reject or coalesce fields before this code runs. Enforce the duplicate rule at the first parser that still sees both fields.
 Do not count a framework's parsed host or length and its single source field twice.
 
 Refuse with 400 a request whose host is missing or isn't a host name or a bracketed IPv6
@@ -185,7 +185,8 @@ with `name=value` parameters after semicolons, no space around the `=` and each 
 Anything else, such as two types with a comma between them or a second charset, is 400. For
 JSON and forms only UTF-8 is supported when a charset is specified (415).
 A raw grant allows an opaque representation. It does not excuse malformed declared
-JSON, forms, multipart, content encoding, method, length or path errors.
+JSON, forms, multipart, content encoding, method, length or path errors. So it doesn't let a
+GET with a body through: send a POST.
 
 ### Uploads and raw routes
 

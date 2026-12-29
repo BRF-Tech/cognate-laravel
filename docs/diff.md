@@ -146,6 +146,8 @@ php vendor/bin/cognate-diff smoke /tmp/diff-work --out /tmp/diff-work/recording 
   --prepare "app:fixtures --rows=20"
 ```
 
+Give `--test-env` only a throwaway database: step 2 drops every table in it.
+
 1. The environment is the tests' (`phpunit.xml`'s `<env>` and `<server>`, then `--test-env`),
    with every outgoing channel forced to a local driver whatever the tests set: mail `array`,
    broadcasting `null`, queues `sync`, cache and session `array`. The work copy's `.env` is the
@@ -550,7 +552,7 @@ terminal.
 {
   "schema": "cognate.diff/1",
   "generated_at": "2026-12-02T10:00:00Z",
-  "generator": {"name": "cognate-diff", "version": "0.1.0-beta.1"},
+  "generator": {"name": "cognate-diff", "version": "0.1.0-beta.2"},
   "recording": {"dir": "...", "app": "notes", "requests": 13, "tests": 12, "invalid_lines": 0, "db_driver": "sqlite"},
   "targets": [{"name": "primary", "kind": "php", "base_url": "http://127.0.0.1:41231", "app": "...", "database": "...", "log": ".../server.log"}],
   "settings": {"reset": "request", "clock": "recorded", "timestamps": "canonical", "noise": "route",

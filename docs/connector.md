@@ -22,6 +22,19 @@ browser ── TLS ──▶ web server (Caddy, nginx): TLS, compression, static
 apps ◀──────────▶ apps: package calls, session/touch, auth/user, ... (direct; the table is the registry)
 ```
 
+## Install
+
+The connector needs Go 1.27 or newer:
+
+```sh
+go install github.com/brf-tech/cognate-laravel/go/cmd/cognate-connector@v0.1.0-beta.2
+cognate-connector version
+```
+
+`go install` puts it in `$(go env GOPATH)/bin`: add that directory to your `PATH`. From a checkout, run
+`go install ./cmd/cognate-connector` in `go/`. [Run the apps together](getting-started.md#run-the-apps-together)
+starts PHP, Rust, Go and the connector step by step.
+
 ## Contents
 
 - [The three layouts](#the-three-layouts)

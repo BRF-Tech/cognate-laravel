@@ -4,6 +4,7 @@
 //	cognate-connector serve                       the connector (COGNATE_CONNECTOR_* variables)
 //	cognate-connector table sign  [options]       complete and sign a compiled table (APP_KEY)
 //	cognate-connector table check --table <file>  verify a signed table (APP_KEY, APP_PREVIOUS_KEYS)
+//	cognate-connector version                     the version it was built from
 package main
 
 import (
@@ -16,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
@@ -30,6 +32,7 @@ USAGE:
     cognate-connector serve
     cognate-connector table sign --in <compiled> --out <signed> --app <name>=<url> ... [OPTIONS]
     cognate-connector table check --table <signed>
+    cognate-connector version
 
 serve reads COGNATE_CONNECTOR_LISTEN, COGNATE_CONNECTOR_TABLE, COGNATE_CONNECTOR_TRUSTED_PROXIES,
 COGNATE_CONNECTOR_TIMEOUT, COGNATE_CONNECTOR_HEALTH_INTERVAL, COGNATE_CONNECTOR_DOWN_AFTER,
@@ -56,6 +59,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch {
 	case len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help":
 		fmt.Fprint(stdout, usage)
+
+		return 0
+	case args[0] == "version" || args[0] == "--version" || args[0] == "-version":
+		version := "unknown"
+		if build, ok := debug.ReadBuildInfo(); ok && build.Main.Version != "" {
+			version = strings.TrimPrefix(build.Main.Version, "v")
+		}
+		fmt.Fprintln(stdout, "cognate-connector", version)
 
 		return 0
 	case args[0] == "serve" && len(args) == 1:
