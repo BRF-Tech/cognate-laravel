@@ -948,6 +948,12 @@ as a statement of such a provider's `boot()` or `register()`. A
 change that touches one group (`web(append:)`, `pushMiddlewareToGroup('api', ..)`) stops that
 group's routes, any other all of them.
 
+**Run php-facts again before every `generate`.** After the facts were collected, a middleware added to a route, a
+route bound to another action, a model's new `$table`, a macro whose name is computed and a newly installed package
+change nothing in the generated app, and it gives no warning: a route that just got `auth` is still answered without
+a login. Collect the facts, run the audit, generate, and compile the connector's table in one script, from the same
+source you deploy.
+
 **Run php-facts with production's configuration.** Like `php artisan route:cache`, the facts are a
 picture of the routes under the configuration of the moment. Where a route file decides a route or
 its middleware by `config()`, `env()` or the environment (`->middleware(config('x') ? 'auth' :

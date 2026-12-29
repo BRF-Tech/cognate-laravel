@@ -194,6 +194,11 @@ require `larastan/larastan` (^3) and `brf-tech/cognate-laravel`; nothing is inst
 run with `--migrate`. The work directory still holds the generated PHPStan config, PHPStan's
 cache and the lazy-loading log.
 
+### Run it again after every change
+
+`generate` and `connector-table` trust the file: they don't notice that a route, its middleware or a model changed
+after it was collected ([generate.md](generate.md)). Run `cognate-facts` before each of them.
+
 ### Run it with production's configuration
 
 A package's middleware is recorded when the package adds it with the configuration php-facts
