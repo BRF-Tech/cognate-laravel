@@ -5,6 +5,7 @@ use std::io;
 use std::pin::Pin;
 use std::sync::{Mutex, OnceLock};
 use std::task::{Context, Poll};
+use std::time::Duration;
 
 use bytes::Bytes;
 use http::HeaderMap;
@@ -545,17 +546,23 @@ impl ForwardGuard {
     }
 }
 
-/// Reads what is left of a body that is refused, up to the size an accepted one may have, and keeps
-/// none of it. The server closes a connection whose body it hasn't read, and a client still sending
-/// may then see it break and never get the answer.
+/// How long [`read_rest`] waits for a slow client.
+const REST_WITHIN: Duration = Duration::from_secs(2);
+
+/// Reads what is left of a body that is refused, up to the size an accepted one may have and no longer
+/// than [`REST_WITHIN`], and keeps none of it. The server closes a connection whose body it hasn't read,
+/// and a client still sending may then see it break and never get the answer.
 async fn read_rest(body: &mut BridgeBody, mut left: usize) {
-    while let Some(Ok(frame)) = body.frame().await {
-        let size = frame.data_ref().map_or(0, Bytes::len);
-        if size > left {
-            return;
+    let read = async {
+        while let Some(Ok(frame)) = body.frame().await {
+            let size = frame.data_ref().map_or(0, Bytes::len);
+            if size > left {
+                return;
+            }
+            left -= size;
         }
-        left -= size;
-    }
+    };
+    let _ = tokio::time::timeout(REST_WITHIN, read).await;
 }
 
 fn validate_json(bytes: &[u8], limit: usize) -> Result<(), BridgeError> {

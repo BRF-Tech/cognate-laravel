@@ -1228,6 +1228,39 @@ impl hyper::body::Body for Counted {
     }
 }
 
+/// One piece, and then nothing, not even an end.
+struct Stalled(bool);
+
+impl hyper::body::Body for Stalled {
+    type Data = Bytes;
+    type Error = Infallible;
+
+    fn poll_frame(
+        mut self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+        if std::mem::replace(&mut self.0, true) {
+            return std::task::Poll::Pending;
+        }
+        std::task::Poll::Ready(Some(Ok(Frame::data(Bytes::from_static(b"x")))))
+    }
+}
+
+#[tokio::test]
+async fn a_refused_body_that_never_ends_gets_its_answer() {
+    let (_server, url) = server().await;
+    let bridge = bridge(&url);
+    let body = cognate::forward::body(Stalled(false));
+    let request = request("GET", "/panel/echo").header("content-type", "application/json");
+    let answer = bridge.forward(send(request, body));
+    let answer = tokio::time::timeout(std::time::Duration::from_secs(20), answer).await;
+    let error = answer.expect("an answer in time").unwrap_err();
+    assert!(
+        matches!(error, BridgeError::Refused { status: 400, .. }),
+        "{error}"
+    );
+}
+
 /// A server closes the connection of a body it hasn't read, and the client may lose the answer.
 #[tokio::test]
 async fn a_refused_body_is_read_up_to_the_limit() {

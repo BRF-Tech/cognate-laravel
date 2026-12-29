@@ -17,10 +17,10 @@ Generate again for what is below.
 
 ### Changed
 
-- **A row's "last used" time counts as a write.** PHP could get a request after the app had set such a time, Sanctum's
-  `last_used_at` say, and set it again. Whether anything saw the first time can't be known: a trigger, a query of another
-  program, SQL put together in the code. A route that sets one, or has `auth:sanctum`, and whose code is known to stop at
-  some value is PHP's from the start now. So an app may have fewer routes of its own than with 0.1.0-beta.2.
+- **A row's "last used" time counts as a write.** In 0.1.0-beta.2 the write of such a time, Sanctum's `last_used_at` say,
+  didn't count: PHP could still get the request and set it again. But a trigger, a query of another program or SQL put
+  together in the code may have seen the first time, and the generator can't know. It counts now, so some routes move to
+  PHP: those that set such a time, or have `auth:sanctum`, and whose code is known to stop at some value after it.
 - **A stored date nobody looks at.** A date the app can't hold, past the year 9999 say, made every route PHP's that read
   its row after a write. Now only a route whose code may look at the column is: by name, in a view, or with the whole
   model in an answer, an event or a job. PHP reads such a column only when the code asks for it too.
@@ -45,7 +45,7 @@ Generate again for what is below.
   can stop at a stored value, such as a far date, where the app sends PHP no request. They are counted now.
 - **A lost `400` in Rust.** When the check before PHP refuses a request with a body, a `GET` with one say, a client still
   sending could see its connection break and never get the answer. The rest of the body is read first now, up to
-  the size an accepted body may have. In Go this didn't happen.
+  the size an accepted body may have and for two seconds at most. In Go this didn't happen.
 
 ## 0.1.0-beta.2 (2026-12-29)
 
