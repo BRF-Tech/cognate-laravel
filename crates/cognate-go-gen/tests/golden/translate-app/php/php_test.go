@@ -495,6 +495,19 @@ func TestSignatureExpiryLikePHP(t *testing.T) {
 			}
 		}
 	}
+	// Laravel 13.50 takes one, of digits alone.
+	for query, want := range map[string]bool{
+		"": true, "a=1&&b": true, "expires=1700000000": true, "expires=1700000000&signature=x": true, "expires=1699999999": false,
+		"expires=99999999999999999999": true, "expires=1700000001&expires=1700000001": false,
+		"expires=1700000001&%65xpires=1700000001": false, "expires[]=1700000001": false, "expires[a]=1700000001&expires=1700000001": false,
+		"expires=": false, "expires": false, "expires=0": false, "expires=%201700000001": false, "expires=1700000001.5": false,
+		"expires=%2B1700000001": false, "expires=never": false,
+	} {
+		disk := ServedDisk{URI: "/storage", ExpiresOnce: true}
+		if got := signatureNotExpired(ctx, disk, query); got != want {
+			t.Errorf("not expired(%q), once = %v; want %v", query, got, want)
+		}
+	}
 	// `upload` as an array is false to FILTER_VALIDATE_BOOLEAN.
 	for query, want := range map[string]bool{"upload[]=1": false, "upload[a]=true": false, "upload=1": true, "upload=no": false} {
 		r := web.NewRequest(httptest.NewRequest(http.MethodGet, "/storage/a.txt?"+query, nil))
@@ -3053,6 +3066,27 @@ func TestTheGeneratedCodesErrorsAnswerPHPsJSON(t *testing.T) {
 		}
 		if cc := res.Header.Get("Cache-Control"); cc != cacheControl {
 			t.Errorf("%s: Cache-Control %q, PHP sends %q", c.name, cc, cacheControl)
+		}
+	}
+}
+
+// Laravel 13.50 hides a missing model's class and key where APP_DEBUG is off; earlier ones don't.
+func TestAMissingModelIsHiddenSinceLaravel1350(t *testing.T) {
+	hidden, debug := MissingModelHidden, AppDebug
+	t.Cleanup(func() { MissingModelHidden, AppDebug = hidden, debug })
+	r := web.NewRequest(httptest.NewRequest("GET", "/packets/9", nil))
+	const named = `No query results for model [App\Models\Packet] 9`
+	for _, c := range []struct {
+		hidden, debug bool
+		want          string
+	}{{false, false, named}, {false, true, named}, {true, false, "Not Found"}, {true, true, named}} {
+		MissingModelHidden, AppDebug = c.hidden, c.debug
+		missing := ModelNotFound(`App\Models\Packet`, int64(9))
+		if e := Of(r, missing); e.Message != c.want || e.Status != 404 {
+			t.Errorf("hidden %v, debug %v: %d %q, want %q", c.hidden, c.debug, e.Status, e.Message, c.want)
+		}
+		if e := Caught(missing); e.Message != named {
+			t.Errorf("a catch sees %q", e.Message)
 		}
 	}
 }
