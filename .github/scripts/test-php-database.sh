@@ -478,7 +478,10 @@ both_sides() {
     own=shop_go_
     queue_there 4 "a prefix"
 
-    # One as Redis keys have it. A table's name takes no `:`.
+    # One as Redis keys have it, in a database of its own: the migrations count as run in the last one. A table's
+    # name takes no `:`.
+    create acme
+    full
     for who in rust go; do COGNATE_QUEUE_PREFIX=acme: side "$who" migrate --force || wrong "$who can't migrate with the prefix acme:"; done
     own=acme_
     queue_there 4 "the prefix acme:"
