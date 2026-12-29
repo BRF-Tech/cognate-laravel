@@ -14995,6 +14995,118 @@ fn a_trim_after_a_write_leaves_the_route_to_php() {
     assert!(!phps(&first));
 }
 
+/// Each way to write a row, then a read of a stored date the app may not hold: PHP can't start over
+/// once the row is written, so the route is PHP's. One that isn't translated is PHP's anyway.
+#[test]
+fn every_way_to_write_a_row_counts_before_a_stop() {
+    let band = "$band = Band::query()->orderBy('id')->firstOrFail();";
+    let barge = "$barge = Barge::query()->orderBy('id')->firstOrFail();";
+    let crew = "$crew = Crew::query()->orderBy('id')->firstOrFail();";
+    let parcel = "$parcel = Parcel::query()->orderBy('id')->firstOrFail();";
+    let gone = "$crew = Crew::withTrashed()->orderBy('id')->firstOrFail();";
+    let writes: &[(&str, &str, &str)] = &[
+        ("attach", band, "$band->skills()->attach(1);"),
+        ("detach", band, "$band->skills()->detach(1);"),
+        ("detachAll", band, "$band->skills()->detach();"),
+        ("sync", band, "$band->skills()->sync([1]);"),
+        ("syncWithoutDetaching", band, "$band->skills()->syncWithoutDetaching([1]);"),
+        ("syncWithPivotValues", band, "$band->trainings()->syncWithPivotValues([1], ['skill_id' => 1]);"),
+        ("toggle", band, "$band->skills()->toggle([1]);"),
+        ("updateExistingPivot", band, "$band->trainings()->updateExistingPivot(1, ['updated_at' => null]);"),
+        ("pivotTable", band, "DB::table('band_skill')->insert(['band_id' => $band->id, 'skill_id' => 1]);"),
+        ("relatedCreate", barge, "$barge->crews()->create(['name' => 'a']);"),
+        ("touch", band, "$band->touch();"),
+        ("save", band, "$band->name = 'a'; $band->save();"),
+        ("saveQuietly", band, "$band->name = 'a'; $band->saveQuietly();"),
+        ("push", band, "$band->name = 'a'; $band->push();"),
+        ("newSave", "", "$band = new Band; $band->name = 'a'; $band->save();"),
+        ("modelUpdate", band, "$band->update(['name' => 'a']);"),
+        ("updateQuietly", band, "$band->updateQuietly(['name' => 'a']);"),
+        ("fillSave", band, "$band->fill(['name' => 'a'])->save();"),
+        ("forceFillSave", band, "$band->forceFill(['name' => 'a'])->save();"),
+        ("increment", parcel, "$parcel->increment('grams');"),
+        ("decrement", parcel, "$parcel->decrement('grams', 2);"),
+        ("queryIncrement", "", "Parcel::query()->where('id', 1)->increment('grams');"),
+        ("queryDecrement", "", "Parcel::query()->where('id', 1)->decrement('grams');"),
+        ("create", "", "Band::create(['name' => 'a']);"),
+        ("queryCreate", "", "Band::query()->create(['name' => 'a']);"),
+        ("createQuietly", "", "Band::query()->createQuietly(['name' => 'a']);"),
+        ("firstOrCreate", "", "Band::firstOrCreate(['name' => 'a']);"),
+        ("updateOrCreate", "", "Band::updateOrCreate(['name' => 'a'], ['name' => 'b']);"),
+        ("upsert", "", "Skill::upsert([['id' => 1, 'name' => 'a']], ['id'], ['name']);"),
+        ("queryUpsert", "", "Skill::query()->upsert([['id' => 1, 'name' => 'a']], ['id'], ['name']);"),
+        ("insert", "", "Skill::insert(['name' => 'a']);"),
+        ("queryInsert", "", "Skill::query()->insert([['name' => 'a']]);"),
+        ("insertOrIgnore", "", "Skill::query()->insertOrIgnore(['id' => 1, 'name' => 'a']);"),
+        ("insertGetId", "", "Skill::query()->insertGetId(['name' => 'a']);"),
+        ("queryUpdate", "", "Skill::query()->where('id', 1)->update(['name' => 'a']);"),
+        ("queryDelete", "", "Skill::query()->where('id', 1)->delete();"),
+        ("queryForceDelete", "", "Crew::query()->where('id', 1)->forceDelete();"),
+        ("queryRestore", "", "Crew::onlyTrashed()->where('id', 1)->restore();"),
+        ("delete", band, "$band->delete();"),
+        ("softDelete", crew, "$crew->delete();"),
+        ("deleteQuietly", band, "$band->deleteQuietly();"),
+        ("forceDelete", crew, "$crew->forceDelete();"),
+        ("restore", gone, "$crew->restore();"),
+        ("destroy", "", "Skill::destroy(1);"),
+        ("truncate", "", "Skill::truncate();"),
+        ("tableInsert", "", "DB::table('skills')->insert(['name' => 'a']);"),
+        ("tableUpdate", "", "DB::table('skills')->where('id', 1)->update(['name' => 'a']);"),
+        ("tableDelete", "", "DB::table('skills')->where('id', 1)->delete();"),
+        ("tableUpdateOrInsert", "", "DB::table('skills')->updateOrInsert(['id' => 1], ['name' => 'a']);"),
+        ("statement", "", "DB::statement('delete from skills');"),
+        ("inTransaction", band, "DB::transaction(function () use ($band) { $band->skills()->attach(1); });"),
+        ("nothing", band, ""),
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("routes-app");
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    opts.app_dir = app.clone();
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    opts.php = Some((8, 4));
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+    let mut controller = String::from(
+        "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\Band;\nuse App\\Models\\Barge;\nuse App\\Models\\Crew;\nuse App\\Models\\Parcel;\nuse App\\Models\\Skill;\nuse Illuminate\\Support\\Facades\\DB;\n\nclass EveryWriteController\n{\n",
+    );
+    let mut routes = Vec::new();
+    for (order, (name, before, write)) in writes.iter().enumerate() {
+        controller.push_str(&format!(
+            "    public function {name}()\n    {{\n        {before}\n        {write}\n        $read = Barge::query()->orderBy('id')->firstOrFail();\n\n        return response()->json($read);\n    }}\n\n"
+        ));
+        routes.push(serde_json::json!({
+            "domain": null, "method": "POST", "uri": format!("every/{name}"), "name": null,
+            "action": format!("App\\Http\\Controllers\\EveryWriteController@{name}"),
+            "middleware": [], "middleware_expanded": [], "wheres": {}, "defaults": [],
+            "path": "app/Http/Controllers/EveryWriteController.php:9", "order": order,
+        }));
+    }
+    controller.push_str("}\n");
+    let file = app.join("app/Http/Controllers/EveryWriteController.php");
+    std::fs::write(file, controller).unwrap();
+    facts["laravel"]["routes"] = routes.into();
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    let report = cognate_gen::generate(&opts).unwrap().report;
+    let left = report.routes.php.expect("routes.php");
+    let mut translated = 0;
+    for (name, _, write) in writes {
+        let id = format!("POST every/{name}");
+        let unit = |id: &str| report.units.iter().find(|u| u.id == id).unwrap();
+        let forwarded =
+            unit(&format!("route:{id}")).status == cognate_gen::report::Status::Forwarded;
+        assert_eq!(forwarded, !write.is_empty(), "{name}: {left:?}");
+        // Whole code that is PHP's all the same.
+        if let Some(r) = left.translated.iter().find(|r| r.route == id) {
+            let far = |w: &String| w.ends_with("a stored far date");
+            assert!(r.why.iter().any(far), "{r:?}");
+            translated += 1;
+        }
+    }
+    assert_eq!(translated, 27, "{left:?}");
+}
+
 /// The app marks the requests of the routes that may date a row twice, so a stop nothing foresaw
 /// hands over none of the others: a route that reads the date isn't in the list, wherever it does,
 /// and no route is when any code of the app compares or sorts by it.
