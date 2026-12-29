@@ -377,12 +377,8 @@ impl Plan {
         };
         let known = of_version.is_some();
         let hands_over = |id: &str| known && !done.contains_key(id) && !with_session.contains(id);
-        // What stops a route with a session of the app's own at a value of the app's: nobody answers.
-        let unanswered = if own_session {
-            crate::open_stops::anywhere(&analysis.app)
-        } else {
-            BTreeMap::new()
-        };
+        // What stops a route at a value of the app's: nobody answers where PHP doesn't get the request.
+        let unanswered = crate::open_stops::anywhere(&analysis.app);
         let of_version = of_version.cloned().unwrap_or_default();
         let mut handed: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut stopping: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -390,12 +386,12 @@ impl Plan {
             let id = connector::route_id(&r.methods, r.domain.as_deref(), &r.uri);
             if let Some(whys) = stops.get(&id)
                 && hands_over(&id)
-                // What stops it once PHP can't start over is why it is PHP's.
-                let whys = done.get(&id).filter(|_| known).unwrap_or(whys);
                 && !hidden(r)
             {
                 handed.insert(id.clone(), whys.clone());
             } else if let Some(whys) = stops.get(&id) {
+                // What stops it once PHP can't start over is why it is PHP's.
+                let whys = done.get(&id).filter(|_| known).unwrap_or(whys);
                 stopping
                     .entry(format!("route:{}", r.label()))
                     .or_default()
@@ -609,9 +605,7 @@ impl Plan {
                 if reads[i] {
                     why.push(INPUT.to_owned());
                 }
-                if t.session {
-                    why.extend(unanswered.get(&t.id).into_iter().flatten().cloned());
-                }
+                why.extend(unanswered.get(&t.id).into_iter().flatten().cloned());
                 if !why.is_empty() {
                     let route = t.id.clone();
                     plan.summary.may_answer_501.push(RouteWhy { route, why });
@@ -708,7 +702,7 @@ pub(crate) fn summary(routes: &report::PhpRoutes) -> String {
         String::new()
     } else {
         format!(
-            " ({} at input only PHP can judge, {} at a stored value, an answer or an error only PHP handles): the app has a session of its own, which PHP doesn't know; `--session php` shares PHP's",
+            " ({} at input only PHP can judge, {} at a stored value, an answer or an error only PHP handles): PHP doesn't get these requests; where the app has a session of its own, `--session php` shares PHP's",
             with(false),
             with(true)
         )

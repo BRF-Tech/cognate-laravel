@@ -33,6 +33,8 @@ Generate again for what is below.
   now. Such a request goes to PHP, or the route is PHP's from the start.
 - **A value an `encrypted` cast can't decrypt, in Go.** It answered `501`, or left the route to PHP. The app now raises
   PHP's `DecryptException` with PHP's message, which the app's code can catch; uncaught it answers `500`, as in Rust.
+- **"May still answer 501" in the report.** `may_answer_501` had only routes with a session. It left out the others that
+  can stop at a stored value, such as a far date, where the app sends PHP no request. They are counted now.
 
 ## 0.1.0-beta.2 (2026-12-29)
 

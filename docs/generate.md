@@ -1392,13 +1392,13 @@ too, under a comment of its own: for some requests there only PHP's router can t
   `--untranslated=501`.
 - **When no route is left to PHP,** the app looks at the input all the same. A route with a session is the
   exception: PHP doesn't know the app's own session, so that input answers 501 unless you generate with
-  `--session php`. So does a value its code can't take as PHP does: a stored date past the year 9999, a JSON column
-  with a number past a float's range, `NaN` in a JSON answer, the text of a caught driver error. The command says
-  how many routes that may be.
+  `--session php`. A value its code can't take as PHP does answers 501 too, with a session or without: a stored date
+  past the year 9999, a JSON column with a number past a float's range, `NaN` in a JSON answer, the text of a caught
+  driver error. The command says how many routes that may be.
 - **The report.** Such a route is `forwarded`, with the reason first. `routes.php` has how many there are, which of
   them are translated (`translated`), the app's own routes on PHP's list (`listed_too`), the ones whose input it
-  looks at first (`looked_at`), the ones with code known to stop (`may_stop`), and the app's routes that may still answer 501 (`may_answer_501`: only
-  the ones with a session, when no route is PHP's). The command prints them. `looked_at` may be longer for Go: Laravel Go
+  looks at first (`looked_at`), the ones with code known to stop (`may_stop`), and the app's routes that may still answer 501 (`may_answer_501`:
+  PHP doesn't get their requests). The command prints them. `looked_at` may be longer for Go: Laravel Go
   reads the body of every request before the route's code runs, so the app looks at the health page and a disk's files too.
 - **Services.** A route that calls a service of yours is the app's when nothing in the service, or in what it runs,
   can answer 501: an integer that may overflow, a number the PHP versions you admit treat differently, a setting that
