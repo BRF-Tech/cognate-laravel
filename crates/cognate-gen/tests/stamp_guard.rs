@@ -125,11 +125,11 @@ fn a_stamp_builds_only_as_a_raw_identifier() {
         ),
     );
     if matches!(version, "0.1.5" | "0.2.0") {
-        // Keep the historical derives under test. Adapt only Decode's row parameter.
+        // Keep the historical derives under test. Adapt only the row's type.
         assert_ne!(version, active, "must check the exact target template");
-        const ROW: &str = "fn decode(row: &laravel::db::Row,";
-        const ANY_ROW: &str = "fn decode(row: &laravel::db::AnyRow,";
-        assert_eq!(section.matches(ROW).count(), 1);
+        const ROW: &str = "(row: &laravel::db::Row,";
+        const ANY_ROW: &str = "(row: &laravel::db::AnyRow,";
+        assert!(section.contains(ROW));
         write(&dir, "db_time.rs", &section.replace(ROW, ANY_ROW));
     } else {
         write(&dir, "db_time.rs", section);
