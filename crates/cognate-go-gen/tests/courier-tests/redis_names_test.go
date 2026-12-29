@@ -121,8 +121,8 @@ func TestQueuedJobsHaveRedisNamesOfTheirOwn(t *testing.T) {
 	}
 }
 
-// TestAPrefixWithAColonNamesTables: the prefix as the Redis keys have it, with a character a table's name can't.
-func TestAPrefixWithAColonNamesTables(t *testing.T) {
+// TestQueuedJobsHaveTablesOfAnyPrefix: the prefix as the Redis keys have it, with a character a table's name can't.
+func TestQueuedJobsHaveTablesOfAnyPrefix(t *testing.T) {
 	t.Setenv("COGNATE_QUEUE_PREFIX", "acme.shop:")
 	env := config.ReadEnv(t.TempDir())
 	cfg := config.FromEnv(env)

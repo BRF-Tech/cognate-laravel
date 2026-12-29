@@ -154,6 +154,7 @@ if [[ $name == courier-app ]]; then
     app/bootstrap:TestQueuedJobsOnAnUnknownConnectionFailAsPHP
     app/bootstrap:TestQueuedJobsWithoutAQueueNameTakeTheConnections
     app/php:TestQueuedJobsNameTheirWorker
+    app/php:TestQueuedJobsHaveTablesOfAnyPrefix
     app/php:TestQueuedJobsDecodePartnerResponses
     app/php:TestQueuedJobsDecodePartnerResponsesTruncatedZstd
     app/php:TestQueuedJobsDecompressionLimit
