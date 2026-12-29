@@ -351,6 +351,27 @@ both_sides() {
         same "both apps' migrate:fresh ($i)"
     done
 
+    # Two of each app at once, as when several containers of a deployment start, on an empty database and on PHP's.
+    for i in empty php; do
+        for n in 1 2 3; do
+            create many
+            [[ $i == empty ]] || { full; keep; }
+            for who in rust go; do for late in a b; do open "$who" "migrate-$late" migrate --force; done; done
+            for who in rust go; do
+                for late in a b; do
+                    pid=${side_pids[$who-migrate-$late]}
+                    unset "side_pids[$who-migrate-$late]"
+                    wait "$pid" || { cp "$out/$who-migrate-$late.log" "$out/said"; wrong "one of four migrates at once failed, $who's ($i database, $n)"; }
+                done
+                own=${prefix[$who]}
+                queue_there 4 "four migrates at once ($i database)"
+            done
+            : > "$out/said"
+            [[ $(ask "select count(*) from migrations") == $(ask "select count(distinct migration) from migrations") ]] || wrong "a migration ran twice ($i database, $n)"
+            [[ $i == empty ]] || same "four migrates at once"
+        done
+    done
+
     # One .env for both, with a prefix of its own.
     create prefix
     full
