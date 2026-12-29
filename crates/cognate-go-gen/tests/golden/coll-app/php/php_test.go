@@ -5128,15 +5128,36 @@ func TestIntegersStopAtTheirEnd(t *testing.T) {
 
 // TestTheSessionCookieIsTheAppsOwn: PHP's name in PHP's `.env` isn't taken.
 func TestTheSessionCookieIsTheAppsOwn(t *testing.T) {
-	for _, c := range []struct{ set, own, want string }{
-		{"", "", "app_go_session"},
-		{"harbour-session", "", "app_go_session"},
-		{"boats", "", "boats"},
-		{"boats", "harbour-session", "harbour-session"},
+	for _, c := range []struct{ name, phps, set, own, want string }{
+		{"Harbour", "harbour-session", "", "", "app_go_session"},
+		{"Harbour", "harbour-session", "harbour-session", "", "app_go_session"},
+		{"Harbour", "harbour-session", "boats", "", "boats"},
+		{"Harbour", "harbour-session", "boats", "harbour-session", "harbour-session"},
+		{"AppGo", "", "", "", "app_go_session_cognate"},
+		{"Harbour", "app_go_session", "app_go_session", "", "app_go_session_cognate"},
+		{"App Go", "app-go-session", "", "", "app_go_session_cognate"},
+	} {
+		t.Setenv("APP_NAME", c.name)
+		t.Setenv("SESSION_COOKIE", c.set)
+		t.Setenv("COGNATE_SESSION_COOKIE", c.own)
+		if got := OwnSessionCookie(config.ReadEnv(t.TempDir()), c.phps, ""); got != c.want {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+}
+
+// TestTheSessionCookieIsntPHPsNow: PHP's name now isn't the one php-facts read.
+func TestTheSessionCookieIsntPHPsNow(t *testing.T) {
+	t.Setenv("APP_NAME", "Harbour")
+	for _, c := range []struct{ set, own, now, want string }{
+		{"", "", "boats-session", "app_go_session"},
+		{"boats-session", "", "boats-session", "app_go_session"},
+		{"", "", "app_go_session", "app_go_session_cognate"},
+		{"harbour-session", "", "app_go_session", "app_go_session_cognate"},
 	} {
 		t.Setenv("SESSION_COOKIE", c.set)
 		t.Setenv("COGNATE_SESSION_COOKIE", c.own)
-		if got := OwnSessionCookie(config.ReadEnv(t.TempDir()), "harbour-session"); got != c.want {
+		if got := OwnSessionCookie(config.ReadEnv(t.TempDir()), "harbour-session", c.now); got != c.want {
 			t.Errorf("%+v: %q", c, got)
 		}
 	}

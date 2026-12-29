@@ -18,7 +18,7 @@
 //! `storage/framework/cognate_sessions`, as each app deletes what it takes for expired in its directory.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use laravel::config::Config;
 use laravel::config::cache::StoreConfig;
@@ -133,14 +133,66 @@ pub fn configure(config: &mut Config, redis: bool) {
 }
 
 /// The name of this app's session cookie: `COGNATE_SESSION_COOKIE` as it is, or `SESSION_COOKIE` where it
-/// isn't PHP's name, which PHP's `.env` may set.
-pub fn session_cookie(env: impl Fn(&str) -> Option<String>) -> String {
+/// isn't PHP's name, which PHP's `.env` may set. PHP makes its own name of `APP_NAME`, and that may be this
+/// app's too.
+///
+/// `now`: the name PHP's cookie has now, where it is known ([`ask_php`]). It counts before the one php-facts read.
+pub fn session_cookie(env: impl Fn(&str) -> Option<String>, now: Option<&str>) -> String {
     let named = |name| env(name).filter(|value| !value.is_empty());
-    named("COGNATE_SESSION_COOKIE")
-        .or_else(|| {
-            named("SESSION_COOKIE").filter(|name| Some(name.as_str()) != PHP_SESSION_COOKIE)
-        })
-        .unwrap_or_else(|| SESSION_COOKIE.to_owned())
+    if let Some(name) = named("COGNATE_SESSION_COOKIE") {
+        return name;
+    }
+    let app_name = named("APP_NAME").map(|name| name + "session");
+    let taken = [PHP_SESSION_COOKIE, app_name.as_deref()];
+    let own = if taken.into_iter().flatten().any(like_this_apps) {
+        format!("{SESSION_COOKIE}_cognate")
+    } else {
+        SESSION_COOKIE.to_owned()
+    };
+    let name = named("SESSION_COOKIE")
+        .filter(|name| Some(name.as_str()) != PHP_SESSION_COOKIE)
+        .unwrap_or_else(|| own.clone());
+    if Some(name.as_str()) != now {
+        return name;
+    }
+    let other = if own == name {
+        format!("{name}_cognate")
+    } else {
+        own
+    };
+    NOTES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(format!(
+            "cognate: PHP's session cookie is `{name}` now, which would be this app's too, so this app's is `{other}`. php-facts read another name: run it again and generate again."
+        ));
+    other
+}
+
+static PHP_NOW: OnceLock<String> = OnceLock::new();
+
+/// The name of PHP's session cookie, as `ask` got it from PHP when this app started to serve.
+pub fn ask_php(ask: impl FnOnce(&laravel::config::Env) -> Option<String>) {
+    if crate::php_tables::command() == "serve"
+        && let Some(name) = ask(&laravel::config::Env::from_process())
+    {
+        let _ = PHP_NOW.set(name);
+    }
+}
+
+pub(crate) fn php_now() -> Option<&'static str> {
+    PHP_NOW.get().map(String::as_str)
+}
+
+/// Laravel's versions write `App Rust` in several ways: `app_rust_session`, `app-rust-session`.
+fn like_this_apps(name: &str) -> bool {
+    let letters = |name: &str| {
+        name.chars()
+            .filter(char::is_ascii_alphanumeric)
+            .collect::<String>()
+            .to_ascii_lowercase()
+    };
+    letters(name) == letters(SESSION_COOKIE)
 }
 
 /// `LOG_CHANNEL` for laravel-rust, where PHP's `.env` names a channel it doesn't have: a new Laravel

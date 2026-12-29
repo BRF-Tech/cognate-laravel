@@ -13161,7 +13161,11 @@ fn a_database_queue_has_its_own_tables() {
         &["batch_id", "job_id", "status"],
     ));
     tables.push(table("other_jobs", &["id"]));
-    for name in ["cognate_sessions", "cognate_go_cache", "cognate_cache_locks"] {
+    for name in [
+        "cognate_sessions",
+        "cognate_go_cache",
+        "cognate_cache_locks",
+    ] {
         tables.push(own_store(name));
     }
     let saved = tempfile::tempdir().unwrap();
@@ -13248,7 +13252,8 @@ fn a_table_of_phps_with_the_name_of_the_apps_own_stops_the_generator() {
     };
     let schema = std::fs::read_to_string(path).unwrap();
     let saved = tempfile::tempdir().unwrap();
-    let column = |name: &str, ty: &str| serde_json::json!({"name": name, "type": ty, "nullable": false});
+    let column =
+        |name: &str, ty: &str| serde_json::json!({"name": name, "type": ty, "nullable": false});
     let edited = |name: &str, edit: &dyn Fn(&mut Vec<serde_json::Value>)| {
         let mut table = own_store(name);
         edit(table["columns"].as_array_mut().unwrap());

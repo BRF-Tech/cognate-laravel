@@ -1,4 +1,3 @@
-
 //! PHP's tables, on a database both apps use. `migrate` leaves them as they are: the base migration
 //! creates the tables of [`TABLES`] where none of them is there, and nothing where all are.
 //! `migrate:fresh` is laravel-rust's, and drops every table of the database whoever made it, so this app
@@ -26,12 +25,14 @@ pub fn command() -> String {
 pub(crate) fn command_of(args: impl IntoIterator<Item = String>) -> String {
     let global = |arg: &str| match arg.strip_prefix("--") {
         Some(long) => matches!(long, "no-interaction" | "quiet" | "verbose"),
-        None => arg
-            .strip_prefix('-')
-            .is_some_and(|flags| !flags.is_empty() && flags.chars().all(|flag| "nqv".contains(flag))),
+        None => arg.strip_prefix('-').is_some_and(|flags| {
+            !flags.is_empty() && flags.chars().all(|flag| "nqv".contains(flag))
+        }),
     };
     match args.into_iter().find(|arg| !global(arg)) {
-        Some(arg) if matches!(arg.as_str(), "-h" | "--help" | "-V" | "--version") => "help".to_owned(),
+        Some(arg) if matches!(arg.as_str(), "-h" | "--help" | "-V" | "--version") => {
+            "help".to_owned()
+        }
         Some(arg) if !arg.starts_with('-') => arg,
         _ => "serve".to_owned(),
     }

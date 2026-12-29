@@ -87,10 +87,7 @@ impl Target for LaravelRust {
         if app.bridge.leaves_routes {
             add("src/php_touched.rs", super::marks::touched_rs());
         }
-        add(
-            "src/main.rs",
-            main_rs(app),
-        );
+        add("src/main.rs", main_rs(app));
         add(
             "src/php_tables.rs",
             format!(

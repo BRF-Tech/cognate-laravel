@@ -51,9 +51,9 @@ func TestQuietSessionNeedsUnchangedLocalState(t *testing.T) {
 	}
 }
 
-// TestALatePageHasTheSessionsToken: PHP may give the session another token while a page runs, whose touch had
-// the one before.
-func TestALatePageHasTheSessionsToken(t *testing.T) {
+// TestALatePageLeavesTheBrowsersToken: PHP may give the session another token while a page runs, and its cookie
+// is newer than this page's. No page asks PHP twice for it.
+func TestALatePageLeavesTheBrowsersToken(t *testing.T) {
 	const appKey = "base64:ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="
 	key, err := bridge.DeriveKey(appKey)
 	if err != nil {
@@ -62,12 +62,8 @@ func TestALatePageHasTheSessionsToken(t *testing.T) {
 	var asked []string
 	id := strings.Repeat("i", 40)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		endpoint := strings.TrimPrefix(r.URL.Path, "/_cognate-bridge/")
-		asked = append(asked, endpoint)
+		asked = append(asked, strings.TrimPrefix(r.URL.Path, "/_cognate-bridge/"))
 		body := `{"ok":true,"result":{"id":"` + id + `","token":"first","xsrf":true,"config":{"cookie":"php_session","lifetime":120,"path":"/","http_only":true}}}`
-		if endpoint == "session/write" {
-			body = `{"ok":true,"result":{"cookie":null,"id":"` + id + `","token":"later"}}`
-		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set(bridge.HeaderSignature, key.Sign(bridge.ResponsePayload(r.Header.Get(bridge.HeaderNonce), http.StatusOK, []byte(body))))
 		_, _ = io.WriteString(w, body)
@@ -80,20 +76,26 @@ func TestALatePageHasTheSessionsToken(t *testing.T) {
 	before := Client
 	Client = client
 	defer func() { Client = before }()
+	const late = 300 * time.Millisecond
 	for _, c := range []struct {
-		takes time.Duration
-		token string
-		asked []string
+		takes         time.Duration
+		cookie, token string
 	}{
-		{0, "first", []string{"session/touch"}},
-		{latePage + 50*time.Millisecond, "later", []string{"session/touch", "session/write"}},
+		{0, "first", "first"},
+		{late, "first", ""},
+		{late, "", "first"},
 	} {
 		asked = nil
-		r := web.NewRequest(httptest.NewRequest("GET", "/", nil))
-		res := PhpSession{}.Handle(r, func(r *web.Request) *web.Response {
-			time.Sleep(c.takes)
+		req := httptest.NewRequest("GET", "/", nil)
+		if c.cookie != "" {
+			req.AddCookie(&http.Cookie{Name: "XSRF-TOKEN", Value: c.cookie})
+		}
+		res := PhpSession{}.Handle(web.NewRequest(req), func(r *web.Request) *web.Response {
+			return PreventRequestForgery{}.Handle(r, func(*web.Request) *web.Response {
+				time.Sleep(c.takes)
 
-			return web.Text("ok").WithCookie(php.XSRFCookie(r, php.SessionConfig{}, "first"))
+				return web.Text("ok")
+			})
 		})
 		token := ""
 		for _, cookie := range res.Cookies() {
@@ -101,8 +103,8 @@ func TestALatePageHasTheSessionsToken(t *testing.T) {
 				token = cookie.Value
 			}
 		}
-		if token != c.token || !slices.Equal(asked, c.asked) {
-			t.Errorf("a page of %s has the token %q after %v", c.takes, token, asked)
+		if token != c.token || !slices.Equal(asked, []string{"session/touch"}) {
+			t.Errorf("a page of %s for a browser with %q sends the token %q after %v", c.takes, c.cookie, token, asked)
 		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
@@ -64,18 +65,21 @@ var SessionKeys, FlashedKeys []string
 // after PhpSession returns. Never suppress an existing session's refresh.
 type quietKey struct{}
 
+// sameName is the name PHP's session cookie turned out to have, where this app had taken it.
+var sameName atomic.Pointer[string]
+
 func quietSession(s *session.Session, before, token string) bool {
 	return before != "" && before == s.ID() && token == s.Token() && len(s.All()) == 0 && len(s.ErrorBags()) == 0
 }
 
 var QuietSessionCookie = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 	name := config.From(r).Session.Cookie
-	if _, err := r.Cookie(name); err != http.ErrNoCookie {
-		return next(r)
-	}
+	_, err := r.Cookie(name)
 	var quiet bool
 	res := next(r.WithContext(context.WithValue(r.Context(), quietKey{}, &quiet)))
-	if quiet {
+	// One of PHP's name would replace the one PHP gave the browser.
+	same := sameName.Load()
+	if quiet && err == http.ErrNoCookie || same != nil && *same == name {
 		attached := res.Cookies()
 		for i, c := range attached {
 			if c.Name == name && c.MaxAge >= 0 {
@@ -115,11 +119,6 @@ var QuietSessionCookie = web.MiddlewareFunc(func(r *web.Request, next web.Next) 
 // (php.GuestPages), and by one more save after any other (php.RememberIntended).
 type PhpSession struct{}
 
-// latePage is how long a page takes before its session's token is asked for again. The touch has saved the
-// session before the page ran, where PHP saves it after: a request beside this one may have given it another
-// token meanwhile (regenerateToken()), and an XSRF-TOKEN with the one before would replace the browser's.
-const latePage = 250 * time.Millisecond
-
 // Handle runs the request with PHP's session started.
 func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	if Client == nil {
@@ -157,6 +156,14 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	touched, err := Client.SessionTouchUser(r, r.Cookies(), previous, peek, bridge.VisitorOf(r), ask)
 	if err != nil {
 		return web.Fail(err)
+	}
+	// Two cookies of one name: the browser keeps one of them, and every form would answer 419. The app chooses its
+	// name when it starts, and PHP may not have answered then.
+	if touched.Config != nil && r.HasSession() && touched.Config.Cookie == config.From(r).Session.Cookie {
+		sameName.Store(&touched.Config.Cookie)
+		log.Printf("cognate-go: PHP's session cookie is `%s`, and this app's has the same name: answering 500. Restart this app while PHP runs, and it takes another name. If COGNATE_SESSION_COOKIE names it, change that", touched.Config.Cookie)
+
+		return web.Fail(php.HTTP(http.StatusInternalServerError, "Server Error"))
 	}
 	// PHP found nothing to hold the session for, and has saved it. An older bridge package never does.
 	left.held = writes || stops && !touched.Released
@@ -211,9 +218,7 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	if r.HasSession() {
 		before, token = r.Session().ID(), r.Session().Token()
 	}
-	started := time.Now()
 	res := next(r)
-	late := time.Since(started) >= latePage
 	if keepFormHistory {
 		php.RememberPage(r, res)
 	}
@@ -225,7 +230,7 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 		return res
 	}
 	cfg := sessionConfig(*touched.Config)
-	id, res := left.close(r, res, touched, previous, late)
+	id, res := left.close(r, res, touched, previous)
 	if left.forget != "" {
 		res = res.WithCookie(php.ForgetCookie(r, cfg, left.forget))
 	}
@@ -241,7 +246,7 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 
 // close is StartSession::saveSession(), after the action and its error page: the one save of a
 // request that held the session, with what the handler wrote and flashed. The session's ID after it.
-func (c *closing) close(r *web.Request, res *web.Response, touched *bridge.SessionTouched, previous *bridge.PreviousURL, late bool) (string, *web.Response) {
+func (c *closing) close(r *web.Request, res *web.Response, touched *bridge.SessionTouched, previous *bridge.PreviousURL) (string, *web.Response) {
 	ops := c.ops
 	if touched.Held {
 		ops = append([]bridge.SessionOp{bridge.Remembered(touched.Kept, c.session.Asked)}, ops...)
@@ -287,19 +292,10 @@ func (c *closing) close(r *web.Request, res *web.Response, touched *bridge.Sessi
 
 		return c.endedAs.ID, res
 	}
-	again := !c.held && c.session.Remember == ""
-	if again {
-		if !late || !php.HasCookie(res, "XSRF-TOKEN") {
-			return touched.ID, res
-		}
-		// Only the token is asked for: nothing is written, and the flash stays for the page it was meant for.
-		ops, previous, seen, cookies = nil, nil, []string{}, nil
-	}
-	saved, err := Client.SessionClose(r, withSessionID(cookies, touched.Config.Cookie, touched.ID), previous, bridge.VisitorOf(r), seen, ops...)
-	if err != nil && again {
-		// The page is made, and its session was saved by the touch.
+	if !c.held && c.session.Remember == "" {
 		return touched.ID, res
 	}
+	saved, err := Client.SessionClose(r, withSessionID(cookies, touched.Config.Cookie, touched.ID), previous, bridge.VisitorOf(r), seen, ops...)
 	if err != nil {
 		return touched.ID, web.Fail(err)
 	}
@@ -393,6 +389,11 @@ type PreventRequestForgery struct {
 	Unread        bool
 }
 
+// latePage is how long a page takes before it leaves XSRF-TOKEN alone in a browser that has this one already. The
+// touch has saved the session before the page ran, where PHP saves it after: a request beside this one may have
+// given it another token meanwhile (regenerateToken()), whose cookie this page's would replace.
+const latePage = 250 * time.Millisecond
+
 // Handle checks the request before the action.
 func (m PreventRequestForgery) Handle(r *web.Request, next web.Next) *web.Response {
 	if m.Unread {
@@ -425,7 +426,9 @@ func (m PreventRequestForgery) Handle(r *web.Request, next web.Next) *web.Respon
 			return web.Fail(php.HTTP(419, "CSRF token mismatch."))
 		}
 	}
+	started := time.Now()
 	res := next(r)
+	late := time.Since(started) >= latePage
 	if !touched.XSRF || m.OriginOnly {
 		return res
 	}
@@ -440,6 +443,9 @@ func (m PreventRequestForgery) Handle(r *web.Request, next web.Next) *web.Respon
 			return web.Fail(err)
 		}
 		token = after.Token
+	}
+	if c := closingOf(r); late && token == touched.Token && (c == nil || !c.held) && php.BrowserHasToken(r, token) {
+		return res
 	}
 
 	return res.WithCookie(php.XSRFCookie(r, cfg, token))

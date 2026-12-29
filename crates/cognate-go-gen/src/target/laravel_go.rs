@@ -4574,7 +4574,12 @@ fn bootstrap(
 
     // The middleware stacks.
     s.push_str("// downFile is the file `php artisan down` writes (configure).\nvar downFile string\n\n// stacks makes Laravel Go's default middleware PHP's (laravel.go:998-1036): no\n// SecurityHeaders or TrustHosts (PHP's skeleton has neither), PHP's TrimStrings and\n// ConvertEmptyStringsToNull where the generated code reads input (php.Input), the replay shim\n// first, and the session guard of the app's user model on the web routes.\nfunc stacks(m *laravel.Middleware, cfg *config.Config) {\n\tphp.OwnSessionFiles(m, cfg)\n\tm.Global.Remove(middleware.SecurityHeaders{}, middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})\n");
-    let open: Vec<String> = app.http.down_except.iter().map(|path| quote(path)).collect();
+    let open: Vec<String> = app
+        .http
+        .down_except
+        .iter()
+        .map(|path| quote(path))
+        .collect();
     let _ = write!(
         s,
         "\t// `php artisan down` closes this app too (php/down.go). Except has the paths PHP leaves open then.\n\tm.Global.Prepend(php.Down{{File: downFile, Except: []string{{{}}}}})\n",

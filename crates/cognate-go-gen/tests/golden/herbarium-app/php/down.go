@@ -15,7 +15,12 @@ import (
 // Down closes this app where `php artisan down` closes PHP: PreventRequestsDuringMaintenance over the file
 // that command writes. A request that goes to PHP gets PHP's own answer. `--secret` and `--redirect` are PHP's
 // alone: here such a visitor gets the 503.
-type Down struct{ File string }
+type Down struct {
+	File string
+	// Except has the paths PHP's own middleware leaves open, as php-facts read them. The file has the list of
+	// the moment the command ran, and an old or edited one opens nothing PHP keeps closed.
+	Except []string
+}
 
 // DownFile is storage/framework/down under the base path, or the file COGNATE_DOWN_FILE names where PHP's
 // storage is elsewhere.
@@ -47,7 +52,7 @@ func (d Down) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil || json.Unmarshal(text, &down) != nil {
 		return Abort(http.StatusServiceUnavailable, "Service Unavailable")
 	}
-	if len(down.Except) > 0 && r.Is(down.Except...) {
+	if len(down.Except) > 0 && len(d.Except) > 0 && r.Is(down.Except...) && r.Is(d.Except...) {
 		return next(r)
 	}
 	status := down.Status

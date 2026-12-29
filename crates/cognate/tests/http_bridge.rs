@@ -653,7 +653,11 @@ async fn the_name_of_phps_session_cookie_is_asked_before_the_app_starts() {
             Some(("COGNATE_BRIDGE_SESSION_COOKIE", "named")),
             Some("named"),
         ),
-        (Some(&url), Some(("COGNATE_BRIDGE_BOOT_CHECK", "false")), None),
+        (
+            Some(&url),
+            Some(("COGNATE_BRIDGE_BOOT_CHECK", "false")),
+            None,
+        ),
         (Some(&closed), None, None),
         (None, None, None),
     ] {

@@ -4,5 +4,6 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     app::own_stores::started();
+    app::own_stores::ask_php(cognate::php_session_cookie);
     app::configure().run()
 }

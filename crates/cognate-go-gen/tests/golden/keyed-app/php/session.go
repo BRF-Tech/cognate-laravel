@@ -263,6 +263,14 @@ func XSRFHeaderToken(encrypter *crypt.Encrypter, header string) string {
 	return value[41:]
 }
 
+// BrowserHasToken reports whether the request's own XSRF-TOKEN cookie has this token. EncryptCookies has
+// decrypted it, and left one out that this key can't read.
+func BrowserHasToken(r *web.Request, token string) bool {
+	c, err := r.Cookie("XSRF-TOKEN")
+
+	return err == nil && token != "" && TokensMatch(token, c.Value)
+}
+
 // TokensMatch is PreventRequestForgery::tokensMatch(): both are text and hash_equals() them, in
 // constant time.
 func TokensMatch(sessionToken string, token any) bool {

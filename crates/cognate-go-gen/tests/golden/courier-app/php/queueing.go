@@ -575,7 +575,7 @@ func QueueConfigured(cfg *config.Config, env *config.Env, database string) {
 		return connection
 	}
 	earlier := env.String("COGNATE_QUEUE_PREFIX", "cognate_")
-	prefix := earlier + queueMark
+	prefix := tablePrefix(earlier) + queueMark
 	cfg.Cache.Prefix += queueMark
 	redis := configureRedis(cfg, env)
 	for name, conn := range cfg.Queue.Connections {
@@ -634,6 +634,18 @@ func QueueConfigured(cfg *config.Config, env *config.Env, database string) {
 		// Laravel Go sends every job to the default connection in this environment.
 		queueTables.fixed = cfg.Queue.Default
 	}
+}
+
+// tablePrefix is prefix as a table's name takes it: `_` for whatever isn't an ASCII letter, a digit or `_`. Redis
+// keys keep it as it is, and there it usually ends in `:`.
+func tablePrefix(prefix string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
+			return r
+		}
+
+		return '_'
+	}, prefix)
 }
 
 // CreateQueueTables is the migration of the queue's tables. It tells of jobs in the tables that

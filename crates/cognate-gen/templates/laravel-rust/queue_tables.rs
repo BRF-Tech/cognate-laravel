@@ -1,4 +1,3 @@
-
 //! The tables of this app's `database` queue: its own, never PHP's. Laravel Rust's jobs hold their
 //! times as timestamps where PHP's `jobs` table has integers, and neither side's worker can read the
 //! other's payload, so the two sides can't share a table. `COGNATE_QUEUE_PREFIX` names them

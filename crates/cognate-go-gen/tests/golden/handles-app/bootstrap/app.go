@@ -54,7 +54,7 @@ func Options() laravel.Options {
 // the tables of its own sessions or cache, and one that can't send its routes' jobs, which no request
 // finds out. It makes no services.
 func start(_ *config.Env, app *laravel.App) any {
-	php.KeepTables(app, migrations.All, migrations.Tables)
+	php.KeepTables(app, migrations.All, migrations.Tables, php.SQLite{Driver: sqlite.Driver})
 	php.StartStores(app)
 
 	return nil
@@ -93,7 +93,7 @@ func configure(cfg *config.Config, env *config.Env) {
 	_ = env.Export()
 	// This app's own sessions and cache, away from PHP's tables (php/stores.go).
 	php.StoresConfigured(cfg, env.String("REDIS_URL", "") != "", php.Stores{Sessions: false, Queue: false, TextUsers: false})
-	cfg.Session.Cookie = php.OwnSessionCookie(env, "laravel-session")
+	cfg.Session.Cookie = php.OwnSessionCookie(env, "laravel-session", "")
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	downFile = php.DownFile(cfg, env)
 	php.LaravelMajor = 13
@@ -142,8 +142,8 @@ var downFile string
 func stacks(m *laravel.Middleware, cfg *config.Config) {
 	php.OwnSessionFiles(m, cfg)
 	m.Global.Remove(middleware.SecurityHeaders{}, middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
-	// `php artisan down` closes this app too (php/down.go).
-	m.Global.Prepend(php.Down{File: downFile})
+	// `php artisan down` closes this app too (php/down.go). Except has the paths PHP leaves open then.
+	m.Global.Prepend(php.Down{File: downFile, Except: []string{}})
 	// PHP's CORS headers (php/cors.go).
 	m.Global.Remove(middleware.HandleCORS{})
 	m.Global.Prepend(php.CORS{Paths: []string{"api/*", "sanctum/csrf-cookie"}, MaxAge: "0"})

@@ -219,9 +219,9 @@ impl DbSchema {
                 self.tables
                     .iter()
                     .filter(|t| {
-                        OWN_STORES
-                            .iter()
-                            .any(|(name, columns)| t.name == *name && is_own_store(&self.driver, t, columns))
+                        OWN_STORES.iter().any(|(name, columns)| {
+                            t.name == *name && is_own_store(&self.driver, t, columns)
+                        })
                     })
                     .map(|t| t.name.clone()),
             )
