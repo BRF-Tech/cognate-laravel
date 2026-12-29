@@ -181,6 +181,54 @@ loses_its_lock() {
     said "can't take its lock" "no server"
 }
 
+# fresh_loses_its_lock: the lock's connection breaks while migrate:fresh looks for PHP's tables. Another app may
+# have the lock by then, so nothing is dropped.
+fresh_loses_its_lock() {
+    local breaker
+    ask "insert into parcels (status) values ('kept')"
+    case $on in
+    pgsql)
+        "$pgbin/psql" -qd "$DB_DATABASE" > "$out/breaker.log" 2>&1 <<'SQL' &
+begin;
+lock table migrations;
+do $$
+declare holder int;
+begin
+    for i in 1..200 loop
+        select pid into holder from pg_locks where locktype = 'advisory' and granted
+            and database = (select oid from pg_database where datname = current_database())
+            and (classid::bigint << 32) + objid::bigint = 27988512718550117;
+        if holder is not null and exists (select 1 from pg_locks where relation = 'migrations'::regclass and not granted) then
+            perform pg_terminate_backend(holder, 5000);
+            return;
+        end if;
+        perform pg_sleep(0.05);
+    end loop;
+    raise exception 'no migrate:fresh waits for its rows';
+end $$;
+commit;
+SQL
+        ;;
+    mysql)
+        root "$DB_DATABASE" > "$out/breaker.log" 2>&1 <<SQL &
+lock tables migrations write;
+select sleep(4);
+set @holder = is_used_lock(left('cognate_migrate:$DB_DATABASE', 64));
+kill @holder;
+select sleep(0.1);
+unlock tables;
+SQL
+        ;;
+    esac
+    breaker=$!
+    sleep 1
+    if app migrate:fresh --force; then wrong "migrate:fresh ran without its lock"; fi
+    said "lost its lock" "migrate:fresh without its lock"
+    wait "$breaker" || { cat "$out/breaker.log"; wrong "the lock of migrate:fresh can't be taken away"; }
+    count parcels 1 "migrate:fresh without its lock"
+    queue_there 4 "migrate:fresh without its lock"
+}
+
 # build <target>: the application for the database in use, into $made, and its $program.
 build() {
     made=$out/made-$1
@@ -445,6 +493,11 @@ both_sides() {
     said "\`acme_go_jobs\` isn't there" "the start without the queue's tables"
     for i in jobs failed_jobs job_batches job_batch_jobs; do ask "alter table ${q}acme:go_$i$q rename to acme_go_$i"; done
     COGNATE_QUEUE_PREFIX=acme: side go migrate --force || wrong "go can't migrate after the renames"
+    # The names of the Go app with `acme:`.
+    for i in migrate serve; do
+        if COGNATE_QUEUE_PREFIX=acme.go: side rust $i; then wrong "rust takes the Go app's tables ($i)"; fi
+        said '`acme_go_jobs`' "the prefix acme.go: ($i)"
+    done
     if [[ $on == pgsql ]]; then
         # 0.1.0-beta.2 of the Rust app took `old.` for a schema.
         ask 'create schema old'
@@ -693,6 +746,14 @@ for on in sqlite pgsql mysql; do
         app migrate:fresh --force || wrong "migrate:fresh failed on a database of its own"
         count parcels 0 "migrate:fresh on its own database"
         queue_there 4 "migrate:fresh on its own database"
+        [[ $on == sqlite ]] || fresh_loses_its_lock
+        if [[ $on-$target == mysql-go ]]; then
+            # One connection for its lock, one for Laravel Go's and one for the migration.
+            root <<< "ALTER USER 'kept'@'%' WITH MAX_USER_CONNECTIONS 2"
+            if app migrate --force; then wrong "migrate ran with 2 connections"; fi
+            root <<< "ALTER USER 'kept'@'%' WITH MAX_USER_CONNECTIONS 0"
+            said "needs 3 connections" "2 connections"
+        fi
         echo "ROUND $on-$target done, failed=$failed"
     done
 done

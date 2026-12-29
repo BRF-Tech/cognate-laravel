@@ -63,8 +63,9 @@ func TestTheAppsCookieIsntPHPsNow(t *testing.T) {
 	}
 }
 
-// TestPHPsCookieIsKnownLate: PHP answers after the app has started, with the name the app has taken. Never a page
-// with two cookies of one name, whose form would answer 419.
+// TestPHPsCookieIsKnownLate: PHP answers after the app has started, with the name the app has taken. The browser
+// gets no session cookie before that, and PHP's alone after it, so its form isn't a 419. An app started then takes
+// another name, and the browser goes from one to the other with PHP's session.
 func TestPHPsCookieIsKnownLate(t *testing.T) {
 	var asked []string
 	address, err := url.Parse(php(t, &asked))
@@ -82,12 +83,52 @@ func TestPHPsCookieIsKnownLate(t *testing.T) {
 		proxy.ServeHTTP(w, r)
 	}))
 	t.Cleanup(late.Close)
-	app, err := start(t, late.URL, map[string]string{"SESSION_COOKIE": "php_session"})
+	settings := map[string]string{"SESSION_COOKIE": "php_session"}
+	first, err := start(t, late.URL, settings)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if name := first.Config().Session.Cookie; name != "php_session" {
+		t.Errorf("without PHP the app's session cookie is %q", name)
+	}
+	if res := page(first); res.StatusCode < 500 || len(res.Cookies()) != 0 {
+		t.Errorf("a page without PHP: %d with %v", res.StatusCode, res.Cookies())
+	}
 	up.Store(true)
-	if res := page(app); res.StatusCode != http.StatusInternalServerError || len(res.Cookies()) != 0 {
-		t.Errorf("a page: %d with %v", res.StatusCode, res.Cookies())
+	second := func() *laravel.App {
+		app, err := start(t, late.URL, settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return app
+	}
+	for name, app := range map[string]*laravel.App{"the one started before PHP": first, "one started after it": second()} {
+		res := page(app)
+		var sessions []*http.Cookie
+		for _, c := range res.Cookies() {
+			if c.Name != "XSRF-TOKEN" {
+				sessions = append(sessions, c)
+			}
+		}
+		if res.StatusCode != http.StatusOK || len(sessions) != 1 || sessions[0].Name != "php_session" {
+			t.Errorf("%s: a page: %d with %v", name, res.StatusCode, res.Cookies())
+
+			continue
+		}
+		req := httptest.NewRequest(http.MethodPost, "http://localhost/notes", strings.NewReader("title=short"))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("X-CSRF-TOKEN", token)
+		req.AddCookie(sessions[0])
+		rec := httptest.NewRecorder()
+		app.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: its form: %d", name, rec.Code)
+		}
+	}
+	// PHP goes away again.
+	up.Store(false)
+	if res := page(first); res.StatusCode < 500 || len(res.Cookies()) != 0 {
+		t.Errorf("a page after PHP: %d with %v", res.StatusCode, res.Cookies())
 	}
 }

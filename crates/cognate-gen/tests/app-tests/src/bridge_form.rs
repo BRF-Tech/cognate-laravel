@@ -31,6 +31,9 @@ const PENDING: &str = "pending";
 /// The browser whose pages take a while.
 const SLOW: &str = "slow";
 
+/// The browser whose touch finds no PHP.
+const AWAY: &str = "away";
+
 /// The browser of the other test, which runs beside the first one: `ASKED` leaves it out.
 const OTHER_TEST: &str = "another test";
 
@@ -107,6 +110,9 @@ impl PhpBridge for Php {
                     ..SessionTouched::default()
                 })
             });
+        }
+        if visitor.user_agent == AWAY {
+            return Box::pin(async { Err(BridgeError::Transport("no PHP".to_owned())) });
         }
         if visitor.user_agent != OTHER_TEST {
             ASKED.lock().unwrap().push(Asked::Touch(ask.hold));
@@ -304,15 +310,9 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         json!({"title": ["The title field is required."]})
     );
 
-    // A page that took a while leaves the token alone that the browser has: the session may have a newer one by
-    // then. PHP isn't asked again.
+    // Every page renews `XSRF-TOKEN`, as in PHP: otherwise the cookie ends before the session does.
     let mut kept = None;
-    for (agent, has, sent) in [
-        ("quick", false, true),
-        ("quick", true, true),
-        (SLOW, true, false),
-        (SLOW, false, true),
-    ] {
+    for (agent, has) in [("quick", false), ("quick", true), (SLOW, true)] {
         asked();
         let mut request = app
             .request(Method::GET, "/notes/list")
@@ -326,7 +326,7 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         assert_eq!(page.status().as_u16(), 200);
         assert_eq!(asked(), [Asked::Touch(false)]);
         let token = page.cookie("XSRF-TOKEN");
-        assert_eq!(token.as_deref(), sent.then_some(TOKEN), "{agent}, has it: {has}");
+        assert_eq!(token.as_deref(), Some(TOKEN), "{agent}, has it: {has}");
         // As the browser keeps it, encrypted.
         kept = kept.or_else(|| {
             let cookies = page.headers().get_all("set-cookie");
@@ -351,16 +351,25 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
     assert_eq!(RAN.load(Ordering::SeqCst), 0, "the page ran without its flash");
 }
 
-/// Never a page with two cookies of one name, whose form would answer 419.
+/// Never two cookies of one name, whose form would answer 419, and none before PHP has said how its own is called.
 #[laravel::test(app = same_name_app)]
-async fn the_name_of_php_s_session_cookie_is_refused(app: laravel::Application) {
-    let page = app
-        .request(Method::GET, "/notes/new")
-        .header("host", "localhost")
-        .header("accept", "text/html")
-        .header("user-agent", OTHER_TEST)
-        .await;
-    assert_eq!(page.status().as_u16(), 500);
-    // This app's own neither, which would replace PHP's in the browser.
-    assert_eq!(page.headers().get("set-cookie"), None);
+async fn only_php_s_cookie_has_its_name(app: laravel::Application) {
+    for (agent, status, phps) in [
+        (AWAY, 502, None),
+        (OTHER_TEST, 200, Some("i".repeat(40))),
+        (AWAY, 502, None),
+    ] {
+        let page = app
+            .request(Method::GET, "/notes/new")
+            .header("host", "localhost")
+            .header("accept", "text/html")
+            .header("user-agent", agent)
+            .await;
+        assert_eq!(page.status().as_u16(), status, "{agent}");
+        let cookies = page.headers().get_all("set-cookie").iter();
+        let sessions =
+            cookies.filter(|c| c.to_str().is_ok_and(|c| c.starts_with("php_session=")));
+        assert_eq!(sessions.count(), usize::from(phps.is_some()), "{agent}");
+        assert_eq!(page.cookie("php_session"), phps, "{agent}");
+    }
 }

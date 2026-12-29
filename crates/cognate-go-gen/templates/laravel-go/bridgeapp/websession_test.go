@@ -51,9 +51,9 @@ func TestQuietSessionNeedsUnchangedLocalState(t *testing.T) {
 	}
 }
 
-// TestALatePageLeavesTheBrowsersToken: PHP may give the session another token while a page runs, and its cookie
-// is newer than this page's. No page asks PHP twice for it.
-func TestALatePageLeavesTheBrowsersToken(t *testing.T) {
+// TestEveryPageRenewsTheToken: as in PHP, also after a slow page and where the browser has the token already.
+// Otherwise the cookie ends before the session does. No page asks PHP twice for it.
+func TestEveryPageRenewsTheToken(t *testing.T) {
 	const appKey = "base64:ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="
 	key, err := bridge.DeriveKey(appKey)
 	if err != nil {
@@ -78,12 +78,12 @@ func TestALatePageLeavesTheBrowsersToken(t *testing.T) {
 	defer func() { Client = before }()
 	const late = 300 * time.Millisecond
 	for _, c := range []struct {
-		takes         time.Duration
-		cookie, token string
+		takes  time.Duration
+		cookie string
 	}{
-		{0, "first", "first"},
-		{late, "first", ""},
-		{late, "", "first"},
+		{0, "first"},
+		{late, "first"},
+		{late, ""},
 	} {
 		asked = nil
 		req := httptest.NewRequest("GET", "/", nil)
@@ -103,7 +103,7 @@ func TestALatePageLeavesTheBrowsersToken(t *testing.T) {
 				token = cookie.Value
 			}
 		}
-		if token != c.token || !slices.Equal(asked, []string{"session/touch"}) {
+		if token != "first" || !slices.Equal(asked, []string{"session/touch"}) {
 			t.Errorf("a page of %s for a browser with %q sends the token %q after %v", c.takes, c.cookie, token, asked)
 		}
 	}
