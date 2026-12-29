@@ -15004,45 +15004,134 @@ fn every_way_to_write_a_row_counts_before_a_stop() {
     let crew = "$crew = Crew::query()->orderBy('id')->firstOrFail();";
     let parcel = "$parcel = Parcel::query()->orderBy('id')->firstOrFail();";
     let gone = "$crew = Crew::withTrashed()->orderBy('id')->firstOrFail();";
+    let drill = "$drill = Drill::query()->orderBy('id')->firstOrFail();";
     let writes: &[(&str, &str, &str)] = &[
         ("attach", band, "$band->skills()->attach(1);"),
         ("detach", band, "$band->skills()->detach(1);"),
         ("detachAll", band, "$band->skills()->detach();"),
         ("sync", band, "$band->skills()->sync([1]);"),
-        ("syncWithoutDetaching", band, "$band->skills()->syncWithoutDetaching([1]);"),
-        ("syncWithPivotValues", band, "$band->trainings()->syncWithPivotValues([1], ['skill_id' => 1]);"),
+        (
+            "syncWithoutDetaching",
+            band,
+            "$band->skills()->syncWithoutDetaching([1]);",
+        ),
+        (
+            "syncWithPivotValues",
+            band,
+            "$band->trainings()->syncWithPivotValues([1], ['skill_id' => 1]);",
+        ),
         ("toggle", band, "$band->skills()->toggle([1]);"),
-        ("updateExistingPivot", band, "$band->trainings()->updateExistingPivot(1, ['updated_at' => null]);"),
-        ("pivotTable", band, "DB::table('band_skill')->insert(['band_id' => $band->id, 'skill_id' => 1]);"),
-        ("relatedCreate", barge, "$barge->crews()->create(['name' => 'a']);"),
+        (
+            "updateExistingPivot",
+            band,
+            "$band->trainings()->updateExistingPivot(1, ['updated_at' => null]);",
+        ),
+        (
+            "pivotTable",
+            band,
+            "DB::table('band_skill')->insert(['band_id' => $band->id, 'skill_id' => 1]);",
+        ),
+        (
+            "relatedCreate",
+            barge,
+            "$barge->crews()->create(['name' => 'a']);",
+        ),
         ("touch", band, "$band->touch();"),
         ("save", band, "$band->name = 'a'; $band->save();"),
-        ("saveQuietly", band, "$band->name = 'a'; $band->saveQuietly();"),
+        (
+            "saveQuietly",
+            band,
+            "$band->name = 'a'; $band->saveQuietly();",
+        ),
         ("push", band, "$band->name = 'a'; $band->push();"),
-        ("newSave", "", "$band = new Band; $band->name = 'a'; $band->save();"),
+        (
+            "newSave",
+            "",
+            "$band = new Band; $band->name = 'a'; $band->save();",
+        ),
         ("modelUpdate", band, "$band->update(['name' => 'a']);"),
-        ("updateQuietly", band, "$band->updateQuietly(['name' => 'a']);"),
+        (
+            "updateQuietly",
+            band,
+            "$band->updateQuietly(['name' => 'a']);",
+        ),
         ("fillSave", band, "$band->fill(['name' => 'a'])->save();"),
-        ("forceFillSave", band, "$band->forceFill(['name' => 'a'])->save();"),
+        (
+            "forceFillSave",
+            band,
+            "$band->forceFill(['name' => 'a'])->save();",
+        ),
         ("increment", parcel, "$parcel->increment('grams');"),
         ("decrement", parcel, "$parcel->decrement('grams', 2);"),
-        ("queryIncrement", "", "Parcel::query()->where('id', 1)->increment('grams');"),
-        ("queryDecrement", "", "Parcel::query()->where('id', 1)->decrement('grams');"),
+        (
+            "queryIncrement",
+            "",
+            "Parcel::query()->where('id', 1)->increment('grams');",
+        ),
+        (
+            "queryDecrement",
+            "",
+            "Parcel::query()->where('id', 1)->decrement('grams');",
+        ),
         ("create", "", "Band::create(['name' => 'a']);"),
         ("queryCreate", "", "Band::query()->create(['name' => 'a']);"),
-        ("createQuietly", "", "Band::query()->createQuietly(['name' => 'a']);"),
+        (
+            "createQuietly",
+            "",
+            "Band::query()->createQuietly(['name' => 'a']);",
+        ),
         ("firstOrCreate", "", "Band::firstOrCreate(['name' => 'a']);"),
-        ("updateOrCreate", "", "Band::updateOrCreate(['name' => 'a'], ['name' => 'b']);"),
-        ("upsert", "", "Skill::upsert([['id' => 1, 'name' => 'a']], ['id'], ['name']);"),
-        ("queryUpsert", "", "Skill::query()->upsert([['id' => 1, 'name' => 'a']], ['id'], ['name']);"),
+        (
+            "updateOrCreate",
+            "",
+            "Band::updateOrCreate(['name' => 'a'], ['name' => 'b']);",
+        ),
+        (
+            "upsert",
+            "",
+            "Skill::upsert([['id' => 1, 'name' => 'a']], ['id'], ['name']);",
+        ),
+        (
+            "queryUpsert",
+            "",
+            "Skill::query()->upsert([['id' => 1, 'name' => 'a']], ['id'], ['name']);",
+        ),
         ("insert", "", "Skill::insert(['name' => 'a']);"),
-        ("queryInsert", "", "Skill::query()->insert([['name' => 'a']]);"),
-        ("insertOrIgnore", "", "Skill::query()->insertOrIgnore(['id' => 1, 'name' => 'a']);"),
-        ("insertGetId", "", "Skill::query()->insertGetId(['name' => 'a']);"),
-        ("queryUpdate", "", "Skill::query()->where('id', 1)->update(['name' => 'a']);"),
-        ("queryDelete", "", "Skill::query()->where('id', 1)->delete();"),
-        ("queryForceDelete", "", "Crew::query()->where('id', 1)->forceDelete();"),
-        ("queryRestore", "", "Crew::onlyTrashed()->where('id', 1)->restore();"),
+        (
+            "queryInsert",
+            "",
+            "Skill::query()->insert([['name' => 'a']]);",
+        ),
+        (
+            "insertOrIgnore",
+            "",
+            "Skill::query()->insertOrIgnore(['id' => 1, 'name' => 'a']);",
+        ),
+        (
+            "insertGetId",
+            "",
+            "Skill::query()->insertGetId(['name' => 'a']);",
+        ),
+        (
+            "queryUpdate",
+            "",
+            "Skill::query()->where('id', 1)->update(['name' => 'a']);",
+        ),
+        (
+            "queryDelete",
+            "",
+            "Skill::query()->where('id', 1)->delete();",
+        ),
+        (
+            "queryForceDelete",
+            "",
+            "Crew::query()->where('id', 1)->forceDelete();",
+        ),
+        (
+            "queryRestore",
+            "",
+            "Crew::onlyTrashed()->where('id', 1)->restore();",
+        ),
         ("delete", band, "$band->delete();"),
         ("softDelete", crew, "$crew->delete();"),
         ("deleteQuietly", band, "$band->deleteQuietly();"),
@@ -15050,12 +15139,61 @@ fn every_way_to_write_a_row_counts_before_a_stop() {
         ("restore", gone, "$crew->restore();"),
         ("destroy", "", "Skill::destroy(1);"),
         ("truncate", "", "Skill::truncate();"),
-        ("tableInsert", "", "DB::table('skills')->insert(['name' => 'a']);"),
-        ("tableUpdate", "", "DB::table('skills')->where('id', 1)->update(['name' => 'a']);"),
-        ("tableDelete", "", "DB::table('skills')->where('id', 1)->delete();"),
-        ("tableUpdateOrInsert", "", "DB::table('skills')->updateOrInsert(['id' => 1], ['name' => 'a']);"),
+        (
+            "tableInsert",
+            "",
+            "DB::table('skills')->insert(['name' => 'a']);",
+        ),
+        (
+            "tableUpdate",
+            "",
+            "DB::table('skills')->where('id', 1)->update(['name' => 'a']);",
+        ),
+        (
+            "tableDelete",
+            "",
+            "DB::table('skills')->where('id', 1)->delete();",
+        ),
+        (
+            "tableUpdateOrInsert",
+            "",
+            "DB::table('skills')->updateOrInsert(['id' => 1], ['name' => 'a']);",
+        ),
         ("statement", "", "DB::statement('delete from skills');"),
-        ("inTransaction", band, "DB::transaction(function () use ($band) { $band->skills()->attach(1); });"),
+        (
+            "inTransaction",
+            band,
+            "DB::transaction(function () use ($band) { $band->skills()->attach(1); });",
+        ),
+        // A pivot model of the app's: `using()`, its class for the table, and its own rows.
+        ("usingAttach", band, "$band->drills()->attach(1);"),
+        ("usingDetach", band, "$band->drills()->detach(1);"),
+        ("usingSync", band, "$band->drills()->sync([1]);"),
+        ("usingToggle", band, "$band->drills()->toggle([1]);"),
+        (
+            "usingUpdate",
+            band,
+            "$band->drills()->updateExistingPivot(1, ['updated_at' => null]);",
+        ),
+        ("classAttach", band, "$band->drillsByClass()->attach(1);"),
+        ("classSync", band, "$band->drillsByClass()->sync([1]);"),
+        (
+            "pivotCreate",
+            "",
+            "Drill::create(['band_id' => 1, 'skill_id' => 1]);",
+        ),
+        ("pivotSave", drill, "$drill->skill_id = 2; $drill->save();"),
+        ("pivotDelete", drill, "$drill->delete();"),
+        (
+            "pivotQueryUpdate",
+            "",
+            "Drill::query()->where('band_id', 1)->update(['skill_id' => 2]);",
+        ),
+        (
+            "pivotQueryDelete",
+            "",
+            "Drill::query()->where('band_id', 1)->delete();",
+        ),
         ("nothing", band, ""),
     ];
     let dir = tempfile::tempdir().unwrap();
@@ -15068,7 +15206,7 @@ fn every_way_to_write_a_row_counts_before_a_stop() {
     let mut facts: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
     let mut controller = String::from(
-        "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\Band;\nuse App\\Models\\Barge;\nuse App\\Models\\Crew;\nuse App\\Models\\Parcel;\nuse App\\Models\\Skill;\nuse Illuminate\\Support\\Facades\\DB;\n\nclass EveryWriteController\n{\n",
+        "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\Band;\nuse App\\Models\\Barge;\nuse App\\Models\\Crew;\nuse App\\Models\\Drill;\nuse App\\Models\\Parcel;\nuse App\\Models\\Skill;\nuse Illuminate\\Support\\Facades\\DB;\n\nclass EveryWriteController\n{\n",
     );
     let mut routes = Vec::new();
     for (order, (name, before, write)) in writes.iter().enumerate() {
@@ -15086,6 +15224,78 @@ fn every_way_to_write_a_row_counts_before_a_stop() {
     let file = app.join("app/Http/Controllers/EveryWriteController.php");
     std::fs::write(file, controller).unwrap();
     facts["laravel"]["routes"] = routes.into();
+    std::fs::write(
+        app.join("app/Models/Drill.php"),
+        "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Relations\\Pivot;\n\nclass Drill extends Pivot\n{\n    protected $table = 'drills';\n\n    public $incrementing = true;\n\n    protected $guarded = [];\n}\n",
+    )
+    .unwrap();
+    let file = app.join("app/Models/Band.php");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let trainings = "    public function trainings()\n";
+    assert_eq!(text.matches(trainings).count(), 1);
+    let more = "    public function drills()\n    {\n        return $this->belongsToMany(Skill::class, 'drills')->using(Drill::class);\n    }\n\n    public function drillsByClass()\n    {\n        return $this->belongsToMany(Skill::class, Drill::class);\n    }\n\n";
+    std::fs::write(
+        &file,
+        text.replace(trainings, &format!("{more}{trainings}")),
+    )
+    .unwrap();
+    let columns = [
+        ("id", "integer", false),
+        ("band_id", "integer", false),
+        ("skill_id", "integer", false),
+        ("created_at", "datetime", true),
+        ("updated_at", "datetime", true),
+    ];
+    let models = facts["laravel"]["models"].as_array_mut().unwrap();
+    let band = models
+        .iter_mut()
+        .find(|m| m["class"] == "App\\Models\\Band")
+        .unwrap();
+    let relations = band["raw"]["relations"].as_array_mut().unwrap();
+    for name in ["drills", "drillsByClass"] {
+        relations.push(serde_json::json!({
+            "name": name, "type": "BelongsToMany", "related": "App\\Models\\Skill"
+        }));
+    }
+    let attributes = columns.map(|(name, ty, nullable)| {
+        let cast = match (name, ty) {
+            ("id", _) => Some("int"),
+            (_, "datetime") => Some("datetime"),
+            _ => None,
+        };
+        serde_json::json!({
+            "name": name, "type": ty, "increments": name == "id", "nullable": nullable,
+            "default": null, "unique": name == "id", "fillable": true, "hidden": false,
+            "appended": null, "cast": cast,
+        })
+    });
+    models.push(serde_json::json!({
+        "class": "App\\Models\\Drill",
+        "raw": {
+            "class": "App\\Models\\Drill", "database": "sqlite", "table": "drills",
+            "attributes": attributes, "relations": [], "events": [], "observers": [],
+        },
+    }));
+    let SchemaSource::File(schema) = &opts.schema else {
+        panic!("no schema file");
+    };
+    let mut schema: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(schema).unwrap()).unwrap();
+    let columns = columns.map(|(name, ty, nullable)| {
+        serde_json::json!({
+            "name": name, "type": ty, "nullable": nullable, "auto_increment": name == "id",
+        })
+    });
+    schema["tables"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "name": "drills", "columns": columns, "primary_key": ["id"], "indexes": [],
+            "foreign_keys": [],
+        }));
+    let file = dir.path().join("schema.json");
+    std::fs::write(&file, schema.to_string()).unwrap();
+    opts.schema = SchemaSource::File(file);
     opts.php_facts = dir.path().join("php-facts.json");
     std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
     let report = cognate_gen::generate(&opts).unwrap().report;
@@ -15104,7 +15314,7 @@ fn every_way_to_write_a_row_counts_before_a_stop() {
             translated += 1;
         }
     }
-    assert_eq!(translated, 27, "{left:?}");
+    assert_eq!(translated, 32, "{left:?}");
 }
 
 /// The app marks the requests of the routes that may date a row twice, so a stop nothing foresaw
