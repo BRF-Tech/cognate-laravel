@@ -7,6 +7,51 @@
         "larastan": "3.15.0",
         "laravel": "13.46.0"
     },
+    "sources": {
+        "roots": [
+            "app"
+        ],
+        "read": {
+            "app/Events/PostPublished.php": "09d57d6cd978762a50dbfd88c34be87493ecdd8720560adaf036a24fd458793b",
+            "app/Http/Controllers/BindingController.php": "038fd9e3e3399484d1b93a36db6a65468083b0aa0064de2d8bf3ec6645a94f76",
+            "app/Http/Controllers/Controller.php": "25d1c1ef8e6cc8a376553faacfba2b07d9dfaee9bdbb84f14f77517580e9deb1",
+            "app/Http/Controllers/PostController.php": "9cfb7866ef59b541fda532c7b7ac5bb6f6d274a56941d170422c4025d04a5ce3",
+            "app/Listeners/QueuePostDigest.php": "d76571385e435b94b46aff21ad7cbe9d9bc6f008a3e1515d4d42962fb5838523",
+            "app/Models/Comment.php": "4d47e76625d803e01cf298476c75790587750ebb2af86ed0b5ca32819456d68a",
+            "app/Models/Concerns/HasSlug.php": "4782b83f6e66cedee77d304475af60e943ffe12b00ef2d251592b0d6d6076bd9",
+            "app/Models/Concerns/OnCentralConnection.php": "103f20d0e5de84494131dd652fdc3cdf2154081a05da690a588934f633086b1f",
+            "app/Models/Concerns/RoutesByHandle.php": "65117c9481f20632edc4189a409f2e1553782b4f80c582f471eb54e6f050c79f",
+            "app/Models/Glyph.php": "64bb726ad0e6714bf125aac335e20199234b3a7616aa2eec238202d19f8dc7ea",
+            "app/Models/Lantern.php": "739542ab11478f2b9a6e668f778d069362b2f6882d616b61a8e3483fcfbbdb7c",
+            "app/Models/Post.php": "91ea50cb848652fab84b73e1d8b872fd1ab2b09a1bdd994dd164573f456b0e25",
+            "app/Models/Rune.php": "e5b12152e5ed65f2d42a2b9c9902b900f6c09531e30c709c1fc311521cac8957",
+            "app/Models/Sigil.php": "f79710510bcac500e8e57ba7f1c297a0e15f599929220c672b98267de23e08b1",
+            "app/Models/Tag.php": "7cbdeb18f7ecb4e503b1808ee6afa9d4923222f6fd7271cdfb2ee0bb44022c7c",
+            "app/Models/Totem.php": "668cc04888b06e819a56eea739deb0a395cab86c1cc5720b632c711d7833be19",
+            "app/Models/User.php": "d0651f3c6159178d813185cf13a0ec66e0dfc0dc2d8a6ef6add4712eb874e4ed",
+            "app/Providers/AppServiceProvider.php": "a1d5ac43abf83ffa53a89a695972ea1001e8ebdb1416574be1111afa6fbc165e",
+            "app/helpers.php": "5850a192b7f46d5404de7c15d61fdedde4ba24ee415cc41a68d20311c21e541d",
+            "bootstrap/app.php": "f1e790c52a4585e220f273f70c7857b5525c666433f94335a99de43b5afcc135",
+            "bootstrap/providers.php": "2ef405f988a6ef3f5222bfbdd89352a6ad7b2e9e21aa25e236ac5dff58358953",
+            "composer.json": "0f71daa15e74f036869e9ad456848b0c0d2bc61846aedfc56962e928ba7fc76d",
+            "composer.lock": "b0b21b2c962ef59073c22b148a9af981479d090ed00aabc2cb37416fcd9e69bf",
+            "config/database.php": "4e3bd874ea8af83ca432776f4f013bcbf4954fdb22697fca0890507d094aa4a0",
+            "config/tenancy.php": "785280a3cef6d7d2c151ad2c89f810431af84e92c435bd3608447b068be82363",
+            "database/migrations/0001_01_01_000000_create_users_table.php": "f4559b3d690c31d653f991b666377b343f51bf40eccabb518fd8a0a8b4f1a086",
+            "database/migrations/2026_01_01_000001_create_posts_table.php": "0b6e9fcb73c8b063f49a43f55fadb2cbfe6f1929e56cec1865f1de89ea2f32a8",
+            "database/migrations/2026_01_01_000002_create_comments_table.php": "9505a94a039aa48d4009f46ca03020778cf7aa9dadf175ab47eebd70576cc1c8",
+            "database/migrations/2026_01_01_000006_create_central_side_tables.php": "5b03a6d4a1fe152df58b52b00fecf511fedbba558537013d322a22910e61c552",
+            "database/tenant/2026_01_01_000003_create_tags_table.php": "8f2e3b3cb5e070497bd9650052be2c43518d801b9dc8cc7d7ca10a6dabdab0b7",
+            "database/tenant/2026_01_01_000004_add_tag_label_check.php": "26f7b9479567dadffd7c90743544f5a027997667f3626a5940a757b13a0a894b",
+            "database/tenant/2026_01_01_000005_create_tenant_side_tables.php": "8ba5182bf8567049df9251836fdb2772353905a7e4d85712899eda993edbf95c",
+            "routes/api.php": "b2a81b7110a080545be5baef0506f57e12c830d3a66b441f2c161bcbef195a43",
+            "routes/web.php": "7e5adbc74d5fa8159faaec8c5d895cc95f3b7d4a91c4c89cf4af35e992cbaae4"
+        },
+        "other": {
+            "app/Services/PostDigest.php": "78cfd03398dd62592340b7b855c696cacece165a8c9bab740c56dd407bb656cf",
+            "app/Services/ReportService.php": "8fcd12536779ca35da204494571b082ec2a845f203ff08ab90b9b80ab502e194"
+        }
+    },
     "types": {
         "summary": {
             "functions": 40,
@@ -3258,6 +3303,11 @@
                     "tenancy_config": 1
                 }
             }
+        },
+        "sources": {
+            "status": "ok",
+            "read": 34,
+            "other": 2
         },
         "lazy_loading": {
             "status": "ok",

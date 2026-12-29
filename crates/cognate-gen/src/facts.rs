@@ -11,6 +11,7 @@ use serde_json::Value;
 use crate::http_middleware::HttpMiddleware;
 use crate::model_events::ModelEvents;
 use crate::php;
+use crate::sources::{self, Sources};
 use crate::{Error, Result};
 
 /// A route as `route:list --json` prints it.
@@ -257,6 +258,8 @@ pub struct Facts {
     /// Request headers and body grants observed on the application's PHP routes.
     pub forward_guard: Option<Value>,
     pub php_facts_generated_at: Option<String>,
+    /// One hash for the app's files the facts say something of. `None` with older php-facts.
+    pub sources: Option<String>,
     /// The version of `laravel/framework` the facts were taken with (`generator.laravel`,
     /// `FactsCommand`'s installed versions); `None` when php-facts doesn't record one.
     pub laravel_version: Option<String>,
@@ -330,7 +333,7 @@ fn read_json(path: &Path) -> Result<Value> {
 /// Reads a php-facts file, refusing one cognate-facts marked incomplete (`"status": "incomplete"`,
 /// it exited 4: setup failed, model:show showed none of the app's models, or every artisan stage
 /// failed). Generating from it would treat every model as one without columns or casts.
-fn read_facts(path: &Path) -> Result<Value> {
+pub(crate) fn read_facts(path: &Path) -> Result<Value> {
     let facts = read_json(path)?;
     if facts["status"].as_str() == Some("incomplete") {
         return Err(Error::new(format!(
@@ -448,6 +451,7 @@ impl Facts {
     pub fn load(app_dir: &Path, php_facts: &Path, audit: Option<&Path>) -> Result<Facts> {
         let mut warnings = Vec::new();
         let facts = read_facts(php_facts)?;
+        warnings.extend(sources::check(&facts, app_dir)?);
         let schema = facts["schema"].as_str().unwrap_or("").to_owned();
         if schema != "cognate.php-facts/1" {
             warnings.push(format!(
@@ -542,6 +546,7 @@ impl Facts {
                 .cloned()
                 .map(Value::Object),
             php_facts_generated_at: string(&facts["generated_at"]),
+            sources: Sources::of(&facts).map(|s| s.digest()),
             laravel_version: string(&facts["generator"]["laravel"]),
             php_range,
             providers: facts["laravel"]["providers"].as_array().map(|a| {

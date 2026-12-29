@@ -76,6 +76,9 @@ final class FactsCommand
     /** @var array{global: list<string>, groups: object, aliases: object}|null */
     private ?array $httpMiddleware = null;
 
+    /** @var array{roots: list<string>, read: array<string, string>, other: array<string, string>}|null the hashes of the files the facts were taken from */
+    private ?array $sources = null;
+
     /** @var array<string, mixed> */
     private array $lazyLoading = ['recorded' => false, 'violations' => []];
 
@@ -156,6 +159,7 @@ final class FactsCommand
         $this->stage('migrate', $ready && ($options->migrate ?? ! $options->inPlace) && ! $options->skips('model:show'), fn () => $this->migrate());
         $this->stage('route:list', $ready, fn () => $this->routeList());
         $this->stage('model:show', $ready, fn () => $this->modelShow());
+        $this->stage('sources', $ready && $this->routes !== [], fn () => $this->sourceHashes($source));
         $this->stage('lazy_loading', $options->lazyLoadingLog !== null || ($ready && $options->runTests !== null), fn () => $this->lazyLoading());
 
         // Fail closed: facts without the app's models must not pass for an app without casts.
@@ -1167,6 +1171,7 @@ final class FactsCommand
                 'laravel' => $versions['laravel/framework'] ?? $versions['illuminate/support'] ?? null,
             ],
             'app_root' => $source,
+        ] + ($this->sources !== null ? ['sources' => ['roots' => $this->sources['roots'], 'read' => (object) $this->sources['read'], 'other' => (object) $this->sources['other']]] : []) + [
             'types' => $types,
             'laravel' => array_filter([
                 'routes' => $this->routes,
@@ -1280,6 +1285,37 @@ final class FactsCommand
         if ($this->workDir === $this->appDir || str_starts_with($this->workDir.'/', $this->appDir.'/')) {
             throw new RuntimeException('With --in-place, --work-dir must be outside the app.');
         }
+    }
+
+    /**
+     * The hashes of the app's files, by which the generators see that these facts are out of date
+     * (Sources). The booted copy says which files the facts depend on, as a console command and as
+     * a web request start it; the hashes are of the app itself, since the copy's composer.json and
+     * composer.lock have the audit packages. A failure is an error: the generators can't check
+     * the facts then, and say so.
+     */
+    private function sourceHashes(string $source): array
+    {
+        $classes = $this->workDir.'/sources-classes.json';
+        file_put_contents($classes, json_encode($this->modelClasses()['classes'], JSON_THROW_ON_ERROR));
+        $read = [];
+        foreach (['console', 'web'] as $as) {
+            $result = $this->shell->run([...$this->copy->script(__DIR__.'/source-files.php'), $classes, $as], $this->appDir, $this->childEnv(), 600);
+            $files = $result['exit'] === 0 ? self::decodeJson($result['stdout'], '[') : null;
+            if (! is_array($files)) {
+                throw new RuntimeException('listing the files the facts were taken from failed (exit '.$result['exit'].'): '.Shell::tail($result['stderr'] !== '' ? $result['stderr'] : $result['stdout'], 6));
+            }
+            $read = [...$read, ...array_filter($files, 'is_string')];
+        }
+        foreach ([$this->appDir.'/database/migrations', ...$this->migrationDirectories()] as $directory) {
+            foreach (glob($directory.'/*.php') ?: [] as $file) {
+                $read[] = $this->relative($file);
+            }
+        }
+        $roots = array_map(fn (string $path): string => $this->relative($path), $this->analysisPaths());
+        $this->sources = Sources::of($source, array_values(array_unique($read)), $roots);
+
+        return ['status' => 'ok', 'read' => count($this->sources['read']), 'other' => count($this->sources['other'])];
     }
 
     private function insideApp(string $path): ?string

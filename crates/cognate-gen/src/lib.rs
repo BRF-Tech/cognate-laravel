@@ -114,6 +114,7 @@ pub mod schema;
 mod service_stops;
 pub mod services;
 pub mod sifted;
+pub mod sources;
 #[cfg(test)]
 mod stop_sites;
 pub mod target;
@@ -1063,10 +1064,12 @@ fn analyze_with_models(
             php_facts: report::InputFile {
                 schema: facts.php_facts_schema.clone(),
                 generated_at: facts.php_facts_generated_at.clone(),
+                sources: facts.sources.clone(),
             },
             audit: facts.audit.as_ref().map(|a| report::InputFile {
                 schema: a["schema"].as_str().unwrap_or("").to_owned(),
                 generated_at: a["generated_at"].as_str().map(str::to_owned),
+                sources: None,
             }),
             database: report::DatabaseInput {
                 driver: db.driver.clone(),

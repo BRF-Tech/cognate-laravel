@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use cognate_gen::connector::{self, App, Inputs};
+use cognate_gen::sources;
 
 const USAGE: &str = "\
 Write the connector's routing table (cognate.routes/1) for the generated apps (preview)
@@ -18,10 +19,15 @@ it generated the route in full, or PHP. With a Rust app and a Go app, the one gi
 routes both generated. The table has no addresses, version or signature yet: `cognate-connector
 table sign` adds them where APP_KEY is.
 
+It stops when the PHP app has changed since its php-facts were taken, and when an app was generated
+from other php-facts.
+
 OPTIONS:
     --php-facts <FILE>     The php-facts.json the apps were generated from
     --generated <DIR>      A generated app (its cognate/report.json, cognate/forward-guard.json and
                            .env.example), of either target; twice for both, the preferred one first
+    --app <DIR>            The PHP app, to check that its php-facts are up to date
+                           [default: where they were taken, if that is on this machine]
     --placement <FILE>     A cognate.placement/1 file:
                            {\"routes\": {\"<route id>\": \"php\" | \"rust\" | \"go\"}}
     --out <FILE>           Where to write the table [default: the first <DIR>/cognate/routes.json]
@@ -37,6 +43,7 @@ Docs: https://github.com/brf-tech/cognate-laravel/blob/main/docs/connector.md
 pub fn main(args: &[String]) -> ExitCode {
     let mut php_facts: Option<PathBuf> = None;
     let mut generated: Vec<PathBuf> = Vec::new();
+    let mut app_dir: Option<PathBuf> = None;
     let mut placement: Option<PathBuf> = None;
     let mut out: Option<PathBuf> = None;
     let mut php_config: Option<PathBuf> = None;
@@ -55,6 +62,7 @@ pub fn main(args: &[String]) -> ExitCode {
             }
             "--php-facts" => &mut php_facts,
             "--generated" => &mut app,
+            "--app" => &mut app_dir,
             "--placement" => &mut placement,
             "--out" => &mut out,
             "--php-config" => &mut php_config,
@@ -78,8 +86,14 @@ pub fn main(args: &[String]) -> ExitCode {
     };
     let out = out.unwrap_or_else(|| first.join("cognate").join("routes.json"));
     let php_config = php_config.unwrap_or_else(|| out.with_file_name("cognate-bridge.php"));
-    let written = run(&php_facts, &generated, placement.as_deref(), &out)
-        .and_then(|summary| Ok((summary, join_php_config(&generated, &php_config)?)));
+    let written = run(
+        &php_facts,
+        app_dir.as_deref(),
+        &generated,
+        placement.as_deref(),
+        &out,
+    )
+    .and_then(|summary| Ok((summary, join_php_config(&generated, &php_config)?)));
     match written {
         Ok((summary, config)) => {
             println!("{summary}");
@@ -160,15 +174,30 @@ fn join_php_config(generated: &[PathBuf], out: &Path) -> Result<bool, String> {
 
 fn run(
     php_facts: &Path,
+    app_dir: Option<&Path>,
     generated: &[PathBuf],
     placement: Option<&Path>,
     out: &Path,
 ) -> Result<String, String> {
+    let stated = sources::stated(php_facts, app_dir).map_err(|e| e.to_string())?;
+    for note in &stated.notes {
+        eprintln!("warning: {note}");
+    }
     let routes = cognate_gen::facts::load_routes(php_facts).map_err(|e| e.to_string())?;
     let mut read = Vec::new();
     for dir in generated {
         let report = read_json(&dir.join(cognate_gen::MARKER))?;
         let name = connector::owner_of(&report).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let from = report["inputs"]["php_facts"]["sources"].as_str();
+        if let (Some(from), Some(digest)) = (from, &stated.digest)
+            && from != digest
+        {
+            return Err(format!(
+                "{} was generated from php-facts of another state of the app than {}: generate it again",
+                dir.display(),
+                php_facts.display()
+            ));
+        }
         let policy = dir.join("cognate").join("forward-guard.json");
         let policy = policy.is_file().then(|| read_json(&policy)).transpose()?;
         read.push((name, report, forwarded(dir)?, policy));

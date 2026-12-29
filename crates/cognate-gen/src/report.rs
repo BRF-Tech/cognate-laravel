@@ -432,6 +432,10 @@ pub struct InputFile {
     pub schema: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub generated_at: Option<String>,
+    /// Of php-facts: one hash for the files of the app they say something of
+    /// ([`crate::sources::Sources::digest`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sources: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
