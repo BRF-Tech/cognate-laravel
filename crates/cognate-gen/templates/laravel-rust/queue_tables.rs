@@ -17,6 +17,7 @@ pub fn configure(config: &mut Config, prefix: Option<String>, named: bool) {
     let prefix = prefix
         .filter(|prefix| !prefix.is_empty())
         .unwrap_or_else(|| "cognate_".to_owned());
+    let prefix = table_prefix(&prefix);
     let central = config.database.default.clone();
     for connection in config.queue.connections.values_mut() {
         if let ConnectionConfig::Database(jobs) = connection {
@@ -37,6 +38,15 @@ pub fn configure(config: &mut Config, prefix: Option<String>, named: bool) {
     batches.table = format!("{prefix}job_batches");
     batches.jobs_table = format!("{prefix}job_batch_jobs");
     batches.connection.get_or_insert(central);
+}
+
+/// `prefix` as a table's name takes it: `_` for whatever isn't an ASCII letter, a digit or `_`. Redis keys keep it
+/// as it is, and there it usually ends in `:`.
+pub(crate) fn table_prefix(prefix: &str) -> String {
+    prefix
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect()
 }
 
 /// The migration: the tables of `laravel::queue::tables!()`, under this app's names.

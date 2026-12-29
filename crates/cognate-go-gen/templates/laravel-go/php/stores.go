@@ -2,6 +2,7 @@ package php
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -122,18 +123,35 @@ func StoresConfigured(cfg *config.Config, redis bool, uses Stores) {
 // where it isn't PHP's name, which PHP's `.env` may set. A browser sends every app of a host all of its
 // cookies, and the last answer replaces the one of a name. phps is `config('session.cookie')`, "" where
 // php-facts doesn't have it. PHP makes its own name of APP_NAME, and that may be this app's too.
-func OwnSessionCookie(env *config.Env, phps string) string {
+//
+// now is the name PHP's cookie has now, "" where it isn't known (bridgeapp.PHPSessionCookie). It counts before phps.
+func OwnSessionCookie(env *config.Env, phps, now string) string {
 	if name := env.String("COGNATE_SESSION_COOKIE", ""); name != "" {
-		return name
-	}
-	if name := env.String("SESSION_COOKIE", ""); name != "" && name != phps {
-		return name
-	}
+		if name == now {
+			env.Value("COGNATE_SESSION_COOKIE", "", func(string) (string, error) {
+				return "", errors.New("is the name of PHP's session cookie too, and a browser keeps one cookie of a name")
+			})
+		}
 
-	const own = "app_go_session"
-	if likeName(phps, own) || likeName(env.String("APP_NAME", "")+"session", own) {
-		return own + "_cognate"
+		return name
 	}
+	own := "app_go_session"
+	if likeName(phps, own) || likeName(env.String("APP_NAME", "")+"session", own) {
+		own += "_cognate"
+	}
+	name := env.String("SESSION_COOKIE", "")
+	if name == "" || name == phps {
+		name = own
+	}
+	if name != now {
+		return name
+	}
+	if name == own {
+		own += "_cognate"
+	}
+	ownStores.mu.Lock()
+	defer ownStores.mu.Unlock()
+	ownStores.notes = append(ownStores.notes, "cognate: PHP's session cookie is `"+name+"` now, which would be this app's too, so this app's is `"+own+"`. php-facts read another name: run it again and generate again.")
 
 	return own
 }

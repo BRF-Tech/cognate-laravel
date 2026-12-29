@@ -89,7 +89,7 @@ impl Target for LaravelRust {
         }
         add(
             "src/main.rs",
-            include_str!("../../templates/laravel-rust/main.rs").to_owned(),
+            main_rs(app),
         );
         add(
             "src/php_tables.rs",
@@ -1132,6 +1132,20 @@ mod tests {
     }
 }
 "#;
+
+/// `src/main.rs`. An app with the bridge asks PHP for the name of its session cookie before it chooses its own.
+fn main_rs(app: &App) -> String {
+    let code = include_str!("../../templates/laravel-rust/main.rs");
+    if !app.bridge.is_used() {
+        return code.to_owned();
+    }
+    let at = "    app::own_stores::started();\n";
+    assert_eq!(code.matches(at).count(), 1, "main.rs: {at}");
+    code.replace(
+        at,
+        &format!("{at}    app::own_stores::ask_php(cognate::php_session_cookie);\n"),
+    )
+}
 
 /// `src/php_version.rs`: the rules PHP changed, for the app's PHP versions.
 fn php_version(app: &App) -> String {
@@ -2447,7 +2461,7 @@ fn app_rs(app: &App) -> String {
         );
     }
     s.push_str(
-        "\n        // This app's own log, sessions and cache, whatever PHP's .env says (src/own_stores.rs).\n        .with_envs(crate::own_stores::log_channel())\n        .with_config(|config, env| {\n            let redis = env.get::<String>(\"REDIS_URL\").is_some_and(|url| !url.is_empty());\n            crate::own_stores::configure(config, redis);\n            config.session.cookie = crate::own_stores::session_cookie(|name| env.get::<String>(name));\n        })\n        .booted(|_| crate::own_stores::ready())",
+        "\n        // This app's own log, sessions and cache, whatever PHP's .env says (src/own_stores.rs).\n        .with_envs(crate::own_stores::log_channel())\n        .with_config(|config, env| {\n            let redis = env.get::<String>(\"REDIS_URL\").is_some_and(|url| !url.is_empty());\n            crate::own_stores::configure(config, redis);\n            config.session.cookie = crate::own_stores::session_cookie(|name| env.get::<String>(name), crate::own_stores::php_now());\n        })\n        .booted(|_| crate::own_stores::ready())",
     );
     s.push_str(&start_queue(app));
     if app.driver == Driver::Sqlite {

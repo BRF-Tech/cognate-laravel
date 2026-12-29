@@ -132,6 +132,15 @@ impl PhpBridge for Php {
 }
 
 fn app() -> laravel::Application {
+    app_with("own_session")
+}
+
+/// PHP answers after the app has started, with the name the app has taken.
+fn same_name_app() -> laravel::Application {
+    app_with("php_session")
+}
+
+fn app_with(cookie: &str) -> laravel::Application {
     configure()
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
@@ -148,7 +157,7 @@ fn app() -> laravel::Application {
             ("QUEUE_CONNECTION", "sync"),
             ("CACHE_STORE", "memory"),
             ("SESSION_DRIVER", "memory"),
-            ("SESSION_COOKIE", "own_session"),
+            ("COGNATE_SESSION_COOKIE", cookie),
             ("COGNATE_BRIDGE_URL", "http://127.0.0.1:9"),
         ])
         .with_services(|app| {
@@ -335,4 +344,16 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         .await;
     assert_eq!(pending.status().as_u16(), 500);
     assert_eq!(RAN.load(Ordering::SeqCst), 0, "the page ran without its flash");
+}
+
+/// Never a page with two cookies of one name, whose form would answer 419.
+#[laravel::test(app = same_name_app)]
+async fn the_name_of_php_s_session_cookie_is_refused(app: laravel::Application) {
+    let page = app
+        .request(Method::GET, "/notes/new")
+        .header("host", "localhost")
+        .header("accept", "text/html")
+        .await;
+    assert_eq!(page.status().as_u16(), 500);
+    assert_eq!(page.cookie("XSRF-TOKEN"), None);
 }

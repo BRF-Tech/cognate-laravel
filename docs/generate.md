@@ -1723,13 +1723,21 @@ token), so `cargo cognate diff` never sees a `419` from it. `generate --diff` ma
 The note explains that a replay skips CSRF checks and points to the review site. The check
 itself is measured against the PHP app served outside a replay copy (below).
 
+<a id="session-cookie-name"></a>
 **The session cookie's name** is the app's own: `app_rust_session`, or `app_go_session` in the Go app. Two sessions
 under one name would end each other, and a browser sends the PHP app and both generated apps the same cookies.
 `SESSION_COOKIE` names another, unless it is the name PHP's `config('session.cookie')` had when php-facts read it, as in
 PHP's own `.env`. PHP makes its name of `APP_NAME`: where that gives the app's own, as with `App Go`, the app's is
 `app_go_session_cognate` (`app_rust_session_cognate`). `COGNATE_SESSION_COOKIE` is taken as it is: once PHP answers no route, set it to PHP's name if
 your clients look for that. Neither app can see another's settings: give the Rust and the Go app different names if you
-name them, and run php-facts again when PHP's own name changes. Sessions without the bridge aren't shared, so a login in one app isn't one in the other.
+name them, and run php-facts again when PHP's own name changes.
+
+An app with the bridge also asks PHP for the name when it starts to serve. If that is the name it would have, it takes its own default instead,
+or that with `_cognate` at the end, and says so in its log. When PHP doesn't answer within 3 seconds, the app goes by php-facts. If PHP turns out to have the
+app's name later, the `web` routes that keep PHP's session answer `500` and the log says why, instead of a `419` at every form: restart the app
+while PHP runs. The start stops if `COGNATE_SESSION_COOKIE` itself is PHP's name. `COGNATE_BRIDGE_BOOT_CHECK=false` turns the question off in the Rust app.
+
+Sessions without the bridge aren't shared, so a login in one app isn't one in the other.
 
 **The app's own session cookie beside the bridge** (`SESSION_COOKIE`, `app_rust_session`) is laravel-rust's
 framework session, kept apart from PHP's by design; PHP never sends it. The generated
@@ -3936,7 +3944,10 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
 
 - **A Rust and a Go app in front of the same PHP app** each have their own tables, so they can share the
   database and the `.env`. Laravel Rust and Laravel Go can't run each other's jobs either: run a worker for each.
-- `COGNATE_QUEUE_PREFIX` replaces `cognate_` (the Go app still adds `go_`); an empty value keeps it. `DB_QUEUE_TABLE` and
+- `COGNATE_QUEUE_PREFIX` replaces `cognate_` (the Go app still adds `go_`); an empty value keeps it. In a table's name
+  each character other than an ASCII letter, a digit or `_` becomes `_`: `acme:` gives `acme_jobs` (`acme_go_jobs`), and so
+  does `acme_`. Two PHP apps in one database need prefixes that differ after that. Redis keys keep the prefix as it is.
+  `DB_QUEUE_TABLE` and
   `DB_QUEUE_FAILED_TABLE` aren't read: a shared `.env` has PHP's names in them.
 - The migration `0001_01_01_000001_cognate_queue_tables.rs` (Go: `0001_01_01_000001_cognate_go_queue_tables`) makes the four tables and touches no
   other. `<app> migrate --force` runs it, on [PHP's database](#the-base-migration) too. The Go app then says, that one

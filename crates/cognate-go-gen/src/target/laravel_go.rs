@@ -2203,7 +2203,7 @@ fn bridge_go(app: &App) -> String {
         );
     }
     let mut code = String::from(
-        "package bridgeapp\n\nimport (\n\t\"context\"\n\n\t\"github.com/brf-tech/cognate-laravel/go/bridge\"\n\t\"go.laravel.com/config\"\n\t\"go.laravel.com/routing\"\n\n\t\"app/php\"\n)\n\n// Client is the bridge's client, nil until Setup ran.\nvar Client *bridge.Client\n\n// appKey is APP_KEY, which also signs this app's answers to the connector (PhpSession's\n// reroute).\nvar appKey string\n\n// Setup builds the client from the environment; a configuration the client refuses stops the\n// app from starting.\nfunc Setup(env *config.Env) {\n\tappKey = env.String(\"APP_KEY\", \"\")\n\tclient, err := bridge.New(bridge.ConfigFrom(env), appKey)\n\tif err != nil {\n\t\tpanic(\"bridge: \" + err.Error())\n\t}\n\tClient = client\n}\n\n// Forward registers the forwarded prefixes (COGNATE_BRIDGE_FORWARD) on the bare router.\nfunc Forward(route *routing.Router) {\n\tif Client != nil {\n\t\tClient.ForwardRoutes(route)\n\t}\n}\n\n// Replay carries a checked replay to PHP on a forwarded path, in the signed envelope\n// (bridge.WithReplay), where PHP's own shim applies it.\nfunc Replay(ctx context.Context, path string, replay php.ForwardedReplay) (context.Context, bool) {\n\tif Client == nil || !Client.Config().Forwards(path) {\n\t\treturn ctx, false\n\t}\n\n\treturn bridge.WithReplay(ctx, &bridge.ForwardReplay{ActAs: replay.ActAs, Config: replay.Config, HTTPFakes: replay.HTTPFakes, Now: replay.Now, Token: replay.Token}), true\n}\n",
+        "package bridgeapp\n\nimport (\n\t\"context\"\n\t\"os\"\n\t\"time\"\n\n\t\"github.com/brf-tech/cognate-laravel/go/bridge\"\n\t\"go.laravel.com/config\"\n\t\"go.laravel.com/routing\"\n\n\t\"app/php\"\n)\n\n// Client is the bridge's client, nil until Setup ran.\nvar Client *bridge.Client\n\n// appKey is APP_KEY, which also signs this app's answers to the connector (PhpSession's\n// reroute).\nvar appKey string\n\n// Setup builds the client from the environment; a configuration the client refuses stops the\n// app from starting.\nfunc Setup(env *config.Env) {\n\tappKey = env.String(\"APP_KEY\", \"\")\n\tclient, err := bridge.New(bridge.ConfigFrom(env), appKey)\n\tif err != nil {\n\t\tpanic(\"bridge: \" + err.Error())\n\t}\n\tClient = client\n}\n\n// PHPSessionCookie is the name PHP's session cookie has now: COGNATE_BRIDGE_SESSION_COOKIE, or what PHP's health\n// answer says. \"\" in a command that doesn't serve, and where PHP doesn't answer within 3 seconds.\nfunc PHPSessionCookie() string {\n\tif Client == nil || php.Command(os.Args[1:]) != \"serve\" {\n\t\treturn \"\"\n\t}\n\tctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)\n\tdefer cancel()\n\tname, err := Client.SessionCookieName(ctx)\n\tif err != nil {\n\t\treturn \"\"\n\t}\n\n\treturn name\n}\n\n// Forward registers the forwarded prefixes (COGNATE_BRIDGE_FORWARD) on the bare router.\nfunc Forward(route *routing.Router) {\n\tif Client != nil {\n\t\tClient.ForwardRoutes(route)\n\t}\n}\n\n// Replay carries a checked replay to PHP on a forwarded path, in the signed envelope\n// (bridge.WithReplay), where PHP's own shim applies it.\nfunc Replay(ctx context.Context, path string, replay php.ForwardedReplay) (context.Context, bool) {\n\tif Client == nil || !Client.Config().Forwards(path) {\n\t\treturn ctx, false\n\t}\n\n\treturn bridge.WithReplay(ctx, &bridge.ForwardReplay{ActAs: replay.ActAs, Config: replay.Config, HTTPFakes: replay.HTTPFakes, Now: replay.Now, Token: replay.Token}), true\n}\n",
     );
     if forwards(app) {
         let mut list = String::from(
@@ -4476,12 +4476,17 @@ fn bootstrap(
     }
     let _ = writeln!(
         s,
-        "\t// This app's own sessions and cache, away from PHP's tables (php/stores.go).\n\tphp.StoresConfigured(cfg, env.String(\"REDIS_URL\", \"\") != \"\", php.Stores{{Sessions: {}, Queue: {}, TextUsers: {}}})\n\tcfg.Session.Cookie = php.OwnSessionCookie(env, {})",
+        "\t// This app's own sessions and cache, away from PHP's tables (php/stores.go).\n\tphp.StoresConfigured(cfg, env.String(\"REDIS_URL\", \"\") != \"\", php.Stores{{Sessions: {}, Queue: {}, TextUsers: {}}})\n\tcfg.Session.Cookie = php.OwnSessionCookie(env, {}, {})",
         own_sessions(app),
         !jobs.is_empty(),
         user.and_then(|u| u.fields.iter().find(|f| f.key || f.name == "id"))
             .is_some_and(|key| !matches!(key.ty, FieldType::I16 | FieldType::I32 | FieldType::I64)),
-        quote(app.http.session_cookie.as_deref().unwrap_or_default())
+        quote(app.http.session_cookie.as_deref().unwrap_or_default()),
+        if uses_bridge(app) {
+            "bridgeapp.PHPSessionCookie()"
+        } else {
+            "\"\""
+        }
     );
     if !jobs.is_empty() {
         let _ = writeln!(

@@ -122,8 +122,26 @@ async fn phps_stores_start_the_app(app: laravel::Application) {
                 _ => own,
             };
             value.map(str::to_owned)
-        });
+        }, None);
         assert_eq!(cookie, name, "APP_NAME={app_name} SESSION_COOKIE={set:?}");
+    }
+    // The name PHP has now isn't the one php-facts read.
+    for (set, own, now, name) in [
+        (None, None, "boats-session", "app_rust_session"),
+        (Some("boats-session"), None, "boats-session", "app_rust_session"),
+        (None, None, "app_rust_session", "app_rust_session_cognate"),
+        // The boot check stops this one.
+        (None, Some("boats-session"), "boats-session", "boats-session"),
+    ] {
+        let cookie = crate::own_stores::session_cookie(|setting| {
+            let value = match setting {
+                "SESSION_COOKIE" => set,
+                "COGNATE_SESSION_COOKIE" => own,
+                _ => None,
+            };
+            value.map(str::to_owned)
+        }, Some(now));
+        assert_eq!(cookie, name, "PHP has {now}, SESSION_COOKIE={set:?}");
     }
     let central = app.config().database.default.clone();
     let mut wrong = Vec::new();

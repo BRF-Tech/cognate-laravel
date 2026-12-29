@@ -445,6 +445,17 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let touched = bridge
         .session_touch_user(&cookies, previous.clone(), peek, visitor.clone(), ask)
         .await?;
+    // Two cookies of one name: the browser keeps one of them, and every form would answer 419. The app chooses its
+    // name when it starts, and PHP may not have answered then.
+    if let Some(settings) = &touched.config
+        && settings.cookie == laravel::config().session.cookie
+    {
+        eprintln!(
+            "cognate: PHP's session cookie is `{}`, and this app's has the same name: answering 500. Restart this app while PHP runs, and it takes another name. If COGNATE_SESSION_COOKIE names it, change that",
+            settings.cookie
+        );
+        return Err(crate::errors::Exception::http(500, "Server Error"));
+    }
     // PHP found nothing to hold the session for, and has saved it. An older bridge package never does.
     let held = writes || (held && !touched.released);
     let mut unread = None;

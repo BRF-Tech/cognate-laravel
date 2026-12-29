@@ -80,7 +80,7 @@ pub use http::{HttpBridge, forwarded_cookies};
 pub use php_version::PhpVersion;
 pub use protocol::PROTOCOL;
 #[cfg(feature = "laravel")]
-pub use provider::PhpBridgeServiceProvider;
+pub use provider::{PhpBridgeServiceProvider, php_session_cookie};
 pub use queue::{DispatchOptions, Dispatched, JobOutcome};
 pub use transport::{BoxError, BridgeBody};
 #[cfg(feature = "laravel")]

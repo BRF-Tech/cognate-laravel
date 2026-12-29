@@ -14,6 +14,10 @@ package and the Go module share one version.
 - **Queues with names that start with `go:` or `rust:`:** in Redis the Rust app puts `rust:` before them now. Empty such a
   queue with the old version first, its delayed and failed jobs too: [the steps](docs/generate.md#queues-named-go-or-rust).
 
+- **A Go app with a `database` queue and a character in `COGNATE_QUEUE_PREFIX` that isn't a letter, a digit or `_`:** its four tables
+  have other names now, `acme_go_jobs` for `acme:go_jobs`. Stop the app and its workers and rename them, before you start the new version:
+  `…jobs`, `…failed_jobs`, `…job_batches` and `…job_batch_jobs`. The jobs in them stay. `migrate` doesn't make them again.
+
 ### Fixed
 
 - **A `GET` could run twice.** When an app's connection broke after the connector had sent it a request, before the answer
@@ -26,6 +30,11 @@ package and the Go module share one version.
   [Names](docs/generate.md#the-apps-own-sessions-and-cache).
 - **Two `migrate`s at once** ran a migration twice in the Rust app, or stopped at a table the other had just made. They wait for
   each other now, the Go app's too, on PostgreSQL and MySQL. [SQLite, and what has no lock](docs/generate.md#the-apps-own-sessions-and-cache).
+- **PHP's session cookie with another name than php-facts read.** When it had the generated app's name, every form answered `419` in the Go
+  app, and the Rust app didn't start. An app with the bridge asks PHP for the name when it starts, and takes another one.
+  [What it does when PHP is away](docs/generate.md#session-cookie-name).
+- **`COGNATE_QUEUE_PREFIX=acme:`** with the `database` queue stopped the Rust app's start. A table's name has `_` for such a
+  character now, in the Go app too.
 - **Redis queues.** With one `COGNATE_QUEUE_PREFIX` for both apps, a queue named `go:default` in the Rust app was the Go
   app's `default`.
 - **`XSRF-TOKEN` after a slow page.** When PHP gave the session another token while a page of the generated app ran, the

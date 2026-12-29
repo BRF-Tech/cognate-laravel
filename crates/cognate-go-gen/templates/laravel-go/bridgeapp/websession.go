@@ -153,6 +153,13 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// Two cookies of one name: the browser keeps one of them, and every form would answer 419. The app chooses its
+	// name when it starts, and PHP may not have answered then.
+	if touched.Config != nil && r.HasSession() && touched.Config.Cookie == config.From(r).Session.Cookie {
+		log.Printf("cognate-go: PHP's session cookie is `%s`, and this app's has the same name: answering 500. Restart this app while PHP runs, and it takes another name. If COGNATE_SESSION_COOKIE names it, change that", touched.Config.Cookie)
+
+		return web.Fail(php.HTTP(http.StatusInternalServerError, "Server Error"))
+	}
 	// PHP found nothing to hold the session for, and has saved it. An older bridge package never does.
 	left.held = writes || stops && !touched.Released
 	// PHP holds the session of a remembered visitor too.

@@ -181,7 +181,8 @@ COGNATE_BRIDGE_URL=unix:///run/php/app.sock  # or http://127.0.0.1:8000
 When the app boots, `PhpBridgeServiceProvider` reads `GET /_cognate-bridge/health`. It stops the app
 when the PHP side speaks another protocol, its schema digest isn't the generated
 `SCHEMA_DIGEST`, `COGNATE_BRIDGE_TIMEOUT` isn't shorter than PHP's `max_execution_time`, or both
-apps use the same session cookie name. When PHP can't be reached yet, the app boots with a
+apps use the same session cookie name. A generated app asks for the name before that and
+[takes another one](generate.md#session-cookie-name). When PHP can't be reached yet, the app boots with a
 warning. Calls then fail with `502` until PHP is up, and PHP still refuses calls from clients of
 another schema (`409 schema_mismatch`), because every generated call sends its digest.
 

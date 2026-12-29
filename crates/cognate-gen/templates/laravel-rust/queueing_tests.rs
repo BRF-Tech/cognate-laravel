@@ -388,6 +388,27 @@ mod tests {
         Ok(())
     }
 
+    /// The prefix as its Redis keys have it, with a character a table's name can't.
+    fn prefixed_app() -> laravel::Application {
+        database_builder()
+            .with_config(|config, _| {
+                crate::queue_tables::configure(config, Some("acme.shop:".to_owned()), false);
+            })
+            .create()
+    }
+
+    #[laravel::test(app = prefixed_app)]
+    async fn a_queue_prefix_with_a_colon_names_tables() -> laravel::Result<()> {
+        laravel::db::transaction(async |tx| crate::queue_tables::create(tx).await).await?;
+        ready(SITE).await?;
+        dispatch(probe("now"), None, Some("database"), None, "test").await?;
+        assert_eq!(queued("acme_shop_jobs").await?, 1);
+        for table in ["acme_shop_failed_jobs", "acme_shop_job_batches", "acme_shop_job_batch_jobs"] {
+            assert_eq!(queued(table).await?, 0, "{table}");
+        }
+        Ok(())
+    }
+
     /// PHP takes the queue names `''` and `'0'` for none.
     #[laravel::test(app = database_app)]
     async fn a_job_without_a_queue_name_goes_to_the_connections() -> laravel::Result<()> {
