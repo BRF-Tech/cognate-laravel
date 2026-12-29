@@ -5212,7 +5212,9 @@ func TestAWaitForAConnectionEnds(t *testing.T) {
 	if err := inTime(time.Minute, func() error { return wrong }); err != wrong {
 		t.Errorf("an error at once: %v", err)
 	}
-	if err := inTime(time.Millisecond, func() error { select {} }); err == nil || !strings.Contains(err.Error(), "no connection within 1ms") {
+	answer := make(chan error)
+	defer close(answer)
+	if err := inTime(time.Millisecond, func() error { return <-answer }); err == nil || !strings.Contains(err.Error(), "no connection within 1ms") {
 		t.Errorf("a server that never answers: %v", err)
 	}
 }

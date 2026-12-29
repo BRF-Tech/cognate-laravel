@@ -96,15 +96,16 @@ pub(crate) async fn renamed(
     if !taken || connection.driver() == laravel::db::Driver::Sqlite {
         return Ok(());
     }
-    // PHP has no table like it: without it the others may be PHP's own, in that schema.
-    if !connection
-        .schema()
-        .has_table(format!("{prefix}job_batch_jobs").as_str())
-        .await?
-    {
+    let new = table_prefix(prefix);
+    // PHP has no table like it: without it, under either name, the others may be PHP's own, in that schema.
+    let mut ours = false;
+    for prefix in [prefix, new.as_str()] {
+        let table = format!("{prefix}job_batch_jobs");
+        ours = ours || connection.schema().has_table(table.as_str()).await?;
+    }
+    if !ours {
         return Ok(());
     }
-    let new = table_prefix(prefix);
     let mut renames = Vec::new();
     for table in ["jobs", "failed_jobs", "job_batches", "job_batch_jobs"] {
         let (old, new) = (format!("{prefix}{table}"), format!("{new}{table}"));

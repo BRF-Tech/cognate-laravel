@@ -7,6 +7,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"slices"
 	"sync/atomic"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
@@ -77,11 +78,13 @@ var QuietSessionCookie = web.MiddlewareFunc(func(r *web.Request, next web.Next) 
 	var quiet bool
 	res := next(r.WithContext(context.WithValue(r.Context(), quietKey{}, &quiet)))
 	quiet = quiet && err == http.ErrNoCookie
-	if apart := php.CookieApart(name); quiet || !apart {
-		attached := res.Cookies()
+	attached := res.Cookies()
+	// StartSession's has no path yet, and PHP's always has one. PHP may have changed the name since this request's
+	// touch: what this answer has of PHP's decides first.
+	phps := slices.ContainsFunc(attached, func(c *http.Cookie) bool { return c.Name == name && c.Path != "" })
+	if quiet || phps || !php.CookieApart(name) {
 		for i, c := range attached {
-			// StartSession's has no path yet, and PHP's always has one.
-			if c.Name == name && c.MaxAge >= 0 && (apart || c.Path == "") {
+			if c.Name == name && c.MaxAge >= 0 && c.Path == "" {
 				// As in php.SendCookies, net/http omits a cookie without a name.
 				attached[i] = &http.Cookie{}
 			}
