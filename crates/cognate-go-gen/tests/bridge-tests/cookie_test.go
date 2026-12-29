@@ -14,6 +14,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/crypt"
 	"go.laravel.com/web"
 )
 
@@ -155,8 +156,21 @@ func TestPHPsCookieIsKnownLate(t *testing.T) {
 			sessions = append(sessions, c)
 		}
 	}
-	if len(sessions) != 1 || sessions[0].Value != strings.Repeat("i", 40) {
-		t.Errorf("PHP's name changes during a page: %v", sessions)
+	if len(sessions) != 1 {
+		t.Errorf("PHP's name changes during a page: %d cookies have the old one", len(sessions))
+	}
+	encrypter, err := crypt.New(appKey, crypt.AES256CBC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range sessions {
+		payload, err := url.PathUnescape(c.Value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if id, err := encrypter.DecryptString(payload); err != nil || !strings.HasSuffix(id, strings.Repeat("i", 40)) {
+			t.Errorf("PHP's name changes during a page: a cookie that isn't PHP's (%v)", err)
+		}
 	}
 	page(first)
 	// PHP goes away again.
