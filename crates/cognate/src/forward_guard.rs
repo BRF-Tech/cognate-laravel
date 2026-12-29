@@ -16,6 +16,8 @@ use http_body_util::BodyExt;
 use percent_encoding::percent_decode_str;
 use tokio::fs::File;
 use tokio::io::{AsyncRead, AsyncSeekExt, AsyncWriteExt, ReadBuf};
+use tokio::sync::OwnedSemaphorePermit;
+use tokio::time::Instant;
 
 use crate::BridgeError;
 use crate::transport::BridgeBody;
@@ -404,9 +406,9 @@ impl ForwardGuard {
         parts: &Parts,
         client: &crate::forward::ForwardClient,
         matched: Option<&str>,
-        mut body: BridgeBody,
-        declared: Option<u64>,
+        (mut body, declared): (BridgeBody, Option<u64>),
         max: usize,
+        permit: &mut Option<OwnedSemaphorePermit>,
     ) -> Result<(BridgeBody, Option<u64>), BridgeError> {
         let encoded = parts.uri.path();
         let decoded = percent_decode_str(encoded)
@@ -486,6 +488,8 @@ impl ForwardGuard {
                     Some(bad("media_parameters"))
                 };
                 if let Some(refused) = refused {
+                    // PHP won't get this one, so the next request needn't wait for its client.
+                    drop(permit.take());
                     read_rest(&mut body, limit - chunk.len()).await;
                     return Err(refused);
                 }
@@ -553,16 +557,15 @@ const REST_WITHIN: Duration = Duration::from_secs(2);
 /// than [`REST_WITHIN`], and keeps none of it. The server closes a connection whose body it hasn't read,
 /// and a client still sending may then see it break and never get the answer.
 async fn read_rest(body: &mut BridgeBody, mut left: usize) {
-    let read = async {
-        while let Some(Ok(frame)) = body.frame().await {
-            let size = frame.data_ref().map_or(0, Bytes::len);
-            if size > left {
-                return;
-            }
-            left -= size;
-        }
-    };
-    let _ = tokio::time::timeout(REST_WITHIN, read).await;
+    // A body that always has a frame ready never lets `timeout_at` look at the clock.
+    let end = Instant::now() + REST_WITHIN;
+    while left > 0 && Instant::now() < end {
+        let Ok(Some(Ok(frame))) = tokio::time::timeout_at(end, body.frame()).await else {
+            return;
+        };
+        let size = frame.data_ref().map_or(0, Bytes::len);
+        left = left.saturating_sub(size);
+    }
 }
 
 fn validate_json(bytes: &[u8], limit: usize) -> Result<(), BridgeError> {

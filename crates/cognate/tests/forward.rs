@@ -1261,6 +1261,84 @@ async fn a_refused_body_that_never_ends_gets_its_answer() {
     );
 }
 
+/// The frames of one body, then those of another.
+struct Then<A, B>(Option<A>, B);
+
+impl<A, B> hyper::body::Body for Then<A, B>
+where
+    A: hyper::body::Body<Data = Bytes, Error = Infallible> + Unpin,
+    B: hyper::body::Body<Data = Bytes, Error = Infallible> + Unpin,
+{
+    type Data = Bytes;
+    type Error = Infallible;
+
+    fn poll_frame(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+        if let Some(first) = &mut self.0 {
+            match std::pin::Pin::new(first).poll_frame(cx) {
+                std::task::Poll::Ready(None) => self.0 = None,
+                frame => return frame,
+            }
+        }
+        std::pin::Pin::new(&mut self.1).poll_frame(cx)
+    }
+}
+
+/// Always one more frame, with nothing in it.
+struct Empty;
+
+impl hyper::body::Body for Empty {
+    type Data = Bytes;
+    type Error = Infallible;
+
+    fn poll_frame(
+        self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+        std::task::Poll::Ready(Some(Ok(Frame::data(Bytes::new()))))
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_body_of_empty_frames_gets_its_answer() {
+    let (_server, url) = server().await;
+    let bridge = bridge(&url);
+    let first = Full::new(Bytes::from_static(b"x"));
+    let body = cognate::forward::body(Then(Some(first), Empty));
+    let request = request("GET", "/panel/echo").header("content-type", "application/json");
+    let answer = tokio::spawn(async move { bridge.forward(send(request, body)).await });
+    let answer = tokio::time::timeout(std::time::Duration::from_secs(20), answer).await;
+    let error = answer.expect("an answer in time").unwrap().unwrap_err();
+    assert!(
+        matches!(error, BridgeError::Refused { status: 400, .. }),
+        "{error}"
+    );
+}
+
+/// The one slot there is goes to the next request while the client of a refused one is waited for.
+#[tokio::test]
+async fn a_refused_body_holds_no_slot() {
+    let (server, url) = server().await;
+    let mut config = BridgeConfig::new(&url).forwarding(["/panel"]);
+    config.forward_max_concurrency = 1;
+    config.queue_timeout = std::time::Duration::from_millis(500);
+    let bridge = HttpBridge::new(config, APP_KEY).unwrap();
+    let refused = request("GET", "/panel/echo").header("content-type", "application/json");
+    let refused = bridge.forward(send(refused, cognate::forward::body(Stalled(false))));
+    let next = async {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        bridge
+            .forward(send(request("GET", "/panel/echo"), body(b"")))
+            .await
+    };
+    let (refused, next) = tokio::join!(refused, next);
+    assert!(refused.is_err());
+    next.expect("a slot for the next request");
+    assert_eq!(server.requests.load(Ordering::SeqCst), 1);
+}
+
 /// A server closes the connection of a body it hasn't read, and the client may lose the answer.
 #[tokio::test]
 async fn a_refused_body_is_read_up_to_the_limit() {

@@ -270,7 +270,7 @@ pub(crate) async fn send(
     let replay = parts.extensions.get::<ForwardReplay>().cloned();
 
     // Hold a permit from the first byte of a spool to the end of the response.
-    let permit = acquire(&bridge.forward_permits, config.queue_timeout).await?;
+    let mut permit = Some(acquire(&bridge.forward_permits, config.queue_timeout).await?);
     let guard = &config.forward_guard;
     let connection = connection_listed(&parts.headers);
     if !guard.disabled
@@ -318,7 +318,7 @@ pub(crate) async fn send(
         let result = async {
             guard.check_headers(&parts.headers, &client.host)?;
             guard
-                .check_body(&parts, &client, matched, body, declared, max)
+                .check_body(&parts, &client, matched, (body, declared), max, &mut permit)
                 .await
         }
         .await;
@@ -535,7 +535,7 @@ pub(crate) fn full(bytes: Bytes) -> BridgeBody {
 /// busy while it streams.
 struct PermitBody<B> {
     inner: B,
-    _permit: OwnedSemaphorePermit,
+    _permit: Option<OwnedSemaphorePermit>,
 }
 
 impl<B: Body + Unpin> Body for PermitBody<B> {
