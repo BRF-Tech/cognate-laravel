@@ -1296,11 +1296,6 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
     row that is gone: nothing is kept, `XSRF-TOKEN` has the token of the deleted session, and the browser's
     next request starts an empty session. The file driver writes the file again and so brings the old session
     back, its login too. A form printed before is refused (`419`) here and with the database driver.
-  - *Another token* (`regenerateToken()`). A page whose touch saved the session has the token from before it ran. When
-    it took 250 ms or more and the browser has that token already, it sends no `XSRF-TOKEN`, so that it doesn't put
-    the old one back over a newer one. In a faster page, or where the browser had another token, that can still
-    happen: the next form answers `419` until the browser loads another page. PHP writes the old token back into the
-    session too.
   - *A password changed elsewhere*, where the `web` group runs `AuthenticateSession` and another request has
     already ended the session under the same ID. This request ends too and goes to the login page. PHP empties
     the session once more by its older copy: it is left without a token and a previous page until the next

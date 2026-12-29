@@ -1733,9 +1733,11 @@ your clients look for that. Neither app can see another's settings: give the Rus
 name them, and run php-facts again when PHP's own name changes.
 
 An app with the bridge also asks PHP for the name when it starts to serve. If that is the name it would have, it takes its own default instead,
-or that with `_cognate` at the end, and says so in its log. When PHP doesn't answer within 3 seconds, the app goes by php-facts. If PHP turns out to have the
-app's name later, the `web` routes that keep PHP's session answer `500` and the log says why, instead of a `419` at every form: restart the app
-while PHP runs. The start stops if `COGNATE_SESSION_COOKIE` itself is PHP's name. `COGNATE_BRIDGE_BOOT_CHECK=false` turns the question off in the Rust app.
+with `_cognate` at the end until the name is free, and says so in its log. When PHP doesn't answer within 3 seconds, the app goes by php-facts.
+On the `web` routes that keep PHP's session it then sends no session cookie of its own, on an error page neither, until PHP has said its name. If
+that is the app's name, it goes on without one and says so in its log: the browser gets PHP's cookie alone, and logins and forms work. The framework's own
+session then ends with each request: what code you add keeps there is gone, and a refused form may answer `501` where the app would have known its own page.
+Restart the app while PHP runs, and it takes another name. The start stops if `COGNATE_SESSION_COOKIE` itself is PHP's name. `COGNATE_BRIDGE_BOOT_CHECK=false` turns the question off in the Rust app.
 
 Sessions without the bridge aren't shared, so a login in one app isn't one in the other.
 
@@ -3946,7 +3948,9 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
   database and the `.env`. Laravel Rust and Laravel Go can't run each other's jobs either: run a worker for each.
 - `COGNATE_QUEUE_PREFIX` replaces `cognate_` (the Go app still adds `go_`); an empty value keeps it. In a table's name
   each character other than an ASCII letter, a digit or `_` becomes `_`: `acme:` gives `acme_jobs` (`acme_go_jobs`), and so
-  does `acme_`. Two PHP apps in one database need prefixes that differ after that. Start it with a letter
+  does `acme_`. **The names of the tables must differ** between all apps on one database: two PHP apps need prefixes that
+  differ after that, and so do a Rust and a Go app with prefixes of their own. With `acme.go:` a Rust app would have the
+  `acme_go_jobs` of a Go app with `acme:`, so it doesn't start with a prefix that ends in `go_`, `go:` or the like. Start it with a letter
   or `_`: the Rust app takes no table whose name starts with a digit. Redis keys keep the prefix as it is.
   `DB_QUEUE_TABLE` and
   `DB_QUEUE_FAILED_TABLE` aren't read: a shared `.env` has PHP's names in them.
@@ -4015,9 +4019,15 @@ the generated app never uses PHP's `sessions`, `cache` and `cache_locks` for its
   `php artisan migrate:status` shows the numbers.
 - **Two `migrate`s at once wait for each other,** of one app or of both, on PostgreSQL and MySQL: `migrate` and
   `migrate:fresh` hold a lock on the server until they end, on one connection more than the app's own. `migrate:fresh`
-  looks for PHP's tables with the lock held. A `migrate` that can't take the lock doesn't run, and one whose lock is
-  lost, because its connection broke, stops with an error. Laravel Go needs `DB_MAX_CONNECTIONS` of 2 or more.
-  Without a lock run:
+  looks for PHP's tables with the lock held. A `migrate` that can't take the lock doesn't run. One whose connection for
+  the lock breaks stops with an error once it notices: it looks every second, and `migrate:fresh` once more before it drops
+  anything. **When the network breaks there is no guarantee:** the server gives the lock to the next `migrate`, and the
+  first one may go on until it notices, up to half a minute. Then look at `migrate:status` before you run one again.
+- **Connections.** A Go app's `migrate` needs 3 at once: for this lock, for Laravel Go's own and for the migration. A Rust
+  app's needs 2. One that waits for another `migrate` has one of its own meanwhile. Count that where the server or a pool
+  such as PgBouncer limits them: a Go `migrate` that doesn't get its 3 within 30 seconds stops and says so. Laravel Go
+  needs `DB_MAX_CONNECTIONS` of 2 or more.
+- Without a lock run:
   - PHP's `artisan migrate`: run it before theirs.
   - The first `migrate` on a server without the database, which it makes: make it yourself before you start several.
   - `db:seed`.
@@ -4063,14 +4073,20 @@ name itself is hashed, not its slug: every process of the app needs the same `AP
 <a id="queues-named-go-or-rust"></a>
 - **Upgrading a Rust app of 0.1.0-beta.2 whose queue starts with `go:` or `rust:`.** Its jobs are under the name without
   the added `rust:`, where the new version's workers don't look, and `queue:retry` puts a failed job back under the name
-  it had. With the same `COGNATE_QUEUE_PREFIX` in both apps `…go:default` is also the Go app's `default`. So, with the
-  old version:
-  1. Stop the Rust app, so that nothing sends another job, and the Go app's workers if both have one prefix.
-  2. Run its `queue:work redis --queue=<old full name>` until nothing is left. Delayed and reserved jobs count too:
-     `redis-cli LLEN 'queues:{<old full name>}'`, `ZCARD 'queues:{<old full name>}:delayed'` and
-     `ZCARD 'queues:{<old full name>}:reserved'` must all say 0.
-  3. For each job of that queue in `queue:failed`: `queue:retry <id>` and step 2 again, or `queue:forget <id>`.
-  4. Start the new version, with `rust:` before the name in every `--queue` list.
+  it had. With the same `COGNATE_QUEUE_PREFIX` in both apps `…go:default` is also the Go app's `default`. In this order:
+  1. Stop everything that sends jobs, in both apps if they have one prefix: the apps themselves, their schedules and
+     their workers, as a job can send another.
+  2. With one prefix for both, look whose jobs are there: `redis-cli HVALS 'queues:{<old full name>}:payloads'`. If both
+     apps sent to that queue, **start no worker on it**, of either app or version. Each would take the other's jobs, and
+     nothing in a job says for certain which app sent it. Write down what `HVALS` prints, delete the six keys of the queue
+     (`queues:{<old full name>}` and the same with `:delayed`, `:reserved`, `:payloads`, `:attempts` and `:notify`), and
+     go on with step 5. Send those jobs again after it.
+  3. If the jobs are the Rust app's alone, run its old version's `queue:work redis --queue=<old full name>` until nothing
+     is left. Delayed and reserved jobs count too: `redis-cli LLEN 'queues:{<old full name>}'`,
+     `ZCARD 'queues:{<old full name>}:delayed'` and `ZCARD 'queues:{<old full name>}:reserved'` must all say 0.
+  4. For each job of that queue in the Rust app's `queue:failed`: `queue:retry <id>` and step 3 again, or
+     `queue:forget <id>`.
+  5. Start the new version, with `rust:` before the name in every `--queue` list of the Rust app, and then the Go app.
 - **Run `queue:work redis` of the generated app** beside PHP's workers and Horizon, which never see its
   jobs. Other queues than the connection's own take their full name, as in
   `queue:work redis --queue=cognate_parcels_5bcbe221d9c1:high,cognate_parcels_5bcbe221d9c1:default`; the

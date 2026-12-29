@@ -95,19 +95,20 @@ func TestPHPsCookieIsKnownLate(t *testing.T) {
 		t.Errorf("a page without PHP: %d with %v", res.StatusCode, res.Cookies())
 	}
 	up.Store(true)
-	second := func() *laravel.App {
-		app, err := start(t, late.URL, settings)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		return app
+	second, err := start(t, late.URL, settings)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for name, app := range map[string]*laravel.App{"the one started before PHP": first, "one started after it": second()} {
+	// Whatever the second one keeps for itself is under a name of its own.
+	own := second.Config().Session.Cookie
+	if own == "php_session" {
+		t.Errorf("with PHP the app's session cookie is %q", own)
+	}
+	for name, app := range map[string]*laravel.App{"the one started before PHP": first, "one started after it": second} {
 		res := page(app)
 		var sessions []*http.Cookie
 		for _, c := range res.Cookies() {
-			if c.Name != "XSRF-TOKEN" {
+			if c.Name != "XSRF-TOKEN" && (app == first || c.Name != own) {
 				sessions = append(sessions, c)
 			}
 		}

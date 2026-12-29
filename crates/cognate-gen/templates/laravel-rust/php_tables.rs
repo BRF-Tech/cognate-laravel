@@ -122,7 +122,8 @@ pub async fn keep() -> laravel::Result<()> {
         }
     }
     if why.is_empty() {
-        return Ok(());
+        // The last look before laravel-rust drops the tables.
+        return held().await;
     }
     Err(laravel::Error::msg(format!(
         "migrate:fresh would drop every table of this database, PHP's too, so it doesn't run: {}. `{} migrate --force` adds only the tables this app lacks",
@@ -178,38 +179,55 @@ pub async fn alone() -> laravel::Result<()> {
     let own: &'static laravel::db::DatabaseManager = Box::leak(Box::new(
         laravel::db::DatabaseManager::new(&config.database, &config.app.base_path),
     ));
-    let mut held = match own.connection(connection.name())?.begin().await {
-        Ok(held) => held,
+    let mut lock = match own.connection(connection.name())?.begin().await {
+        Ok(lock) => lock,
         // `migrate` makes it.
         Err(e) if no_database(&e) => return Ok(()),
         Err(e) => return Err(no_lock(e)),
     };
-    for lock in locks {
-        if held.query(lock).scalar::<i64>().await.map_err(no_lock)? != Some(1) {
+    for name in locks {
+        if lock.query(name).scalar::<i64>().await.map_err(no_lock)? != Some(1) {
             return Err(laravel::Error::msg(
                 "another `migrate` held the lock for a day",
             ));
         }
     }
     // Without its connection the lock is another process's to take.
-    laravel::task::spawn(async move {
-        let mut held = std::mem::ManuallyDrop::new(held);
+    *LOCK.lock().await = Some((std::mem::ManuallyDrop::new(lock), ask));
+    laravel::task::spawn(async {
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-            let asked = held.query(ask).scalar::<i64>();
-            let lost = match tokio::time::timeout(std::time::Duration::from_secs(30), asked).await {
-                Ok(Ok(_)) => continue,
-                Ok(Err(e)) => e.to_string(),
-                Err(_) => "no answer for 30 seconds".to_owned(),
-            };
-            eprintln!(
-                "`{}` lost its lock, so it stops: {lost}. Look at `migrate:status`, then run it again",
-                command()
-            );
-            std::process::exit(1);
+            if let Err(e) = held().await {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
         }
     });
     Ok(())
+}
+
+type Held = (std::mem::ManuallyDrop<Transaction<'static>>, &'static str);
+
+/// The transaction that holds the lock of [`alone`], and a query that asks the server for nothing.
+static LOCK: tokio::sync::Mutex<Option<Held>> = tokio::sync::Mutex::const_new(None);
+
+/// Whether the lock of [`alone`] is still there, where the database has one. No server promises that for the
+/// moment after it.
+async fn held() -> laravel::Result<()> {
+    let mut lock = LOCK.lock().await;
+    let Some((lock, ask)) = lock.as_mut() else {
+        return Ok(());
+    };
+    let asked = lock.query(*ask).scalar::<i64>();
+    let lost = match tokio::time::timeout(std::time::Duration::from_secs(30), asked).await {
+        Ok(Ok(_)) => return Ok(()),
+        Ok(Err(e)) => e.to_string(),
+        Err(_) => "no answer for 30 seconds".to_owned(),
+    };
+    Err(laravel::Error::msg(format!(
+        "`{}` lost its lock, so it stops: {lost}. Look at `migrate:status`, then run it again",
+        command()
+    )))
 }
 
 /// Whether the server says that the database isn't there.
@@ -254,7 +272,9 @@ async fn lock_file(connection: &laravel::db::Connection, args: &[String]) -> lar
 }
 
 /// The connection a `migrate` is for. laravel-rust itself refuses a name it doesn't know.
-pub(crate) fn named_connection(args: &[String]) -> laravel::Result<Option<laravel::db::Connection>> {
+pub(crate) fn named_connection(
+    args: &[String],
+) -> laravel::Result<Option<laravel::db::Connection>> {
     let named = args.iter().enumerate().find_map(|(at, arg)| {
         arg.strip_prefix("--database=")
             .or_else(|| (arg == "--database").then(|| args.get(at + 1).map(String::as_str))?)

@@ -141,28 +141,35 @@ pub fn session_cookie(env: impl Fn(&str) -> Option<String>, now: Option<&str>) -
         return name;
     }
     let app_name = named("APP_NAME").map(|name| name + "session");
-    let taken = [PHP_SESSION_COOKIE, app_name.as_deref()];
-    let own = if taken.into_iter().flatten().any(like_this_apps) {
-        format!("{SESSION_COOKIE}_cognate")
-    } else {
-        SESSION_COOKIE.to_owned()
-    };
-    let name = named("SESSION_COOKIE")
-        .filter(|name| Some(name.as_str()) != PHP_SESSION_COOKIE)
-        .unwrap_or_else(|| own.clone());
-    if Some(name.as_str()) != now {
-        return name;
-    }
-    let other = if own == name {
-        format!("{name}_cognate")
-    } else {
+    let set = named("SESSION_COOKIE");
+    let choose = |now: Option<&str>| {
+        let set = set
+            .as_deref()
+            .filter(|name| Some(*name) != PHP_SESSION_COOKIE && Some(*name) != now);
+        if let Some(name) = set {
+            return name.to_owned();
+        }
+        let mut own = SESSION_COOKIE.to_owned();
+        while [PHP_SESSION_COOKIE, app_name.as_deref(), now]
+            .into_iter()
+            .flatten()
+            .any(|php| alike(php, &own))
+        {
+            own.push_str("_cognate");
+        }
         own
     };
+    let name = choose(None);
+    let other = choose(now);
+    if name == other {
+        return name;
+    }
     NOTES
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .push(format!(
-            "cognate: PHP's session cookie is `{name}` now, which would be this app's too, so this app's is `{other}`. php-facts read another name: run it again and generate again."
+            "cognate: PHP's session cookie is `{}` now, which is like this app's `{name}`, so this app's is `{other}`. php-facts read another name: run it again and generate again.",
+            now.unwrap_or_default()
         ));
     other
 }
@@ -183,14 +190,14 @@ pub(crate) fn php_now() -> Option<&'static str> {
 }
 
 /// Laravel's versions write `App Rust` in several ways: `app_rust_session`, `app-rust-session`.
-fn like_this_apps(name: &str) -> bool {
+fn alike(a: &str, b: &str) -> bool {
     let letters = |name: &str| {
         name.chars()
             .filter(char::is_ascii_alphanumeric)
             .collect::<String>()
             .to_ascii_lowercase()
     };
-    letters(name) == letters(SESSION_COOKIE)
+    letters(a) == letters(b)
 }
 
 /// `LOG_CHANNEL` for laravel-rust, where PHP's `.env` names a channel it doesn't have: a new Laravel

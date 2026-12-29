@@ -48,17 +48,32 @@ pub(crate) fn table_prefix(prefix: &str) -> String {
         .collect()
 }
 
-/// Stops a `migrate` where the queue has its tables under the names an earlier version made of
-/// `COGNATE_QUEUE_PREFIX`: `app.` was a schema's name then. The migration counts as run, and wouldn't make them
-/// again. The jobs in them would stay there.
+/// Refuses a `COGNATE_QUEUE_PREFIX` whose tables are the other target's: its app has `go_` after its own prefix,
+/// so `acme:go:` here and `acme:` there both make `acme_go_jobs`.
+pub(crate) fn own_names(prefix: &str) -> laravel::Result<()> {
+    let tables = table_prefix(prefix);
+    if !tables.to_ascii_lowercase().ends_with("go_") {
+        return Ok(());
+    }
+    Err(laravel::Error::msg(format!(
+        "COGNATE_QUEUE_PREFIX is `{prefix}`, which names this app's queue tables `{tables}jobs` and so on: the other target's app has such names. Take a prefix that doesn't end in `go_`, `go:` or the like"
+    )))
+}
+
+/// Stops the start where the prefix isn't this app's own ([`own_names`]), and a `migrate` where the queue has its
+/// tables under the names an earlier version made of `COGNATE_QUEUE_PREFIX`: `app.` was a schema's name then. The
+/// migration counts as run, and wouldn't make them again. The jobs in them would stay there.
 pub async fn keep() -> laravel::Result<()> {
+    let prefix = laravel::config::Env::from_process()
+        .get::<String>("COGNATE_QUEUE_PREFIX")
+        .unwrap_or_default();
+    own_names(&prefix)?;
     let args: Vec<String> = std::env::args().skip(1).collect();
     if crate::php_tables::command() != "migrate"
         || args.iter().any(|arg| arg == "-h" || arg == "--help")
     {
         return Ok(());
     }
-    let prefix = std::env::var("COGNATE_QUEUE_PREFIX").unwrap_or_default();
     let Some(connection) = crate::php_tables::named_connection(&args)? else {
         return Ok(());
     };

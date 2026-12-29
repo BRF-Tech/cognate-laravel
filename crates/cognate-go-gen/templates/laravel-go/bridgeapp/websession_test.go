@@ -69,7 +69,9 @@ func TestEveryPageRenewsTheToken(t *testing.T) {
 		_, _ = io.WriteString(w, body)
 	}))
 	defer server.Close()
-	client, err := bridge.New(bridge.DefaultConfig(server.URL), appKey)
+	cfg := bridge.DefaultConfig(server.URL)
+	cfg.SessionCookie = "php_session"
+	client, err := bridge.New(cfg, appKey)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,12 +15,15 @@ package and the Go module share one version.
 - **Visitors of an app without the bridge get a new session once.** Its session cookie is now `app_rust_session` or
   `app_go_session`, also where PHP's `.env` names PHP's cookie. With `COGNATE_SESSION_COOKIE` it keeps the name
   you give it. Sessions in files move to a directory of their own, so those start again with any name.
-- **Queues with names that start with `go:` or `rust:`:** in Redis the Rust app puts `rust:` before them now. Empty such a
-  queue with the old version first, its delayed and failed jobs too: [the steps](docs/generate.md#queues-named-go-or-rust).
+- **Queues with names that start with `go:` or `rust:`:** in Redis the Rust app puts `rust:` before them now. Stop both
+  apps and their workers and empty such a queue with the old version first, its delayed and failed jobs too. If both apps sent to it, let no
+  worker have it: [the steps, in their order](docs/generate.md#queues-named-go-or-rust).
 - **A Go app with a `database` queue and a character in `COGNATE_QUEUE_PREFIX` that isn't a letter, a digit or `_`:** its four tables
   have other names now, `acme_go_jobs` for `acme:go_jobs`. Stop the app and its workers and rename them, before you start the new version:
   `…jobs`, `…failed_jobs`, `…job_batches` and `…job_batch_jobs`. The jobs in them stay. Until then `migrate` stops and names them, and
   the app doesn't start. The Rust app took `app.` for a schema's name: its `app.jobs` is `app_jobs` now.
+- **A Rust app doesn't start with a `COGNATE_QUEUE_PREFIX` that ends in `go_`, `go:` or the like.** Its tables would have the names of a Go
+  app's. [Names](docs/generate.md#the-database-queue).
 
 ### Fixed
 
@@ -33,18 +36,16 @@ package and the Go module share one version.
   replaced the last one's session. With `SESSION_DRIVER=file` they shared a directory too.
   [Names](docs/generate.md#the-apps-own-sessions-and-cache).
 - **Two `migrate`s at once** ran a migration twice in the Rust app, or stopped at a table the other had just made. They wait for
-  each other now, the Go app's too, on PostgreSQL and MySQL. [SQLite, and what has no lock](docs/generate.md#the-apps-own-sessions-and-cache).
+  each other now, the Go app's too, on PostgreSQL and MySQL. A Go app's `migrate` needs 3 connections to the database at once.
+  [Connections, SQLite, and what has no lock](docs/generate.md#the-apps-own-sessions-and-cache).
 - **PHP's session cookie with another name than php-facts read.** When it had the generated app's name, every form answered `419` in the Go
-  app, and the Rust app didn't start. An app with the bridge asks PHP for the name when it starts, and takes another one.
+  app, and the Rust app didn't start. An app with the bridge asks PHP for the name when it starts, and takes another one. Until it knows it,
+  it sends no session cookie of its own.
   [What it does when PHP is away](docs/generate.md#session-cookie-name).
 - **`COGNATE_QUEUE_PREFIX=acme:`** with the `database` queue stopped the Rust app's start. A table's name has `_` for such a
   character now, in the Go app too.
 - **Redis queues.** With one `COGNATE_QUEUE_PREFIX` for both apps, a queue named `go:default` in the Rust app was the Go
   app's `default`.
-- **`XSRF-TOKEN` after a slow page.** When PHP gave the session another token while a page of the generated app ran, the
-  page put the old one back in the browser, and the next form answered `419`. A page of 250 ms or more now leaves the
-  cookie alone where the browser had the token already. In other pages it can still happen.
-  [What is left of it](docs/bridge.md#phps-session-on-the-web-routes-sessiontouch).
 - **An expired session on a page that goes to PHP.** `url()->previous()` gave that page itself. This is in the PHP
   package.
 - **`SESSION_CONNECTION`** with the name of a Redis connection only PHP has stopped the Go app's start.

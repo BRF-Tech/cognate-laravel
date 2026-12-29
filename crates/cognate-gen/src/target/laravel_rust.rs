@@ -2437,7 +2437,7 @@ fn app_rs(app: &App) -> String {
     );
     if own_queue(app) {
         s.push_str(
-            "\n        // The queue's tables under an earlier version's names (src/queue_tables.rs).\n        .booted(|_| crate::queue_tables::keep())",
+            "\n        // The names of the queue's tables (src/queue_tables.rs).\n        .booted(|_| crate::queue_tables::keep())",
         );
     }
     s.push_str(&start_connections(app));
