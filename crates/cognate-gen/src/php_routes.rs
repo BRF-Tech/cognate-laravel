@@ -525,10 +525,10 @@ impl Plan {
             .zip(&table.routes)
             .zip(versioned.iter().zip(&may_stop))
             .map(|((reads, t), (versioned, stops))| {
-                // A date it can't hold stops it before its first effect, not after.
-                let far = !t.session && analysis.app.bridge.dates_untaken.contains(&t.id);
-                let far = far && t.owner != PHP;
-                *versioned || *stops || far || *reads && (some_php || !own_session || !t.session)
+                // A value it can't hold stops it before its first effect, not after.
+                let stored = !t.session && analysis.app.bridge.stored.has(&t.id);
+                let stored = stored && t.owner != PHP;
+                *versioned || *stops || stored || *reads && (some_php || !own_session || !t.session)
             })
             .collect();
         let behind = some_php || looked_at.contains(&true);

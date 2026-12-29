@@ -33,10 +33,19 @@ struct Trace {
     dates_again: &'static [&'static str],
     /// The connection and the table of each such write that was made.
     dated: BTreeSet<(String, String)>,
-    /// No code of the route looks at a date it reads after its first effect.
-    untaken: bool,
+    /// How the route takes what it reads.
+    reads: Reads,
     /// [`hands_over`] said yes. This app still saves its own session, which PHP doesn't know.
     settled: bool,
+}
+
+/// How a route takes a stored value the app can't hold.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Reads {
+    /// No code of it looks at a date it reads after its first effect.
+    pub dates_untaken: bool,
+    /// It reads JSON before one that it may use after it.
+    pub json_first: bool,
 }
 
 type Shared = Arc<Mutex<Trace>>;
@@ -54,15 +63,15 @@ fn trace<T>(f: impl FnOnce(MutexGuard<'_, Trace>) -> T) -> Option<T> {
 }
 
 /// Runs a request, watched. `dates_again`: the [`unmarked`] writes that set what no code of its
-/// route reads. The others count as any write does. `untaken`: see [`date_untaken`].
+/// route reads. The others count as any write does.
 pub async fn watched<F: Future>(
     dates_again: &'static [&'static str],
-    untaken: bool,
+    reads: Reads,
     request: F,
 ) -> F::Output {
     let trace = Trace {
         dates_again,
-        untaken,
+        reads,
         ..Trace::default()
     };
     REQUEST.scope(Arc::new(Mutex::new(trace)), request).await
@@ -92,7 +101,13 @@ pub async fn unmarked<F: IntoFuture>(name: &'static str, write: F) -> F::Output 
 /// PHP can't take it over, and no code of its route looks at a date it reads from here on. PHP
 /// reads such a column only when the code asks for it.
 pub fn date_untaken() -> bool {
-    trace(|trace| trace.untaken && trace.touched.is_some()).unwrap_or(false)
+    trace(|trace| trace.reads.dates_untaken && trace.touched.is_some()).unwrap_or(false)
+}
+
+/// Whether stored JSON has to be looked at as it is read: the route may use it after an effect, when
+/// PHP can't take the request over any more, and nothing was done so far.
+pub fn json_first() -> bool {
+    trace(|trace| trace.reads.json_first && trace.touched.is_none()).unwrap_or(false)
 }
 
 /// Whether PHP answers the request instead, from the start: its code stopped, and it did nothing.

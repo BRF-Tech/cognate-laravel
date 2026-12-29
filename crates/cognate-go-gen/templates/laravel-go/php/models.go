@@ -385,25 +385,33 @@ func Create[T any](ctx context.Context, table string, values db.Values, stamps [
 // model that was read) is right. It is for what this code has just written; a query's rows go
 // through ReadDB.
 func FromDB[T any](v T) T {
-	_ = fromDB(reflect.ValueOf(&v).Elem(), false, false)
+	_ = fromDB(reflect.ValueOf(&v).Elem(), false, Reads{})
 
 	return v
 }
 
 // ReadDB checks the times and SQLite float casts of a freshly fetched model.
 func ReadDB[T any](v T) (T, error) {
-	err := fromDB(reflect.ValueOf(&v).Elem(), true, false)
+	err := fromDB(reflect.ValueOf(&v).Elem(), true, Reads{})
 
 	return v, err
 }
 
-// dateUntaken says that no code of the request looks at a date it reads from here on, and that PHP
-// can't take the request over (php/touched.go).
-var dateUntaken = func(context.Context) bool { return false }
+// Reads is how a request takes a stored value this app can't hold (php/touched.go).
+type Reads struct {
+	// DatesUntaken says no code of it looks at a date it reads from here on, and PHP can't take the
+	// request over.
+	DatesUntaken bool
+	// JSONFirst says it may use JSON it reads now once PHP can't take the request over any more.
+	JSONFirst bool
+}
+
+// readsOf is how the request takes them now.
+var readsOf = func(context.Context) Reads { return Reads{} }
 
 // readRows is ReadDB of what a request read.
 func readRows[T any](ctx context.Context, v T) (T, error) {
-	err := fromDB(reflect.ValueOf(&v).Elem(), true, dateUntaken(ctx))
+	err := fromDB(reflect.ValueOf(&v).Elem(), true, readsOf(ctx))
 
 	return v, err
 }
@@ -411,7 +419,7 @@ func readRows[T any](ctx context.Context, v T) (T, error) {
 // An insert returns the model PHP just filled. Its attributes have not been
 // fetched again. Check its stored times without refusing a successful write.
 func readDB[T any](ctx context.Context, v T) (T, error) {
-	err := fromDB(reflect.ValueOf(&v).Elem(), false, dateUntaken(ctx))
+	err := fromDB(reflect.ValueOf(&v).Elem(), false, readsOf(ctx))
 
 	return v, err
 }
@@ -500,8 +508,8 @@ const sqliteFloatReadGap = "PHP casts SQLite NAN/INF text to 0.0 and the scanned
 const sqliteRawFloatReadGap = "PHP reads SQLite NAN/INF text as a string on an uncast REAL column"
 
 // fromDB moves every time in v and answers the first error; a time it can't move stays, with
-// untaken as if nothing were wrong (dateUntaken).
-func fromDB(v reflect.Value, fresh, untaken bool) error {
+// Reads.DatesUntaken as if nothing were wrong.
+func fromDB(v reflect.Value, fresh bool, reads Reads) error {
 	var first error
 	keep := func(err error) {
 		if first == nil {
@@ -511,7 +519,7 @@ func fromDB(v reflect.Value, fresh, untaken bool) error {
 	move := func(t time.Time) {
 		moved, err := readDBTime(t)
 		if err != nil {
-			if !untaken {
+			if !reads.DatesUntaken {
 				keep(err)
 			}
 
@@ -527,7 +535,7 @@ func fromDB(v reflect.Value, fresh, untaken bool) error {
 		// A time of its own: the caller may still have to write the one it points to.
 		if t, ok := v.Interface().(*time.Time); ok && v.CanSet() {
 			moved, err := readDBTime(*t)
-			if err != nil && untaken {
+			if err != nil && reads.DatesUntaken {
 				return nil
 			}
 			if err != nil {
@@ -537,14 +545,21 @@ func fromDB(v reflect.Value, fresh, untaken bool) error {
 
 			return nil
 		}
-		keep(fromDB(v.Elem(), fresh, untaken))
+		keep(fromDB(v.Elem(), fresh, reads))
 	case reflect.Slice, reflect.Array:
 		for i := range v.Len() {
-			keep(fromDB(v.Index(i), fresh, untaken))
+			keep(fromDB(v.Index(i), fresh, reads))
 		}
 	case reflect.Interface:
 		if t, ok := v.Interface().(time.Time); ok && v.CanSet() {
 			move(t)
+		}
+		if text, ok := v.Interface().(string); ok && reads.JSONFirst {
+			keep(usableJSON(text))
+		}
+	case reflect.String:
+		if reads.JSONFirst {
+			keep(usableJSON(v.String()))
 		}
 	case reflect.Struct:
 		if t, ok := v.Interface().(time.Time); ok {
@@ -579,12 +594,42 @@ func fromDB(v reflect.Value, fresh, untaken bool) error {
 			}
 			relation := f.Tag.Get("model") != ""
 			if _, column := f.Tag.Lookup("db"); column || relation {
-				keep(fromDB(v.Field(i), fresh || relation, untaken))
+				keep(fromDB(v.Field(i), fresh || relation, reads))
 			}
 		}
 	}
 
 	return first
+}
+
+// usableJSON refuses a column's text that is JSON with a number past a float's range, which PHP
+// reads as INF, or arrays so deep that an answer may nest them deeper than PHP writes. Which column
+// holds JSON isn't asked: PHP answers rightly for text that only looks like it.
+func usableJSON(raw string) error {
+	if raw == "" || !strings.ContainsAny(raw[:1], "[{-0123456789 \t\r\n") {
+		return nil
+	}
+	var check jsonCheck
+	check.walk(JSONColumn(raw), 0)
+	if check.infNaN {
+		return NotTranslatedHere(floatJSONGap)
+	}
+	if depth, most := 0, 0; strings.Count(raw, "[")+strings.Count(raw, "{") > 256 {
+		for _, c := range raw {
+			switch c {
+			case '[', '{':
+				depth++
+				most = max(most, depth)
+			case ']', '}':
+				depth--
+			}
+		}
+		if most > 256 {
+			return NotTranslatedHere("a stored JSON text this deep")
+		}
+	}
+
+	return nil
 }
 
 // Get is a query's get(): its rows, their times in the app's zone (ReadDB).

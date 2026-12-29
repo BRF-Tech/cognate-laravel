@@ -29,6 +29,8 @@ pub(crate) struct Open<'a> {
     reach: Option<&'a Reach<'a>>,
     /// A read had such a value.
     pub untaken: bool,
+    /// A read had JSON the code looks at.
+    pub json: bool,
 }
 
 impl<'a> Open<'a> {
@@ -38,6 +40,7 @@ impl<'a> Open<'a> {
             next: None,
             reach: None,
             untaken: false,
+            json: false,
         }
     }
 
@@ -143,6 +146,7 @@ impl<'a> Open<'a> {
                 if late && self.reach.is_some_and(|reach| !reach.takes(m, &f.name)) {
                     self.untaken |= what == FAR;
                 } else {
+                    self.json |= what == JSON;
                     out.insert(what.to_owned());
                 }
             }

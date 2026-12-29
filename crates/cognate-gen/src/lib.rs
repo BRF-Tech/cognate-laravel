@@ -984,7 +984,7 @@ fn analyze_with_models(
     app.bridge.leaves_routes = options.untranslated == Untranslated::Php;
     if app.bridge.leaves_routes {
         app.bridge.untraced = untraced::found(&app, &db, &facts);
-        app.bridge.dates_untaken = effects::dates_untaken(&app);
+        app.bridge.stored = effects::stored(&app);
     }
     app.bridge.php = options.php.map(|(major, minor)| format!("{major}.{minor}"));
     let mut review_items = r.review;

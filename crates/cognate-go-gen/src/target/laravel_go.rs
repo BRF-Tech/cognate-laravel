@@ -2690,7 +2690,7 @@ fn php_routes_go(app: &App) -> String {
 	// dropped, its cookies too.
 	kept := r.Request.Clone(r.Context())
 	kept.Body, kept.GetBody, kept.ContentLength = io.NopCloser(bytes.NewReader(body)), nil, int64(len(body))
-	watched := r.WithContext(php.WatchRequest(r.Context(), datesAgain[id], datesUntaken[id]))
+	watched := r.WithContext(php.WatchRequest(r.Context(), datesAgain[id], php.Reads{DatesUntaken: datesUntaken[id], JSONFirst: jsonFirst[id]}))
 	res := next(watched)
 	if !php.HandsOver(watched, res) {
 		return res
@@ -2712,7 +2712,12 @@ fn php_routes_go(app: &App) -> String {
             }
             s.push_str("}\n");
             s.push_str("\n// datesUntaken are the routes whose code looks at no date it reads after an effect.\nvar datesUntaken = map[string]bool{");
-            for id in &app.bridge.dates_untaken {
+            for id in &app.bridge.stored.dates_untaken {
+                let _ = write!(s, "\n\t{}: true,\n", quote(id));
+            }
+            s.push_str("}\n");
+            s.push_str("\n// jsonFirst are the routes that read JSON before an effect and may use it after.\nvar jsonFirst = map[string]bool{");
+            for id in &app.bridge.stored.json_first {
                 let _ = write!(s, "\n\t{}: true,\n", quote(id));
             }
             s.push_str("}\n");

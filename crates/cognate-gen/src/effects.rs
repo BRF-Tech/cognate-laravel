@@ -147,6 +147,9 @@ struct Walk<'l, 'a> {
     reach: Option<&'a Reach<'a>>,
     /// After an effect it reads a stored date it never looks at.
     untaken: bool,
+    /// Before any effect it reads stored JSON it looks at, and it has one.
+    json: bool,
+    acts: bool,
     reasons: Vec<String>,
     /// The functions and jobs that are looked at now.
     open: BTreeSet<(String, State)>,
@@ -418,13 +421,15 @@ impl<'a> Walk<'_, 'a> {
             };
             due.extend(own);
             n += 1;
-            others.untaken = false;
+            (others.untaken, others.json) = (false, false);
             let more = others.why(v);
             if state.done {
                 self.untaken |= others.untaken;
                 for why in more {
                     self.add(source, &why);
                 }
+            } else {
+                self.json |= others.json;
             }
             let settled = source == self.handler && self.sift.probe(v).is_some();
             let Some(step) = crate::body::step_of(v).filter(|_| !settled) else {
@@ -453,6 +458,7 @@ impl<'a> Walk<'_, 'a> {
         for (_, effect) in due {
             state.after(effect);
         }
+        self.acts |= state.done;
         state
     }
 
@@ -505,31 +511,52 @@ impl<'a> Walk<'_, 'a> {
 /// by `connector::route_id`. `http`: as [`late::anywhere`] takes it.
 pub fn stops(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    each_route(app, http, |id, reasons, _| {
-        if !reasons.is_empty() {
-            out.insert(id.to_owned(), reasons);
+    each_route(app, http, |id, walk| {
+        if !walk.reasons.is_empty() {
+            out.insert(id.to_owned(), walk.reasons);
         }
     });
     out
 }
 
-/// The routes, by `connector::route_id`, that read a stored date after an effect and never look at
-/// one: there a date the app can't hold isn't a stop (`php_touched.rs`).
-pub fn dates_untaken(app: &App) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
-    let mut taken = BTreeSet::new();
-    each_route(app, None, |id, reasons, untaken| {
-        if reasons.iter().any(|w| w.ends_with(crate::open_stops::FAR)) {
-            taken.insert(id.to_owned());
-        } else if untaken {
-            out.insert(id.to_owned());
-        }
-    });
-    out.difference(&taken).cloned().collect()
+/// The routes, by `connector::route_id`, whose stops at a stored value depend on whether the request
+/// did something yet (`php_touched.rs`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Stored {
+    /// They read a date after an effect and never look at one: there a date the app can't hold isn't
+    /// a stop.
+    pub dates_untaken: BTreeSet<String>,
+    /// They read JSON before one, and may use it after it: what the app can't use of it is looked for
+    /// as it is read, while PHP can still take the request over.
+    pub json_first: BTreeSet<String>,
 }
 
-/// Walks every translated route: why it may stop after an effect, and `Walk::untaken`.
-fn each_route(app: &App, http: Option<&str>, mut found: impl FnMut(&str, Vec<String>, bool)) {
+impl Stored {
+    pub fn has(&self, id: &str) -> bool {
+        self.dates_untaken.contains(id) || self.json_first.contains(id)
+    }
+}
+
+pub fn stored(app: &App) -> Stored {
+    let mut out = Stored::default();
+    let mut taken = BTreeSet::new();
+    each_route(app, None, |id, walk| {
+        let far = |w: &String| w.ends_with(crate::open_stops::FAR);
+        if walk.reasons.iter().any(far) {
+            taken.insert(id.to_owned());
+        } else if walk.untaken {
+            out.dates_untaken.insert(id.to_owned());
+        }
+        if walk.json && walk.acts {
+            out.json_first.insert(id.to_owned());
+        }
+    });
+    out.dates_untaken.retain(|id| !taken.contains(id));
+    out
+}
+
+/// Walks every translated route.
+fn each_route(app: &App, http: Option<&str>, mut found: impl FnMut(&str, Walk<'_, '_>)) {
     let look = Look::new(app, http);
     late::visit_routes(app, |id, module, function, r, _| {
         let Some((h, t)) = late::translated_handler(app, module, function) else {
@@ -555,6 +582,8 @@ fn each_route(app: &App, http: Option<&str>, mut found: impl FnMut(&str, Vec<Str
             id: &id,
             reach: reach.as_ref(),
             untaken: false,
+            json: false,
+            acts: false,
             reasons: Vec::new(),
             open: BTreeSet::new(),
             left: BTreeMap::new(),
@@ -567,7 +596,8 @@ fn each_route(app: &App, http: Option<&str>, mut found: impl FnMut(&str, Vec<Str
             ..State::default()
         };
         walk.link(0, first);
-        found(&id, walk.reasons, walk.untaken);
+        walk.acts |= dated;
+        found(&id, walk);
     });
 }
 
@@ -652,6 +682,8 @@ pub(crate) fn counted(ops: &[String]) -> Vec<String> {
         id: "",
         reach: None,
         untaken: false,
+        json: false,
+        acts: false,
         reasons: Vec::new(),
         open: BTreeSet::new(),
         left: BTreeMap::new(),
@@ -963,6 +995,8 @@ mod tests {
                 id: "",
                 reach: None,
                 untaken: false,
+                json: false,
+                acts: false,
                 reasons: Vec::new(),
                 open: BTreeSet::new(),
                 left: BTreeMap::new(),

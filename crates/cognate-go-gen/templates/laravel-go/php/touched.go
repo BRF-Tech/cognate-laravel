@@ -44,8 +44,9 @@ type trace struct {
 	// those that were made.
 	datesAgain []string
 	dated      []datedTable
-	// untaken says no code of the route looks at a date it reads after its first effect.
-	untaken bool
+	// reads is how the route takes what it reads: DatesUntaken after its first effect, JSONFirst
+	// before it.
+	reads Reads
 	// settled says HandsOver said yes. This app still saves its own session, which PHP doesn't know.
 	settled bool
 }
@@ -63,24 +64,27 @@ func traceOf(ctx context.Context) *trace {
 }
 
 // WatchRequest is the context of a request that is watched. datesAgain are the Unmarked writes that
-// set what no code of its route reads. The others count as any write does. untaken says that code
-// looks at no date it reads after its first effect.
-func WatchRequest(ctx context.Context, datesAgain []string, untaken bool) context.Context {
-	return context.WithValue(ctx, traceKey{}, &trace{datesAgain: datesAgain, untaken: untaken})
+// set what no code of its route reads. The others count as any write does. In reads,
+// DatesUntaken is of what the route reads after its first effect, JSONFirst of what it reads before.
+func WatchRequest(ctx context.Context, datesAgain []string, reads Reads) context.Context {
+	return context.WithValue(ctx, traceKey{}, &trace{datesAgain: datesAgain, reads: reads})
 }
 
 func init() {
 	// A stored date this app can't hold is as good as any other then: PHP reads such a column only
-	// when the code asks for it.
-	dateUntaken = func(ctx context.Context) bool {
+	// when the code asks for it. JSON this app can't use is found while PHP can still take the request.
+	readsOf = func(ctx context.Context) Reads {
 		t := traceOf(ctx)
 		if t == nil {
-			return false
+			return Reads{}
 		}
 		t.mu.Lock()
 		defer t.mu.Unlock()
 
-		return t.untaken && t.touched != ""
+		return Reads{
+			DatesUntaken: t.reads.DatesUntaken && t.touched != "",
+			JSONFirst:    t.reads.JSONFirst && t.touched == "",
+		}
 	}
 }
 

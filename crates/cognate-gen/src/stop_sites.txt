@@ -61,6 +61,7 @@ go php/models.go fromDB 1 also:a stored NaN or infinity|a stored far date
 go php/models.go intKey 1 op
 go php/models.go plainInt 1 late:int_key
 go php/models.go postgresInt 1 late:int_key
+go php/models.go usableJSON 2 also:a stored JSON text too deep or with a number too large
 go php/numbers.go NumFromJSON 2 start
 go php/page.go PageState 2 also:a page past the integers or its links
 go php/page.go pageQuery 2 also:a page past the integers or its links

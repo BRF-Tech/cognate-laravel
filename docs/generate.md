@@ -1351,6 +1351,9 @@ drops what it was about to answer, its cookies too, and PHP gets the request as 
 - **A stored date the app can't hold,** past the year 9999 say, read after such an effect. It leaves the route to PHP
   only when the route's code may look at that column: by name, in a view, or with the whole model in an answer, an
   event or a job. Otherwise the app goes on, as PHP does, which reads such a column when the code asks for it.
+- **Stored JSON the app can't use,** with a number past a float's range or arrays nested deeper than 256. A route that
+  reads such a column before an effect and may use it after looks for these as it reads the row, so PHP gets the
+  request. Read after an effect, the column leaves the route to PHP from the start when its code uses it.
 - **The session.** A page whose code or view is known to stop at some value holds PHP's session until it is through
   where PHP would otherwise miss something of it, one more call of the bridge: a flash, or, when the browser sends
   no `Referer`, the page before this one (`url()->previous()`). A session without them is saved at once, as on any

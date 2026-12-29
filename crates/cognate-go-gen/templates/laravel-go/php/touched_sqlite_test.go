@@ -2,6 +2,7 @@ package php
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -50,7 +51,7 @@ func TestOnlyARouteThatReadsNoDateGoesToPHPAfterTheWrite(t *testing.T) {
 			if c.also != "" {
 				run(ctx, c.also)
 			}
-			watched := WatchRequest(ctx, c.again, false)
+			watched := WatchRequest(ctx, c.again, Reads{})
 			run(Unmarked(watched, write), "update dated_rows set seen_at = 't1' where id = 1")
 			Stopped(watched)
 			if got := HandsOver(watched, web.NoContent()); got != c.hands {
@@ -96,7 +97,7 @@ func TestADateNobodyLooksAtStopsNothingAfterTheWrite(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		watched := WatchRequest(ctx, nil, untaken)
+		watched := WatchRequest(ctx, nil, Reads{DatesUntaken: untaken})
 		if _, err := Find[farRow](watched, int64(1)); err == nil {
 			t.Errorf("untaken %t: the date is read before the first effect", untaken)
 		}
@@ -105,6 +106,43 @@ func TestADateNobodyLooksAtStopsNothingAfterTheWrite(t *testing.T) {
 		}
 		if row, err := Find[farRow](watched, int64(1)); (err == nil) != untaken || untaken && row == nil {
 			t.Errorf("untaken %t: %+v, %v after it", untaken, row, err)
+		}
+	}
+}
+
+// PHP reads INF for a number past a float's range and throws once it is in an answer. The app finds
+// it as it reads the row, before the route's first effect.
+func TestJSONTheAppCannotUseStopsBeforeTheFirstEffect(t *testing.T) {
+	deep := strings.Repeat("[", 400) + strings.Repeat("]", 400)
+	for _, c := range []struct {
+		text string
+		fits bool
+	}{{`{"a":[1e999]}`, false}, {deep, false}, {`{"a":[1.5]}`, true}, {"[a note]", true}} {
+		for _, first := range []bool{false, true} {
+			conn, err := db.Open(db.Config{URL: "sqlite::memory:", MaxConnections: 1}, Watched{Driver: sqlite.Driver, Default: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			ctx := conn.Context(t.Context())
+			for _, sql := range []string{
+				"create table dated_rows (id integer primary key, seen_at text)",
+				"insert into dated_rows values (1, '" + c.text + "')",
+			} {
+				if _, err := db.Exec(ctx, sql); err != nil {
+					t.Fatal(err)
+				}
+			}
+			watched := WatchRequest(ctx, nil, Reads{JSONFirst: first})
+			if _, err := Find[datedRow](watched, int64(1)); (err == nil) != (c.fits || !first) {
+				t.Errorf("%.20s, first %t: %v before the first effect", c.text, first, err)
+			}
+			if _, err := db.Exec(watched, "update dated_rows set id = 1"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Find[datedRow](watched, int64(1)); err != nil {
+				t.Errorf("%.20s, first %t: %v after it", c.text, first, err)
+			}
 		}
 	}
 }

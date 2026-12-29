@@ -1600,6 +1600,9 @@ fn php_rs(app: &App) -> String {
                 "PHP raises an exception for a hash that\n/// isn't bcrypt's `$2y$`.\n",
             );
         s.push_str(PHP_HASHES);
+        let read = "        Ok(Self::read(&text))\n";
+        assert_eq!(s.matches(read).count(), 1, "PhpJson's decode() changed");
+        s = s.replace(read, "        let read = Self::read(&text);\n        // An answer nests it a few arrays deeper.\n        if crate::php_touched::json_first() && (read.infinite || json_depth(text.as_bytes()) > 256) {\n            return Err(not_translated(JSON_NUMBER_GAP));\n        }\n        Ok(read)\n");
     }
     if app.driver == Driver::MySql {
         s = s.replace(

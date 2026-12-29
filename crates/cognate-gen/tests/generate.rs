@@ -15208,13 +15208,13 @@ fn only_a_route_that_reads_no_date_is_marked() {
     }
 
     // The write counts now. A stored date the app can't hold stops only what may look at it.
-    let untaken = || {
+    let listed = |name: &str| {
         let generated = cognate_gen::generate(&opts).unwrap();
         let file = generated
             .files
             .iter()
             .find(|f| f.path == "src/php_routes.rs");
-        let list = file.unwrap().contents.split_once("const DATES_UNTAKEN: ");
+        let list = file.unwrap().contents.split_once(name);
         list.is_some_and(|(_, list)| {
             let list = &list[..list.find("\n];").unwrap()];
             list.contains("\"GET|HEAD api/v1/visits/{visit}/state\"")
@@ -15248,7 +15248,7 @@ fn only_a_route_that_reads_no_date_is_marked() {
     ] {
         assert_eq!(plain.matches(only).count(), 1);
         std::fs::write(&controller, plain.replace(only, &code)).unwrap();
-        if untaken() != may {
+        if listed("const DATES_UNTAKEN: ") != may {
             bad.push(if may {
                 "a date nobody looks at"
             } else {
@@ -15256,7 +15256,43 @@ fn only_a_route_that_reads_no_date_is_marked() {
             });
         }
     }
+    // JSON the middleware read before its write, which the route uses after it.
+    for (code, may) in [
+        (only.to_owned(), false),
+        (
+            format!("response()->json(['scopes' => {client}->scopes]);\n"),
+            true,
+        ),
+    ] {
+        std::fs::write(&controller, plain.replace(only, &code)).unwrap();
+        if listed("const JSON_FIRST: ") != may {
+            bad.push("JSON read before the write");
+        }
+    }
     assert!(bad.is_empty(), "{bad:?}");
+
+    // Nobody answers for a row's date once no request reaches PHP, and the report says so.
+    std::fs::write(&key, &middleware).unwrap();
+    std::fs::write(
+        &controller,
+        plain.replace(action, &format!("{other}{action}")),
+    )
+    .unwrap();
+    let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+    routes.retain(|r| r["uri"].as_str().unwrap().ends_with("/state"));
+    (routes[0]["middleware"], routes[0]["middleware_expanded"]) = Default::default();
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    opts.php = None;
+    let report = cognate_gen::generate(&opts).unwrap().report;
+    let left = report.routes.php.expect("routes.php");
+    let id = "GET|HEAD api/v1/visits/{visit}/state";
+    assert!(!left.looked_at.iter().any(|l| l == id), "{left:?}");
+    let told = left.may_answer_501.iter().find(|r| r.route == id);
+    let told = told.unwrap_or_else(|| panic!("{left:?}"));
+    assert!(
+        told.why.iter().any(|w| w.ends_with("a stored far date")),
+        "{told:?}"
+    );
 }
 
 /// Another ID for PHP's session waits for the answer where the `web` group holds it, and a stop leaves

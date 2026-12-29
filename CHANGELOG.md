@@ -31,6 +31,11 @@ Generate again for what is below.
 - **`auth:sanctum` and a stop.** The guard's update of `last_used_at` counted when the request ran, but not when the
   routes were chosen: a route of the app that then stopped where only PHP knows the answer got `501`. The two agree
   now. Such a request goes to PHP, or the route is PHP's from the start.
+- **JSON read before a write and used after it.** A stored number past a float's range, which PHP reads as `INF`, stopped
+  the code where it was used, and after a write that was `501`. The app now looks for such a value as it reads the row,
+  while PHP can still take the request over. So it does with arrays nested deeper than 256.
+- **`sync()`, `attach()`, `detach()` and `toggle()` count as writes** when the routes are chosen. A route that then read a
+  row only PHP can answer for got `501` with the join rows written. It is PHP's from the start now.
 - **A value an `encrypted` cast can't decrypt, in Go.** It answered `501`, or left the route to PHP. The app now raises
   PHP's `DecryptException` with PHP's message, which the app's code can catch; uncaught it answers `500`, as in Rust.
 - **"May still answer 501" in the report.** `may_answer_501` had only routes with a session. It left out the others that

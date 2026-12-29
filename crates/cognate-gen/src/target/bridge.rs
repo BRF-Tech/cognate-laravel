@@ -800,7 +800,11 @@ pub fn php_routes(app: &App) -> String {
             let _ = writeln!(s, "    ({}, &[{}]),", lit(id), writes.join(", "));
         }
         s.push_str("];\n\n/// The routes whose code looks at no date it reads after an effect (`crate::php_touched::date_untaken`).\nconst DATES_UNTAKEN: &[&str] = &[\n");
-        for id in &app.bridge.dates_untaken {
+        for id in &app.bridge.stored.dates_untaken {
+            let _ = writeln!(s, "    {},", lit(id));
+        }
+        s.push_str("];\n\n/// The routes that read JSON before an effect and may use it after (`crate::php_touched::json_first`).\nconst JSON_FIRST: &[&str] = &[\n");
+        for id in &app.bridge.stored.json_first {
             let _ = writeln!(s, "    {},", lit(id));
         }
         s.push_str("];\n");
