@@ -110,7 +110,8 @@ async fn artisan_down_closes_the_app(app: laravel::Application) {
             .await
     };
     let _ = std::fs::remove_file(down_file());
-    assert_eq!(ask("/flash/input").await.status().as_u16(), 200);
+    // Open, the page redirects back.
+    assert_eq!(ask("/flash/input").await.status().as_u16(), 302);
     let down = r#"{"except":["elsewhere"],"redirect":null,"retry":60,"refresh":15,"secret":null,"status":503,"template":null}"#;
     std::fs::write(down_file(), down).unwrap();
     let closed = ask("/flash/input").await;
@@ -134,5 +135,5 @@ async fn artisan_down_closes_the_app(app: laravel::Application) {
     std::fs::write(down_file(), "{").unwrap();
     assert_eq!(ask("/flash/input").await.status().as_u16(), 503);
     std::fs::remove_file(down_file()).unwrap();
-    assert_eq!(ask("/flash/input").await.status().as_u16(), 200);
+    assert_eq!(ask("/flash/input").await.status().as_u16(), 302);
 }

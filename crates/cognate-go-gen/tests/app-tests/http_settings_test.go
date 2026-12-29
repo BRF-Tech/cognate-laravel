@@ -148,7 +148,8 @@ func TestArtisanDownClosesTheApp(t *testing.T) {
 		return res
 	}
 	down := `{"except":["elsewhere"],"redirect":null,"retry":60,"refresh":15,"secret":null,"status":503,"template":null}`
-	ask("", "/flash/input", 200)
+	// Open, the page redirects back.
+	ask("", "/flash/input", 302)
 	closed := ask(down, "/flash/input", 503)
 	if closed.Header().Get("Retry-After") != "60" || closed.Header().Get("Refresh") != "15" || !strings.Contains(closed.Body.String(), "Service Unavailable") {
 		t.Errorf("%v %s", closed.Header(), closed.Body)
@@ -166,5 +167,5 @@ func TestArtisanDownClosesTheApp(t *testing.T) {
 	}
 	// One that can't be read closes the app as well.
 	ask("{", "/flash/input", 503)
-	ask("", "/flash/input", 200)
+	ask("", "/flash/input", 302)
 }
