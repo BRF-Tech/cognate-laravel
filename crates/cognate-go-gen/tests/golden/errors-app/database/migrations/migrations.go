@@ -2,13 +2,14 @@
 // Regenerating overwrites this file.
 
 // Package migrations holds the base migration: every table, index and foreign key of the
-// database the PHP app runs on, read from the live schema (not from the PHP migrations). Run it
-// on a fresh database; on the database the PHP app already uses, record it as run instead.
+// database the PHP app runs on, read from the live schema (not from the PHP migrations). On the
+// database the PHP app already uses it finds them, and changes nothing (php/tables.go).
 package migrations
 
 import (
 	"context"
 
+	"app/php"
 	"go.laravel.com/db"
 )
 
@@ -17,7 +18,41 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000000_cognate_go_base_schema", Run: baseSchema},
 }
 
+// Tables are the tables baseSchema creates.
+var Tables = []string{
+	"binlets",
+	"bootlets",
+	"cards",
+	"chronlets",
+	"chronsets",
+	"droplets",
+	"formatsets",
+	"heaplets",
+	"heirlets",
+	"heirlogs",
+	"hidelets",
+	"holdlets",
+	"lockers",
+	"logicsets",
+	"mergesets",
+	"notes",
+	"pondlets",
+	"scopelets",
+	"sievelets",
+	"sluicelets",
+	"stampsets",
+	"tenantlets",
+	"timelets",
+	"tracelets",
+	"traitscopelets",
+	"traitsets",
+	"trashlets",
+}
+
 func baseSchema(ctx context.Context) error {
+	if there, err := php.TablesThere(ctx, Tables); err != nil || there {
+		return err
+	}
 	for _, statement := range []string{
 		"create table \"binlets\" (\"id\" integer primary key autoincrement not null, \"code\" varchar not null, \"holdlet_id\" integer, \"binned_at\" datetime, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"bootlets\" (\"id\" integer primary key autoincrement not null, \"code\" varchar not null, \"holdlet_id\" integer, \"live\" integer not null, \"created_at\" datetime, \"updated_at\" datetime)",

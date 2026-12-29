@@ -666,17 +666,38 @@ enum cases aren't read by the parser, nor are an exception class's or a seeder's
 
 ## The base migration
 
+> **Never run `migrate:fresh` on the database PHP uses.** The command is Laravel Rust's and Laravel Go's own.
+> It drops every table and view of the database, whoever made them, and `--force` skips its question. A
+> generated app refuses it where `migrations` has a row for a migration the app doesn't have (PHP's), or where
+> the base schema's tables are there and the base migration never ran. It can't tell on a database whose tables
+> were made without PHP's migrations, once `migrate` has run there. PHP's own `migrate:fresh` and `db:wipe` drop
+> the generated app's tables too.
+
+**On the database PHP uses, run one command, `<app> migrate --force`.** It adds what the app lacks and leaves
+PHP's tables as they are:
+
+| Tables of the base schema that are there | What the base migration does |
+|---|---|
+| all | nothing: it says so, and is recorded as run |
+| none | creates them |
+| some | stops, names the ones there and the ones missing, and creates nothing |
+
+Then the migration of [the queue's tables](#the-database-queue) runs, in an app with queued jobs. The tables are
+found by name; their columns aren't compared.
+
+Both apps record their migrations in the same `migrations` table, each skipping the names it doesn't know. PHP's
+`migrate` and `migrate:status` go on as before. Right after the generated app's `migrate`, though, the last batch is
+the app's: PHP's `migrate:rollback` finds no file for it, says "Migration not found" and undoes nothing. Name
+PHP's batch (`php artisan migrate:rollback --batch=<n>`). The generated app has no command that rolls back:
+Laravel Rust and Laravel Go have no down migrations.
+
 One migration, `0001_01_01_000000_cognate_base_schema.rs`, from the live schema, not from the PHP
 migration history: every table of the default schema with its columns, primary keys, unique
 and plain indexes, then the foreign keys in a second pass (so the order of tables doesn't
 matter), then the views. A column the schema builder can't express is added with raw SQL in the
 same transaction. Left out, and listed: Laravel's own `migrations` table, tables in other
-PostgreSQL schemas (tenant schemas), and expression or partial indexes.
-
-Run it on a fresh database. On the database the PHP app already uses, don't run it: the tables
-exist. Record it as run instead, in Laravel Rust's migration log. An app with queued jobs has a second
-migration, `0001_01_01_000001_cognate_queue_tables.rs`: run that one on PHP's database too
-([below](#the-database-queue)).
+PostgreSQL schemas (tenant schemas), expression or partial indexes, and the queue's tables of an
+app generated before.
 
 ## Configuration
 
@@ -3883,7 +3904,9 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
 - `COGNATE_QUEUE_PREFIX` replaces `cognate_`; an empty value keeps it. `DB_QUEUE_TABLE` and
   `DB_QUEUE_FAILED_TABLE` aren't read: a shared `.env` has PHP's names in them.
 - The migration `0001_01_01_000001_cognate_queue_tables.rs` makes the four tables and touches no
-  other. On PHP's database, record the base migration as run and run this one.
+  other. `<app> migrate --force` runs it, on [PHP's database](#the-base-migration) too. An app whose routes
+  send jobs on this queue doesn't start without the tables, and names that command. With `--untranslated=501` it
+  starts, and those routes answer 501 with the command in the reason.
 - The tables are on the default database connection (or `DB_QUEUE_CONNECTION`), also for a job sent
   while a tenant's connection is current: the job carries its tenant's key.
 - **Who runs a job: the side that sent it.** A job PHP sends waits in `jobs` for

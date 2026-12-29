@@ -24,6 +24,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
@@ -364,7 +365,17 @@ func (c *Connector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
+	if !bridge.ValidTarget(target) {
+		c.fail(w, http.StatusBadRequest, errors.New("the request target has a # or isn't UTF-8"))
+
+		return
+	}
 	rawPath, _, _ := strings.Cut(target, "?")
+	if !utf8.ValidString(bridge.RawURLDecode(rawPath)) {
+		c.fail(w, http.StatusBadRequest, errors.New("the path isn't UTF-8"))
+
+		return
+	}
 	if bridge.HasDotSegment(rawPath) || bridge.HasDotSegment(bridge.RawURLDecode(rawPath)) {
 		c.fail(w, http.StatusBadRequest, errors.New("the path has a . or .. segment"))
 

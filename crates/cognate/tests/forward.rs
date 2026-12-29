@@ -644,7 +644,10 @@ async fn php_request_guard_checks_the_shared_requests_before_sending() {
     struct Case {
         id: String,
         method: String,
+        #[serde(default)]
         target: String,
+        #[serde(default)]
+        only: Vec<String>,
         #[serde(rename = "type")]
         media: Option<String>,
         encoding: Option<String>,
@@ -663,6 +666,10 @@ async fn php_request_guard_checks_the_shared_requests_before_sending() {
     config.forward_guard.restrict_unlisted = true;
     let bridge = HttpBridge::new(config, APP_KEY).unwrap();
     for case in cases {
+        // An HTTP library ends a target at `#` and refuses one that isn't UTF-8, before this code.
+        if !case.only.is_empty() && !case.only.iter().any(|side| side == "rust") {
+            continue;
+        }
         let id = case.id;
         let data = match case.hex {
             Some(encoded) => hex::decode(encoded).unwrap(),
@@ -693,6 +700,192 @@ async fn php_request_guard_checks_the_shared_requests_before_sending() {
             );
         }
     }
+}
+
+/// The shared file's other sections: the route lists, hosts, transfer codings and the limit of a
+/// part's headers.
+#[tokio::test]
+async fn php_request_guard_checks_the_shared_grants_hosts_and_codings() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/vectors/php-request-guard.json");
+    let vectors: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let section = |name: &str| vectors[name].as_array().unwrap().clone();
+    let (server, url) = server().await;
+    let ask = async |bridge: &HttpBridge, request: ForwardRequest, case: &Value| {
+        let before = server.requests.load(Ordering::SeqCst);
+        let answer = bridge.forward(request).await;
+        let sent = server.requests.load(Ordering::SeqCst) - before;
+        if case["expect"] == 0 {
+            assert!(answer.is_ok(), "{case}: {}", answer.unwrap_err());
+            assert_eq!(sent, 1, "{case}");
+        } else {
+            let status = match answer {
+                Err(BridgeError::Refused { status, .. }) => status,
+                _ => 0,
+            };
+            assert_eq!(
+                (case["expect"].as_u64().unwrap(), sent),
+                (status.into(), 0),
+                "{case}"
+            );
+        }
+    };
+    let content = |data: Vec<u8>| cognate::forward::body(Full::new(Bytes::from(data)));
+
+    for case in section("policies") {
+        let mut config = BridgeConfig::new(&url).forwarding(["/"]);
+        let guard = &mut config.forward_guard;
+        guard.restrict_unlisted = case["policy"] != "missing";
+        match case["policy"].as_str().unwrap() {
+            "missing" => {}
+            "upload" => guard.uploads.extend([
+                "POST app.example.com/panel/domain".to_owned(),
+                "POST /panel/upload".to_owned(),
+                "POST /livewire-12345678/upload-file".to_owned(),
+            ]),
+            "raw" => guard.raw.push("POST /panel/hook".to_owned()),
+            "extra" => guard.headers.extend(
+                [
+                    "X-App-Region",
+                    "X-Hook-Signature",
+                    "X-Forwarded-For",
+                    "X-Cognate-Example",
+                ]
+                .map(str::to_owned),
+            ),
+            "disabled" => guard.disabled = true,
+            "depth-one" => guard.json_depth = 1,
+            "one-byte" => guard.form_max_body = 1,
+            other => panic!("unknown policy {other}"),
+        }
+        let bridge = HttpBridge::new(config, APP_KEY).unwrap();
+        let data = match case["hex"].as_str() {
+            Some(encoded) => hex::decode(encoded).unwrap(),
+            None => {
+                let (body, tail) = (case["body"].as_str().unwrap(), case["tail"].as_str());
+                let tail = tail.unwrap_or_default();
+                let size = case["size"].as_u64().unwrap_or_default();
+                let size = usize::try_from(size).unwrap();
+                let fill = "a".repeat(size.saturating_sub(body.len() + tail.len()));
+                [body, &fill, tail].concat().into_bytes()
+            }
+        };
+        let mut builder = request(
+            case["method"].as_str().unwrap(),
+            case["target"].as_str().unwrap(),
+        );
+        builder = if case["chunked"] == true {
+            builder.header("transfer-encoding", "chunked")
+        } else {
+            builder.header("content-length", data.len())
+        };
+        if let Some(media) = case["type"].as_str() {
+            builder = builder.header("content-type", media);
+        }
+        for field in case["fields"].as_array().into_iter().flatten() {
+            builder = builder.header(field[0].as_str().unwrap(), field[1].as_str().unwrap());
+        }
+        server.bodies.lock().unwrap().clear();
+        let mut request = send(builder, content(data.clone()));
+        if let Some(host) = case["host"].as_str() {
+            let client = request.extensions_mut().get_mut::<ForwardClient>().unwrap();
+            client.host = host.to_owned();
+        }
+        ask(&bridge, request, &case).await;
+        for (names, body) in server.bodies.lock().unwrap().iter() {
+            assert!(body == &data, "{case}: another body");
+            for (list, kept) in [("keep", true), ("drop", false)] {
+                for name in case[list].as_array().into_iter().flatten() {
+                    let name = name.as_str().unwrap().to_ascii_lowercase();
+                    assert_eq!(names.contains(&name), kept, "{case}: {name}");
+                }
+            }
+        }
+    }
+
+    let bridge = HttpBridge::new(BridgeConfig::new(&url).forwarding(["/panel"]), APP_KEY).unwrap();
+    for case in section("hosts") {
+        let host = case["host"].as_str().unwrap();
+        for field in [host, "php_app"] {
+            let builder = request("GET", "/panel/echo").header("host", field);
+            let mut request = send(builder, content(Vec::new()));
+            let client = request.extensions_mut().get_mut::<ForwardClient>().unwrap();
+            client.host = host.to_owned();
+            ask(&bridge, request, &case).await;
+        }
+    }
+    for case in section("headers") {
+        let mut builder = request("POST", "/panel/echo");
+        for field in case["fields"].as_array().unwrap() {
+            builder = builder.header(field[0].as_str().unwrap(), field[1].as_str().unwrap());
+        }
+        // The HTTP library has no name or value it can't send.
+        if builder.headers_ref().is_none() {
+            assert_eq!(case["expect"], 400, "{case}");
+            continue;
+        }
+        server.bodies.lock().unwrap().clear();
+        ask(&bridge, send(builder, content(Vec::new())), &case).await;
+        for (names, _) in server.bodies.lock().unwrap().iter() {
+            for (list, kept) in [("keep", true), ("drop", false)] {
+                for name in case[list].as_array().unwrap() {
+                    let name = name.as_str().unwrap().to_ascii_lowercase();
+                    assert_eq!(names.contains(&name), kept, "{case}: {name}");
+                }
+            }
+        }
+    }
+    for case in section("transfer") {
+        let mut builder = request("POST", "/panel/echo").header("content-type", "application/json");
+        for coding in case["coding"].as_array().unwrap() {
+            builder = builder.header("transfer-encoding", coding.as_str().unwrap());
+        }
+        ask(&bridge, send(builder, content(b"{}".to_vec())), &case).await;
+    }
+    for case in section("limits") {
+        if case["kind"] != "partHeader" {
+            continue;
+        }
+        let size = usize::try_from(case["bytes"].as_u64().unwrap()).unwrap();
+        let (head, tail) = ("Content-Disposition: form-data; name=\"", "\"\r\n");
+        let name = "a".repeat(size - head.len() - tail.len());
+        let data = format!("--Box\r\n{head}{name}{tail}\r\nx\r\n--Box--\r\n");
+        ask(&bridge, chunked("/panel/echo", MULTIPART, &data), &case).await;
+    }
+}
+
+#[tokio::test]
+async fn a_method_that_a_route_names_reaches_php() {
+    let (_server, url) = server().await;
+    let mut config = BridgeConfig::new(&url).forwarding(["/panel"]);
+    config.forward_guard.embedded = Some(
+        r#"{"routes":[{"id":"REPORT panel/echo","methods":["REPORT"],"regex":"^/panel/echo$"}]}"#
+            .to_owned(),
+    );
+    let bridge = HttpBridge::new(config, APP_KEY).unwrap();
+    let ask = |method| bridge.forward(send(request(method, "/panel/echo"), body(b"")));
+    assert!(ask("REPORT").await.is_ok());
+    assert!(matches!(
+        ask("PURGE").await,
+        Err(BridgeError::Refused { status: 405, .. })
+    ));
+}
+
+/// Laravel Rust reads a request without a host as one for `localhost`.
+#[cfg(feature = "laravel")]
+#[tokio::test]
+async fn a_request_without_a_host_has_no_host_for_php() {
+    use laravel::axum::body::Body as AxumBody;
+
+    let host = |builder: http::request::Builder| {
+        let request = builder.body(AxumBody::empty()).unwrap();
+        let request = cognate::forward::from_laravel(request);
+        let client = request.extensions().get::<ForwardClient>().cloned();
+        client.unwrap().host
+    };
+    assert_eq!(host(request("GET", "/panel/echo")), "");
+    let named = request("GET", "/panel/echo").header("host", "app.example.com");
+    assert_eq!(host(named), "app.example.com");
 }
 
 #[tokio::test]

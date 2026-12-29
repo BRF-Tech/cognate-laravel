@@ -675,7 +675,12 @@ func ownQueueTable(r *web.Request, queue, connection, table, moment string) erro
 	}
 	at := named(moment)
 	if at < 0 {
-		return NotTranslatedHere(fmt.Sprintf("a job on the queue connection `%s`: its table `%s` isn't there (the migration `cognate_queue_tables` makes it)", queue, table))
+		option := ""
+		if connection != "" {
+			option = " --database=" + connection
+		}
+
+		return NotTranslatedHere(fmt.Sprintf("a job on the queue connection `%s`: its table `%s` isn't there. `%s migrate --force%s` makes it, and leaves PHP's tables as they are", queue, table, Program(), option))
 	}
 	kind := strings.ToLower(columns[at].Type)
 	own := strings.Contains(kind, "timestamp") || strings.Contains(kind, "datetime")

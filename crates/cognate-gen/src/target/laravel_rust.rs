@@ -92,6 +92,25 @@ impl Target for LaravelRust {
             include_str!("../../templates/laravel-rust/main.rs").to_owned(),
         );
         add(
+            "src/php_tables.rs",
+            format!(
+                "{HEADER}{}\n/// The tables the base migration creates.\nconst TABLES: &[&str] = &[{}];\n",
+                include_str!("../../templates/laravel-rust/php_tables.rs"),
+                app.migration
+                    .tables
+                    .iter()
+                    .fold(String::new(), |list, t| format!(
+                        "{list}\n    {},",
+                        lit(&t.name)
+                    ))
+                    + if app.migration.tables.is_empty() {
+                        ""
+                    } else {
+                        "\n"
+                    }
+            ),
+        );
+        add(
             "src/testing.rs",
             include_str!("../../templates/laravel-rust/testing.rs").to_owned(),
         );
@@ -983,7 +1002,7 @@ fn lib_rs(app: &App) -> String {
         s.push_str("pub mod app_code;\n");
     }
     s.push_str(
-        "pub mod clock;\npub mod route_check;\npub mod errors;\npub mod php;\npub mod php_case;\npub mod php_version;\n",
+        "pub mod clock;\npub mod route_check;\npub mod errors;\npub mod php;\npub mod php_case;\npub mod php_tables;\npub mod php_version;\n",
     );
     if app.filament_notifications {
         s.push_str("pub mod filament_notifications;\n");
@@ -2320,6 +2339,9 @@ fn app_rs(app: &App) -> String {
         } else {
             "None"
         }
+    );
+    s.push_str(
+        "\n        // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).\n        .booted(|_| crate::php_tables::keep())",
     );
     s.push_str(&start_connections(app));
     if app.bridge.leaves_routes {
@@ -7773,10 +7795,13 @@ fn migration(app: &App) -> String {
         "tx"
     };
     let mut s = format!(
-        "{HEADER}\n//! The base schema: every table, index and foreign key of the database the PHP app runs on,\n//! read from the live schema (not from the PHP migrations). Run it on a fresh database; on the\n//! database the PHP app already uses, record it as run instead (docs/generate.md).\n\n#![allow(unused_imports)]\n\nuse laravel::db::{{self, Transaction}};\n\npub async fn migrate({tx}: &mut Transaction<'_>) -> laravel::Result<()> {{\n"
+        "{HEADER}\n//! The base schema: every table, index and foreign key of the database the PHP app runs on,\n//! read from the live schema (not from the PHP migrations). On the database\n//! the PHP app already uses it finds them, and changes nothing (src/php_tables.rs).\n\n#![allow(unused_imports)]\n\nuse laravel::db::{{self, Transaction}};\n\npub async fn migrate({tx}: &mut Transaction<'_>) -> laravel::Result<()> {{\n"
     );
     for (table, why) in &app.migration.skipped {
         let _ = writeln!(s, "    // cognate: `{table}` left out: {why}");
+    }
+    if !app.migration.tables.is_empty() {
+        s.push_str("    if crate::php_tables::there(tx).await? {\n        return Ok(());\n    }\n");
     }
     if let Some(mysql) = &app.migration.mysql {
         for sql in &mysql.statements {

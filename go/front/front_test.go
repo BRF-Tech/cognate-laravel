@@ -67,6 +67,10 @@ func TestOnePathHasTwoOwners(t *testing.T) {
 		// The app's own, whose input it looks at first.
 		{"POST", "/notes", "a=1", Choice{Own: "POST notes"}},
 		{"GET", "/notes", "", Choice{}},
+		// Refused before PHP, also where the route is the app's.
+		{"GET", "/nothing/%ff", "", Choice{Router: "approx"}},
+		{"GET", "/posts/%c0%af", "", Choice{Router: "approx"}},
+		{"GET", "http://other.example/posts", "", Choice{Router: "approx"}},
 	} {
 		for _, chunked := range []bool{false, true} {
 			r := httptest.NewRequest(c.method, c.target, strings.NewReader(c.form))

@@ -449,8 +449,14 @@ async fn own_table(
     }
     let columns = database.schema().columns(table).await?;
     let Some(at) = columns.iter().find(|column| column.name == time) else {
+        let program = crate::php_tables::program();
+        let option = if key.0 == laravel::config().database.default {
+            String::new()
+        } else {
+            format!(" --database={}", key.0)
+        };
         return Err(crate::php::not_translated(format!(
-            "a job on the queue connection `{queue}`: its table `{table}` isn't there (the migration `cognate_queue_tables` makes it)"
+            "a job on the queue connection `{queue}`: its table `{table}` isn't there. `{program} migrate --force{option}` makes it, and leaves PHP's tables as they are"
         )));
     };
     let kind = at.type_name.to_ascii_lowercase();

@@ -8,6 +8,11 @@ implementations against:
 | `php/tests/fixtures/bridge-vectors.json` | `examples/medialibrary/php/tests/Feature/SignerVectorTest.php`, `crates/cognate/src/protocol.rs`, `go/bridge/protocol_test.go` |
 | `php/tests/fixtures/connector-vectors.json` | `examples/medialibrary/php/tests/Feature/ConnectorVectorTest.php`, `crates/cognate-gen/src/connector.rs`, `crates/cognate/src/protocol.rs`, `go/connector/vectors_test.go` |
 
+`php-request-guard.json` is written by hand. It has the requests, hosts and codings that the checks of
+[requests forwarded to PHP](../../docs/php-request-guard.md) pass or refuse, each with the status all
+three give (0 passes). `examples/medialibrary/php/tests/Feature/ForwardGuardTest.php`,
+`crates/cognate/tests/forward.rs` and `go/bridge/request_guard_test.go` read it.
+
 ## Why it is separate
 
 The generator uses only Python's standard library (`hmac`, `hashlib`, `base64`, `json`) and

@@ -48,9 +48,18 @@ func Options() laravel.Options {
 		Migrations: migrations.All,
 		Morphs:     models.Morphs,
 		Configure:  configure,
+		Services:   start,
 		Middleware: stacks,
 		Errors:     web.Errors{Render: php.Render},
 	}
+}
+
+// start stops a start that shouldn't be: `migrate:fresh` on a database with PHP's tables, and an
+// app that can't send its routes' jobs, which no request finds out. It makes no services.
+func start(_ *config.Env, app *laravel.App) any {
+	php.KeepTables(app, migrations.All, migrations.Tables)
+
+	return nil
 }
 
 // configure reads the settings Laravel Go has no variable for the way PHP reads them:

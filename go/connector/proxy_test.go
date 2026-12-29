@@ -582,6 +582,12 @@ func TestRequestsTheConnectorRefuses(t *testing.T) {
 		"/things/%2e%2e/x": http.StatusBadRequest,
 		"/things/%2E/x":    http.StatusBadRequest,
 		"/things/./x":      http.StatusBadRequest,
+		"/things/%ff":      http.StatusBadRequest,
+		"/things/%c0%af":   http.StatusBadRequest,
+		"/things/\xff":     http.StatusBadRequest,
+		"/things/a#b":      http.StatusBadRequest,
+		// A whole address.
+		"http://other.example/things/7": http.StatusBadRequest,
 	} {
 		conn, err := net.Dial("tcp", strings.TrimPrefix(h.server.URL, "http://"))
 		if err != nil {

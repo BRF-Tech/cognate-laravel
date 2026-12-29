@@ -56,6 +56,8 @@ type Routes struct {
 	// asked are the routes PHP gets requests of, own the app's, for any method.
 	asked *routematch.Routes
 	own   *routematch.Routes
+	// asks is whether PHP gets requests at all.
+	asks bool
 	// lookedAt are the IDs of the routes with LookedAt.
 	lookedAt map[string]bool
 }
@@ -97,7 +99,7 @@ func New(routes []Route, appKey string) (*Routes, error) {
 	if err != nil {
 		return nil, err
 	}
-	rs := &Routes{matcher: matcher, paths: map[string]*regexp.Regexp{}, lookedAt: lookedAt}
+	rs := &Routes{matcher: matcher, paths: map[string]*regexp.Regexp{}, lookedAt: lookedAt, asks: len(asked) > 0}
 	for _, r := range table.Routes {
 		if rs.paths[r.ID], err = regexp.Compile(r.Regex); err != nil {
 			return nil, err
@@ -138,6 +140,11 @@ func (rs *Routes) Choose(r *http.Request, host string, secure bool) Choice {
 	raw, _, _ := strings.Cut(target, "?")
 	path, ok := routematch.Normalize(raw)
 	name := hostname(host)
+	if rs.asks && (!ok || !strings.HasPrefix(target, "/") && target != "*") {
+		// Bytes that aren't UTF-8, or a whole address: the check before PHP refuses both, whoever has the
+		// route.
+		return Choice{Router: connector.FallbackApprox}
+	}
 	if !ok || rs.asked.First(anyMethod[0], path, name, secure) < 0 {
 		return Choice{}
 	}

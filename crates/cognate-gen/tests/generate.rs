@@ -13137,6 +13137,43 @@ fn a_database_queue_has_its_own_tables() {
         file("database/migrations/0001_01_01_000001_cognate_queue_tables.rs")
             .contains("crate::queue_tables::create(tx).await")
     );
+    // Generated again from a database that has them: they are no table of PHP's.
+    let base = "database/migrations/0001_01_01_000000_cognate_base_schema.rs";
+    let mut opts = options("tx-app");
+    let cognate_gen::SchemaSource::File(path) = &opts.schema else {
+        panic!("the fixture's schema is a file");
+    };
+    let mut schema: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let column =
+        |name: &str| serde_json::json!({"name": name, "type": "varchar", "nullable": false});
+    let table = |name: &str, columns: &[&str]| {
+        serde_json::json!({
+            "name": name,
+            "columns": columns.iter().map(|c| column(c)).collect::<Vec<_>>(),
+            "primary_key": [], "indexes": [], "foreign_keys": [],
+        })
+    };
+    let tables = schema["tables"].as_array_mut().unwrap();
+    tables.push(table("own_jobs", &["id", "payload"]));
+    tables.push(table(
+        "own_job_batch_jobs",
+        &["batch_id", "job_id", "status"],
+    ));
+    tables.push(table("other_jobs", &["id"]));
+    let saved = tempfile::tempdir().unwrap();
+    let path = saved.path().join("schema.json");
+    std::fs::write(&path, schema.to_string()).unwrap();
+    opts.schema = cognate_gen::SchemaSource::File(path);
+    let again = cognate_gen::generate(&opts).unwrap();
+    let again = &again
+        .files
+        .iter()
+        .find(|f| f.path == base)
+        .unwrap()
+        .contents;
+    assert!(again.contains(".create(\"other_jobs\""));
+    assert!(!again.contains(".create(\"own_"), "{again}");
     let handlers = file("src/http/handlers/order_controller.rs");
     let bill = &handlers[handlers.find("pub async fn bill(").unwrap()..];
     let first = bill.lines().nth(1).unwrap();

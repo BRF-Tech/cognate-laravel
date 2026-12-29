@@ -476,7 +476,7 @@ then match a listed route.
 
 Every request forwarded to PHP is checked first, however it was chosen: by prefix, by route, by
 PHP's router or by the connector. The Rust or Go app checks it before sending, and PHP checks it
-again before the app's middleware runs. A refused request gets an empty `400`, `413` or `415`; the
+again before the app's middleware runs. A refused request gets an empty `400`, `405`, `413`, `415` or `501`; the
 log names the rule and the route, never a value the client sent.
 
 | Checked | What passes |

@@ -54,13 +54,25 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
 
 - `cognate-facts` no longer writes a path computed from its throwaway `APP_KEY`. Livewire's paths have a
   placeholder, and each running app computes the real value, so the same app gives the same facts and files.
-- A refused forwarded request gets an empty `400`, `413` or `415`. The log names the rule and the route, never a
+- A refused forwarded request gets an empty `400`, `405`, `413`, `415` or `501`. The log names the rule and the route, never a
   value the client sent.
+- A request for PHP with a method no PHP route has gets `405`. One with a host that isn't a host name, a path that isn't
+  UTF-8, a whole address in the request line, or two of a header that has one value, such as `Authorization`, gets `400`.
+  One with another `Transfer-Encoding` than `chunked` gets `501`. Rust, Go and PHP decide the same, also for multipart
+  bodies: a file or field name with a NUL or bytes that aren't UTF-8, and a part with more than 16 KiB of headers, get
+  `400`. [The rules](docs/php-request-guard.md#body-decisions).
 - A body is read and checked whole before it goes to PHP. A multipart form waits in a temporary file.
 - When PHP answers some of the routes with a session, the generated app uses PHP's session, as with `--session php`.
 
 ### Fixed
 
+- **`migrate` on the database PHP uses.** An app with a `database` queue needs tables of its own there, but the
+  base migration stopped at PHP's tables, and the way around was a row written into `migrations` by hand.
+  `<app> migrate --force` now leaves the tables it finds as they are and adds only the app's own. With a part of
+  them there it stops and creates nothing. An app that can't start without its queue's tables names the
+  command. [How it works](docs/generate.md#the-base-migration).
+- **`migrate:fresh` on the database PHP uses** dropped every table, PHP's too. The generated app now refuses it
+  where `migrations` has PHP's rows. This is in 0.1.0-beta.1: don't run it there.
 - **Uploads over 2 MiB to a package PHP answers** (Livewire's file uploads, for one) got `400` from the Rust app.
   They now reach PHP up to `COGNATE_BRIDGE_FORWARD_MAX_BODY` (64 MiB), as they do from the Go app.
   Laravel Rust's own route timeout no longer applies to these routes either: `COGNATE_BRIDGE_TIMEOUT` does.

@@ -2,13 +2,14 @@
 // Regenerating overwrites this file.
 
 // Package migrations holds the base migration: every table, index and foreign key of the
-// database the PHP app runs on, read from the live schema (not from the PHP migrations). Run it
-// on a fresh database; on the database the PHP app already uses, record it as run instead.
+// database the PHP app runs on, read from the live schema (not from the PHP migrations). On the
+// database the PHP app already uses it finds them, and changes nothing (php/tables.go).
 package migrations
 
 import (
 	"context"
 
+	"app/php"
 	"go.laravel.com/db"
 )
 
@@ -17,8 +18,18 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000000_cognate_go_base_schema", Run: baseSchema},
 }
 
+// Tables are the tables baseSchema creates.
+var Tables = []string{
+	"casks",
+	"crews",
+	"kegs",
+}
+
 // cognate-go: `migrations` left out: Laravel's migration history is excluded from the generated base schema
 func baseSchema(ctx context.Context) error {
+	if there, err := php.TablesThere(ctx, Tables); err != nil || there {
+		return err
+	}
 	for _, statement := range []string{
 		"create table \"casks\" (\"id\" bigserial primary key not null, \"crew_id\" bigint, \"name\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone, \"deleted_at\" timestamp(0) without time zone)",
 		"create table \"crews\" (\"id\" bigserial primary key not null, \"name\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",

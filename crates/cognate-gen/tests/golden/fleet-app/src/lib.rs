@@ -21,6 +21,7 @@ pub mod route_check;
 pub mod errors;
 pub mod php;
 pub mod php_case;
+pub mod php_tables;
 pub mod php_version;
 pub mod replay;
 pub mod routes;

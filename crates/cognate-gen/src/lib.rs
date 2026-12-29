@@ -421,9 +421,12 @@ fn analyze_with_models(
     let driver = db.database()?;
     facts.mysql = driver == ir::Driver::MySql;
     facts.php_answers = options.untranslated == Untranslated::Php;
+    let queue_tables = db.generated_queue_tables();
     let mysql = if driver == ir::Driver::MySql {
+        let mut own = db.clone();
+        own.tables.retain(|t| !queue_tables.contains(&t.name));
         Some(ir::MySqlMigration {
-            statements: mysql::ddl(&db)?,
+            statements: mysql::ddl(&own)?,
             settings: config::mysql_settings(&facts)?,
             rule_values: mysql::rule_values(facts.laravel_version.as_deref()),
         })
@@ -751,7 +754,8 @@ fn analyze_with_models(
     coverage.expressions_total += svc.coverage.expressions_total;
     coverage.expressions_translated += svc.coverage.expressions_translated;
 
-    // The base migration: every table of the default schema except Laravel's own `migrations`.
+    // The base migration: every table of the default schema except Laravel's own `migrations` and the
+    // queue's of an app that was generated before.
     let default_schema = db.schemas.first().cloned();
     let mut migration = ir::Migration {
         mysql,
@@ -772,6 +776,13 @@ fn analyze_with_models(
             ));
             continue;
         }
+        if queue_tables.contains(&t.name) {
+            migration.skipped.push((
+                t.name.clone(),
+                "a table of a generated app's own queue, which the migration `cognate_queue_tables` makes".to_owned(),
+            ));
+            continue;
+        }
         migration.tables.push(t.clone());
     }
     for v in &db.views {
@@ -789,7 +800,11 @@ fn analyze_with_models(
     let mut mig = Unit::new(
         Kind::Migration,
         "migration:base",
-        if migration.skipped.iter().any(|(t, _)| t != "migrations") {
+        if migration
+            .skipped
+            .iter()
+            .any(|(t, _)| t != "migrations" && !queue_tables.contains(t))
+        {
             Status::Partial
         } else {
             Status::Generated

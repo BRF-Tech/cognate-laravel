@@ -592,9 +592,9 @@ fn ddl(app: &App) -> Vec<String> {
 /// `database/migrations/migrations.go`: the base migration, and `All` for the bootstrap.
 pub(super) fn migration(header: &str, app: &App, queue: bool) -> String {
     let mut s = format!(
-        "{header}\n// Package migrations holds the base migration: every table, index and foreign key of the\n// database the PHP app runs on, read from the live schema (not from the PHP migrations). Run it\n// on a fresh database; on the database the PHP app already uses, record it as run instead.\npackage migrations\n\n"
+        "{header}\n// Package migrations holds the base migration: every table, index and foreign key of the\n// database the PHP app runs on, read from the live schema (not from the PHP migrations). On the\n// database the PHP app already uses it finds them, and changes nothing (php/tables.go).\npackage migrations\n\n"
     );
-    s.push_str("import (\n\t\"context\"\n\n\t\"go.laravel.com/db\"\n");
+    s.push_str("import (\n\t\"context\"\n\n\t\"app/php\"\n\t\"go.laravel.com/db\"\n");
     if queue {
         s.push_str("\t\"go.laravel.com/queue\"\n");
     }
@@ -603,7 +603,15 @@ pub(super) fn migration(header: &str, app: &App, queue: bool) -> String {
     if queue {
         s.push_str("\t// The tables of this app's own `database` queue (php.QueueConfigured). Run it on the database\n\t// the PHP app already uses too: PHP's `jobs` and `failed_jobs` stay as they are.\n\t{Name: \"0001_01_01_000001_cognate_queue_tables\", Run: queue.CreateTables},\n");
     }
-    s.push_str("}\n\n");
+    s.push_str("}\n\n// Tables are the tables baseSchema creates.\nvar Tables = []string{");
+    for t in &app.migration.tables {
+        let _ = write!(s, "\n\t{},", quote(&t.name));
+    }
+    s.push_str(if app.migration.tables.is_empty() {
+        "}\n\n"
+    } else {
+        "\n}\n\n"
+    });
     for (t, why) in &app.migration.skipped {
         let _ = writeln!(s, "// cognate-go: `{t}` left out: {why}");
     }
@@ -629,11 +637,11 @@ pub(super) fn migration(header: &str, app: &App, queue: bool) -> String {
     let statements = ddl(app);
     if statements.is_empty() {
         s.push_str(
-            "func baseSchema(ctx context.Context) error {\n\tfor _, statement := range []string{",
+            "func baseSchema(ctx context.Context) error {\n\tif there, err := php.TablesThere(ctx, Tables); err != nil || there {\n\t\treturn err\n\t}\n\tfor _, statement := range []string{",
         );
     } else {
         s.push_str(
-            "func baseSchema(ctx context.Context) error {\n\tfor _, statement := range []string{\n",
+            "func baseSchema(ctx context.Context) error {\n\tif there, err := php.TablesThere(ctx, Tables); err != nil || there {\n\t\treturn err\n\t}\n\tfor _, statement := range []string{\n",
         );
     }
     for stmt in statements {

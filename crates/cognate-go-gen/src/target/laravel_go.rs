@@ -321,6 +321,10 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/lang.go"),
     ),
     (
+        "php/tables.go",
+        include_str!("../../templates/laravel-go/php/tables.go"),
+    ),
+    (
         "main.go",
         include_str!("../../templates/laravel-go/main.go"),
     ),
@@ -4360,11 +4364,8 @@ fn bootstrap(
             "QueueConnections:".to_owned(),
             "map[string]queue.Connection{php.JobsWithin: {Driver: php.WithinDriver{}}},".to_owned(),
         ]);
-        // No request finds out that the app can't send a job.
-        if !queued.is_empty() {
-            fields.push(vec!["Services:".to_owned(), "startQueue,".to_owned()]);
-        }
     }
+    fields.push(vec!["Services:".to_owned(), "start,".to_owned()]);
     fields.push(vec!["Middleware:".to_owned(), "stacks,".to_owned()]);
     fields.push(vec![
         "Errors:".to_owned(),
@@ -4372,13 +4373,15 @@ fn bootstrap(
     ]);
     s.push_str(&golang::align(&fields, "\t\t"));
     s.push_str("\t}\n}\n\n");
+    s.push_str("// start stops a start that shouldn't be: `migrate:fresh` on a database with PHP's tables, and an\n// app that can't send its routes' jobs, which no request finds out. It makes no services.\nfunc start(_ *config.Env, app *laravel.App) any {\n\tphp.KeepTables(app, migrations.All, migrations.Tables)\n");
     if !queued.is_empty() {
-        let _ = write!(
+        let _ = writeln!(
             s,
-            "// startQueue stops the start of an app that can't send its routes' jobs. It makes no services.\nfunc startQueue(_ *config.Env, app *laravel.App) any {{\n\tphp.StartQueue(app, {})\n\n\treturn nil\n}}\n\n",
+            "\tphp.StartQueue(app, {})",
             handlers::queue_list(&queued, "php.")
         );
     }
+    s.push_str("\n\treturn nil\n}\n\n");
 
     // The database: PHP's DB_* names, as Laravel PHP reads them.
     let default_connection = default_connection(app.driver);

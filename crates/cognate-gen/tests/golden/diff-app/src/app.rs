@@ -33,6 +33,8 @@ pub fn configure() -> ApplicationBuilder {
         })
         // The connections the sessions, the cache and the queue name (src/php.rs).
         .booted(|_| async { crate::php::known_connections(false, None) })
+        // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).
+        .booted(|_| crate::php_tables::keep())
         // The session PHP's connection opens (config/database.php).
         .with_config(|config, env| {
             let database = &mut config.database;

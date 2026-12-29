@@ -1,17 +1,17 @@
 package bridge
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
-	"mime"
-	"mime/multipart"
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -220,8 +220,37 @@ func unknownField(name string) {
 	}
 }
 
-func (g ForwardGuard) fields(r *http.Request) (http.Header, error) {
-	if len(r.Host) > 8192 || !httpguts.ValidHeaderFieldValue(r.Host) || strings.Contains(r.Host, "\t") {
+// methods are the ones every PHP app knows. A route list adds the ones its routes name.
+var methods = []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+
+// single are the headers that have one value. A web server in front of PHP refuses some of them given
+// twice.
+var single = []string{
+	"Host", "Content-Length", "Content-Type", "Content-Encoding", "Authorization", "If-Modified-Since", "If-Range",
+	"If-Unmodified-Since", "Origin", "Range", "Referer", "User-Agent",
+}
+
+// checkMethod refuses a method PHP has no route for. A web server in front of PHP can refuse it by
+// itself, with an answer the bridge can't verify.
+func (g ForwardGuard) checkMethod(method string) error {
+	if g.Disabled || slices.Contains(methods, method) ||
+		slices.ContainsFunc(g.entries, func(r guardRoute) bool { return slices.Contains(r.Methods, method) }) {
+		return nil
+	}
+
+	return reject(405, "method")
+}
+
+// clientHost is the host PHP accepts in the envelope (ForwardedRequests::envelope()): a host name or a
+// bracketed IPv6 address, with an optional port.
+var clientHost = regexp.MustCompile(`^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?$`)
+
+// hostField is what a Host field may be. The proxy in front may name an upstream ("php_app") in it,
+// and the client's host elsewhere.
+var hostField = regexp.MustCompile(`^[A-Za-z0-9._:\[\]-]*$`)
+
+func (g ForwardGuard) fields(r *http.Request, host string) (http.Header, error) {
+	if len(r.Host) > 8192 || !hostField.MatchString(r.Host) || !clientHost.MatchString(host) {
 		return nil, reject(400, "host")
 	}
 	h := http.Header{}
@@ -236,9 +265,15 @@ func (g ForwardGuard) fields(r *http.Request) (http.Header, error) {
 			h.Add(name, v)
 		}
 	}
-	for _, name := range []string{"Host", "Content-Length", "Content-Type", "Content-Encoding"} {
+	for _, name := range single {
 		if len(h.Values(name)) > 1 {
 			return nil, reject(400, "duplicate_header")
+		}
+	}
+	// net/http's server answers 501 to any other coding before a handler runs.
+	for i, coding := range slices.Concat(r.TransferEncoding, h.Values("Transfer-Encoding")) {
+		if i > 0 || !strings.EqualFold(strings.TrimSpace(coding), "chunked") {
+			return nil, reject(501, "transfer_encoding")
 		}
 	}
 	if lengths := h.Values("Content-Length"); len(lengths) > 0 {
@@ -263,6 +298,12 @@ func (g ForwardGuard) fields(r *http.Request) (http.Header, error) {
 		if !slices.Contains(browserFields, lower) && !slices.ContainsFunc(g.Headers, func(v string) bool { return strings.EqualFold(v, name) }) {
 			unknownField(lower)
 			delete(out, name)
+		}
+	}
+	// Lists, which a web server in front of PHP may take in one field only.
+	for _, name := range []string{"If-Match", "If-None-Match"} {
+		if values := out.Values(name); len(values) > 1 {
+			out.Set(name, strings.Join(values, ", "))
 		}
 	}
 	return out, nil
@@ -319,10 +360,10 @@ func (c *Client) checkedForward(ctx context.Context, r *http.Request, client Cli
 		body, n, err := c.forwardBody(r)
 		return RequestHeaders(r.Header), body, n, err
 	}
-	if strings.ContainsRune(path, 0) || strings.HasSuffix(strings.ToLower(path), ".php") {
+	if !utf8.ValidString(path) || strings.ContainsRune(path, 0) || strings.HasSuffix(strings.ToLower(path), ".php") {
 		return nil, nil, nil, reject(400, "path")
 	}
-	fields, err := g.fields(r)
+	fields, err := g.fields(r, client.Host)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -358,7 +399,7 @@ func (c *Client) checkedBody(ctx context.Context, r *http.Request, permits func(
 	if input == nil {
 		input = http.NoBody
 	}
-	media, params, parseErr := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	media, params, typed := mediaType(r.Header.Get("Content-Type"))
 	jsonBody := media == "application/json" || strings.HasPrefix(media, "application/") && strings.HasSuffix(media, "+json")
 	form := media == "application/x-www-form-urlencoded"
 	multi := media == "multipart/form-data"
@@ -390,13 +431,16 @@ func (c *Client) checkedBody(ctx context.Context, r *http.Request, permits func(
 	if enc := r.Header.Get("Content-Encoding"); enc != "" && !strings.EqualFold(enc, "identity") {
 		return nil, nil, reject(415, "content_encoding")
 	}
-	if parseErr != nil && r.Header.Get("Content-Type") != "" {
+	if !typed {
 		return nil, nil, reject(400, "media_parameters")
+	}
+	if charset, named := params["charset"]; (jsonBody || form) && named && !strings.EqualFold(charset, "utf-8") {
+		return nil, nil, reject(415, "charset")
 	}
 	src := io.MultiReader(bytes.NewReader(first[:]), input)
 	if multi {
 		allowed := g.missing || permits(g.uploadIDs, g.Uploads)
-		return spool(ctx, src, r.ContentLength, cap, g.FormMaxBody, params["boundary"], allowed)
+		return spool(ctx, src, r.ContentLength, cap, g.FormMaxBody, boundaryOf(r.Header.Get("Content-Type"), params), allowed)
 	}
 	if !jsonBody && !form && !g.missing && !raw {
 		if r.ContentLength < 0 {
@@ -407,9 +451,6 @@ func (c *Client) checkedBody(ctx context.Context, r *http.Request, permits func(
 			}
 		}
 		return nil, nil, reject(415, "media_type")
-	}
-	if (jsonBody || form) && params["charset"] != "" && !strings.EqualFold(params["charset"], "utf-8") {
-		return nil, nil, reject(415, "charset")
 	}
 	data, err := io.ReadAll(io.LimitReader(src, cap+1))
 	if err != nil {
@@ -459,7 +500,7 @@ func (f *spoolFile) Close() error {
 
 // The caller already holds a forward permit. No file exceeds maxBody.
 func spool(ctx context.Context, src io.Reader, declared, maxBody, formCap int64, boundary string, allowed bool) (io.ReadCloser, *int64, error) {
-	if multipart.NewWriter(io.Discard).SetBoundary(boundary) != nil {
+	if boundary == "" {
 		return nil, nil, reject(400, "boundary")
 	}
 	file, err := os.CreateTemp("", "cognate-upload-*")
@@ -490,30 +531,12 @@ func spool(ctx context.Context, src io.Reader, declared, maxBody, formCap int64,
 	if ctx.Err() != nil {
 		return nil, nil, ctx.Err()
 	}
-	reader := multipart.NewReader(io.NewSectionReader(f, 0, n), boundary)
-	hasFile := false
-	for {
-		part, e := reader.NextRawPart()
-		if e == io.EOF {
-			break
-		}
-		if e != nil || part.FormName() == "" || len(part.Header.Values("Content-Disposition")) != 1 {
-			return nil, nil, reject(400, "multipart")
-		}
-		_, params, e := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
-		if e != nil {
-			return nil, nil, reject(400, "disposition")
-		}
-		size, e := io.Copy(io.Discard, part)
-		if e != nil {
-			return nil, nil, reject(400, "multipart")
-		}
-		if filename, present := params["filename"]; present && (filename != "" || size > 0) {
-			if !allowed {
-				return nil, nil, reject(415, "upload_route")
-			}
-			hasFile = true
-		}
+	hasFile, err := scanMultipart(io.NewSectionReader(f, 0, n), boundary)
+	if err != nil {
+		return nil, nil, err
+	}
+	if hasFile && !allowed {
+		return nil, nil, reject(415, "upload_route")
 	}
 	if !hasFile && n > formCap {
 		return nil, nil, reject(413, "form_limit")
@@ -523,4 +546,197 @@ func spool(ctx context.Context, src io.Reader, declared, maxBody, formCap int64,
 	}
 	keep = true
 	return f, &n, nil
+}
+
+// parameters returns a header's value before its parameters, in lower case, and the parameters, each
+// at most once. Quoted text is read as PHP reads it: a backslash escapes a quote and nothing else. PHP
+// also takes ' for a quote in a part's header, so apostrophe says whether plain text may have one.
+func parameters(text string, apostrophe bool) (string, map[string]string, bool) {
+	first, rest, _ := strings.Cut(text, ";")
+	found := map[string]string{}
+	for {
+		rest = strings.TrimLeft(rest, " \t")
+		if rest == "" {
+			return strings.ToLower(strings.Trim(first, " \t")), found, true
+		}
+		key, after, ok := strings.Cut(rest, "=")
+		key = strings.ToLower(key)
+		if _, twice := found[key]; !ok || twice || !httpguts.ValidHeaderFieldName(key) {
+			return "", nil, false
+		}
+		var value strings.Builder
+		if quoted, is := strings.CutPrefix(after, `"`); is {
+			i := 0
+			for ; i < len(quoted) && quoted[i] != '"'; i++ {
+				if strings.HasPrefix(quoted[i:], `\"`) {
+					i++
+				}
+				value.WriteByte(quoted[i])
+			}
+			if i == len(quoted) {
+				return "", nil, false
+			}
+			rest = quoted[i+1:]
+		} else {
+			end := strings.IndexAny(after, " \t;")
+			if end < 0 {
+				end = len(after)
+			}
+			value.WriteString(after[:end])
+			if end == 0 || strings.ContainsAny(after[:end], `",\`) ||
+				!apostrophe && key != "filename*" && strings.Contains(after[:end], "'") {
+				return "", nil, false
+			}
+			rest = after[end:]
+		}
+		found[key] = value.String()
+		rest = strings.TrimLeft(rest, " \t")
+		if rest != "" {
+			if rest, ok = strings.CutPrefix(rest, ";"); !ok {
+				return "", nil, false
+			}
+		}
+	}
+}
+
+// mediaType returns the media type and its parameters. No type at all is an empty one.
+func mediaType(text string) (string, map[string]string, bool) {
+	if strings.ContainsFunc(text, func(r rune) bool { return r > '~' }) {
+		return "", nil, false
+	}
+	media, params, ok := parameters(text, true)
+	kind, sub, typed := strings.Cut(media, "/")
+	if !ok || typed && (!httpguts.ValidHeaderFieldName(kind) || !httpguts.ValidHeaderFieldName(sub)) ||
+		!typed && (media != "" || len(params) != 0) {
+		return "", nil, false
+	}
+
+	return media, params, true
+}
+
+// boundaryOf returns the boundary of a multipart body, "" for none that is valid. PHP takes the first
+// "boundary" anywhere in the header for the parameter's name.
+func boundaryOf(contentType string, params map[string]string) string {
+	before, after, _ := strings.Cut(strings.ToLower(contentType), "boundary")
+	value := params["boundary"]
+	if !strings.HasPrefix(after, "=") || !strings.HasSuffix(strings.TrimRight(before, " \t"), ";") ||
+		len(value) > 70 || strings.HasSuffix(value, " ") ||
+		strings.ContainsFunc(value, func(r rune) bool {
+			return !(r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || strings.ContainsRune("'()+_,-./:=? ", r))
+		}) {
+		return ""
+	}
+
+	return value
+}
+
+// partHeaders is the most bytes of one part's header lines, with their line breaks and without the
+// empty line.
+const partHeaders = 16384
+
+// scanMultipart reports whether the body has a file. PHP ends a part at any line that starts with the
+// delimiter, takes a lone line feed for a line break, joins folded header lines and reads on after the
+// closing delimiter. A body where that makes a difference is refused, so that PHP can't find a file
+// this didn't.
+func scanMultipart(src io.Reader, boundary string) (bool, error) {
+	delimiter := []byte("--" + boundary)
+	broken := reject(400, "multipart")
+	r := bufio.NewReaderSize(src, partHeaders+3)
+	hasFile, inPart, start := false, false, true
+	// The part being read: whether it has a file name and a nonempty one, its bytes with the final line
+	// break, and the last two of them.
+	var filename, named bool
+	var size int64
+	var tail [2]byte
+	for {
+		line, err := r.ReadSlice('\n')
+		if err != nil && err != io.EOF && err != bufio.ErrBufferFull {
+			return false, readFailure(err)
+		}
+		if len(line) == 0 {
+			return false, broken
+		}
+		rest, isDelimiter := bytes.CutPrefix(line, delimiter)
+		isDelimiter = isDelimiter && start
+		start = err == nil
+		if !isDelimiter {
+			if !inPart && len(bytes.Trim(line, "\r\n")) == 0 {
+				// Only line breaks may come before the first part.
+				continue
+			}
+			if !inPart {
+				return false, broken
+			}
+			size += int64(len(line))
+			if len(line) > 1 {
+				tail[0] = line[len(line)-2]
+			} else {
+				tail[0] = tail[1]
+			}
+			tail[1] = line[len(line)-1]
+
+			continue
+		}
+		if inPart {
+			if string(tail[:]) != "\r\n" {
+				return false, broken
+			}
+			hasFile = hasFile || filename && (named || size > 2)
+		}
+		if after := string(rest); after == "--" || after == "--\r\n" {
+			break
+		} else if after != "\r\n" {
+			return false, broken
+		}
+		if filename, named, err = partHeader(r); err != nil {
+			return false, err
+		}
+		inPart, size, tail = true, 0, [2]byte{}
+	}
+	// Only line breaks may follow.
+	for {
+		b, err := r.ReadByte()
+		if err == io.EOF {
+			return hasFile, nil
+		}
+		if err != nil {
+			return false, readFailure(err)
+		}
+		if b != '\r' && b != '\n' {
+			return false, broken
+		}
+	}
+}
+
+// partHeader reads the headers of a part: whether it has a file name, and one that isn't empty.
+func partHeader(r *bufio.Reader) (filename, named bool, err error) {
+	left, found := partHeaders, false
+	for {
+		line, _ := r.ReadSlice('\n')
+		if string(line) == "\r\n" {
+			break
+		}
+		text, whole := strings.CutSuffix(string(line), "\r\n")
+		left -= len(line)
+		name, value, ok := strings.Cut(text, ":")
+		if !whole || left < 0 || !ok || !httpguts.ValidHeaderFieldName(name) || !utf8.ValidString(text) || strings.ContainsAny(text, "\x00\r") {
+			return false, false, reject(400, "part_header")
+		}
+		if !strings.EqualFold(name, "Content-Disposition") {
+			continue
+		}
+		kind, params, ok := parameters(value, false)
+		if !ok || found || kind != "form-data" || params["name"] == "" {
+			return false, false, reject(400, "disposition")
+		}
+		found = true
+		plain, a := params["filename"]
+		extended, b := params["filename*"]
+		filename, named = a || b, plain != "" || extended != ""
+	}
+	if !found {
+		return false, false, reject(400, "disposition")
+	}
+
+	return filename, named, nil
 }

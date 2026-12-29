@@ -1,12 +1,17 @@
 package bridge
 
 import (
+	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,13 +29,24 @@ type guardFields struct {
 
 type guardVectors struct {
 	Requests []struct {
-		ID, Method, Target, Type, Encoding, Body, Hex string
-		Expect                                        int
+		ID, Method, Target, TargetHex, Type, Encoding, Body, Hex string
+		Only                                                     []string
+		Expect                                                   int
+	}
+	Hosts []struct {
+		ID, Host string
+		Expect   int
+	}
+	Transfer []struct {
+		ID     string
+		Coding []string
+		Expect int
 	}
 	Policies []struct {
 		guardFields
-		Method, Target, Policy, Type, Body, Hex string
-		Chunked                                 bool
+		Method, Target, Host, Policy, Type, Body, Tail, Hex string
+		Size                                                int
+		Chunked                                             bool
 	}
 	Headers, Responses []guardFields
 	Limits             []struct {
@@ -134,7 +150,18 @@ func TestPHPRequestGuard(t *testing.T) {
 						}
 						data = raw
 					}
-					r := browser(v.Method, v.Target, bytes.NewReader(data))
+					if v.TargetHex != "" {
+						raw, err := hex.DecodeString(v.TargetHex)
+						if err != nil {
+							t.Fatal(err)
+						}
+						v.Target = string(raw)
+					}
+					r := browser(v.Method, "/", bytes.NewReader(data))
+					r.RequestURI = v.Target
+					if v.Expect == 0 {
+						r = browser(v.Method, v.Target, bytes.NewReader(data))
+					}
 					if v.Type != "" {
 						r.Header.Set("Content-Type", v.Type)
 					}
@@ -158,6 +185,116 @@ func TestPHPRequestGuard(t *testing.T) {
 	}
 	for _, v := range cases.Responses {
 		t.Run(v.ID, func(t *testing.T) { v.check(t, ResponseHeaders(v.header())) })
+	}
+}
+
+func TestAListInTwoFieldsReachesPHPInOne(t *testing.T) {
+	s := newStandin(t, false)
+	c := s.client(t, func(cfg *Config) { cfg.Forward = []string{"/panel"} })
+	r := browser("GET", "/panel/echo", nil)
+	r.Header["If-None-Match"] = []string{`"a"`, `W/"b"`}
+	r.Header["Cookie"] = []string{"a=1", "b=2"}
+	answer, err := c.Forward(t.Context(), r, visitor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer.Body.Close()
+	sent := s.seen()[0].Header
+	if got := sent["If-None-Match"]; !slices.Equal(got, []string{`"a", W/"b"`}) {
+		t.Errorf("If-None-Match: %q", got)
+	}
+	if got := sent["Cookie"]; strings.Join(got, "; ") != "a=1; b=2" {
+		t.Errorf("Cookie: %q", got)
+	}
+}
+
+func TestPHPRequestGuardHosts(t *testing.T) {
+	s := newStandin(t, false)
+	c := s.client(t, func(cfg *Config) { cfg.Forward = []string{"/panel"} })
+	for _, v := range readGuardVectors(t).Hosts {
+		t.Run(v.ID, func(t *testing.T) {
+			before := len(s.seen())
+			r := browser("GET", "/panel/echo", nil)
+			r.Host = v.Host
+			answer, err := c.Forward(t.Context(), r, ClientInfo{IP: visitor.IP, Host: v.Host})
+			if answer != nil {
+				answer.Body.Close()
+			}
+			if sent := len(s.seen()) - before; v.Expect == 0 && (err != nil || sent != 1) || v.Expect != 0 && (!isRefused(err, v.Expect) || sent != 0) {
+				t.Errorf("want %d, got %v and %d forwards", v.Expect, err, sent)
+			}
+		})
+	}
+	// A proxy in front may name its upstream in the field and the client's host elsewhere.
+	r := browser("GET", "/panel/echo", nil)
+	r.Host = "php_app"
+	answer, err := c.Forward(t.Context(), r, visitor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer.Body.Close()
+}
+
+// The codings of a request's body as they come over the network: net/http's server refuses most
+// before a handler sees the request.
+func TestPHPRequestGuardTransferCodings(t *testing.T) {
+	s := newStandin(t, false)
+	c := s.client(t, func(cfg *Config) { cfg.Forward = []string{"/panel"} })
+	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		answer, err := c.Forward(r.Context(), r, visitor)
+		if refused, ok := errors.AsType[*RefusedError](err); ok {
+			w.WriteHeader(refused.Status)
+		} else if err != nil {
+			w.WriteHeader(http.StatusBadGateway)
+		} else {
+			answer.Body.Close()
+		}
+	}))
+	defer front.Close()
+	for _, v := range readGuardVectors(t).Transfer {
+		t.Run(v.ID, func(t *testing.T) {
+			before := len(s.seen())
+			conn, err := net.Dial("tcp", front.Listener.Addr().String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			head := "POST /panel/echo HTTP/1.1\r\nHost: a.example\r\nConnection: close\r\nContent-Type: application/json\r\n"
+			for _, coding := range v.Coding {
+				head += "Transfer-Encoding: " + coding + "\r\n"
+			}
+			if _, err := io.WriteString(conn, head+"\r\n2\r\n{}\r\n0\r\n\r\n"); err != nil {
+				t.Fatal(err)
+			}
+			response, err := http.ReadResponse(bufio.NewReader(conn), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			response.Body.Close()
+			want, forwards := v.Expect, 0
+			if want == 0 {
+				want, forwards = 200, 1
+			}
+			if sent := len(s.seen()) - before; response.StatusCode != want || sent != forwards {
+				t.Errorf("want %d, got %d and %d forwards", want, response.StatusCode, sent)
+			}
+		})
+	}
+}
+
+func TestAMethodThatARouteNamesReachesPHP(t *testing.T) {
+	s := newStandin(t, false)
+	c := s.client(t, func(cfg *Config) {
+		cfg.Forward = []string{"/panel"}
+		cfg.ForwardGuard.Embedded = `{"routes":[{"id":"REPORT panel/echo","methods":["REPORT"],"regex":"^/panel/echo$"}]}`
+	})
+	answer, err := c.Forward(t.Context(), browser("REPORT", "/panel/echo", nil), visitor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer.Body.Close()
+	if _, err := c.Forward(t.Context(), browser("PURGE", "/panel/echo", nil), visitor); !isRefused(err, 405) {
+		t.Errorf("want 405, got %v", err)
 	}
 }
 
@@ -194,6 +331,10 @@ func TestPHPRequestGuardLimits(t *testing.T) {
 			case "headerValue":
 			case "json":
 				body, media = "\""+strings.Repeat("a", v.Bytes-2)+"\"", "application/json"
+			case "partHeader":
+				head, tail := "Content-Disposition: form-data; name=\"", "\"\r\n"
+				body = "--Box\r\n" + head + strings.Repeat("a", v.Bytes-len(head)-len(tail)) + tail + "\r\nx\r\n--Box--\r\n"
+				media = "multipart/form-data; boundary=Box"
 			case "form":
 				body, media = "a="+strings.Repeat("a", v.Bytes-2), "application/x-www-form-urlencoded"
 			default:
@@ -243,7 +384,7 @@ func TestForwardPermissions(t *testing.T) {
 				case "missing":
 					// No policy file or manual body grants.
 				case "upload":
-					g.Uploads = []string{"POST /panel/upload", "POST /livewire-12345678/upload-file"}
+					g.Uploads = []string{"POST /panel/upload", "POST app.example.com/panel/domain", "POST /livewire-12345678/upload-file"}
 				case "raw":
 					g.Raw = []string{"POST /panel/hook"}
 				case "extra":
@@ -258,7 +399,7 @@ func TestForwardPermissions(t *testing.T) {
 					t.Fatalf("unknown policy %s", v.Policy)
 				}
 			})
-			data := []byte(v.Body)
+			data := []byte(v.Body + strings.Repeat("a", max(0, v.Size-len(v.Body)-len(v.Tail))) + v.Tail)
 			if v.Hex != "" {
 				var err error
 				data, err = hex.DecodeString(v.Hex)
@@ -276,7 +417,9 @@ func TestForwardPermissions(t *testing.T) {
 				r.ContentLength = -1
 				r.TransferEncoding = []string{"chunked"}
 			}
-			answer, err := c.Forward(t.Context(), r, visitor)
+			client := visitor
+			client.Host = cmp.Or(v.Host, "app.example.com")
+			answer, err := c.Forward(t.Context(), r, client)
 			if answer != nil {
 				answer.Body.Close()
 			}

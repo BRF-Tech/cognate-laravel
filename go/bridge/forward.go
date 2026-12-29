@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/brf-tech/cognate-laravel/go/routematch"
 	"go.laravel.com/routing"
@@ -231,9 +232,18 @@ func (c *Client) ForwardRouted(ctx context.Context, request *http.Request, clien
 
 func (c *Client) forward(ctx context.Context, request *http.Request, client ClientInfo, routing *Routing, by byRoute) (*Forwarded, error) {
 	named := by != byRoute{}
+	if err := c.cfg.ForwardGuard.checkMethod(request.Method); err != nil {
+		slog.Warn("PHP forward refused", "route", "forward", "rule", "method")
+		return nil, err
+	}
 	target, err := targetOf(request)
 	if err != nil {
 		return nil, err
+	}
+	if !c.cfg.ForwardGuard.Disabled && request.RequestURI != "" && !strings.HasPrefix(request.RequestURI, "/") {
+		// net/http has dropped the Host header by now, so nothing says whether the two hosts agree.
+		slog.Warn("PHP forward refused", "route", "forward", "rule", "target")
+		return nil, reject(http.StatusBadRequest, "target")
 	}
 	rawPath, query, hasQuery := strings.Cut(target, "?")
 	path, err := url.PathUnescape(rawPath)
@@ -440,11 +450,20 @@ func replayOf(ctx context.Context) *ForwardReplay {
 	return replay
 }
 
+// ValidTarget reports whether a request target can be sent on as it is: PHP's server ends it at a "#",
+// and refuses bytes that aren't UTF-8.
+func ValidTarget(target string) bool {
+	return utf8.ValidString(target) && !strings.Contains(target, "#")
+}
+
 // targetOf returns the path and query as the browser sent them.
 func targetOf(request *http.Request) (string, error) {
 	target := request.RequestURI
 	if target == "" && request.URL != nil {
 		target = request.URL.RequestURI()
+	}
+	if !ValidTarget(target) {
+		return "", &RefusedError{Status: http.StatusBadRequest, Reason: "the request target isn't valid"}
 	}
 	if strings.HasPrefix(target, "/") {
 		return target, nil
@@ -572,7 +591,8 @@ func hasDotSegment(path string) bool {
 // as it comes. It must run on a route registered with routing.Router.Handle (a standard
 // route), whose body Laravel Go leaves unread: [Client.ForwardRoutes] registers them. It never
 // calls next.
-// // Refusals answer with their status (404, 400, 413), through the app's error rendering; a PHP
+//
+// Refusals answer with their status: 404 through the app's error rendering, the others empty. A PHP
 // app that can't be reached, doesn't answer in time or doesn't sign its answer, 502.
 type Forwarder struct {
 	Client *Client
@@ -615,7 +635,7 @@ func forwarded(r *web.Request, send func(client ClientInfo) (*Forwarded, error))
 	if err != nil {
 		if refused, ok := errors.AsType[*RefusedError](err); ok {
 			switch refused.Status {
-			case 400, 413, 415:
+			case 400, 405, 413, 415, 501:
 				res := web.Stream(func(io.Writer) error { return nil })
 				res.Status = refused.Status
 				return res

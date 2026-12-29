@@ -137,7 +137,19 @@ impl FrontRoutes {
     pub async fn choose(&self, request: Request) -> laravel::Result<Request> {
         let http = request.into_http();
         let (parts, body) = http.into_parts();
+        // PHP answers no route's path to bytes that aren't UTF-8, and a whole address is no path: the
+        // check before PHP refuses both, whoever has the route.
+        let refused = normalized(parts.uri.path()).is_none()
+            || (parts.version < http::Version::HTTP_2 && parts.uri.authority().is_some());
         let probe = Request::from_http(http::Request::from_parts(parts, Body::empty()));
+        if refused && self.0.iter().any(|r| r.route.php || r.route.looked_at) {
+            return Ok(with_body(
+                probe,
+                body,
+                Some(ForwardRoute::Router("approx")),
+                None,
+            ));
+        }
         let client = client_of(&probe);
         let target = probe
             .uri()
@@ -786,6 +798,10 @@ mod tests {
             ("POST", "/notes", form("a=1"), "app: POST notes"),
             ("POST", "/notes", form("_method=%FF"), "router: approx"),
             ("GET", "/notes", None, "app"),
+            // Refused before PHP, also where the route is the app's.
+            ("GET", "/nothing/%ff", None, "router: approx"),
+            ("GET", "/posts/%c0%af", None, "router: approx"),
+            ("GET", "http://other.example/posts", None, "router: approx"),
         ] {
             let sent = body.as_ref().map_or(0, Vec::len);
             assert_eq!(

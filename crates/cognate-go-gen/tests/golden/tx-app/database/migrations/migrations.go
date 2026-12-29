@@ -2,13 +2,14 @@
 // Regenerating overwrites this file.
 
 // Package migrations holds the base migration: every table, index and foreign key of the
-// database the PHP app runs on, read from the live schema (not from the PHP migrations). Run it
-// on a fresh database; on the database the PHP app already uses, record it as run instead.
+// database the PHP app runs on, read from the live schema (not from the PHP migrations). On the
+// database the PHP app already uses it finds them, and changes nothing (php/tables.go).
 package migrations
 
 import (
 	"context"
 
+	"app/php"
 	"go.laravel.com/db"
 	"go.laravel.com/queue"
 )
@@ -21,7 +22,16 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000001_cognate_queue_tables", Run: queue.CreateTables},
 }
 
+// Tables are the tables baseSchema creates.
+var Tables = []string{
+	"invoices",
+	"orders",
+}
+
 func baseSchema(ctx context.Context) error {
+	if there, err := php.TablesThere(ctx, Tables); err != nil || there {
+		return err
+	}
 	for _, statement := range []string{
 		"create table \"invoices\" (\"id\" integer primary key autoincrement not null, \"order_id\" integer not null, \"amount\" integer not null, \"created_at\" datetime, \"updated_at\" datetime, foreign key (\"order_id\") references \"orders\" (\"id\") on delete cascade on update no action)",
 		"create table \"orders\" (\"id\" integer primary key autoincrement not null, \"number\" varchar not null, \"total\" integer not null, \"status\" varchar not null, \"revision\" integer not null default '0', \"parent_id\" integer, \"created_at\" datetime, \"updated_at\" datetime)",

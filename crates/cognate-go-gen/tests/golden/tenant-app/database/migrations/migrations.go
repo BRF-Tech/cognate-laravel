@@ -2,13 +2,14 @@
 // Regenerating overwrites this file.
 
 // Package migrations holds the base migration: every table, index and foreign key of the
-// database the PHP app runs on, read from the live schema (not from the PHP migrations). Run it
-// on a fresh database; on the database the PHP app already uses, record it as run instead.
+// database the PHP app runs on, read from the live schema (not from the PHP migrations). On the
+// database the PHP app already uses it finds them, and changes nothing (php/tables.go).
 package migrations
 
 import (
 	"context"
 
+	"app/php"
 	"go.laravel.com/db"
 	"go.laravel.com/queue"
 )
@@ -19,6 +20,23 @@ var All = []db.Migration{
 	// The tables of this app's own `database` queue (php.QueueConfigured). Run it on the database
 	// the PHP app already uses too: PHP's `jobs` and `failed_jobs` stay as they are.
 	{Name: "0001_01_01_000001_cognate_queue_tables", Run: queue.CreateTables},
+}
+
+// Tables are the tables baseSchema creates.
+var Tables = []string{
+	"driftlogs",
+	"fathomdecks",
+	"fathomlets",
+	"ferrules",
+	"kelpbeds",
+	"key_index",
+	"pennants",
+	"plumbs",
+	"reefs",
+	"safes",
+	"shoals",
+	"tenants",
+	"tidemarks",
 }
 
 // cognate-go: `tenant_sample.access_keys` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
@@ -75,6 +93,9 @@ var All = []db.Migration{
 // cognate-go: `tenant_sample.visors` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
 // cognate-go: `tenant_sample.wimples` left out: a table outside the default schema (a tenant schema): stancl/tenancy has no counterpart in the generated app, so per-tenant schemas aren't created
 func baseSchema(ctx context.Context) error {
+	if there, err := php.TablesThere(ctx, Tables); err != nil || there {
+		return err
+	}
 	for _, statement := range []string{
 		"create table \"driftlogs\" (\"id\" bigserial primary key not null, \"label\" character varying(255) not null, \"serial\" character varying(255) not null, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone, \"sealed_at\" timestamp(0) with time zone)",
 		"create table \"fathomdecks\" (\"id\" bigserial primary key not null, \"ddouble\" double precision, \"dcast\" double precision, \"created_at\" timestamp(0) without time zone, \"updated_at\" timestamp(0) without time zone)",

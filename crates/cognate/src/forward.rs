@@ -205,6 +205,16 @@ pub(crate) async fn send(
         };
         eprintln!("PHP forward refused route={named} rule={rule}");
     };
+    if let Err(error) = config.forward_guard.check_method(parts.method.as_str()) {
+        report("method");
+        return Err(error);
+    }
+    // A whole address names a host of its own next to the Host header. HTTP/2 has just the one.
+    let whole = parts.version < http::Version::HTTP_2 && parts.uri.authority().is_some();
+    if whole && !config.forward_guard.disabled {
+        report("target");
+        return Err(BridgeError::refused(400, "target"));
+    }
     if has_dot_segment(path) {
         report("path");
         return Err(BridgeError::refused(
@@ -275,7 +285,7 @@ pub(crate) async fn send(
             _ => None,
         };
         let result = async {
-            guard.check_headers(&parts.headers)?;
+            guard.check_headers(&parts.headers, &client.host)?;
             guard
                 .check_body(&parts, &client, matched, body, declared, max)
                 .await
@@ -337,6 +347,21 @@ pub(crate) async fn send(
     for (name, value) in &parts.headers {
         if !dropped_on_request(name, &connection) && guard.keep(name.as_str()) {
             headers.append(name.clone(), value.clone());
+        }
+    }
+    if !guard.disabled {
+        // Lists, which a web server in front of PHP may take in one field only.
+        for name in [header::IF_MATCH, header::IF_NONE_MATCH] {
+            let values: Vec<_> = headers
+                .get_all(&name)
+                .iter()
+                .map(|v| v.as_bytes())
+                .collect();
+            if values.len() > 1
+                && let Ok(joined) = HeaderValue::from_bytes(&values.join(&b", "[..]))
+            {
+                headers.insert(name, joined);
+            }
         }
     }
     let header = |value: &str| {
@@ -536,7 +561,12 @@ pub fn from_laravel(request: laravel::axum::extract::Request) -> ForwardRequest 
         parts,
         laravel::axum::body::Body::empty(),
     ));
-    let client = client_of(&probe);
+    let mut client = client_of(&probe);
+    // Laravel Rust answers a request without a host, or with one it can't read, as `localhost`. PHP
+    // must not: the check before it refuses an empty host.
+    if !probe.headers().contains_key(header::HOST) && probe.uri().authority().is_none() {
+        client.host.clear();
+    }
     let original = probe.uri().clone();
     let (mut parts, _) = probe.into_http().into_parts();
     parts.uri = original;
@@ -577,7 +607,7 @@ pub async fn forward_to_php(
 ///
 /// # Errors
 ///
-/// `400` or `413` when the request can't be forwarded, `502` when PHP can't be reached, doesn't
+/// `400`, `405`, `413`, `415` or `501` when the request can't be forwarded, `502` when PHP can't be reached, doesn't
 /// sign its answer or doesn't take the request for that route.
 #[cfg(feature = "laravel")]
 pub async fn forward_route_to_php(
@@ -596,7 +626,9 @@ fn answer(
 ) -> laravel::Result<laravel::axum::response::Response> {
     match answer {
         Ok(response) => Ok(response.map(laravel::axum::body::Body::new)),
-        Err(BridgeError::Refused { status, .. }) if matches!(status, 400 | 413 | 415) => {
+        Err(BridgeError::Refused { status, .. })
+            if matches!(status, 400 | 405 | 413 | 415 | 501) =>
+        {
             let mut response = Response::new(laravel::axum::body::Body::empty());
             *response.status_mut() = http::StatusCode::from_u16(status).expect("fixed status");
             Ok(response)

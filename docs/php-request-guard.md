@@ -14,8 +14,8 @@ shared with JSON and field-only multipart) and `COGNATE_BRIDGE_FORWARD_JSON_DEPT
 protection and is discouraged. It never turns off authentication, routing, transport
 filtering or the original size limit. Configure both ends consistently.
 
-For a refused request return only the HTTP status 400, 413 or 415 and at most its
-standard reason phrase. Log the rule name and route identifier without client values,
+For a refused request return only the HTTP status 400, 405, 413, 415 or 501 and at most
+its standard reason phrase. Log the rule name and route identifier without client values,
 raw paths, queries or bodies. PHP still signs the status.
 
 ## Shipping the policy
@@ -48,7 +48,9 @@ uncertain, the report names the permission granted for compatibility.
 
 Use these comma-separated settings for additional grants. A path is matched in
 full, without its query. A placeholder matches one nonempty segment. Include the
-host when a route belongs to one domain. Configure the same grants on each hop.
+host when a route belongs to one domain, with the port when the client's host has one: a grant for
+`hooks.example.com` doesn't cover `hooks.example.com:8080`, which then gets 415. A generated route
+matches its domain on any port. Configure the same grants on each hop.
 
 ```dotenv
 COGNATE_BRIDGE_FORWARD_HEADERS=X-Region,Stripe-Signature
@@ -58,9 +60,11 @@ COGNATE_BRIDGE_FORWARD_UPLOADS="POST /profile/{id}/photo"
 
 ## Order of checks
 
-1. Resolve ownership and check that the target is eligible for PHP. A permission to accept
-   a body or a header never grants a route. Keep the existing refusal for a target outside
-   the forwarding rules or inside the bridge itself.
+1. Refuse a method PHP has no route for with 405: anything but GET, HEAD, POST, PUT, PATCH,
+   DELETE and OPTIONS, in capitals, unless a route of the policy names it. Resolve
+   ownership and check that the target is eligible for PHP. A permission to accept a body or
+   a header never grants a route. Keep the existing refusal for a target outside the
+   forwarding rules or inside the bridge itself.
 2. Validate the path and all visible header fields, including fields to be removed.
    Apply the header rules below. Reject bad framing before reading the body.
 3. Enforce the existing per-forward size cap, the method, the media type and the body
@@ -78,16 +82,44 @@ percent decode. Reject malformed escapes, NUL, a single or double dot segment an
 path ending in `.php` (ASCII case insensitive) with 400. An encoded slash separates
 segments after decoding. Leave the query, ordinary dotted names and signed target intact.
 
+Answer 400 to a target with a bare `#` or with bytes that aren't UTF-8, also in the decoded path
+(`%ff`), whichever app has the route. So does Laravel. A query isn't decoded here. The Rust client can't
+see a `#`: the HTTP library under it ends the target there, so what comes before it is what
+PHP is asked, and the answer isn't a 400.
+
+Answer 400 to a request line with a whole address (`GET http://app.example.com/ HTTP/1.1`), which
+clients send only to a proxy. It names a host next to the Host header, and Go's server drops that
+header, so nothing can compare the two.
+
 ## Header decisions
 
 Use ASCII case-insensitive field names. Count bytes per field, without the colon or
 transport whitespace. Return 400 for a name outside HTTP token syntax, more than
-128 name bytes, more than 8192 value bytes, a control byte (0–31 or 127), multiple
-Host, Content-Length or Content-Type fields, a non-decimal or overflowing length,
-conflicting framing, or a length inconsistent with the received bytes. Equal duplicate
-lengths are duplicates too. An HTTP server can reject or coalesce fields before this
+128 name bytes, more than 8192 value bytes, a control byte (0–31 or 127), a non-decimal
+or overflowing length, conflicting framing, or a length inconsistent with the received bytes.
+
+Return 400 when a field that has one value comes twice: Host, Content-Type, Content-Length,
+Content-Encoding, Authorization, If-Modified-Since, If-Range, If-Unmodified-Since, Origin, Range,
+Referer or User-Agent. Equal ones are duplicates too. Cookie and lists such as Accept may repeat.
+Send If-Match and If-None-Match on as one field, because nginx refuses two. An HTTP server can reject or coalesce fields before this
 code runs. Enforce the duplicate rule at the first parser that still sees both fields.
 Do not count a framework's parsed host or length and its single source field twice.
+
+Refuse with 400 a request whose host is missing or isn't a host name or a bracketed IPv6
+address with an optional port. This is the client's host, behind a trusted proxy the one it
+reports. The Host field itself may name the proxy's upstream, so an underscore is allowed
+there, but nothing else a host can't have, such as `/` or `@`.
+
+A Transfer-Encoding must be one field that says `chunked`. Answer 501 to any other. A server
+can answer before this code runs: the one under Laravel Rust gives 400 when the last coding
+isn't `chunked`.
+
+HTTP/1.0 has no Transfer-Encoding. The server under Laravel Rust answers 400 to such a request. The
+one under Laravel Go and the connector ignores the header, so PHP gets the request without a body and
+the connection closes.
+
+A header folded over two lines gets 400 from the server under Laravel Rust. The one under Laravel Go
+and the connector joins the lines with a space first, as RFC 9112 allows, so what PHP gets has one line.
 
 The following rules have priority over any additions.
 
@@ -143,8 +175,10 @@ malformed data of an accepted type and 415 for an unsupported representation.
 | multipart/form-data | Require a valid boundary and complete framing (400 on failure). Ordinary FormData is allowed everywhere up to the form limit. A file part requires upload permission (415). A missing filename or an empty filename with zero bytes counts as a field. A named empty file or an empty filename with data counts as a file. |
 | Missing type, application/octet-stream or another unsupported type | 415 unless the route explicitly accepts raw bytes. |
 
-Compare media types and parameter names without regard to ASCII case. Parse quoted
-parameters. For JSON and forms only UTF-8 is supported when a charset is specified.
+Compare media types and parameter names without regard to ASCII case. A type is `type/subtype`
+with `name=value` parameters after semicolons, no space around the `=` and each name once.
+Anything else, such as two types with a comma between them or a second charset, is 400. For
+JSON and forms only UTF-8 is supported when a charset is specified (415).
 A raw grant allows an opaque representation. It does not excuse malformed declared
 JSON, forms, multipart, content encoding, method, length or path errors.
 
@@ -160,6 +194,34 @@ behind PHP routes for header reads and raw body access (`getContent()` or
 lookups instead of granting arbitrary names. A package webhook can for example
 read Stripe-Signature.
 
+The three checks read multipart with the same rules, so that PHP's own parser can't find a
+file they didn't. Each of these is 400:
+
+- a boundary that is missing, longer than 70 bytes or has a byte
+  [RFC 2046](https://www.rfc-editor.org/rfc/rfc2046.html#section-5.1.1) doesn't allow, or another
+  `boundary` in the header before it,
+- a line that starts with the delimiter and isn't one, a delimiter without CRLF before and
+  after it, or anything but line breaks after the last one or before the first,
+- a part whose header lines have more than 16384 bytes together, counted with their line
+  breaks and without the empty line,
+- a header line with a NUL, a bare CR or bytes that aren't UTF-8, a folded one, or one without
+  a name of token characters,
+- a part without exactly one `Content-Disposition: form-data` that has a nonempty `name`, or
+  with a parameter twice. `filename` and `filename*` together are allowed.
+
+In quoted text a backslash escapes a quote and nothing else, as in PHP. So
+`name="a; filename=b"` is a field, and so is `name="a\"; filename=\"b"`. Text without quotes can't
+have a `'`, which PHP would take for a quote.
+
+The checks don't limit how many fields or files a request has, or how deep a name is nested.
+PHP does, and says nothing to the visitor: it drops the fields after `max_input_vars` (1000), the
+files after `max_file_uploads` (20) and names nested deeper than `max_input_nesting_level` (64).
+It also drops the bytes of a file with an empty filename, a file whose field a later one of the same
+name replaces, and everything in a body whose header has a space after a boundary without quotes
+(`boundary=Box ; charset=UTF-8`). Only the Rust or Go app sees those, and it decides. On a route
+that takes files PHP's check then doesn't mistake such an upload for a form over the form limit.
+Raise those settings when a form needs more.
+
 Scan multipart incrementally with bounded buffers. Keep the original stream in a
 private temporary file while checking its delimiters and part headers. Rewind and
 send that file with its exact length only after successful validation. Clean up
@@ -170,7 +232,8 @@ split across reads. Do not collect files in memory or re-encode a part. Follow
 The [PHP input stream](https://www.php.net/manual/en/wrappers.php.php) may already
 have been consumed by PHP's multipart parser. In that case recheck policy, type,
 boundary, envelope length and parsed upload state. Do not require the raw stream
-or infer that a valid empty file is missing.
+or infer that a valid empty file is missing. A POST can leave neither a field nor a file, for
+example a form with one file input and no file chosen.
 
 ## Reading the cases
 
@@ -181,6 +244,9 @@ The fixture's paths are eligible for forwarding unless a case specifies otherwis
 
 - `requests` use literal UTF-8 `body` or hex bytes in `hex`, empty if neither is present.
   `type` and `encoding` supply Content-Type and Content-Encoding when present.
+  `targetHex` replaces a target that isn't text. `only` names the sides that can receive the
+  request: an HTTP library or a web server settles it before the others.
+- `hosts` give the client's host, and `transfer` the Transfer-Encoding fields in order.
 - `headers` and `responses` use ordered name/value pairs in `fields`. Compare
   `keep` and `drop` case insensitively, including multiplicity and order.
 - `policies` with `missing` exercise the no-policy compatibility mode. The other
@@ -192,6 +258,7 @@ The fixture's paths are eligible for forwarding unless a case specifies otherwis
 - `limits` describe exact sizes to generate. Use an Accept value of repeated
   `a`, a quoted JSON string, a form starting with `a=`, or the file-route
   multipart case with file payload resized to reach the specified total length.
-  For `fields` resize the ordinary FormData field instead.
+  For `fields` resize the ordinary FormData field instead. `partHeader` is the size of the only
+  header line of a field, with its line break.
 - `discovery` describes PHP fragments in routed handlers. `refusals` requires
   route and rule diagnostics in the log only.

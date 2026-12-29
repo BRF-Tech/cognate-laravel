@@ -181,7 +181,7 @@ the database changes per table. File names such as `web/response.go` are in the 
 | `App` | `main.go`: `laravel.Run(bootstrap.Options())` (`command.go`); `laravel.Options` (`laravel.go`); `Routes{Web, API, APIPrefix, Bare, Health}` (`laravel.go`) | `.env` is loaded by `Run`, process variables take precedence (`config/env.go`) |
 | `Driver` | `Options.Drivers` opt-in (`laravel.go`): `db/postgres` (pgx v5.12, `db/postgres/postgres.go`), `db/sqlite` (`modernc.org/sqlite`, `db/sqlite/sqlite.go`), `db/mysql` for MySQL 8.4 | Laravel Go reads `DATABASE_URL`, `DB_CONNECTION`, `DB_TIME_PRECISION`, ... and never `DB_HOST`/`DB_DATABASE` (`config/database.go`): the generated config builds the URL from PHP's `DB_*` names. Timestamps are written to the second, as PHP writes them (default: microseconds). Laravel Go enables sticky reads by default. For a split connection, the generated app [defaults to replica reads or requires an explicit `DB_STICKY`](generate.md#reads-after-writes) according to the PHP configuration. |
 | `timezone` | none: Laravel Go uses the server's zone (`docs/time.md`, `internal/scope/clock.go`) | the generated clock carries `app.timezone` itself (`php.Zone`) |
-| `Migration` | `db.Migration{Name, Run, NoTransaction}` (`db/migrate.go`) in `Options.Migrations`; `migrations(id, migration, batch)`, the same table as PHP (`db/migrate.go`); no down migrations (`docs/migrations.md`) | a PHP migration name counts as run on both sides, as with Laravel Rust; `migrate:fresh` drops `current_schema()`'s tables (`db/schema.go`); PostgreSQL `timestamps()` is `timestamp(6)` (`db/schema_grammar.go`), PHP `timestamp(0)`: the base migration writes the live column types |
+| `Migration` | `db.Migration{Name, Run, NoTransaction}` (`db/migrate.go`) in `Options.Migrations`; `migrations(id, migration, batch)`, the same table as PHP (`db/migrate.go`); no down migrations (`docs/migrations.md`) | a PHP migration name counts as run on both sides, as with Laravel Rust; `migrate:fresh` drops `current_schema()`'s tables (`db/schema.go`), so the generated app refuses it on [PHP's database](generate.md#the-base-migration); PostgreSQL `timestamps()` is `timestamp(6)` (`db/schema_grammar.go`), PHP `timestamp(0)`: the base migration writes the live column types |
 
 ### MySQL connections
 
@@ -674,7 +674,8 @@ properties, `Run` (`handle()`) and `Fail` (`failed()`). `php/queueing.go` sends 
 - The `database` driver: Laravel Go's queue and its own worker (`queue:work`), in tables of the app's
   own: `cognate_jobs`, `cognate_failed_jobs`, `cognate_job_batches` and `cognate_job_batch_jobs`.
   `COGNATE_QUEUE_PREFIX` replaces `cognate_`; `DB_QUEUE_TABLE`, which names PHP's table, isn't read.
-  The migration `0001_01_01_000001_cognate_queue_tables` makes them: run it on PHP's database too.
+  The migration `0001_01_01_000001_cognate_queue_tables` makes them: `<app> migrate --force`, on
+  [PHP's database](generate.md#the-base-migration) too, whose own tables it leaves as they are.
   A job is run by the side that sent it, PHP's `jobs` by PHP's worker and `cognate_jobs` by this
   app's: while both apps answer routes, run both workers, and keep PHP's until its table is empty.
 - Inside a transaction PHP pushes a job at once unless it waits for the commit. A `database` job's row is

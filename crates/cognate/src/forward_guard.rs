@@ -8,6 +8,7 @@ use std::task::{Context, Poll};
 
 use bytes::Bytes;
 use http::HeaderMap;
+use http::HeaderValue;
 use http::request::Parts;
 use http_body::{Body, Frame};
 use http_body_util::BodyExt;
@@ -169,6 +170,28 @@ const FIELDS: &[&str] = &[
     "last-event-id",
 ];
 
+/// The methods every PHP app knows. A route list adds the ones its routes name.
+const METHODS: &[&str] = &["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+
+/// The headers that have one value. A web server in front of PHP refuses some of them given twice.
+const SINGLE: &[&str] = &[
+    "host",
+    "content-type",
+    "content-length",
+    "content-encoding",
+    "authorization",
+    "if-modified-since",
+    "if-range",
+    "if-unmodified-since",
+    "origin",
+    "range",
+    "referer",
+    "user-agent",
+];
+
+/// The bytes of one part's header lines, with their line breaks and without the empty line.
+const PART_HEADERS: usize = 16384;
+
 fn dropped(name: &str) {
     static REPORTED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
     if let Ok(mut seen) = REPORTED.get_or_init(Mutex::default).lock()
@@ -310,7 +333,25 @@ impl ForwardGuard {
         false
     }
 
-    pub(crate) fn check_headers(&self, h: &HeaderMap) -> Result<(), BridgeError> {
+    /// A method PHP has no route for. A web server in front of PHP can refuse it by itself, with an
+    /// answer the bridge can't verify.
+    pub(crate) fn check_method(&self, method: &str) -> Result<(), BridgeError> {
+        let known = |m: &String| m == method;
+        if self.disabled
+            || METHODS.contains(&method)
+            || self
+                .generated
+                .routes
+                .iter()
+                .any(|r| r.methods.iter().any(known))
+        {
+            return Ok(());
+        }
+        Err(BridgeError::refused(405, "method"))
+    }
+
+    /// `host` is the client's, as the envelope names it.
+    pub(crate) fn check_headers(&self, h: &HeaderMap, host: &str) -> Result<(), BridgeError> {
         if self.disabled {
             return Ok(());
         }
@@ -322,10 +363,26 @@ impl ForwardGuard {
                 return Err(bad("header"));
             }
         }
-        for name in ["host", "content-type", "content-length", "content-encoding"] {
-            if h.get_all(name).iter().count() > 1 {
+        for name in SINGLE {
+            if h.get_all(*name).iter().count() > 1 {
                 return Err(bad("duplicate_header"));
             }
+        }
+        // The proxy in front may name an upstream (`php_app`) here, and the client's host elsewhere.
+        let field = h.get("host").map_or(&b"a"[..], HeaderValue::as_bytes);
+        let named = |b: &u8| b.is_ascii_alphanumeric() || b"._-:[]".contains(b);
+        if !field.iter().all(named) || !is_host(host) {
+            return Err(bad("host"));
+        }
+        let mut codings = h.get_all("transfer-encoding").iter();
+        if let Some(coding) = codings.next()
+            && (codings.next().is_some()
+                || !coding
+                    .as_bytes()
+                    .trim_ascii()
+                    .eq_ignore_ascii_case(b"chunked"))
+        {
+            return Err(BridgeError::refused(501, "transfer_encoding"));
         }
         if let Some(length) = h.get("content-length")
             && (h.contains_key("transfer-encoding")
@@ -351,7 +408,9 @@ impl ForwardGuard {
         max: usize,
     ) -> Result<(BridgeBody, Option<u64>), BridgeError> {
         let encoded = parts.uri.path();
-        let decoded = percent_decode_str(encoded).decode_utf8_lossy();
+        let decoded = percent_decode_str(encoded)
+            .decode_utf8()
+            .map_err(|_| bad("path"))?;
         if !escapes(encoded)
             || decoded.contains('\0')
             || decoded.to_ascii_lowercase().ends_with(".php")
@@ -380,19 +439,10 @@ impl ForwardGuard {
                         .any(|m| self.generated.takes(ids, m, host, encoded, client.secure)),
                 }
         };
-        let value = |name: &str| {
-            parts
-                .headers
-                .get(name)
-                .map_or(Ok(""), |v| v.to_str().map_err(|_| bad("media_parameters")))
-        };
-        let content_type = value("content-type")?;
-        let mut params = content_type.split(';');
-        let media = params
-            .next()
-            .unwrap_or_default()
-            .trim()
-            .to_ascii_lowercase();
+        let value = |name: &str| parts.headers.get(name).map_or(Ok(""), HeaderValue::to_str);
+        let content_type = value("content-type");
+        let parsed = content_type.as_ref().ok().and_then(|text| media_type(text));
+        let media = parsed.as_ref().map_or("", |(media, _)| media.as_str());
         let json = media == "application/json"
             || (media.starts_with("application/") && media.ends_with("+json"));
         let form = media == "application/x-www-form-urlencoded";
@@ -423,9 +473,19 @@ impl ForwardGuard {
                 if matches!(method, "GET" | "HEAD" | "OPTIONS" | "TRACE") {
                     return Err(bad("method_body"));
                 }
-                let encoding = value("content-encoding")?;
+                let encoding = value("content-encoding").unwrap_or("?");
                 if !encoding.is_empty() && !encoding.eq_ignore_ascii_case("identity") {
                     return Err(BridgeError::refused(415, "content_encoding"));
+                }
+                let Some((_, params)) = &parsed else {
+                    return Err(bad("media_parameters"));
+                };
+                if (json || form)
+                    && params
+                        .iter()
+                        .any(|(k, v)| k == "charset" && !v.eq_ignore_ascii_case("utf-8"))
+                {
+                    return Err(BridgeError::refused(415, "charset"));
                 }
                 if multi {
                     file = Some(temporary_file()?);
@@ -445,26 +505,13 @@ impl ForwardGuard {
             let framed = declared.is_some() || parts.headers.contains_key("transfer-encoding");
             return Ok((crate::forward::full(Bytes::new()), framed.then_some(0)));
         }
-        let mut boundary = None;
-        for p in params {
-            let (key, val) = p
-                .trim()
-                .split_once('=')
-                .ok_or_else(|| bad("media_parameters"))?;
-            let val = val.trim().trim_matches('"');
-            if key.trim().eq_ignore_ascii_case("boundary") && boundary.replace(val).is_some() {
-                return Err(bad("boundary"));
-            }
-            if (json || form)
-                && key.trim().eq_ignore_ascii_case("charset")
-                && !val.eq_ignore_ascii_case("utf-8")
-            {
-                return Err(BridgeError::refused(415, "charset"));
-            }
-        }
         let length = Some(size as u64);
         if let Some(mut file) = file {
-            let boundary = boundary.ok_or_else(|| bad("boundary"))?;
+            let boundary = boundary(
+                content_type.unwrap_or(""),
+                parsed.as_ref().map_or(&[][..], |(_, params)| params),
+            )
+            .ok_or_else(|| bad("boundary"))?;
             file.rewind().await.map_err(spool_error)?;
             let has_file = multipart(&mut file, boundary).await?;
             if has_file
@@ -558,30 +605,150 @@ fn temporary_file() -> Result<File, BridgeError> {
     Ok(File::from_std(file))
 }
 
-// Read a bounded prefix of each line, even for files containing no newlines.
+/// The host PHP accepts in the envelope (`ForwardedRequests::envelope()`): a host name or a
+/// bracketed IPv6 address, with an optional port.
+fn is_host(host: &str) -> bool {
+    let digits = |p: &str| (1..=5).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit());
+    if let Some(rest) = host.strip_prefix('[') {
+        return rest.split_once(']').is_some_and(|(address, port)| {
+            !address.is_empty()
+                && address
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() || b == b':' || b == b'.')
+                && (port.is_empty() || port.strip_prefix(':').is_some_and(digits))
+        });
+    }
+    let (name, port) = host.split_once(':').unwrap_or((host, "80"));
+    digits(port)
+        && name.split('.').all(|label| {
+            (1..=63).contains(&label.len())
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+}
+
+fn is_token(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
+}
+
+type Parameters = Vec<(String, String)>;
+
+/// A header's value before its parameters, in lower case, and the parameters, each at most once.
+/// Quoted text is read as PHP reads it: a backslash escapes a quote and nothing else. PHP also
+/// takes `'` for a quote in a part's header, so `apostrophe` says whether plain text may have one.
+fn parameters(text: &str, apostrophe: bool) -> Option<(String, Parameters)> {
+    let blank = |c: char| c == ' ' || c == '\t';
+    let (first, mut rest) = text.split_once(';').unwrap_or((text, ""));
+    let mut found = Parameters::new();
+    loop {
+        rest = rest.trim_start_matches(blank);
+        if rest.is_empty() {
+            return Some((first.trim_matches(blank).to_ascii_lowercase(), found));
+        }
+        let (key, after) = rest.split_once('=')?;
+        let key = key.to_ascii_lowercase();
+        if !is_token(&key) || found.iter().any(|(k, _)| *k == key) {
+            return None;
+        }
+        let mut value = String::new();
+        if let Some(quoted) = after.strip_prefix('"') {
+            let mut chars = quoted.chars();
+            loop {
+                match chars.next()? {
+                    '"' => break,
+                    '\\' if chars.as_str().starts_with('"') => {
+                        chars.next();
+                        value.push('"');
+                    }
+                    c => value.push(c),
+                }
+            }
+            rest = chars.as_str();
+        } else {
+            let end = after.find([' ', '\t', ';']).unwrap_or(after.len());
+            value.push_str(&after[..end]);
+            if value.is_empty()
+                || value.contains(['"', ',', '\\'])
+                || (!apostrophe && key != "filename*" && value.contains('\''))
+            {
+                return None;
+            }
+            rest = &after[end..];
+        }
+        found.push((key, value));
+        rest = rest.trim_start_matches(blank);
+        if !rest.is_empty() {
+            rest = rest.strip_prefix(';')?;
+        }
+    }
+}
+
+/// The media type and its parameters. No type at all is an empty one.
+fn media_type(text: &str) -> Option<(String, Parameters)> {
+    let (media, params) = parameters(text, true)?;
+    let named = match media.split_once('/') {
+        Some((kind, sub)) => is_token(kind) && is_token(sub),
+        None => media.is_empty() && params.is_empty(),
+    };
+    named.then_some((media, params))
+}
+
+/// The boundary of a multipart body. PHP takes the first `boundary` anywhere in the header for the
+/// parameter's name.
+fn boundary<'a>(content_type: &str, params: &'a [(String, String)]) -> Option<&'a str> {
+    let lower = content_type.to_ascii_lowercase();
+    let (before, after) = lower.split_once("boundary")?;
+    if !after.starts_with('=') || !before.trim_end_matches([' ', '\t']).ends_with(';') {
+        return None;
+    }
+    let (_, value) = params.iter().find(|(key, _)| key == "boundary")?;
+    (!value.is_empty()
+        && value.len() <= 70
+        && !value.ends_with(' ')
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"'()+_,-./:=? ".contains(&c)))
+    .then_some(value)
+}
+
+/// Whether a `Content-Disposition` names a file: `None` when it isn't one of a form's part.
+fn disposition(value: &str) -> Option<Option<bool>> {
+    let (kind, params) = parameters(value, false)?;
+    let get = |name: &str| params.iter().find(|(k, _)| k == name).map(|(_, v)| v);
+    if kind != "form-data" || get("name").is_none_or(String::is_empty) {
+        return None;
+    }
+    let names = [get("filename"), get("filename*")];
+    Some(
+        names
+            .iter()
+            .any(Option::is_some)
+            .then(|| names.iter().flatten().any(|name| !name.is_empty())),
+    )
+}
+
+/// Whether the body has a file. It is read in lines of a bounded length, even for files that contain
+/// no line break.
+///
+/// PHP ends a part at any line that starts with the delimiter, takes a lone line feed for a line
+/// break, joins folded header lines and reads on after the closing delimiter. A body where that
+/// makes a difference is refused, so that PHP can't find a file this didn't.
 async fn multipart(file: &mut File, boundary: &str) -> Result<bool, BridgeError> {
     use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 
-    if boundary.is_empty()
-        || boundary.len() > 70
-        || boundary.ends_with(' ')
-        || !boundary
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || b"'()+_,-./:=? ".contains(&c))
-    {
-        return Err(bad("boundary"));
-    }
-    let marker = format!("--{boundary}\r\n");
-    let end = format!("--{boundary}--");
+    let delimiter = format!("--{boundary}");
     let mut reader = BufReader::new(file);
     let mut line = Vec::new();
-    let mut first = true;
-    let mut headers = false;
-    let mut remaining = 0;
-    let mut disposition = false;
-    let mut filename = None;
     let mut any_file = false;
-    let mut payload = 0usize;
+    // The part being read: whether it names a file, its bytes with the final line break, and the
+    // last two of them. None before the first one.
+    let mut part: Option<(Option<bool>, usize, [u8; 2])> = None;
     let mut at_start = true;
     loop {
         line.clear();
@@ -595,71 +762,73 @@ async fn multipart(file: &mut File, boundary: &str) -> Result<bool, BridgeError>
         }
         let start = at_start;
         at_start = line.ends_with(b"\n");
-        if headers {
-            if n > remaining || !line.ends_with(b"\r\n") {
-                return Err(bad("part_header"));
-            }
-            remaining -= n;
-            if line == b"\r\n" {
-                if !disposition {
-                    return Err(bad("disposition"));
+        let Some(rest) = line.strip_prefix(delimiter.as_bytes()).filter(|_| start) else {
+            let Some((_, size, tail)) = &mut part else {
+                // Only line breaks may come before the first part.
+                if line.iter().all(|b| b"\r\n".contains(b)) {
+                    continue;
                 }
-                headers = false;
-                continue;
-            }
-            let text = std::str::from_utf8(&line).map_err(|_| bad("part_header"))?;
-            let (k, v) = text.split_once(':').ok_or_else(|| bad("part_header"))?;
-            if k.eq_ignore_ascii_case("content-disposition") {
-                if disposition {
-                    return Err(bad("disposition"));
-                }
-                let mut attrs = v.trim().split(';');
-                if !attrs
-                    .next()
-                    .unwrap_or("")
-                    .trim()
-                    .eq_ignore_ascii_case("form-data")
-                {
-                    return Err(bad("disposition"));
-                }
-                for attr in attrs {
-                    if let Some((key, value)) = attr.trim().split_once('=') {
-                        match key.trim().to_ascii_lowercase().as_str() {
-                            "name" => disposition = !value.trim().trim_matches('"').is_empty(),
-                            "filename" | "filename*" => {
-                                if filename.replace(value.trim() != "\"\"").is_some() {
-                                    return Err(bad("disposition"));
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-            }
+                return Err(bad("multipart"));
+            };
+            *size += n;
+            *tail = [if n > 1 { line[n - 2] } else { tail[1] }, line[n - 1]];
             continue;
+        };
+        if let Some((filename, size, tail)) = part {
+            if tail != *b"\r\n" {
+                return Err(bad("multipart"));
+            }
+            any_file |= filename.is_some_and(|named| named || size > 2);
         }
-        let last = line.strip_suffix(b"\r\n").unwrap_or(&line) == end.as_bytes();
-        if start && (line == marker.as_bytes() || last) {
-            if !first {
-                if payload < 2 {
-                    return Err(bad("multipart"));
-                }
-                any_file |= filename.is_some_and(|named| named || payload > 2);
-            }
-            if last {
-                return Ok(any_file);
-            }
-            first = false;
-            headers = true;
-            remaining = 16384;
-            disposition = false;
-            filename = None;
-            payload = 0;
-        } else if first {
+        if rest == b"--" || rest == b"--\r\n" {
+            break;
+        }
+        if rest != b"\r\n" {
             return Err(bad("multipart"));
-        } else {
-            payload += n;
         }
+
+        let mut left = PART_HEADERS;
+        let mut found = None;
+        loop {
+            line.clear();
+            let n = (&mut reader)
+                .take(left as u64 + 2)
+                .read_until(b'\n', &mut line)
+                .await
+                .map_err(spool_error)?;
+            if line == b"\r\n" {
+                break;
+            }
+            let text = line
+                .strip_suffix(b"\r\n")
+                .filter(|text| n <= left && !text.contains(&0) && !text.contains(&b'\r'))
+                .and_then(|text| std::str::from_utf8(text).ok())
+                .ok_or_else(|| bad("part_header"))?;
+            left -= n;
+            let (name, value) = text
+                .split_once(':')
+                .filter(|(name, _)| is_token(name))
+                .ok_or_else(|| bad("part_header"))?;
+            if name.eq_ignore_ascii_case("content-disposition") {
+                let file = disposition(value).ok_or_else(|| bad("disposition"))?;
+                if found.replace(file).is_some() {
+                    return Err(bad("disposition"));
+                }
+            }
+        }
+        part = Some((found.ok_or_else(|| bad("disposition"))?, 0, [0; 2]));
+    }
+    // Only line breaks may follow.
+    loop {
+        let rest = reader.fill_buf().await.map_err(spool_error)?;
+        if rest.is_empty() {
+            return Ok(any_file);
+        }
+        if rest.iter().any(|b| !b"\r\n".contains(b)) {
+            return Err(bad("multipart"));
+        }
+        let n = rest.len();
+        reader.consume(n);
     }
 }
 
