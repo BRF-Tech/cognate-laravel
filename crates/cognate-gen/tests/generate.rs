@@ -13231,7 +13231,7 @@ fn own_store(name: &str) -> serde_json::Value {
     };
     let columns: Vec<_> = columns
         .iter()
-        .map(|(name, ty, null)| serde_json::json!({"name": name, "type": ty, "nullable": null}))
+        .map(|(name, ty, nullable)| serde_json::json!({"name": name, "type": ty, "nullable": nullable}))
         .collect();
     serde_json::json!({
         "name": name, "columns": columns, "primary_key": [], "indexes": [], "foreign_keys": [],
