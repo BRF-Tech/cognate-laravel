@@ -586,7 +586,7 @@ guards:
   zone skips; text written to a time column without a date cast in another form than
   `Y-m-d H:i:s`;
 - a date outside the years 1..9999, one a query reads included (`php.ReadDB`), where
-  SQLite may have the year 0;
+  SQLite may have the year 0, but not a time of it that is in the year before in UTC;
 - the `hashed` cast of a value over bcrypt's 72 bytes or with a cost Laravel Go
   refuses;
 - a request's input in a shape that isn't read here, and a body Laravel Go's parser refuses; a path

@@ -1343,12 +1343,14 @@ drops what it was about to answer, its cookies too, and PHP gets the request as 
   the route to PHP only when the route's code may look at that column: by name, in a view, or with the whole model in an
   answer, an event or a job. Otherwise the app goes on, as PHP does, which reads such a column when the code asks for it.
   Saving a row looks at the columns it sets, and at `updated_at`, to find what changed. SQLite's year 0 is read as PHP reads
-  it.
+  it, but a time of that year which is in the year before it in UTC, the first hours of `0000-01-01` in a zone ahead of
+  UTC, is one the app can't hold.
   A known limit: a day before the year 1 in a PostgreSQL `date` column doesn't stop the Rust app. Code that uses it
   other than in JSON may go on where PHP throws.
 - **Stored JSON the app can't use,** with a number past a float's range or arrays nested deeper than 256. A route that
   reads such a column before an effect and may use it after looks for these as it reads the row, so PHP gets the
-  request. It looks at no other column. Read after an effect, the column leaves the route to PHP from the start when its code uses it.
+  request. The Rust app knows the column by its name only, so a column of the same name in
+  another table counts there too. Read after an effect, the column leaves the route to PHP from the start when its code uses it.
 - **The session.** A page whose code or view is known to stop at some value holds PHP's session until it is through
   where PHP would otherwise miss something of it, one more call of the bridge: a flash, or, when the browser sends
   no `Referer`, the page before this one (`url()->previous()`). A session without them is saved at once, as on any
