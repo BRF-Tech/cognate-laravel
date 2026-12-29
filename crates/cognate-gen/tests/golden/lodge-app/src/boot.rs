@@ -159,6 +159,12 @@ async fn phps_stores_start_the_app(app: laravel::Application) {
         );
         assert_eq!(cookie, name, "PHP has {now}, SESSION_COOKIE={set:?}");
     }
+    // Neither of the two that are taken.
+    let cookie = crate::own_stores::session_cookie(
+        |setting| (setting == "APP_NAME").then(|| "AppRust".to_owned()),
+        Some("app-rust-session-cognate"),
+    );
+    assert_eq!(cookie, "app_rust_session_cognate_cognate");
     let central = app.config().database.default.clone();
     let mut wrong = Vec::new();
     for (setting, values) in [

@@ -62,6 +62,7 @@ func Options() laravel.Options {
 func start(_ *config.Env, app *laravel.App) any {
 	php.KeepTables(app, migrations.All, migrations.Tables, php.Postgres{Driver: postgres.Driver})
 	php.StartStores(app)
+	php.KeepQueueTables(app)
 
 	return nil
 }

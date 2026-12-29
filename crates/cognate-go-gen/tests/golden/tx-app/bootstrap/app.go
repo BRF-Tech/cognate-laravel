@@ -61,6 +61,7 @@ func Options() laravel.Options {
 func start(_ *config.Env, app *laravel.App) any {
 	php.KeepTables(app, migrations.All, migrations.Tables, php.SQLite{Driver: sqlite.Driver})
 	php.StartStores(app)
+	php.KeepQueueTables(app)
 
 	return nil
 }

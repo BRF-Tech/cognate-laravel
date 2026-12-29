@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/cache"
@@ -119,6 +120,18 @@ func StoresConfigured(cfg *config.Config, redis bool, uses Stores) {
 	ownStores.uses, ownStores.notes = uses, append(ownStores.notes, notes...)
 }
 
+// PHPsCookie is the name of PHP's session cookie, as PHP said it when the app started or with the last session the
+// bridge touched.
+var PHPsCookie atomic.Pointer[string]
+
+// CookieApart reports whether PHP has said that its session cookie has another name than this one. Until then this
+// app sends none of its own, which would replace PHP's in the browser if that is the name.
+func CookieApart(name string) bool {
+	phps := PHPsCookie.Load()
+
+	return phps != nil && *phps != name
+}
+
 // OwnSessionCookie is the name of this app's session cookie: COGNATE_SESSION_COOKIE as it is, or SESSION_COOKIE
 // where it isn't PHP's name, which PHP's `.env` may set. A browser sends every app of a host all of its
 // cookies, and the last answer replaces the one of a name. phps is `config('session.cookie')`, "" where
@@ -126,6 +139,10 @@ func StoresConfigured(cfg *config.Config, redis bool, uses Stores) {
 //
 // now is the name PHP's cookie has now, "" where it isn't known (bridgeapp.PHPSessionCookie). It counts before phps.
 func OwnSessionCookie(env *config.Env, phps, now string) string {
+	PHPsCookie.Store(nil)
+	if now != "" {
+		PHPsCookie.Store(&now)
+	}
 	if name := env.String("COGNATE_SESSION_COOKIE", ""); name != "" {
 		if name == now {
 			env.Value("COGNATE_SESSION_COOKIE", "", func(string) (string, error) {
@@ -135,23 +152,25 @@ func OwnSessionCookie(env *config.Env, phps, now string) string {
 
 		return name
 	}
-	own := "app_go_session"
-	if likeName(phps, own) || likeName(env.String("APP_NAME", "")+"session", own) {
-		own += "_cognate"
+	set, appName := env.String("SESSION_COOKIE", ""), env.String("APP_NAME", "")+"session"
+	choose := func(now string) string {
+		if set != "" && set != phps && set != now {
+			return set
+		}
+		own := "app_go_session"
+		for likeName(phps, own) || likeName(appName, own) || likeName(now, own) {
+			own += "_cognate"
+		}
+
+		return own
 	}
-	name := env.String("SESSION_COOKIE", "")
-	if name == "" || name == phps {
-		name = own
-	}
-	if name != now {
-		return name
-	}
+	name, own := choose(""), choose(now)
 	if name == own {
-		own += "_cognate"
+		return name
 	}
 	ownStores.mu.Lock()
 	defer ownStores.mu.Unlock()
-	ownStores.notes = append(ownStores.notes, "cognate: PHP's session cookie is `"+name+"` now, which would be this app's too, so this app's is `"+own+"`. php-facts read another name: run it again and generate again.")
+	ownStores.notes = append(ownStores.notes, "cognate: PHP's session cookie is `"+now+"` now, which is like this app's `"+name+"`, so this app's is `"+own+"`. php-facts read another name: run it again and generate again.")
 
 	return own
 }

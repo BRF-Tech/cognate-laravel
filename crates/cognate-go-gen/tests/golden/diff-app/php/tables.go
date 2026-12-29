@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"go.laravel.com/config"
@@ -91,9 +92,12 @@ func KeepTables(app interface {
 		}
 		ctx = db.Connection(ctx, name)
 	}
-	err := lockMigrate(ctx, command, app.Config().App.BasePath, connection, drivers)
+	held, err := lockMigrate(ctx, command, app.Config().App.BasePath, connection, drivers)
 	if err == nil && command == "migrate:fresh" {
-		err = foreignTables(ctx, own, tables)
+		if err = foreignTables(ctx, own, tables); err == nil {
+			// The last look before the command drops the tables.
+			err = held()
+		}
 	}
 	if err != nil {
 		console.New(nil, os.Stdout, os.Stderr).Error(err.Error())
@@ -107,19 +111,25 @@ func asksHelp(arg string) bool { return arg == "-h" || arg == "-help" || arg == 
 // database. Laravel Go's own comes after it, inside the command. The process holds it until it ends, however that
 // happens, on a connection that isn't the app's. SQLite has no lock that outlives a transaction: there Laravel Go
 // looks at `migrations` again in each migration's.
-func lockMigrate(ctx context.Context, command, basePath string, connection config.Connection, drivers []db.Driver) error {
+//
+// The function it returns tells whether the lock is still there. No server promises that for the moment after it.
+func lockMigrate(ctx context.Context, command, basePath string, connection config.Connection, drivers []db.Driver) (func() error, error) {
+	always := func() error { return nil }
 	if connection.URL == "" && connection.WriteURL == "" {
-		return nil
+		return always, nil
 	}
 	noLock := func(err error) error {
 		return fmt.Errorf("`%s` can't take its lock, so it doesn't run: %w", command, err)
 	}
-	conn, err := db.Open(db.Config{
-		URL: connection.URL, WriteURL: connection.WriteURL, BasePath: basePath, MaxConnections: 1,
-		TimePrecision: connection.TimePrecision, Init: connection.Init, Password: connection.Password,
-	}, drivers...)
+	open := func(connections int) (*db.DB, error) {
+		return db.Open(db.Config{
+			URL: connection.URL, WriteURL: connection.WriteURL, BasePath: basePath, MaxConnections: connections,
+			TimePrecision: connection.TimePrecision, Init: connection.Init, Password: connection.Password,
+		}, drivers...)
+	}
+	conn, err := open(1)
 	if err != nil {
-		return noLock(err)
+		return nil, noLock(err)
 	}
 	lock := "select 1 from set_config('idle_in_transaction_session_timeout', '0', true), pg_advisory_xact_lock(27988512718550117)"
 	switch conn.Dialect() {
@@ -127,36 +137,86 @@ func lockMigrate(ctx context.Context, command, basePath string, connection confi
 	case db.MySQL, db.MariaDB:
 		lock = "select get_lock(left(concat('cognate_migrate:', database()), 64), 86400)"
 	default:
-		return conn.Close()
+		return always, conn.Close()
 	}
-	tx, err := conn.Begin(ctx)
+	var tx *db.DB
+	err = inTime(connectionWait, func() (err error) {
+		tx, err = conn.Begin(ctx)
+
+		return err
+	})
 	if db.FailureOf(err) == db.MissingDatabase {
 		// `migrate` makes it.
-		return conn.Close()
+		return always, conn.Close()
 	}
 	if err != nil {
-		return noLock(err)
+		return nil, noLock(err)
 	}
 	if got, err := tx.SelectOne[int64](ctx, lock); err != nil {
-		return noLock(err)
+		return nil, noLock(err)
 	} else if got != 1 {
-		return errors.New("another `migrate` held the lock for a day")
+		return nil, errors.New("another `migrate` held the lock for a day")
+	}
+	// Laravel Go's own lock and the migration's transaction are on two more. Without them the command would wait
+	// for as long as a pool lets it.
+	if err := inTime(connectionWait, func() error {
+		spare, err := open(2)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = spare.Close() }()
+		for range 2 {
+			tx, err := spare.Begin(ctx)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = tx.Rollback(ctx) }()
+		}
+
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("`%s` needs 3 connections to the database at once, one for its lock, one for Laravel Go's and one for the migration, and doesn't get them, so it doesn't run: %w", command, err)
+	}
+	var one sync.Mutex
+	held := func() error {
+		one.Lock()
+		defer one.Unlock()
+		asking, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		if _, err := tx.SelectOne[int64](asking, "select 1"); err != nil {
+			return fmt.Errorf("`%s` lost its lock, so it stops: %w. Look at `migrate:status`, then run it again", command, err)
+		}
+
+		return nil
 	}
 	// Without its connection the lock is another process's to take.
 	go func() {
 		for {
 			time.Sleep(time.Second)
-			asking, cancel := context.WithTimeout(ctx, 30*time.Second)
-			_, err := tx.SelectOne[int64](asking, "select 1")
-			cancel()
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "`%s` lost its lock, so it stops: %v. Look at `migrate:status`, then run it again\n", command, err)
+			if err := held(); err != nil {
+				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}
 		}
 	}()
 
-	return nil
+	return held, nil
+}
+
+// connectionWait is how long a `migrate` waits for a connection, where a pool between the app and the server has
+// none to give.
+const connectionWait = 30 * time.Second
+
+// inTime is what do says, or an error after wait. do goes on then, and the process ends.
+func inTime(wait time.Duration, do func() error) error {
+	done := make(chan error, 1)
+	go func() { done <- do() }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(wait):
+		return fmt.Errorf("no connection within %s", wait)
+	}
 }
 
 // databaseOption is the value of `--database`, with one dash or two, or "".
@@ -178,11 +238,13 @@ func databaseOption(args []string) string {
 }
 
 // foreignTables is the refusal of `migrate:fresh`: a row of `migrations` for a migration the app
-// doesn't have, or the base schema's tables without the base migration.
+// doesn't have, or the base schema's tables without the base migration. It reads from the writer: a replica may
+// not have the other app's rows yet.
 func foreignTables(ctx context.Context, own []db.Migration, tables []string) error {
 	unread := func(err error) error {
 		return fmt.Errorf("migrate:fresh drops every table of the database, and this app can't tell whether PHP's are among them (`migrate` makes a database that isn't there yet): %w", err)
 	}
+	ctx = db.Writer(ctx)
 	schema := db.From(ctx).Schema()
 	recorded, err := schema.HasTable(ctx, "migrations")
 	if err != nil {

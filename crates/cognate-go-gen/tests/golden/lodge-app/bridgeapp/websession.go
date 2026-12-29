@@ -8,7 +8,6 @@ import (
 	"log"
 	"net/http"
 	"sync/atomic"
-	"time"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 	"go.laravel.com/config"
@@ -65,8 +64,8 @@ var SessionKeys, FlashedKeys []string
 // after PhpSession returns. Never suppress an existing session's refresh.
 type quietKey struct{}
 
-// sameName is the name PHP's session cookie turned out to have, where this app had taken it.
-var sameName atomic.Pointer[string]
+// sameName is whether the log has it that PHP's session cookie has this app's name.
+var sameName atomic.Bool
 
 func quietSession(s *session.Session, before, token string) bool {
 	return before != "" && before == s.ID() && token == s.Token() && len(s.All()) == 0 && len(s.ErrorBags()) == 0
@@ -77,12 +76,12 @@ var QuietSessionCookie = web.MiddlewareFunc(func(r *web.Request, next web.Next) 
 	_, err := r.Cookie(name)
 	var quiet bool
 	res := next(r.WithContext(context.WithValue(r.Context(), quietKey{}, &quiet)))
-	// One of PHP's name would replace the one PHP gave the browser.
-	same := sameName.Load()
-	if quiet && err == http.ErrNoCookie || same != nil && *same == name {
+	quiet = quiet && err == http.ErrNoCookie
+	if apart := php.CookieApart(name); quiet || !apart {
 		attached := res.Cookies()
 		for i, c := range attached {
-			if c.Name == name && c.MaxAge >= 0 {
+			// StartSession's has no path yet, and PHP's always has one.
+			if c.Name == name && c.MaxAge >= 0 && (apart || c.Path == "") {
 				// As in php.SendCookies, net/http omits a cookie without a name.
 				attached[i] = &http.Cookie{}
 			}
@@ -157,13 +156,13 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	// Two cookies of one name: the browser keeps one of them, and every form would answer 419. The app chooses its
-	// name when it starts, and PHP may not have answered then.
-	if touched.Config != nil && r.HasSession() && touched.Config.Cookie == config.From(r).Session.Cookie {
-		sameName.Store(&touched.Config.Cookie)
-		log.Printf("cognate-go: PHP's session cookie is `%s`, and this app's has the same name: answering 500. Restart this app while PHP runs, and it takes another name. If COGNATE_SESSION_COOKIE names it, change that", touched.Config.Cookie)
-
-		return web.Fail(php.HTTP(http.StatusInternalServerError, "Server Error"))
+	// The app chooses the name of its own cookie when it starts, and PHP may not have answered then. PHP's is the one
+	// the browser gets: this app's own session lasts one request beside it.
+	if touched.Config != nil {
+		php.PHPsCookie.Store(&touched.Config.Cookie)
+		if touched.Config.Cookie == config.From(r).Session.Cookie && !sameName.Swap(true) {
+			log.Printf("cognate-go: PHP's session cookie is `%s`, which is this app's name too, so this app sends none of its own. Started while PHP runs it takes another name, unless COGNATE_SESSION_COOKIE names it", touched.Config.Cookie)
+		}
 	}
 	// PHP found nothing to hold the session for, and has saved it. An older bridge package never does.
 	left.held = writes || stops && !touched.Released
@@ -389,11 +388,6 @@ type PreventRequestForgery struct {
 	Unread        bool
 }
 
-// latePage is how long a page takes before it leaves XSRF-TOKEN alone in a browser that has this one already. The
-// touch has saved the session before the page ran, where PHP saves it after: a request beside this one may have
-// given it another token meanwhile (regenerateToken()), whose cookie this page's would replace.
-const latePage = 250 * time.Millisecond
-
 // Handle checks the request before the action.
 func (m PreventRequestForgery) Handle(r *web.Request, next web.Next) *web.Response {
 	if m.Unread {
@@ -426,9 +420,7 @@ func (m PreventRequestForgery) Handle(r *web.Request, next web.Next) *web.Respon
 			return web.Fail(php.HTTP(419, "CSRF token mismatch."))
 		}
 	}
-	started := time.Now()
 	res := next(r)
-	late := time.Since(started) >= latePage
 	if !touched.XSRF || m.OriginOnly {
 		return res
 	}
@@ -443,9 +435,6 @@ func (m PreventRequestForgery) Handle(r *web.Request, next web.Next) *web.Respon
 			return web.Fail(err)
 		}
 		token = after.Token
-	}
-	if c := closingOf(r); late && token == touched.Token && (c == nil || !c.held) && php.BrowserHasToken(r, token) {
-		return res
 	}
 
 	return res.WithCookie(php.XSRFCookie(r, cfg, token))

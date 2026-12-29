@@ -5154,12 +5154,66 @@ func TestTheSessionCookieIsntPHPsNow(t *testing.T) {
 		{"boats-session", "", "boats-session", "app_go_session"},
 		{"", "", "app_go_session", "app_go_session_cognate"},
 		{"harbour-session", "", "app_go_session", "app_go_session_cognate"},
+		{"", "", "app_go_session_cognate", "app_go_session"},
 	} {
 		t.Setenv("SESSION_COOKIE", c.set)
 		t.Setenv("COGNATE_SESSION_COOKIE", c.own)
 		if got := OwnSessionCookie(config.ReadEnv(t.TempDir()), "harbour-session", c.now); got != c.want {
 			t.Errorf("%+v: %q", c, got)
 		}
+	}
+	// Neither the one php-facts read nor the one PHP has now.
+	t.Setenv("SESSION_COOKIE", "")
+	for _, c := range []struct{ phps, now, want string }{
+		{"app_go_session", "app_go_session_cognate", "app_go_session_cognate_cognate"},
+		{"app_go_session_cognate", "app-go-session", "app_go_session_cognate_cognate"},
+	} {
+		if got := OwnSessionCookie(config.ReadEnv(t.TempDir()), c.phps, c.now); got != c.want {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+}
+
+// TestForeignTablesAreTheWriters: a replica may not have PHP's rows yet, and migrate:fresh would drop its tables.
+func TestForeignTablesAreTheWriters(t *testing.T) {
+	dir := t.TempDir()
+	writer, replica := "sqlite://"+filepath.Join(dir, "writer.sqlite"), "sqlite://"+filepath.Join(dir, "replica.sqlite")
+	for url, php := range map[string]bool{writer: true, replica: false} {
+		conn, err := db.Open(db.Config{URL: url, MaxConnections: 1}, sqlite.Driver)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := conn.Context(t.Context())
+		statements := []string{"create table migrations (id integer primary key, migration text)", "insert into migrations (migration) values ('base')"}
+		if php {
+			statements = append(statements, "insert into migrations (migration) values ('create_boats')")
+		}
+		for _, sql := range statements {
+			if _, err := db.Exec(ctx, sql); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := conn.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conn, err := db.Open(db.Config{URL: writer, ReadHosts: []string{replica}, Sticky: config.NeverSticky}, sqlite.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	if err := foreignTables(conn.Context(t.Context()), []db.Migration{{Name: "base"}}, nil); err == nil || !strings.Contains(err.Error(), "create_boats") {
+		t.Errorf("a row only the writer has: %v", err)
+	}
+}
+
+func TestAWaitForAConnectionEnds(t *testing.T) {
+	wrong := errors.New("no such server")
+	if err := inTime(time.Minute, func() error { return wrong }); err != wrong {
+		t.Errorf("an error at once: %v", err)
+	}
+	if err := inTime(time.Millisecond, func() error { select {} }); err == nil || !strings.Contains(err.Error(), "no connection within 1ms") {
+		t.Errorf("a server that never answers: %v", err)
 	}
 }
 

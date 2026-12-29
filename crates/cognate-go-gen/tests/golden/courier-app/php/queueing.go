@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/config"
+	"go.laravel.com/console"
 	"go.laravel.com/db"
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
@@ -545,6 +546,8 @@ type queueStore struct {
 	redis       map[string]redisRoute
 	// earlier are the jobs and failed jobs of 0.1.0-beta.1, which are the other target's names.
 	earlier [2]string
+	// renamed are the tables 0.1.0-beta.2 gave a prefix that isn't a table's name as it is, each with its name now.
+	renamed [][2]string
 }
 
 // queueMark follows cognate_, or COGNATE_QUEUE_PREFIX, in every name of this app's queue. A generated
@@ -629,6 +632,12 @@ func QueueConfigured(cfg *config.Config, env *config.Env, database string) {
 	queueTables.own = map[string]bool{}
 	queueTables.redis = redis
 	queueTables.earlier = [2]string{earlier + "jobs", earlier + "failed_jobs"}
+	queueTables.renamed = nil
+	if tablePrefix(earlier) != earlier {
+		for _, table := range []string{"jobs", "failed_jobs", "job_batches", "job_batch_jobs"} {
+			queueTables.renamed = append(queueTables.renamed, [2]string{earlier + queueMark + table, prefix + table})
+		}
+	}
 	queueTables.fixed = ""
 	if cfg.App.Env == config.Testing {
 		// Laravel Go sends every job to the default connection in this environment.
@@ -646,6 +655,56 @@ func tablePrefix(prefix string) string {
 
 		return '_'
 	}, prefix)
+}
+
+// KeepQueueTables stops a `migrate` where the queue has its tables under the names 0.1.0-beta.2 made of
+// COGNATE_QUEUE_PREFIX, such as `acme:go_jobs`. The migration counts as run, and wouldn't make them again. The jobs
+// in them would stay there.
+func KeepQueueTables(app interface {
+	Context(ctx context.Context) context.Context
+},
+) {
+	args := os.Args[1:]
+	if Command(args) != "migrate" || slices.ContainsFunc(args, asksHelp) {
+		return
+	}
+	ctx := app.Context(context.Background())
+	if name := databaseOption(args); name != "" {
+		ctx = db.Connection(ctx, name)
+	}
+	if err := renamedQueueTables(ctx); err != nil {
+		console.New(nil, os.Stdout, os.Stderr).Error(err.Error())
+		os.Exit(1)
+	}
+}
+
+func renamedQueueTables(ctx context.Context) error {
+	queueTables.mu.Lock()
+	tables := queueTables.renamed
+	queueTables.mu.Unlock()
+	var renames []string
+	for _, names := range tables {
+		var there [2]bool
+		for i, name := range names {
+			var err error
+			there[i], err = db.From(ctx).Schema().HasTable(ctx, name)
+			if db.FailureOf(err) == db.MissingDatabase {
+				// `migrate` makes it.
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+		}
+		if there[0] && !there[1] {
+			renames = append(renames, "`"+names[0]+"` to `"+names[1]+"`")
+		}
+	}
+	if len(renames) == 0 {
+		return nil
+	}
+
+	return errors.New("the queue's tables have other names in this version, and `migrate` doesn't make them twice. Stop the app and its workers, rename " + strings.Join(renames, ", ") + ", and run it again: the jobs in them stay")
 }
 
 // CreateQueueTables is the migration of the queue's tables. It tells of jobs in the tables that
