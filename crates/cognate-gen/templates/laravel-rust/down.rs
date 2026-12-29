@@ -35,10 +35,10 @@ pub async fn closed(request: Request, next: Next) -> laravel::Result<Response> {
             .and_then(|text| serde_json::from_slice(&text).ok())
             .unwrap_or_default(),
     };
-    let except = down["except"].as_array().into_iter().flatten();
-    if except
-        .filter_map(Value::as_str)
-        .any(|path| request.resembles(path))
+    // The file has the list of the moment the command ran: an old or edited one opens nothing PHP keeps closed.
+    let mut except = down["except"].as_array().into_iter().flatten();
+    if except.any(|path| path.as_str().is_some_and(|path| request.resembles(path)))
+        && DOWN_EXCEPT.iter().any(|path| request.resembles(path))
     {
         return Ok(next.run(request).await);
     }

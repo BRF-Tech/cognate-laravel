@@ -121,7 +121,7 @@ func StoresConfigured(cfg *config.Config, redis bool, uses Stores) {
 // OwnSessionCookie is the name of this app's session cookie: COGNATE_SESSION_COOKIE as it is, or SESSION_COOKIE
 // where it isn't PHP's name, which PHP's `.env` may set. A browser sends every app of a host all of its
 // cookies, and the last answer replaces the one of a name. phps is `config('session.cookie')`, "" where
-// php-facts doesn't have it.
+// php-facts doesn't have it. PHP makes its own name of APP_NAME, and that may be this app's too.
 func OwnSessionCookie(env *config.Env, phps string) string {
 	if name := env.String("COGNATE_SESSION_COOKIE", ""); name != "" {
 		return name
@@ -130,7 +130,27 @@ func OwnSessionCookie(env *config.Env, phps string) string {
 		return name
 	}
 
-	return "app_go_session"
+	const own = "app_go_session"
+	if likeName(phps, own) || likeName(env.String("APP_NAME", "")+"session", own) {
+		return own + "_cognate"
+	}
+
+	return own
+}
+
+// likeName: Laravel's versions write `App Go` in several ways, `app_go_session` and `app-go-session`.
+func likeName(a, b string) bool {
+	letters := func(name string) string {
+		return strings.Map(func(r rune) rune {
+			if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+				return r
+			}
+
+			return -1
+		}, strings.ToLower(name))
+	}
+
+	return letters(a) == letters(b)
 }
 
 // OwnSessionFiles keeps the sessions of SESSION_DRIVER=file in storage/framework/cognate_go_sessions: Laravel

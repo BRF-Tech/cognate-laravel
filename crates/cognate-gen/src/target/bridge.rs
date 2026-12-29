@@ -16,6 +16,21 @@ use super::laravel_rust::HEADER;
 /// `.env.example`): a session of the target's framework, apart from PHP's by design.
 pub const RUST_SESSION_COOKIE: &str = "app_rust_session";
 
+/// The generated app's name for its own session cookie, `default` unless PHP's is like it: the templates
+/// decide the same (`own_stores.rs` `session_cookie`, `php/stores.go` `OwnSessionCookie`).
+pub fn own_session_cookie(app: &App, default: &str) -> String {
+    let letters = |name: &str| {
+        name.chars()
+            .filter(char::is_ascii_alphanumeric)
+            .collect::<String>()
+            .to_ascii_lowercase()
+    };
+    match &app.http.session_cookie {
+        Some(name) if letters(name) == letters(default) => format!("{default}_cognate"),
+        _ => default.to_owned(),
+    }
+}
+
 /// Whether the app answers its `web` routes with PHP's session and CSRF check (php-session-csrf,
 /// `src/php_session.rs`): it has `web` routes, and a visitor's session is PHP's too.
 pub fn php_session_used(app: &App) -> bool {
@@ -398,17 +413,18 @@ pub fn first_refusal(app: &App, rules: &str) -> String {
 /// `cognate/cognate-diff.toml` about the app's own session cookie: an `[[ignore]]` when the app sends PHP's
 /// session cookie too, else the name it is compared under.
 pub fn diff_ignore(app: &App) -> String {
+    let cookie = own_session_cookie(app, RUST_SESSION_COOKIE);
     if !php_session_used(app) {
         return if app.routes.web.is_empty() {
             String::new()
         } else {
             format!(
-                "# The app's own session cookie, compared as PHP's (SESSION_COOKIE in .env.example).\ncandidate_session_cookie = \"{RUST_SESSION_COOKIE}\"\n"
+                "# The app's own session cookie, compared as PHP's (SESSION_COOKIE in .env.example).\ncandidate_session_cookie = \"{cookie}\"\n"
             )
         };
     }
     format!(
-        "\n# The generated app's own framework session (laravel-rust's StartSession, SESSION_COOKIE in\n# .env.example) is kept apart from PHP's by design, and PHP never sends its cookie. PHP's\n# session cookie and XSRF-TOKEN, which src/php_session.rs sends on every web response, are\n# compared, through the three named cookie rules only (cookie-attr-case, cookie-attr-order,\n# cookie-clock: docs/diff.md). If you change SESSION_COOKIE, change the path below with it.\n[[ignore]]\npaths = [\"cookie/{RUST_SESSION_COOKIE}\"]\nreason = \"the generated app's own framework session, kept apart from PHP's by design (cognate/report.json known_differences)\"\n"
+        "\n# The generated app's own framework session (laravel-rust's StartSession, SESSION_COOKIE in\n# .env.example) is kept apart from PHP's by design, and PHP never sends its cookie. PHP's\n# session cookie and XSRF-TOKEN, which src/php_session.rs sends on every web response, are\n# compared, through the three named cookie rules only (cookie-attr-case, cookie-attr-order,\n# cookie-clock: docs/diff.md). If you change SESSION_COOKIE, change the path below with it.\n[[ignore]]\npaths = [\"cookie/{cookie}\"]\nreason = \"the generated app's own framework session, kept apart from PHP's by design (cognate/report.json known_differences)\"\n"
     )
 }
 
@@ -417,10 +433,11 @@ pub fn known_differences(app: &App) -> Vec<KnownDifference> {
     if !php_session_used(app) {
         return Vec::new();
     }
+    let cookie = own_session_cookie(app, RUST_SESSION_COOKIE);
     vec![
         KnownDifference {
-            what: format!("an extra Set-Cookie {RUST_SESSION_COOKIE} that PHP doesn't send"),
-            path: format!("cookie/{RUST_SESSION_COOKIE}"),
+            what: format!("an extra Set-Cookie {cookie} that PHP doesn't send"),
+            path: format!("cookie/{cookie}"),
             diff: "ignored".to_owned(),
             why: "the target's own framework session (laravel-rust's StartSession), kept apart from PHP's session by design; PHP's session cookie and XSRF-TOKEN are sent (src/php_session.rs) and compared, through the named cookie rules only".to_owned(),
         },

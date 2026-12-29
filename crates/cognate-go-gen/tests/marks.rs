@@ -40,7 +40,7 @@ const FREE: &[(&str, &str)] = &[
         "as in php_session.rs: marked after it, before any code of the app",
     ),
     (
-        "php_tables.rs alone",
+        "php_tables.rs lock_file",
         "the lock file of `migrate`, which serves no request",
     ),
     (

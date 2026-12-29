@@ -209,6 +209,8 @@ fn read(facts: &Facts, global: &[String], v: &Value, refused: &mut Refused) -> H
             "a callback of the app (`convertEmptyStringsToNull(except: [fn ..])`, `ConvertEmptyStringsToNull::skipWhen()`) decides for each request whether an empty input becomes null".to_owned(),
         );
     }
+    // Not a setting a route needs: without it, every path is closed.
+    out.down_except = strings(&v["down"]["except"]).unwrap_or_default();
     out.session_cookie = v["cookies"]["session"]
         .as_str()
         .filter(|name| is_cookie_name(name))
@@ -971,6 +973,20 @@ mod tests {
         });
         assert_eq!(settings.trim_except, ["note", "lines.*"]);
         assert!(refused.is_empty(), "{refused:?}");
+    }
+
+    #[test]
+    fn the_paths_artisan_down_leaves_open_are_phps() {
+        let (settings, refused) = app(&[], routes(), |v| {
+            v["down"] = json!({"except": ["up", "hooks/*"]});
+        });
+        assert_eq!(settings.down_except, ["up", "hooks/*"]);
+        assert!(refused.is_empty(), "{refused:?}");
+        // Facts of a version before this: closed, and no route is lost.
+        let (settings, refused) = app(&[], routes(), |v| {
+            v.as_object_mut().unwrap().remove("down");
+        });
+        assert!(settings.down_except.is_empty() && refused.is_empty());
     }
 
     #[test]

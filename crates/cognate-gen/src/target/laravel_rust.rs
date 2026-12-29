@@ -200,8 +200,14 @@ impl Target for LaravelRust {
         add(
             "src/down.rs",
             format!(
-                "{HEADER}\n{}",
-                include_str!("../../templates/laravel-rust/down.rs")
+                "{HEADER}\n{}\n/// The paths PHP's own middleware leaves open, as php-facts read them.\nconst DOWN_EXCEPT: &[&str] = &[{}];\n",
+                include_str!("../../templates/laravel-rust/down.rs"),
+                app.http
+                    .down_except
+                    .iter()
+                    .map(|path| lit(path))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
         );
         if app.request_context {
@@ -2416,7 +2422,7 @@ fn app_rs(app: &App) -> String {
         }
     );
     s.push_str(
-        "\n        // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).\n        .booted(|_| crate::php_tables::keep())\n        // One `migrate` at a time.\n        .booted(|_| crate::php_tables::alone())",
+        "\n        // One `migrate` at a time.\n        .booted(|_| crate::php_tables::alone())\n        // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).\n        .booted(|_| crate::php_tables::keep())",
     );
     s.push_str(&start_connections(app));
     if app.bridge.leaves_routes {

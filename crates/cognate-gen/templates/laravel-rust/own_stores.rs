@@ -131,14 +131,33 @@ pub fn configure(config: &mut Config, redis: bool) {
 }
 
 /// The name of this app's session cookie: `COGNATE_SESSION_COOKIE` as it is, or `SESSION_COOKIE` where it
-/// isn't PHP's name, which PHP's `.env` may set.
+/// isn't PHP's name, which PHP's `.env` may set. PHP makes its own name of `APP_NAME`, and that may be this
+/// app's too.
 pub fn session_cookie(env: impl Fn(&str) -> Option<String>) -> String {
     let named = |name| env(name).filter(|value| !value.is_empty());
     named("COGNATE_SESSION_COOKIE")
         .or_else(|| {
             named("SESSION_COOKIE").filter(|name| Some(name.as_str()) != PHP_SESSION_COOKIE)
         })
-        .unwrap_or_else(|| SESSION_COOKIE.to_owned())
+        .unwrap_or_else(|| {
+            let app_name = named("APP_NAME").map(|name| name + "session");
+            let taken = [PHP_SESSION_COOKIE, app_name.as_deref()];
+            if taken.into_iter().flatten().any(like_this_apps) {
+                return format!("{SESSION_COOKIE}_cognate");
+            }
+            SESSION_COOKIE.to_owned()
+        })
+}
+
+/// Laravel's versions write `App Rust` in several ways: `app_rust_session`, `app-rust-session`.
+fn like_this_apps(name: &str) -> bool {
+    let letters = |name: &str| {
+        name.chars()
+            .filter(char::is_ascii_alphanumeric)
+            .collect::<String>()
+            .to_ascii_lowercase()
+    };
+    letters(name) == letters(SESSION_COOKIE)
 }
 
 /// `LOG_CHANNEL` for laravel-rust, where PHP's `.env` names a channel it doesn't have: a new Laravel

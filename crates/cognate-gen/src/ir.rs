@@ -166,6 +166,8 @@ pub struct HttpSettings {
     pub home: String,
     /// `config('session.cookie')`: the name of the PHP app's session cookie, where php-facts has it.
     pub session_cookie: Option<String>,
+    /// The paths `php artisan down` leaves open; empty where php-facts doesn't have them.
+    pub down_except: Vec<String>,
     /// The input the app leaves out of `TrimStrings` ([`TRIM_EXCEPT`] aside), as `Str::is()` takes it.
     pub trim_except: Vec<String>,
     /// The input the app keeps out of the session ([`DONT_FLASH`] aside), by name or by dotted path.
@@ -186,6 +188,7 @@ impl Default for HttpSettings {
             login: None,
             home: "/".to_owned(),
             session_cookie: None,
+            down_except: Vec::new(),
             trim_except: Vec::new(),
             dont_flash: Vec::new(),
         }
