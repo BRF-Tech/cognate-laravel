@@ -429,6 +429,32 @@ both_sides() {
     queue_there 4 "a prefix"
     own=shop_go_
     queue_there 4 "a prefix"
+
+    # One as Redis keys have it. A table's name takes no `:`.
+    for who in rust go; do COGNATE_QUEUE_PREFIX=acme: side "$who" migrate --force || wrong "$who can't migrate with the prefix acme:"; done
+    own=acme_
+    queue_there 4 "the prefix acme:"
+    own=acme_go_
+    queue_there 4 "the prefix acme:"
+    # The Go app of 0.1.0-beta.2 took it as it is.
+    if [[ $on == mysql ]]; then q='`'; else q='"'; fi
+    for i in jobs failed_jobs job_batches job_batch_jobs; do ask "alter table acme_go_$i rename to ${q}acme:go_$i$q"; done
+    if COGNATE_QUEUE_PREFIX=acme: side go migrate --force; then wrong "go's migrate leaves the queue without its tables"; fi
+    said '`acme:go_jobs` to `acme_go_jobs`' "the tables of 0.1.0-beta.2"
+    if COGNATE_QUEUE_PREFIX=acme: QUEUE_CONNECTION=database side go serve; then wrong "go starts without its queue's tables"; fi
+    said "\`acme_go_jobs\` isn't there" "the start without the queue's tables"
+    for i in jobs failed_jobs job_batches job_batch_jobs; do ask "alter table ${q}acme:go_$i$q rename to acme_go_$i"; done
+    COGNATE_QUEUE_PREFIX=acme: side go migrate --force || wrong "go can't migrate after the renames"
+    if [[ $on == pgsql ]]; then
+        # 0.1.0-beta.2 of the Rust app took `old.` for a schema.
+        ask 'create schema old'
+        for i in jobs failed_jobs job_batches job_batch_jobs; do
+            ask "alter table acme_$i set schema old"
+            ask "alter table old.acme_$i rename to $i"
+        done
+        if COGNATE_QUEUE_PREFIX=old. side rust migrate --force; then wrong "rust's migrate leaves the queue without its tables"; fi
+        said '`old.jobs` to `old_jobs`' "a schema's tables"
+    fi
     phps_env
     use php
 

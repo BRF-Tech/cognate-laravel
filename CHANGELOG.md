@@ -19,7 +19,8 @@ package and the Go module share one version.
   queue with the old version first, its delayed and failed jobs too: [the steps](docs/generate.md#queues-named-go-or-rust).
 - **A Go app with a `database` queue and a character in `COGNATE_QUEUE_PREFIX` that isn't a letter, a digit or `_`:** its four tables
   have other names now, `acme_go_jobs` for `acme:go_jobs`. Stop the app and its workers and rename them, before you start the new version:
-  `…jobs`, `…failed_jobs`, `…job_batches` and `…job_batch_jobs`. The jobs in them stay. `migrate` doesn't make them again.
+  `…jobs`, `…failed_jobs`, `…job_batches` and `…job_batch_jobs`. The jobs in them stay. Until then `migrate` stops and names them, and
+  the app doesn't start. The Rust app took `app.` for a schema's name: its `app.jobs` is `app_jobs` now.
 
 ### Fixed
 

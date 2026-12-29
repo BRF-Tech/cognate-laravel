@@ -458,8 +458,14 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         && settings.cookie == laravel::config().session.cookie
     {
         let _ = SAME_NAME.set(settings.cookie.clone());
+        // Without the check at the start the app doesn't ask PHP for the name.
+        let way = if laravel::config().section::<cognate::BridgeConfig>().boot_check {
+            "Restart this app while PHP runs, and it takes another name. If COGNATE_SESSION_COOKIE names it, change that"
+        } else {
+            "With COGNATE_BRIDGE_BOOT_CHECK=false this app doesn't ask PHP for the name when it starts: give it another one with COGNATE_SESSION_COOKIE, or remove that setting and restart it while PHP runs"
+        };
         eprintln!(
-            "cognate: PHP's session cookie is `{}`, and this app's has the same name: answering 500. Restart this app while PHP runs, and it takes another name. If COGNATE_SESSION_COOKIE names it, change that",
+            "cognate: PHP's session cookie is `{}`, and this app's has the same name: answering 500. {way}",
             settings.cookie
         );
         return Err(crate::errors::Exception::http(500, "Server Error"));

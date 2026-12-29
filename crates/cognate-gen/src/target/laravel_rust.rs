@@ -2435,6 +2435,11 @@ fn app_rs(app: &App) -> String {
     s.push_str(
         "\n        // One `migrate` at a time.\n        .booted(|_| crate::php_tables::alone())\n        // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).\n        .booted(|_| crate::php_tables::keep())",
     );
+    if own_queue(app) {
+        s.push_str(
+            "\n        // The queue's tables under an earlier version's names (src/queue_tables.rs).\n        .booted(|_| crate::queue_tables::keep())",
+        );
+    }
     s.push_str(&start_connections(app));
     if app.bridge.leaves_routes {
         s.push_str("\n        // Whether a request did something PHP would do again (src/php_touched.rs).\n        .booted(|_| async {\n            crate::php_touched::watch(&laravel::db::manager());\n            Ok(())\n        })");

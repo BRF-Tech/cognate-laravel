@@ -4412,6 +4412,9 @@ fn bootstrap(
         s,
         "// start stops a start that shouldn't be: `migrate:fresh` on a database with PHP's tables, an app without\n// the tables of its own sessions or cache, and one that can't send its routes' jobs, which no request\n// finds out. It makes no services.\nfunc start(_ *config.Env, app *laravel.App) any {{\n\tphp.KeepTables(app, {migrates})\n\tphp.StartStores(app)\n"
     );
+    if !jobs.is_empty() {
+        s.push_str("\tphp.KeepQueueTables(app)\n");
+    }
     if !queued.is_empty() {
         let _ = writeln!(
             s,

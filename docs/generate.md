@@ -3946,7 +3946,8 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
   database and the `.env`. Laravel Rust and Laravel Go can't run each other's jobs either: run a worker for each.
 - `COGNATE_QUEUE_PREFIX` replaces `cognate_` (the Go app still adds `go_`); an empty value keeps it. In a table's name
   each character other than an ASCII letter, a digit or `_` becomes `_`: `acme:` gives `acme_jobs` (`acme_go_jobs`), and so
-  does `acme_`. Two PHP apps in one database need prefixes that differ after that. Redis keys keep the prefix as it is.
+  does `acme_`. Two PHP apps in one database need prefixes that differ after that. Start it with a letter
+  or `_`: the Rust app takes no table whose name starts with a digit. Redis keys keep the prefix as it is.
   `DB_QUEUE_TABLE` and
   `DB_QUEUE_FAILED_TABLE` aren't read: a shared `.env` has PHP's names in them.
 - The migration `0001_01_01_000001_cognate_queue_tables.rs` (Go: `0001_01_01_000001_cognate_go_queue_tables`) makes the four tables and touches no

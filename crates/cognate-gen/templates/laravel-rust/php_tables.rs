@@ -213,7 +213,7 @@ pub async fn alone() -> laravel::Result<()> {
 }
 
 /// Whether the server says that the database isn't there.
-fn no_database(e: &laravel::Error) -> bool {
+pub(crate) fn no_database(e: &laravel::Error) -> bool {
     e.downcast_ref::<laravel::db::DatabaseError>()
         .and_then(laravel::db::DatabaseError::as_server_error)
         .is_some_and(|e| e.code.as_deref() == Some("3D000") || e.mysql_errno == Some(1049))
@@ -254,7 +254,7 @@ async fn lock_file(connection: &laravel::db::Connection, args: &[String]) -> lar
 }
 
 /// The connection a `migrate` is for. laravel-rust itself refuses a name it doesn't know.
-fn named_connection(args: &[String]) -> laravel::Result<Option<laravel::db::Connection>> {
+pub(crate) fn named_connection(args: &[String]) -> laravel::Result<Option<laravel::db::Connection>> {
     let named = args.iter().enumerate().find_map(|(at, arg)| {
         arg.strip_prefix("--database=")
             .or_else(|| (arg == "--database").then(|| args.get(at + 1).map(String::as_str))?)
