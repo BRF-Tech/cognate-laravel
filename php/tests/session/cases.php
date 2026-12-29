@@ -879,6 +879,10 @@ foreach ((array) ($options['left'] ?? []) as $program) {
             $got = [];
             foreach (['php' => $php, 'left' => (int) $port] as $who => $at) {
                 [$browser, $email, $id] = $visitor($states[0]);
+                // The page before this one, whatever the login asked for.
+                $browser->ask($php, '/keys', keep: true);
+                $before = json_decode($store($browser, 'dump'), true)['previous']['url'] ?? null;
+                $check($before === 'http://localhost/keys', "$what: the page before is ".json_encode($before));
                 if ($flashed) {
                     $tamper('flash')($browser);
                 }
@@ -904,7 +908,7 @@ foreach ((array) ($options['left'] ?? []) as $program) {
                 $forget($email);
             }
             $check($got['left'] === $got['php'], "$what: ".json_encode($got['left']).', PHP '.json_encode($got['php']));
-            $shown = $flashed ? 'Seen once. From ' : 'nothing flashed From ';
+            $shown = ($flashed ? 'Seen once.' : 'nothing flashed').' From '.($referer === '' ? 'http://localhost/keys' : $referer).'</p>';
             $check(str_contains($got['php'][0]['body'], $shown) === $stops && ! str_contains($got['php'][2]['body'], 'Seen once.'), "$what: PHP shows {$got['php'][0]['body']}");
         }
     }

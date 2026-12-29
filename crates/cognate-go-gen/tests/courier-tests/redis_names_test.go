@@ -50,7 +50,7 @@ func TestQueuedJobsKeepTheirRedisNamesApart(t *testing.T) {
 		if err := os.Unsetenv("REDIS_PREFIX"); err != nil {
 			t.Fatal(err)
 		}
-		want := "cognate_My_Shop-database_"
+		want := "cognate_go_My_Shop-database_"
 		dir := t.TempDir()
 		if c.Set != nil {
 			if c.From == ".env" {
