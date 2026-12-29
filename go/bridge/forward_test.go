@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -507,10 +508,14 @@ func TestForwardDropsTheConnectorsHeaders(t *testing.T) {
 
 // A connection that breaks once PHP has the forward: PHP may have run it, so it isn't sent again.
 func TestAForwardPHPHasReadIsntSentAgain(t *testing.T) {
+	var mu sync.Mutex
 	var from []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		from = append(from, r.RemoteAddr)
-		if len(from) == 1 {
+		first := len(from) == 1
+		mu.Unlock()
+		if first {
 			return
 		}
 		conn, _, err := http.NewResponseController(w).Hijack()
@@ -534,6 +539,8 @@ func TestAForwardPHPHasReadIsntSentAgain(t *testing.T) {
 			t.Error("no error")
 		}
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	if len(from) != 2 || from[0] != from[1] {
 		t.Errorf("PHP had requests from %v", from)
 	}

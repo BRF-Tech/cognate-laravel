@@ -510,6 +510,11 @@ both_sides() {
         done
         if COGNATE_QUEUE_PREFIX=old. side rust migrate --force; then wrong "rust's migrate leaves the queue without its tables"; fi
         said '`old.jobs` to `old_jobs`' "a schema's tables"
+        # One of the four has its new name.
+        ask 'alter table old.job_batch_jobs rename to old_job_batch_jobs'
+        ask 'alter table old.old_job_batch_jobs set schema public'
+        if COGNATE_QUEUE_PREFIX=old. side rust migrate --force; then wrong "rust's migrate leaves the queue without three tables"; fi
+        said '`old.jobs` to `old_jobs`' "a schema's tables, one renamed"
     fi
     phps_env
     use php

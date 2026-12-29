@@ -789,10 +789,14 @@ func TestConfigFromEnvRefusesWhatDoesntParse(t *testing.T) {
 // used before.
 func TestARequestAnAppHasReadIsntSentAgain(t *testing.T) {
 	h := newHarness(t, nil)
+	var mu sync.Mutex
 	var from []string
 	h.rust.answer = func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		from = append(from, r.RemoteAddr)
-		if len(from) == 1 {
+		first := len(from) == 1
+		mu.Unlock()
+		if first {
 			return
 		}
 		conn, _, err := http.NewResponseController(w).Hijack()
@@ -811,17 +815,21 @@ func TestARequestAnAppHasReadIsntSentAgain(t *testing.T) {
 		{"HEAD", nil},
 		{"PUT", http.Header{"Idempotency-Key": {"k"}}},
 	} {
+		mu.Lock()
 		from = nil
+		mu.Unlock()
 		if first, _ := h.do("GET", "/things/1", nil, nil); first.StatusCode != http.StatusOK {
 			t.Fatalf("%s: the first request answers %d", c.method, first.StatusCode)
 		}
 		res, _ := h.do(c.method, "/things/2", nil, c.header)
+		mu.Lock()
 		if res.StatusCode != http.StatusBadGateway || len(from) != 2 {
 			t.Errorf("%s: %d, and the app had %d requests", c.method, res.StatusCode, len(from))
 		}
 		if len(from) > 1 && from[0] != from[1] {
 			t.Errorf("%s: the connection wasn't used again, so this tests nothing", c.method)
 		}
+		mu.Unlock()
 	}
 }
 

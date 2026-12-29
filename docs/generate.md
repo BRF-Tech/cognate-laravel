@@ -3950,7 +3950,9 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
   each character other than an ASCII letter, a digit or `_` becomes `_`: `acme:` gives `acme_jobs` (`acme_go_jobs`), and so
   does `acme_`. **The names of the tables must differ** between all apps on one database: two PHP apps need prefixes that
   differ after that, and so do a Rust and a Go app with prefixes of their own. With `acme.go:` a Rust app would have the
-  `acme_go_jobs` of a Go app with `acme:`, so it doesn't start with a prefix that ends in `go_`, `go:` or the like. Start it with a letter
+  `acme_go_jobs` of a Go app with `acme:`, so it doesn't start with a prefix that ends in `go_`, `go:` or the like. Nothing
+  stops the others: `acme_go_failed_` gives a Rust app the Go app's `acme_go_failed_jobs`, and `acme_go_job_batch_` its
+  `acme_go_job_batch_jobs`. Start a prefix with a letter
   or `_`: the Rust app takes no table whose name starts with a digit. Redis keys keep the prefix as it is.
   `DB_QUEUE_TABLE` and
   `DB_QUEUE_FAILED_TABLE` aren't read: a shared `.env` has PHP's names in them.
@@ -4025,7 +4027,8 @@ the generated app never uses PHP's `sessions`, `cache` and `cache_locks` for its
   first one may go on until it notices, up to half a minute. Then look at `migrate:status` before you run one again.
 - **Connections.** A Go app's `migrate` needs 3 at once: for this lock, for Laravel Go's own and for the migration. A Rust
   app's needs 2. One that waits for another `migrate` has one of its own meanwhile. Count that where the server or a pool
-  such as PgBouncer limits them: a Go `migrate` that doesn't get its 3 within 30 seconds stops and says so. Laravel Go
+  such as PgBouncer limits them. A Go `migrate` asks for its 3 before it begins, and stops and says so when it doesn't get
+  them within 30 seconds. That is a check beforehand: when others take the connections after it, `migrate` waits. Laravel Go
   needs `DB_MAX_CONNECTIONS` of 2 or more.
 - Without a lock run:
   - PHP's `artisan migrate`: run it before theirs.
@@ -4074,19 +4077,16 @@ name itself is hashed, not its slug: every process of the app needs the same `AP
 - **Upgrading a Rust app of 0.1.0-beta.2 whose queue starts with `go:` or `rust:`.** Its jobs are under the name without
   the added `rust:`, where the new version's workers don't look, and `queue:retry` puts a failed job back under the name
   it had. With the same `COGNATE_QUEUE_PREFIX` in both apps `…go:default` is also the Go app's `default`. In this order:
-  1. Stop everything that sends jobs, in both apps if they have one prefix: the apps themselves, their schedules and
-     their workers, as a job can send another.
-  2. With one prefix for both, look whose jobs are there: `redis-cli HVALS 'queues:{<old full name>}:payloads'`. If both
-     apps sent to that queue, **start no worker on it**, of either app or version. Each would take the other's jobs, and
-     nothing in a job says for certain which app sent it. Write down what `HVALS` prints, delete the six keys of the queue
-     (`queues:{<old full name>}` and the same with `:delayed`, `:reserved`, `:payloads`, `:attempts` and `:notify`), and
-     go on with step 5. Send those jobs again after it.
-  3. If the jobs are the Rust app's alone, run its old version's `queue:work redis --queue=<old full name>` until nothing
-     is left. Delayed and reserved jobs count too: `redis-cli LLEN 'queues:{<old full name>}'`,
-     `ZCARD 'queues:{<old full name>}:delayed'` and `ZCARD 'queues:{<old full name>}:reserved'` must all say 0.
-  4. For each job of that queue in the Rust app's `queue:failed`: `queue:retry <id>` and step 3 again, or
-     `queue:forget <id>`.
-  5. Start the new version, with `rust:` before the name in every `--queue` list of the Rust app, and then the Go app.
+  1. Stop everything that sends jobs, in both apps: the apps themselves, their schedules and their workers, as a job can
+     send another.
+  2. If both apps have sent to one such queue and you can't tell their jobs apart, **stop here: start no worker on it,** of
+     either app or version, the new ones too, and keep its data as it is. A worker would take the other app's jobs.
+  3. Otherwise empty the queues with the old versions, each with a worker of the app that sent the jobs, the delayed and
+     the reserved ones too: `redis-cli LLEN 'queues:{<full name>}'`, `ZCARD 'queues:{<full name>}:delayed'` and
+     `ZCARD 'queues:{<full name>}:reserved'` must all say 0.
+  4. Look at `queue:failed`, still with the old versions: retry each job of those queues and empty them again, or settle
+     it by hand.
+  5. Start the new versions, with `rust:` before the name in every `--queue` list of the Rust app.
 - **Run `queue:work redis` of the generated app** beside PHP's workers and Horizon, which never see its
   jobs. Other queues than the connection's own take their full name, as in
   `queue:work redis --queue=cognate_parcels_5bcbe221d9c1:high,cognate_parcels_5bcbe221d9c1:default`; the

@@ -31,11 +31,18 @@ const PENDING: &str = "pending";
 /// The browser whose pages take a while.
 const SLOW: &str = "slow";
 
+/// The browser whose touch finds PHP's cookie with a new name.
+const RENAMED: &str = "renamed";
+
 /// The browser whose touch finds no PHP.
 const AWAY: &str = "away";
 
 /// The browser of the other test, which runs beside the first one: `ASKED` leaves it out.
 const OTHER_TEST: &str = "another test";
+
+fn in_the_other_test(agent: &str) -> bool {
+    [OTHER_TEST, SLOW, RENAMED].contains(&agent)
+}
 
 /// What each request asked of PHP's session: whether a touch held it, and what a close wrote.
 #[derive(Debug, Clone, PartialEq)]
@@ -56,8 +63,11 @@ static RAN: AtomicUsize = AtomicUsize::new(0);
 /// The last of the `web` group's middleware.
 #[middleware]
 async fn before_the_handler(request: Request, next: Next) -> laravel::Result<Response> {
-    RAN.fetch_add(1, Ordering::SeqCst);
-    if request.header("user-agent") == Some(SLOW) {
+    let agent = request.header("user-agent").unwrap_or_default();
+    if !in_the_other_test(agent) {
+        RAN.fetch_add(1, Ordering::SeqCst);
+    }
+    if agent == SLOW {
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     }
     Ok(next.run(request).await)
@@ -114,16 +124,17 @@ impl PhpBridge for Php {
         if visitor.user_agent == AWAY {
             return Box::pin(async { Err(BridgeError::Transport("no PHP".to_owned())) });
         }
-        if visitor.user_agent != OTHER_TEST {
+        if !in_the_other_test(&visitor.user_agent) {
             ASKED.lock().unwrap().push(Asked::Touch(ask.hold));
         }
         let previous_url = ask.read_previous.then(|| BEFORE.to_owned());
-        Box::pin(async {
+        let cookie = if visitor.user_agent == RENAMED { "new_session" } else { "php_session" };
+        Box::pin(async move {
             Ok(SessionTouched {
                 id: Some("i".repeat(40)),
                 token: Some(TOKEN.to_owned()),
                 config: Some(SessionSettings {
-                    cookie: "php_session".to_owned(),
+                    cookie: cookie.to_owned(),
                     lifetime: 120,
                     expire_on_close: false,
                     path: Some("/".to_owned()),
@@ -312,7 +323,7 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
 
     // Every page renews `XSRF-TOKEN`, as in PHP: otherwise the cookie ends before the session does.
     let mut kept = None;
-    for (agent, has) in [("quick", false), ("quick", true), (SLOW, true)] {
+    for (agent, has) in [("quick", false), ("quick", true)] {
         asked();
         let mut request = app
             .request(Method::GET, "/notes/list")
@@ -372,4 +383,20 @@ async fn only_php_s_cookie_has_its_name(app: laravel::Application) {
         assert_eq!(sessions.count(), usize::from(phps.is_some()), "{agent}");
         assert_eq!(page.cookie("php_session"), phps, "{agent}");
     }
+    // Another request finds a new name while this one runs.
+    let page = |agent: &'static str| {
+        app.request(Method::GET, "/notes/new")
+            .header("host", "localhost")
+            .header("accept", "text/html")
+            .header("user-agent", agent)
+    };
+    let (slow, _) = tokio::join!(async { page(SLOW).await }, async {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        page(RENAMED).await
+    });
+    let cookies = slow.headers().get_all("set-cookie").iter();
+    let sessions: Vec<_> =
+        cookies.filter(|c| c.to_str().is_ok_and(|c| c.starts_with("php_session="))).collect();
+    assert_eq!(sessions.len(), 1, "{sessions:?}");
+    assert_eq!(slow.cookie("php_session"), Some("i".repeat(40)));
 }

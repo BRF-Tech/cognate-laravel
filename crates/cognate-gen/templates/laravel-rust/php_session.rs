@@ -423,7 +423,8 @@ pub async fn quiet_session_cookie(request: Request, next: Next) -> laravel::Resu
         take_cookie(&mut response, &name);
     }
     let of_php = response.extensions_mut().remove::<OfPhp>().map_or(0, |of| of.0);
-    if !apart(&name) && named(&response, &name) > of_php {
+    // PHP may have changed the name since this request's touch: what this answer has of PHP's decides first.
+    if (of_php > 0 || !apart(&name)) && named(&response, &name) > of_php {
         // StartSession adds it after PHP's.
         take_last_cookie(&mut response, &name);
     }

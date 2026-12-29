@@ -10,8 +10,11 @@ import (
 	"testing"
 
 	"app/bootstrap"
+	apphp "app/php"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/web"
 )
 
 // start is the app beside the PHP at address, with settings of its own.
@@ -27,7 +30,20 @@ func start(t *testing.T, address string, settings map[string]string) (*laravel.A
 	for name, value := range settings {
 		t.Setenv(name, value)
 	}
-	app, err := laravel.New(bootstrap.Options())
+	opt := bootstrap.Options()
+	stacks := opt.Middleware
+	opt.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
+		stacks(m, cfg)
+		m.Web.Append(web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+			if r.Header.Get("User-Agent") == renamed {
+				name := "new_session"
+				apphp.PHPsCookie.Store(&name)
+			}
+
+			return next(r)
+		}))
+	}
+	app, err := laravel.New(opt)
 	if err == nil {
 		t.Cleanup(func() { _ = app.Close() })
 	}
@@ -35,9 +51,15 @@ func start(t *testing.T, address string, settings map[string]string) (*laravel.A
 	return app, err
 }
 
-func page(app *laravel.App) *http.Response {
+// renamed is the browser during whose request another one finds a new name for PHP's cookie.
+const renamed = "renamed"
+
+func page(app *laravel.App) *http.Response { return pageFor(app, "") }
+
+func pageFor(app *laravel.App, agent string) *http.Response {
 	req := httptest.NewRequest(http.MethodGet, ownPage, nil)
 	req.Header.Set("Accept", "text/html")
+	req.Header.Set("User-Agent", agent)
 	rec := httptest.NewRecorder()
 	app.ServeHTTP(rec, req)
 
@@ -127,6 +149,16 @@ func TestPHPsCookieIsKnownLate(t *testing.T) {
 			t.Errorf("%s: its form: %d", name, rec.Code)
 		}
 	}
+	var sessions []*http.Cookie
+	for _, c := range pageFor(first, renamed).Cookies() {
+		if c.Name == "php_session" {
+			sessions = append(sessions, c)
+		}
+	}
+	if len(sessions) != 1 || sessions[0].Value != strings.Repeat("i", 40) {
+		t.Errorf("PHP's name changes during a page: %v", sessions)
+	}
+	page(first)
 	// PHP goes away again.
 	up.Store(false)
 	if res := page(first); res.StatusCode < 500 || len(res.Cookies()) != 0 {
