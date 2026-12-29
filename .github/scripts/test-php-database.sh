@@ -278,6 +278,10 @@ phps_env() {
         grep -v '^APP_KEY=' "$laravel/.env.example" > "$out/made-$who/.env"
         if side "$who" serve; then wrong "$who starts without its own tables"; fi
         said "\`${prefix[$who]}sessions\`, which isn't there" "$who's start"
+        as+=(APP_ENV=testing)
+        if side "$who" serve; then wrong "$who starts without its own tables with APP_ENV=testing"; fi
+        said "\`${prefix[$who]}sessions\`, which isn't there" "$who's start with APP_ENV=testing"
+        unset 'as[-1]'
         same "$who's start with PHP's .env"
         side "$who" migrate --force || wrong "$who can't migrate with PHP's .env"
         same "$who's migrate with PHP's .env"
