@@ -244,6 +244,10 @@ The package isn't a `--dev` one here: PHP needs it to answer the other apps.
 
 ### 2. Facts, then the generated apps
 
+> **Run `cognate-facts` again before every `generate`, and again before `connector-table`.** Routes, their middleware
+> and the models' tables come from `php-facts.json`, not from the source. If you add `->middleware('auth')` to a route
+> and generate from an old file, the generated app goes on answering that route **without a login**, and nothing warns you.
+
 ```sh
 php app/vendor/bin/cognate-facts app --out php-facts.json
 cargo cognate audit app --php-facts php-facts.json --out audit
