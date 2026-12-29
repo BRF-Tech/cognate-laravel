@@ -151,6 +151,21 @@ impl App {
         app.validates_first = self.rust_order.validates_first.clone();
         app
     }
+
+    /// The generated app's name for its own session cookie, `default` unless PHP's is like it. The templates
+    /// decide the same (`own_stores.rs` `session_cookie`, `php/stores.go` `OwnSessionCookie`).
+    pub fn own_session_cookie(&self, default: &str) -> String {
+        let letters = |name: &str| {
+            name.chars()
+                .filter(char::is_ascii_alphanumeric)
+                .collect::<String>()
+                .to_ascii_lowercase()
+        };
+        match &self.http.session_cookie {
+            Some(name) if letters(name) == letters(default) => format!("{default}_cognate"),
+            _ => default.to_owned(),
+        }
+    }
 }
 
 /// What the generated app does as the PHP app's HTTP middleware is configured to do.

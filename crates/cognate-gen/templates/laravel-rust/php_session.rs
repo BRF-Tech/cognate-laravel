@@ -523,7 +523,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     } else {
         std::sync::Arc::new(|| {})
     };
-    let browsers = (!held && browser_has_token(&request, &cookies, &token)).then(|| token.clone());
+    let browsers = (!held && browser_has_token(&cookies, &token)).then(|| token.clone());
     let started = std::time::Instant::now();
     let mut response = if let Some(error) = unread {
         let mut response = laravel::http::IntoResponse::into_response(error);
@@ -826,25 +826,13 @@ async fn tokens_match(request: &mut Request, session_token: &str) -> laravel::Re
     })
 }
 
-/// Whether the request's own `XSRF-TOKEN` cookie has this token, encrypted or in the clear.
-fn browser_has_token(request: &Request, cookies: &str, token: &str) -> bool {
-    let Some(value) = cookies
+/// Whether the request's own `XSRF-TOKEN` cookie has this token. `EncryptCookies` has decrypted it, and left
+/// one out that this key can't read.
+fn browser_has_token(cookies: &str, token: &str) -> bool {
+    cookies
         .split(';')
-        .find_map(|cookie| cookie.trim().strip_prefix("XSRF-TOKEN="))
-    else {
-        return false;
-    };
-    // What PHP's urlencode() changes in base64.
-    let value = value.replace("%3D", "=").replace("%2B", "+").replace("%2F", "/");
-    if hash_equals(token.as_bytes(), value.as_bytes()) {
-        return true;
-    }
-    request
-        .encrypter()
-        .ok()
-        .and_then(|encrypter| encrypter.decrypt_string(&value).ok())
-        .and_then(|plain| plain.as_bytes().get(41..).map(<[u8]>::to_vec))
-        .is_some_and(|known| hash_equals(token.as_bytes(), &known))
+        .filter_map(|cookie| cookie.trim().strip_prefix("XSRF-TOKEN="))
+        .any(|value| hash_equals(token.as_bytes(), value.as_bytes()))
 }
 
 /// PHP's `hash_equals`: the same length, then every byte, in constant time.

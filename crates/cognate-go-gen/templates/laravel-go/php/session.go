@@ -7,7 +7,6 @@ import (
 	"context"
 	"crypto/subtle"
 	"net/http"
-	"net/url"
 	"reflect"
 	"regexp"
 	"slices"
@@ -264,22 +263,12 @@ func XSRFHeaderToken(encrypter *crypt.Encrypter, header string) string {
 	return value[41:]
 }
 
-// BrowserHasToken reports whether the request's own XSRF-TOKEN cookie has this token, encrypted or in the clear.
+// BrowserHasToken reports whether the request's own XSRF-TOKEN cookie has this token. EncryptCookies has
+// decrypted it, and left one out that this key can't read.
 func BrowserHasToken(r *web.Request, token string) bool {
 	c, err := r.Cookie("XSRF-TOKEN")
-	if err != nil || token == "" {
-		return false
-	}
-	value, err := url.PathUnescape(c.Value)
-	if err != nil {
-		return false
-	}
-	if TokensMatch(token, value) {
-		return true
-	}
-	encrypter, err := crypt.From(r)
 
-	return err == nil && TokensMatch(token, XSRFHeaderToken(encrypter, value))
+	return err == nil && token != "" && TokensMatch(token, c.Value)
 }
 
 // TokensMatch is PreventRequestForgery::tokensMatch(): both are text and hash_equals() them, in

@@ -292,11 +292,12 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
 
     // A page that took a while leaves the token alone that the browser has: the session may have a newer one by
     // then. PHP isn't asked again.
-    for (agent, cookie, sent) in [
-        ("quick", Some(TOKEN), true),
-        (SLOW, Some(TOKEN), false),
-        (SLOW, Some("another"), true),
-        (SLOW, None, true),
+    let mut kept = None;
+    for (agent, has, sent) in [
+        ("quick", false, true),
+        ("quick", true, true),
+        (SLOW, true, false),
+        (SLOW, false, true),
     ] {
         asked();
         let mut request = app
@@ -304,14 +305,23 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
             .header("host", "localhost")
             .header("accept", "text/html")
             .header("user-agent", agent);
-        if let Some(token) = cookie {
-            request = request.header("cookie", format!("XSRF-TOKEN={token}"));
+        if has {
+            request = request.header("cookie", kept.clone().expect("the first page sends it"));
         }
         let page = request.await;
         assert_eq!(page.status().as_u16(), 200);
         assert_eq!(asked(), [Asked::Touch(false)]);
         let token = page.cookie("XSRF-TOKEN");
-        assert_eq!(token.as_deref(), sent.then_some(TOKEN), "{agent} {cookie:?}");
+        assert_eq!(token.as_deref(), sent.then_some(TOKEN), "{agent}, has it: {has}");
+        // As the browser keeps it, encrypted.
+        kept = kept.or_else(|| {
+            let cookies = page.headers().get_all("set-cookie");
+            cookies
+                .iter()
+                .filter_map(|cookie| cookie.to_str().ok()?.split(';').next())
+                .find(|cookie| cookie.starts_with("XSRF-TOKEN="))
+                .map(str::to_owned)
+        });
     }
 
     // The page doesn't run without its flash. The status alone doesn't say so: without a session the CSRF
