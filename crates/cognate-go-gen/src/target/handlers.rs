@@ -3601,7 +3601,6 @@ impl<'a, 'c> Gen<'a, 'c> {
                     on_updated,
                     changes,
                     sent,
-                    quiet: _,
                 } => {
                     if changes.is_some() {
                         return unsupported(

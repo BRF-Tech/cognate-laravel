@@ -1601,7 +1601,6 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             on_updated,
             changes,
             sent,
-            quiet: _,
         } => {
             f(Visit::OwnConnection(model));
             each_call_in_pairs(sent, f);
