@@ -101,23 +101,79 @@ pub struct View {
     pub materialized: bool,
 }
 
-/// The generated apps' own sessions and cache, with the column that holds a time.
-const OWN_STORES: [(&str, &str); 6] = [
-    ("cognate_sessions", "last_activity"),
-    ("cognate_cache", "expiration"),
-    ("cognate_cache_locks", "expiration"),
-    ("cognate_go_sessions", "last_activity"),
-    ("cognate_go_cache", "expiration"),
-    ("cognate_go_cache_locks", "expiration"),
+/// What a column of the generated apps' own tables is, beside its name and whether it can be null.
+#[derive(Clone, Copy)]
+enum Own {
+    Text(u32),
+    LongText(&'static str),
+    /// The user's key: a number, or text where the user model has a text key.
+    User,
+    Time,
+}
+
+const OWN_SESSIONS: &[(&str, Own, bool)] = &[
+    ("id", Own::Text(255), false),
+    ("user_id", Own::User, true),
+    ("ip_address", Own::Text(45), true),
+    ("user_agent", Own::LongText("text"), true),
+    ("payload", Own::LongText("longtext"), false),
+    ("last_activity", Own::Time, false),
+];
+const OWN_CACHE: &[(&str, Own, bool)] = &[
+    ("key", Own::Text(255), false),
+    ("value", Own::LongText("mediumtext"), false),
+    ("expiration", Own::Time, false),
+];
+const OWN_LOCKS: &[(&str, Own, bool)] = &[
+    ("key", Own::Text(255), false),
+    ("owner", Own::Text(255), false),
+    ("expiration", Own::Time, false),
 ];
 
-/// Whether a generated app made this table: Laravel PHP holds these times as integers, the generated apps as
-/// timestamps.
-fn is_own_store(table: &Table, time: &str) -> bool {
-    table
-        .columns
-        .iter()
-        .any(|c| c.name == time && !c.ty.contains("int"))
+/// The generated apps' own sessions and cache.
+const OWN_STORES: [(&str, &[(&str, Own, bool)]); 6] = [
+    ("cognate_sessions", OWN_SESSIONS),
+    ("cognate_cache", OWN_CACHE),
+    ("cognate_cache_locks", OWN_LOCKS),
+    ("cognate_go_sessions", OWN_SESSIONS),
+    ("cognate_go_cache", OWN_CACHE),
+    ("cognate_go_cache_locks", OWN_LOCKS),
+];
+
+impl Own {
+    /// `ty` is the database's name of the type. A time's precision is the app's setting.
+    fn is(self, driver: &str, ty: &str) -> bool {
+        match (self, driver) {
+            (Self::Text(_), "sqlite") => ty == "varchar",
+            (Self::Text(n), "pgsql") => ty == format!("character varying({n})"),
+            (Self::Text(n), _) => ty == format!("varchar({n})"),
+            (Self::LongText(name), "mysql") => ty == name,
+            (Self::LongText(_), _) => ty == "text",
+            (Self::User, "sqlite") => ty == "integer" || ty == "varchar",
+            (Self::User, "pgsql") => ty == "bigint" || Self::Text(255).is(driver, ty),
+            (Self::User, _) => {
+                ty == "bigint unsigned" || ty == "bigint" || Self::Text(255).is(driver, ty)
+            }
+            (Self::Time, "sqlite") => ty == "datetime",
+            (Self::Time, "pgsql") => {
+                ty.starts_with("timestamp") && ty.ends_with(" without time zone")
+            }
+            (Self::Time, _) => ty == "datetime" || ty.starts_with("datetime("),
+        }
+    }
+}
+
+/// Whether a generated app made this table: its columns are those `migrate` makes, and nothing else. Laravel
+/// PHP's own have integers for the times.
+fn is_own_store(driver: &str, table: &Table, columns: &[(&str, Own, bool)]) -> bool {
+    table.columns.len() == columns.len()
+        && table
+            .columns
+            .iter()
+            .zip(columns)
+            .all(|(c, (name, own, nullable))| {
+                c.name == *name && c.nullable == *nullable && own.is(driver, &c.ty)
+            })
 }
 
 impl DbSchema {
@@ -162,7 +218,7 @@ impl DbSchema {
                     .filter(|t| {
                         OWN_STORES
                             .iter()
-                            .any(|(name, time)| t.name == *name && is_own_store(t, time))
+                            .any(|(name, columns)| t.name == *name && is_own_store(&self.driver, t, columns))
                     })
                     .map(|t| t.name.clone()),
             )
@@ -175,12 +231,12 @@ impl DbSchema {
         let taken = self.tables.iter().find(|t| {
             OWN_STORES
                 .iter()
-                .any(|(name, time)| t.name == *name && !is_own_store(t, time))
+                .any(|(name, columns)| t.name == *name && !is_own_store(&self.driver, t, columns))
         });
         match taken {
             None => Ok(()),
             Some(table) => Err(Error::new(format!(
-                "the PHP app has a table `{}`, the name of one the generated app makes for its own sessions or cache. Give PHP's another name (SESSION_TABLE, DB_CACHE_TABLE or DB_CACHE_LOCK_TABLE, and the table itself), then generate again",
+                "the database has a table `{}`, the name of one the generated app makes for its own sessions or cache, and its columns aren't those the app makes. If it is PHP's, give it another name (SESSION_TABLE, DB_CACHE_TABLE or DB_CACHE_LOCK_TABLE, and the table itself). If a generated app made it and it was changed since, drop it and run that app's `migrate`. Then generate again",
                 table.name
             ))),
         }
