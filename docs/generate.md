@@ -3994,6 +3994,10 @@ the generated app never uses PHP's `sessions`, `cache` and `cache_locks` for its
   `sessions`.
 - **With [PHP's session on the `web` routes](#phps-session-and-csrf-check-on-the-web-routes)** the framework's own
   session lasts one request. It is never written to a store, whatever `SESSION_DRIVER` says.
+- **One `migrations` table for PHP and both apps.** Both frameworks have its name built in, and an app of an earlier
+  version has its rows there. So the last batch may be a generated app's: `php artisan migrate:rollback` then finds
+  nothing of PHP's to undo. Name PHP's own batch, as in `php artisan migrate:rollback --batch=3`;
+  `php artisan migrate:status` shows the numbers.
 - **Two `migrate`s at once wait for each other,** of one app or of both: on PostgreSQL and MySQL through a lock on the
   server, for which `DB_MAX_CONNECTIONS` must be 2 or more, and on SQLite through a file beside the database
   (`….cognate-migrate`, which stays there). PHP's `artisan migrate` takes no such lock: run it before theirs. So does a

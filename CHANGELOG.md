@@ -7,11 +7,36 @@ package and the Go module share one version.
 
 ### Upgrading from 0.1.0-beta.2
 
-- **`generate` and `connector-table` now stop when the PHP app has changed since its php-facts were collected,** and
-  name the files. 0.1.0-beta.2 took old facts without a word: a route that got `->middleware('auth')` since was still
-  answered without a login. Until you upgrade, run `cognate-facts` before every generation. After it, collect the facts
-  once with the new version: older ones have no hashes, and only give a warning.
-  [What counts as a change](docs/php-facts.md#sources).
+- **Collect nothing again, generate again.** The facts of 0.1.0-beta.2 are enough.
+- **Visitors of an app without the bridge get a new session once.** Its session cookie is now `app_rust_session` or
+  `app_go_session`, also where PHP's `.env` names PHP's cookie. With `COGNATE_SESSION_COOKIE` it keeps the name
+  you give it. Sessions in files move to a directory of their own.
+- **Queues with names that start with `go:` or `rust:`:** in Redis the Rust app puts `rust:` before them now. Let its worker
+  empty such a queue first.
+
+### Fixed
+
+- **Session cookies and files.** With PHP's `.env` unchanged, Rust, Go and PHP had one cookie name, and each answer
+  replaced the last one's session. With `SESSION_DRIVER=file` they shared a directory too.
+  [Names](docs/generate.md#the-apps-own-sessions-and-cache).
+- **Two `migrate`s at once** ran a migration twice in the Rust app, or stopped at a table the other had just made. They wait for
+  each other now, the Go app's too.
+- **Redis queues.** With one `COGNATE_QUEUE_PREFIX` for both apps, a queue named `go:default` in the Rust app was the Go
+  app's `default`.
+- **`XSRF-TOKEN` after a slow page.** When PHP gave the session another token while a page of the generated app ran for 250 ms or more,
+  the page put the old one back in the browser, and the next form answered `419`.
+  [What is left of it](docs/bridge.md#phps-session-on-the-web-routes-sessiontouch).
+- **An expired session on a page that goes to PHP.** `url()->previous()` gave that page itself. This is in the PHP
+  package.
+- **`SESSION_CONNECTION`** with the name of a Redis connection only PHP has stopped the Go app's start.
+- **`APP_ENV=testing`** turned off the check for the app's own tables, so the first page failed instead of the start.
+- **A table of PHP's called `cognate_cache`** (or another name the apps use) was taken for the app's own and left out
+  without a word. The generator now stops and names it.
+
+### Changed
+
+- **`php artisan down` closes the generated apps too,** where they can see its file.
+  [Maintenance](docs/getting-started.md#maintenance).
 
 ## 0.1.0-beta.2 (2026-12-29)
 

@@ -628,9 +628,17 @@ Laravel Rust's own. So open a page with a view after each release.
 
 ### Maintenance
 
-**`php artisan down` stops only PHP.** The Rust and Go apps don't look at it, so their routes can go on answering and
-writing. A page that shares PHP's session answers `502` meanwhile. Let the web server close the whole site. `php artisan down` makes the file `storage/framework/down`, and
-`php artisan up` removes it, so the web server can look for that file. In the nginx `server` block:
+**`php artisan down` closes the generated apps too,** where they can see the file it makes,
+`storage/framework/down`. They look for it under their own directory, or where `COGNATE_DOWN_FILE` says:
+
+```sh
+COGNATE_DOWN_FILE=/srv/demo/app/storage/framework/down
+```
+
+While it is there they answer `503` with the `--retry`, `--refresh`, `--status` and `--render` of the command, and leave
+open the paths PHP does. The routes left to PHP get PHP's own answer. Without that file, on another machine or with
+`APP_MAINTENANCE_DRIVER=cache`, the apps go on answering and writing: start them with the variable and make the file
+yourself, or let the web server close the whole site. `php artisan up` removes the file. In the nginx `server` block:
 
 ```nginx
 if (-f /srv/demo/app/storage/framework/down) {
@@ -652,8 +660,8 @@ handle @down {
 
 After `php artisan up` the connector may answer `502` for PHP's routes a few seconds longer, until its next health check.
 
-This closes the site for everybody, also for a visitor with the `--secret` of `php artisan down`. With
-`APP_MAINTENANCE_DRIVER=cache` there is no such file: use one of your own. Jobs aren't requests: stop the generated apps' `queue:work` too
+Both close the site for everybody, also for a visitor with the `--secret` of `php artisan down`; only PHP itself follows
+`--secret` and `--redirect`. Jobs aren't requests: stop the generated apps' `queue:work` too
 while you change the database.
 
 ### Settings

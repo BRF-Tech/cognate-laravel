@@ -321,6 +321,10 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/lang.go"),
     ),
     (
+        "php/down.go",
+        include_str!("../../templates/laravel-go/php/down.go"),
+    ),
+    (
         "php/stores.go",
         include_str!("../../templates/laravel-go/php/stores.go"),
     ),
@@ -4478,7 +4482,7 @@ fn bootstrap(
             quote(default_connection)
         );
     }
-    s.push_str("\tphp.AppDebug = env.Bool(\"APP_DEBUG\", false)\n");
+    s.push_str("\tphp.AppDebug = env.Bool(\"APP_DEBUG\", false)\n\tdownFile = php.DownFile(cfg, env)\n");
     // PHP's isJson() by the app's Laravel major (php/input.go IsJSON); unknown without it.
     if let Some(major) = app.laravel_major {
         let _ = writeln!(s, "\tphp.LaravelMajor = {major}");
@@ -4554,7 +4558,8 @@ fn bootstrap(
     }
 
     // The middleware stacks.
-    s.push_str("// stacks makes Laravel Go's default middleware PHP's (laravel.go:998-1036): no\n// SecurityHeaders or TrustHosts (PHP's skeleton has neither), PHP's TrimStrings and\n// ConvertEmptyStringsToNull where the generated code reads input (php.Input), the replay shim\n// first, and the session guard of the app's user model on the web routes.\nfunc stacks(m *laravel.Middleware, cfg *config.Config) {\n\tphp.OwnSessionFiles(m, cfg)\n\tm.Global.Remove(middleware.SecurityHeaders{}, middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})\n");
+    s.push_str("// downFile is the file `php artisan down` writes (configure).\nvar downFile string\n\n// stacks makes Laravel Go's default middleware PHP's (laravel.go:998-1036): no\n// SecurityHeaders or TrustHosts (PHP's skeleton has neither), PHP's TrimStrings and\n// ConvertEmptyStringsToNull where the generated code reads input (php.Input), the replay shim\n// first, and the session guard of the app's user model on the web routes.\nfunc stacks(m *laravel.Middleware, cfg *config.Config) {\n\tphp.OwnSessionFiles(m, cfg)\n\tm.Global.Remove(middleware.SecurityHeaders{}, middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})\n");
+    s.push_str("\t// `php artisan down` closes this app too (php/down.go).\n\tm.Global.Prepend(php.Down{File: downFile})\n");
     s.push_str(&cors(&app.http.cors));
     let mut replay = Vec::new();
     if user.is_some() {

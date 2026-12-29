@@ -197,6 +197,13 @@ impl Target for LaravelRust {
         if let Some(cors) = cors_module(&app.http.cors) {
             add("src/cors.rs", cors);
         }
+        add(
+            "src/down.rs",
+            format!(
+                "{HEADER}\n{}",
+                include_str!("../../templates/laravel-rust/down.rs")
+            ),
+        );
         if app.request_context {
             add(
                 "src/request_context.rs",
@@ -1070,7 +1077,7 @@ fn lib_rs(app: &App) -> String {
         s.push_str("pub mod app_code;\n");
     }
     s.push_str(
-        "pub mod clock;\npub mod route_check;\npub mod errors;\npub mod own_stores;\npub mod php;\npub mod php_case;\npub mod php_tables;\npub mod php_version;\n",
+        "pub mod clock;\npub mod down;\npub mod route_check;\npub mod errors;\npub mod own_stores;\npub mod php;\npub mod php_case;\npub mod php_tables;\npub mod php_version;\n",
     );
     if app.filament_notifications {
         s.push_str("pub mod filament_notifications;\n");
@@ -2460,6 +2467,9 @@ fn app_rs(app: &App) -> String {
             "\n        // The SQLite file keeps the journal mode PHP gives it (src/sqlite.rs).\n        .with_config(|config, {env}| {{\n            let mode: Option<String> = {mode};\n            crate::sqlite::keep_journal_mode(\n                &mut config.database,\n                &config.app.base_path,\n                mode.as_deref(),\n            );\n        }})"
         );
     }
+    s.push_str(
+        "\n        // `php artisan down` closes this app too (src/down.rs).\n        .with_config(|config, env| crate::down::configure(config, env.get(\"COGNATE_DOWN_FILE\")))\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::down::closed);\n        })",
+    );
     s.push_str(&cors(&app.http.cors));
     // Laravel Rust refuses a `Host` that isn't the application's in production. PHP's
     // `TrustHosts` runs only where the app asks for it, and then the routes answer 501
