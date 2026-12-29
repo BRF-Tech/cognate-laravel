@@ -69,7 +69,7 @@ steps are the same; only the apps named differ.
 ```
 cargo cognate connector-table --php-facts php-facts.json \
                               --generated rust-app --generated go-app \
-                              [--placement placement.json] --out routes.json
+                              [--app <the PHP app>] [--placement placement.json] --out routes.json
 cognate-connector table sign  --in routes.json --out routes.signed.json \
                               --app php=unix:///run/php/app.sock \
                               --app rust=http://127.0.0.1:8081 --app go=http://127.0.0.1:8082

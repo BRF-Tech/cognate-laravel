@@ -90,6 +90,7 @@ the PHP binary that runs it for every child process; `--php` picks another.
 | `migrate` | `php artisan migrate --force` on the copy's empty SQLite database, so `model:show` sees columns; then the tenant migrations, one file at a time, on a second one (see [Tenant migrations](#tenant-migrations)) | warning; `model:show` sees the tables that did get created. A failed tenant migration is a warning naming the file, and the files after it still run |
 | `route:list` | `php artisan route:list --json`, then `route-wheres.php`, `providers.php`, `events.php`, `mass-assignment.php`, `blade-directives.php`, `macros.php` and `http-middleware.php` in the booted app | `laravel.routes` stays empty; a failure of one of the scripts is a warning (`laravel.providers`, `laravel.events`, `laravel.mass_assignment`, `laravel.blade_directives` or `laravel.macros` is left out), but one of `http-middleware.php` an error: `laravel.http_middleware` is left out, the stage is `partial`, and the generators answer 501 on every route |
 | `model:show` | `php artisan model:show <class> --json` for every non-abstract model, in parallel (`--jobs`); a second time against the tenant database when tenant migrations ran | a database error is retried once on the copy's SQLite connection (see below); otherwise the model is left out of `laravel.models` and the failure names it in `errors[].subject` |
+| `sources` | `source-files.php` in the booted app, twice: as a console command and as a web request start it; then the hashes of the files it lists, taken from the app itself | an error: `sources` is left out, and the generators warn that they can't tell whether the app has changed |
 | `lazy_loading` | only with `--run-tests` or `--lazy-loading-log` | `lazy_loading.recorded` stays `false` |
 
 Every stage runs even when an earlier one failed, and every failure is written to `errors[]`.
@@ -196,8 +197,8 @@ cache and the lazy-loading log.
 
 ### Run it again after every change
 
-`generate` and `connector-table` trust the file: they don't notice that a route, its middleware or a model changed
-after it was collected ([generate.md](generate.md)). Run `cognate-facts` before each of them.
+`generate` and `connector-table` stop when a route, its middleware, a model or a package changed after the file was
+collected, and name the files ([Sources](#sources)); `audit` warns. Run `cognate-facts` again, then generate and deploy.
 
 ### Run it with production's configuration
 
@@ -336,6 +337,8 @@ generated_at    UTC, ISO 8601
 generator       {package, version, php, phpstan, larastan, laravel}   versions from the copy's vendor;
                                                                      laravel: which major's CSRF rules the generated check takes
 app_root        the app directory as given (absolute)
+sources         {roots: [directory], read: {path: hash}, other: {path: hash}} (Sources, below); absent when
+                the stage failed, and in facts from before the field
 types
   summary       {functions, params, params_mixed, returns, returns_mixed, properties, properties_mixed}
   files[]       {path, params, params_mixed, returns, returns_mixed, properties, properties_mixed}
@@ -384,6 +387,28 @@ laravel
 lazy_loading    {recorded, violations[{model, relation, count}]}
 errors[]        {stage: phpstan|route:list|model:show|lazy_loading, message}
 ```
+
+### Sources
+
+`sources` says which state of the app the facts are of. A hash is the SHA-256 of a file, with CRLF line ends taken
+as LF, and a path is relative to the app: the same source has the same hashes on another machine, in another
+directory and in a Docker image.
+
+- `read` are the files the facts were taken from: `composer.json` and `composer.lock`, all PHP files of `bootstrap/`,
+  `config/` and `routes/`, the migrations, every file PHP loads to start the app, and those of the routes' actions and
+  form requests, the middleware, the event listeners and the models, with their parents and traits, wherever they are in
+  the app. When one of them changed, is gone, or has a new PHP file beside it, `generate` and `connector-table` stop.
+  So does a new file in any `Providers`, `Listeners`, `config` or `routes` directory.
+- `other` is the rest of the app's own PHP code (`roots`, from Composer's autoload map). The generators read it from
+  the source, so a change there is only a warning.
+
+`.env` files aren't read or listed, nor are `vendor/`, `storage/`, `bootstrap/cache/`, tests and Blade templates.
+`config/cognate-bridge.php` isn't either: the generators write it after the facts. A changed environment variable, or a
+file edited under `vendor/`, therefore goes unnoticed.
+
+`connector-table` has no app directory. It looks where the facts were taken (`app_root`), or in `--app <DIR>`. If
+neither is on the machine it only compares the facts with the generated apps' reports, and stops when an app was
+generated from facts of another state.
 
 Counting rules:
 
