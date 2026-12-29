@@ -1392,6 +1392,7 @@ too, under a comment of its own: for some requests there only PHP's router can t
   keeps the route, and the log has one warning. Restart the app after a PHP upgrade. Behind the connector the app sends
   the request back in the meantime; one whose body the connector doesn't hold gets a `503`. Without PHP nothing checks
   the version. The report lists these routes under `routes.php.of_version`.
+  When the version isn't told, the command counts the translated routes that are PHP's for that reason alone.
 - **Checked at the start.** What only the environment decides is the same for every request, so the app looks at it
   once and doesn't start without it: a database connection a setting names, and the queue connection its routes' jobs
   go to, with its tables. The error names the setting. Run `migrate` first; a command that doesn't serve skips the
@@ -1948,7 +1949,7 @@ The guards, each with its reason:
   through the app's functions and services; they stay `generated`. A route doesn't name a call it
   reaches only through a model event, an event listener, a queued job or a service provider's own
   code. An int's `number_format()` rounds nothing and isn't named. `~8.3.0` or `^8.4` in
-  composer.json removes the guard. A range that admits a version older than 8.3, or none, is a gap
+  composer.json, or `--php` with the version the app runs, removes the guard. A range that admits a version older than 8.3, or none, is a gap
   instead: those aren't measured. `number_format()` with a count of decimals past 32 bits stops on
   every range.
 - **A value whose answer PHP changed between 8.3 and 8.6**, when the app's PHP range admits versions

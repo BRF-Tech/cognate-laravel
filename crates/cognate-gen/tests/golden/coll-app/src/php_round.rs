@@ -127,7 +127,7 @@ pub enum Rounding {
 
 pub const ROUNDING: Rounding = Rounding::Both;
 pub const GAP: &str =
-    "PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it";
+    "PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it, or generate with `--php=` and the version the app runs (8.3 to 8.6)";
 
 /// The answer `of` gives with the app's rounding, or `None` where the versions it admits differ.
 pub fn answer<T>(of: impl Fn(Rounding) -> T, same: impl Fn(&T, &T) -> bool) -> Option<T> {

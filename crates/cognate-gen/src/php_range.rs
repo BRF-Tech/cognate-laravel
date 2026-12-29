@@ -396,7 +396,8 @@ impl Range {
             (true, false) => Ok(Rounding::Php83),
             (false, true) => Ok(Rounding::Php84),
             (true, true) => Ok(Rounding::Both(format!(
-                "PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `{text}` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it"
+                "PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `{text}` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it, or {TOLD} and the version the app runs ({})",
+                list(minors)
             ))),
             (false, false) => unknown(),
         }
@@ -481,6 +482,9 @@ impl Range {
         })
     }
 }
+
+/// What a reason says that naming the app's PHP version removes ([`Rounding::Both`]).
+pub const TOLD: &str = "generate with `--php=`";
 
 /// The reason in the runtime templates of an app whose range isn't known (`php_round.rs`,
 /// `phprt/round.go`): [`Rounding::Both`]'s takes its place.
@@ -807,6 +811,13 @@ mod tests {
         assert!(
             matches!(declared("^8.3").rounding(), Ok(Rounding::Both(why)) if why.contains("`^8.3`"))
         );
+        // It names the versions the range admits, for `--php`.
+        for (text, runs) in [("^8.3", "(8.3 to 8.6)"), ("~8.3.0 || ~8.4.0", "(8.3, 8.4)")] {
+            assert!(
+                matches!(declared(text).rounding(), Ok(Rounding::Both(why)) if why.contains("`--php=`") && why.contains(runs)),
+                "{text}"
+            );
+        }
         for text in ["^8.2", "~8.2.0", ">=9"] {
             let why = declared(text).rounding().unwrap_err();
             assert!(why.contains(text), "{text}: {why}");

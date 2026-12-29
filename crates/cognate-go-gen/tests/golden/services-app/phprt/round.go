@@ -139,7 +139,7 @@ const (
 )
 
 const appRounding = roundsBoth
-const roundingGap = "PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it"
+const roundingGap = "PHP 8.3 and PHP 8.4 round this number differently, and the app's PHP range `^8.3` (composer.json require.php) admits both; `~8.3.0` or `^8.4` settles it, or generate with `--php=` and the version the app runs (8.3 to 8.6)"
 
 // roundFor is round() on the PHP versions of `versions`, and whether they answer alike: `-0.0` and
 // `0.0` are two answers.
