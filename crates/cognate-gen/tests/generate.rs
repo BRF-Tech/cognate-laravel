@@ -13161,12 +13161,12 @@ fn a_database_queue_has_its_own_tables() {
         &["batch_id", "job_id", "status"],
     ));
     tables.push(table("other_jobs", &["id"]));
-    for name in [
-        "cognate_sessions",
-        "cognate_go_cache",
-        "cognate_cache_locks",
+    for (name, time) in [
+        ("cognate_sessions", "last_activity"),
+        ("cognate_go_cache", "expiration"),
+        ("cognate_cache_locks", "expiration"),
     ] {
-        tables.push(table(name, &["id"]));
+        tables.push(table(name, &["id", time]));
     }
     let saved = tempfile::tempdir().unwrap();
     let path = saved.path().join("schema.json");
@@ -13207,6 +13207,37 @@ fn a_database_queue_has_its_own_tables() {
     // An app that has no job has none of it.
     let got = cognate_gen::generate(&options("routes-app")).unwrap();
     assert!(!got.files.iter().any(|f| f.path.contains("queue")));
+}
+
+/// `DB_CACHE_TABLE=cognate_cache` in PHP: its times are integers, the generated app's aren't. Left out of the
+/// base schema it would be missing on a new database, and `migrate` can't make the app's own beside it.
+#[test]
+fn a_table_of_phps_with_the_name_of_the_apps_own_stops_the_generator() {
+    let mut opts = options("tx-app");
+    let cognate_gen::SchemaSource::File(path) = &opts.schema else {
+        panic!("the fixture's schema is a file");
+    };
+    let schema = std::fs::read_to_string(path).unwrap();
+    let saved = tempfile::tempdir().unwrap();
+    for (name, time) in [
+        ("cognate_cache", "expiration"),
+        ("cognate_go_cache_locks", "expiration"),
+        ("cognate_go_sessions", "last_activity"),
+    ] {
+        let mut schema: serde_json::Value = serde_json::from_str(&schema).unwrap();
+        schema["tables"].as_array_mut().unwrap().push(serde_json::json!({
+            "name": name,
+            "columns": [{"name": time, "type": "integer", "nullable": false}],
+            "primary_key": [], "indexes": [], "foreign_keys": [],
+        }));
+        let path = saved.path().join(format!("{name}.json"));
+        std::fs::write(&path, schema.to_string()).unwrap();
+        opts.schema = cognate_gen::SchemaSource::File(path);
+        let Err(error) = cognate_gen::generate(&opts) else {
+            panic!("{name} is no table of PHP's");
+        };
+        assert!(error.to_string().contains(&format!("`{name}`")), "{error}");
+    }
 }
 
 /// The environment chooses the connection when `config/queue.php` reads it from there: the
