@@ -83,7 +83,7 @@ func TestCORSAnswersAsTheAppsConfigSays(t *testing.T) {
 	}
 }
 
-// PHP adds neither security header, and the session's cookie has the PHP app's name.
+// PHP adds neither security header. The app's session isn't PHP's, and neither is its cookie's name.
 func TestAPageHasPHPsHeadersAndSessionCookie(t *testing.T) {
 	app := production(t)
 	res := httptest.NewRecorder()
@@ -97,7 +97,7 @@ func TestAPageHasPHPsHeadersAndSessionCookie(t *testing.T) {
 	for _, c := range res.Result().Cookies() {
 		names = append(names, c.Name)
 	}
-	if !slices.Contains(names, "harbour-session") {
+	if !slices.Contains(names, "app_go_session") || slices.Contains(names, "harbour-session") {
 		t.Errorf("the cookies are %v", names)
 	}
 }

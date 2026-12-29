@@ -73,7 +73,7 @@ async fn cors_answers_as_the_apps_config_says(app: laravel::Application) {
     }
 }
 
-/// PHP adds neither security header, and the session's cookie has the PHP app's name.
+/// PHP adds neither security header. The app's session isn't PHP's, and neither is its cookie's name.
 #[laravel::test(app = production)]
 async fn a_page_has_phps_headers_and_session_cookie(app: laravel::Application) {
     let response = app.request(Method::GET, "/flash/input").await;
@@ -86,5 +86,8 @@ async fn a_page_has_phps_headers_and_session_cookie(app: laravel::Application) {
         .iter()
         .map(|v| v.to_str().unwrap().split('=').next().unwrap())
         .collect();
-    assert!(cookies.contains(&"harbour-session"), "{cookies:?}");
+    assert!(
+        cookies.contains(&"app_rust_session") && !cookies.contains(&"harbour-session"),
+        "{cookies:?}"
+    );
 }

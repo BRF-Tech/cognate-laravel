@@ -290,6 +290,9 @@ phps_env() {
             [[ $answer == '{"parcel":1} 200' ]] || { cp "$out/$who-serve.log" "$out/said"; wrong "$who's page $i answers $(cut -c1-200 <<< "$answer")"; }
             same "$who's page $i"
         done
+        # A session cookie of its own name: the browser sends each app, and PHP, every cookie of the host.
+        i=$(awk '$6 ~ /[_-]session$/ { print $6 }' "$out/$who.jar" | sort | tr '\n' ' ')
+        [[ $i == "app_${who}_session " ]] || { : > "$out/said"; wrong "$who's session cookie is $i"; }
         [[ $(ask "select count(*) from ${prefix[$who]}sessions" 2> /dev/null) == 1 ]] || { : > "$out/said"; wrong "$who has no session of its own"; }
         sends "$who" 1 "$who-env-1,$who-env-2,$who-env-3"
         marks "$who-env-_" 3 "$who's worker with PHP's .env"
