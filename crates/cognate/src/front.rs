@@ -23,7 +23,7 @@ use percent_encoding::percent_decode_str;
 use serde_json::Value;
 
 use crate::error::BridgeError;
-use crate::forward::{ForwardRoute, client_of};
+use crate::forward::{ForwardRoute, client_of, names_another_host};
 
 /// The most of a body read before the choice: of a `POST`'s to find its `_method`, as the
 /// connector's, and of the one [`look_at_body`] gives.
@@ -137,10 +137,9 @@ impl FrontRoutes {
     pub async fn choose(&self, request: Request) -> laravel::Result<Request> {
         let http = request.into_http();
         let (parts, body) = http.into_parts();
-        // PHP answers no route's path to bytes that aren't UTF-8, and a whole address is no path: the
-        // check before PHP refuses both, whoever has the route.
-        let refused = normalized(parts.uri.path()).is_none()
-            || (parts.version < http::Version::HTTP_2 && parts.uri.authority().is_some());
+        // PHP answers no route's path to bytes that aren't UTF-8, nor an address with a host of its
+        // own: the check before PHP refuses both, whoever has the route.
+        let refused = normalized(parts.uri.path()).is_none() || names_another_host(&parts);
         let probe = Request::from_http(http::Request::from_parts(parts, Body::empty()));
         if refused && self.0.iter().any(|r| r.route.php || r.route.looked_at) {
             return Ok(with_body(

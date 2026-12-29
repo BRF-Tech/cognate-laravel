@@ -855,6 +855,134 @@ async fn php_request_guard_checks_the_shared_grants_hosts_and_codings() {
 }
 
 #[tokio::test]
+async fn a_whole_address_reaches_php_only_with_the_same_host_header() {
+    let (server, url) = server().await;
+    let bridge = bridge(&url);
+    let whole = |target| request("GET", target);
+    let own = "http://app.example.com/panel/echo";
+    let secure = "https://app.example.com/panel/echo";
+    for (target, same) in [
+        (own, "app.example.com"),
+        (own, "APP.example.com"),
+        ("http://APP.example.com/panel/echo", "app.example.com"),
+        (own, "app.example.com:80"),
+        ("http://app.example.com:80/panel/echo", "app.example.com"),
+        ("http://app.example.com:81/panel/echo", "app.example.com:81"),
+        (secure, "app.example.com"),
+        (secure, "app.example.com:443"),
+        ("https://app.example.com:443/panel/echo", "app.example.com"),
+    ] {
+        let answer = bridge
+            .forward(send(whole(target).header("host", same), body(b"")))
+            .await;
+        assert!(answer.is_ok(), "{target} {same}: {}", answer.unwrap_err());
+    }
+    let sent = server.requests.load(Ordering::SeqCst);
+    for (target, hosts) in [
+        (own, &[][..]),
+        (own, &["other.example.com"]),
+        (own, &["app.example.com:81"]),
+        (own, &["app.example.com:443"]),
+        (secure, &["app.example.com:80"]),
+        ("http://app.example.com:81/panel/echo", &["app.example.com"]),
+        (own, &["app.example.com", "app.example.com"]),
+        (own, &["app.example.com", "other.example.com"]),
+        ("http://other.example.com/panel/echo", &["app.example.com"]),
+        ("http://me@app.example.com/panel/echo", &["app.example.com"]),
+        (
+            "http://me@app.example.com/panel/echo",
+            &["me@app.example.com"],
+        ),
+    ] {
+        let builder = hosts
+            .iter()
+            .fold(whole(target), |builder, host| builder.header("host", *host));
+        let answer = bridge.forward(send(builder, body(b""))).await;
+        assert!(
+            matches!(answer, Err(BridgeError::Refused { status: 400, .. })),
+            "{target} {hosts:?}"
+        );
+    }
+    // The client's connection is plain, whatever the request line says.
+    for (target, plain) in [
+        (own, true),
+        (secure, false),
+        ("ftp://app.example.com/panel/echo", false),
+    ] {
+        let mut request = send(whole(target).header("host", "app.example.com"), body(b""));
+        let client = request.extensions_mut().get_mut::<ForwardClient>().unwrap();
+        client.secure = false;
+        assert_eq!(bridge.forward(request).await.is_ok(), plain, "{target}");
+    }
+    assert_eq!(server.requests.load(Ordering::SeqCst), sent + 1);
+}
+
+/// Through a whole Laravel Rust app: only a trusted proxy makes a request secure for PHP.
+#[cfg(feature = "laravel")]
+#[tokio::test]
+async fn only_a_trusted_proxy_makes_a_request_secure_for_php() {
+    use laravel::testing::prelude::*;
+
+    let (server, url) = server().await;
+    let app = |proxies: &'static str| {
+        let bridge = Arc::new(bridge(&url));
+        laravel::Application::configure()
+            .replace_env(laravel::config::Env::from_iter([
+                ("APP_KEY", APP_KEY),
+                ("APP_ENV", "testing"),
+            ]))
+            .with_services(move |app| {
+                let bridge = Arc::clone(&bridge);
+                app.singleton_as(move |_| {
+                    let bridge = Arc::clone(&bridge);
+                    async move { Ok(bridge as Arc<dyn PhpBridge>) }
+                });
+            })
+            .with_routing(|routing, _| {
+                routing.routes(|route| cognate::forward_routes(route, &["/panel".to_owned()]));
+            })
+            .with_middleware(move |middleware, _| {
+                middleware.try_trust_proxies([proxies]).unwrap();
+            })
+            .create()
+    };
+    let (direct, proxied) = (app("192.0.2.1"), app("127.0.0.1"));
+    let (plain, secure) = (
+        "http://app.example.com/panel/echo",
+        "https://app.example.com/panel/echo",
+    );
+    // The app, the request line, X-Forwarded-Proto, and the scheme PHP gets or a refusal.
+    for (app, target, forwarded, proto) in [
+        (&direct, plain, None, Some("http")),
+        (&direct, plain, Some("https"), Some("http")),
+        (&direct, secure, None, None),
+        (&direct, secure, Some("https"), None),
+        (&proxied, plain, None, Some("http")),
+        (&proxied, plain, Some("https"), Some("https")),
+        (&proxied, secure, Some("https"), Some("https")),
+        (&proxied, secure, Some("http"), None),
+        (&proxied, secure, None, None),
+    ] {
+        let before = server.requests.load(Ordering::SeqCst);
+        let mut request = app.get(target);
+        if let Some(forwarded) = forwarded {
+            request = request.header("x-forwarded-proto", forwarded);
+        }
+        let response = request.await;
+        let sent = server.requests.load(Ordering::SeqCst) - before;
+        let case = format!("{target} {forwarded:?} {proto:?}: {}", response.text());
+        match proto {
+            Some(proto) => {
+                assert_eq!((response.status().as_u16(), sent), (201, 1), "{case}");
+                let echoed: Value = serde_json::from_str(&response.text()).unwrap();
+                assert_eq!(echoed["envelope"]["proto"], proto, "{case}");
+            }
+            None => assert_eq!((response.status().as_u16(), sent), (400, 0), "{case}"),
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_method_that_a_route_names_reaches_php() {
     let (_server, url) = server().await;
     let mut config = BridgeConfig::new(&url).forwarding(["/panel"]);

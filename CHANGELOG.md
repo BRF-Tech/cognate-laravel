@@ -57,7 +57,7 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
 - A refused forwarded request gets an empty `400`, `405`, `413`, `415` or `501`. The log names the rule and the route, never a
   value the client sent.
 - A request for PHP with a method no PHP route has gets `405`. One with a host that isn't a host name, a path that isn't
-  UTF-8, a whole address in the request line, or two of a header that has one value, such as `Authorization`, gets `400`.
+  UTF-8, a whole address in the request line (in Rust, one the Host header doesn't repeat), or two of a header that has one value, such as `Authorization`, gets `400`.
   One with another `Transfer-Encoding` than `chunked` gets `501`. Rust, Go and PHP decide the same, also for multipart
   bodies: a file or field name with a NUL or bytes that aren't UTF-8, and a part with more than 16 KiB of headers, get
   `400`. [The rules](docs/php-request-guard.md#body-decisions).

@@ -89,7 +89,12 @@ PHP is asked, and the answer isn't a 400.
 
 Answer 400 to a request line with a whole address (`GET http://app.example.com/ HTTP/1.1`), which
 clients send only to a proxy. It names a host next to the Host header, and Go's server drops that
-header, so nothing can compare the two.
+header, so nothing can compare the two. The Rust client has both, and answers 400 unless one Host header
+names the same host: requests in a Laravel Rust app's own tests are written that way. It also answers 400
+to `https://` there, unless a trusted proxy's `X-Forwarded-Proto` says `https`: the server itself is
+plain HTTP, and PHP must not take the client's word. So with an `https://` `APP_URL`, a test of a route
+PHP answers trusts `127.0.0.1` as a proxy and sends that header. On the routes the app answers itself, Laravel Rust's
+own `is_secure()` stays as it is, and believes the request line.
 
 ## Header decisions
 

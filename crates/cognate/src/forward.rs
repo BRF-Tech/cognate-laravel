@@ -164,6 +164,37 @@ fn connection_listed(headers: &HeaderMap) -> Vec<String> {
         .collect()
 }
 
+/// Whether the request line has a whole address (`GET http://app.example.com/ HTTP/1.1`) that the
+/// one Host header doesn't repeat, but for the scheme's own port. HTTP/2 has just the one host. Laravel Rust's own test requests
+/// have a whole address, with the Host header of the same host.
+pub(crate) fn names_another_host(parts: &http::request::Parts) -> bool {
+    let Some(authority) = parts.uri.authority() else {
+        return false;
+    };
+    let port: &[u8] = if parts.uri.scheme() == Some(&http::uri::Scheme::HTTPS) {
+        b":443"
+    } else {
+        b":80"
+    };
+    let bare = |host: &[u8]| host.strip_suffix(port).unwrap_or(host).to_ascii_lowercase();
+    let mut hosts = parts.headers.get_all(header::HOST).iter();
+    let same = hosts
+        .next()
+        .is_some_and(|host| bare(host.as_bytes()) == bare(authority.as_str().as_bytes()))
+        && hosts.next().is_none();
+    parts.version < http::Version::HTTP_2 && !same
+}
+
+/// Whether the request line says `https://`, or a scheme that isn't HTTP's, where the request came
+/// on plain HTTP: the client writes that line, and PHP must not take its word.
+fn names_another_scheme(parts: &http::request::Parts, secure: bool) -> bool {
+    parts.version < http::Version::HTTP_2
+        && parts
+            .uri
+            .scheme_str()
+            .is_some_and(|scheme| scheme != "http" && !(secure && scheme == "https"))
+}
+
 /// Sends a browser request to the PHP app and returns its streamed answer.
 pub(crate) async fn send(
     bridge: &HttpBridge,
@@ -209,9 +240,16 @@ pub(crate) async fn send(
         report("method");
         return Err(error);
     }
-    // A whole address names a host of its own next to the Host header. HTTP/2 has just the one.
-    let whole = parts.version < http::Version::HTTP_2 && parts.uri.authority().is_some();
-    if whole && !config.forward_guard.disabled {
+    let client = parts
+        .extensions
+        .get::<ForwardClient>()
+        .cloned()
+        .ok_or_else(|| {
+            BridgeError::config("a forwarded request needs a ForwardClient in its extensions")
+        })?;
+    if !config.forward_guard.disabled
+        && (names_another_host(&parts) || names_another_scheme(&parts, client.secure))
+    {
         report("target");
         return Err(BridgeError::refused(400, "target"));
     }
@@ -223,13 +261,6 @@ pub(crate) async fn send(
         ));
     }
 
-    let client = parts
-        .extensions
-        .get::<ForwardClient>()
-        .cloned()
-        .ok_or_else(|| {
-            BridgeError::config("a forwarded request needs a ForwardClient in its extensions")
-        })?;
     let mut contexts = parts
         .extensions
         .get::<ForwardContexts>()
@@ -529,14 +560,25 @@ impl<B: Body + Unpin> Body for PermitBody<B> {
 
 /// The client of a Laravel Rust request: its address (behind trusted proxies, the one they
 /// report), scheme and host.
+///
+/// The scheme is `https` only when a trusted proxy's `X-Forwarded-Proto` says so. Laravel Rust serves
+/// plain HTTP, and its own `is_secure` also believes an `https://` in the request line or in HTTP/2's
+/// `:scheme`, which any client can write.
 #[cfg(feature = "laravel")]
 #[must_use]
 pub fn client_of(request: &laravel::http::Request) -> ForwardClient {
     let origin = request.origin();
-    let (secure, host) = match origin.split_once("://") {
-        Some((scheme, host)) => (scheme == "https", host.to_owned()),
-        None => (false, origin),
+    let host = match origin.split_once("://") {
+        Some((_, host)) => host.to_owned(),
+        None => origin,
     };
+    // The kernel has removed the header of a proxy that isn't trusted.
+    let secure = request
+        .headers()
+        .get("x-forwarded-proto")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(',').map(str::trim).next())
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https"));
 
     ForwardClient {
         ip: request.ip(),
