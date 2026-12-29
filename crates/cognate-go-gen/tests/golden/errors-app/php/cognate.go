@@ -10,10 +10,13 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/web"
 )
@@ -116,12 +119,18 @@ type cognateChecked struct {
 	page, unprepared bool
 }
 
-// RouteCheck is the route check, and then the check of the request's body before the route's
-// middleware read it (parseCheck, php/input.go).
-var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+// Answered says the route claim has nothing left to check: a route check ran, or the request goes
+// back to the connector before one.
+func Answered(r *web.Request) {
 	if h, ok := r.Context().Value(cognateCheckedKey{}).(*cognateChecked); ok {
 		h.done = true
 	}
+}
+
+// RouteCheck is the route check, and then the check of the request's body before the route's
+// middleware read it (parseCheck, php/input.go).
+var RouteCheck = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+	Answered(r)
 	claim, claimed := cognateClaim(r.Request)
 	own := cognateOwn(r)
 	matched := ""
@@ -298,9 +307,7 @@ func cognateUnmatched(r *web.Request) *web.Response {
 	if !claimed {
 		return nil
 	}
-	if h, ok := r.Context().Value(cognateCheckedKey{}).(*cognateChecked); ok {
-		h.done = true
-	}
+	Answered(r)
 	log.Printf("cognate-go: %s %s answered 409 route_mismatch: the connector named %q, this app matched no route (php/routing.go)", r.Method, r.URL.Path, claim)
 
 	return cognateAnswer(r.Request, claim, "")
@@ -312,6 +319,56 @@ func cognateUnmatched(r *web.Request) *web.Response {
 // Laravel Go's router answered it (routerOptions). Every response a route answered, and Laravel
 // Go's router's own answers, get PHP's cache headers here (routeCacheHeaders).
 var RouteClaim = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+	body := r.Body
+	response := routeClaim(r, next)
+	if body != nil && response != nil && response.Header.Get(cognateDirective) != "" {
+		readOut(r, body, cognateBodyMax(), cognateBodyTime())
+	}
+
+	return response
+})
+
+// cognateBodyMax is the largest body the bridge forwards, in bytes.
+func cognateBodyMax() int64 {
+	if n, err := strconv.ParseInt(os.Getenv("COGNATE_BRIDGE_FORWARD_MAX_BODY"), 10, 64); err == nil && n > 0 {
+		return n
+	}
+
+	return 64 << 20
+}
+
+// cognateBodyTime is COGNATE_BRIDGE_TIMEOUT, as the bridge reads it.
+func cognateBodyTime() time.Duration {
+	if n, err := strconv.ParseFloat(os.Getenv("COGNATE_BRIDGE_TIMEOUT"), 64); err == nil && n > 0 && n < 1e9 {
+		return time.Duration(n * float64(time.Second))
+	}
+
+	return 10 * time.Second
+}
+
+// readOut reads what is left of the body of a request the connector gets back: a server that closes
+// the connection on it could take the answer along. At most max bytes, no read begins once within
+// has passed, and one that waits ends with SERVER_BODY_TIMEOUT. The rest stays unread, and the
+// connection closes after the answer.
+func readOut(r *web.Request, body io.Reader, max int64, within time.Duration) {
+	if r.ContentLength > max {
+		return
+	}
+	limits := r.Limits()
+	limits.Body, limits.Uploads = max, max
+	r.SetLimits(limits)
+	until := time.Now().Add(within)
+	part := make([]byte, 32<<10)
+	for left := max; left > 0 && time.Now().Before(until); {
+		n, err := body.Read(part[:min(left, int64(len(part)))])
+		if err != nil {
+			return
+		}
+		left -= int64(n)
+	}
+}
+
+func routeClaim(r *web.Request, next web.Next) *web.Response {
 	claim, claimed := cognateClaim(r.Request)
 	if !claimed && BehindConnector() {
 		log.Printf("cognate-go: %s %s answered 409 route_mismatch: no X-Cognate-Route behind the connector (php/cognate.go)", r.Method, r.URL.Path)
@@ -329,7 +386,7 @@ var RouteClaim = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Res
 	routeCacheHeaders(r, h, response)
 
 	return response
-})
+}
 
 // routeCacheHeaders gives PHP's cache headers (PrepareCacheHeaders), once per response, to every
 // response a route answered (a rendered error's too) and to Laravel Go's router's own answers (a

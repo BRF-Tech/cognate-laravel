@@ -12,6 +12,7 @@
 //! handlers' islands as the typed tree of [`php_ir`], the `withExceptions` callbacks as that of
 //! [`error_ir`]); a [`target`] writes code for one Laravel Rust release.
 
+pub mod asks;
 pub mod attributes;
 pub mod blade;
 pub mod body;
@@ -27,6 +28,7 @@ pub mod diff_coverage;
 pub mod disks;
 pub mod dont_flash;
 pub mod dynamic;
+pub mod effects;
 pub mod enums;
 pub mod error_ir;
 pub mod error_pages;
@@ -41,6 +43,7 @@ mod hooks;
 pub mod http_middleware;
 pub mod http_settings;
 pub mod inputs;
+mod int_range;
 pub mod ir;
 pub mod lang;
 pub mod late;
@@ -52,6 +55,8 @@ pub mod models;
 pub mod mysql;
 mod mysql_queries;
 pub mod names;
+mod number_use;
+mod open_stops;
 /// Not an API: public only for the two commands, which run all of `generate` on it.
 #[doc(hidden)]
 pub mod own_stack;
@@ -65,9 +70,37 @@ pub mod php_args;
 mod php_case;
 pub mod php_ir;
 pub mod php_range;
+pub mod php_routes;
 /// The generated crate's PHP rules that differ between versions, as the translator needs them.
 #[path = "../templates/laravel-rust/php_version.rs"]
 mod php_version;
+/// The generated crate's sums of a column, tested here.
+#[cfg(test)]
+mod php_sums {
+    include!("../templates/laravel-rust/php_sums.rs");
+
+    #[test]
+    fn a_column_holds_its_sum_or_says_why() {
+        assert_eq!(sum_to_save(40, 2, false, 64), Ok(42));
+        assert_eq!(sum_to_save(i64::MIN, 1, true, 64), Ok(i64::MIN));
+        let past = 9_223_372_036_854_775_808.0;
+        for (a, b, minus, bits, why) in [
+            (i64::MAX, 1, false, 64, Unsaved::Float(past)),
+            (-2, i64::MAX, true, 64, Unsaved::Float(-past)),
+            (i64::MAX, i64::MIN, true, 64, Unsaved::Float(past * 2.0)),
+            (
+                i64::from(i32::MAX),
+                1,
+                false,
+                32,
+                Unsaved::Range(1 << 31, "integer"),
+            ),
+            (-32_768, 1, true, 16, Unsaved::Range(-32_769, "smallint")),
+        ] {
+            assert_eq!(sum_to_save(a, b, minus, bits), Err(why));
+        }
+    }
+}
 pub mod queue_redis;
 pub mod queue_sites;
 mod relation_keys;
@@ -78,10 +111,15 @@ pub mod route_conditions;
 pub mod route_order;
 pub mod routes;
 pub mod schema;
+mod service_stops;
 pub mod services;
+pub mod sifted;
+#[cfg(test)]
+mod stop_sites;
 pub mod target;
 mod tenancy;
 pub mod unparsed;
+pub mod untraced;
 pub mod uri;
 pub mod view_files;
 pub mod view_ns;
@@ -139,6 +177,34 @@ pub enum SchemaSource {
     },
 }
 
+/// What becomes of a route that may answer 501 (`--untranslated`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Untranslated {
+    /// PHP answers it, through the bridge ([`php_routes`]).
+    #[default]
+    Php,
+    /// The generated app answers it, with the 501: for an app that runs without PHP, and to see
+    /// what is missing.
+    Stub,
+}
+
+impl Untranslated {
+    /// The option's value, `php` or `501`.
+    ///
+    /// # Errors
+    ///
+    /// Any other text.
+    pub fn from_option(value: &str) -> std::result::Result<Self, String> {
+        match value {
+            "php" => Ok(Self::Php),
+            "501" => Ok(Self::Stub),
+            other => Err(format!(
+                "--untranslated takes `php` or `501`, not `{other}`"
+            )),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Options {
     pub app_dir: PathBuf,
@@ -157,6 +223,11 @@ pub struct Options {
     /// The `web` routes keep PHP's session through the bridge, though nothing the generated app
     /// answers needs it: some of the app's pages stay in PHP, and a visitor has one login.
     pub php_session: bool,
+    /// Who answers the routes that may answer 501.
+    pub untranslated: Untranslated,
+    /// The one PHP version the PHP app runs (`--php`): the generated code does what it does where
+    /// the versions composer.json admits differ.
+    pub php: Option<php_range::Minor>,
 }
 
 /// What `generate` produces: the files and the report. Nothing is written yet.
@@ -169,11 +240,14 @@ pub struct Generated {
 /// What the decisions found, before any target writes code: the release-independent IR, the
 /// report (its `target` is filled in by [`render`]) and the review list. A second target renders
 /// the same analysis.
+#[derive(Clone)]
 pub struct Analysis {
     pub app: ir::App,
     pub report: Report,
     /// `cognate/review.json`, when the review list isn't empty.
     pub review: Option<OutFile>,
+    /// The portable request policy shared by all PHP forwarders and the receiver.
+    pub forward_guard: Option<OutFile>,
     pub schema: schema::DbSchema,
 }
 
@@ -211,22 +285,39 @@ pub fn generate_with(
     facts: facts::Facts,
     db: schema::DbSchema,
 ) -> Result<Generated> {
-    let analysis = analyze_with_models(options, facts, db, ModelRules::Rust)?;
+    let front = php_routes::Front {
+        name: "rust",
+        http: None,
+        reads_all: false,
+    };
+    let analyze =
+        |options: &Options, facts, db| analyze_with_models(options, facts, db, ModelRules::Rust);
+    php_routes::settle(options, facts, db, front, &analyze, &render_rust)
+}
+
+/// [`render`] for this version's target, with what only the rendered code says in the report.
+fn render_rust(analysis: Analysis) -> Generated {
     let not_here = analysis.app.rust_order.not_here.clone();
     let guards = guards::found(&analysis.app, &Default::default(), &|unit| {
         not_here.iter().any(|(id, _)| id == unit)
     });
     let queues = queue_sites::readiness(&analysis.app);
     let late = late::found(&analysis.app, None);
+    let effects = if analysis.app.bridge.leaves_routes {
+        effects::stops(&analysis.app, None)
+    } else {
+        Default::default()
+    };
     let mut generated = render(analysis, &target::default_target());
     route_order_notes(&mut generated, &not_here);
     guards::note(&mut generated.report, &guards);
     late::note(&mut generated.report, &late);
+    effects::note(&mut generated.report, &effects);
     if !queues.is_empty() {
         queue_sites::note(&mut generated.report, &queues);
         generated.report.finish();
     }
-    Ok(generated)
+    generated
 }
 
 /// The routes the Laravel Rust target answers with 501 because it can't keep PHP's order for
@@ -289,10 +380,12 @@ pub fn render(analysis: Analysis, target: &dyn Target) -> Generated {
         app,
         mut report,
         review,
+        forward_guard,
         schema,
     } = analysis;
     let mut files = target.render(&app);
     files.extend(review);
+    files.extend(forward_guard);
     report.known_differences = target.known_differences(&app);
     report.target = report::Target {
         id: target.id(),
@@ -322,11 +415,18 @@ fn analyze_with_models(
     db: schema::DbSchema,
     rules: ModelRules,
 ) -> Result<Analysis> {
+    if let Some(minor) = options.php {
+        facts.php_range = facts.php_range.settled(minor)?;
+    }
     let driver = db.database()?;
     facts.mysql = driver == ir::Driver::MySql;
+    facts.php_answers = options.untranslated == Untranslated::Php;
+    let generated_tables = db.generated_tables();
     let mysql = if driver == ir::Driver::MySql {
+        let mut own = db.clone();
+        own.tables.retain(|t| !generated_tables.contains(&t.name));
         Some(ir::MySqlMigration {
-            statements: mysql::ddl(&db)?,
+            statements: mysql::ddl(&own)?,
             settings: config::mysql_settings(&facts)?,
             rule_values: mysql::rule_values(facts.laravel_version.as_deref()),
         })
@@ -654,7 +754,8 @@ fn analyze_with_models(
     coverage.expressions_total += svc.coverage.expressions_total;
     coverage.expressions_translated += svc.coverage.expressions_translated;
 
-    // The base migration: every table of the default schema except Laravel's own `migrations`.
+    // The base migration: every table of the default schema except Laravel's own `migrations` and the
+    // queue's of an app that was generated before.
     let default_schema = db.schemas.first().cloned();
     let mut migration = ir::Migration {
         mysql,
@@ -675,6 +776,13 @@ fn analyze_with_models(
             ));
             continue;
         }
+        if generated_tables.contains(&t.name) {
+            migration.skipped.push((
+                t.name.clone(),
+                "a table of a generated app's own, which that app's migration makes".to_owned(),
+            ));
+            continue;
+        }
         migration.tables.push(t.clone());
     }
     for v in &db.views {
@@ -692,7 +800,11 @@ fn analyze_with_models(
     let mut mig = Unit::new(
         Kind::Migration,
         "migration:base",
-        if migration.skipped.iter().any(|(t, _)| t != "migrations") {
+        if migration
+            .skipped
+            .iter()
+            .any(|(t, _)| t != "migrations" && !generated_tables.contains(t))
+        {
             Status::Partial
         } else {
             Status::Generated
@@ -861,11 +973,17 @@ fn analyze_with_models(
         http: facts.http_settings.clone(),
         flash_readers: r.flash_readers.clone(),
         session_writers: r.session_writers.clone(),
+        session_stops: Vec::new(),
         tokens: r.own_tokens.then(|| tokens.ok()).flatten(),
         validates_first: r.validates_first.clone(),
     };
     // The calls that round a float, when the app's PHP versions round some differently.
     app.guards = guards::read(&facts, &app, &units);
+    app.bridge.leaves_routes = options.untranslated == Untranslated::Php;
+    if app.bridge.leaves_routes {
+        app.bridge.untraced = untraced::found(&app);
+    }
+    app.bridge.php = options.php.map(|(major, minor)| format!("{major}.{minor}"));
     let mut review_items = r.review;
     if php_session && let Some(item) = csrf::review(&app.csrf) {
         review_items.push(item);
@@ -890,6 +1008,44 @@ fn analyze_with_models(
     if facts.audit.is_none() {
         warnings.push("no audit.json given: package routes and config files are recognised by namespace and name only".to_owned());
     }
+    let forward_guard = facts.forward_guard.as_ref().map(|policy| {
+        for kind in ["raw", "uploads", "headers", "warnings"] {
+            if let Some(entries) = policy[kind].as_array() {
+                for entry in entries.iter().filter_map(|v| v.as_str()) {
+                    warnings.push(format!("PHP request guard ({kind}): {entry}"));
+                }
+            }
+        }
+        // A prefix has no matched ID. Preserve router order, including earlier
+        // routes with no permissions, and share the connector's compiled patterns.
+        let mut policy = policy.clone();
+        if policy.get("raw").is_some() || policy.get("uploads").is_some() {
+            let mut ordered: Vec<_> = facts.routes.iter().collect();
+            ordered.sort_by_key(|r| r.order.unwrap_or(usize::MAX));
+            policy["routes"] = serde_json::Value::Array(
+                ordered
+                    .into_iter()
+                    .map(|r| {
+                        let domain = r.domain.as_deref();
+                        let compiled = connector::compile(&r.uri, domain, &r.wheres);
+                        serde_json::json!({
+                            "id": connector::route_id(&r.methods, domain, &r.uri),
+                            "methods": r.methods,
+                            "regex": compiled.regex,
+                            "host_regex": compiled.host_regex,
+                            "scheme": r.scheme,
+                            "approx": !compiled.approx.is_empty(),
+                        })
+                    })
+                    .collect(),
+            );
+        }
+        OutFile {
+            path: "cognate/forward-guard.json".to_owned(),
+            contents: serde_json::to_string_pretty(&policy).expect("JSON policy") + "\n",
+        }
+    });
+    app.bridge.forward_policy = forward_guard.as_ref().map(|f| f.contents.clone());
     let deferred = deferred(&facts);
     let mut report = Report {
         schema: report::SCHEMA,
@@ -950,6 +1106,7 @@ fn analyze_with_models(
         app,
         report,
         review: review_file,
+        forward_guard,
         schema: db,
     })
 }
@@ -1220,6 +1377,7 @@ pub fn write(generated: &Generated, app_dir: &Path, out: &Path) -> Result<Vec<Pa
         let mut stale = Vec::new();
         for rel in [
             "cognate/bridge-adapters.json",
+            "cognate/forward-guard.json",
             "cognate/php/cognate-bridge.php",
         ] {
             if generated.files.iter().any(|file| file.path == rel) {
@@ -1322,6 +1480,9 @@ pub fn summary(report: &Report) -> String {
             "forwarded to PHP: {} (PHP answers these routes; none is counted as complete)",
             r.forwarded
         );
+    }
+    if let Some(p) = &r.php {
+        s.push_str(&php_routes::summary(p));
     }
     let c = &report.coverage;
     let _ = writeln!(

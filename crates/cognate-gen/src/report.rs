@@ -474,6 +474,45 @@ pub struct RouteSummary {
     pub stub_categories: BTreeMap<String, usize>,
     /// Route-level gaps: what keeps a route out of the router or makes its chain a stub.
     pub route_gaps: Vec<RouteGap>,
+    /// What is left to PHP because it may answer 501 (`php_routes.rs`); none with
+    /// `--untranslated=501`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub php: Option<PhpRoutes>,
+}
+
+/// The routes left to PHP, and the ones that may answer 501 all the same.
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct PhpRoutes {
+    /// The routes PHP answers, those under a package's forwarded prefix apart.
+    pub routes: usize,
+    /// Those of them that are translated, each with why it is PHP's all the same.
+    pub translated: Vec<RouteWhy>,
+    /// The app's own routes PHP lists too: those of `looked_at`, and those that share a path with
+    /// one PHP gets requests of, where only PHP's router can tell some requests apart.
+    pub listed_too: Vec<String>,
+    /// The app's own routes whose requests PHP may still get: the ones whose input only it can
+    /// judge, and the ones the code stops at before it did anything.
+    pub looked_at: Vec<String>,
+    /// The PHP version `--php` named, whose behaviour the code has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// Those of `looked_at` whose code depends on that version, each with why: PHP gets their
+    /// requests until it says that it runs it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub of_version: Vec<RouteWhy>,
+    /// The app's own routes whose code may stop where only PHP knows the answer, each with why. PHP
+    /// answers such a request from the start: the code did nothing before that can't be taken back.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub may_stop: Vec<RouteWhy>,
+    /// The app's own routes that may answer 501 with PHP connected, each with why.
+    pub may_answer_501: Vec<RouteWhy>,
+}
+
+/// A route, by its ID in the connector's table, with reasons.
+#[derive(Debug, Clone, Serialize)]
+pub struct RouteWhy {
+    pub route: String,
+    pub why: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

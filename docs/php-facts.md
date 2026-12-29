@@ -9,7 +9,8 @@ PHP can produce come from `vendor/bin/cognate-facts`, a command in the Composer 
   Eloquent attribute and relation reads with Larastan's types;
 - **routes** from `php artisan route:list --json`, with what `route:list` doesn't print: each
   route's `where()` constraints, the order the router tries it in, its scheme restriction
-  (`scheme`: `http` or `https` from the route's action, or null), its `defaults()` in the order
+  (`scheme`: `http` or `https` from the route's action, or null), whether it takes the session's lock
+  (`session_lock`, there only when true: `->block()`, or `session.block` in the configuration), its `defaults()` in the order
   the route set them (`defaults`: `[key, value]` pairs, a value that isn't a scalar or null
   written as `{"type": ..}`; the router passes them to the action after the path's parameters)
   and its middleware with every group and alias resolved as the router runs it
@@ -60,7 +61,7 @@ Install the package in the app as a development dependency. Name the version, be
 pick a beta by itself:
 
 ```sh
-composer require --dev brf-tech/cognate-laravel:0.1.0-beta.1
+composer require --dev brf-tech/cognate-laravel:0.1.0-beta.2
 php vendor/bin/cognate-facts . --out php-facts.json
 ```
 
@@ -336,7 +337,9 @@ types
   symbols[]     {kind: method|function|property, class, name, file, line, params[{name, type, native}], return}
 laravel
   routes        route:list --json, plus per route: wheres {param: regex} and order (the
-                position PHP tries it at; fallback routes last)
+                position PHP tries it at; fallback routes last);
+                a part of the uri computed from APP_KEY is a placeholder (generate.md,
+                "Paths computed from APP_KEY")
   models[]      {class, raw}   raw = model:show --json, as it is
   providers[]   the app's own service providers (not `vendor/`'s) the booted app loaded, in
                 registration order: their register() ran in this order, then their boot();

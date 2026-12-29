@@ -361,7 +361,7 @@ func pushJob(r *web.Request, job Job, target queueTarget, send JobSend) error {
 
 // unsentDriver is the 501 of a queue driver the generated code hasn't got.
 func unsentDriver(target queueTarget) error {
-	return NotTranslatedHere("a job on the queue connection `" + target.name + "` (driver `" + target.driver + "`): the Go target sends jobs on the `sync`, `database` and `redis` drivers")
+	return NotTranslatedHere("a job on the queue connection `" + target.name + "` (driver `" + target.driver + "`): the Go target sends jobs on the `sync`, `database` and `redis` drivers (QUEUE_CONNECTION=database in this app's own environment uses its own tables; PHP's can stay as it is)")
 }
 
 // runJob is SyncQueue::push(): the first and only attempt; an error runs the failed() hook, whose
@@ -543,12 +543,22 @@ type queueStore struct {
 	fixed       string
 	own         map[string]bool
 	redis       map[string]redisRoute
+	// earlier are the jobs and failed jobs of 0.1.0-beta.1, which are the other target's names.
+	earlier [2]string
 }
 
-// QueueConfigured names the queue's tables: this app's own, never PHP's. COGNATE_QUEUE_PREFIX names
-// them (cognate_: cognate_jobs, cognate_failed_jobs, cognate_job_batches and
-// cognate_job_batch_jobs); the migration cognate_queue_tables makes them. DB_QUEUE_TABLE is PHP's own
-// setting, and isn't read here.
+// queueMark follows cognate_, or COGNATE_QUEUE_PREFIX, in every name of this app's queue. A generated
+// app of the other target on the same database and .env has the names without it, and neither side's worker
+// can read the other's jobs.
+const queueMark = "go_"
+
+// QueueConfigured names the queue's tables: this app's own, never PHP's or those of the other target's
+// app's. COGNATE_QUEUE_PREFIX and queueMark name them (cognate_: cognate_go_jobs, cognate_go_failed_jobs,
+// cognate_go_job_batches and cognate_go_job_batch_jobs); the migration cognate_go_queue_tables makes
+// them. DB_QUEUE_TABLE is PHP's own setting, and isn't read here.
+//
+// The cache's prefix gets the mark too: queue:restart, queue:pause and the locks and counts of the
+// jobs are kept in the cache, under the names the other target's workers read.
 //
 // It also tells the generated code Laravel Go's queue connections, and gives Laravel Go a default it knows: the generated code names the connection of each job itself, and an app whose
 // QUEUE_CONNECTION it can't use still answers every request that sends none.
@@ -564,7 +574,9 @@ func QueueConfigured(cfg *config.Config, env *config.Env, database string) {
 
 		return connection
 	}
-	prefix := env.String("COGNATE_QUEUE_PREFIX", "cognate_")
+	earlier := env.String("COGNATE_QUEUE_PREFIX", "cognate_")
+	prefix := earlier + queueMark
+	cfg.Cache.Prefix += queueMark
 	redis := configureRedis(cfg, env)
 	for name, conn := range cfg.Queue.Connections {
 		if conn.Driver == "database" {
@@ -583,9 +595,11 @@ func QueueConfigured(cfg *config.Config, env *config.Env, database string) {
 	all := maps.Clone(cfg.Queue.Connections)
 	for name, conn := range all {
 		// Laravel Go would refuse to start; here the request that sends a job there answers (ready). The
-		// default connection stops the start below.
+		// default connection stops the start below. The connection itself stays, with this app's table: without
+		// one Laravel Go's migration and `queue:clear` would take PHP's `jobs`.
 		if _, known := cfg.Database.Connections[conn.Connection]; conn.Driver == "database" && conn.Connection != "" && !known {
-			delete(cfg.Queue.Connections, name)
+			conn.Connection = ""
+			cfg.Queue.Connections[name] = conn
 		}
 	}
 	known := func(connection string) bool {
@@ -614,11 +628,45 @@ func QueueConfigured(cfg *config.Config, env *config.Env, database string) {
 	queueTables.database = database
 	queueTables.own = map[string]bool{}
 	queueTables.redis = redis
+	queueTables.earlier = [2]string{earlier + "jobs", earlier + "failed_jobs"}
 	queueTables.fixed = ""
 	if cfg.App.Env == config.Testing {
 		// Laravel Go sends every job to the default connection in this environment.
 		queueTables.fixed = cfg.Queue.Default
 	}
+}
+
+// CreateQueueTables is the migration of the queue's tables. It tells of jobs in the tables that
+// 0.1.0-beta.1 of this app had, which its workers no longer read.
+func CreateQueueTables(ctx context.Context) error {
+	if err := queue.CreateTables(ctx); err != nil {
+		return err
+	}
+	queueTables.mu.Lock()
+	earlier := queueTables.earlier
+	queueTables.mu.Unlock()
+	var left []string
+	for _, table := range earlier {
+		there, err := db.From(ctx).Schema().HasTable(ctx, table)
+		if err != nil {
+			return err
+		}
+		if !there {
+			continue
+		}
+		rows, err := db.Table(table).Count(ctx)
+		if err != nil {
+			return err
+		}
+		if rows > 0 {
+			left = append(left, fmt.Sprintf("`%s` (%d)", table, rows))
+		}
+	}
+	if len(left) > 0 {
+		fmt.Fprintf(os.Stderr, "Jobs are left in %s, and this version doesn't run them. If 0.1.0-beta.1 of this app sent them, run them with that version's `queue:work` and `queue:retry`. If an app of the other target did, its own worker runs them.\n", strings.Join(left, " and "))
+	}
+
+	return nil
 }
 
 // ready is nil when Laravel Go's connection of the same name has its own jobs table.
@@ -675,7 +723,12 @@ func ownQueueTable(r *web.Request, queue, connection, table, moment string) erro
 	}
 	at := named(moment)
 	if at < 0 {
-		return NotTranslatedHere(fmt.Sprintf("a job on the queue connection `%s`: its table `%s` isn't there (the migration `cognate_queue_tables` makes it)", queue, table))
+		option := ""
+		if connection != "" {
+			option = " --database=" + connection
+		}
+
+		return NotTranslatedHere(fmt.Sprintf("a job on the queue connection `%s`: its table `%s` isn't there. `%s migrate --force%s` makes it, and leaves PHP's tables as they are", queue, table, Program(), option))
 	}
 	kind := strings.ToLower(columns[at].Type)
 	own := strings.Contains(kind, "timestamp") || strings.Contains(kind, "datetime")
@@ -772,11 +825,9 @@ func NoteQueueWorker(next slog.Handler, env *config.Env) (slog.Handler, error) {
 	return next, nil
 }
 
-// workerNote is the line for the program's arguments: without a command, or with a flag first, it
-// serves.
+// workerNote is the line for the program's arguments, when it serves.
 func workerNote(args []string, target queueTarget) string {
-	serves := len(args) == 0 || args[0] == "serve" || strings.HasPrefix(args[0], "-")
-	if !serves || (target.driver != "database" && target.driver != "redis") {
+	if Command(args) != "serve" || (target.driver != "database" && target.driver != "redis") {
 		return ""
 	}
 

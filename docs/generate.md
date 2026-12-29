@@ -6,7 +6,7 @@ involved. Next to the crate it writes a report that says, for every unit, what w
 what was left as a stub and why, and which decisions are left to a human.
 
 A `v0.6` or `v0.12` on this page, said of the generators, is a step of the work before the first
-release. 0.1.0-beta.1 has all of them.
+release. 0.1.0-beta.2 has all of them.
 
 ```sh
 cargo cognate generate path/to/app \
@@ -35,6 +35,8 @@ which routes can be judged that way.
 | `--name <NAME>` | The crate's package name. Default `<app>-rust`. |
 | `--cognate-path <DIR>` | Take the `cognate` crate (the bridge's Rust side) from this path, written into `Cargo.toml` as given. Default: crates.io, at exactly the command's own version. Only apps that use the bridge depend on it. |
 | `--session php` | Keep PHP's session on the `web` routes through the bridge ([`session/touch`](bridge.md#phps-session-on-the-web-routes-sessiontouch)), for an app whose other pages stay in PHP. PHP logs in and out; the generated GET pages read who is logged in. |
+| `--php <8.x>` | The PHP version the PHP app runs, `8.3` to `8.6`. The generated code then does what that version does, where the versions composer.json admits differ ([Routes left to PHP](#routes-left-to-php)). |
+| `--untranslated <php\|501>` | Who answers a route whose code may answer 501. Default `php`: the PHP app, through the bridge ([Routes left to PHP](#routes-left-to-php)). With `501` the generated app answers it itself, for an app that runs without PHP. |
 | `--decisions <FILE>` | A `cognate.decisions/1` file: a human's answers to the report's `needs_decision` questions, each bound to the code it answers ([Decisions](#decisions---decisions)). The `decisions` object of a run's `cognate/review.json`, once approved, is such a file. |
 | `--diff <FILE>` | A `cognate.diff/1` report ([diff.md](diff.md)) with this app's generated crate as the candidate. The report then says, per route, whether a recorded request ran it and what its answer proved ([Diff coverage](#diff-coverage-what-the-differential-test-judged)). |
 
@@ -207,6 +209,8 @@ HTTP responses, affected-row counts and stored values.
     errors.rs               PHP's exceptions, and the app's `withExceptions` render callbacks
     queueing.rs             PHP's rules for a job a translated body dispatches, and the app's
                             `config/queue.php` connections (when a body dispatches one)
+    php_routes.rs           PHP's route list and the routes left to PHP, asked before the app's own
+                            router (when there are any)
     bridge.rs               the bridge provider, the forwarded routes (http_forward) and the
                             tenant's resolution (tenant_context), when the app uses the bridge
     models/                 one #[model] per PHP model, enums.rs for backed-enum casts
@@ -230,19 +234,23 @@ HTTP responses, affected-row counts and stored values.
                             translator.rs: Laravel's Translator rules; lines.rs: the lines
   resources/views/          Blade views converted to MiniJinja (.html), the ones handlers render
   resources/errors/         Laravel's error views (errors::404, ...) and the app's overrides,
-                            converted: the `errors` view namespace
+                            converted: the `errors` view namespace. Both directories are read at
+                            run time: they go to the server with the program
   cognate/
     report.json             cognate.generate/2 (below)
     review.json             what the generator can't prove from the code, with the evidence, a
                             proposed decision and a fix for the code owner (when there is any)
     schema.json             cognate.db-schema/1: the schema the run read
     cognate-diff.toml        `cargo cognate diff --config` for this app as the candidate
+    forward-guard.json      the headers, uploads and raw bodies PHP's routes read, which the check in
+                            front of PHP lets through (when php-facts has them); built into the app
     php/cognate-bridge.php   the keys the PHP app's config/cognate-bridge.php needs (bridge apps)
     service-driver.php      the PHP side of the services' equivalence test (with services)
 ```
 
 Every generated file starts with a header that says it was generated; regenerating overwrites
 it. The crate builds on its own (`[workspace]` of its own), and `cargo check` passes on it.
+[What a server needs](getting-started.md#put-it-on-a-server) next to the program.
 
 ## Layers: facts, IR, target
 
@@ -660,17 +668,39 @@ enum cases aren't read by the parser, nor are an exception class's or a seeder's
 
 ## The base migration
 
+> **Never run `migrate:fresh` on the database PHP uses.** The command is Laravel Rust's and Laravel Go's own.
+> It drops every table and view of the database, whoever made them, and `--force` skips its question. A
+> generated app refuses it where `migrations` has a row for a migration the app doesn't have (PHP's), or where
+> the base schema's tables are there and the base migration never ran. It can't tell on a database whose tables
+> were made without PHP's migrations, once `migrate` has run there. An app generated by 0.1.0-beta.1 never refuses it. PHP's own `migrate:fresh` and `db:wipe` drop
+> the generated app's tables too.
+
+**On the database PHP uses, run one command, `<app> migrate --force`.** It adds what the app lacks and leaves
+PHP's tables as they are:
+
+| Tables of the base schema that are there | What the base migration does |
+|---|---|
+| all | nothing: it says so, and is recorded as run |
+| none | creates them |
+| some | stops, names the ones there and the ones missing, and creates nothing |
+
+Then the migrations of [the queue's tables](#the-database-queue) and of [the app's own sessions and
+cache](#the-apps-own-sessions-and-cache) run, in an app that has them. PHP's tables are
+found by name; their columns aren't compared.
+
+Both apps record their migrations in the same `migrations` table, each skipping the names it doesn't know. PHP's
+`migrate` and `migrate:status` go on as before. Right after the generated app's `migrate`, though, the last batch is
+the app's: PHP's `migrate:rollback` finds no file for it, says "Migration not found" and undoes nothing. Name
+PHP's batch (`php artisan migrate:rollback --batch=<n>`). The generated app has no command that rolls back:
+Laravel Rust and Laravel Go have no down migrations.
+
 One migration, `0001_01_01_000000_cognate_base_schema.rs`, from the live schema, not from the PHP
 migration history: every table of the default schema with its columns, primary keys, unique
 and plain indexes, then the foreign keys in a second pass (so the order of tables doesn't
 matter), then the views. A column the schema builder can't express is added with raw SQL in the
 same transaction. Left out, and listed: Laravel's own `migrations` table, tables in other
-PostgreSQL schemas (tenant schemas), and expression or partial indexes.
-
-Run it on a fresh database. On the database the PHP app already uses, don't run it: the tables
-exist. Record it as run instead, in Laravel Rust's migration log. An app with queued jobs has a second
-migration, `0001_01_01_000001_cognate_queue_tables.rs`: run that one on PHP's database too
-([below](#the-database-queue)).
+PostgreSQL schemas (tenant schemas), expression or partial indexes, and the queue's, sessions' and cache's
+tables of an app generated before.
 
 ## Configuration
 
@@ -792,9 +822,10 @@ laravel-rust's dependency tree, which every generated `Cargo.toml` now lists.
 `src/app.rs` trusts the proxies `TRUSTED_PROXIES` names (comma-separated addresses or CIDRs,
 the connector's), so only the connector names the client in `X-Forwarded-For`, `-Proto` and
 `-Host`; unset, the proxies are the PHP app's own (below, "The settings of Laravel's middleware"). `cargo cognate connector-table --php-facts F
---generated OUT [--placement P]` writes the connector's routing table (`OUT/cognate/routes.json`):
-the generated app owns the routes its report says it generated in full, and PHP owns the rest,
-throttled routes included.
+--generated OUT [--generated OUT2] [--placement P]` writes the connector's routing table
+(`OUT/cognate/routes.json`) for a Rust app, a Go app or both
+([The three layouts](connector.md#the-three-layouts)): a generated app owns the routes its report
+says it generated in full, and PHP owns the rest, throttled routes included.
 
 **`/up`** renders the app's own `health-up.blade.php` (or, without `vendor/`, Laravel 11-13's copy
 in `templates/laravel/`) by Blade's rules: the app's name escaped like `e()`, `$exception = null`,
@@ -1085,6 +1116,11 @@ differ. The generator writes the handlers itself instead (`src/http/handlers/sto
   when the cleaned one has none. The generator reads the app's
   `vendor/laravel/framework` and writes the rules it finds (the report's handler unit says
   which); without `vendor/` it writes Laravel 13.45's;
+- an array where the URL has text (`signature[]=x`, `expires[a]=1`) isn't a valid URL since Laravel
+  13.7, so it answers 404 or 403 as below. Earlier releases cast the signature, which answers 500
+  (the last 12.x releases don't), and take an array `expires` for a time to come. The generated
+  code does what the app's `vendor/` does. An array `upload` is false in every release. The `signed`
+  middleware is Laravel Rust's: it answers 403 to such a URL whatever the release;
 - a bad, expired or missing signature answers 404 when `APP_ENV` is `production` and 403
   otherwise (`abort_unless(..., $isProduction ? 404 : 403)`);
 - the path is the route parameter Laravel binds (`rawurldecode()` of the path, slashes trimmed;
@@ -1154,7 +1190,8 @@ routes) isn't translated: those routes are forwarded whole and PHP runs it there
   `crate::http::middleware::{set_attribute, attribute}`);
 - `$request->input('key')`: the text PHP reads after its global `TrimStrings` and
   `ConvertEmptyStringsToNull` (the JSON or form body's field before the query string's, trimmed,
-  null when missing or empty; 501 for `false`, a list or an object, which PHP keeps as they are).
+  null when missing or empty; 501 for a number, a boolean, a list or an object of a JSON body,
+  which PHP keeps as they are: a `string` parameter refuses them, `===` finds them different).
   The body is read and put back for the rest of the request
   (`crate::http::middleware::input_text`). `$a ?: $b` is lazy, so the body is only read when PHP
   reads it. An answer has the value as it was sent, `7` or `true` as well as text, with a
@@ -1208,13 +1245,13 @@ app forwards it to the PHP app whole, through the bridge ([bridge.md](bridge.md#
 - **Prefixes from `route:list`.** For each package route, the generator takes its leading literal
   segments (up to the first parameter) and keeps the shortest run that holds no route of the
   Rust app's own; prefixes under a shorter one merge into it. `/admin` covers `/admin` and
-  `/admin/users`, never `/administrator`. Livewire 4's `/livewire-<8 hex>` prefix comes from
-  `route:list` as the facts' copy had it, with that copy's `APP_KEY`; since v0.8 the generated
-  app writes it as `{livewire}` and both sides of the bridge compute it from the running app's
-  key, as Livewire's `EndpointResolver::prefix()` does (`/livewire-` and the first 8 hex digits
-  of `sha256(APP_KEY . 'livewire-endpoint')`; `cognate::forward_prefix`, and the PHP side's
-  `forward.prefixes`). A smoke request to Livewire's assets in a copy with another key found the
-  hard-coded prefix answering `404`.
+  `/admin/users`, never `/administrator`.
+- **Paths computed from `APP_KEY`.** Livewire 4's paths start with `/livewire-` and the first 8 hex
+  digits of `sha256(APP_KEY . 'livewire-endpoint')`. `cognate-facts` reads the routes with two
+  throwaway keys and writes `@livewire_key@` for that part, so the same app gives the same files each
+  time. The prefix is `{livewire}` in the generated files. Rust, Go, the connector and PHP compute the
+  real value from the running app's key. A part of a path that changes with the key in any other way is
+  `@app_key@`: the generated app takes any value there, PHP's router decides, and the report warns.
 - **Generated code.** `src/bridge.rs` supplies one list to the bridge provider and
   `cognate::forward::forward_routes_with_api_prefix`. In `src/app.rs` the default API
   miss handler comes first. The bridge registers next, outside the `web` and `api` groups.
@@ -1254,6 +1291,109 @@ app forwards it to the PHP app whole, through the bridge ([bridge.md](bridge.md#
   counterpart is written. One that any route of the Rust app's own runs is translated.
 - **Never by default.** Only prefixes that hold package routes and nothing else are written; `/`
   is never a prefix.
+
+## Routes left to PHP
+
+A route is the generated app's only when it is translated in full. PHP answers every other one from the
+start, whole, through the bridge:
+
+- a route that isn't translated, or only in part, and one the target's router can't register;
+- a translated route with code that may stop after it did something that can't be taken back (a
+  [501 after a write](#a-501-after-a-write)), or with a [guard](#run-time-guards);
+- a route that takes the session's lock (`->block()`, or `session.block` for all of them), which the bridge doesn't take;
+- a throttled route, and the others [the connector's table](connector.md) gives to PHP. The owners are the same.
+
+The choice is made when the app is generated. One kind of request changes hands later: one the app's code stops
+at before it did anything.
+
+**Code that stops.** Translated code may meet a value only PHP has the answer for: a text with wide characters in
+`Str::limit()`, a stored date in a form it doesn't read. When the request did nothing up to there, the app
+drops what it was about to answer, its cookies too, and PHP gets the request as it came, once.
+
+- **What counts as something.** A row written outside a transaction, a commit, a statement the app doesn't know to
+  be a plain `SELECT`, a write on another connection, a job, an HTTP request, a file, the cache on another store
+  than the database, a call of PHP's code, a session that is saved or ended. Each is noted before it
+  happens. After one of them PHP doesn't get the request, and the answer is `501`.
+- **Transactions.** Rows written in a transaction count from the outermost commit on. A stop inside it rolls back
+  first, and if the rollback fails, PHP doesn't get the request. On MySQL a table whose engine has no transactions
+  counts at once.
+- **Sanctum's `last_used_at`.** The write of the token's last use doesn't count when nothing listens to it. PHP makes
+  it again, so the token's row is updated once more than usual.
+- **The session.** A page whose code or view is known to stop at some value holds PHP's session until it is through
+  where PHP would otherwise miss something of it, one more call of the bridge: a flash, or, when the browser sends
+  no `Referer`, the page before this one (`url()->previous()`). A session without them is saved at once, as on any
+  other page. A page that writes the session holds it always. What the code puts there, or
+  a new ID it asks for (`regenerate()`), is saved once the code is through and doesn't count before. A route outside
+  the `web` group sends it to PHP at once, and there it counts.
+- **A session of the app's own** isn't PHP's to read: a route with one keeps its `501`.
+
+**Input only PHP can judge.** A translated route may read input the generated app can't read as PHP does: a list
+where the code reads text, a date only PHP's validator knows. The app stays the route's owner and looks at such a
+route's input first, on a copy, before its session, its middleware and its code. It reads the values the code
+reads and runs the validation rules without their queries. Where the code would answer 501, PHP gets the request
+as it came, for that very route.
+
+- A multipart form and a body over 1 MiB on such a route always go to PHP.
+- Input that is broken, such as JSON that doesn't parse, gets the `400`, `413` or `415` of
+  [the check in front of PHP](php-request-guard.md), and PHP isn't asked.
+- The look also runs the checks of the code's own operations on the request's values: an id that isn't written as a
+  plain whole number (`0x1F`, `1_000`, ` 1`) in the path, the query or the input, a text that is no case of the
+  enum, a password over 72 bytes, a page size the request names. Such a request is PHP's, any other one the app's.
+- This needs the request's own value. Where the code changes it first (`trim($id)`), or an app function or
+  middleware does the operation, the route stays PHP's.
+- A route whose reads can't be told beforehand is PHP's from the start: input changed with `merge()`, a page size
+  the code computes, more than one `validate()`, the rule `current_password`.
+
+The app has PHP's whole route list, in PHP's order (`src/php_routes.rs`, `bridgeapp/phproutes.go`). It looks
+there before its own router and before any other middleware, by method and by the route's own pattern: `GET /posts`
+can be the app's and `POST /posts` PHP's. `cognate/php/cognate-bridge.php` lists the same routes under
+`forward.routes`, and PHP refuses any other. An app route that shares a path with one of PHP's is on that list
+too, under a comment of its own: for some requests there only PHP's router can tell which route it is.
+
+- **Session.** When PHP answers some of the routes with a session and the app the others, both use PHP's
+  session, as with `--session php`.
+- **`AuthenticateSession`.** The middleware (`authenticateSessions()` in `bootstrap/app.php`) is translated only
+  together with PHP's session. In an app with a session of its own, every route behind it is PHP's.
+- **Without PHP.** An app that uses the bridge for nothing else starts without `COGNATE_BRIDGE_URL`. It logs one
+  warning, and these routes, and input only PHP can judge, answer 501.
+- **When no route is left to PHP,** the app looks at the input all the same. A route with a session is the
+  exception: PHP doesn't know the app's own session, so that input answers 501 unless you generate with
+  `--session php`. So does a value its code can't take as PHP does: a stored date past the year 9999, a JSON column
+  with a number past a float's range, `NaN` in a JSON answer, the text of a caught driver error. The command says
+  how many routes that may be.
+- **The report.** Such a route is `forwarded`, with the reason first. `routes.php` has how many there are, which of
+  them are translated (`translated`), the app's own routes on PHP's list (`listed_too`), the ones whose input it
+  looks at first (`looked_at`), the ones with code known to stop (`may_stop`), and the app's routes that may still answer 501 (`may_answer_501`: only
+  the ones with a session, when no route is PHP's). The command prints them. `looked_at` may be longer for Go: Laravel Go
+  reads the body of every request before the route's code runs, so the app looks at the health page and a disk's files too.
+- **Services.** A route that calls a service of yours is the app's when nothing in the service, or in what it runs,
+  can answer 501: an integer that may overflow, a number the PHP versions you admit treat differently, a setting that
+  isn't read. The report names the operation and its place.
+- **Integers past 64 bits.** PHP goes on with a float there. A sum that can't get that far (columns of 32 bits, the
+  clock, a count) leaves no route to PHP, and neither does one whose float ends in an error of PHP's: `+=` right
+  before `save()` on PostgreSQL, whose column refuses it, and an `int` parameter that is given it. The app raises
+  that error. A model's `increment()` still leaves its route to PHP: another request may have changed the row, and
+  the model's own sum is then past what the column holds.
+- **The PHP version.** PHP's versions round, convert and trim some values differently. An app whose composer.json
+  admits several has such a route answered by PHP. Say with `--php=8.4` which one runs, and the route is the app's.
+  PHP answers it until its signed health answer names that version, once for each process. If PHP runs another one it
+  keeps the route, and the log has one warning. Restart the app after a PHP upgrade. Behind the connector the app sends
+  the request back in the meantime; one whose body the connector doesn't hold gets a `503`. Without PHP nothing checks
+  the version. The report lists these routes under `routes.php.of_version`.
+- **Checked at the start.** What only the environment decides is the same for every request, so the app looks at it
+  once and doesn't start without it: a database connection a setting names, and the queue connection its routes' jobs
+  go to, with its tables. The error names the setting. Run `migrate` first; a command that doesn't serve skips the
+  queue's check.
+- **What can still answer 501.** A value no analysis of the app foresees, met after the request did something:
+  a stored value PHP wrote in a form the app doesn't read, read after a write. Before it, PHP answers.
+- **Behind [the connector](connector.md)** the app sends such a request, and one whose input only PHP can judge, back
+  to the connector, which gives it to PHP.
+
+Generate an app that is to run without PHP with `--untranslated=501`. The rest of this page says what answers
+501 there.
+
+With php-facts from before the router's order was in them, no route is left to PHP; the report has a warning.
+Run `php-facts` again.
 
 ## The bridge: `adapter_call`
 
@@ -1629,8 +1769,9 @@ view composer, creator or shared data the app or a package registers (other than
 own namespaced views) each make it one. A `web` route with no view and a translated handler is
 never one.
 
-**Cost.** One bridge call per request of the `web` group, and the touch is a request to the PHP
-app, which boots Laravel for it. Measured on the observatory fixture (1,000
+**Cost.** A page that shares PHP's session makes at least one bridge call per request, and a second one where
+it writes the session, or [may leave the request to PHP](#routes-left-to-php) while the session has something for it. Each is a request to the PHP app, which boots Laravel for it, so
+a light page can be slower than PHP's own. An `api` route without a session doesn't make this call. Measured on the observatory fixture (1,000
 `GET /charts` after 50, one browser, the PHP app under PHP 8.4's `php artisan serve` with one
 worker and database sessions): p50 33.6 ms and p99 48.8 ms with the session touch, against 1.7 ms and 2.5 ms
 before it; an `api` route has no session and stayed at 1.8 ms and 2.5 ms in the same run. A second
@@ -1871,12 +2012,12 @@ reads every golden app's source for a guard raised another way.
 
 ### Connections a setting names
 
-The generated app has the one database connection `DB_CONNECTION` names. With `SESSION_DRIVER`,
-`CACHE_STORE` or `QUEUE_CONNECTION` on the database, `SESSION_CONNECTION`, `DB_CACHE_CONNECTION`,
-`DB_CACHE_LOCK_CONNECTION`, `DB_QUEUE_CONNECTION` and `DB_QUEUE_FAILED_CONNECTION` may name another. PHP
+The generated app has the one database connection `DB_CONNECTION` names. With
+`QUEUE_CONNECTION` on the database, `DB_QUEUE_CONNECTION` and `DB_QUEUE_FAILED_CONNECTION` may name another. PHP
 opens it; the generated app doesn't start, on both targets, and the error has the setting and the
 connection: a request would fail there after its first write. An empty name is the default connection.
-The queue's settings count in an app that sends jobs. A job sent to another queue connection than the
+The queue's settings count in an app that sends jobs. [The app's own sessions and
+cache](#the-apps-own-sessions-and-cache) are always on the default connection. A job sent to another queue connection than the
 default one is asked for before the request writes, and answers 501.
 
 ### A 501 after a write
@@ -1898,7 +2039,8 @@ write ([Validated inputs](#validated-inputs)) and nothing is written. These stay
 
 The report names each such handler and its routes in `details.stops_after_write`, with the
 `file:line` and the reason, and `cargo cognate generate` prints the list. Their status doesn't
-change. Compare these routes with the values your app gets, or serve them from PHP.
+change. With PHP connected such a route is [PHP's from the start](#routes-left-to-php). Without PHP, compare
+these routes with the values your app gets.
 
 The list doesn't name what almost any route could meet: a number in the answer that isn't finite,
 an answer nested deeper than 512 levels, a PostgreSQL `numeric` that is no number, and code of a
@@ -2177,7 +2319,7 @@ with `X-Cognate-Replay-Diff-Error`; the headers are removed before the app sees 
   from the config tree, `QUEUE_CONNECTION` (`crate::queueing::target`, PHP's `queue.default`
   as `config/queue.php` writes it): run the candidate with the PHP copy's value. On the `database`
   driver the candidate writes to [its own tables](#the-database-queue), which its database needs
-  too: run the migration `cognate_queue_tables` there, or a request that may send a job answers 501.
+  too: run the migration `cognate_queue_tables` (Go: `cognate_go_queue_tables`) there, or a request that may send a job answers 501.
 - `X-Cognate-Replay-Http-Fakes` (base64 of a JSON list) gives the request's HTTP client calls the answers
   the recording holds for them, in order, and refuses any other call
   ([Laravel's HTTP client](#laravels-http-client)); a replayed request without it gets no
@@ -3761,16 +3903,20 @@ writes PHP's `jobs`, `failed_jobs` and `job_batches`. The two layouts differ (La
 times as timestamps, PHP's `jobs` as integers), and so do the payloads: PHP's holds a `serialize()`d
 command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names the tables:
 
-| PHP | Generated |
-|---|---|
-| `jobs` | `cognate_jobs` |
-| `failed_jobs` | `cognate_failed_jobs` |
-| `job_batches` | `cognate_job_batches`, `cognate_job_batch_jobs` |
+| PHP | Generated for Laravel Rust | Generated for Laravel Go |
+|---|---|---|
+| `jobs` | `cognate_jobs` | `cognate_go_jobs` |
+| `failed_jobs` | `cognate_failed_jobs` | `cognate_go_failed_jobs` |
+| `job_batches` | `cognate_job_batches`, `cognate_job_batch_jobs` | `cognate_go_job_batches`, `cognate_go_job_batch_jobs` |
 
-- `COGNATE_QUEUE_PREFIX` replaces `cognate_`; an empty value keeps it. `DB_QUEUE_TABLE` and
+- **A Rust and a Go app in front of the same PHP app** each have their own tables, so they can share the
+  database and the `.env`. Laravel Rust and Laravel Go can't run each other's jobs either: run a worker for each.
+- `COGNATE_QUEUE_PREFIX` replaces `cognate_` (the Go app still adds `go_`); an empty value keeps it. `DB_QUEUE_TABLE` and
   `DB_QUEUE_FAILED_TABLE` aren't read: a shared `.env` has PHP's names in them.
-- The migration `0001_01_01_000001_cognate_queue_tables.rs` makes the four tables and touches no
-  other. On PHP's database, record the base migration as run and run this one.
+- The migration `0001_01_01_000001_cognate_queue_tables.rs` (Go: `0001_01_01_000001_cognate_go_queue_tables`) makes the four tables and touches no
+  other. `<app> migrate --force` runs it, on [PHP's database](#the-base-migration) too. An app whose routes
+  send jobs on this queue doesn't start without the tables, and names that command. With `--untranslated=501` it
+  starts, and those routes answer 501 with the command in the reason.
 - The tables are on the default database connection (or `DB_QUEUE_CONNECTION`), also for a job sent
   while a tenant's connection is current: the job carries its tenant's key.
 - **Who runs a job: the side that sent it.** A job PHP sends waits in `jobs` for
@@ -3778,7 +3924,11 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
   app's own `queue:work`. While both apps answer routes, run both workers. With only PHP's, the
   jobs of the routes that moved wait forever. A job sent before a route moved stays PHP's: keep
   PHP's worker until its `jobs` table is empty. Between the two sides jobs have no order, and
-  `queue:failed` and `queue:retry` see only their own side's.
+  `queue:failed`, `queue:retry`, `queue:flush` and `queue:clear` see only their own side's.
+- `queue:restart` and `queue:pause` leave their signal in [the app's own cache](#the-apps-own-sessions-and-cache),
+  so they need a `CACHE_STORE` that the app's processes share, such as `database`. They reach the workers of their own side only.
+- **The scheduler stays PHP's.** Neither target translates `routes/console.php`'s schedule, so no task runs
+  twice: keep PHP's `schedule:run`, and don't add one for the generated apps.
 - A handler or a command that may send a job checks first, before anything of it runs
   (`crate::queueing::ready`), and answers 501 with the reason when a table isn't there, when it is
   PHP's, when the connection's driver isn't `sync`, `database` or `redis`, or when a job
@@ -3799,6 +3949,40 @@ The command and `cognate/report.json` warn about an app with such a queue, and t
 one line when it starts to serve with `queue.default` on one: without its own `queue:work` the jobs
 pile up without an error.
 
+<a id="the-apps-own-sessions-and-cache"></a>
+**The app's own sessions and cache.** You can give the generated app PHP's `.env` as it is. A new Laravel
+application keeps its sessions, its cache and its queue in the database (`SESSION_DRIVER`, `CACHE_STORE`,
+`QUEUE_CONNECTION`). Laravel Rust and Laravel Go have tables of the same names for theirs, in another format, so
+the generated app never uses PHP's `sessions`, `cache` and `cache_locks` for its own data:
+
+| PHP | Generated for Laravel Rust | Generated for Laravel Go | In an app |
+|---|---|---|---|
+| `sessions` | `cognate_sessions` | `cognate_go_sessions` | with `web` routes whose session isn't PHP's |
+| `cache`, `cache_locks` | `cognate_cache`, `cognate_cache_locks` | `cognate_go_cache`, `cognate_go_cache_locks` | that sends jobs |
+
+- `<app> migrate --force` makes them (`…_000002_cognate_cache_tables` and `…_000003_cognate_sessions_table`; Go:
+  `cognate_go_…`). With `SESSION_DRIVER=database` an app without its sessions' table doesn't start, and with
+  `CACHE_STORE=database` its `queue:work` doesn't; both name that command. They are on the default database connection:
+  `SESSION_TABLE`, `SESSION_CONNECTION` and the `DB_CACHE_*` settings are PHP's.
+- **With [PHP's session on the `web` routes](#phps-session-and-csrf-check-on-the-web-routes)** the framework's own
+  session lasts one request. It is never written to a store, whatever `SESSION_DRIVER` says.
+- **Run `migrate` in one app at a time.** Two at once can both try to record or create the same thing, and one stops.
+- **The framework's queue commands** (`queue:clear`, `queue:flush`, `queue:work`) never reach PHP's jobs. An app
+  that sends no jobs has only the `sync` and `discard` connections, and one that does has its own tables and keys
+  for `database` and `redis`. PHP's `sqs` and `beanstalkd` aren't there.
+- A driver the app doesn't have (`memcached`, `dynamodb`, PHP's `file` cache) doesn't stop the start: the sessions
+  go to an encrypted cookie and the cache to the app's own table, and the app says so in one line. The same goes for
+  `redis` without a `REDIS_URL`: neither framework reads PHP's `REDIS_HOST`.
+- The same goes for the log: a new Laravel application has `LOG_CHANNEL=stack`, and neither framework has PHP's `stack`
+  and `single`. The app logs to the channels of `LOG_CHANNEL` it has (`stderr`, `stdout`, `daily`), else to `stderr`.
+- **`Cache::` in your PHP code** is another matter: on the Rust target it reads and writes PHP's own store, in PHP's
+  format, so that both sides see the same values.
+- **`cache:clear` and Redis.** Laravel Rust and Laravel Go empty a Redis store with `FLUSHDB`, which takes everything
+  in that Redis database: PHP's cache and sessions, and queues. The generated app refuses `cache:clear` there. On the
+  database it empties the app's own table only.
+- Routes you add by hand with `cognate::callback_routes` keep their nonces in the app's default cache. An app that sends no
+  jobs has no cache table, and says that each process then keeps its own.
+
 <a id="the-redis-queue"></a>
 **The `redis` queue.** The generated app uses the Redis servers of `config/database.php` and never
 reads or writes PHP's keys. Both frameworks keep a queue under `queues:<name>`, in formats the other
@@ -3806,11 +3990,12 @@ can't read, so the generated app's queue names start with a prefix of its own:
 `cognate_<prefix>_<hash>:`, from PHP's own Redis prefix (`redis.options.prefix` as config/database.php has
 it). `<prefix>` shows it with every character but ASCII letters, digits and `-_.` as `_`; `<hash>`, 12
 digits of its SHA-256, keeps apart the apps PHP keeps apart. With `REDIS_PREFIX=parcels_`, the queue
-`default` is `queues:{cognate_parcels_5bcbe221d9c1:default}`. Where PHP makes the prefix of `APP_NAME`, the
+`default` is `queues:{cognate_parcels_5bcbe221d9c1:default}`, and in the Go app
+`queues:{cognate_go_parcels_5bcbe221d9c1:default}`. Where PHP makes the prefix of `APP_NAME`, the
 name itself is hashed, not its slug: every process of the app needs the same `APP_NAME`. A blank
 `REDIS_PREFIX` is no prefix, as in PHP.
 
-- `COGNATE_QUEUE_PREFIX` takes the place of all that, as it is: end it with a `:`, and give each app on the
+- `COGNATE_QUEUE_PREFIX` takes the place of all that, as it is (the Go app adds `go:`): end it with a `:`, and give each app on the
   Redis database its own. With a character other than ASCII letters, digits and `-_.:` a job of the `redis`
   queue is a 501.
 
@@ -3826,7 +4011,7 @@ name itself is hashed, not its slug: every process of the app needs the same `AP
   the environment variables `config/database.php` names. A cluster, a Unix socket, a TLS context, options in the URL, a prefix of the
   connection's own, a `redis.options` entry that PHP puts over the connections' settings (`database`) and a
   computed setting answer 501 before anything of the request runs. No error names a password.
-- A failed job goes to `cognate_failed_jobs`, so the migration is needed here too.
+- A failed job goes to `cognate_failed_jobs` (Go: `cognate_go_failed_jobs`), so the migration is needed here too.
 - The check before the request doesn't ask the server. When Redis is down the dispatch fails where PHP's
   does, with the rows written before it kept: a 500, or what a `catch (\Exception)` makes of it. A read
   of that exception's message, and a catch of `RuntimeException`, can't be PHP's (its text is the PHP
@@ -4270,7 +4455,8 @@ command return an error (a [run-time guard](#run-time-guards)), a policy ability
 
 - **Jobs** (`app/Jobs`, classes implementing `ShouldQueue`): a `#[derive(Queueable)]` struct with
   the constructor's parameters as fields (`int`, `string`, `bool`, `float`, `array`, models), and
-  `#[job(..)]` on `handle`. `$this->field` reads the field. PHP's `$tries` is `tries = N`, and a
+  `#[job(..)]` on `handle`. `$this->field` reads the field. PHP's `$tries` is `tries = N` (`0`, no limit,
+  stays a gap), and a
   `backoff()` that returns a literal list (or number), or a `$backoff` property, is
   `backoff = [10.seconds(), ..]`: laravel-rust counts `tries` as every attempt, as PHP does, and
   each `backoff` entry is the wait before the retry it stands for, the last one repeating
@@ -4594,6 +4780,9 @@ When the default store isn't `database` (`file`, `redis`, ..., or a config the g
 read), the v0.11 rule stays: a closure over the code and its constants is recomputed, any other
 waits for a `recompute` decision (`cache:<file>:<line>`); its review entry now says why the store
 isn't shared.
+
+**Locks.** Only the calls above are translated. Code with `Cache::lock()` isn't, and neither is a dispatch of a
+`ShouldBeUnique` job, so with PHP connected [PHP answers those routes](#routes-left-to-php) and keeps the lock.
 
 **What the generated app does** (`src/php_cache.rs`, from `templates/laravel-rust/php_cache.rs`
 and `php_serialize.rs`, generated only when a translated body uses it):
@@ -4999,7 +5188,9 @@ target            { id: "laravel-rust", version: "0.5.0" }
 inputs            { app, php_facts { schema, generated_at }, audit?, database { driver, schemas, tables, views } }
 summary           { units, by_status { status: n }, by_kind { kind: { status: n } } }
 routes            { total, registered, complete, body_only, stub_categories { category: n },
-                    route_gaps[] { route, gap, class } }
+                    route_gaps[] { route, gap, class },
+                    php? { routes, translated[] { route, why[] }, listed_too[], looked_at[],
+                    may_answer_501[] { route, why[] } } }   the routes left to PHP
 coverage          { methods_total, methods_translated, expressions_total, expressions_translated,
                     methods_forwarded?, expressions_forwarded? }
 lang?             { locales[], groups, lines, json_lines, locale, fallback_locale, uses }
@@ -5091,6 +5282,12 @@ differential test covers behaviour, on the same requests.
 
 - The translator covers the constructs listed above; everything else is a `not_yet` gap with
   file and line, never a guess.
+- **A MySQL row whose BIGINT UNSIGNED is above 9223372036854775807** stops the code that reads it. PHP answers
+  the request when it had changed nothing yet, `501` otherwise. `routes.php` in the report doesn't list these
+  routes, because it can't know what the rows hold.
+- **`$e->getMessage()` in a `render()` callback of `bootstrap/app.php`** isn't PHP's text for an error of the
+  database, Redis or HTTP client. The Rust app gives its driver's text, which can hold details of the server, and
+  the Go app gives `Server Error`. Answer such errors with a text of your own.
 - A date text only `strtotime()` reads (a route that writes a date from the request's text): no
   rule-based proof of the format exists. The value is the client's request input; the app's `date` rule
   accepts anything `strtotime()` parses and `checkdate()` accepts (Laravel 13
@@ -5181,6 +5378,10 @@ differential test covers behaviour, on the same requests.
   `ConvertEmptyStringsToNull`); `post_max_size` isn't applied to uploads. Files a web server
   serves before PHP (the `public/storage` link of `storage:link`) aren't routes: serve `public/`
   in front of the Rust app the way it was served in front of PHP.
+- **A `GET` or `HEAD` with a body.** A request that goes to PHP gets `400`, whatever the size of its body
+  ([the check before PHP](bridge.md#the-check-before-php)). On a route the generated app answers itself, a body
+  of up to 1 MiB is accepted. Over that, a route that looks at its input before its code runs answers `400`, on
+  Rust and on Go. PHP by itself answers all of these requests.
 - **Request body timeouts.** Laravel Rust 0.5.0 returns `408 Request Timeout` when the
   server's body reader exceeds `SERVER_BODY_TIMEOUT` (seconds, default `60`, disabled
   with `0`). A short pause followed by a complete body can still succeed. A broken stream
@@ -5192,8 +5393,9 @@ differential test covers behaviour, on the same requests.
   `post_max_size` before routing. A request can therefore reach different limits or
   get a different answer on a missing route. Forwarded requests also have their own
   [bridge limits](bridge.md#http_forward-routes-a-package-owns).
-- **Unsupported input.** A route that needs input the generator cannot interpret
-  consistently with PHP, such as malformed JSON, reports the reason and returns `501`.
+- **Unsupported input.** Without PHP, a route that needs input the generator cannot interpret
+  consistently with PHP, such as malformed JSON, reports the reason and returns `501`. With PHP
+  connected, [PHP gets the request](#routes-left-to-php), and malformed JSON answers `400`.
   A failed CSRF token check is handled separately as `419`.
 
 ## Tests

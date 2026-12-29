@@ -138,6 +138,7 @@ impl Output {
             guards,
             guard_attributes: self.guard_attributes.clone(),
             session_keys: session_keys.into_iter().collect(),
+            session_writes: !self.session_writes.is_empty(),
             session_flash: self
                 .flash_readers
                 .iter()
@@ -150,6 +151,13 @@ impl Output {
             end_tenant: self.ends_tenant,
             php_session: false,
             session_user: self.session_user.clone(),
+            routes: Vec::new(),
+            start_connections: Vec::new(),
+            leaves_routes: false,
+            untraced: Default::default(),
+            php: None,
+            asks: BTreeMap::new(),
+            forward_policy: None,
         }
     }
 }
@@ -1869,6 +1877,17 @@ fn under(uri: &str, prefix: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
+/// Whether a segment of a path is computed from `APP_KEY`, so no literal prefix has it. Livewire's own
+/// first segment is one the bridge can write (`{livewire}`).
+fn keyed(at: usize, segment: &str) -> bool {
+    let livewire =
+        at == 0 && segment.strip_prefix("livewire-") == Some(crate::connector::LIVEWIRE_KEY);
+    !livewire
+        && [crate::connector::LIVEWIRE_KEY, crate::connector::APP_KEY]
+            .iter()
+            .any(|token| segment.contains(token))
+}
+
 /// The `http_forward` prefixes: for each package route, the shortest run of its leading
 /// literal segments that holds no route of the Rust app's own; prefixes under a shorter one
 /// are merged into it. Returns the prefixes and each forwarded route's prefix (by label). A
@@ -1888,7 +1907,9 @@ fn forward_prefixes(
             .uri
             .trim_matches('/')
             .split('/')
-            .take_while(|s| !s.contains('{') && !s.is_empty())
+            .enumerate()
+            .take_while(|(i, s)| !s.contains('{') && !s.is_empty() && !keyed(*i, s))
+            .map(|(_, s)| s)
             .collect();
         for k in 1..=literal.len() {
             let candidate = format!("/{}", literal[..k].join("/"));
@@ -4880,6 +4901,7 @@ mod php_order_tests {
             order: Some(order),
             excluded_middleware: None,
             scheme: None,
+            session_lock: false,
             middleware_expanded: None,
             defaults: Some(Vec::new()),
             explicit_bindings: None,

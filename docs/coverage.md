@@ -1,5 +1,17 @@
 # What works, and what answers 501
 
+With PHP connected, a route the generator can't translate in full [stays PHP's](generate.md#routes-left-to-php).
+This page says what those routes are: each `501` below is what the generated app answers without PHP, or with
+`--untranslated=501`. With PHP connected, two cases can still answer `501`. [Routes left to
+PHP](generate.md#routes-left-to-php) explains both:
+
+- An app that leaves PHP no route and keeps a session of its own, on a route with a session: for input only PHP
+  can judge, and for a stored value, an answer or an error only PHP handles, such as a date past the year 9999 or
+  `NaN` in a JSON answer. `generate` says how many routes that may be. Generate the app with `--session php` to
+  avoid it.
+- A route that did something that can't be taken back, and then meets a value no analysis of the app foresees: a
+  stored value in a form the app doesn't read. Before that, PHP answers the request instead.
+
 What the generator can't translate isn't guessed. The route answers `501 Not Implemented`, and
 `cognate/report.json` says why, with the file and line. A handler that is only partly translated stops
 before its first write. A few translated handlers can still answer 501 after a write and keep what they

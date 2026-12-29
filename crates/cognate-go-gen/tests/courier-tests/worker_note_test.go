@@ -6,6 +6,16 @@ import (
 )
 
 func TestQueuedJobsNameTheirWorker(t *testing.T) {
+	for want, args := range map[string][]string{
+		"serve":       {"-q"},
+		"cache:clear": {"-q", "cache:clear"},
+		"migrate":     {"-n", "--quiet=true", "migrate", "--force"},
+		"help":        {"-q", "--help"},
+	} {
+		if got := Command(args); got != want {
+			t.Errorf("%v: %q", args, got)
+		}
+	}
 	database := queueTarget{"database", "database", false}
 	for _, args := range [][]string{nil, {"serve"}, {"--port=80"}} {
 		if note := workerNote(args, database); !strings.Contains(note, "`queue:work database`") {

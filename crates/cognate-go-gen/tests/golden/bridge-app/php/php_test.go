@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -442,14 +443,22 @@ func TestServedDiskSignatureLikePHP(t *testing.T) {
 		{"/storage/notes/a.txt", "expires=1700000000", false},
 	}
 	for _, c := range cases {
-		got, err := correctSignature(app, c.path, c.query)
+		got, err := correctSignature(ServedDisk{}, app, c.path, c.query)
 		if err != nil || got != c.want {
 			t.Errorf("signature of %s?%s = %v, %v; want %v", c.path, c.query, got, err, c.want)
 		}
 	}
-	_, err := correctSignature(app, "/storage/notes/a.txt", "signature[]=x")
-	if e, ok := err.(*Exception); !ok || e.StatusCode() != 500 {
-		t.Errorf("an array signature is PHP's Array to string conversion (a 500): %v", err)
+	// An array: since Laravel 13.7 (and in the last 12.x releases) it isn't valid; earlier it is
+	// PHP's Array to string conversion.
+	for _, query := range []string{"signature[]=x", "signature[a]=1", "expires=1700000000&signature=0bc5fbea9589cde8dfb4fb831757fe39f2b1459de41dd3cdaf7f276dc194fd97&signature[]=x"} {
+		got, err := correctSignature(ServedDisk{SignatureMustBeText: true}, app, "/storage/notes/a.txt", query)
+		if got || err != nil {
+			t.Errorf("signature of ?%s = %v, %v; want it refused", query, got, err)
+		}
+		_, err = correctSignature(ServedDisk{}, app, "/storage/notes/a.txt", query)
+		if e, ok := err.(*Exception); !ok || e.StatusCode() != 500 {
+			t.Errorf("signature of ?%s before Laravel 13.7: %v; want a 500", query, err)
+		}
 	}
 }
 
@@ -475,6 +484,22 @@ func TestSignatureExpiryLikePHP(t *testing.T) {
 		disk := ServedDisk{URI: "/storage", ExpiresFallback: c.fallback}
 		if got := signatureNotExpired(ctx, disk, c.query); got != c.want {
 			t.Errorf("not expired(%q, fallback %v) = %v; want %v", c.query, c.fallback, got, c.want)
+		}
+	}
+	// An array is refused since Laravel 13.7; the rest is as before.
+	for query, want := range map[string]bool{"expires[]=1": false, "expires[a]=9999999999": false, "expires=1700000000": true, "expires=1699999999": false, "expires=": true, "": true} {
+		for _, fallback := range []bool{false, true} {
+			disk := ServedDisk{URI: "/storage", ExpiresFallback: fallback, ExpiresMustBeText: true}
+			if got := signatureNotExpired(ctx, disk, query); got != want {
+				t.Errorf("not expired(%q, fallback %v), only text = %v; want %v", query, fallback, got, want)
+			}
+		}
+	}
+	// `upload` as an array is false to FILTER_VALIDATE_BOOLEAN.
+	for query, want := range map[string]bool{"upload[]=1": false, "upload[a]=true": false, "upload=1": true, "upload=no": false} {
+		r := web.NewRequest(httptest.NewRequest(http.MethodGet, "/storage/a.txt?"+query, nil))
+		if got := (ServedDisk{}).upload(r); got != want {
+			t.Errorf("upload of ?%s = %v; want %v", query, got, want)
 		}
 	}
 }
@@ -2088,6 +2113,56 @@ func TestTheRouteClaimRefusesBeforeRouting(t *testing.T) {
 	SetConnector("", key)
 	if got := RouteClaim(request(nil), notFound); got.Status != http.StatusNotFound || routed != 2 {
 		t.Errorf("outside, no header: %d, routed %d", got.Status, routed)
+	}
+}
+
+// drips is a body that arrives in parts.
+type drips struct {
+	left, read int
+	pause      time.Duration
+}
+
+func (d *drips) Read(p []byte) (int, error) {
+	time.Sleep(d.pause)
+	n := min(len(p), d.left)
+	if n == 0 {
+		return 0, io.EOF
+	}
+	d.left, d.read = d.left-n, d.read+n
+
+	return n, nil
+}
+
+// TestAnAnswerToTheConnectorReadsTheBody: a request the connector gets back is read to its end
+// before the answer, and a body that is too large or too slow isn't.
+func TestAnAnswerToTheConnectorReadsTheBody(t *testing.T) {
+	t.Cleanup(func() { SetConnector("", "") })
+	SetConnector("127.0.0.1", "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+	slow := &drips{left: 3 << 20, pause: time.Millisecond}
+	got := RouteClaim(web.NewRequest(httptest.NewRequest("POST", "/board", slow)), func(*web.Request) *web.Response { return web.NoContent() })
+	if got.Status != http.StatusConflict || slow.left != 0 {
+		t.Errorf("a slow body: %d, %d bytes unread", got.Status, slow.left)
+	}
+
+	request := func(body io.Reader) *web.Request { return web.NewRequest(httptest.NewRequest("POST", "/board", body)) }
+	large := &drips{left: 1 << 20}
+	r := request(large)
+	readOut(r, r.Body, 100_000, time.Minute)
+	if large.read != 100_000 {
+		t.Errorf("a body over the limit: %d bytes read", large.read)
+	}
+	declared := &drips{left: 1 << 20}
+	r = request(declared)
+	r.ContentLength = 1 << 20
+	readOut(r, r.Body, 100_000, time.Minute)
+	if declared.read != 0 {
+		t.Errorf("a body that says it is over the limit: %d bytes read", declared.read)
+	}
+	endless := &drips{left: 1 << 40, pause: 5 * time.Millisecond}
+	r = request(endless)
+	readOut(r, r.Body, 1<<40, 50*time.Millisecond)
+	if endless.read == 0 || endless.left == 0 {
+		t.Errorf("a body that takes too long: %d bytes read", endless.read)
 	}
 }
 
@@ -3843,6 +3918,25 @@ func TestJSONColumnLikeFromJSON(t *testing.T) {
 		raw := c.raw
 		if got := JSONEncode(JSONColumnPtr(&raw), 0); got != c.json {
 			t.Errorf("JSONColumnPtr(%.40q) = %.80s; want %.80s", c.raw, got, c.json)
+		}
+	}
+	// PHP 8.4 reads INF.
+	digits := strings.Repeat("9", 400)
+	for _, c := range []struct {
+		raw  string
+		want any
+	}{
+		{"1e999", math.Inf(1)},
+		{"[1,-1E+999]", []any{int64(1), math.Inf(-1)}},
+		{digits, math.Inf(1)},
+		{digits + "e1", math.Inf(1)},
+		{"[1e999", nil},
+		{"[1.e999]", nil},
+		{"01e999", nil},
+		{"[1e999]x", nil},
+	} {
+		if got := JSONColumn(c.raw); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("JSONColumn(%.40q) = %#v; want %#v", c.raw, got, c.want)
 		}
 	}
 	if got := JSONColumnPtr(nil); got != nil {

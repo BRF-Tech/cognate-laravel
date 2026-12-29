@@ -155,7 +155,11 @@ func (u *rustStandIn) seen() (*http.Request, string) {
 // reroute answers a signed reroute to PHP, as a generated app's session middleware does when
 // PHP's session has pending flash.
 func (u *rustStandIn) reroute(w http.ResponseWriter, r *http.Request) {
-	header, signature, err := SignDirective(u.key, r.Header.Get(HeaderNonce), http.StatusConflict, Directive{Kind: KindReroute, To: PHP, Reason: "flash_pending", V: 1})
+	u.rerouteFor(w, r, "flash_pending")
+}
+
+func (u *rustStandIn) rerouteFor(w http.ResponseWriter, r *http.Request, reason string) {
+	header, signature, err := SignDirective(u.key, r.Header.Get(HeaderNonce), http.StatusConflict, Directive{Kind: KindReroute, To: PHP, Reason: reason, V: 1})
 	if err != nil {
 		panic(err)
 	}
@@ -194,8 +198,26 @@ func newHarness(t *testing.T, configure func(*Config)) *harness {
 
 func newHarnessWithApps(t *testing.T, configure func(*Config), apps func(map[string]App)) *harness {
 	t.Helper()
+
+	return newHarnessWithTable(t, configure, apps, nil)
+}
+
+// newHarnessWithTable lets a test add to the compiled table before it is signed.
+func newHarnessWithTable(t *testing.T, configure func(*Config), apps func(map[string]App), table func(map[string]any)) *harness {
+	t.Helper()
 	h := &harness{t: t, php: newPHPStandIn(t), rust: newRustStandIn(t), logs: &bytes.Buffer{}}
 	compiled := compiledTable(t, testRoutes(), []Prefix{{Prefix: "/admin", Owner: PHP}})
+	if table != nil {
+		var document map[string]any
+		if err := json.Unmarshal(compiled, &document); err != nil {
+			t.Fatal(err)
+		}
+		table(document)
+		var err error
+		if compiled, err = json.Marshal(document); err != nil {
+			t.Fatal(err)
+		}
+	}
 	listed := testApps(h.php.server.URL, h.rust.server.URL)
 	if apps != nil {
 		apps(listed)
@@ -295,7 +317,7 @@ func TestAPHPRouteIsNamedInTheEnvelope(t *testing.T) {
 func TestAFlashPendingRerouteReplaysTheRequestToPHP(t *testing.T) {
 	h := newHarness(t, nil)
 	h.rust.answer = h.rust.reroute
-	response, text := h.do("PUT", "/things/7", strings.NewReader("title=x"), http.Header{"Content-Type": {"text/plain"}, "Cookie": {"s=abc"}})
+	response, text := h.do("PUT", "/things/7", strings.NewReader("title=x"), http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Cookie": {"s=abc"}})
 	if response.StatusCode != 200 || text != "php answered /things/7" {
 		t.Fatalf("%d %q", response.StatusCode, text)
 	}
@@ -305,6 +327,51 @@ func TestAFlashPendingRerouteReplaysTheRequestToPHP(t *testing.T) {
 	}
 	if response.Header.Get(HeaderDirective) != "" {
 		t.Fatal("the directive reached the client")
+	}
+}
+
+// TestInputOnlyPHPCanJudgeGoesToPHP: a route whose owner looks at the input first, without a
+// session. PHP gets the request once and whole: when the owner sends it back, and without asking the
+// owner what it would send back anyway.
+func TestInputOnlyPHPCanJudgeGoesToPHP(t *testing.T) {
+	const form = "application/x-www-form-urlencoded"
+	large := "title=" + strings.Repeat("x", 100<<10)
+	for name, c := range map[string]struct {
+		contentType, body string
+		reason            string
+		status            int
+		asked, forwards   int
+	}{
+		"the owner answers":       {form, "title=x", "", 200, 1, 0},
+		"the owner sends it back": {form, "title=x", "input", 200, 1, 1},
+		"another reason":          {form, "title=x", "other", 502, 1, 0},
+		"JSON that doesn't parse": {"application/json", "{", "input", 400, 1, 0},
+		"a body not held":         {form, large, "input", 200, 0, 1},
+		"a multipart form":        {`Multipart/form-data; boundary=B`, "--B\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nx\r\n--B--\r\n", "input", 200, 0, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarnessWithTable(t, nil, nil, func(document map[string]any) {
+				for _, r := range document["routes"].([]any) {
+					if r := r.(map[string]any); r["id"] == "PUT|PATCH things/{thing}" {
+						r["input"], r["session"] = true, false
+					}
+				}
+			})
+			if c.reason != "" {
+				h.rust.answer = func(w http.ResponseWriter, r *http.Request) { h.rust.rerouteFor(w, r, c.reason) }
+			}
+			response, text := h.do("PUT", "/things/7", strings.NewReader(c.body), http.Header{"Content-Type": {c.contentType}})
+			got := h.php.forwards()
+			if response.StatusCode != c.status || int(h.rust.hits.Load()) != c.asked || len(got) != c.forwards {
+				t.Fatalf("%d %q, the owner asked %d times, PHP %d", response.StatusCode, text, h.rust.hits.Load(), len(got))
+			}
+			if c.forwards == 1 && (got[0].Envelope["fallback"] != FallbackInput || got[0].Body != c.body || got[0].Method != "PUT") {
+				t.Fatalf("the forward: %+v", got[0])
+			}
+			if seen, _ := h.rust.seen(); seen != nil && seen.Header.Get(HeaderReplayable) != "1" {
+				t.Fatal("the owner isn't told the connector holds the request")
+			}
+		})
 	}
 }
 
@@ -354,7 +421,7 @@ func TestBrokenDirectivesAndRefusalsAre502(t *testing.T) {
 			case "a reroute of a body that isn't held":
 				response, _ = h.do("PUT", "/things/7", strings.NewReader(strings.Repeat("x", 100<<10)), nil)
 			case "a reroute from php (a loop)":
-				response, _ = h.do("PUT", "/things/7", strings.NewReader("x"), nil)
+				response, _ = h.do("PUT", "/things/7", strings.NewReader("title=x"), http.Header{"Content-Type": {"application/x-www-form-urlencoded"}})
 			case "a forged reroute":
 				response, _ = h.do("GET", "/things/7", nil, nil)
 			default:
@@ -434,11 +501,12 @@ func TestARouteMismatchIs502AndNeverReplayedToPHP(t *testing.T) {
 func TestARerouteAndAMismatchAreToldApartByTheirKind(t *testing.T) {
 	h := newHarness(t, nil)
 	h.rust.answer = h.rust.reroute
-	if response, text := h.do("PUT", "/things/7", strings.NewReader("x"), nil); response.StatusCode != 200 || text != "php answered /things/7" {
+	form := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
+	if response, text := h.do("PUT", "/things/7", strings.NewReader("title=x"), form); response.StatusCode != 200 || text != "php answered /things/7" {
 		t.Fatalf("a reroute: %d %q", response.StatusCode, text)
 	}
 	h.rust.answer = h.rust.mismatch
-	if response, _ := h.do("PUT", "/things/7", strings.NewReader("x"), nil); response.StatusCode != http.StatusBadGateway {
+	if response, _ := h.do("PUT", "/things/7", strings.NewReader("title=x"), form); response.StatusCode != http.StatusBadGateway {
 		t.Fatalf("a mismatch: %d", response.StatusCode)
 	}
 	if n := len(h.php.forwards()); n != 1 {
@@ -514,6 +582,12 @@ func TestRequestsTheConnectorRefuses(t *testing.T) {
 		"/things/%2e%2e/x": http.StatusBadRequest,
 		"/things/%2E/x":    http.StatusBadRequest,
 		"/things/./x":      http.StatusBadRequest,
+		"/things/%ff":      http.StatusBadRequest,
+		"/things/%c0%af":   http.StatusBadRequest,
+		"/things/\xff":     http.StatusBadRequest,
+		"/things/a#b":      http.StatusBadRequest,
+		// A whole address.
+		"http://other.example/things/7": http.StatusBadRequest,
 	} {
 		conn, err := net.Dial("tcp", strings.TrimPrefix(h.server.URL, "http://"))
 		if err != nil {

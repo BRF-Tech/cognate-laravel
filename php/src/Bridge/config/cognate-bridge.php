@@ -85,8 +85,21 @@ return [
     // itself and the paths below it. The bridge's own prefix is never forwarded.
     'forward' => [
         'prefixes' => array_values(array_filter(array_map('trim', explode(',', (string) env('COGNATE_BRIDGE_FORWARD', ''))))),
+        // The routes the generated app may forward by name, because it couldn't translate them:
+        // each as php artisan route:list shows its methods and URI ('POST posts',
+        // 'GET|HEAD posts/{post}'), with '//domain/' before the URI of a domain route. PHP's
+        // router must match the request to that route, so the path's other methods stay closed.
+        // The generated cognate/php/cognate-bridge.php holds the list.
+        'routes' => [],
         // The largest forwarded request body, in bytes (uploads included).
         'max_body' => (int) env('COGNATE_BRIDGE_FORWARD_MAX_BODY', 64 * 1024 * 1024),
+        'guard' => filter_var(env('COGNATE_BRIDGE_FORWARD_GUARD', true), FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? true,
+        'form_max_body' => (int) env('COGNATE_BRIDGE_FORWARD_FORM_MAX_BODY', 2097152),
+        'json_depth' => (int) env('COGNATE_BRIDGE_FORWARD_JSON_DEPTH', 64),
+        'policy' => env('COGNATE_BRIDGE_FORWARD_POLICY', ''),
+        'headers' => env('COGNATE_BRIDGE_FORWARD_HEADERS', ''),
+        'raw' => env('COGNATE_BRIDGE_FORWARD_RAW', ''),
+        'uploads' => env('COGNATE_BRIDGE_FORWARD_UPLOADS', ''),
     ],
 
     // The connector (docs/connector.md): the signed routing table this app accepts forwards by

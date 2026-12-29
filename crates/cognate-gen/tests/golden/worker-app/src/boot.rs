@@ -32,18 +32,29 @@ const SENDS_JOBS: bool = true;
 /// It does, and config/queue.php reads `DB_QUEUE_CONNECTION`.
 const QUEUE_NAMED: bool = true;
 
-/// Sessions, a cache or a queue in the database, on a connection the app doesn't have, stop the start,
-/// and the error has both names. No name, the default connection's one and another driver start it.
+/// A queue in the database, on a connection the app doesn't have, stops the start, and the error has both
+/// names. No name, the default connection's one and another driver start it. The app's own sessions and
+/// cache are on the default connection, whatever PHP's settings name (src/own_stores.rs).
 #[laravel::test(app = boot_app)]
 async fn a_connection_the_app_does_not_have_stops_the_start(app: laravel::Application) {
     let default = app.config().database.default.clone();
     let mut wrong = Vec::new();
     for (setting, driver, other, stops) in [
-        ("SESSION_CONNECTION", "SESSION_DRIVER", "memory", true),
-        ("DB_CACHE_CONNECTION", "CACHE_STORE", "memory", true),
-        ("DB_CACHE_LOCK_CONNECTION", "CACHE_STORE", "memory", true),
-        ("DB_QUEUE_CONNECTION", "QUEUE_CONNECTION", "sync", QUEUE_NAMED),
-        ("DB_QUEUE_FAILED_CONNECTION", "QUEUE_CONNECTION", "sync", SENDS_JOBS),
+        ("SESSION_CONNECTION", "SESSION_DRIVER", "memory", false),
+        ("DB_CACHE_CONNECTION", "CACHE_STORE", "memory", false),
+        ("DB_CACHE_LOCK_CONNECTION", "CACHE_STORE", "memory", false),
+        (
+            "DB_QUEUE_CONNECTION",
+            "QUEUE_CONNECTION",
+            "sync",
+            QUEUE_NAMED,
+        ),
+        (
+            "DB_QUEUE_FAILED_CONNECTION",
+            "QUEUE_CONNECTION",
+            "sync",
+            SENDS_JOBS,
+        ),
     ] {
         for (driven, name, stops) in [
             ("database", "nowhere", stops),
@@ -72,6 +83,120 @@ async fn a_connection_the_app_does_not_have_stops_the_start(app: laravel::Applic
             };
             if !right {
                 wrong.push(format!("{driver}={driven} {setting}={name}: {started:?}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// What PHP's `.env` may have for its sessions, its cache and its queue starts this app, and names none of
+/// PHP's tables here.
+#[laravel::test(app = boot_app)]
+async fn phps_stores_start_the_app(app: laravel::Application) {
+    for (named, channels) in [
+        ("stack", Some("stderr")),
+        ("single", Some("stderr")),
+        ("daily, slack", Some("daily")),
+        ("stderr,daily", None),
+    ] {
+        assert_eq!(
+            crate::own_stores::known_channels(named).as_deref(),
+            channels,
+            "LOG_CHANNEL={named}"
+        );
+    }
+    let central = app.config().database.default.clone();
+    let mut wrong = Vec::new();
+    for (setting, values) in [
+        (
+            "SESSION_DRIVER",
+            &[
+                "database",
+                "file",
+                "cookie",
+                "array",
+                "memcached",
+                "dynamodb",
+                "redis",
+            ][..],
+        ),
+        (
+            "CACHE_STORE",
+            &[
+                "database",
+                "file",
+                "array",
+                "null",
+                "memcached",
+                "dynamodb",
+                "octane",
+                "failover",
+                "redis",
+            ],
+        ),
+        ("QUEUE_CONNECTION", &["database", "beanstalkd", "sync"]),
+    ] {
+        for value in values {
+            let started = crate::configure()
+                .for_testing(env!("CARGO_MANIFEST_DIR"))
+                .with_envs([
+                    ("COGNATE_BRIDGE_URL", "http://127.0.0.1:9"),
+                    ("QUEUE_CONNECTION", "sync"),
+                    ("CACHE_STORE", "memory"),
+                    ("SESSION_DRIVER", "memory"),
+                    ("SESSION_TABLE", "sessions"),
+                    ("DB_CACHE_TABLE", "cache"),
+                    ("DB_CACHE_LOCK_TABLE", "cache_locks"),
+                ])
+                .with_envs([(setting, *value)])
+                .create();
+            if let Err(error) = started.boot().await {
+                wrong.push(format!("{setting}={value} doesn't start: {error:#}"));
+                continue;
+            }
+            let config = started.config();
+            // `queue:clear` and `queue:flush` run in every app.
+            use laravel::config::queue::{ConnectionConfig, FailedJobs};
+            for (name, connection) in &config.queue.connections {
+                let own = match connection {
+                    ConnectionConfig::Sync
+                    | ConnectionConfig::Discard
+                    | ConnectionConfig::Redis(_)
+                    | ConnectionConfig::Custom(_) => true,
+                    ConnectionConfig::Database(jobs) => jobs.table == "cognate_jobs",
+                    _ => false,
+                };
+                if !own {
+                    wrong.push(format!(
+                        "{setting}={value}: the queue connection {name} is PHP's"
+                    ));
+                }
+            }
+            if let FailedJobs::Database(failed) = &config.queue.failed
+                && failed.table != "cognate_failed_jobs"
+            {
+                wrong.push(format!(
+                    "{setting}={value}: failed jobs in {}",
+                    failed.table
+                ));
+            }
+            if config.session.table != "cognate_sessions" {
+                wrong.push(format!(
+                    "{setting}={value}: sessions in {}",
+                    config.session.table
+                ));
+            }
+            let Some(laravel::config::cache::StoreConfig::Database(cache)) =
+                config.cache.stores.get("database")
+            else {
+                wrong.push(format!("{setting}={value}: no database store"));
+                continue;
+            };
+            if cache.table != "cognate_cache"
+                || cache.lock_table != "cognate_cache_locks"
+                || cache.connection.as_ref() != Some(&central)
+            {
+                wrong.push(format!("{setting}={value}: a cache in {cache:?}"));
             }
         }
     }

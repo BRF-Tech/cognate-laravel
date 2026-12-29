@@ -61,6 +61,8 @@ fn gaps(default: &str, body: &str) -> [Vec<String>; 2] {
         cognate: Default::default(),
         decisions: None,
         php_session: false,
+        untranslated: cognate_gen::Untranslated::Stub,
+        php: None,
         diff: None,
     };
     let of = |report: &Report| -> Vec<String> {

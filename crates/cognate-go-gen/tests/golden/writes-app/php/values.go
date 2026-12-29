@@ -315,21 +315,16 @@ func SentOr(v *any, def any) any {
 	return *v
 }
 
-// InputTextOr is SentOr read as text; false, a list or an object answers 501.
+// InputTextOr is SentOr read as text; any other value than text answers 501.
 func InputTextOr(v *any, def string) (*string, error) {
 	switch x := SentOr(v, def).(type) {
 	case nil:
 		return nil, nil
-	case bool:
-		if x {
-			return Ptr("1"), nil
-		}
-	case Object, []any:
-	default:
-		return Ptr(Str(x)), nil
+	case string:
+		return &x, nil
 	}
 
-	return nil, NotTranslatedHere("false, a list or an object sent where the app reads a text")
+	return nil, NotTranslatedHere("a value that isn't text sent where the app reads a text")
 }
 
 func sentOther() error {

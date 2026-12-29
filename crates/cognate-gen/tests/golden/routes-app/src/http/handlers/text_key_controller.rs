@@ -17,7 +17,7 @@ use crate::php::Json;
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn asked(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Book::query().filter(Book::id.eq(crate::php::int_key(crate::http::middleware::input_text(&mut request, "id").await?, 64_i64, "eq".to_owned())?)).order_by(Book::id).pluck(Book::id).await?)?)))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Book::query().filter(Book::id.eq(crate::php::int_key(crate::php::sent_value(crate::http::middleware::input_value(&mut request, "id").await?), 64_i64, "eq".to_owned())?)).order_by(Book::id).pluck(Book::id).await?)?)))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TextKeyController@askedFound` (app/Http/Controllers/TextKeyController.php:60).
@@ -26,7 +26,7 @@ pub async fn asked(mut request: laravel::http::Request) -> laravel::Result<Respo
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn asked_found(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    let book = Book::query().filter(Book::id.eq(crate::php::int_key(crate::http::middleware::input_text(&mut request, "id").await?, 64_i64, "eq".to_owned())?)).first().await?;
+    let book = Book::query().filter(Book::id.eq(crate::php::int_key(crate::php::sent_value(crate::http::middleware::input_value(&mut request, "id").await?), 64_i64, "eq".to_owned())?)).first().await?;
     Ok(Json(serde_json::json!({ "title": (crate::php::json_finite(&(book.clone().map(|m| m.title)))?) })).checked()?.into_response())
 }
 
@@ -36,7 +36,7 @@ pub async fn asked_found(mut request: laravel::http::Request) -> laravel::Result
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn asked_shelf(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Book::query().filter(Book::shelf_id.eq(crate::php::int_key(crate::http::middleware::input_text(&mut request, "id").await?, 64_i64, "eq".to_owned())?)).order_by(Book::id).pluck(Book::id).await?)?)))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Book::query().filter(Book::shelf_id.eq(crate::php::int_key(crate::php::sent_value(crate::http::middleware::input_value(&mut request, "id").await?), 64_i64, "eq".to_owned())?)).order_by(Book::id).pluck(Book::id).await?)?)))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TextKeyController@below` (app/Http/Controllers/TextKeyController.php:26).
@@ -95,7 +95,7 @@ pub async fn listed(mut request: laravel::http::Request) -> laravel::Result<Resp
 ///
 /// cognate: translated by rules; accepted once it passes `cargo cognate diff`.
 pub async fn maybe(mut request: laravel::http::Request) -> laravel::Result<Response> {
-    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Book::query().order_by(Book::id).when_some(if crate::php::opt_text_truthy(crate::http::middleware::input_text(&mut request, "id").await?) { Some(crate::php::int_key(crate::http::middleware::input_text(&mut request, "id").await?, 64_i64, "eq".to_owned())?) } else { None }, |query, value| query.filter(Book::id.eq(value))).pluck(Book::id).await?)?)))?).checked()?.into_response())
+    Ok(Json(crate::php::json_finite(&(serde_json::json!(crate::php::json_leaf(Book::query().order_by(Book::id).when_some(if crate::php::opt_text_truthy(crate::http::middleware::input_text(&mut request, "id").await?) { Some(crate::php::int_key(crate::php::sent_value(crate::http::middleware::input_value(&mut request, "id").await?), 64_i64, "eq".to_owned())?) } else { None }, |query, value| query.filter(Book::id.eq(value))).pluck(Book::id).await?)?)))?).checked()?.into_response())
 }
 
 /// PHP: `App\Http\Controllers\TextKeyController@other` (app/Http/Controllers/TextKeyController.php:21).

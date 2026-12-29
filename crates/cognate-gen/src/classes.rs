@@ -669,17 +669,17 @@ fn job(
     job_hooks(facts, class, file, &mut gaps);
     let tries = class.property("tries").and_then(|p| match &p.default {
         None | Some(Expr::Null) => None,
-        Some(e) => fold_int(class, e, 0)
-            .map_err(|_| {
-                gaps.push(Gap {
-                    class: GapClass::NotYet,
-                    construct: "job option that isn't mapped".to_owned(),
-                    location: Some(format!("{file}:{}", p.line)),
-                    evidence: "`$tries` other than a number".to_owned(),
-                    bridge: None,
-                });
-            })
-            .ok(),
+        // 0 is no limit in PHP; laravel-rust and Laravel Go run such a job once.
+        Some(e) => fold_int(class, e, 0).ok().filter(|n| *n > 0).or_else(|| {
+            gaps.push(Gap {
+                class: GapClass::NotYet,
+                construct: "job option that isn't mapped".to_owned(),
+                location: Some(format!("{file}:{}", p.line)),
+                evidence: "`$tries` other than a positive number".to_owned(),
+                bridge: None,
+            });
+            None
+        }),
     });
     let backoff = backoff(class, file, &mut gaps);
     job_middleware(class, file, &mut gaps);

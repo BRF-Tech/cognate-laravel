@@ -105,6 +105,9 @@ var QuietSessionCookie = web.MiddlewareFunc(func(r *web.Request, next web.Next) 
 //
 // A request that may write the session (php.WritesSession) holds it: the touch saves nothing, and what
 // the handler wrote and flashed is saved once after the action, a refused form's messages and input too.
+// A page that writes nothing and may still stop and leave the request to PHP (php.MayStop) holds it only
+// for what PHP would miss then: a flash, or the page before this one. PHP looks, and saves a session
+// without them at once, as any other page's: one call.
 // The touch also tells where a redirect goes that PHP's session decides: back() and a refused form
 // without a Referer, and redirect()->intended() (php.PHPSession). The page a guest is sent to the login
 // from is kept there by the touch itself where the generator could tell the page needs a login
@@ -118,14 +121,22 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	reader := php.ReadsFlash(r)
 	peek := php.PeeksFlash(r, reader)
-	left := &closing{held: php.WritesSession(r)}
+	writes, stops := php.WritesSession(r), php.MayStop(r)
+	left := &closing{held: writes || stops}
 	previous := previousURL(r)
 	ask := bridge.SessionAsk{Guard: AskedGuard, Hold: left.held, Flash: php.FlashKeys(r)}
 	ask.ReadPrevious = php.AsksPrevious(r)
 	if left.held {
 		ask.Writes, ask.Flashes = SessionKeys, FlashedKeys
 		ask.ReadIntended = php.PullsIntended
-	} else if AskedGuard != "" {
+	}
+	if stops {
+		ask.HoldFor = []string{bridge.HoldFlash}
+		if !php.HasReferer(r) {
+			ask.HoldFor = append(ask.HoldFor, bridge.HoldPrevious)
+		}
+	}
+	if !writes && AskedGuard != "" {
 		ask.Intended = php.GuestPage(r)
 	}
 	if _, _, replayed := php.BridgedActAs(r); AskedGuard != "" && !replayed {
@@ -141,6 +152,8 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// PHP found nothing to hold the session for, and has saved it. An older bridge package never does.
+	left.held = writes || stops && !touched.Released
 	// PHP holds the session of a remembered visitor too.
 	left.held = left.held || touched.Held
 	// An error before the action. The touch has saved the session, under another ID when it logged a

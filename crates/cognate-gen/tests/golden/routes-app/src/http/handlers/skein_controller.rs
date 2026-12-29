@@ -62,7 +62,7 @@ pub async fn knot(Params(zone): Params<String>) -> laravel::Result<Response> {
             if cognate_caught.is("Throwable") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "message": (crate::php::json_finite(&((e.clone()).message.clone()))?) })).checked()?.with_status(409));
+                return Ok(Json(serde_json::json!({ "message": (crate::php::json_finite(&((e.clone()).text()?))?) })).checked()?.with_status(409));
             }
             return Err(cognate_error_141);
         }
@@ -203,7 +203,7 @@ pub async fn spell(mut request: laravel::http::Request) -> laravel::Result<Respo
             if cognate_caught.is("Throwable") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "message": (crate::php::json_finite(&((e.clone()).message.clone()))?) })).checked()?.with_status(409));
+                return Ok(Json(serde_json::json!({ "message": (crate::php::json_finite(&((e.clone()).text()?))?) })).checked()?.with_status(409));
             }
             return Err(cognate_error_252);
         }
@@ -293,7 +293,7 @@ pub async fn tie(mut request: laravel::http::Request) -> laravel::Result<Respons
             if cognate_caught.is("App\\Weaving\\WeavingFault") {
                 #[allow(unused_variables)]
                 let fault = cognate_caught.clone();
-                return Ok(Json(serde_json::json!({ "message": (crate::php::json_finite(&((fault.clone()).message.clone()))?), "reason": (crate::php::json_finite(&((fault.clone()).prop_str("reason")))?), "status": (crate::php::json_finite(&((fault.clone()).prop_int("httpStatus")))?) })).checked()?.with_status(409));
+                return Ok(Json(serde_json::json!({ "message": (crate::php::json_finite(&((fault.clone()).text()?))?), "reason": (crate::php::json_finite(&((fault.clone()).prop_str("reason")))?), "status": (crate::php::json_finite(&((fault.clone()).prop_int("httpStatus")))?) })).checked()?.with_status(409));
             }
             return Err(cognate_error_108);
         }

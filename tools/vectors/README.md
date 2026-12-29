@@ -8,6 +8,11 @@ implementations against:
 | `php/tests/fixtures/bridge-vectors.json` | `examples/medialibrary/php/tests/Feature/SignerVectorTest.php`, `crates/cognate/src/protocol.rs`, `go/bridge/protocol_test.go` |
 | `php/tests/fixtures/connector-vectors.json` | `examples/medialibrary/php/tests/Feature/ConnectorVectorTest.php`, `crates/cognate-gen/src/connector.rs`, `crates/cognate/src/protocol.rs`, `go/connector/vectors_test.go` |
 
+`php-request-guard.json` is written by hand. It has the requests, hosts and codings that the checks of
+[requests forwarded to PHP](../../docs/php-request-guard.md) pass or refuse, each with the status all
+three give (0 passes). `examples/medialibrary/php/tests/Feature/ForwardGuardTest.php`,
+`crates/cognate/tests/forward.rs` and `go/bridge/request_guard_test.go` read it.
+
 ## Why it is separate
 
 The generator uses only Python's standard library (`hmac`, `hashlib`, `base64`, `json`) and
@@ -64,3 +69,12 @@ A vector changes only when this script changes; read the diff of the JSON before
 differs from what the script writes fails the workspace tests. The test runs the first of
 `python3` and `python` that is Python 3.8 or later (always with `-I`), and fails when there is
 none.
+
+## PHP request decisions
+
+[php-request-guard.json](php-request-guard.json) contains hand-written cases for
+[HTTP forwarding](../../docs/php-request-guard.md). They are independent of the
+generated signing files. The three suites read the same request bytes. Go exercises
+both direct and routed forwarding, including visible duplicate fields and limits.
+The PHP suite signs its own requests and checks that refusals precede dispatch.
+The policy cases describe the extra grants needed for raw routes and uploads.

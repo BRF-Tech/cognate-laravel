@@ -11,14 +11,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use cognate_gen::asks::Size;
 use cognate_gen::body::walk::reached;
-use cognate_gen::body::{Body, HParam, S};
+use cognate_gen::body::{Body, HParam, S, Ty};
 use cognate_gen::ir::{
-    App, BridgeWiring, Cors, Driver, JournalMode, MiddlewareRef, MiddlewareStub, Route,
-    RouteTarget, RuleValues, ServerZone,
+    App, BridgeWiring, Cors, Driver, FieldType, JournalMode, MiddlewareRef, MiddlewareStub, Route,
+    RouteTarget, RuleValues, ServerZone, SessionWriter,
 };
 use cognate_gen::php_ir::member_key;
 use cognate_gen::report::{Gap, GapClass, Kind};
+use cognate_gen::sifted::{Check, Probe, Source};
+use cognate_gen::target::marks::{self, Mark};
 use cognate_gen::target::{OutFile, Target};
 
 use crate::golang::{self, quote};
@@ -318,6 +321,14 @@ const RUNTIME: &[(&str, &str)] = &[
         include_str!("../../templates/laravel-go/php/lang.go"),
     ),
     (
+        "php/stores.go",
+        include_str!("../../templates/laravel-go/php/stores.go"),
+    ),
+    (
+        "php/tables.go",
+        include_str!("../../templates/laravel-go/php/tables.go"),
+    ),
+    (
         "main.go",
         include_str!("../../templates/laravel-go/main.go"),
     ),
@@ -424,6 +435,27 @@ impl Target for LaravelGo {
                     });
                 }
             }
+            if *path == "php/validate_database.go" && app.bridge.looks() {
+                // The look before the route's code runs the rules without the database (php/look.go).
+                let judged = "if v.judged(key, call) {";
+                let start = source.find("\t\tcount, err := where(").expect("rows()");
+                let end = start + source[start..].find(".Count(ctx)\n").expect("rows()");
+                let query = source[start..end].replace("count, err := ", "asked := ");
+                source.replace_range(
+                    start..end,
+                    &format!(
+                        "{query}\n\t\t{judged}\n\t\t\twholeNumbers(call, column, value)\n\n\t\t\treturn true\n\t\t}}\n\t\tcount, err := asked"
+                    ),
+                );
+                let list = "\tcount, err := q.WhereIn(";
+                assert_eq!(
+                    source.matches(list).count(),
+                    1,
+                    "php/validate_database.go changed"
+                );
+                source =
+                    source.replace(list, &format!("\t{judged}\n\t\twholeNumbers(call, column, list...)\n\n\t\treturn true\n\t}}\n{list}"));
+            }
             if *path == "php/models.go" && app.driver == cognate_gen::ir::Driver::MySql {
                 source.push_str(include_str!(
                     "../../templates/laravel-go/mysql_columns.go.inc"
@@ -510,6 +542,9 @@ impl Target for LaravelGo {
                     "func Of(r *web.Request, err error) *Exception {\n\tif mysqlIntegerOverflow(err) {\n\t\treturn &Exception{Classes: []string{NotTranslatedClass}, Message: \"MySQL integer outside the signed 64-bit range\", Cause: err}\n\t}",
                 );
                 source.push_str(include_str!("../../templates/laravel-go/mysql_scan.go.inc"));
+            }
+            if *path == "php/casts.go" {
+                source = casts_go(app, &source);
             }
             if *path == "php/replay.go" && tenancy(app) && app.driver != Driver::Sqlite {
                 add_tenant_reconnect(&mut source);
@@ -648,7 +683,9 @@ impl Target for LaravelGo {
         let mut rendered_inputs = BTreeSet::new();
         let invalid_guard = session_user(app).err();
         for m in &app.inputs {
-            let (code, ok, failed) = inputs::module(HEADER, m, invalid_guard);
+            let (mut code, ok, failed) = inputs::module(HEADER, m, invalid_guard);
+            let judges = inputs::judges(m, app, &code);
+            code.push_str(&judges);
             let file = format!("inputs/{}.go", m.module);
             for name in &ok {
                 n.file(format!("input:{name}"), file.clone());
@@ -831,7 +868,7 @@ impl Target for LaravelGo {
         // The base migration, and the queue's.
         add(
             "database/migrations/migrations.go",
-            models::migration(HEADER, app, !jobs.is_empty()),
+            models::migration(HEADER, app, !jobs.is_empty(), own_sessions(app)),
         );
 
         // The queued jobs (handlers/jobs.go).
@@ -1031,10 +1068,7 @@ impl Target for LaravelGo {
         }
         // `Auth::attempt()` and `logout()`: php/login.go, for a handler that logs in or out.
         if logs_in(app) {
-            add(
-                "php/login.go",
-                include_str!("../../templates/laravel-go/php/login.go").to_owned(),
-            );
+            add("php/login.go", login_go(app));
         }
         if app.tokens.is_some() {
             add(
@@ -1210,6 +1244,39 @@ impl Target for LaravelGo {
         if uses_bridge(app) {
             add("bridgeapp/bridge.go", bridge_go(app));
         }
+        if leaves_routes(app) {
+            add("bridgeapp/phproutes.go", php_routes_go(app));
+        }
+        if !app.bridge.start_connections.is_empty() {
+            add(
+                "php/start.go",
+                include_str!("../../templates/laravel-go/php/start.go").to_owned(),
+            );
+        }
+        if !job_code.is_empty() && !cognate_gen::queue_sites::at_start(app).is_empty() {
+            add(
+                "php/start_queue.go",
+                include_str!("../../templates/laravel-go/php/start_queue.go").to_owned(),
+            );
+        }
+        if app.bridge.leaves_routes {
+            let (runtime, test) = touched_go();
+            add("php/touched.go", runtime);
+            add("php/touched_test.go", test);
+        }
+        if leaves_routes(app) {
+            add(
+                "php/sums.go",
+                include_str!("../../templates/laravel-go/php/sums.go").to_owned(),
+            );
+            add(
+                "php/sums_test.go",
+                include_str!("../../templates/laravel-go/php/sums_test.go").to_owned(),
+            );
+        }
+        if app.bridge.looks() {
+            add("php/look.go", look_go(app));
+        }
         if !app.bridge.guards.is_empty() {
             add(
                 "bridgeapp/guards.go",
@@ -1236,7 +1303,7 @@ impl Target for LaravelGo {
                 include_str!("../../templates/laravel-go/bridgeapp/sessionuser.go").to_owned(),
             );
         }
-        if !app.bridge.session_keys.is_empty() {
+        if app.bridge.session_writes {
             add(
                 "bridgeapp/session.go",
                 include_str!("../../templates/laravel-go/bridgeapp/session.go").to_owned(),
@@ -1595,6 +1662,21 @@ impl Target for LaravelGo {
             });
         }
         if http {
+            // Keep the decoders out of apps that never make an HTTP request.
+            for file in &mut out {
+                match file.path.as_str() {
+                    "go.mod" => file.contents.push_str(
+                        "\nrequire (\n\tgithub.com/andybalholm/brotli v1.3.0\n\tgithub.com/klauspost/compress v1.21.0\n)\n",
+                    ),
+                    "go.sum" => {
+                        let extra = include_str!("../../templates/laravel-go/http.sum");
+                        let mut lines: Vec<_> = file.contents.lines().chain(extra.lines()).collect();
+                        lines.sort_by_key(|line| line.split_once(' ').map(|(module, _)| module));
+                        file.contents = lines.join("\n") + "\n";
+                    }
+                    _ => {}
+                }
+            }
             out.push(OutFile {
                 path: "php/http_client.go".to_owned(),
                 contents: include_str!("../../templates/laravel-go/php/http_client.go")
@@ -1621,6 +1703,23 @@ impl Target for LaravelGo {
                     None
                 }
             });
+        }
+        if app.bridge.leaves_routes {
+            marks::mark(&mut out, MARKS);
+            for file in &mut out {
+                if let Some(driver) = file
+                    .contents
+                    .find("\nvar tenantDriver = ")
+                    .map(|at| at + 20)
+                {
+                    let end = driver + file.contents[driver..].find('\n').expect("a line");
+                    let watched = format!(
+                        "php.Watched{{Driver: {}, Default: true}}",
+                        &file.contents[driver..end]
+                    );
+                    file.contents.replace_range(driver..end, &watched);
+                }
+            }
         }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         out
@@ -1853,14 +1952,146 @@ fn add_tenant_reconnect(replay: &mut String) {
     }
 }
 
-/// Whether the generated code holds the bridge's client (`bridgeapp`): it forwards prefixes or
-/// resolves tenants. The bridge's other strategies (adapters, session writes, PHP guards) are
-/// in bodies the target doesn't render yet.
+/// Whether the generated code holds the bridge's client (`bridgeapp`).
 fn uses_bridge(app: &App) -> bool {
-    forwards(app)
-        || tenancy(app)
-        || !app.bridge.guards.is_empty()
-        || !app.bridge.session_keys.is_empty()
+    needs_bridge(app) || leaves_routes(app)
+}
+
+/// Whether some of the app's routes are left to PHP (`cognate_gen::php_routes`).
+fn leaves_routes(app: &App) -> bool {
+    !app.bridge.routes.is_empty()
+}
+
+/// Where the runtime of an app with routes in PHP does something that can't be taken back, and what
+/// goes with it (`cognate_gen::target::marks`).
+pub const MARKS: &[Mark] = &[
+    Mark {
+        path: "php/http_client.go",
+        at: "\ttarget, err := requestURL(p.url)\n",
+        mark: "\tTouch(ctx, \"an HTTP request\")\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "php/storage.go",
+        at: "\t_ = os.MkdirAll(filepath.Dir(location), 0o755)\n",
+        mark: "\tTouch(r, \"a file\")\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "php/validate_files.go",
+        at: "\tif err := file.write(",
+        mark: "\tTouch(ctx, \"a file\")\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "php/queueing.go",
+        at: "\t\t_, err := q.Dispatch(on, job)\n",
+        mark: "\t\tTouch(r, \"a job\")\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "bridgeapp/session.go",
+        at: "\twritten, err := Client.SessionWriteFrom(",
+        mark: "\tphp.Touch(r, \"PHP's session\")\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "bridgeapp/websession.go",
+        at: "\tsaved, err := Client.SessionClose(",
+        mark: "\tphp.Touch(r, \"PHP's session\")\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "bridgeapp/websession.go",
+        at: "\t\tafter, err := Client.SessionTouchFrom(",
+        mark: "\t\tphp.Touch(r, \"PHP's session\")\n",
+        sometimes: false,
+    },
+    // It ends the session.
+    Mark {
+        path: "bridgeapp/sessionuser.go",
+        at: "\t\t\tafter, err := Client.SessionTouchUser(",
+        mark: "\t\t\tphp.Touch(r, \"PHP's session\")\n",
+        sometimes: false,
+    },
+    // The touch that saves it: the flash is gone then, and a remembered visitor has another ID.
+    Mark {
+        path: "bridgeapp/websession.go",
+        at: "\t// PHP holds the session of a remembered visitor too.\n",
+        mark: "\tif !left.held && !touched.Held && !touched.Released && (touched.FlashConsumed || php.SentRememberCookie(r)) {\n\t\tphp.Touch(r, \"PHP's session\")\n\t}\n",
+        sometimes: false,
+    },
+    // PHP answers the request instead, with its session as it was.
+    Mark {
+        path: "bridgeapp/websession.go",
+        at: "\tcfg := sessionConfig(*touched.Config)\n\tid, res := left.close(",
+        mark: "\tif php.HandsOver(r, res) {\n\t\treturn res\n\t}\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "php/errors.go",
+        at: "\t\tr.Report(guard)\n",
+        mark: "\t\tStopped(r)\n",
+        sometimes: false,
+    },
+    Mark {
+        path: "php/errors.go",
+        at: "\t\t// Where the generated code stops (a handler, a middleware or a service that fails\n",
+        mark: "\t\tStopped(r)\n",
+        sometimes: false,
+    },
+];
+
+/// `php/look.go`, with the columns of whole numbers the rules ask.
+fn look_go(app: &App) -> String {
+    let mut whole: Vec<String> = cognate_gen::target::laravel_rust::rule_columns(app)
+        .into_iter()
+        .filter(|(table, column)| {
+            let models = app.models.iter().filter(|m| m.table == *table);
+            models.flat_map(|m| &m.fields).any(|f| {
+                f.column.as_deref().unwrap_or(&f.name) == column
+                    && matches!(f.ty, FieldType::I64 | FieldType::I32 | FieldType::I16)
+            })
+        })
+        .map(|(table, column)| quote(&format!("{table}.{column}")))
+        .collect();
+    whole.sort();
+    whole.dedup();
+    marks::swap(
+        include_str!("../../templates/laravel-go/php/look.go"),
+        "var wholeColumns []string\n",
+        &format!("var wholeColumns = []string{{{}}}\n", whole.join(", ")),
+    )
+}
+
+/// `php/touched.go` and its test.
+fn touched_go() -> (String, String) {
+    let words = marks::SQL_KNOWN.trim_end().replace('\n', "\n\t");
+    let runtime = marks::swap(
+        include_str!("../../templates/laravel-go/php/touched.go"),
+        "\nSQL_KNOWN`",
+        &format!("\n\t{words}\n`"),
+    );
+    let mut test = format!(
+        "{HEADER}\npackage php\n\nimport \"testing\"\n\nfunc TestOnlyAPlainSelectOnlyReads(t *testing.T) {{\n\tfor _, c := range []struct {{\n\t\tsql   string\n\t\tmysql bool\n\t\tdoes  sqlEffect\n\t}}{{\n"
+    );
+    for (sql, mysql, does) in marks::SQL_CASES {
+        let does = match *does {
+            "Read" => "sqlReads",
+            "Write" => "sqlWrites",
+            _ => "sqlOther",
+        };
+        let _ = writeln!(test, "\t\t{{{}, {mysql}, {does}}},", quote(sql));
+    }
+    test.push_str("\t} {\n\t\tif got := sqlKind(c.sql, c.mysql); got != c.does {\n\t\t\tt.Errorf(\"%s: %d, not %d\", c.sql, got, c.does)\n\t\t}\n\t}\n}\n");
+    (format!("{HEADER}\n{runtime}"), test)
+}
+
+/// Whether the app can't start without PHP's address: it forwards prefixes or resolves tenants.
+/// The bridge's other strategies (adapters, session writes, PHP guards) are in bodies the target
+/// doesn't render yet, and the routes left to PHP answer 501 without it.
+fn needs_bridge(app: &App) -> bool {
+    forwards(app) || tenancy(app) || !app.bridge.guards.is_empty() || app.bridge.session_writes
 }
 
 /// Whether the generated app keeps PHP's session on its web routes (bridgeapp/websession.go):
@@ -1868,7 +2099,13 @@ fn uses_bridge(app: &App) -> bool {
 /// (`BridgeWiring::shares_session`; session/touch on every web request, as PHP's StartSession).
 fn php_sessions(app: &App) -> bool {
     (app.bridge.shares_session() || tenancy(app))
-        && (!app.routes.web.is_empty() || !app.bridge.session_keys.is_empty())
+        && (!app.routes.web.is_empty() || app.bridge.session_writes)
+}
+
+/// Whether Laravel Go's own session lasts from a request to the next one: the app has `web` routes,
+/// and PHP's session isn't theirs (`bridgeapp/websession.go`).
+fn own_sessions(app: &App) -> bool {
+    !app.routes.web.is_empty() && !php_sessions(app)
 }
 
 /// The web group's `bridgeapp.PreventRequestForgery` as the app configures it (ir::CsrfConfig).
@@ -1969,7 +2206,11 @@ fn bridge_go(app: &App) -> String {
             "// forward lists the forwarded prefixes. COGNATE_BRIDGE_FORWARD adds to them.\nvar forward = []string{\n",
         );
         for f in &app.bridge.forward {
-            let _ = writeln!(list, "\t{},", quote(&written_prefix(f)));
+            let _ = writeln!(
+                list,
+                "\t{},",
+                quote(&cognate_gen::bridge_php::written_prefix(f))
+            );
         }
         list.push_str("}\n\n");
         for (at, with) in [
@@ -1991,7 +2232,515 @@ fn bridge_go(app: &App) -> String {
             code = code.replace(at, &with);
         }
     }
+    if let Some(policy) = &app.bridge.forward_policy {
+        for (at, with) in [
+            (
+                "// Setup builds the client",
+                format!(
+                    "// policy is cognate/forward-guard.json: what PHP's routes read of a forwarded request.\nconst policy = {}\n\n// Setup builds the client",
+                    quote(policy)
+                ),
+            ),
+            (
+                "bridge.ConfigFrom(env)",
+                "bridge.ConfigFrom(env).ForwardingPolicy(policy)".to_owned(),
+            ),
+        ] {
+            assert_eq!(code.matches(at).count(), 1, "bridgeapp/bridge.go: {at}");
+            code = code.replace(at, &with);
+        }
+    }
+    if leaves_routes(app) {
+        code = with_left_routes(&code, needs_bridge(app));
+    }
     s.push_str(&code);
+    s
+}
+
+/// `bridgeapp/bridge.go`'s `code` with the routes left to PHP. `needed`: the app uses the bridge
+/// for more than them.
+fn with_left_routes(code: &str, needed: bool) -> String {
+    let mut code = code.to_owned();
+    let mut replaced = vec![
+        (
+            "bridge.ConfigFrom(env)",
+            "bridge.ConfigFrom(env).ForwardingRoutes(left...)",
+        ),
+        (
+            "\tif Client == nil || !Client.Config().Forwards(path) {\n",
+            "\t_, left := leftToPHP(ctx)\n\tif Client == nil || !left && !Client.Config().Forwards(path) {\n",
+        ),
+        (
+            "// Replay carries a checked replay to PHP on a forwarded path,",
+            "// Replay carries a checked replay to PHP on a forwarded path or a route left to it,",
+        ),
+    ];
+    if !needed {
+        replaced.push(("\t\"context\"\n", "\t\"context\"\n\t\"log\"\n"));
+        replaced.push((
+            "\tclient, err := bridge.New(",
+            "\tif bridge.ConfigFrom(env).URL == \"\" {\n\t\tlog.Printf(\"cognate-go: COGNATE_BRIDGE_URL is not set: the %d routes left to PHP run here, and answer 501 where they aren't translated\", len(left))\n\n\t\treturn\n\t}\n\tclient, err := bridge.New(",
+        ));
+    }
+    for (at, with) in replaced {
+        assert_eq!(code.matches(at).count(), 1, "bridgeapp/bridge.go: {at}");
+        code = code.replace(at, with);
+    }
+    code
+}
+
+/// `asks` of `bridgeapp/phproutes.go`: the reads of the input each route's code does.
+fn asks_go(app: &App) -> String {
+    let mut cases = String::new();
+    for (id, asks) in &app.bridge.asks {
+        let mut reads = String::new();
+        for key in &asks.queries {
+            let _ = writeln!(reads, "\t\tphp.QueryText(r, {})", quote(key));
+        }
+        for key in &asks.texts {
+            let _ = writeln!(reads, "\t\tphp.InputText(r, {})", quote(key));
+        }
+        if asks.all {
+            reads.push_str("\t\tphp.AllInput(r)\n");
+        }
+        for (size, query) in &asks.pages {
+            let size = match size {
+                Size::Fixed(size) => size.to_string(),
+                Size::Sent { key, default } => {
+                    format!(
+                        "php.InputInteger(php.InputOpt(r, {}), {default})",
+                        quote(key)
+                    )
+                }
+            };
+            let _ = writeln!(
+                reads,
+                "\t\tif _, err := php.PageState(r, 0, {size}, 0, {query}, \"\", \"\"); err != nil {{\n\t\t\treturn err\n\t\t}}"
+            );
+        }
+        let probes = |valid: bool| -> String {
+            asks.probes
+                .iter()
+                .filter(|p| p.valid == valid)
+                .map(|p| probe_go(app, p))
+                .collect()
+        };
+        reads.push_str(&probes(false));
+        if let Some(asked) = &asks.validated {
+            let judge = format!("inputs.Judge{}(r, {})", asked.name, asked.ignored);
+            let fields: String = asked.reads.iter().map(asked_field).collect();
+            let fields = fields + &probes(true);
+            if fields.is_empty() {
+                let _ = writeln!(
+                    reads,
+                    "\t\tif _, _, err := {judge}; err != nil {{\n\t\t\treturn err\n\t\t}}"
+                );
+            } else {
+                let name = if fields.contains("(valid, ") {
+                    "valid"
+                } else {
+                    "_"
+                };
+                let _ = writeln!(
+                    reads,
+                    "\t\t{name}, passes, err := {judge}\n\t\tif err != nil {{\n\t\t\treturn err\n\t\t}}\n\t\tif passes {{\n{fields}\t\t}}"
+                );
+            }
+        }
+        if !reads.is_empty() {
+            let _ = writeln!(cases, "\tcase {}:\n{}", quote(id), reads.trim_end());
+        }
+    }
+    let doc = "\n// asks reads of the input what the code of the route id reads, and stops where that stops.\n";
+    if cases.is_empty() {
+        return format!("{doc}func asks(_ *web.Request, _ string) error {{\n\treturn nil\n}}\n");
+    }
+    format!(
+        "{doc}func asks(r *web.Request, id string) error {{\n\tswitch id {{\n{cases}\t}}\n\n\treturn nil\n}}\n{}",
+        PROBES
+            .iter()
+            .filter(|(name, _)| {
+                let called = [format!(" := {name}("), format!("({name}(")];
+                called.iter().any(|call| cases.contains(call))
+                    || cases.contains(&format!("(r, {name}("))
+            })
+            .map(|(_, code)| *code)
+            .collect::<String>()
+    )
+}
+
+/// The checks of `asks`, by the name of the function: each is an error for a value the route's
+/// code would stop at.
+const PROBES: &[(&str, &str)] = &[
+    (
+        "aCase",
+        r#"
+// aCase is text of one of the enum's cases, or null.
+func aCase(value any, cases ...string) error {
+	if value == nil {
+		return nil
+	}
+	text, ok := value.(string)
+	if !ok {
+		return php.NotTranslatedHere("a value of another type than the enum's text")
+	}
+	_, err := php.EnumFromText(text, cases...)
+
+	return err
+}
+"#,
+    ),
+    (
+        "ids",
+        r#"
+// ids are the ones a many-to-many write takes.
+func ids(value any) error {
+	_, err := php.IDsFit(value)
+
+	return php.OnlyStops(err)
+}
+"#,
+    ),
+    (
+        "password",
+        r#"
+// password is one the code can hash: text of at most 72 bytes, or a whole number.
+func password(value any) error {
+	if value == nil {
+		return php.NotTranslatedHere("a password that isn't text")
+	}
+	_, err := php.PasswordFits(value)
+
+	return php.OnlyStops(err)
+}
+"#,
+    ),
+    (
+        "hashed",
+        r#"
+// hashed is text for a column with the hashed cast, or null.
+func hashed(value any) error {
+	if value == nil {
+		return nil
+	}
+	text, ok := value.(string)
+	if !ok {
+		return php.NotTranslatedHere("a value of another type than the column's text")
+	}
+	_, err := php.HashedFits(&text)
+
+	return php.OnlyStops(err)
+}
+"#,
+    ),
+    (
+        "whole",
+        r#"
+// whole is text that spells a whole number the plain way, or null.
+func whole(value any) error {
+	if value == nil {
+		return nil
+	}
+	text, ok := value.(string)
+	if !ok {
+		return php.NotTranslatedHere("a value of another type than the text the code reads")
+	}
+	_, err := php.IntFromText(text)
+
+	return err
+}
+"#,
+    ),
+    (
+        "tiny",
+        r#"
+// tiny is text compared with SQLite's one-byte integer, or null.
+func tiny(value any) error {
+	if value == nil {
+		return nil
+	}
+	text, ok := value.(string)
+	if !ok {
+		return php.NotTranslatedHere("a value of another type than the text the code reads")
+	}
+	_, err := php.TextIntKey(text)
+
+	return err
+}
+"#,
+    ),
+    (
+        "key",
+        r#"
+// key is a value the database compares with an integer column.
+func key(r *web.Request, value any, bits int64, op string) error {
+	_, err := php.IntKey(r, value, bits, op)
+
+	return php.OnlyStops(err)
+}
+"#,
+    ),
+    (
+        "single",
+        r#"
+// single is a value compared with a text key: no list, of which PHP looks up each.
+func single(value any) error {
+	switch value.(type) {
+	case []any, php.Object:
+		return php.NotTranslatedHere("a list where one key is expected")
+	}
+
+	return nil
+}
+"#,
+    ),
+    (
+        "integer",
+        r#"
+// integer is a value every PHP version of the app casts to the same integer: php.JSONInt stops at
+// any other.
+func integer(value any) error {
+	php.JSONInt(value)
+
+	return nil
+}
+"#,
+    ),
+    (
+        "edges",
+        r#"
+// edges is text whose blanks go the same way on every PHP version of the app: php.Trim stops at any
+// other.
+func edges(value any) error {
+	if text, ok := value.(string); ok {
+		php.Trim(text)
+	}
+
+	return nil
+}
+"#,
+    ),
+    (
+        "sent",
+        r#"
+// sent is a value of the request's input, null when it isn't there.
+func sent(r *web.Request, name string) any {
+	if value := php.InputOpt(r, name); value != nil {
+		return *value
+	}
+
+	return nil
+}
+"#,
+    ),
+    (
+        "queried",
+        r#"
+// queried is a text of the request's query, null when it isn't there.
+func queried(r *web.Request, name string) any {
+	if value := php.QueryText(r, name); value != nil {
+		return *value
+	}
+
+	return nil
+}
+"#,
+    ),
+];
+
+/// A check of the look at a request, whose route is `id` there.
+fn probe_go(app: &App, probe: &Probe) -> String {
+    let value = match &probe.of {
+        Source::Valid(key) => format!("php.InputRaw(valid, {}, true)", quote(key)),
+        Source::Input(key) => format!("sent(r, {})", quote(key)),
+        Source::Query(key) => format!("queried(r, {})", quote(key)),
+        Source::Route(name) => format!("leftRoutes().Parameter(r.Request, id, {})", quote(name)),
+    };
+    let call = match &probe.check {
+        Check::Case(name) => {
+            let cases = app.enums.iter().find(|e| &e.name == name);
+            let cases = cases.iter().flat_map(|e| &e.variants);
+            let cases: Vec<String> = cases.map(|(_, v)| quote(v)).collect();
+            format!("aCase({value}, {})", cases.join(", "))
+        }
+        Check::Ids => format!("ids({value})"),
+        Check::Password => format!("password({value})"),
+        Check::Hashed => format!("hashed({value})"),
+        Check::Whole => format!("whole({value})"),
+        Check::Single => format!("single({value})"),
+        Check::Login => format!("php.LoginFits({value})"),
+        Check::Integer => format!("integer({value})"),
+        Check::Edges => format!("edges({value})"),
+        Check::Key(8, _) => format!("tiny({value})"),
+        Check::Key(bits, op) => format!("key(r, {value}, {bits}, {})", quote(op)),
+    };
+    let tab = "\t".repeat(if probe.valid { 3 } else { 2 });
+    format!("{tab}if err := {call}; err != nil {{\n{tab}\treturn err\n{tab}}}\n")
+}
+
+/// The read of a validated field, for what it stops at.
+fn asked_field(field: &cognate_gen::asks::AskedField) -> String {
+    let (scalar, pointer) = match &field.ty {
+        Ty::Opt(inner) => (&**inner, "Ptr"),
+        other => (other, ""),
+    };
+    let go = match scalar {
+        Ty::Int => "int64",
+        Ty::Float => "float64",
+        Ty::Bool => "bool",
+        _ => "string",
+    };
+    let reader = if field.read == cognate_gen::body::InputRead::Column {
+        "InputColumn"
+    } else {
+        "InputExact"
+    };
+    format!(
+        "\t\t\tif err := php.Asked(func() {{ php.{reader}{pointer}[{go}](valid, {}, {}) }}); err != nil {{\n\t\t\t\treturn err\n\t\t\t}}\n",
+        quote(&field.key),
+        field.or_null
+    )
+}
+
+/// `bridgeapp/phproutes.go`: the routes left to PHP, and the two steps that send their requests
+/// there.
+fn php_routes_go(app: &App) -> String {
+    let mut s = format!(
+        "{HEADER}\n{}",
+        include_str!("../../templates/laravel-go/bridgeapp/phproutes.go")
+    );
+    let looks = app.bridge.looks();
+    if looks {
+        let asks = asks_go(app);
+        let own = if asks.contains("inputs.") {
+            "\t\"app/inputs\"\n\t\"app/php\"\n"
+        } else {
+            "\t\"app/php\"\n"
+        };
+        for (at, with) in [
+            (
+                "\t\"context\"\n",
+                "\t\"bytes\"\n\t\"context\"\n\t\"io\"\n\t\"net/http\"\n\t\"strings\"\n",
+            ),
+            (
+                "\t\"github.com/brf-tech/cognate-laravel/go/front\"\n",
+                "\t\"github.com/brf-tech/cognate-laravel/go/bridge\"\n\t\"github.com/brf-tech/cognate-laravel/go/front\"\n",
+            ),
+            (
+                "\tif Client == nil || php.BehindConnector() {\n",
+                "\tif own := named(r); own != \"\" {\n\t\treturn next(r.WithContext(context.WithValue(r.Context(), leftKey{}, front.Choice{Own: own})))\n\t}\n\tif Client == nil || php.BehindConnector() {\n",
+            ),
+            ("\t\"app/php\"\n", own),
+            (
+                "\tchoice, ok := leftToPHP(r.Context())\n\tswitch {\n\tcase !ok:\n",
+                "\tchoice, _ := r.Context().Value(leftKey{}).(front.Choice)\n\tswitch {\n\tcase choice.Own != \"\":\n\t\treturn look(r, choice.Own, next)\n\tcase !choice.PHP():\n",
+            ),
+        ] {
+            assert_eq!(s.matches(at).count(), 1, "bridgeapp/phproutes.go: {at}");
+            s = s.replace(at, with);
+        }
+        let look = include_str!("../../templates/laravel-go/bridgeapp/phproutes_look.go");
+        s.push_str(&if app.bridge.leaves_routes {
+            marks::swap(
+                look,
+                "		return toPHP(r, id)
+	}
+
+	return next(r)
+}
+",
+                "		return toPHP(r, id)
+	}
+	// The code may stop where only PHP knows the answer. PHP gets the request as it came then, once,
+	// when this app did nothing for it before (php/touched.go): what it was about to answer is
+	// dropped, its cookies too.
+	kept := r.Request.Clone(r.Context())
+	kept.Body, kept.GetBody, kept.ContentLength = io.NopCloser(bytes.NewReader(body)), nil, int64(len(body))
+	watched := r.WithContext(php.WatchRequest(r.Context()))
+	res := next(watched)
+	if !php.HandsOver(watched, res) {
+		return res
+	}
+
+	return toPHP(r.WithHTTP(kept), id)
+}
+",
+            )
+        } else {
+            look.to_owned()
+        });
+        s.push_str(&asks);
+    }
+    let versioned: Vec<String> = app
+        .bridge
+        .routes
+        .iter()
+        .filter(|r| r.of_version)
+        .map(|r| r.id.clone())
+        .collect();
+    if let Some(version) = app.bridge.php.as_deref().filter(|_| !versioned.is_empty()) {
+        for (at, with) in [
+            ("\t\"strings\"\n", "\t\"slices\"\n\t\"strings\"\n"),
+            (
+                "\tif php.Stops(probe, ",
+                "\tif unproven(r, id) || php.Stops(probe, ",
+            ),
+            (
+                "\tif Client == nil || php.BehindConnector() {\n",
+                "\tif refused(r) {\n\t\treturn web.Fail(php.HTTP(http.StatusServiceUnavailable, \"PHP hasn't said that it runs the version this route was generated for\"))\n\t}\n\tif Client == nil || php.BehindConnector() {\n",
+            ),
+        ] {
+            assert_eq!(s.matches(at).count(), 1, "bridgeapp/phproutes.go: {at}");
+            s = s.replace(at, with);
+        }
+        s.push_str(include_str!(
+            "../../templates/laravel-go/bridgeapp/phproutes_version.go"
+        ));
+        let _ = write!(
+            s,
+            "\n// phpVersion is the PHP version the app was generated for (--php).\nvar phpVersion = &bridge.PHPVersion{{Minor: {}}}\n\n// ofVersion are the routes whose code does what that version does where PHP's versions differ.\nvar ofVersion = {}\n",
+            quote(version),
+            strings(&versioned)
+        );
+    }
+    s.push_str("\n// left are the IDs of the routes PHP may get requests of: the ones left to it");
+    s.push_str(if looks {
+        ",\n// then the app's own that look looks at.\n"
+    } else {
+        ".\n"
+    });
+    s.push_str("var left = []string{\n");
+    for id in cognate_gen::php_routes::listed(&app.bridge.routes).0 {
+        let _ = writeln!(s, "\t{},", quote(id));
+    }
+    for r in app.bridge.routes.iter().filter(|r| r.looked_at) {
+        let _ = writeln!(s, "\t{},", quote(&r.id));
+    }
+    s.push_str("}\n\n// phpRoutes are all the routes of the PHP app, in the order its router tries them.\nvar phpRoutes = []front.Route{\n");
+    for r in &app.bridge.routes {
+        let mut fields = vec![
+            format!("ID: {}", quote(&r.id)),
+            format!("Methods: {}", strings(&r.methods)),
+        ];
+        if let Some(scheme) = &r.scheme {
+            fields.push(format!("Scheme: {}", quote(scheme)));
+        }
+        fields.push(format!("Regex: {}", quote(&r.regex)));
+        if let Some(host) = &r.host_regex {
+            fields.push(format!("HostRegex: {}", quote(host)));
+        }
+        if r.approx {
+            fields.push("Approx: true".to_owned());
+        }
+        if r.php {
+            fields.push("PHP: true".to_owned());
+        }
+        if r.looked_at {
+            fields.push("LookedAt: true".to_owned());
+        }
+        let _ = writeln!(s, "\t{{{}}},", fields.join(", "));
+    }
+    s.push_str("}\n");
     s
 }
 
@@ -2307,19 +3056,23 @@ fn flash_routes(app: &App) -> String {
         .filter(|id| !id.is_empty())
         .collect();
     let first = first.iter().map(|id| quote(id)).collect::<Vec<_>>();
-    let writers: BTreeSet<String> = app
-        .routes
-        .web
-        .iter()
-        .filter(|r| {
-            app.session_writers
-                .iter()
-                .any(|w| w.methods == r.methods && w.uri == r.uri && w.domain == r.domain)
-        })
-        .map(|r| route_php_id(app, r))
-        .filter(|id| !id.is_empty())
-        .collect();
-    let writers = writers.iter().map(|id| quote(id)).collect::<Vec<_>>();
+    let ids = |pages: &[SessionWriter]| {
+        let ids: BTreeSet<String> = app
+            .routes
+            .web
+            .iter()
+            .filter(|r| {
+                pages
+                    .iter()
+                    .any(|w| w.methods == r.methods && w.uri == r.uri && w.domain == r.domain)
+            })
+            .map(|r| route_php_id(app, r))
+            .filter(|id| !id.is_empty())
+            .collect();
+        ids.iter().map(|id| quote(id)).collect::<Vec<_>>()
+    };
+    let writers = ids(&app.session_writers);
+    let stops = ids(&app.session_stops);
     let guests: BTreeSet<String> = cognate_gen::flash::guest_pages(app)
         .map(|r| route_php_id(app, r))
         .filter(|id| !id.is_empty())
@@ -2331,8 +3084,9 @@ fn flash_routes(app: &App) -> String {
         .collect();
     let users = users.iter().map(|id| quote(id)).collect::<Vec<_>>();
     let writers = format!(
-        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n\n// GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address\n// for a guest (php.GuestPage).\nvar GuestPages = []string{{{}}}\n\n// UserPages is this app's web routes that run `auth`, `guest` or `verified`: they ask who is logged\n// in (php.AsksUser).\nvar UserPages = []string{{{}}}\n",
+        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n\n// SessionStops is this app's web pages that write nothing there, and may stop and leave the request to\n// PHP (php.MayStop): the touch holds the session only for what PHP would miss then.\nvar SessionStops = []string{{{}}}\n\n// GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address\n// for a guest (php.GuestPage).\nvar GuestPages = []string{{{}}}\n\n// UserPages is this app's web routes that run `auth`, `guest` or `verified`: they ask who is logged\n// in (php.AsksUser).\nvar UserPages = []string{{{}}}\n",
         writers.join(", "),
+        stops.join(", "),
         guests.join(", "),
         users.join(", ")
     );
@@ -3106,14 +3860,46 @@ fn connection_name_test_go(mut test: String, driver: Driver, jobs: bool, named: 
     }
     let _ = write!(
         test,
-        "\n// TestAConnectionTheAppDoesNotHaveStopsTheStart: sessions, a cache or a queue in the database, on a\n// connection the app doesn't have, stop the start, and the error has both names. No name, and another\n// driver, start it.\nfunc TestAConnectionTheAppDoesNotHaveStopsTheStart(t *testing.T) {{\n\tfor name, c := range map[string]struct {{\n\t\tdriver, other string\n\t\tstops         bool\n\t}}{{\n\t\t\"DB_QUEUE_CONNECTION\":        {{\"QUEUE_CONNECTION\", \"sync\", {named}}},\n\t\t\"DB_QUEUE_FAILED_CONNECTION\": {{\"QUEUE_CONNECTION\", \"sync\", {jobs}}},\n\t\t\"SESSION_CONNECTION\":         {{\"SESSION_DRIVER\", \"memory\", true}},\n\t\t\"DB_CACHE_CONNECTION\":        {{\"CACHE_STORE\", \"memory\", true}},\n\t\t\"DB_CACHE_LOCK_CONNECTION\":   {{\"CACHE_STORE\", \"memory\", true}},\n\t}} {{\n\t\tfor _, ask := range []struct {{\n\t\t\tdriver, connection string\n\t\t\tstops              bool\n\t\t}}{{{{\"database\", \"nowhere\", c.stops}}, {{\"database\", \"\", false}}, {{c.other, \"nowhere\", false}}}} {{\n\t\t\tt.Run(name+\"=\"+ask.connection+\" on \"+ask.driver, func(t *testing.T) {{\n\t\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\t\tt.Setenv(c.driver, ask.driver)\n\t\t\t\tt.Setenv(name, ask.connection)\n\t\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\t\tif err == nil {{\n\t\t\t\t\t_ = app.Close()\n\t\t\t\t}}\n\t\t\t\tif (err != nil) != ask.stops || err != nil && (!strings.Contains(err.Error(), name) || !strings.Contains(err.Error(), `\"nowhere\"`)) {{\n\t\t\t\t\tt.Fatalf(\"stops %t: %v\", ask.stops, err)\n\t\t\t\t}}\n\t\t\t}})\n\t\t}}\n\t}}\n}}\n"
+        "\n// TestAConnectionTheAppDoesNotHaveStopsTheStart: a queue in the database, on a connection the app doesn't\n// have, stops the start, and the error has both names. No name, and another driver, start it. The app's own\n// sessions and cache are on the default connection, whatever PHP's settings name.\nfunc TestAConnectionTheAppDoesNotHaveStopsTheStart(t *testing.T) {{\n\tfor name, c := range map[string]struct {{\n\t\tdriver, other string\n\t\tstops         bool\n\t}}{{\n\t\t\"DB_QUEUE_CONNECTION\":        {{\"QUEUE_CONNECTION\", \"sync\", {named}}},\n\t\t\"DB_QUEUE_FAILED_CONNECTION\": {{\"QUEUE_CONNECTION\", \"sync\", {jobs}}},\n\t\t\"SESSION_CONNECTION\":         {{\"SESSION_DRIVER\", \"memory\", false}},\n\t\t\"DB_CACHE_CONNECTION\":        {{\"CACHE_STORE\", \"memory\", false}},\n\t\t\"DB_CACHE_LOCK_CONNECTION\":   {{\"CACHE_STORE\", \"memory\", false}},\n\t}} {{\n\t\tfor _, ask := range []struct {{\n\t\t\tdriver, connection string\n\t\t\tstops              bool\n\t\t}}{{{{\"database\", \"nowhere\", c.stops}}, {{\"database\", \"\", false}}, {{c.other, \"nowhere\", false}}}} {{\n\t\t\tt.Run(name+\"=\"+ask.connection+\" on \"+ask.driver, func(t *testing.T) {{\n\t\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\t\tt.Setenv(c.driver, ask.driver)\n\t\t\t\tt.Setenv(name, ask.connection)\n\t\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\t\tif err == nil {{\n\t\t\t\t\t_ = app.Close()\n\t\t\t\t}}\n\t\t\t\tif (err != nil) != ask.stops || err != nil && (!strings.Contains(err.Error(), name) || !strings.Contains(err.Error(), `\"nowhere\"`)) {{\n\t\t\t\t\tt.Fatalf(\"stops %t: %v\", ask.stops, err)\n\t\t\t\t}}\n\t\t\t}})\n\t\t}}\n\t}}\n}}\n"
     );
     let _ = write!(
         test,
         "\n// TestPHPsConnectionNameStartsTheApp: PHP takes its default database connection's name in these\n// settings. Laravel Go has no connection of that name.\nfunc TestPHPsConnectionNameStartsTheApp(t *testing.T) {{\n\tfor name, store := range map[string][2]string{{\n\t\t\"DB_QUEUE_CONNECTION\":        {{\"QUEUE_CONNECTION\", \"database\"}},\n\t\t\"DB_QUEUE_FAILED_CONNECTION\": {{\"QUEUE_CONNECTION\", \"database\"}},\n\t\t\"SESSION_CONNECTION\":         {{\"SESSION_DRIVER\", \"database\"}},\n\t\t\"DB_CACHE_CONNECTION\":        {{\"CACHE_STORE\", \"database\"}},\n\t\t\"DB_CACHE_LOCK_CONNECTION\":   {{\"CACHE_STORE\", \"database\"}},\n\t}} {{\n\t\tt.Run(name, func(t *testing.T) {{\n\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\tt.Setenv(store[0], store[1])\n\t\t\tt.Setenv(name, {})\n\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\tif err != nil {{\n\t\t\t\tt.Fatal(err)\n\t\t\t}}\n\t\t\tif err := app.Close(); err != nil {{\n\t\t\t\tt.Fatal(err)\n\t\t\t}}\n\t\t}})\n\t}}\n}}\n",
         quote(default_connection(driver))
     );
+    test.push_str(
+        "\n// TestPHPsStoresStartTheApp: what PHP's .env may have for its sessions, its cache and its queue starts this\n// app, and names none of PHP's tables here.\nfunc TestPHPsStoresStartTheApp(t *testing.T) {\n\tfor setting, values := range map[string][]string{\n\t\t\"SESSION_DRIVER\":   {\"database\", \"file\", \"cookie\", \"array\", \"memcached\", \"dynamodb\"},\n\t\t\"CACHE_STORE\":      {\"database\", \"file\", \"array\", \"null\", \"memcached\", \"dynamodb\", \"octane\"},\n\t\t\"QUEUE_CONNECTION\": {\"database\", \"beanstalkd\", \"sync\"},\n\t\t\"LOG_CHANNEL\":      {\"stack\", \"single\", \"daily,slack\"},\n\t} {\n\t\tfor _, value := range values {\n\t\t\tt.Run(setting+\"=\"+value, func(t *testing.T) {\n\t\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\t\tt.Setenv(\"SESSION_TABLE\", \"sessions\")\n\t\t\t\tt.Setenv(\"DB_CACHE_TABLE\", \"cache\")\n\t\t\t\tt.Setenv(\"DB_CACHE_LOCK_TABLE\", \"cache_locks\")\n\t\t\t\tt.Setenv(setting, value)\n\t\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\t\tif err != nil {\n\t\t\t\t\tt.Fatal(err)\n\t\t\t\t}\n\t\t\t\tcfg := app.Config()\n\t\t\t\ttables := []string{cfg.Session.Table, cfg.Cache.Table, cfg.Cache.LockTable, cfg.Queue.Failed.Table, cfg.Queue.Batches.Table, cfg.Queue.Batches.JobsTable}\n\t\t\t\t// `queue:clear` and `queue:flush` run in every app.\n\t\t\t\tfor name, conn := range cfg.Queue.Connections {\n\t\t\t\t\tswitch conn.Driver {\n\t\t\t\t\tcase \"sync\", \"discard\", \"redis\":\n\t\t\t\t\tcase \"database\":\n\t\t\t\t\t\ttables = append(tables, conn.Table)\n\t\t\t\t\tdefault:\n\t\t\t\t\t\tt.Errorf(\"the queue connection %s is PHP's\", name)\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tif err := app.Close(); err != nil {\n\t\t\t\t\tt.Fatal(err)\n\t\t\t\t}\n\t\t\t\tfor _, table := range tables {\n\t\t\t\t\tif !strings.HasPrefix(table, \"cognate_go_\") {\n\t\t\t\t\t\tt.Fatalf(\"%q\", tables)\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t})\n\t\t}\n\t}\n}\n",
+    );
     test
+}
+
+/// The check, when the app starts, of the settings that name a query's connection
+/// (`BridgeWiring::start_connections`): with PHP behind the app no request may find out that the app
+/// doesn't set one up.
+fn start_connections(app: &App, default_connection: &str) -> String {
+    use cognate_gen::ir::{PhpConfigValue, PhpLiteral};
+    let text = |value: &PhpLiteral| match value {
+        PhpLiteral::Str(s) => s.clone(),
+        _ => String::new(),
+    };
+    let mut s = String::new();
+    for key in &app.bridge.start_connections {
+        let value = app.php_config.iter().find(|(k, _)| k == key);
+        let (variable, given) = match value.map(|(_, value)| value) {
+            Some(PhpConfigValue::Env { name, default }) => (name.as_str(), text(default)),
+            Some(PhpConfigValue::Literal(v)) => ("", text(v)),
+            _ => ("", String::new()),
+        };
+        let _ = writeln!(
+            s,
+            "\t// A query's connection by its setting: no request finds out that the name is wrong.\n\tphp.StartConnection(env, {}, {}, {}, env.String(\"DB_CONNECTION\", {}))",
+            quote(key),
+            quote(variable),
+            quote(&given),
+            quote(default_connection)
+        );
+    }
+    s
 }
 
 /// The session PHP's SQLite or PostgreSQL connection opens (config/database.php).
@@ -3290,7 +4076,7 @@ fn storage_go(app: &App) -> String {
         let routes: Vec<String> = d.routes.iter().map(|r| format!("`{r}`")).collect();
         let _ = write!(
             s,
-            "\n// {var} is the `{}` disk{}: {}.\nvar {var} = php.ServedDisk{{Name: {}, URI: {}, Root: {}, Public: {}, UploadFromInput: {}, ExpiresFallback: {}}}\n\n// {serve} is ServeFile for the `{}` disk.\nfunc {serve}(r *web.Request, _ []string) *web.Response {{\n\treturn php.ServeFile({var}, r)\n}}\n\n// {receive} is ReceiveFile for the `{}` disk.\nfunc {receive}(r *web.Request, _ []string) *web.Response {{\n\treturn php.ReceiveFile({var}, r)\n}}\n",
+            "\n// {var} is the `{}` disk{}: {}.\nvar {var} = php.ServedDisk{{Name: {}, URI: {}, Root: {}, Public: {}, UploadFromInput: {}, ExpiresFallback: {}, SignatureMustBeText: {}, ExpiresMustBeText: {}}}\n\n// {serve} is ServeFile for the `{}` disk.\nfunc {serve}(r *web.Request, _ []string) *web.Response {{\n\treturn php.ServeFile({var}, r)\n}}\n\n// {receive} is ReceiveFile for the `{}` disk.\nfunc {receive}(r *web.Request, _ []string) *web.Response {{\n\treturn php.ReceiveFile({var}, r)\n}}\n",
             d.name,
             if d.public { " (visibility public)" } else { "" },
             routes.join(", "),
@@ -3300,6 +4086,8 @@ fn storage_go(app: &App) -> String {
             d.public,
             d.upload_from_input,
             d.expires_fallback,
+            d.signature_must_be_text,
+            d.expires_must_be_text,
             d.name,
             d.name,
         );
@@ -3375,22 +4163,6 @@ fn env_example(driver: Driver, bridge: &BridgeWiring) -> String {
     )
 }
 
-/// A forwarded prefix as the generated app writes it: Livewire's endpoint prefix (`/livewire-` and
-/// 8 hex digits, from the app key) as `{livewire}`, which both sides expand with the running app's
-/// key.
-fn written_prefix(f: &cognate_gen::ir::ForwardPrefix) -> String {
-    let hashed = f.prefix.strip_prefix("/livewire-").is_some_and(|h| {
-        h.len() == 8
-            && h.bytes()
-                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-    });
-    if hashed && f.packages.iter().any(|p| p == "livewire/livewire") {
-        "{livewire}".to_owned()
-    } else {
-        f.prefix.clone()
-    }
-}
-
 /// The bridge's variables (the Go target's go/bridge reads Cognate's COGNATE_BRIDGE_* names), when the
 /// app uses the bridge: the PHP app's address and the forwarded prefixes, Livewire's endpoint
 /// prefix (`/livewire-` and 8 hex digits, from the app key) written as `{livewire}`.
@@ -3398,7 +4170,11 @@ fn bridge_env(bridge: &BridgeWiring) -> String {
     if !bridge.is_used() {
         return String::new();
     }
-    let prefixes: Vec<String> = bridge.forward.iter().map(written_prefix).collect();
+    let prefixes: Vec<String> = bridge
+        .forward
+        .iter()
+        .map(cognate_gen::bridge_php::written_prefix)
+        .collect();
     format!(
         "# The PHP app, for the bridge: a Unix socket (unix:///run/php/app.sock) or loopback HTTP.\nCOGNATE_BRIDGE_URL=http://127.0.0.1:8000\n# The routes a package owns (http_forward); the PHP app's cognate-bridge.forward.prefixes\n# must list them too.\nCOGNATE_BRIDGE_FORWARD={}\n",
         prefixes.join(",")
@@ -3445,7 +4221,7 @@ fn bootstrap(
     if connection_settings(app).contains("strings.") {
         imports.insert("strings".to_owned());
     }
-    if app.queue.is_some() {
+    if !jobs.is_empty() {
         imports.insert("go.laravel.com/queue".to_owned());
     }
     if user.is_some() {
@@ -3465,11 +4241,12 @@ fn bootstrap(
         "{HEADER}\n// Package bootstrap configures the application: its routes, database, middleware and\n// PHP's error handling.\npackage bootstrap\n\n"
     );
     s.push_str(&golang::imports(&imports));
-    s.push_str("\n// Options is the application's configuration (laravel.Run(bootstrap.Options())).\nfunc Options() laravel.Options {\n");
+    s.push_str("\n// Options is the application's configuration (laravel.Run(bootstrap.Options())).\nfunc Options() laravel.Options {\n\tphp.LogChannel()\n");
     s.push_str("\tphp.CognateRoutes = routes.Cognate\n");
     if php_sessions(app) {
         s.push_str("\tphp.FlashReaders = routes.FlashReaders\n");
         s.push_str("\tphp.SessionWriters = routes.SessionWriters\n");
+        s.push_str("\tphp.SessionStops = routes.SessionStops\n");
         s.push_str("\tphp.GuestPages = routes.GuestPages\n");
         if let Some(user) = &app.bridge.session_user {
             s.push_str("\tphp.UserPages = routes.UserPages\n");
@@ -3576,6 +4353,12 @@ fn bootstrap(
         Driver::Postgres => "php.Postgres{Driver: postgres.Driver}",
         Driver::MySql => "mysql.Driver",
     };
+    let driver_var = if app.bridge.leaves_routes {
+        // It sees what a request does before PHP may get it (php/touched.go).
+        format!("php.Watched{{Driver: {driver_var}}}")
+    } else {
+        driver_var.to_owned()
+    };
     fields.push(vec![
         "Drivers:".to_owned(),
         format!("[]db.Driver{{{driver_var}}},"),
@@ -3590,7 +4373,13 @@ fn bootstrap(
         ]);
     }
     fields.push(vec!["Configure:".to_owned(), "configure,".to_owned()]);
-    if app.queue.is_some() {
+    // Without a job the target renders there is no php/queueing.go.
+    let queued = if jobs.is_empty() {
+        Vec::new()
+    } else {
+        cognate_gen::queue_sites::at_start(app)
+    };
+    if !jobs.is_empty() {
         fields.push(vec![
             "LogHandler:".to_owned(),
             "php.NoteQueueWorker,".to_owned(),
@@ -3600,6 +4389,7 @@ fn bootstrap(
             "map[string]queue.Connection{php.JobsWithin: {Driver: php.WithinDriver{}}},".to_owned(),
         ]);
     }
+    fields.push(vec!["Services:".to_owned(), "start,".to_owned()]);
     fields.push(vec!["Middleware:".to_owned(), "stacks,".to_owned()]);
     fields.push(vec![
         "Errors:".to_owned(),
@@ -3607,6 +4397,15 @@ fn bootstrap(
     ]);
     s.push_str(&golang::align(&fields, "\t\t"));
     s.push_str("\t}\n}\n\n");
+    s.push_str("// start stops a start that shouldn't be: `migrate:fresh` on a database with PHP's tables, an app without\n// the tables of its own sessions or cache, and one that can't send its routes' jobs, which no request\n// finds out. It makes no services.\nfunc start(_ *config.Env, app *laravel.App) any {\n\tphp.KeepTables(app, migrations.All, migrations.Tables)\n\tphp.StartStores(app)\n");
+    if !queued.is_empty() {
+        let _ = writeln!(
+            s,
+            "\tphp.StartQueue(app, {})",
+            handlers::queue_list(&queued, "php.")
+        );
+    }
+    s.push_str("\n\treturn nil\n}\n\n");
 
     // The database: PHP's DB_* names, as Laravel PHP reads them.
     let default_connection = default_connection(app.driver);
@@ -3643,6 +4442,7 @@ fn bootstrap(
         );
     }
     s.push_str(&connection_settings(app));
+    s.push_str(&start_connections(app, default_connection));
     if tenancy(app) && app.driver != Driver::Sqlite {
         s.push_str("\t// A tenant's connection is the default one, in the tenant's schema or database.\n\tbridgeapp.Database = cfg.Database.Connection\n");
     }
@@ -3669,12 +4469,13 @@ fn bootstrap(
     }
     let _ = writeln!(
         s,
-        "\t// PHP's default database connection has no name in Laravel Go, which would refuse to start.\n\tunnamed := func(connection *string) {{\n\t\tif *connection == env.String(\"DB_CONNECTION\", {}) {{\n\t\t\t*connection = \"\"\n\t\t}}\n\t}}\n\tif cfg.Cache.Store == \"database\" || cfg.Cache.Store == \"failover\" {{\n\t\tunnamed(&cfg.Cache.Connection)\n\t\tunnamed(&cfg.Cache.LockConnection)\n\t}} else {{\n\t\t// Nothing is kept there.\n\t\tcfg.Cache.Connection, cfg.Cache.LockConnection = \"\", \"\"\n\t}}\n\tif cfg.Session.Driver == \"database\" {{\n\t\tunnamed(&cfg.Session.Connection)\n\t}}",
-        quote(default_connection)
+        "\t// This app's own sessions and cache, away from PHP's tables (php/stores.go).\n\tphp.StoresConfigured(cfg, env.String(\"REDIS_URL\", \"\") != \"\", php.Stores{{Sessions: {}, Queue: {}, TextUsers: {}}})",
+        own_sessions(app),
+        !jobs.is_empty(),
+        user.and_then(|u| u.fields.iter().find(|f| f.key || f.name == "id"))
+            .is_some_and(|key| !matches!(key.ty, FieldType::I16 | FieldType::I32 | FieldType::I64))
     );
-    if jobs.is_empty() {
-        s.push_str("\t// The app sends no job: its queue's connection is never used.\n\tfor name, conn := range cfg.Queue.Connections {\n\t\tif conn.Driver == \"database\" {\n\t\t\tconn.Connection = \"\"\n\t\t\tcfg.Queue.Connections[name] = conn\n\t\t}\n\t}\n\tcfg.Queue.Failed.Connection = \"\"\n");
-    } else {
+    if !jobs.is_empty() {
         let _ = writeln!(
             s,
             "\tphp.QueueConfigured(cfg, env, {})",
@@ -3767,14 +4568,22 @@ fn bootstrap(
         let list: Vec<String> = app.bridge.guards.iter().map(|g| quote(g)).collect();
         replay.push(format!("BridgedGuards: []string{{{}}}", list.join(", ")));
     }
-    if forwards(app) {
+    if forwards(app) || leaves_routes(app) {
         replay.push("Forward: bridgeapp.Replay".to_owned());
     }
     if tenancy(app) && app.driver != Driver::Sqlite {
         replay.push("ReconnectTenants: bridgeapp.ReconnectTenants".to_owned());
     }
     replay.push("IdleConnections: 2".to_owned());
+    // Each Prepend runs before the ones above it: a request is chosen for PHP, then carries its
+    // replay, then leaves before anything of this app reads it.
+    if leaves_routes(app) {
+        s.push_str("\t// The routes left to PHP (bridgeapp/phproutes.go): sent there before this app's router\n\t// and before any other middleware reads the request.\n\tm.Global.Prepend(bridgeapp.ForwardLeft)\n");
+    }
     let _ = writeln!(s, "\tm.Global.Prepend(php.Replay{{{}}})", replay.join(", "));
+    if leaves_routes(app) {
+        s.push_str("\tm.Global.Prepend(bridgeapp.Choose)\n");
+    }
     if let Some(u) = user {
         let _ = writeln!(s, "\tm.Web.Append(auth.Session[models.{}]{{}})", u.name);
         if logs_in(app) {
@@ -3905,6 +4714,78 @@ fn bootstrap(
         }
     }
     s
+}
+
+/// What PHP's `Hash::check()` says of a hash that isn't bcrypt's.
+const NO_BCRYPT: &str = r#"panic(Thrown("This password does not use the Bcrypt algorithm.", "RuntimeException", "Exception", "Throwable"))"#;
+
+/// `php/casts.go`. With PHP behind the app a password hash that isn't bcrypt's is PHP's error, not
+/// a 501: no look at the request finds what the database holds.
+fn casts_go(app: &App, code: &str) -> String {
+    if !leaves_routes(app) {
+        return code.to_owned();
+    }
+    let code = replaced(
+        code,
+        &[
+            (
+                "\tif !strings.HasPrefix(hashed, \"$2y$\") || len(hashed) != 60 {\n\t\treturn false, NotTranslatedHere(\"a password hash that isn't bcrypt's isn't checked here\")\n\t}\n",
+                "\tif !isBcrypt(hashed) {\n\t\tNO_BCRYPT\n\t}\n",
+            ),
+            (
+                "// HashCheck is Hash::check($password, $hash): false for no hash. PHP raises an exception for a hash\n// that isn't bcrypt's $2y$; that answers 501.\n",
+                "// HashCheck is Hash::check($password, $hash): false for no hash, and PHP's exception for one that\n// isn't bcrypt's $2y$.\n",
+            ),
+        ],
+    );
+    let own = r#"
+// isBcrypt tells whether PHP's bcrypt hasher checks a password against the hash
+// (`password_get_info()`). A cost that isn't two digits from 04 to 31 is no hash: PHP 8.3 takes it for
+// one and finds no password equal to it.
+func isBcrypt(hash string) bool {
+	if len(hash) != 60 || !strings.HasPrefix(hash, "$2y$") || hash[6] != '$' {
+		return false
+	}
+	cost := hash[4:6]
+
+	return strings.Trim(cost, "0123456789") == "" && cost >= "04" && cost <= "31"
+}
+"#;
+    code.replace("NO_BCRYPT", NO_BCRYPT) + own
+}
+
+/// `php/login.go`, for an app that logs in or out ([`casts_go`]).
+fn login_go(app: &App) -> String {
+    let code = include_str!("../../templates/laravel-go/php/login.go");
+    if !leaves_routes(app) {
+        return code.to_owned();
+    }
+    let code = replaced(
+        code,
+        &[(
+            "\t\tif hash != \"\" && (!strings.HasPrefix(hash, \"$2y$\") || len(hash) != 60) {\n\t\t\treturn false, NotTranslatedHere(\"a password hash that isn't bcrypt's isn't checked here\")\n\t\t}\n",
+            "\t\tif hash != \"\" && !isBcrypt(hash) {\n\t\t\tNO_BCRYPT\n\t\t}\n",
+        )],
+    );
+    let own = r#"
+// LoginFits tells whether Attempt can compare the value: the look at a request asks it.
+func LoginFits(value any) error {
+	_, err := loginText(value)
+
+	return err
+}
+"#;
+    code.replace("NO_BCRYPT", NO_BCRYPT) + own
+}
+
+/// `code` with each text replaced, which it has once.
+fn replaced(code: &str, pairs: &[(&str, &str)]) -> String {
+    let mut code = code.to_owned();
+    for (at, with) in pairs {
+        assert_eq!(code.matches(at).count(), 1, "{at}");
+        code = code.replace(at, with);
+    }
+    code
 }
 
 /// A handler logs in or out (php/login.go).

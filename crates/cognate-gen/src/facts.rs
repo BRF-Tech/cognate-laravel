@@ -38,6 +38,10 @@ pub struct PhpRoute {
     /// The scheme the route is restricted to (`http` or `https`, from the route's action), or
     /// `None`. php-facts files from before the field have none for every route.
     pub scheme: Option<String>,
+    /// The route takes the session's lock (`->block()`, or `session.block` for every route): PHP runs
+    /// two requests of one session one after the other. php-facts files from before the field have it
+    /// for no route.
+    pub session_lock: bool,
     /// The route's middleware with every group and alias resolved, as the router runs it
     /// (`Router::gatherRouteMiddleware`). `None` with php-facts files from before the field.
     pub middleware_expanded: Option<Vec<String>>,
@@ -250,6 +254,8 @@ pub struct Facts {
     /// The model list came from the fallback directory scan rather than PHPStan.
     pub(crate) scanned_models: bool,
     pub php_facts_schema: String,
+    /// Request headers and body grants observed on the application's PHP routes.
+    pub forward_guard: Option<Value>,
     pub php_facts_generated_at: Option<String>,
     /// The version of `laravel/framework` the facts were taken with (`generator.laravel`,
     /// `FactsCommand`'s installed versions); `None` when php-facts doesn't record one.
@@ -298,6 +304,8 @@ pub struct Facts {
     /// The code is generated for MySQL: the application starts only where its default connection is
     /// `mysql` (`DB_CONNECTION`).
     pub(crate) mysql: bool,
+    /// PHP answers the routes the app may answer 501 to ([`crate::Untranslated::Php`]).
+    pub(crate) php_answers: bool,
     /// PSR-4 prefixes (`App\`) and their directories, longest first.
     psr4: Vec<(String, PathBuf)>,
     cache: RefCell<HashMap<PathBuf, Rc<php::File>>>,
@@ -375,6 +383,7 @@ pub fn routes_of(facts: &Value) -> Vec<PhpRoute> {
                         .as_array()
                         .map(|m| m.iter().filter_map(string).collect()),
                     scheme: string(&r["scheme"]),
+                    session_lock: r["session_lock"].as_bool().unwrap_or(false),
                     middleware_expanded: r["middleware_expanded"]
                         .as_array()
                         .map(|m| m.iter().filter_map(string).collect()),
@@ -527,6 +536,11 @@ impl Facts {
             app_dir: app_dir.to_path_buf(),
             scanned_models: facts["stages"]["model:show"]["model_source"] == "scan",
             php_facts_schema: schema,
+            forward_guard: facts["laravel"]["forward_guard"]
+                .as_object()
+                .filter(|v| !v.is_empty())
+                .cloned()
+                .map(Value::Object),
             php_facts_generated_at: string(&facts["generated_at"]),
             laravel_version: string(&facts["generator"]["laravel"]),
             php_range,
@@ -569,6 +583,7 @@ impl Facts {
             models,
             audit,
             mysql: false,
+            php_answers: false,
             psr4,
             cache: RefCell::new(HashMap::new()),
             unparsed: std::cell::OnceCell::new(),

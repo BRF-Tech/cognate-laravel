@@ -6,6 +6,7 @@ namespace Cognate\Bridge;
 
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Events\RouteMatched;
@@ -19,6 +20,7 @@ use Cognate\Bridge\Console\SchemaCommand;
 use Cognate\Bridge\Context\Contexts;
 use Cognate\Bridge\Http\BridgeController;
 use Cognate\Bridge\Http\ForwardedRequests;
+use Cognate\Bridge\Http\ForwardGuard;
 use Cognate\Bridge\Http\VerifyBridgeRequest;
 use Cognate\Bridge\Peer\CurlPeerTransport;
 use Cognate\Bridge\Peer\PeerTransport;
@@ -41,7 +43,12 @@ final class BridgeServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__.'/config/cognate-bridge.php', 'cognate-bridge');
+        // mergeConfigFrom() fills only the first level: a file that has some keys of `forward`, as the
+        // generated one does, would lose the rest and the variables they read.
+        if (! $this->app instanceof CachesConfiguration || ! $this->app->configurationIsCached()) {
+            $config = $this->app->make('config');
+            $config->set('cognate-bridge', self::fill((array) $config->get('cognate-bridge', []), require __DIR__.'/config/cognate-bridge.php'));
+        }
 
         $this->app->singleton(ServiceRegistry::class, fn ($app) => new ServiceRegistry(
             array_values((array) $app['config']->get('cognate-bridge.services', [])),
@@ -51,6 +58,27 @@ final class BridgeServiceProvider extends ServiceProvider
         $this->app->scoped(Contexts::class);
         $this->app->bindIf(CallbackTransport::class, CurlTransport::class);
         $this->app->bindIf(PeerTransport::class, CurlPeerTransport::class);
+    }
+
+    /**
+     * The app's settings, with the package's where it has none, at every level. What the app sets stays as it
+     * is: a list is never mixed with the package's.
+     *
+     * @param  array<array-key, mixed>  $own
+     * @param  array<array-key, mixed>  $defaults
+     * @return array<array-key, mixed>
+     */
+    private static function fill(array $own, array $defaults): array
+    {
+        foreach ($defaults as $key => $default) {
+            if (! array_key_exists($key, $own)) {
+                $own[$key] = $default;
+            } elseif (is_array($default) && ! array_is_list($default) && is_array($own[$key]) && ($own[$key] === [] || ! array_is_list($own[$key]))) {
+                $own[$key] = self::fill($own[$key], $default);
+            }
+        }
+
+        return $own;
     }
 
     public function boot(): void
@@ -76,6 +104,9 @@ final class BridgeServiceProvider extends ServiceProvider
         if (! $this->app['config']->get('cognate-bridge.enabled')) {
             return;
         }
+
+        $this->app->singleton(ForwardGuard::class);
+        $this->app->make(ForwardGuard::class)->boot();
 
         $prefix = trim((string) $this->app['config']->get('cognate-bridge.prefix', '_cognate-bridge'), '/');
 

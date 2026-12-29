@@ -2,7 +2,7 @@
 
 > **Status: preview.** The protocol (`cognate.bridge/1`), the PHP package's `Cognate\Bridge`
 > namespace and the `cognate` crate's API can still change before 1.0. The Rust crate is on
-> crates.io and the PHP package on Packagist, both as 0.1.0-beta.1. A `v0.3`, `v0.7`
+> crates.io and the PHP package on Packagist, both as 0.1.0-beta.2. A `v0.3`, `v0.7`
 > or `v0.11` below is a step of the work before that release, and is part of it.
 
 The bridge lets a Laravel Rust app use native PHP Composer packages, such as
@@ -64,7 +64,7 @@ with medialibrary and a Laravel Rust app that attaches files through it.
 1. Require the package. Name the version, because Composer doesn't pick a beta by itself:
 
    ```sh
-   composer require brf-tech/cognate-laravel:0.1.0-beta.1
+   composer require brf-tech/cognate-laravel:0.1.0-beta.2
    ```
 
    Laravel discovers `Cognate\Bridge\BridgeServiceProvider`.
@@ -126,7 +126,7 @@ forwarding headers, so the proxy in front must not add `X-Forwarded-For` to them
 
 ```toml
 [dependencies]
-cognate = { version = "=0.1.0-beta.1" }
+cognate = { version = "=0.1.0-beta.2" }
 ```
 
 ```rust
@@ -162,7 +162,7 @@ COGNATE_BRIDGE_URL=unix:///run/php/app.sock  # or http://127.0.0.1:8000
 | `COGNATE_BRIDGE_URL` | none | `unix:///path.sock`, or `http://host:port[/base]` (no https: the bridge stays on a socket or a private network) |
 | `COGNATE_BRIDGE_PREFIX` | `_cognate-bridge` | must match the PHP side's `cognate-bridge.prefix` |
 | `COGNATE_BRIDGE_HOST` | `localhost` | the `Host` header over a Unix socket |
-| `COGNATE_BRIDGE_TIMEOUT` | `10` | seconds per call, end to end |
+| `COGNATE_BRIDGE_TIMEOUT` | `10` | seconds per call, end to end; also how long an app behind the connector reads a body it answers without using |
 | `COGNATE_BRIDGE_QUEUE_TIMEOUT` | `5` | seconds a call may wait for a free slot |
 | `COGNATE_BRIDGE_MAX_CONCURRENCY` | `8` | calls in flight at once |
 | `COGNATE_BRIDGE_RETRIES` | `2` | retries of idempotent calls |
@@ -173,7 +173,7 @@ COGNATE_BRIDGE_URL=unix:///run/php/app.sock  # or http://127.0.0.1:8000
 | `COGNATE_BRIDGE_POOL` | `true` | keep connections to PHP open and reuse them (HTTP/1.1 keep-alive) |
 | `COGNATE_BRIDGE_POOL_IDLE_TIMEOUT` | `20` | seconds an idle connection stays open; keep it under the PHP server's keep-alive timeout |
 | `COGNATE_BRIDGE_FORWARD` | none | comma-separated path prefixes forwarded to PHP (`http_forward`) |
-| `COGNATE_BRIDGE_FORWARD_MAX_BODY` | `67108864` | bytes of a forwarded request's body |
+| `COGNATE_BRIDGE_FORWARD_MAX_BODY` | `67108864` | bytes of a forwarded request's body, and of one an app behind the connector reads without using it |
 | `COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY` | `32` | forwarded requests in flight, bodies included |
 | `COGNATE_BRIDGE_CALLBACK_ALLOW` | `loopback` | who may send callbacks: `loopback` (always), `unix` (no peer address), CIDRs |
 | `COGNATE_BRIDGE_CALLBACK_MAX_BODY` | `1048576` | bytes of a callback's body |
@@ -447,6 +447,7 @@ COGNATE_BRIDGE_FORWARD=/admin,/livewire-4aeeedbb      # Rust: what may be forwar
 // config/cognate-bridge.php
 'forward' => [
     'prefixes' => ['/admin', '/livewire-4aeeedbb'],   // PHP: what it accepts forwarded
+    'routes' => ['POST posts'],                       // and the single routes it accepts by name
     'max_body' => 64 * 1024 * 1024,
 ],
 'connector' => [
@@ -454,6 +455,81 @@ COGNATE_BRIDGE_FORWARD=/admin,/livewire-4aeeedbb      # Rust: what may be forwar
     'previous_table' => env('COGNATE_CONNECTOR_PREVIOUS_TABLE'),  // the one before it, while a deploy rolls
 ],
 ```
+
+A prefix gives PHP every method of every path below it. To give it one route, forward by the
+route's ID instead: `cognate::forward::forward_route_to_php` with
+`ForwardRoute::Named("POST posts".into())`, or `Client.AnswerRoute(r, "POST posts")` in Go. The ID is the route's methods and URI as
+`php artisan route:list` shows them (`GET|HEAD posts/{post}`), with `//domain/` before the URI of
+a domain route. The app must list it (`PhpBridgeServiceProvider::forwarding_routes`,
+`Config.ForwardingRoutes`), PHP must list it in `forward.routes`, and PHP's router must match the
+request to that very route: its other methods and the paths below it stay closed. When PHP refuses
+the route, the answer is `502`, and none of the route's code ran.
+
+To find the route of a request, an app compiles PHP's route list (`cognate::FrontRoutes`,
+`front.Routes` in Go) and asks it before its own router runs. The list has every route in PHP's
+order, and says which ones PHP keeps. When the app can't tell the route, it lets PHP's router
+choose (`ForwardRoute::Router`, `Client.AnswerRouter`): a `POST` body over 1 MiB may hide a
+`_method`, and a request with another method on such a path gets PHP's `405`. PHP's router must
+then match a listed route.
+
+#### The check before PHP
+
+Every request forwarded to PHP is checked first, however it was chosen: by prefix, by route, by
+PHP's router or by the connector. The Rust or Go app checks it before sending, and PHP checks it
+again before the app's middleware runs. A refused request gets an empty `400`, `405`, `413`, `415` or `501`; the
+log names the rule and the route, never a value the client sent.
+
+| Checked | What passes |
+|---|---|
+| Path | No malformed escapes, NUL bytes, dot segments or paths that end in `.php` |
+| Headers | The names a browser, Livewire and Inertia send, and the ones you add. Others are dropped |
+| JSON and forms | Well-formed, up to 2 MiB (a route that reads the raw body: up to the forward limit); JSON up to 64 levels deep |
+| Files | Only on routes you list. Livewire's upload route is always listed |
+| Other bodies | Only on routes you list, such as a webhook that reads the raw body |
+
+Set the same values on both sides:
+
+```dotenv
+COGNATE_BRIDGE_FORWARD_UPLOADS="POST /photos,POST /posts/{post}/cover"
+COGNATE_BRIDGE_FORWARD_RAW="POST /webhooks/example"
+COGNATE_BRIDGE_FORWARD_HEADERS=X-Example-Signature
+```
+
+`cognate-facts` finds many of these in the PHP app's code. The generator writes them to
+`cognate/forward-guard.json` and builds that list into the Rust and Go apps. The PHP side has it in
+the generated `cognate/php/cognate-bridge.php`, next to the forwarded routes, and
+`cargo cognate connector-table --generated` puts it in the connector's signed table. There is no other
+file to install. The variables above add to the list; `COGNATE_BRIDGE_FORWARD_POLICY` names a file to
+use in its place, and an app doesn't start when it can't read that file. The generator also prints the
+list, with a warning where the code reads a request in a way it can't follow: such a route is let
+through.
+
+A form with a file often names its method in `_method`. When no route is known yet, a `POST` may
+therefore also use what the `PUT`, `PATCH` and `DELETE` routes of its path may.
+
+**Upgrading, or using the bridge without the generator.** An app without a list keeps working: files
+and raw bodies pass on every forwarded route, and the log says so (the Rust and Go apps when they
+start, PHP when such a body comes, at most once a day). The checks of the path, the headers, the form,
+JSON and the sizes still run. Two things can change for such an app:
+
+- A header outside the usual set no longer reaches PHP; the log names it once. If your PHP code reads
+  one, run `cognate-facts` and generate again, or add its name to `COGNATE_BRIDGE_FORWARD_HEADERS`.
+- JSON or a form over 2 MiB answers `413`. List the route in `COGNATE_BRIDGE_FORWARD_RAW`, or raise
+  `COGNATE_BRIDGE_FORWARD_FORM_MAX_BODY`.
+
+Setting `COGNATE_BRIDGE_FORWARD_UPLOADS` or `COGNATE_BRIDGE_FORWARD_RAW` makes a list: from then on
+only the routes in them take files and raw bodies.
+
+This narrows the attack surface that reaches PHP. It doesn't make the PHP app safe:
+
+- A well-formed request passes, whatever its values mean. Validation, authorization, escaping and
+  bound query parameters are still the PHP app's work.
+- The query string isn't checked, and uploaded files aren't scanned.
+- It covers only requests that come through the Rust or Go app. Keep the PHP server on a Unix socket
+  or a private network, with no public address.
+
+`COGNATE_BRIDGE_FORWARD_GUARD=false` turns the check off. [The full rules](php-request-guard.md)
+list every header and limit.
 
 Livewire 4 derives its endpoint prefix from `APP_KEY`
 (`'/livewire-'.substr(hash('sha256', APP_KEY.'livewire-endpoint'), 0, 8)`); Livewire 3 uses
@@ -486,10 +562,10 @@ What is carried, and how:
 | | |
 |---|---|
 | Method, path, query | As the browser sent them, signed (`target` in the signature). |
-| Headers | All, except hop-by-hop headers (`Connection` and the ones it lists, `Keep-Alive`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, `Proxy-*`), any `X-Cognate-*`, `Host`, and every header that claims to know the client (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `X-Client-IP`, `True-Client-IP`, `CF-Connecting-IP`). |
+| Headers | The ones [the check](#the-check-before-php) lets through. Never hop-by-hop headers (`Connection` and the ones it lists, `Keep-Alive`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, `Proxy-*`), an `X-Cognate-*`, `Host`, or a header that claims to know the client (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `X-Client-IP`, `True-Client-IP`, `CF-Connecting-IP`). |
 | Client address, scheme, host | Only from the signed envelope: PHP sets `REMOTE_ADDR`, `HTTPS`, `HTTP_HOST`, `SERVER_NAME`, `SERVER_PORT` from it, so `$request->ip()`, `isSecure()`, `url()` and redirects are the browser's, with no `TrustProxies` setting. |
 | Cookies, `Set-Cookie` | Unchanged both ways, every `Set-Cookie` header kept. |
-| Body | Streamed when it has a `Content-Length`, so uploads aren't held in memory; read up to the limit and sent with a length when it is chunked (`php -S` can't read chunked bodies). Multipart forms reach PHP's own parser: `$request->file()` works. |
+| Body | Read whole and checked, then sent with its length, a chunked one too (`php -S` can't read chunked bodies). A multipart form waits in a temporary file, so uploads aren't held in memory; other bodies are. With the check off, a body with a `Content-Length` streams. Multipart forms reach PHP's own parser: `$request->file()` works. |
 | Response | Status, headers (minus hop-by-hop and `X-Cognate-*`) and a streamed body: downloads, `BinaryFileResponse`, `StreamedResponse` and assets are never buffered, and aren't held to `COGNATE_BRIDGE_MAX_RESPONSE`. Redirects, `HEAD` and `304 Not Modified` pass through. |
 | Contexts | A `ForwardContexts` in the request's extensions (set by the handler or a middleware) goes in the envelope; PHP enters the contexts before its kernel handles the request and leaves them after the response was sent. |
 | Replay | A `ForwardReplay` in the request's extensions (set by a generated app's replay shim after its own checks, [diff.md](diff.md#5-the-contract-a-candidate-meets)) goes in the envelope as `replay: {act_as, now, token}`; PHP puts the `X-Cognate-*` replay headers back on the rebuilt request, where the diff harness's ActAs shim (registered only in a replay copy, and ordered after `ForwardedRequests`) checks and applies them. Without it, the envelope has no `replay` key. For replays only, it may also carry `http_fakes` (the `X-Cognate-Replay-Http-Fakes` text: the recorded answers of the request's HTTP client calls) and `config` (the `X-Cognate-Replay-Config` text), each at most 256 KiB of text; PHP passes them on only in a replay copy (anywhere else they are dropped and logged, never applied), and ActAs parses and bounds them as it does the direct headers. |
@@ -1059,7 +1135,9 @@ with the response, whatever the response is; the CSRF middleware sends `XSRF-TOK
 route the Rust app answers does the same through the bridge, so the PHP session the browser uses
 stays alive (its cookie's expiry slides, its `last_activity` moves) and the CSRF token PHP's
 pages hand out is the one the Rust app checks (the generators wire it,
-[generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes)):
+[generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes)). That is at least one bridge call per
+request, so a light page can be slower than PHP's own; an `api` route without a session doesn't make it. Serve
+the PHP side in [worker mode](#performance): each call is then answered without booting Laravel again:
 
 ```rust
 let touched = bridge.session_touch(&cookie_header, previous_url).await?;
@@ -1073,10 +1151,10 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
 
 `POST /_cognate-bridge/session/touch`, body `{"cookies": {name: value}, "previous": null | {"url",
 "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}, "user"?: guard,
-"end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...],
+"end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "hold_for"?: ["flash" | "previous", ...], "writes"?: [key, ...],
 "flashes"?: [key, ...], "read_previous"?: bool, "read_intended"?: bool, "login"?: "now" | "later"}`. The answer is `{"id", "token", "started", "config": null |
 {"cookie", "lifetime", "expire_on_close", "path", "domain", "secure", "http_only", "same_site",
-"partitioned"}, "xsrf", "flash_consumed", "flash_pending", "user"?, "flash"?, "flash_seen"?, "previous_url"?, "intended_url"?, "intended_kept"?, "held"?, "next_token"?, "kept"?}`, and nothing else of the session.
+"partitioned"}, "xsrf", "flash_consumed", "flash_pending", "user"?, "flash"?, "flash_seen"?, "previous_url"?, "intended_url"?, "intended_kept"?, "released"?, "held"?, "next_token"?, "kept"?}`, and nothing else of the session.
 
 - **Which session.** The one the browser's PHP session cookie names (decrypted with the app's own
   `EncryptCookies` when it arrives encrypted), never an ID from the body; without a valid one, a
@@ -1200,6 +1278,14 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   the request may put or forget, and flash; one the PHP app doesn't list is `403
   session_key_not_allowed` here, before the action. `flash_seen` in the answer is the names of what was
   flashed for this request; the close sends it back.
+- **Held for what is there** (`"hold_for": ["flash", "previous"]`, only with `hold`), for a page that writes
+  nothing and may still [leave the request to PHP](generate.md#routes-left-to-php). It names what PHP would miss if
+  the touch had saved the session: `flash`, what the session was flashed, and `previous`, the page before this one
+  (the caller names it when the browser sent no `Referer`; the session has it to lose when `previous` in the body is
+  another page). Where the session has one of them it is held as above. Otherwise the touch saves it, as without
+  `hold`, and answers `"released": true`: no close follows, so the page is one call. A new session is
+  saved at once too. A visitor whose remember-me cookie logs a user in, or may, stays held. An older bridge package doesn't know the field and holds
+  the session every time, and the caller closes it unless the answer says `released`.
 - **Another request ended the session meanwhile**, while this one runs. The answer has the same status and the
   same redirect as PHP's, and nobody is logged in by it. What is left in the session differs, on purpose: PHP
   saves the copy it read, and the bridge keeps what the other request left.
@@ -1299,7 +1385,8 @@ bridge's defenses, each covered by a test in
    Only paths under `cognate-bridge.forward.prefixes` (default: none) are forwarded, compared
    after percent-decoding as the router matches them, unless the forward names the connector's
    signed routing table: then only a route the table gives PHP (matched again by PHP's own
-   router before its middleware runs) or a fallback; `.` and `..` segments are `400`, and the
+   router before its middleware runs) or a fallback; or names one route: then only a route
+   `cognate-bridge.forward.routes` (default: none) lists, matched again in the same way. `.` and `..` segments are `400`, and the
    bridge's own prefix is never forwarded. The body isn't signed, because it is streamed: its
    length is in the envelope and must match `Content-Length` (no chunked bodies). PHP's answer
    carries a signature over the nonce and the status; the Rust app refuses an unsigned one
@@ -1358,7 +1445,7 @@ All endpoints are under `/{prefix}` (default `/_cognate-bridge`). Requests and r
 | `POST call` | `{"service": "media", "method": "add", "args": {...}}` | the method's result |
 | `POST auth/user` | `{"cookies": {name: value}, "guard"?: "web", "replay"?: {act_as, token}}` | `{"user": {type, id, attributes, via} \| null}` |
 | `POST session/write` | `{"cookies": {name: value}, "ops": [{op, key?, value?, keys?, destroy?, values?, bag?}, ...], "client"?: {ip, user_agent}, "close"?: bool, "previous"?: null \| {"url", "route"}}` | `{"cookie": {name, header} \| null, "id"?, "token"?}` |
-| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}, "user"?: guard, "end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...], "flashes"?: [key, ...], "read_previous"?: bool, "read_intended"?: bool}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed", "flash_pending", "user"?: {id, ask, password, ended?, forget?}, "flash"?: {key: value}, "flash_seen"?: [key, ...], "previous_url"?: text, "intended_url"?: text, "intended_kept"?: bool}` |
+| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}, "user"?: guard, "end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "hold_for"?: ["flash" \| "previous", ...], "writes"?: [key, ...], "flashes"?: [key, ...], "read_previous"?: bool, "read_intended"?: bool}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed", "flash_pending", "user"?: {id, ask, password, ended?, forget?}, "flash"?: {key: value}, "flash_seen"?: [key, ...], "released"?: bool, "previous_url"?: text, "intended_url"?: text, "intended_kept"?: bool}` |
 | `POST context/resolve` | `{"context": "tenant", "by": "domain", "value": "acme.example.com"}` | `{"context": {name, id, data} \| null}` |
 | `POST queue/dispatch` | a call, plus `"job": {queue?, delay?, tries?, timeout?, backoff?, callback?}`; `Idempotency-Key` required | `{"job", "connection", "queue", "expires_at"}` |
 | `POST batch` | `{"calls": [call, ...]}`, at most `cognate-bridge.max_batch` (100); no files, no Download results, no `Idempotency-Key` | `[{"status", "ok": true, "result"} \| {"status", "ok": false, "error"}, ...]`, in order; one call failing doesn't stop the others, nothing is rolled back |
@@ -1430,7 +1517,7 @@ them leaves out, so the bytes above don't change:
 ```
 table      = {"version": n, "digest": "sha256:..."}   the signed routing table it matched with
 route      = "GET|HEAD things/{thing}"                the PHP route it matched, or
-fallback   = "unmatched" | "approx" | "prefix" | "reroute:flash_pending"
+fallback   = "unmatched" | "approx" | "prefix" | "reroute:flash_pending" | "reroute:input"
 replayable = true | false                             whether the connector holds the whole body
 replay.reconnect = true                               a differential replay after a database reset
 ```
@@ -1445,6 +1532,11 @@ before the route's middleware runs. Otherwise it answers a signed `409` whose
 table      = "cognate-connector/v1/table\n" DIGEST     (key: HMAC-SHA256(APP_KEY bytes, "cognate-connector/v1/table"))
 directive  = "cognate-connector/v1/directive\n" NONCE "\n" STATUS "\n" hex(SHA-256(X-Cognate-Directive))
 ```
+
+A generated app's forward by name ([`http_forward`](#http_forward-routes-a-package-owns)) has the `route` key alone, or
+`fallback` (`approx`, `unmatched`) when PHP's router finds the route. PHP accepts it by
+`cognate-bridge.forward.routes`. An answer PHP gives before its router matches a
+route (maintenance mode, a global middleware's) is sent on as it is.
 
 `TARGET` is the original path and query as the browser sent them (`/admin/users?page=2`); the
 request goes to `/{prefix}/forward{TARGET}`, and PHP signs `TARGET` as it reads it from the
@@ -1610,6 +1702,9 @@ Laravel 13 with PHP 8.4:
 - **Freshness**: the committed schema fixture, the example's generated clients and its generated
   adapters must match what the PHP app and the manifest produce (`cognate:schema`,
   `bridge generate --check`, `bridge adapters --check`).
+- **Livewire's paths** ([`php/tests/app-key/run.sh`](../php/tests/app-key/run.sh), the `session` job): the
+  facts of one app, read with different keys, generate the same files. With a third key, Livewire's update
+  and upload reach PHP through the Rust app, the Go app and the connector.
 - **The user of PHP's session** ([`php/tests/session/run.sh`](../php/tests/session/run.sh), the
   [`session` workflow](../.github/workflows/session.yml)): a small app as PHP serves it, and the
   programs both generators write from it, which share its session. Every state of a login

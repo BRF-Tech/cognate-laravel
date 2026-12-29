@@ -30,6 +30,8 @@ fn generated() -> cognate_gen::Generated {
         cognate: cognate_gen::ir::CognateDep::Path("../../../../cognate".to_owned()),
         decisions: None,
         php_session: false,
+        untranslated: cognate_gen::Untranslated::Stub,
+        php: None,
         diff: None,
     })
     .expect("generate")

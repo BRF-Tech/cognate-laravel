@@ -50,7 +50,7 @@ func TestQueuedJobsKeepTheirRedisNamesApart(t *testing.T) {
 		if err := os.Unsetenv("REDIS_PREFIX"); err != nil {
 			t.Fatal(err)
 		}
-		want := "cognate_My_Shop-database_"
+		want := "cognate_go_My_Shop-database_"
 		dir := t.TempDir()
 		if c.Set != nil {
 			if c.From == ".env" {
@@ -99,13 +99,14 @@ func TestQueuedJobsKeepTheirRedisNamesApart(t *testing.T) {
 	}
 }
 
-// The Rust target gives the same names (src/queue_redis.rs of a generated app).
+// The Rust target gives the same names without the `go` (src/queue_redis.rs of a generated app), so that
+// the two apps in front of one PHP app never take each other's jobs.
 func TestQueuedJobsHaveRedisNamesOfTheirOwn(t *testing.T) {
 	for prefix, want := range map[string]string{
-		"shop/a_": "cognate_shop_a_0674ac9660c8:", "shop_a_": "cognate_shop_a_e4b82886e123:",
-		"a_": "cognate_a_571fb0e30b4d:", "a_b_": "cognate_a_b_0d95fb310c00:",
-		"ma\u011faza_": "cognate_ma_aza_444eadf3542a:", "magaza_": "cognate_magaza_f4fc17ad8c14:",
-		"": "cognate__e3b0c44298fc:",
+		"shop/a_": "cognate_go_shop_a_0674ac9660c8:", "shop_a_": "cognate_go_shop_a_e4b82886e123:",
+		"a_": "cognate_go_a_571fb0e30b4d:", "a_b_": "cognate_go_a_b_0d95fb310c00:",
+		"ma\u011faza_": "cognate_go_ma_aza_444eadf3542a:", "magaza_": "cognate_go_magaza_f4fc17ad8c14:",
+		"": "cognate_go__e3b0c44298fc:",
 	} {
 		if got := redisNamespace(prefix, prefix); got != want {
 			t.Errorf("%q: %q, want %q", prefix, got, want)
@@ -113,7 +114,7 @@ func TestQueuedJobsHaveRedisNamesOfTheirOwn(t *testing.T) {
 	}
 	for own, plain := range map[string]bool{"shop:": true, "shop/": false, "{shop}": false, "a,b": false, "ma\u011faza_": false} {
 		name, unread := redisNames(config.NewEnv(map[string]string{"COGNATE_QUEUE_PREFIX": own}))
-		if plain && (name != own || unread != "") || !plain && (name != "" || !strings.HasPrefix(unread, "COGNATE_QUEUE_PREFIX")) {
+		if plain && (name != own+"go:" || unread != "") || !plain && (name != "" || !strings.HasPrefix(unread, "COGNATE_QUEUE_PREFIX")) {
 			t.Errorf("%q: %q, %q", own, name, unread)
 		}
 	}

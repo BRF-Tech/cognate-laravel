@@ -74,7 +74,7 @@ impl MarkNoteSeen {
             return Ok(());
         };
         let cognate_was_note_title = note.title.clone();
-        note.title = (e.clone()).message.clone();
+        note.title = (e.clone()).text()?;
         if note.title != cognate_was_note_title {
             let cognate_now = Some(crate::clock::db_time(crate::clock::now()));
             laravel::model::update!(Note::query().filter(Note::id.eq(note.id)) { title: note.title.clone(), updated_at: if crate::php::time_changed_opt(cognate_now, note.updated_at) { cognate_now.clone() } else { note.updated_at.clone() } }).await?;

@@ -15,8 +15,8 @@ const cases = [
   },
   {
     id: 'destroy',
-    label: 'Stops with 501',
-    note: 'destroy() deletes through a polymorphic relation, which isn’t translated yet. Both targets find the note, then stop before the first write.',
+    label: 'Not translated in full',
+    note: 'destroy() deletes through a polymorphic relation, which isn’t translated yet. Both targets find the note, then stop before the first write. With PHP connected, PHP answers this route from the start.',
   },
 ]
 const targets = [
@@ -84,7 +84,9 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
         <p class="note" v-html="data.convertNote" />
         <p>
           Turn the PHP app into a Laravel Rust or Laravel Go app. The generator reads its routes, types,
-          models and database schema, and writes source code and a report.
+          models and database schema, and writes source code and a report. Routes it can’t translate in
+          full stay in PHP, and
+          <a href="/docs/getting-started#run-the-apps-together">the apps run together</a> as one site.
         </p>
         <p>
           Then replay the requests your own tests make on both apps, and compare the answers and the
@@ -123,11 +125,13 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
     </section>
 
     <section class="coverage">
-      <h2>What works, and what answers 501</h2>
+      <h2>What is translated, and what stays in PHP</h2>
       <div class="intro">
         <p>
-          What the generator can’t translate isn’t guessed. The route answers
-          <code>501 Not Implemented</code>, and the report names the reason with its file and line.
+          What the generator can’t translate isn’t guessed. The route stays in the PHP app, and the report
+          names the reason with its file and line. Where the table says 501, that is what the generated app
+          answers without PHP. With PHP connected, <a href="/docs/coverage">two cases</a>
+          can still answer <code>501 Not Implemented</code>.
         </p>
         <p>
           This is a goal the project tests against, not a guarantee. Known differences from PHP are still

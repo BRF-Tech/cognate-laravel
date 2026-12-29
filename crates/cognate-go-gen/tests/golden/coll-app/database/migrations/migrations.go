@@ -2,13 +2,14 @@
 // Regenerating overwrites this file.
 
 // Package migrations holds the base migration: every table, index and foreign key of the
-// database the PHP app runs on, read from the live schema (not from the PHP migrations). Run it
-// on a fresh database; on the database the PHP app already uses, record it as run instead.
+// database the PHP app runs on, read from the live schema (not from the PHP migrations). On the
+// database the PHP app already uses it finds them, and changes nothing (php/tables.go).
 package migrations
 
 import (
 	"context"
 
+	"app/php"
 	"go.laravel.com/db"
 )
 
@@ -17,7 +18,21 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000000_cognate_go_base_schema", Run: baseSchema},
 }
 
+// Tables are the tables baseSchema creates.
+var Tables = []string{
+	"badges",
+	"books",
+	"lockers",
+	"shelves",
+	"staff_members",
+	"trail_entries",
+	"users",
+}
+
 func baseSchema(ctx context.Context) error {
+	if there, err := php.TablesThere(ctx, Tables); err != nil || there {
+		return err
+	}
 	for _, statement := range []string{
 		"create table \"badges\" (\"id\" integer primary key autoincrement not null, \"code\" varchar not null, \"perks\" text, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create table \"books\" (\"id\" integer primary key autoincrement not null, \"shelf_id\" integer not null, \"title\" varchar not null, \"price\" integer not null, \"cover_url\" varchar, \"created_at\" datetime, \"updated_at\" datetime, foreign key (\"shelf_id\") references \"shelves\" (\"id\") on delete no action on update no action)",

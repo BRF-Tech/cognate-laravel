@@ -53,6 +53,33 @@ pub struct ForwardClient {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ForwardContexts(pub BTreeMap<String, String>);
 
+/// The PHP route a request is forwarded to. In a [`ForwardRequest`]'s extensions it replaces the
+/// prefix list. PHP's router must match the request to a route `cognate-bridge.forward.routes`
+/// lists, before any of the route's code runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ForwardRoute {
+    /// This very route, by its ID: as `route:list` shows its methods and URI (`POST posts`), with
+    /// `//domain/` before the URI of a domain route. [`BridgeConfig::forward_routes`] must list
+    /// it.
+    ///
+    /// [`BridgeConfig::forward_routes`]: crate::BridgeConfig::forward_routes
+    Named(String),
+    /// The one PHP's router finds, for a request whose route the app can't tell. The value says
+    /// why: `approx` (PHP may read the request in another way), or `unmatched` (the path is a
+    /// forwarded route's and the method isn't: PHP answers `405`, or `OPTIONS`).
+    Router(&'static str),
+}
+
+impl ForwardRoute {
+    /// What the log calls it.
+    fn described(&self) -> String {
+        match self {
+            Self::Named(id) => format!("the route `{id}`"),
+            Self::Router(why) => format!("one of the forwarded routes ({why})"),
+        }
+    }
+}
+
 /// A differential-test replay (`cargo cognate diff`, docs/diff.md) that the Rust app checked and
 /// passes on to the PHP app: the user the recorded test acted as, the clock it ran at, the
 /// answers of the request's HTTP client calls, the config keys its test changed, and the replay
@@ -137,6 +164,37 @@ fn connection_listed(headers: &HeaderMap) -> Vec<String> {
         .collect()
 }
 
+/// Whether the request line has a whole address (`GET http://app.example.com/ HTTP/1.1`) that the
+/// one Host header doesn't repeat, but for the scheme's own port. HTTP/2 has just the one host. Laravel Rust's own test requests
+/// have a whole address, with the Host header of the same host.
+pub(crate) fn names_another_host(parts: &http::request::Parts) -> bool {
+    let Some(authority) = parts.uri.authority() else {
+        return false;
+    };
+    let port: &[u8] = if parts.uri.scheme() == Some(&http::uri::Scheme::HTTPS) {
+        b":443"
+    } else {
+        b":80"
+    };
+    let bare = |host: &[u8]| host.strip_suffix(port).unwrap_or(host).to_ascii_lowercase();
+    let mut hosts = parts.headers.get_all(header::HOST).iter();
+    let same = hosts
+        .next()
+        .is_some_and(|host| bare(host.as_bytes()) == bare(authority.as_str().as_bytes()))
+        && hosts.next().is_none();
+    parts.version < http::Version::HTTP_2 && !same
+}
+
+/// Whether the request line says `https://`, or a scheme that isn't HTTP's, where the request came
+/// on plain HTTP: the client writes that line, and PHP must not take its word.
+fn names_another_scheme(parts: &http::request::Parts, secure: bool) -> bool {
+    parts.version < http::Version::HTTP_2
+        && parts
+            .uri
+            .scheme_str()
+            .is_some_and(|scheme| scheme != "http" && !(secure && scheme == "https"))
+}
+
 /// Sends a browser request to the PHP app and returns its streamed answer.
 pub(crate) async fn send(
     bridge: &HttpBridge,
@@ -149,19 +207,39 @@ pub(crate) async fn send(
         .uri
         .path_and_query()
         .map_or_else(|| path.to_owned(), |target| target.as_str().to_owned());
-    if !target.starts_with('/') || !config.forwards(path) {
+    let route = parts.extensions.get::<ForwardRoute>().cloned();
+    let listed = match &route {
+        None => true,
+        Some(ForwardRoute::Named(id)) => config.forward_routes.contains(id),
+        Some(ForwardRoute::Router(_)) => !config.forward_routes.is_empty(),
+    };
+    if let Some(route) = route.as_ref().filter(|_| !listed) {
+        return Err(BridgeError::config(format!(
+            "{} isn't one of the routes forwarded to PHP",
+            route.described()
+        )));
+    }
+    if !target.starts_with('/') || (route.is_none() && !config.forwards(path)) {
         return Err(BridgeError::refused(
             404,
             format!("`{path}` isn't under a forwarded prefix (COGNATE_BRIDGE_FORWARD)"),
         ));
     }
-    if has_dot_segment(path) {
-        return Err(BridgeError::refused(
-            400,
-            "the path has a `.` or `..` segment",
-        ));
+    let report = |rule: &str| {
+        let named = match &route {
+            Some(ForwardRoute::Named(id)) => id.clone(),
+            Some(ForwardRoute::Router(why)) => format!("{} {why}", parts.method),
+            None => {
+                let prefix = config.forward_prefix_for(path).unwrap_or("forward");
+                format!("{} {prefix}", parts.method)
+            }
+        };
+        eprintln!("PHP forward refused route={named} rule={rule}");
+    };
+    if let Err(error) = config.forward_guard.check_method(parts.method.as_str()) {
+        report("method");
+        return Err(error);
     }
-
     let client = parts
         .extensions
         .get::<ForwardClient>()
@@ -169,6 +247,20 @@ pub(crate) async fn send(
         .ok_or_else(|| {
             BridgeError::config("a forwarded request needs a ForwardClient in its extensions")
         })?;
+    if !config.forward_guard.disabled
+        && (names_another_host(&parts) || names_another_scheme(&parts, client.secure))
+    {
+        report("target");
+        return Err(BridgeError::refused(400, "target"));
+    }
+    if has_dot_segment(path) {
+        report("path");
+        return Err(BridgeError::refused(
+            400,
+            "the path has a `.` or `..` segment",
+        ));
+    }
+
     let mut contexts = parts
         .extensions
         .get::<ForwardContexts>()
@@ -177,8 +269,21 @@ pub(crate) async fn send(
     crate::bridge::add_current_contexts(&mut contexts.0);
     let replay = parts.extensions.get::<ForwardReplay>().cloned();
 
-    // The body: streamed when its length is known, else read up to the limit, because some PHP
-    // servers (`php -S`) can't read a chunked request body.
+    // Hold a permit from the first byte of a spool to the end of the response.
+    let permit = acquire(&bridge.forward_permits, config.queue_timeout).await?;
+    let guard = &config.forward_guard;
+    let connection = connection_listed(&parts.headers);
+    if !guard.disabled
+        && connection.iter().any(|n| {
+            matches!(
+                n.as_str(),
+                "content-type" | "content-length" | "content-encoding"
+            )
+        })
+    {
+        report("connection_framing");
+        return Err(BridgeError::refused(400, "connection_framing"));
+    }
     let max = config.forward_max_body;
     let declared = parts
         .headers
@@ -194,16 +299,33 @@ pub(crate) async fn send(
             ),
         )
     };
-    // A declared length is exact: the server that received the request holds the body to it.
-    let (body, length) = match declared {
-        Some(length) if length > max as u64 => return Err(too_large()),
-        Some(length) => (body, Some(length)),
-        None if chunked => {
-            let bytes = read_up_to(body, max).await?.ok_or_else(too_large)?;
-            let length = bytes.len() as u64;
-            (full(bytes), Some(length))
+    let (body, length) = if guard.disabled {
+        match declared {
+            Some(length) if length > max as u64 => return Err(too_large()),
+            Some(length) => (body, Some(length)),
+            None if chunked => {
+                let bytes = read_up_to(body, max).await?.ok_or_else(too_large)?;
+                let length = bytes.len() as u64;
+                (full(bytes), Some(length))
+            }
+            None => (full(Bytes::new()), None),
         }
-        None => (full(Bytes::new()), None),
+    } else {
+        let matched = match &route {
+            Some(ForwardRoute::Named(id)) => Some(id.as_str()),
+            _ => None,
+        };
+        let result = async {
+            guard.check_headers(&parts.headers, &client.host)?;
+            guard
+                .check_body(&parts, &client, matched, body, declared, max)
+                .await
+        }
+        .await;
+        if let Err(BridgeError::Refused { reason, .. }) = &result {
+            report(reason);
+        }
+        result?
     };
 
     // Keys in sorted order, so the text is the same with or without serde_json's
@@ -231,6 +353,11 @@ pub(crate) async fn send(
         block.insert("token".to_owned(), json!(replay.token));
         envelope["replay"] = serde_json::Value::Object(block);
     }
+    match &route {
+        Some(ForwardRoute::Named(id)) => envelope["route"] = json!(id),
+        Some(ForwardRoute::Router(why)) => envelope["fallback"] = json!(why),
+        None => {}
+    }
     let envelope = protocol::encode_envelope(&envelope);
     let timestamp = unix_time();
     let nonce = protocol::nonce()?;
@@ -242,7 +369,6 @@ pub(crate) async fn send(
         &envelope,
     ));
 
-    let connection = connection_listed(&parts.headers);
     let mut outgoing = Request::builder()
         .method(parts.method.clone())
         .uri(bridge.uri(&format!("/{}/forward{target}", config.prefix)))
@@ -250,8 +376,23 @@ pub(crate) async fn send(
         .map_err(|error| BridgeError::config(format!("couldn't build the request: {error}")))?;
     let headers = outgoing.headers_mut();
     for (name, value) in &parts.headers {
-        if !dropped_on_request(name, &connection) {
+        if !dropped_on_request(name, &connection) && guard.keep(name.as_str()) {
             headers.append(name.clone(), value.clone());
+        }
+    }
+    if !guard.disabled {
+        // Lists, which a web server in front of PHP may take in one field only.
+        for name in [header::IF_MATCH, header::IF_NONE_MATCH] {
+            let values: Vec<_> = headers
+                .get_all(&name)
+                .iter()
+                .map(|v| v.as_bytes())
+                .collect();
+            if values.len() > 1
+                && let Ok(joined) = HeaderValue::from_bytes(&values.join(&b", "[..]))
+            {
+                headers.insert(name, joined);
+            }
         }
     }
     let header = |value: &str| {
@@ -267,7 +408,6 @@ pub(crate) async fn send(
     headers.insert(HEADER_NONCE, header(&nonce)?);
     headers.insert(HEADER_SIGNATURE, header(&signature)?);
 
-    let permit = acquire(&bridge.forward_permits, config.queue_timeout).await?;
     let response = match tokio::time::timeout(config.timeout, bridge.client.request(outgoing)).await
     {
         Ok(Ok(response)) => response,
@@ -298,6 +438,19 @@ pub(crate) async fn send(
             parts.status
         )));
     }
+    // PHP's refusal of the named route (docs/bridge.md, `http_forward`): nothing of it ran.
+    if let Some(route) = &route
+        && parts.status == http::StatusCode::CONFLICT
+        && parts
+            .headers
+            .contains_key(protocol::HEADER_COGNATE_DIRECTIVE)
+    {
+        return Err(BridgeError::invalid(format!(
+            "PHP didn't take `{target}` for {}: does cognate-bridge.forward.routes list it, \
+             and does the PHP app still have the routes this app was generated from?",
+            route.described()
+        )));
+    }
 
     let connection = connection_listed(&parts.headers);
     let headers = std::mem::take(&mut parts.headers);
@@ -305,6 +458,12 @@ pub(crate) async fn send(
         // The bridge's own and the replay's headers never reach the browser; the connector's
         // directives (x-cognate-directive, ...) stay, the connector reads them.
         let drop = HOP_BY_HOP.contains(&name.as_str())
+            || matches!(name.as_str(), "x-powered-by" | "x-php-version")
+            || (name == header::SERVER
+                && value
+                    .as_bytes()
+                    .windows(3)
+                    .any(|v| v.eq_ignore_ascii_case(b"php")))
             || name.as_str().starts_with("x-cognate-bridge-")
             || name.as_str().starts_with("x-cognate-replay-")
             || connection.iter().any(|listed| listed == name.as_str());
@@ -366,7 +525,7 @@ fn has_dot_segment(path: &str) -> bool {
     })
 }
 
-fn full(bytes: Bytes) -> BridgeBody {
+pub(crate) fn full(bytes: Bytes) -> BridgeBody {
     Full::new(bytes)
         .map_err(|never| match never {})
         .boxed_unsync()
@@ -401,14 +560,25 @@ impl<B: Body + Unpin> Body for PermitBody<B> {
 
 /// The client of a Laravel Rust request: its address (behind trusted proxies, the one they
 /// report), scheme and host.
+///
+/// The scheme is `https` only when a trusted proxy's `X-Forwarded-Proto` says so. Laravel Rust serves
+/// plain HTTP, and its own `is_secure` also believes an `https://` in the request line or in HTTP/2's
+/// `:scheme`, which any client can write.
 #[cfg(feature = "laravel")]
 #[must_use]
 pub fn client_of(request: &laravel::http::Request) -> ForwardClient {
     let origin = request.origin();
-    let (secure, host) = match origin.split_once("://") {
-        Some((scheme, host)) => (scheme == "https", host.to_owned()),
-        None => (false, origin),
+    let host = match origin.split_once("://") {
+        Some((_, host)) => host.to_owned(),
+        None => origin,
     };
+    // The kernel has removed the header of a proxy that isn't trusted.
+    let secure = request
+        .headers()
+        .get("x-forwarded-proto")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(',').map(str::trim).next())
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https"));
 
     ForwardClient {
         ip: request.ip(),
@@ -433,7 +603,12 @@ pub fn from_laravel(request: laravel::axum::extract::Request) -> ForwardRequest 
         parts,
         laravel::axum::body::Body::empty(),
     ));
-    let client = client_of(&probe);
+    let mut client = client_of(&probe);
+    // Laravel Rust answers a request without a host, or with one it can't read, as `localhost`. PHP
+    // must not: the check before it refuses an empty host.
+    if !probe.headers().contains_key(header::HOST) && probe.uri().authority().is_none() {
+        client.host.clear();
+    }
     let original = probe.uri().clone();
     let (mut parts, _) = probe.into_http().into_parts();
     parts.uri = original;
@@ -453,6 +628,9 @@ pub fn from_laravel(request: laravel::axum::extract::Request) -> ForwardRequest 
 /// }
 /// ```
 ///
+/// A route registered like that keeps the framework's own limits (2 MiB of a body, 30 seconds).
+/// [`forward_routes`] takes them off.
+///
 /// The path must be under one of `COGNATE_BRIDGE_FORWARD`'s prefixes (else `404`), and under one
 /// of `cognate-bridge.forward.prefixes` on the PHP side. A [`ForwardContexts`] in the request's
 /// extensions (set by a middleware that resolved a tenant) makes PHP run it in that context.
@@ -462,8 +640,41 @@ pub async fn forward_to_php(
     bridge: laravel::container::Inject<dyn crate::PhpBridge>,
     request: laravel::axum::extract::Request,
 ) -> laravel::Result<laravel::axum::response::Response> {
-    match bridge.forward(from_laravel(request)).await {
+    answer(bridge.forward(from_laravel(request)).await)
+}
+
+/// Forwards a raw request to the PHP route the app leaves it to ([`ForwardRoute`]), such as the one
+/// [`FrontRoutes::choose`](crate::FrontRoutes::choose) found. Call it before anything reads the
+/// body. The errors are [`forward_to_php`]'s.
+///
+/// # Errors
+///
+/// `400`, `405`, `413`, `415` or `501` when the request can't be forwarded, `502` when PHP can't be reached, doesn't
+/// sign its answer or doesn't take the request for that route.
+#[cfg(feature = "laravel")]
+pub async fn forward_route_to_php(
+    bridge: &dyn crate::PhpBridge,
+    route: ForwardRoute,
+    request: laravel::axum::extract::Request,
+) -> laravel::Result<laravel::axum::response::Response> {
+    let mut request = from_laravel(request);
+    request.extensions_mut().insert(route);
+    answer(bridge.forward(request).await)
+}
+
+#[cfg(feature = "laravel")]
+fn answer(
+    answer: Result<ForwardResponse, BridgeError>,
+) -> laravel::Result<laravel::axum::response::Response> {
+    match answer {
         Ok(response) => Ok(response.map(laravel::axum::body::Body::new)),
+        Err(BridgeError::Refused { status, .. })
+            if matches!(status, 400 | 405 | 413 | 415 | 501) =>
+        {
+            let mut response = Response::new(laravel::axum::body::Body::empty());
+            *response.status_mut() = http::StatusCode::from_u16(status).expect("fixed status");
+            Ok(response)
+        }
         Err(BridgeError::Refused { status, .. }) => Err(laravel::abort(status)),
         Err(error) => Err(error.into()),
     }
@@ -486,6 +697,13 @@ mod livewire_prefix_tests {
             "/livewire-b457d691"
         );
         assert_eq!(super::forward_prefix("/admin"), "/admin");
+        assert_eq!(
+            super::keyed(
+                "^/livewire-@livewire_key@/update$",
+                "base64:c3ludGhldGljLWtleS1mb3ItdGhlLXRlc3QtMDAwMDA="
+            ),
+            "^/livewire-b457d691/update$"
+        );
     }
 }
 
@@ -496,6 +714,20 @@ pub fn livewire_prefix(app_key: &str) -> String {
     format!("/livewire-{}", &hex::encode(digest)[..8])
 }
 
+/// Stands in a generated route's regex for the 8 hex digits Livewire computes from `APP_KEY`.
+const LIVEWIRE_KEY: &str = "@livewire_key@";
+
+/// A route's regex as the running app has it, for a path computed from `APP_KEY`.
+pub(crate) fn keyed<'a>(regex: &'a str, app_key: &str) -> std::borrow::Cow<'a, str> {
+    if regex.contains(LIVEWIRE_KEY) {
+        let prefix = livewire_prefix(app_key);
+        let key = prefix.trim_start_matches("/livewire-");
+        regex.replace(LIVEWIRE_KEY, key).into()
+    } else {
+        regex.into()
+    }
+}
+
 /// A forwarded prefix as the running app has it: [`LIVEWIRE_PREFIX`] becomes Livewire's prefix
 /// for `APP_KEY` (read from the environment, as both apps read it); any other prefix is itself.
 pub fn forward_prefix(prefix: &str) -> String {
@@ -504,6 +736,15 @@ pub fn forward_prefix(prefix: &str) -> String {
     } else {
         prefix.to_owned()
     }
+}
+
+/// Takes the framework's own limits off a route PHP answers: 2 MiB of a body, 16 MiB of a multipart
+/// one, and 30 seconds. `COGNATE_BRIDGE_FORWARD_MAX_BODY` and `COGNATE_BRIDGE_TIMEOUT` apply instead,
+/// as they do to the routes that leave before the router.
+#[cfg(feature = "laravel")]
+fn unlimited() -> impl laravel::http::IntoMiddleware {
+    use laravel::http::middleware::{LimitBody, LimitUploads, Timeout};
+    (LimitBody::none(), LimitUploads::none(), Timeout::none())
 }
 
 // A regular catch-all route would compete with the app's own root and
@@ -520,7 +761,9 @@ fn forward_fallback(route: &mut laravel::routing::Router) {
     route.group(|group| scoped = std::mem::take(group));
     std::mem::swap(
         route.fallback(forward_to_php),
-        scoped.any("{fallback}", forward_to_php),
+        scoped
+            .any("{fallback}", forward_to_php)
+            .middleware(unlimited()),
     );
 }
 
@@ -573,7 +816,7 @@ pub fn forward_routes_with_api_prefix(
     let mut registered = std::collections::BTreeSet::new();
     let mut add = |path: &str| {
         if registered.insert(path.to_owned()) {
-            route.any(path, forward_to_php);
+            route.any(path, forward_to_php).middleware(unlimited());
         }
     };
     for prefix in prefixes {

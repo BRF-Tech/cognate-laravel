@@ -29,6 +29,7 @@ import (
 
 // Options is the application's configuration (laravel.Run(bootstrap.Options())).
 func Options() laravel.Options {
+	php.LogChannel()
 	php.CognateRoutes = routes.Cognate
 	php.Views = resources.Views
 	php.ErrorViews["401"] = php.ErrorView{Before: "\n\n", After: "\n"}
@@ -49,9 +50,20 @@ func Options() laravel.Options {
 		Configure:        configure,
 		LogHandler:       php.NoteQueueWorker,
 		QueueConnections: map[string]queue.Connection{php.JobsWithin: {Driver: php.WithinDriver{}}},
+		Services:         start,
 		Middleware:       stacks,
 		Errors:           web.Errors{Render: php.Render},
 	}
+}
+
+// start stops a start that shouldn't be: `migrate:fresh` on a database with PHP's tables, an app without
+// the tables of its own sessions or cache, and one that can't send its routes' jobs, which no request
+// finds out. It makes no services.
+func start(_ *config.Env, app *laravel.App) any {
+	php.KeepTables(app, migrations.All, migrations.Tables)
+	php.StartStores(app)
+
+	return nil
 }
 
 // configure reads the settings Laravel Go has no variable for the way PHP reads them:
@@ -91,22 +103,8 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 	// The services read env() as PHP does: the process environment, with .env's values.
 	_ = env.Export()
-	// PHP's default database connection has no name in Laravel Go, which would refuse to start.
-	unnamed := func(connection *string) {
-		if *connection == env.String("DB_CONNECTION", "pgsql") {
-			*connection = ""
-		}
-	}
-	if cfg.Cache.Store == "database" || cfg.Cache.Store == "failover" {
-		unnamed(&cfg.Cache.Connection)
-		unnamed(&cfg.Cache.LockConnection)
-	} else {
-		// Nothing is kept there.
-		cfg.Cache.Connection, cfg.Cache.LockConnection = "", ""
-	}
-	if cfg.Session.Driver == "database" {
-		unnamed(&cfg.Session.Connection)
-	}
+	// This app's own sessions and cache, away from PHP's tables (php/stores.go).
+	php.StoresConfigured(cfg, env.String("REDIS_URL", "") != "", php.Stores{Sessions: false, Queue: true, TextUsers: false})
 	php.QueueConfigured(cfg, env, "pgsql")
 	php.AppDebug = env.Bool("APP_DEBUG", false)
 	php.LaravelMajor = 13

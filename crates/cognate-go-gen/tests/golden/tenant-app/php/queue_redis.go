@@ -18,9 +18,10 @@ import (
 
 // The app's redis queue connections, over the Redis servers config/database.php names, in keys of this
 // app's own. Laravel Go keeps a job under the names PHP uses (queues:<queue>), in another format, so
-// the names must differ: each queue's starts with COGNATE_QUEUE_PREFIX, else with cognate_, PHP's Redis
-// prefix in plain characters, and a hash of that prefix (redisNamespace), which keeps apart the apps
-// that PHP's prefix does. PHP's keys are never read or written.
+// the names must differ: each queue's starts with COGNATE_QUEUE_PREFIX and `go:`, else with cognate_go_,
+// PHP's Redis prefix in plain characters, and a hash of that prefix (redisNamespace), which keeps apart
+// the apps that PHP's prefix does. The other target's names have no `go`. PHP's keys are
+// never read or written.
 
 // redisSetting is where a setting comes from: a variable and its default, or without a name a
 // literal.
@@ -135,7 +136,7 @@ func configureRedis(cfg *config.Config, env *config.Env) map[string]redisRoute {
 }
 
 // redisNames is what a queue's name starts with, or why no name can be made. COGNATE_QUEUE_PREFIX is taken
-// as it is. A worker's --queue list and Redis Cluster's {..} give some characters a meaning; another
+// as it is, with `go:` after it. A worker's --queue list and Redis Cluster's {..} give some characters a meaning; another
 // prefix in their place could be another app's.
 func redisNames(env *config.Env) (namespace, unread string) {
 	if own := env.String("COGNATE_QUEUE_PREFIX"); own != "" {
@@ -143,7 +144,7 @@ func redisNames(env *config.Env) (namespace, unread string) {
 			return "", "COGNATE_QUEUE_PREFIX has a character that isn't an ASCII letter, a digit or one of `-_.:`"
 		}
 
-		return own, ""
+		return own + "go:", ""
 	}
 	for _, name := range redisPrefix.vars {
 		if prefix, set := redisText(env, name); set {
@@ -159,7 +160,7 @@ func redisNames(env *config.Env) (namespace, unread string) {
 	return redisNamespace(name+redisPrefix.text, name+"\x00"+redisPrefix.separator+redisPrefix.text), ""
 }
 
-// redisNamespace is cognate_<shown>_<hash of prefix>: with a colon. The hash keeps apart the prefixes that
+// redisNamespace is cognate_go_<shown>_<hash of prefix>: with a colon. The hash keeps apart the prefixes that
 // shown doesn't. The name up to the first colon is this app's and what follows is the queue's, as
 // `queues:` divides PHP's keys.
 func redisNamespace(shown, prefix string) string {
@@ -172,7 +173,7 @@ func redisNamespace(shown, prefix string) string {
 	}, shown)
 	hash := sha256.Sum256([]byte(prefix))
 
-	return "cognate_" + strings.TrimRight(shown, "-_") + "_" + hex.EncodeToString(hash[:6]) + ":"
+	return "cognate_" + queueMark + strings.TrimRight(shown, "-_") + "_" + hex.EncodeToString(hash[:6]) + ":"
 }
 
 func redisPlain(c rune) bool {

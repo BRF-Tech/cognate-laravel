@@ -39,7 +39,7 @@ http-body = "1"
 http-body-util = "0.1"
 tower-service = "0.3"
 bytes = "1"
-tokio = { version = "1", features = ["net", "time", "sync", "rt"] }
+tokio = { version = "1", features = ["net", "time", "sync", "rt", "fs", "io-util"] }
 # Signatures: HMAC-SHA256 under a key derived from APP_KEY.
 hmac = "0.13"
 sha2 = "0.11"
@@ -47,6 +47,7 @@ hex = "0.4"
 base64 = "0.22"
 getrandom = "0.3"
 percent-encoding = "2"
+regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = { version = "0.1", optional = true }
@@ -67,4 +68,8 @@ required-features = ["laravel"]
 
 [[test]]
 name = "forward_root"
+required-features = ["laravel"]
+
+[[test]]
+name = "unread"
 required-features = ["laravel"]

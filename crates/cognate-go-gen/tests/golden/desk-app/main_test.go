@@ -32,9 +32,9 @@ func TestTheAppStarts(t *testing.T) {
 	}
 }
 
-// TestAConnectionTheAppDoesNotHaveStopsTheStart: sessions, a cache or a queue in the database, on a
-// connection the app doesn't have, stop the start, and the error has both names. No name, and another
-// driver, start it.
+// TestAConnectionTheAppDoesNotHaveStopsTheStart: a queue in the database, on a connection the app doesn't
+// have, stops the start, and the error has both names. No name, and another driver, start it. The app's own
+// sessions and cache are on the default connection, whatever PHP's settings name.
 func TestAConnectionTheAppDoesNotHaveStopsTheStart(t *testing.T) {
 	for name, c := range map[string]struct {
 		driver, other string
@@ -42,9 +42,9 @@ func TestAConnectionTheAppDoesNotHaveStopsTheStart(t *testing.T) {
 	}{
 		"DB_QUEUE_CONNECTION":        {"QUEUE_CONNECTION", "sync", false},
 		"DB_QUEUE_FAILED_CONNECTION": {"QUEUE_CONNECTION", "sync", false},
-		"SESSION_CONNECTION":         {"SESSION_DRIVER", "memory", true},
-		"DB_CACHE_CONNECTION":        {"CACHE_STORE", "memory", true},
-		"DB_CACHE_LOCK_CONNECTION":   {"CACHE_STORE", "memory", true},
+		"SESSION_CONNECTION":         {"SESSION_DRIVER", "memory", false},
+		"DB_CACHE_CONNECTION":        {"CACHE_STORE", "memory", false},
+		"DB_CACHE_LOCK_CONNECTION":   {"CACHE_STORE", "memory", false},
 	} {
 		for _, ask := range []struct {
 			driver, connection string
@@ -90,5 +90,51 @@ func TestPHPsConnectionNameStartsTheApp(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+// TestPHPsStoresStartTheApp: what PHP's .env may have for its sessions, its cache and its queue starts this
+// app, and names none of PHP's tables here.
+func TestPHPsStoresStartTheApp(t *testing.T) {
+	for setting, values := range map[string][]string{
+		"SESSION_DRIVER":   {"database", "file", "cookie", "array", "memcached", "dynamodb"},
+		"CACHE_STORE":      {"database", "file", "array", "null", "memcached", "dynamodb", "octane"},
+		"QUEUE_CONNECTION": {"database", "beanstalkd", "sync"},
+		"LOG_CHANNEL":      {"stack", "single", "daily,slack"},
+	} {
+		for _, value := range values {
+			t.Run(setting+"="+value, func(t *testing.T) {
+				t.Setenv("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+				t.Setenv("COGNATE_BRIDGE_URL", "http://127.0.0.1:9")
+				t.Setenv("SESSION_TABLE", "sessions")
+				t.Setenv("DB_CACHE_TABLE", "cache")
+				t.Setenv("DB_CACHE_LOCK_TABLE", "cache_locks")
+				t.Setenv(setting, value)
+				app, err := laravel.New(bootstrap.Options())
+				if err != nil {
+					t.Fatal(err)
+				}
+				cfg := app.Config()
+				tables := []string{cfg.Session.Table, cfg.Cache.Table, cfg.Cache.LockTable, cfg.Queue.Failed.Table, cfg.Queue.Batches.Table, cfg.Queue.Batches.JobsTable}
+				// `queue:clear` and `queue:flush` run in every app.
+				for name, conn := range cfg.Queue.Connections {
+					switch conn.Driver {
+					case "sync", "discard", "redis":
+					case "database":
+						tables = append(tables, conn.Table)
+					default:
+						t.Errorf("the queue connection %s is PHP's", name)
+					}
+				}
+				if err := app.Close(); err != nil {
+					t.Fatal(err)
+				}
+				for _, table := range tables {
+					if !strings.HasPrefix(table, "cognate_go_") {
+						t.Fatalf("%q", tables)
+					}
+				}
+			})
+		}
 	}
 }

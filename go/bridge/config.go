@@ -69,6 +69,12 @@ type Config struct {
 	// forwarded. [Config.Forwarding] adds to it. The PHP side has its own list
 	// (cognate-bridge.forward.prefixes).
 	Forward []string
+	// ForwardRoutes lists the IDs of the PHP routes [Client.ForwardRoute] may forward to by name,
+	// such as "POST posts". [Config.ForwardingRoutes] adds to it. The PHP side has its own list
+	// (cognate-bridge.forward.routes).
+	ForwardRoutes []string
+	// ForwardGuard controls extra checks for HTTP requests sent to PHP.
+	ForwardGuard ForwardGuard
 	// ForwardMaxBody is the largest forwarded request body, in bytes.
 	ForwardMaxBody int64
 	// ForwardMaxConcurrency is how many forwarded requests may be in flight, bodies included.
@@ -159,6 +165,7 @@ func ConfigFrom(env *config.Env) Config {
 		appKey, _ := env.Lookup("APP_KEY")
 		cfg.Forward = ParsePrefixes(value, appKey)
 	}
+	cfg.ForwardGuard.ReadSettings(get)
 	size("COGNATE_BRIDGE_FORWARD_MAX_BODY", &cfg.ForwardMaxBody)
 	positive("COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY", &cfg.ForwardMaxConcurrency)
 
@@ -176,6 +183,15 @@ func Livewire(appKey string) string {
 	sum := sha256.Sum256([]byte(appKey + "livewire-endpoint"))
 
 	return "/livewire-" + hex.EncodeToString(sum[:])[:8]
+}
+
+// livewireKey stands in a generated route's regex for the 8 hex digits Livewire computes from
+// APP_KEY.
+const livewireKey = "@livewire_key@"
+
+// Keyed is a route's regex as the running app has it, for a path computed from APP_KEY.
+func Keyed(regex, appKey string) string {
+	return strings.ReplaceAll(regex, livewireKey, strings.TrimPrefix(Livewire(appKey), "/livewire-"))
 }
 
 // ParsePrefixes splits a comma-separated list of forwarded prefixes, such as
@@ -216,27 +232,47 @@ func (c Config) Forwarding(appKey string, prefixes ...string) Config {
 	return c
 }
 
+// ForwardingRoutes returns c with the IDs of PHP routes added to ForwardRoutes. A generated app
+// adds the routes it left to PHP.
+func (c Config) ForwardingRoutes(ids ...string) Config {
+	c.ForwardRoutes = slices.Concat(c.ForwardRoutes, ids)
+
+	return c
+}
+
+// ForwardingPolicy returns c with the permission list a generated app was built with
+// (cognate/forward-guard.json). COGNATE_BRIDGE_FORWARD_POLICY names a file to use instead.
+func (c Config) ForwardingPolicy(json string) Config {
+	c.ForwardGuard.Embedded = json
+
+	return c
+}
+
 // Forwards reports whether path is under one of c.Forward's prefixes: a prefix matches itself
 // and the paths below it ("/admin" matches "/admin" and "/admin/users", never
 // "/administrator"), "/" matches every path, and one ending in "$" only its exact path.
 func (c Config) Forwards(path string) bool {
+	return c.forwardPrefixFor(path) != ""
+}
+
+func (c Config) forwardPrefixFor(path string) string {
 	for _, prefix := range c.Forward {
 		if exact, ok := strings.CutSuffix(prefix, "$"); ok {
 			if path == exact {
-				return true
+				return prefix
 			}
 
 			continue
 		}
 		if prefix == "/" || path == prefix {
-			return true
+			return prefix
 		}
 		if rest, ok := strings.CutPrefix(path, prefix); ok && strings.HasPrefix(rest, "/") {
-			return true
+			return prefix
 		}
 	}
 
-	return false
+	return ""
 }
 
 // An endpoint is where the PHP app listens.

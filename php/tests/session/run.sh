@@ -3,7 +3,9 @@
 # generated from it (the golden `lodge-app` of both targets), which share its session through the bridge.
 # cases.php asks all three the same in every state of a login, with the sessions in the database and in
 # files, with and without AuthenticateSession in the `web` group, and in database-collected what a garbage
-# collection leaves of an expired session. Needs php, composer, cargo and go.
+# collection leaves of an expired session. In connector they stand behind cognate-connector, with the routes
+# shared out between them (docs/connector.md): fronts.php is one visitor there. Needs php, composer, cargo
+# and go.
 #
 #   bash php/tests/session/run.sh
 #   COGNATE_SESSION_MODES="database-auth" bash php/tests/session/run.sh
@@ -14,7 +16,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 rust_golden="${COGNATE_SESSION_RUST:-$repo/crates/cognate-gen/tests/golden/lodge-app}"
 go_golden="${COGNATE_SESSION_GO:-$repo/crates/cognate-go-gen/tests/golden/lodge-app}"
-modes="${COGNATE_SESSION_MODES:-database file database-auth file-auth database-collected}"
+modes="${COGNATE_SESSION_MODES:-database file database-auth file-auth database-collected connector}"
 work="$(mktemp -d /tmp/cognate-session.XXXXXX)"
 
 pids=()
@@ -67,6 +69,25 @@ cargo build --locked --manifest-path "$plain/rust/Cargo.toml"
 (cd "$plain/go" && go build -o "$work/lodge-go-plain" .)
 cp "${CARGO_TARGET_DIR:-$plain/rust/target}/debug/lodge-fixture-rust" "$work/lodge-rust-plain"
 
+echo "== the same, generated with the routes they can't answer left to PHP"
+cargo build --locked --manifest-path "$repo/Cargo.toml" -p cargo-cognate -p cargo-cognate-go
+tools="${CARGO_TARGET_DIR:-$repo/target}/debug"
+fixture="$repo/crates/cognate-gen/tests/fixtures/lodge-app"
+mkdir -p "$work/left"
+cp -R "$repo/php/tests/fixtures/lodge-app" "$work/left/app"
+# Prints every name here as PHP's own page does, and stops at one with wide characters.
+other "$work/left/app/resources/views/desk.blade.php" '{{ $name }}' '{{ Str::limit($name, 40) }}'
+from=("$work/left/app" --php-facts "$fixture/php-facts.json" --schema "$fixture/schema.json" --session php)
+"$tools/cargo-cognate" generate "${from[@]}" --name lodge-fixture-rust --cognate-path "$repo/crates/cognate" --out "$work/left/rust"
+"$tools/cargo-cognate-go" cognate-go generate "${from[@]}" --name lodge-fixture-go --cognate-go-path "$repo/go" --out "$work/left/go"
+# One PHP app serves both, with what either program needs.
+"$tools/cargo-cognate" connector-table --php-facts "$fixture/php-facts.json" --generated "$work/left/rust" --generated "$work/left/go" \
+  --out "$work/left/routes.json"
+cp "$rust_golden/Cargo.lock" "$work/left/rust/Cargo.lock"
+cargo build --locked --manifest-path "$work/left/rust/Cargo.toml"
+(cd "$work/left/go" && go build -o "$work/lodge-go-left" .)
+cp "${CARGO_TARGET_DIR:-$work/left/rust/target}/debug/lodge-fixture-rust" "$work/lodge-rust-left"
+
 echo "== the PHP app, with the bridge's package"
 cp -R "$repo/php/tests/fixtures/lodge-app" "$work/app"
 # A list of packages an earlier install left there doesn't name the bridge's.
@@ -74,10 +95,16 @@ rm -f -- "$work/app/bootstrap/cache/"*.php
 mkdir -p "$work/app/storage/"{app,logs,framework/{cache/data,sessions,views}}
 # What the generated app may ask PHP for, as `cargo cognate generate` lists it.
 mkdir -p "$work/app/config"
-cp "$rust_golden/cognate/php/cognate-bridge.php" "$work/app/config/cognate-bridge.php"
+cp "$work/left/cognate-bridge.php" "$work/app/config/cognate-bridge.php"
 # No garbage collection by chance: where it deletes an expired row between the read and the save, Laravel's
 # database handler updates no row and the new session is lost. The mode database-collected is about that.
 echo "<?php return ['lottery' => [0, 100]];" > "$work/app/config/session.php"
+# What PHP's session still has when a program leaves the page to PHP; only such a page shows it.
+cat >> "$work/app/resources/views/desk.blade.php" <<'BLADE'
+@if (str_contains($name, '界'))
+<p>{{ session('seen', 'nothing flashed') }} From {{ url()->previous() }}</p>
+@endif
+BLADE
 cat >> "$work/app/routes/web.php" <<'PHP'
 
 // What cases.php leaves in this file runs once, between the first touch of a request and the one that ends
@@ -125,17 +152,75 @@ answers() {
   return 1
 }
 
-# program <rust|go> <port> <bridge url>: the mode's own, `kind` says which
+# program <rust|go> <port> <bridge url> [NAME=value..]: the mode's own, `kind` says which
 program() {
-  local golden=$rust_golden dir="$work/run-$1-$2"
+  local golden=$rust_golden dir="$work/run-$1-$2" port="$2"
   [ "$1" = rust ] || golden=$go_golden
+  # The views are files the Rust program reads where it runs: its own.
+  [ "$kind" != -left ] || golden="$work/left/$1"
   rm -rf -- "$dir"
   mkdir "$dir"
   tar -C "$golden" --exclude ./target -cf - . | tar -C "$dir" -xf -
   (cd "$dir" && exec env LOG_CHANNEL=stderr SERVER_HOST=127.0.0.1 SERVER_PORT="$2" CACHE_STORE=memory SESSION_DRIVER=file \
-    SESSION_COOKIE=lodge-own COGNATE_BRIDGE_URL="$3" DATABASE_URL="sqlite://$DB_DATABASE" "$work/lodge-$1$kind") > "$work/$1-$2.log" 2>&1 &
+    SESSION_COOKIE=lodge-own COGNATE_BRIDGE_URL="$3" DATABASE_URL="sqlite://$DB_DATABASE" "${@:4}" "$work/lodge-$1$kind") > "$work/$1-$2.log" 2>&1 &
   pids+=("$!")
-  answers "$2"
+  answers "$port"
+}
+
+# php_app <mode> [NAME=value..]: that app's server
+php_app() {
+  local app="$work/app-$1" log="$work/php-$1.log"
+  shift
+  # The server's log has a line for every request: the calls are counted there.
+  (cd "$app/public" && exec "${php_env[@]}" "$@" PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8310 \
+    ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php) > "$log" 2>&1 &
+  pids+=("$!")
+  answers 8310
+}
+
+# front <name> <the programs, the preferred one first> <the owners there must be> <the placement's routes>
+front() {
+  local name=$1 programs=$2 owners=$3 dir="$work/front-$1" program golden port
+  local generated=() apps=(--app php=http://127.0.0.1:8310) asked=()
+  mkdir "$dir"
+  echo "{\"format\": \"cognate.placement/1\", \"routes\": {$4}}" > "$dir/placement.json"
+  php_app "$mode" COGNATE_CONNECTOR_TABLE="$dir/signed.json"
+  for program in $programs; do
+    if [ "$program" = rust ]; then golden=${from_rust:-$rust_golden} port=8340; else golden=${from_go:-$go_golden} port=8350; fi
+    program "$program" "$port" http://127.0.0.1:8310 TRUSTED_PROXIES=127.0.0.1 SESSION_COOKIE="lodge-own-$program"
+    generated+=(--generated "$golden")
+    apps+=(--app "$program=http://127.0.0.1:$port")
+    asked+=(--program="$program:$port:${pids[-1]}")
+  done
+  "$cargo_cognate" cognate connector-table --php-facts "$repo/crates/cognate-gen/tests/fixtures/lodge-app/php-facts.json" \
+    "${generated[@]}" --placement "$dir/placement.json" --out "$dir/routes.json"
+  "$work/cognate-connector" table sign --in "$dir/routes.json" --out "$dir/signed.json" "${apps[@]}"
+  COGNATE_CONNECTOR_REPLAY_MAX_BODY=1536000 COGNATE_CONNECTOR_LISTEN=127.0.0.1:8360 COGNATE_CONNECTOR_TABLE="$dir/signed.json" COGNATE_CONNECTOR_LOG_LEVEL=debug \
+    "$work/cognate-connector" serve > "$work/connector-$name.log" 2>&1 &
+  pids+=("$!")
+  answers 8360
+  "${php_env[@]}" php "$here/fronts.php" --app="$app" --layout="$name" --table="$dir/routes.json" --owners="$owners" --connector=8360 --php=8310 \
+    --log="$work/connector-$name.log" --php-log="$work/php-$mode.log" "${asked[@]}" || failed=1
+  stop
+}
+
+# The layouts: Rust, Go, and both in front of PHP. The board's page and its forms never have one owner.
+fronts() {
+  local forms='"POST board": "php", "POST board/full": "php", "POST board/turn": "php"'
+  echo "== the connector, and the command that writes its table"
+  cargo build --locked --manifest-path "$repo/Cargo.toml" -p cargo-cognate
+  cargo_cognate="${CARGO_TARGET_DIR:-$repo/target}/debug/cargo-cognate"
+  (cd "$repo/go" && go build -o "$work/cognate-connector" ./cmd/cognate-connector)
+  front rust-forms rust php,rust '"GET|HEAD board": "php"'
+  front rust-pages rust php,rust "$forms"
+  front go-forms go go,php '"GET|HEAD board": "php"'
+  front go-pages go go,php "$forms"
+  front rust-go "rust go" go,php,rust '"GET|HEAD board": "go", "GET|HEAD me": "go", "GET|HEAD keys": "go", "POST board/full": "php"'
+  front go-rust "go rust" go,php,rust '"GET|HEAD board": "rust", "GET|HEAD me": "rust", "GET|HEAD verify": "rust", "POST board/full": "php"'
+  # The programs that look at the input first and leave to PHP what only it can judge.
+  local from_rust="$work/left/rust" from_go="$work/left/go" kind=-left
+  front rust-left rust php,rust ''
+  front go-left go go,php ''
 }
 
 failed=0
@@ -150,7 +235,8 @@ for mode in $modes; do
     collect=yes
     echo "<?php return ['lottery' => [1, 1]];" > "$app/config/session.php"
   fi
-  if [ "$mode" = "$driver-auth" ]; then
+  [ "$mode" != connector ] || driver=database
+  if [ "$mode" = "$driver-auth" ] || [ "$mode" = connector ]; then
     auth=yes
     kind=
   else
@@ -166,18 +252,25 @@ for mode in $modes; do
     "${php_env[@]}" php artisan migrate --force --quiet
     "${php_env[@]}" php "$here/seed.php" "$app"
   )
-  # The server's log has a line for every request: the calls are counted there.
-  (cd "$app/public" && exec "${php_env[@]}" PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8310 \
-    ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php) > "$work/php-$mode.log" 2>&1 &
-  pids+=("$!")
-  answers 8310
+  if [ "$mode" = connector ]; then
+    fronts
+    continue
+  fi
+  php_app "$mode"
   program rust 8320 http://127.0.0.1:8310
   program go 8330 http://127.0.0.1:8310
   program rust 8321 http://127.0.0.1:9
   program go 8331 http://127.0.0.1:9
+  left=()
+  if [ "$mode" = database-auth ]; then
+    kind=-left
+    program rust 8322 http://127.0.0.1:8310
+    program go 8332 http://127.0.0.1:8310
+    left=(--left=rust:8322 --left=go:8332)
+  fi
   "${php_env[@]}" php "$here/cases.php" --mode="$mode" --auth-session="$auth" --collect="$collect" --app="$app" --database="$DB_DATABASE" \
     --php=8310 --log="$work/php-$mode.log" --secrets="$work/secrets" \
-    --program=rust:8320:8321 --program=go:8330:8331 || failed=1
+    --program=rust:8320:8321 --program=go:8330:8331 "${left[@]}" || failed=1
   stop
 done
 

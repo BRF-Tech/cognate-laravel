@@ -4,7 +4,11 @@
 [$_, $port, $dsn, $out] = $argv;
 $d = new PDO($dsn, getenv('ASK_USER'), getenv('ASK_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 10]);
 $d->exec("SET time_zone = '+00:00'");
-$own = str_ends_with($dsn, 'types_php;charset=utf8mb4') ? '' : 'cognate_';
+$own = match (true) {
+    str_ends_with($dsn, 'types_php;charset=utf8mb4') => '',
+    str_ends_with($dsn, 'types_go;charset=utf8mb4') => 'cognate_go_',
+    default => 'cognate_',
+};
 $seed = function (array $cache) use ($d, $own) {
     foreach (['tides', 'cache', "{$own}jobs", "{$own}failed_jobs"] as $t) { $d->exec("DELETE FROM `$t`"); }
     $d->exec('ALTER TABLE `tides` AUTO_INCREMENT = 1');

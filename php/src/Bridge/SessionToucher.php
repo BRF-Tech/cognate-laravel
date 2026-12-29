@@ -6,6 +6,7 @@ namespace Cognate\Bridge;
 
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Http\Request;
 use Illuminate\Session\CookieSessionHandler;
 use Illuminate\Session\SessionManager;
 use Illuminate\Session\Store;
@@ -17,7 +18,7 @@ use Throwable;
  * request of the `web` group, for a request the Rust app answers (php-session-csrf, docs/bridge.md).
  *
  * Input: `{"cookies": {name: value}, "previous": null | {"url", "route"}, "peek_flash"?: bool,
- * "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...], "flashes"?: [key, ...], "intended"?: url,
+ * "flash"?: [key, ...], "hold"?: bool, "hold_for"?: ["flash" | "previous", ...], "writes"?: [key, ...], "flashes"?: [key, ...], "intended"?: url,
  * "read_previous"?: bool, "read_intended"?: bool, "login"?: "now" | "later"}`.
  * The answer: `{"id", "token", "started", "config", "xsrf", "flash_consumed", "flash_pending"}`,
  * with `user`, `flash`, `previous_url` and `intended_url` when they are asked for, and nothing else of the session.
@@ -70,9 +71,16 @@ use Throwable;
  * - **Held** (`hold: true`, for a request that may write the session): the session is opened and answered,
  *   and nothing is saved. `session/write` with `close` saves it once after the action, as `StartSession`
  *   does. A session the store has nothing of, or without a token, is saved at once: nobody else could
- *   carry its token to that write. `writes` and `flashes` are the keys the request may put or forget, and
+ *   carry its token to that write. A flash it has, and its previous page, stay for that write. `writes` and `flashes` are the keys the request may put or forget, and
  *   flash: one that isn't listed is refused here, `403`, before the action has done anything. The answer
  *   has `flash_seen`, the names of what this request was flashed, which the close gives back.
+ *
+ * - **Held for what is there** (`hold_for`, only with `hold`): for a page that writes nothing, and may still
+ *   leave the request to PHP. It names what PHP would miss then: `flash`, one that waits for this request
+ *   or was left for the next, and `previous`, the page before this one, when saving this one's address would put
+ *   another in its place. Where the session has none of them (or is new, and PHP won't get its cookie), it is
+ *   saved here as without `hold`, and the answer has `released: true`: no close follows. A visitor whose
+ *   remember-me cookie this endpoint can't judge keeps the session held.
  *
  * - **A remembered visitor** (`login`, only with `user`): a remember-me cookie logs its user in when the page
  *   first asks who is logged in, and not on a page that never does. `now` is for a page that certainly
@@ -98,6 +106,9 @@ final class SessionToucher
         'Illuminate\\Foundation\\Http\\Middleware\\VerifyCsrfToken',
     ];
 
+    /** What `hold_for` may name. */
+    private const HOLD_FOR = ['flash', 'previous'];
+
     /** In the place of a token while the session is read; no token has this form. */
     private const NO_TOKEN = 'none';
 
@@ -109,7 +120,7 @@ final class SessionToucher
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{flash_seen?: list<string>, held?: bool, next_token?: string, kept?: string, previous_url?: string, intended_url?: string, intended_kept?: bool, user?: array{id: int|string|null, ask: bool, password: array{hash: string, mac: bool}|null, ended?: bool, forget?: string|null}, flash?: object, id: string|null, token: string|null, started: bool, config: array<string, mixed>|null, xsrf: bool, flash_consumed: bool, flash_pending: bool}
+     * @return array{flash_seen?: list<string>, released?: bool, held?: bool, next_token?: string, kept?: string, previous_url?: string, intended_url?: string, intended_kept?: bool, user?: array{id: int|string|null, ask: bool, password: array{hash: string, mac: bool}|null, ended?: bool, forget?: string|null}, flash?: object, id: string|null, token: string|null, started: bool, config: array<string, mixed>|null, xsrf: bool, flash_consumed: bool, flash_pending: bool}
      */
     public function touch(array $input): array
     {
@@ -123,6 +134,10 @@ final class SessionToucher
         $hold = $input['hold'] ?? false;
         if (! is_bool($hold)) {
             throw BridgeException::badRequest('`hold` must be true or false.');
+        }
+        $for = $input['hold_for'] ?? [];
+        if (! is_array($for) || ! array_is_list($for) || ($for !== [] && ! $hold) || array_filter($for, static fn ($what) => ! in_array($what, self::HOLD_FOR, true)) !== []) {
+            throw BridgeException::badRequest('`hold_for` must be a list of "flash" and "previous", and comes only with `hold`.');
         }
         foreach (['read_previous', 'read_intended'] as $read) {
             if (! is_bool($input[$read] ?? false)) {
@@ -186,6 +201,9 @@ final class SessionToucher
         if ($fresh) {
             $store->regenerateToken();
         }
+        // `session()->flush()` leaves a session without a token that still has the page before this one and
+        // what the redirect flashed.
+        $bare = $fresh && (array) $store->get('_flash', []) === [] && $store->previousUrl() === null;
         // What the previous request flashed for this one (`_flash.old`): the save below ages it
         // as PHP's StartSession does (Store::save, Store.php:181-185), so this request consumes
         // it. The Rust page can't show it (no session value leaves PHP): `flash_consumed` tells
@@ -255,15 +273,21 @@ final class SessionToucher
                     $entered = ['held' => true] + $login->keep($store, (string) $input['user'], $guard, $visitor);
                 }
             }
-            if ($intended !== null) {
-                $guest = ! $end && ! $hold && $user['id'] === null && ! $user['ask'];
-                if ($ended || $guest) {
-                    $store->put('url.intended', $intended);
-                }
-                $urls['intended_kept'] = $ended || $guest;
-            }
         }
-        if (! $hold || $fresh || ($user['ended'] ?? false)) {
+        // Held for what isn't there: saved now, as any other page's session. Not where the save itself may
+        // still log a remembered visitor in, which PHP would do again.
+        $released = $for !== [] && $entered === []
+            && ! (($user['ask'] ?? true) && self::hasRecaller($visitor))
+            && ($bare || ! self::keepsFor($store, $for, $previous));
+        $hold = $hold && ! $released;
+        if ($asked && $intended !== null) {
+            $guest = ! $end && ! $hold && $user['id'] === null && ! $user['ask'];
+            if ($ended || $guest) {
+                $store->put('url.intended', $intended);
+            }
+            $urls['intended_kept'] = $ended || $guest;
+        }
+        if (! $hold || $bare || ($user['ended'] ?? false)) {
             if ($previous !== null) {
                 self::keepPrevious($store, $previous);
             }
@@ -276,9 +300,14 @@ final class SessionToucher
                 $visitor->cookies = new InputBag;
             }
             SessionVisitor::save($this->app, $store, $visitor);
-        } elseif ($hashed) {
-            // Now and not with the close: the hash is the one of this moment. The flash stays as it was.
+        } elseif ($hashed || $fresh) {
+            // Now and not with the close: the hash is the one of this moment, and nobody else could carry the
+            // new token there. The flash stays as it was.
             $copy = clone $store;
+            if ($fresh) {
+                $visitor = clone $visitor;
+                $visitor->cookies = new InputBag;
+            }
             SessionFlash::keepUnseen($copy, []);
             SessionVisitor::save($this->app, $copy, $visitor);
         }
@@ -286,7 +315,7 @@ final class SessionToucher
 
         $seen = $hold ? ['flash_seen' => array_values(array_filter((array) $flash, 'is_string'))] : [];
 
-        return $seen + $entered + $urls + ($user === null ? [] : ['user' => $user]) + ($told === null ? [] : ['flash' => (object) $told]) + [
+        return $seen + ($released ? ['released' => true] : []) + $entered + $urls + ($user === null ? [] : ['user' => $user]) + ($told === null ? [] : ['flash' => (object) $told]) + [
             'id' => $at,
             'token' => is_string($token) ? $token : null,
             'started' => $started,
@@ -305,6 +334,35 @@ final class SessionToucher
             'flash_consumed' => $consumed,
             'flash_pending' => false,
         ];
+    }
+
+    /**
+     * Whether the session has something of `$for` that a save would take from the request PHP may get next.
+     *
+     * @param  list<string>  $for
+     * @param  array{url: string, route: string|null}|null  $previous
+     */
+    private static function keepsFor(Store $store, array $for, ?array $previous): bool
+    {
+        if (in_array('flash', $for, true) && ((array) $store->get('_flash.old', []) !== [] || (array) $store->get('_flash.new', []) !== [])) {
+            return true;
+        }
+
+        return in_array('previous', $for, true) && $previous !== null
+            && ($store->previousUrl() !== $previous['url']
+                || (method_exists($store, 'previousRoute') && $store->previousRoute() !== $previous['route']));
+    }
+
+    /** Whether the browser sent a remember-me cookie, of any guard. */
+    private static function hasRecaller(?Request $visitor): bool
+    {
+        foreach ($visitor?->cookies->keys() ?? [] as $name) {
+            if (str_starts_with((string) $name, 'remember_')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

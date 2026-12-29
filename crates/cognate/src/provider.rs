@@ -43,6 +43,9 @@ use crate::protocol::PROTOCOL;
 pub struct PhpBridgeServiceProvider {
     expected_digest: Option<&'static str>,
     forward: &'static [&'static str],
+    forward_routes: &'static [&'static str],
+    forward_policy: Option<&'static str>,
+    optional: bool,
 }
 
 impl PhpBridgeServiceProvider {
@@ -52,6 +55,9 @@ impl PhpBridgeServiceProvider {
         Self {
             expected_digest: None,
             forward: &[],
+            forward_routes: &[],
+            forward_policy: None,
+            optional: false,
         }
     }
 
@@ -61,6 +67,9 @@ impl PhpBridgeServiceProvider {
         Self {
             expected_digest: Some(digest),
             forward: &[],
+            forward_routes: &[],
+            forward_policy: None,
+            optional: false,
         }
     }
 
@@ -72,11 +81,39 @@ impl PhpBridgeServiceProvider {
         self.forward = prefixes;
         self
     }
+
+    /// Sets the IDs of the PHP routes the app may forward a request to by name
+    /// ([`ForwardRoute`](crate::ForwardRoute)): the routes `cargo cognate generate` left to PHP.
+    #[must_use]
+    pub const fn forwarding_routes(mut self, routes: &'static [&'static str]) -> Self {
+        self.forward_routes = routes;
+        self
+    }
+
+    /// Sets the headers, upload routes and raw body routes the check before PHP lets through, as
+    /// `cargo cognate generate` wrote them (`cognate/forward-guard.json`).
+    /// `COGNATE_BRIDGE_FORWARD_POLICY` names a file to use instead.
+    #[must_use]
+    pub const fn forward_policy(mut self, json: &'static str) -> Self {
+        self.forward_policy = Some(json);
+        self
+    }
+
+    /// Lets the app boot without `COGNATE_BRIDGE_URL`, with a warning, when it uses the bridge for
+    /// the routes left to PHP and nothing else: they answer 501 then.
+    #[must_use]
+    pub const fn optional(mut self) -> Self {
+        self.optional = true;
+        self
+    }
 }
 
 impl ServiceProvider for PhpBridgeServiceProvider {
     fn config(&self, config: &mut Config, env: &Env) {
-        let mut bridge = BridgeConfig::from_env(env).forwarding(self.forward);
+        let mut bridge = BridgeConfig::from_env(env)
+            .forwarding(self.forward)
+            .forwarding_routes(self.forward_routes.iter().copied());
+        bridge.forward_guard.embedded = self.forward_policy.map(str::to_owned);
         bridge.forward.sort();
         bridge.forward.dedup();
         config.set(bridge);
@@ -96,6 +133,21 @@ impl ServiceProvider for PhpBridgeServiceProvider {
 
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         let config = app.config().section::<BridgeConfig>().clone();
+        if self.optional && config.url.is_none() {
+            tracing::warn!(
+                "cognate: COGNATE_BRIDGE_URL is not set: the {} routes left to PHP run here, and answer 501 where they aren't translated",
+                self.forward_routes.len()
+            );
+            return Ok(());
+        }
+        if !config.forward.is_empty() || !config.forward_routes.is_empty() {
+            // The bridge itself is made when something first asks for it; a list that can't be read
+            // stops the app here.
+            let key = app.config().app.key.clone().unwrap_or_default();
+            let mut guard = config.forward_guard.clone();
+            guard.load(&key)?;
+            guard.warn_unlisted();
+        }
         if !config.boot_check {
             return Ok(());
         }

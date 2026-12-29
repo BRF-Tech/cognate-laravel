@@ -9,7 +9,7 @@ declare(strict_types=1);
  * the generator needs both (a constraint decides which route answers, and the first match wins).
  *
  * Output: [{order, domain, methods[], uri, listed_uri, wheres{param: regex}, fallback,
- * excluded_middleware[], scheme, defaults[[key, value]], middleware_expanded[], explicit_bindings[],
+ * excluded_middleware[], scheme, session_lock, defaults[[key, value]], middleware_expanded[], explicit_bindings[],
  * bindings[]}]. `listed_uri` is the URI as `route:list` prints it, with any `{x:col}` binding field
  * (cognate_listed_uri): the caller matches each route:list entry to its route by it, or by `uri`
  * on Laravel versions that print the URI without the fields. `order` is the position PHP tries the
@@ -18,7 +18,8 @@ declare(strict_types=1);
  * `excluded_middleware` is what the route leaves out (`->withoutMiddleware(..)`), which
  * `route:list` doesn't print either: the generator needs it for the CSRF middleware.
  * `scheme` is `http` or `https` when the route's action restricts it to one (Laravel's
- * SchemeValidator), null otherwise. `middleware_expanded` is the route's middleware with every
+ * SchemeValidator), null otherwise. `session_lock` is true, and written only then, where the route
+ * takes the session's lock (`->block()`, or `session.block` for every route). `middleware_expanded` is the route's middleware with every
  * group and alias resolved, as the router runs it (RouteMiddleware): a throttle inside a group
  * (`throttleApi()`) is visible there, and not in route:list's names. A route whose middleware
  * can't be resolved has no `middleware_expanded`; when the HTTP kernel can't be built, no route
@@ -62,6 +63,8 @@ foreach ($router->getRoutes()->getRoutes() as $route) {
     }
 }
 
+require_once __DIR__.'/ForwardReads.php';
+$forwardReads = new Cognate\Audit\Facts\ForwardReads;
 $out = [];
 $order = 0;
 foreach ([...$routes, ...$fallbacks] as $route) {
@@ -88,6 +91,9 @@ foreach ([...$routes, ...$fallbacks] as $route) {
             array_values($route->defaults),
         ),
     ];
+    if ($route->locksFor() || $app->make('config')->get('session.block', false)) {
+        $entry['session_lock'] = true;
+    }
     $expanded = $unavailable === null ? Cognate\Audit\Facts\RouteMiddleware::expand($router, $route) : null;
     if ($expanded !== null) {
         $entry['middleware_expanded'] = $expanded;
@@ -96,6 +102,10 @@ foreach ([...$routes, ...$fallbacks] as $route) {
     $bindings = cognate_route_bindings($app, $route, $entry['explicit_bindings']);
     if ($bindings !== null) {
         $entry['bindings'] = $bindings;
+    }
+    $reads = $forwardReads->action($route->getAction('uses'), $expanded ?? []);
+    if ($reads !== []) {
+        $entry['forward_reads'] = $reads;
     }
     $out[] = $entry;
     $order++;

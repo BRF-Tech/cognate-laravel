@@ -732,7 +732,7 @@ func TestATenantsQueriesStayInItsDatabase(t *testing.T) {
 	}
 	queued := func(want string) {
 		t.Helper()
-		got, err := db.SelectOne[string](r, "SELECT CONCAT((SELECT COUNT(*) FROM cognate_jobs), ' ', (SELECT COUNT(*) FROM cognate_failed_jobs))")
+		got, err := db.SelectOne[string](r, "SELECT CONCAT((SELECT COUNT(*) FROM cognate_go_jobs), ' ', (SELECT COUNT(*) FROM cognate_go_failed_jobs))")
 		if err != nil || got != want {
 			t.Errorf("%q jobs wait and failed, %v; want %q", got, err, want)
 		}

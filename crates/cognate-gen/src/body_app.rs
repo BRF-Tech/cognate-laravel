@@ -1395,6 +1395,8 @@ pub enum AppS {
         changes: Option<E>,
         /// The fields filled only when the request sent them.
         sent: super::mass::Sent,
+        /// It fires no event (`saveQuietly()`).
+        quiet: bool,
     },
 }
 
@@ -6338,6 +6340,7 @@ impl T<'_, '_> {
                 stmts.push(S::App(Box::new(AppS::ReturnVoid)));
             }
             let args: Vec<String> = m.params.iter().map(|p| p.name.clone()).collect();
+            t.settle_sums(&mut stmts);
             parts = super::reads::parts(&stmts, &marks, None, after_write, &args);
             if let Some(after) = after_write {
                 super::reads::check_first(&mut stmts, None, after, &args);
@@ -7145,6 +7148,7 @@ impl T<'_, '_> {
                             on_updated,
                             changes,
                             sent,
+                            quiet: false,
                         }))];
                         match self.observer_effects(line, var, &saved) {
                             Some(effects) => out.extend(effects),
@@ -7224,14 +7228,22 @@ impl T<'_, '_> {
                     encrypted: false,
                 };
                 // A nullable column: the database computes `col + n` (NULL stays NULL), the model
-                // PHP's `null + n` (`+=?`, `keyed_update`).
+                // PHP's `null + n` (`+=?`, `keyed_update`). `!`: PostgreSQL refuses a sum the column
+                // doesn't hold, before the model's own matters.
+                let refused = self.ctx.app.is_some_and(|a| {
+                    a.facts.php_answers && a.driver == Some(crate::ir::Driver::Postgres)
+                });
                 sets.push((
                     f.name.clone(),
-                    match (method == "increment", f.nullable) {
-                        (true, false) => "+=",
-                        (false, false) => "-=",
-                        (true, true) => "+=?",
-                        (false, true) => "-=?",
+                    match (method == "increment", f.nullable, refused) {
+                        (true, false, false) => "+=",
+                        (false, false, false) => "-=",
+                        (true, true, false) => "+=?",
+                        (false, true, false) => "-=?",
+                        (true, false, true) => "+=!",
+                        (false, false, true) => "-=!",
+                        (true, true, true) => "+=?!",
+                        (false, true, true) => "-=?!",
                     },
                     E::App(Box::new(AppE::Column {
                         value: Box::new(by),
@@ -8532,6 +8544,7 @@ impl T<'_, '_> {
             on_updated: Vec::new(),
             changes: None,
             sent: Vec::new(),
+            quiet: true,
         }))]))
     }
 
@@ -10244,9 +10257,14 @@ impl T<'_, '_> {
                 args: parts.into_iter().map(E::Str).collect(),
             })))
         };
+        // `$request->input('key')` compared with an integer column: the database takes a number
+        // as well as its text (`crate::php::int_key`).
+        let number_or_text = |f: &ir::Field, x: &E| {
+            matches!(x, E::Input(_)) && field_ty(&f.ty) == Some(Ty::Int) && !f.sqlite_tiny
+        };
         let filter_value = |t: &mut Self, f: &ir::Field, v: &Expr, op: &str| -> Option<E> {
             let (x, xt) = t.expr(line, v)?;
-            if t.app()?.driver == Some(ir::Driver::MySql)
+            if (t.app()?.driver == Some(ir::Driver::MySql) || number_or_text(f, &x))
                 && let Some(raw) = x.input_raw(true)
             {
                 return to_column(t, f, raw, &Ty::Json, op);
@@ -10270,13 +10288,14 @@ impl T<'_, '_> {
             }
             to_column(t, f, x.for_column(), xt, "eq")
         };
-        // The request's own value as it was sent, where the key's text is asked for.
-        let key_given = |t: &mut Self, v: &Expr| -> Option<(E, Ty)> {
+        // The request's own value as it was sent, where the key's text or a number is asked for.
+        let key_given = |t: &mut Self, f: &ir::Field, v: &Expr| -> Option<(E, Ty)> {
             let (x, xt) = t.expr(line, v)?;
-            if t.app()?.driver == Some(ir::Driver::MySql)
-                && m.writes.text_key() == Some(true)
-                && let Some(raw) = x.input_raw(true)
-            {
+            let raw = match t.app()?.driver {
+                Some(ir::Driver::MySql) => m.writes.text_key() == Some(true),
+                _ => number_or_text(f, &x),
+            };
+            if raw && let Some(raw) = x.input_raw(true) {
                 return Some((raw, Ty::Json));
             }
             Some((x, xt))
@@ -10391,7 +10410,7 @@ impl T<'_, '_> {
             }
             ("whereKey", 1) => {
                 let f = m.fields.iter().find(|f| f.name == "id" || f.key)?.clone();
-                let (x, xt) = key_given(self, pos(0)?)?;
+                let (x, xt) = key_given(self, &f, pos(0)?)?;
                 let v = match x.input_raw(true) {
                     Some(raw) if self.app()?.driver == Some(ir::Driver::MySql) => {
                         key_value(self, &f, raw, &Ty::Json)?
@@ -10672,13 +10691,13 @@ impl T<'_, '_> {
                 let v = if meth == "findOrFail" {
                     // `ModelNotFoundException` prints the key as the app gave it: bound once
                     // (`FIND_KEY`), the query takes it in its column's form.
-                    let (x, xt) = key_given(self, pos(0)?)?;
+                    let (x, xt) = key_given(self, &f, pos(0)?)?;
                     let v = key_value(self, &f, E::Var(FIND_KEY.to_owned(), xt.clone()), &xt)?;
                     // Text of a number finds its row, and the message prints the same.
                     q.find_key = Some((x.for_column(), xt));
                     v
                 } else {
-                    let (x, xt) = key_given(self, pos(0)?)?;
+                    let (x, xt) = key_given(self, &f, pos(0)?)?;
                     match x.input_raw(true) {
                         Some(raw) if self.app()?.driver == Some(ir::Driver::MySql) => {
                             key_value(self, &f, raw, &Ty::Json)?

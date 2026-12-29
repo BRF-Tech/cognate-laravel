@@ -119,6 +119,30 @@ impl DbSchema {
         self.tables.iter().find(|t| t.name == name)
     }
 
+    /// The tables an app generated before made for itself on this database: its sessions and its cache, and
+    /// its queue, whatever `COGNATE_QUEUE_PREFIX` was: `<prefix>job_batch_jobs`, which PHP has no table
+    /// like, and the three beside it. They aren't the PHP app's.
+    pub(crate) fn generated_tables(&self) -> std::collections::BTreeSet<String> {
+        self.tables
+            .iter()
+            .filter(|t| {
+                t.columns.len() == 3
+                    && ["batch_id", "job_id", "status"]
+                        .iter()
+                        .all(|name| t.columns.iter().any(|c| c.name == *name))
+            })
+            .filter_map(|t| t.name.strip_suffix("job_batch_jobs"))
+            .filter(|prefix| !prefix.is_empty())
+            .flat_map(|prefix| {
+                ["jobs", "failed_jobs", "job_batches", "job_batch_jobs"]
+                    .map(|table| format!("{prefix}{table}"))
+            })
+            .chain(["cognate_", "cognate_go_"].into_iter().flat_map(|prefix| {
+                ["sessions", "cache", "cache_locks"].map(|table| format!("{prefix}{table}"))
+            }))
+            .collect()
+    }
+
     /// Adds the tables and views of a tenant's MySQL database.
     pub(crate) fn add_tenant(&mut self, tenant: DbSchema) {
         let side = Some(crate::mysql::TENANT.to_owned());

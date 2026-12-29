@@ -33,6 +33,13 @@ OPTIONS:
     --session php          Keep PHP's session on the web routes through the bridge, for an app
                            whose other pages stay in PHP: PHP logs in and out, and the
                            generated GET pages read who is logged in
+    --untranslated <php|501>
+                           Who answers a route whose code may answer 501: PHP, through the
+                           bridge, or the generated app with the 501, for an app that runs
+                           without PHP [default: php]
+    --php <8.x>            The PHP version the PHP app runs. The generated code then does what
+                           that version does, where the versions composer.json admits differ;
+                           PHP answers those routes until it says that it runs it
     --decisions <FILE>     A cognate.decisions/1 file: a human's answers to the report's
                            needs_decision questions, bound to the code they answer
     --diff <FILE>          A cognate.diff/1 report (cargo cognate diff) with this app's generated
@@ -57,6 +64,8 @@ pub fn main(args: &[String]) -> ExitCode {
     let mut cognate_path: Option<String> = None;
     let mut decisions: Option<PathBuf> = None;
     let mut php_session = false;
+    let mut untranslated = cognate_gen::Untranslated::default();
+    let mut php = None;
     let mut diff: Option<PathBuf> = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
@@ -90,6 +99,10 @@ pub fn main(args: &[String]) -> ExitCode {
                     "php" => php_session = true,
                     other => return Err(format!("--session takes `php`, not `{other}`")),
                 },
+                "--untranslated" => {
+                    untranslated = cognate_gen::Untranslated::from_option(&value(flag)?)?;
+                }
+                "--php" => php = Some(cognate_gen::php_range::from_option(&value(flag)?)?),
                 "--decisions" => decisions = Some(PathBuf::from(value(flag)?)),
                 "--diff" => diff = Some(PathBuf::from(value(flag)?)),
                 other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
@@ -173,6 +186,8 @@ pub fn main(args: &[String]) -> ExitCode {
         decisions,
         php_session,
         diff,
+        untranslated,
+        php,
     };
     eprintln!("Generating from {} ...", app_dir.display());
     let generated = match cognate_gen::generate(&options) {

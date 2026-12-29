@@ -55,29 +55,14 @@ pub fn connection_name(name: String, setting: &str) -> laravel::Result<String> {
     Ok(name)
 }
 
-/// Stops the start where the sessions, the cache or the queue are kept in the database
-/// (`SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION`) on a connection this app doesn't have: the
-/// first request to use it would fail after what it had written. `jobs`: the app sends jobs. `store`:
-/// the connection of PHP's cache store (src/php_cache.rs).
+/// Stops the start where the queue is kept in the database (`QUEUE_CONNECTION`), or PHP's cache store is,
+/// on a connection this app doesn't have: the first request to use it would fail after what it had
+/// written. `jobs`: the app sends jobs. `store`: the connection of PHP's cache store
+/// (src/php_cache.rs). The app's own sessions and cache are on the default one (src/own_stores.rs).
 pub fn known_connections(jobs: bool, store: Option<String>) -> laravel::Result<()> {
-    use laravel::config::cache::StoreConfig;
     use laravel::config::queue::{ConnectionConfig, FailedJobs};
     let config = laravel::config();
-    let mut asked: Vec<(&str, Option<String>)> = Vec::new();
-    let laravel::config::session::Session { driver, connection, .. } = &config.session;
-    if matches!(driver, laravel::config::session::Driver::Database) {
-        asked.push(("SESSION_CONNECTION", connection.clone()));
-    }
-    let stores = &config.cache.stores;
-    let kept = match stores.get(&config.cache.default) {
-        Some(StoreConfig::Failover(_)) => stores.get("database"),
-        kept => kept,
-    };
-    if let Some(StoreConfig::Database(kept)) = kept {
-        asked.push(("DB_CACHE_CONNECTION", kept.connection.clone()));
-        asked.push(("DB_CACHE_LOCK_CONNECTION", kept.lock_connection.clone()));
-    }
-    asked.push(("the cache store in config/cache.php", store));
+    let mut asked: Vec<(&str, Option<String>)> = vec![("the cache store in config/cache.php", store)];
     let queue = config.queue.connections.get(&config.queue.default);
     if jobs {
         if let Some(ConnectionConfig::Database(queue)) = queue {
@@ -153,11 +138,9 @@ const TIME_RANGE: &str = "converting datetime with time zone offset `";
 
 /// What this code's own column types say of a value they don't read (`DbTime`, `PhpJson`). The
 /// driver boxes the error a type gives, and only its text is left.
-const COLUMN_GAPS: [&str; 4] = [DATE_RANGE_GAP, TIME_TEXT_GAP, JSON_DEPTH_GAP, JSON_NUMBER_GAP];
+const COLUMN_GAPS: [&str; 2] = [DATE_RANGE_GAP, TIME_TEXT_GAP];
 pub(crate) const TIME_TEXT_GAP: &str =
     "a time column's text in another form than Y-m-d, Y-m-d H:i:s or ISO 8601 isn't translated";
-const JSON_DEPTH_GAP: &str = "a JSON column nested deeper than 128 levels isn't read";
-const JSON_NUMBER_GAP: &str = "a JSON column's number past a float's range isn't read";
 
 /// PostgreSQL NUMERIC special values reach PHP as text, and PHP goes on past the last time
 /// `Timestamp` holds. Match only the driver's column decode errors. The PostgreSQL decoder
@@ -432,10 +415,19 @@ pub fn json_identical(a: &Value, b: &Value) -> bool {
     }
 }
 
-/// [`json_identical`] on a nullable column: `null` is identical only to `null`.
-pub fn json_identical_opt(a: Option<&Value>, b: Option<&Value>) -> bool {
+/// [`json_identical`] of two values of a JSON column. One with an INF in it is the same only as
+/// itself: translated code can't make another.
+pub fn json_same(a: &PhpJson, b: &PhpJson) -> bool {
+    if a.infinite || b.infinite {
+        return a == b;
+    }
+    json_identical(&a.value, &b.value)
+}
+
+/// [`json_same`] on a nullable column: `null` is the same only as `null`.
+pub fn json_same_opt(a: Option<&PhpJson>, b: Option<&PhpJson>) -> bool {
     match (a, b) {
-        (Some(a), Some(b)) => json_identical(a, b),
+        (Some(a), Some(b)) => json_same(a, b),
         (None, None) => true,
         _ => false,
     }
@@ -1049,15 +1041,12 @@ pub fn sent_or_int(v: Option<Value>, default: i64) -> Value {
     v.unwrap_or_else(|| Value::from(default))
 }
 
-/// [`sent_or`] read as text; `false`, a list or an object answers 501.
+/// [`sent_or`] read as text; any other value than text answers 501.
 pub fn input_text_or(v: Option<Value>, default: impl Into<String>) -> laravel::Result<Option<String>> {
     match sent_or(v, default) {
         Value::Null => Ok(None),
-        Value::Bool(false) | Value::Array(_) | Value::Object(_) => Err(not_translated(
-            "`false`, a list or an object sent where the app reads a text",
-        )),
-        Value::Bool(true) => Ok(Some("1".to_owned())),
-        other => Ok(Some(plain_text(other))),
+        Value::String(text) => Ok(Some(text)),
+        _ => Err(not_translated("a value that isn't text sent where the app reads a text")),
     }
 }
 
@@ -2406,27 +2395,130 @@ pub fn php_json_encode(v: &Value) -> String {
 /// reads it: `{}` is `[]`, keys `0..n` in order are a list, `1.0` is the integer 1. Text
 /// `json_decode` refuses is null.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct PhpJson(Value);
+pub struct PhpJson {
+    value: Value,
+    /// The column's own text, where the value doesn't give it back.
+    text: Option<String>,
+    /// PHP reads INF somewhere in it, which `Value` can't hold: only a use of the value stops.
+    infinite: bool,
+}
 
 impl PhpJson {
     /// The text PHP writes for it.
     pub fn text(&self) -> String {
-        php_json_encode(&self.0)
+        self.text.clone().unwrap_or_else(|| php_json_encode(&self.value))
     }
 
-    /// `json_decode($text, true)`. Arrays nested deeper than serde_json reads answer 501.
-    fn read(text: &str) -> laravel::Result<Self> {
-        match serde_json::from_slice(&json_zeros(text.as_bytes())) {
-            Ok(v) => Ok(Self(php_array(v))),
-            Err(e) if e.to_string().starts_with("recursion limit exceeded") => {
-                Err(not_translated(JSON_DEPTH_GAP))
-            }
-            Err(e) if e.to_string().starts_with("number out of range") => {
-                Err(not_translated(JSON_NUMBER_GAP))
-            }
-            Err(_) => Ok(Self(Value::Null)),
+    /// `json_decode($text, true)`.
+    fn read(text: &str) -> Self {
+        let (value, infinite) = json_decoded(text).unwrap_or_default();
+        let own = infinite || value.is_null();
+        Self {
+            value,
+            text: own.then(|| text.to_owned()),
+            infinite,
         }
     }
+
+    fn used(self) -> laravel::Result<Value> {
+        if self.infinite {
+            return Err(not_translated(JSON_NUMBER_GAP));
+        }
+        Ok(self.value)
+    }
+}
+
+/// `json_decode($text, true)`, and whether PHP reads INF for a number of it (0 here). `None` for
+/// text it refuses: arrays 512 deep are.
+fn json_decoded(text: &str) -> Option<(Value, bool)> {
+    let text = json_zeros(text.as_bytes());
+    if json_depth(&text) > 511 {
+        return None;
+    }
+    let read = |text: &[u8]| {
+        let mut parser = serde_json::Deserializer::from_slice(text);
+        parser.disable_recursion_limit();
+        let value = <Value as serde::Deserialize>::deserialize(&mut parser)?;
+        parser.end()?;
+        Ok::<_, serde_json::Error>(php_array(value))
+    };
+    match read(&text) {
+        Ok(value) => Some((value, false)),
+        Err(e) if e.to_string().starts_with("number out of range") => {
+            read(&json_in_range(&text)).ok().map(|value| (value, true))
+        }
+        Err(_) => None,
+    }
+}
+
+/// How deep the arrays and objects of a JSON text are nested.
+fn json_depth(text: &[u8]) -> usize {
+    let (mut depth, mut most, mut quoted, mut i) = (0_usize, 0, false, 0);
+    while let Some(b) = text.get(i) {
+        match b {
+            b'\\' if quoted => i += 1,
+            b'"' => quoted = !quoted,
+            b'[' | b'{' if !quoted => {
+                depth += 1;
+                most = most.max(depth);
+            }
+            b']' | b'}' if !quoted => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        i += 1;
+    }
+    most
+}
+
+/// Whether it is a number as JSON writes one: Rust reads `1.`, `.5` and `01` too.
+fn is_json_number(text: &[u8]) -> bool {
+    let text = text.strip_prefix(b"-").unwrap_or(text);
+    let digits = |t: &[u8]| t.iter().take_while(|b| b.is_ascii_digit()).count();
+    let whole = digits(text);
+    if whole == 0 || (whole > 1 && text[0] == b'0') {
+        return false;
+    }
+    let mut rest = &text[whole..];
+    if let Some(after) = rest.strip_prefix(b".") {
+        let n = digits(after);
+        if n == 0 {
+            return false;
+        }
+        rest = &after[n..];
+    }
+    if let Some((b'e' | b'E', after)) = rest.split_first() {
+        let after = after.strip_prefix(b"+").or_else(|| after.strip_prefix(b"-")).unwrap_or(after);
+        let n = digits(after);
+        return n > 0 && n == after.len();
+    }
+    rest.is_empty()
+}
+
+/// JSON text with 0 for each number no float holds.
+fn json_in_range(text: &[u8]) -> Vec<u8> {
+    let mut out = text.to_vec();
+    let (mut quoted, mut i) = (false, 0);
+    while let Some(b) = text.get(i) {
+        match b {
+            b'\\' if quoted => i += 1,
+            b'"' => quoted = !quoted,
+            b'-' | b'0'..=b'9' if !quoted => {
+                let number = |b: &u8| matches!(b, b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9');
+                let end = i + text[i..].iter().take_while(|b| number(b)).count();
+                let infinite = std::str::from_utf8(&text[i..end])
+                    .is_ok_and(|n| n.parse::<f64>().is_ok_and(f64::is_infinite));
+                if infinite && is_json_number(&text[i..end]) {
+                    out[i..end].fill(b' ');
+                    out[i] = b'0';
+                }
+                i = end;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out
 }
 
 /// JSON text with each `-0` as ` 0`: `json_decode()` reads it as the integer 0, serde_json as the
@@ -2474,8 +2566,11 @@ fn php_array(v: Value) -> Value {
 impl From<Value> for PhpJson {
     fn from(v: Value) -> Self {
         let v = php_array(v);
-        // As the attribute reads back; what can't be read back is kept as given.
-        Self::read(&php_json_encode(&v)).unwrap_or(Self(v))
+        // As the attribute reads back: null for arrays 512 deep, which the column holds.
+        if v.is_null() {
+            return Self::default();
+        }
+        Self::read(&php_json_encode(&v))
     }
 }
 
@@ -2484,36 +2579,28 @@ pub fn opt_php_json(v: Value) -> Option<PhpJson> {
     (!v.is_null()).then(|| PhpJson::from(v))
 }
 
-impl std::ops::Deref for PhpJson {
-    type Target = Value;
-
-    fn deref(&self) -> &Value {
-        &self.0
-    }
-}
-
 /// A model's JSON attribute as translated code holds it: the value, or an optional one.
 pub trait JsonOf {
     type Out;
-    fn json_of(self) -> Self::Out;
+    fn json_of(self) -> laravel::Result<Self::Out>;
 }
 
 impl JsonOf for PhpJson {
     type Out = Value;
-    fn json_of(self) -> Value {
-        self.0
+    fn json_of(self) -> laravel::Result<Value> {
+        self.used()
     }
 }
 
 impl JsonOf for Option<PhpJson> {
     type Out = Option<Value>;
-    fn json_of(self) -> Option<Value> {
-        self.map(|v| v.0)
+    fn json_of(self) -> laravel::Result<Option<Value>> {
+        self.map(PhpJson::used).transpose()
     }
 }
 
 /// [`JsonOf`] as a function.
-pub fn json_of<T: JsonOf>(v: T) -> T::Out {
+pub fn json_of<T: JsonOf>(v: T) -> laravel::Result<T::Out> {
     v.json_of()
 }
 
@@ -2531,7 +2618,7 @@ impl From<PhpJson> for laravel::db::Value<'_> {
 
 impl From<&PhpJson> for laravel::db::Value<'_> {
     fn from(v: &PhpJson) -> Self {
-        if v.0.is_null() {
+        if v.value.is_null() && v.text.is_none() {
             <String as laravel::db::Nullable>::null()
         } else {
             v.text().into()
@@ -2554,13 +2641,16 @@ impl laravel::db::Decode for PhpJson {
                 .and_then(|b| String::from_utf8(b).ok())
                 .ok_or(e)
         })?;
-        Self::read(&text)
+        Ok(Self::read(&text))
     }
 }
 
 impl serde::Serialize for PhpJson {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        self.0.serialize(s)
+        if self.infinite {
+            return Err(serde::ser::Error::custom(JSON_NUMBER_GAP));
+        }
+        self.value.serialize(s)
     }
 }
 
@@ -3472,6 +3562,40 @@ mod tests {
         }
     }
 
+    /// `json_decode($text, true)` in PHP 8.4: `float(INF)`, or null.
+    #[test]
+    fn a_json_column_is_read_like_json_decode() {
+        let lists = |n: usize| "[".repeat(n) + &"]".repeat(n);
+        for depth in [127, 128, 200, 511] {
+            let read = PhpJson::read(&lists(depth)).used().unwrap();
+            assert_eq!(php_json_encode(&read), lists(depth));
+        }
+        for text in [
+            lists(512),
+            lists(600),
+            "[1e999".to_owned(),
+            "[1.e999]".to_owned(),
+            "01e999".to_owned(),
+            "[1e999]x".to_owned(),
+            "[-]".to_owned(),
+        ] {
+            let read = PhpJson::read(&text);
+            assert!(!read.infinite, "{text}");
+            assert_eq!(read.text(), text);
+            assert!(read.used().unwrap().is_null(), "{text}");
+        }
+        assert!(PhpJson::read(r#"["[[\"", "1e999"]"#).used().unwrap().is_array());
+        let digits = "9".repeat(400);
+        for text in ["1e999", "[1,-1E+999]", r#"{"a":1.5e400}"#, &digits, &format!("{digits}e1")] {
+            let read = PhpJson::read(text);
+            assert_eq!(read.text(), text, "the column keeps its text");
+            assert!(serde_json::to_value(&read).is_err());
+            crate::errors::guard_tests::assert_guard(text, &json_finite(&read).unwrap_err());
+            crate::errors::guard_tests::assert_guard(text, &json_of(Some(read.clone())).unwrap_err());
+            crate::errors::guard_tests::assert_guard(text, &json_of(read).unwrap_err());
+        }
+    }
+
     #[test]
     fn json_depth_counts_empty_and_outer_containers() {
         fn nested(mut value: Value, count: usize) -> Value {
@@ -3662,8 +3786,6 @@ mod tests {
         for own in [
             crate::clock::from_db_text_in("9999-12-31 23:59:59", &utc).unwrap_err(),
             crate::clock::from_db_text_in("tomorrow", &utc).unwrap_err(),
-            PhpJson::read(&"[".repeat(200)).unwrap_err(),
-            PhpJson::read("1e999").unwrap_err(),
         ] {
             let said = own.to_string();
             let error = laravel::Error::new(
@@ -3761,7 +3883,7 @@ mod tests {
             ("1-0", "null"),
             ("--0", "null"),
         ] {
-            assert_eq!(PhpJson::read(text).unwrap().text(), want, "{text}");
+            assert_eq!(php_json_encode(&PhpJson::read(text).used().unwrap()), want, "{text}");
         }
     }
 
@@ -3920,8 +4042,14 @@ mod tests {
         assert!(!json_identical(&json!({"07": 1}), &json!({"7": 1})));
         assert!(json_identical(&json!({"tiers": [3, {"k": null}]}), &json!({"tiers": [3, {"k": null}]})));
         assert!(!json_identical(&json!("1"), &json!(1)));
-        assert!(json_identical_opt(None, None));
-        assert!(!json_identical_opt(Some(&json!([])), None));
+        let column = |text: &str| PhpJson::read(text);
+        assert!(json_same(&column(r#"{"a": [1]}"#), &PhpJson::from(json!({"a": [1]}))));
+        assert!(!json_same(&column(r#"{"a": [1]}"#), &PhpJson::from(json!({"a": [2]}))));
+        // The INF of a column is no zero.
+        assert!(json_same(&column("[1e999]"), &column("[1e999]")));
+        assert!(!json_same(&column("[1e999]"), &column("[0]")));
+        assert!(json_same_opt(None, None));
+        assert!(!json_same_opt(Some(&column("[]")), None));
     }
 
     #[test]

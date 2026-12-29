@@ -383,7 +383,7 @@ async fn sendable(target: &Target) -> laravel::Result<()> {
     }
     if target.driver != "database" {
         return Err(crate::php::not_translated(format!(
-            "a job on the queue connection `{name}` (driver `{}`): the generated app sends jobs on the `sync` and `database` drivers",
+            "a job on the queue connection `{name}` (driver `{}`): the generated app sends jobs on the `sync` and `database` drivers (QUEUE_CONNECTION=database in this app's own environment uses its own tables; PHP's can stay as it is)",
             target.driver
         )));
     }
@@ -434,8 +434,14 @@ async fn own_table(
     }
     let columns = database.schema().columns(table).await?;
     let Some(at) = columns.iter().find(|column| column.name == time) else {
+        let program = crate::php_tables::program();
+        let option = if key.0 == laravel::config().database.default {
+            String::new()
+        } else {
+            format!(" --database={}", key.0)
+        };
         return Err(crate::php::not_translated(format!(
-            "a job on the queue connection `{queue}`: its table `{table}` isn't there (the migration `cognate_queue_tables` makes it)"
+            "a job on the queue connection `{queue}`: its table `{table}` isn't there. `{program} migrate --force{option}` makes it, and leaves PHP's tables as they are"
         )));
     };
     let kind = at.type_name.to_ascii_lowercase();
@@ -455,16 +461,14 @@ async fn own_table(
 /// own worker (`src/app.rs`). Nothing else would: a job no worker takes is no error.
 pub fn note_worker() {
     if let Ok(target) = target(None)
-        && let Some(note) = worker_note(std::env::args().nth(1).as_deref(), &target)
+        && let Some(note) = worker_note(&crate::php_tables::command(), &target)
     {
         tracing::warn!("{note}");
     }
 }
 
-/// `command`: the program's first argument; without one, or with a flag, it serves.
-fn worker_note(command: Option<&str>, target: &Target) -> Option<String> {
-    let serves = command.is_none_or(|c| c == "serve" || c.starts_with('-'));
-    (serves && matches!(target.driver.as_str(), "database" | "redis")).then(|| {
+fn worker_note(command: &str, target: &Target) -> Option<String> {
+    (command == "serve" && matches!(target.driver.as_str(), "database" | "redis")).then(|| {
         format!(
             "cognate: jobs on the queue connection `{0}` wait until this app's own worker runs: `queue:work {0}`. PHP's queue:work and Horizon don't read them.",
             target.connection
@@ -611,12 +615,25 @@ mod tests {
     #[test]
     fn a_serving_app_names_the_worker_its_jobs_wait_for() {
         let database = connection("database", false);
-        for command in [None, Some("serve"), Some("--port=80")] {
+        for (args, command) in [
+            (&[][..], "serve"),
+            (&["serve"], "serve"),
+            (&["--port=80"], "serve"),
+            (&["-q"], "serve"),
+            (&["-q", "cache:clear"], "cache:clear"),
+            (&["-vn", "--quiet", "migrate", "--force"], "migrate"),
+            (&["-q", "--help"], "help"),
+        ] {
+            let args = args.iter().map(|arg| (*arg).to_owned());
+            assert_eq!(crate::php_tables::command_of(args), command);
+            if command != "serve" {
+                continue;
+            }
             let note = worker_note(command, &database).unwrap();
             assert!(note.contains("`queue:work database`"), "{note}");
         }
-        assert_eq!(worker_note(Some("queue:work"), &database), None);
-        assert_eq!(worker_note(None, &connection("sync", false)), None);
+        assert_eq!(worker_note("queue:work", &database), None);
+        assert_eq!(worker_note("serve", &connection("sync", false)), None);
     }
 
     #[laravel::test(app = probe_app)]

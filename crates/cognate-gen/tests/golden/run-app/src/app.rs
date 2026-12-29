@@ -34,8 +34,10 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
-        // The connections the sessions, the cache and the queue name (src/php.rs).
+        // The connections the queue and PHP's cache store name (src/php.rs).
         .booted(|_| async { crate::php::known_connections(false, None) })
+        // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).
+        .booted(|_| crate::php_tables::keep())
         // The session PHP's connection opens (config/database.php).
         .with_config(|config, env| {
             let value = env.get::<String>("DB_CHARSET").unwrap_or_default().to_ascii_lowercase();
@@ -51,6 +53,13 @@ pub fn configure() -> ApplicationBuilder {
         })
         // PHP's session is in the PostgreSQL server's zone (src/postgres.rs).
         .booted(|_| crate::postgres::server_zone())
+        // This app's own log, sessions and cache, whatever PHP's .env says (src/own_stores.rs).
+        .with_envs(crate::own_stores::log_channel())
+        .with_config(|config, env| {
+            let redis = env.get::<String>("REDIS_URL").is_some_and(|url| !url.is_empty());
+            crate::own_stores::configure(config, redis);
+        })
+        .booted(|_| crate::own_stores::ready())
         // PHP's CORS headers (src/cors.rs).
         .with_middleware(|middleware, _| {
             middleware.remove::<laravel::http::middleware::HandleCors>();
@@ -102,6 +111,10 @@ pub fn configure() -> ApplicationBuilder {
             middleware.api(|api| {
                 api.prepend(crate::route_check::route_check);
             });
+        })
+        // Behind the connector, a request's body is read to its end before it is answered.
+        .with_middleware(|middleware, _| {
+            middleware.prepend(crate::route_check::read_out);
         })
         // The JSON PHP's exception handler sends, then
         // Laravel's HTML error pages (src/errors.rs).

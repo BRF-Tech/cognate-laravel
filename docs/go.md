@@ -48,6 +48,9 @@ differences:
 | `--all-gaps` | Lists every statement's gap of a body in the report, not only the first. The generated code is the same. |
 | `--out <DIR>` | Defaults to `./cognate-go-generated`. |
 
+A route that may answer 501 [is left to PHP](generate.md#routes-left-to-php), as in Rust, unless the app is
+generated with `--untranslated=501`.
+
 Read `cognate/report.json` first: it names what was generated, what answers 501 and why. Then compare
 the app with PHP. `cargo cognate diff` takes a base URL as the candidate, so it judges a Go app with
 the same recordings as a Rust one ([Differential testing](diff.md)).
@@ -178,7 +181,7 @@ the database changes per table. File names such as `web/response.go` are in the 
 | `App` | `main.go`: `laravel.Run(bootstrap.Options())` (`command.go`); `laravel.Options` (`laravel.go`); `Routes{Web, API, APIPrefix, Bare, Health}` (`laravel.go`) | `.env` is loaded by `Run`, process variables take precedence (`config/env.go`) |
 | `Driver` | `Options.Drivers` opt-in (`laravel.go`): `db/postgres` (pgx v5.12, `db/postgres/postgres.go`), `db/sqlite` (`modernc.org/sqlite`, `db/sqlite/sqlite.go`), `db/mysql` for MySQL 8.4 | Laravel Go reads `DATABASE_URL`, `DB_CONNECTION`, `DB_TIME_PRECISION`, ... and never `DB_HOST`/`DB_DATABASE` (`config/database.go`): the generated config builds the URL from PHP's `DB_*` names. Timestamps are written to the second, as PHP writes them (default: microseconds). Laravel Go enables sticky reads by default. For a split connection, the generated app [defaults to replica reads or requires an explicit `DB_STICKY`](generate.md#reads-after-writes) according to the PHP configuration. |
 | `timezone` | none: Laravel Go uses the server's zone (`docs/time.md`, `internal/scope/clock.go`) | the generated clock carries `app.timezone` itself (`php.Zone`) |
-| `Migration` | `db.Migration{Name, Run, NoTransaction}` (`db/migrate.go`) in `Options.Migrations`; `migrations(id, migration, batch)`, the same table as PHP (`db/migrate.go`); no down migrations (`docs/migrations.md`) | a PHP migration name counts as run on both sides, as with Laravel Rust; `migrate:fresh` drops `current_schema()`'s tables (`db/schema.go`); PostgreSQL `timestamps()` is `timestamp(6)` (`db/schema_grammar.go`), PHP `timestamp(0)`: the base migration writes the live column types |
+| `Migration` | `db.Migration{Name, Run, NoTransaction}` (`db/migrate.go`) in `Options.Migrations`; `migrations(id, migration, batch)`, the same table as PHP (`db/migrate.go`); no down migrations (`docs/migrations.md`) | a PHP migration name counts as run on both sides, as with Laravel Rust; `migrate:fresh` drops `current_schema()`'s tables (`db/schema.go`), so the generated app refuses it on [PHP's database](generate.md#the-base-migration); PostgreSQL `timestamps()` is `timestamp(6)` (`db/schema_grammar.go`), PHP `timestamp(0)`: the base migration writes the live column types |
 
 ### MySQL connections
 
@@ -669,10 +672,14 @@ properties, `Run` (`handle()`) and `Fail` (`failed()`). `php/queueing.go` sends 
 - The `sync` driver: run in place, in the caller's transaction, with `failed()` before its error goes
   on to the caller.
 - The `database` driver: Laravel Go's queue and its own worker (`queue:work`), in tables of the app's
-  own: `cognate_jobs`, `cognate_failed_jobs`, `cognate_job_batches` and `cognate_job_batch_jobs`.
-  `COGNATE_QUEUE_PREFIX` replaces `cognate_`; `DB_QUEUE_TABLE`, which names PHP's table, isn't read.
-  The migration `0001_01_01_000001_cognate_queue_tables` makes them: run it on PHP's database too.
-  A job is run by the side that sent it, PHP's `jobs` by PHP's worker and `cognate_jobs` by this
+  own: `cognate_go_jobs`, `cognate_go_failed_jobs`, `cognate_go_job_batches` and `cognate_go_job_batch_jobs`.
+  `COGNATE_QUEUE_PREFIX` replaces `cognate_` and keeps the `go_`, so a Laravel Rust app on the same
+  database and `.env` has other tables; `DB_QUEUE_TABLE`, which names PHP's table, isn't read.
+  The migration `0001_01_01_000001_cognate_go_queue_tables` makes them: `<app> migrate --force`, on
+  [PHP's database](generate.md#the-base-migration) too, whose own tables it leaves as they are.
+  The app's own [sessions and cache](generate.md#the-apps-own-sessions-and-cache) have tables of their own in the same
+  way (`php/stores.go`), so PHP's `.env` can be given as it is.
+  A job is run by the side that sent it, PHP's `jobs` by PHP's worker and `cognate_go_jobs` by this
   app's: while both apps answer routes, run both workers, and keep PHP's until its table is empty.
 - Inside a transaction PHP pushes a job at once unless it waits for the commit. A `database` job's row is
   written in the transaction when the jobs are on its connection, and goes with a rollback; on another
@@ -684,7 +691,7 @@ properties, `Run` (`handle()`) and `Fail` (`failed()`). `php/queueing.go` sends 
   row is gone, the job fails for good.
 
 - The `redis` driver: Laravel Go's queue, in [keys of the app's own](generate.md#the-redis-queue), with
-  the rules, the worker and the limits of the Rust target.
+  the rules, the worker and the limits of the Rust target. The keys have a `go` that the Rust app's don't.
 - In an app with stancl/tenancy's `QueueTenancyBootstrapper` a job carries the key of the tenant it was
   sent in, and `Run` and `Fail` run in that tenant (`bridgeapp.RunJob`), or centrally without one.
 
@@ -707,8 +714,11 @@ JSON and headers, over HTTP/1.1 with Guzzle's `User-Agent` and redirects. `Http:
 without one are a `ConnectionException`, a URL `parse_url()` can't read is Guzzle's
 `MalformedUriException`, and a body in an encoding curl doesn't know is a `ConnectionException`, or
 the failed response's `RequestException`. Where Guzzle 7 and 8 differ, the client follows the one the
-app has. `gzip` and `deflate` are decoded. `br` and `zstd`, which
-curl may be built with, answer 501. So do a URL with a `{name}` in it, and reading the text of an
+app has. The client decodes `gzip`, `deflate`, `br` and `zstd`, removing the last encoding first.
+Only apps using the HTTP client need the Brotli and Zstandard modules. The client limits the
+response body and each decoding step to 128 MiB. Exceeding that limit raises an error (500).
+A URL with a `{name}`
+in it still answers 501, as does reading the text of an
 error that curl words, or that Guzzle words anew from release to release. A
 replayed request gets the answers it was recorded with and sends nothing.
 

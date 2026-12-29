@@ -88,6 +88,14 @@ func start(t *testing.T, url, forward string) *laravel.App {
 	return app
 }
 
+// sent is a request as a browser sends it: the path in the request line, the host in its header.
+func sent(method, target string) *http.Request {
+	r := httptest.NewRequest(method, target, nil)
+	r.Host = "localhost"
+
+	return r
+}
+
 // TestForwardedRoutesReachPHPWithoutTheSetting: the routes the generator left to PHP are forwarded by
 // the generated code itself. COGNATE_BRIDGE_FORWARD only adds to them.
 func TestForwardedRoutesReachPHPWithoutTheSetting(t *testing.T) {
@@ -112,7 +120,7 @@ func TestForwardedRoutesReachPHPWithoutTheSetting(t *testing.T) {
 		} {
 			asked = nil
 			rec := httptest.NewRecorder()
-			app.ServeHTTP(rec, httptest.NewRequest(c.method, "http://localhost"+c.target, nil))
+			app.ServeHTTP(rec, sent(c.method, c.target))
 			if rec.Code != c.status || rec.Body.String() != c.body || rec.Header().Get(c.header) != c.value {
 				t.Errorf("setting %q, %s %s: %d %q %q", setting, c.method, c.target, rec.Code, rec.Header().Get(c.header), rec.Body)
 			}
@@ -124,17 +132,29 @@ func TestForwardedRoutesReachPHPWithoutTheSetting(t *testing.T) {
 		for _, path := range []string{"/old-posts/1", "/old-postsx", "/old", bridge.Livewire(appKey) + "x", "/livewire-00000000/update"} {
 			asked = nil
 			rec := httptest.NewRecorder()
-			app.ServeHTTP(rec, httptest.NewRequest("GET", "http://localhost"+path, nil))
+			app.ServeHTTP(rec, sent("GET", path))
 			if rec.Code != http.StatusNotFound || len(asked) != 0 {
 				t.Errorf("setting %q, GET %s: %d, and PHP was asked %q", setting, path, rec.Code, asked)
 			}
 		}
 		asked = nil
 		rec := httptest.NewRecorder()
-		app.ServeHTTP(rec, httptest.NewRequest("GET", "http://localhost/extra/page", nil))
+		app.ServeHTTP(rec, sent("GET", "/extra/page"))
 		if want := map[string]int{"": 404, "/extra": 200}[setting]; rec.Code != want || (len(asked) == 1) != (want == 200) {
 			t.Errorf("setting %q, GET /extra/page: %d, and PHP was asked %q", setting, rec.Code, asked)
 		}
+	}
+}
+
+// TestAWholeAddressDoesntReachPHP: net/http drops the Host header of such a request, so the app can't
+// tell whether it names the same host.
+func TestAWholeAddressDoesntReachPHP(t *testing.T) {
+	var asked []string
+	app := start(t, php(t, &asked), "")
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, httptest.NewRequest("GET", "http://localhost/old-posts", nil))
+	if rec.Code != http.StatusBadRequest || rec.Body.Len() != 0 || len(asked) != 0 {
+		t.Errorf("%d %q, and PHP was asked %q", rec.Code, rec.Body, asked)
 	}
 }
 
@@ -143,7 +163,7 @@ func TestAForwardedRouteWithoutPHPIsA502(t *testing.T) {
 	app := start(t, "http://127.0.0.1:9", "")
 	for _, path := range []string{"/old-posts", bridge.Livewire(appKey) + "/update"} {
 		rec := httptest.NewRecorder()
-		app.ServeHTTP(rec, httptest.NewRequest("GET", "http://localhost"+path, nil))
+		app.ServeHTTP(rec, sent("GET", path))
 		if rec.Code != http.StatusBadGateway {
 			t.Errorf("GET %s: %d, want 502\n%s", path, rec.Code, rec.Body)
 		}

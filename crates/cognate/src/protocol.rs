@@ -116,6 +116,8 @@ pub const HEADER_COGNATE_ROUTE: &str = "x-cognate-route";
 pub const REROUTE_STATUS: u16 = 409;
 /// The reroute directive for a pending PHP flash, as the connector reads it (keys sorted).
 const FLASH_REROUTE: &str = r#"{"kind":"reroute","reason":"flash_pending","to":"php","v":1}"#;
+/// The same for a request whose input only PHP can judge.
+const INPUT_REROUTE: &str = r#"{"kind":"reroute","reason":"input","to":"php","v":1}"#;
 
 /// A 32-byte signing key.
 #[derive(Clone)]
@@ -321,6 +323,26 @@ pub fn flash_reroute_directive(
     key: &SigningKey,
     nonce: &str,
 ) -> Result<(String, String), BridgeError> {
+    reroute_directive(key, nonce, FLASH_REROUTE)
+}
+
+/// [`flash_reroute_directive`] for a request whose input only PHP can judge (`input`).
+///
+/// # Errors
+///
+/// Fails when `nonce` isn't 32 lowercase hex digits: the request didn't come from the connector.
+pub fn input_reroute_directive(
+    key: &SigningKey,
+    nonce: &str,
+) -> Result<(String, String), BridgeError> {
+    reroute_directive(key, nonce, INPUT_REROUTE)
+}
+
+fn reroute_directive(
+    key: &SigningKey,
+    nonce: &str,
+    json: &str,
+) -> Result<(String, String), BridgeError> {
     if nonce.len() != 32
         || !nonce
             .bytes()
@@ -330,7 +352,7 @@ pub fn flash_reroute_directive(
             "X-Cognate-Nonce isn't 32 lowercase hex digits",
         ));
     }
-    let header = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(FLASH_REROUTE);
+    let header = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(json);
     let signature = key.sign(&directive_payload(nonce, REROUTE_STATUS, &header));
 
     Ok((header, signature))
@@ -590,16 +612,23 @@ mod tests {
         );
     }
 
-    /// The `flash_reroute` list: each laravel-rust entry signs as listed, a refused nonce
-    /// signs nothing (the other audiences' entries are their apps').
+    /// The `flash_reroute` and `input_reroute` lists: each laravel-rust entry signs as listed, a
+    /// refused nonce signs nothing (the other audiences' entries are their apps').
     #[test]
-    fn the_flash_reroute_list_matches_for_this_audience() {
+    fn the_reroute_lists_match_for_this_audience() {
+        the_list_matches("flash_reroute", FLASH_REROUTE, flash_reroute_directive);
+        the_list_matches("input_reroute", INPUT_REROUTE, input_reroute_directive);
+    }
+
+    type Sign = fn(&SigningKey, &str) -> Result<(String, String), BridgeError>;
+
+    fn the_list_matches(name: &str, json: &str, sign: Sign) {
         let vectors = connector_vectors();
         let app_key = text(&vectors, "/signing/app_key");
         let list = vectors
-            .pointer("/signing/directive/flash_reroute")
+            .pointer(&format!("/signing/directive/{name}"))
             .and_then(serde_json::Value::as_array)
-            .expect("the connector's vectors have flash_reroute directives");
+            .expect("the connector's vectors have the reroute directives");
         let mut own = 0;
         for d in list {
             let field = |k: &str| d[k].as_str().unwrap_or_default().to_owned();
@@ -609,13 +638,13 @@ mod tests {
             own += 1;
             let key = SigningKey::peer(&app_key, AUDIENCE_RUST).unwrap();
             assert_eq!(key.hex(), field("key"));
-            let signed = flash_reroute_directive(&key, &field("nonce"));
+            let signed = sign(&key, &field("nonce"));
             if d["refused"].as_bool() == Some(true) {
                 assert!(signed.is_err(), "{d}");
                 continue;
             }
             assert_eq!(d["status"].as_u64(), Some(u64::from(REROUTE_STATUS)), "{d}");
-            assert_eq!(field("json"), FLASH_REROUTE);
+            assert_eq!(field("json"), json);
             assert_eq!(
                 signed.unwrap(),
                 (field("header"), field("signature")),

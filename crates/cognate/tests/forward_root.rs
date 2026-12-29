@@ -160,6 +160,44 @@ async fn assert_forwarded(app: &Application, reached: &Reached, paths: &[&str]) 
     }
 }
 
+/// The framework reads 2 MiB of a body and 16 MiB of a multipart one, and a forward has its own limit.
+#[tokio::test]
+async fn a_large_body_reaches_php_whole() {
+    let reached = Reached::default();
+    let prefixes = ["/panel".to_owned(), "/exact$".to_owned()];
+    let some = configured(&reached, "/api", false, move |route| {
+        forward_routes(route, &prefixes);
+    });
+    let all = app(&reached);
+
+    for (app, path) in [
+        (&some, "/panel"),
+        (&some, "/panel/upload"),
+        (&some, "/exact"),
+        (&all, "/panel/upload"),
+        (&all, "/api/upload"),
+    ] {
+        for media in [
+            "multipart/form-data; boundary=x",
+            "application/octet-stream",
+        ] {
+            for size in [3 << 20, 17 << 20] {
+                let sent = "a".repeat(size);
+                let response = app
+                    .request(Method::POST, path)
+                    .header("content-type", media)
+                    .body(sent)
+                    .await;
+                let case = format!("{path}, {media}, {size} bytes");
+                assert_eq!(response.status().as_u16(), 202, "{case}");
+                let reached = std::mem::take(&mut *reached.lock().unwrap());
+                assert_eq!(reached.len(), 1, "{case}");
+                assert_eq!(reached[0].2.len(), size, "{case}");
+            }
+        }
+    }
+}
+
 #[tokio::test]
 async fn the_apps_own_routes_stay_in_rust() {
     let reached = Reached::default();

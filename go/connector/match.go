@@ -22,6 +22,9 @@ const (
 	FallbackPrefix = "prefix"
 	// FallbackReroute: the owner answered that this request is PHP's (pending flash).
 	FallbackReroute = "reroute:flash_pending"
+	// FallbackInput: only PHP can judge the request's input. The owner answered so, or the
+	// connector saw it without asking (a multipart form, a body too large to hold).
+	FallbackInput = "reroute:input"
 )
 
 // Decision is where a request goes.
@@ -34,6 +37,8 @@ type Decision struct {
 	Fallback string
 	// Session is whether the matched route starts a session.
 	Session bool
+	// Input is whether the owner leaves the requests whose input only PHP can judge to PHP.
+	Input bool
 	// Why explains a fallback, for the log.
 	Why string
 }
@@ -53,7 +58,7 @@ type Matcher struct {
 
 // MatcherOptions are the matcher's limits.
 type MatcherOptions struct {
-	// AppKey expands the {livewire} prefix.
+	// AppKey is for the {livewire} prefix and the paths computed from APP_KEY.
 	AppKey string
 	// MaxOverrideBody is the most of a POST's body read to find its _method.
 	MaxOverrideBody int64
@@ -75,7 +80,7 @@ func NewMatcher(table *Table, options MatcherOptions) (*Matcher, error) {
 	// marked a fallback here.
 	routes := make([]routematch.Route, len(table.Routes))
 	for i, r := range table.Routes {
-		routes[i] = routematch.Route{Methods: r.Methods, Regex: r.Regex}
+		routes[i] = routematch.Route{Methods: r.Methods, Regex: bridge.Keyed(r.Regex, options.AppKey)}
 		if r.HostRegex != nil {
 			routes[i].HostRegex = *r.HostRegex
 		}
@@ -179,7 +184,7 @@ func (m *Matcher) Decide(in Request) Decision {
 	case route.Approx:
 		return php(FallbackApprox, "the approximate route "+route.ID)
 	default:
-		return Decision{Owner: route.Owner, Route: route.ID, Session: route.Session}
+		return Decision{Owner: route.Owner, Route: route.ID, Session: route.Session, Input: route.Input}
 	}
 }
 

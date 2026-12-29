@@ -370,6 +370,8 @@ fn options(fixture: &str) -> Options {
         decisions: Some(fixtures.join("decisions.json")).filter(|p| p.is_file()),
         // The one app asked for PHP's session; php/tests/session runs it beside PHP.
         php_session: fixture == "lodge-app",
+        untranslated: cognate_gen::Untranslated::Stub,
+        php: None,
         // A fixture may carry a differential test's results (synthetic `cognate.diff/1`).
         diff: Some(fixtures.join("diff.json")).filter(|p| p.is_file()),
     }
@@ -1502,7 +1504,7 @@ fn the_sync_fixture_is_translated_in_full() {
         "let (mut roof, mut cognate_exists_roof) = match",
         "__connection: Default::default()",
         "if cognate_exists_roof {",
-        "crate::php::json_identical(&roof.settings, &cognate_was_roof_settings)",
+        "crate::php::json_same(&roof.settings, &cognate_was_roof_settings)",
         "Some(cognate_of) => Box::pin(crate::app_code::bed_tallest_seedling(",
         "i64::try_from(Bed::query().count().await?).unwrap_or(i64::MAX)",
     ] {
@@ -1934,6 +1936,11 @@ fn served_disks_are_generated_on_their_php_uris() {
         "{storage}"
     );
     assert!(storage.contains("public: true"), "{storage}");
+    // Without `vendor/` to read, the newest rules.
+    assert!(
+        storage.contains("    signature_must_be_text: true,\n    expires_must_be_text: true,\n"),
+        "{storage}"
+    );
 }
 
 fn file_of(generated: &cognate_gen::Generated, path: &str) -> Option<String> {
@@ -3010,6 +3017,69 @@ fn symfonys_error_page_goes_by_the_apps_version() {
 
 /// A view's comparison of a date is PHP's only with a date of the same kind, or null: PHP compares
 /// a Carbon object, and the view's data has the date's text.
+/// A read of the request the code compares as it is: by one of the reads that take text alone, or
+/// the handler isn't translated.
+#[test]
+fn a_value_the_request_sent_is_read_as_text_only_where_it_is_text() {
+    let spell = |read: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("routes-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        let file = app.join("app/Http/Controllers/SkeinController.php");
+        let source = std::fs::read_to_string(&file).unwrap();
+        let old = "['text' => (string) $request->input('word')]";
+        assert_eq!(source.matches(old).count(), 1);
+        std::fs::write(
+            &file,
+            source.replace(old, &format!("['same' => {read} === '7']")),
+        )
+        .unwrap();
+        opts.app_dir = app;
+        let generated = cognate_gen::generate(&opts).expect("generate");
+        let unit = generated
+            .report
+            .units
+            .iter()
+            .find(|u| u.id.ends_with("SkeinController@spell"))
+            .unwrap();
+        let handler = generated
+            .files
+            .iter()
+            .find(|f| f.path.ends_with("handlers/skein_controller.rs"))
+            .unwrap();
+        (unit.gaps.len(), handler.contents.clone())
+    };
+    for (read, code) in [
+        (
+            "$request->input('word')",
+            "input_text(&mut request, \"word\")",
+        ),
+        ("$request->word", "input_text(&mut request, \"word\")"),
+        ("$request['word']", "input_text(&mut request, \"word\")"),
+        (
+            "$request->input('word', 'none')",
+            "crate::php::input_text_or(",
+        ),
+    ] {
+        let (gaps, handler) = spell(read);
+        assert_eq!(gaps, 0, "{read}");
+        let line = handler.lines().find(|l| l.contains("\"same\""));
+        assert!(line.is_some_and(|l| l.contains(code)), "{read}: {line:?}");
+    }
+    for read in [
+        "$request->post('word')",
+        "$request->get('word')",
+        "$request->json('word')",
+        "$request->string('word')",
+        "$request->collect()['word']",
+        "$request->only(['word'])['word']",
+        "request('word')",
+    ] {
+        assert_ne!(spell(read).0, 0, "{read}");
+    }
+}
+
 #[test]
 fn a_view_comparing_a_date_with_another_value_is_a_gap() {
     let gaps = |condition: &str| {
@@ -13067,6 +13137,56 @@ fn a_database_queue_has_its_own_tables() {
         file("database/migrations/0001_01_01_000001_cognate_queue_tables.rs")
             .contains("crate::queue_tables::create(tx).await")
     );
+    // Generated again from a database that has them: they are no table of PHP's.
+    let base = "database/migrations/0001_01_01_000000_cognate_base_schema.rs";
+    let mut opts = options("tx-app");
+    let cognate_gen::SchemaSource::File(path) = &opts.schema else {
+        panic!("the fixture's schema is a file");
+    };
+    let mut schema: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let column =
+        |name: &str| serde_json::json!({"name": name, "type": "varchar", "nullable": false});
+    let table = |name: &str, columns: &[&str]| {
+        serde_json::json!({
+            "name": name,
+            "columns": columns.iter().map(|c| column(c)).collect::<Vec<_>>(),
+            "primary_key": [], "indexes": [], "foreign_keys": [],
+        })
+    };
+    let tables = schema["tables"].as_array_mut().unwrap();
+    tables.push(table("own_jobs", &["id", "payload"]));
+    tables.push(table(
+        "own_job_batch_jobs",
+        &["batch_id", "job_id", "status"],
+    ));
+    tables.push(table("other_jobs", &["id"]));
+    for name in [
+        "cognate_sessions",
+        "cognate_go_cache",
+        "cognate_cache_locks",
+    ] {
+        tables.push(table(name, &["id"]));
+    }
+    let saved = tempfile::tempdir().unwrap();
+    let path = saved.path().join("schema.json");
+    std::fs::write(&path, schema.to_string()).unwrap();
+    opts.schema = cognate_gen::SchemaSource::File(path);
+    let again = cognate_gen::generate(&opts).unwrap();
+    let again = &again
+        .files
+        .iter()
+        .find(|f| f.path == base)
+        .unwrap()
+        .contents;
+    assert!(again.contains(".create(\"other_jobs\""));
+    assert!(!again.contains(".create(\"own_"), "{again}");
+    assert!(!again.contains(".create(\"cognate_"), "{again}");
+    // Its cache has too, beside PHP's.
+    assert!(
+        file("database/migrations/0001_01_01_000002_cognate_cache_tables.rs")
+            .contains("crate::own_stores::create_cache(tx).await")
+    );
     let handlers = file("src/http/handlers/order_controller.rs");
     let bill = &handlers[handlers.find("pub async fn bill(").unwrap()..];
     let first = bill.lines().nth(1).unwrap();
@@ -14343,4 +14463,741 @@ fn a_translated_call_reads_all_of_its_arguments() {
         .filter(|name| !all.names.contains(**name))
         .collect();
     assert!(missed.is_empty(), "never asked: {missed:?} ({counts})");
+}
+
+/// A route that isn't translated, or may stop at some request, is PHP's from the start; the page
+/// at the same path stays the app's.
+#[test]
+fn what_may_answer_501_is_left_to_php() {
+    let mut opts = options("lodge-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let generated = cognate_gen::generate(&opts).unwrap();
+    let left = generated.report.routes.php.clone().expect("routes.php");
+    for id in ["route:POST login", "route:POST logout"] {
+        let unit = generated.report.units.iter().find(|u| u.id == id);
+        let unit = unit.unwrap_or_else(|| panic!("{id}"));
+        assert_eq!(unit.status, cognate_gen::report::Status::Forwarded, "{id}");
+        assert!(unit.reasons[0].starts_with("PHP answers it: "), "{unit:?}");
+    }
+    assert!(left.routes >= 2, "{left:?}");
+    assert!(left.may_answer_501.is_empty(), "{left:?}");
+    for id in ["POST board", "POST board/full"] {
+        assert!(left.looked_at.iter().any(|l| l == id), "{left:?}");
+    }
+    let file = |path: &str| {
+        let file = generated.files.iter().find(|f| f.path == path);
+        file.unwrap_or_else(|| panic!("{path}")).contents.as_str()
+    };
+    let php = file("cognate/php/cognate-bridge.php");
+    for id in ["POST login", "POST logout", "GET|HEAD login", "POST board"] {
+        assert!(php.contains(&format!("            '{id}',\n")), "{php}");
+    }
+    let routes = file("src/php_routes.rs");
+    let row = |id: &str| {
+        let name = format!("id: \"{id}\"");
+        let row = routes.lines().find(|l| l.contains(&name));
+        row.unwrap_or_else(|| panic!("{id}: {routes}"))
+    };
+    assert!(
+        row("POST login").ends_with("php: true, looked_at: false },"),
+        "{routes}"
+    );
+    assert!(row("GET|HEAD login").contains("php: false,"), "{routes}");
+    assert!(
+        row("POST board").ends_with("php: false, looked_at: true },"),
+        "{routes}"
+    );
+    assert!(
+        routes.contains("rules::judge::<crate::http::inputs::"),
+        "{routes}"
+    );
+    // Behind the connector the request goes back to it.
+    assert!(
+        routes.contains("return Ok(next.run(named(request)).await);")
+            && routes.contains("return reroute(&request).map("),
+        "{routes}"
+    );
+}
+
+/// A page that writes nothing in PHP's session and may stop is told apart from one that writes it: the
+/// touch holds the session of the first only for what PHP would miss. One whose middleware writes the
+/// session is PHP's from the start, and in neither list.
+#[test]
+fn a_page_that_may_stop_holds_the_session_only_for_php() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("lodge-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    opts.app_dir = app.clone();
+    let tables = |opts: &cognate_gen::Options| {
+        let generated = cognate_gen::generate(opts).unwrap();
+        let session = file_of(&generated, "src/php_session.rs").unwrap();
+        ["SESSION_WRITERS", "SESSION_STOPS"].map(|name| {
+            let table = session.split(&format!("const {name}: ")).nth(1).unwrap();
+            table.split("];").next().unwrap().contains("\"/desk\"")
+        })
+    };
+    assert_eq!(tables(&opts), [false, false]);
+    let view = app.join("resources/views/desk.blade.php");
+    let source = std::fs::read_to_string(&view).unwrap();
+    let limited = source.replace("{{ $name }}", "{{ Str::limit($name, 40) }}");
+    assert_ne!(source, limited);
+    std::fs::write(&view, limited).unwrap();
+    assert_eq!(tables(&opts), [false, true]);
+
+    // One that takes the session's lock is PHP's, and the report says why.
+    let known = opts.php_facts.clone();
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&known).unwrap()).unwrap();
+    let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+    routes.iter_mut().find(|r| r["uri"] == "desk").unwrap()["session_lock"] = true.into();
+    opts.php_facts = dir.path().join("locked.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    assert_eq!(tables(&opts), [false, false]);
+    let report = cognate_gen::generate(&opts).unwrap().report;
+    let unit = report
+        .units
+        .iter()
+        .find(|u| u.id == "route:GET|HEAD desk")
+        .unwrap();
+    assert_eq!(unit.status, cognate_gen::report::Status::Forwarded);
+    assert!(
+        unit.reasons[0].contains("the session's lock"),
+        "{:?}",
+        unit.reasons
+    );
+    opts.php_facts = known;
+
+    std::fs::create_dir_all(app.join("app/Http/Middleware")).unwrap();
+    std::fs::write(
+        app.join("app/Http/Middleware/SendsHome.php"),
+        "<?php\n\nnamespace App\\Http\\Middleware;\n\nuse Closure;\nuse Illuminate\\Http\\Request;\nuse Symfony\\Component\\HttpFoundation\\Response;\n\nclass SendsHome\n{\n    public function handle(Request $request, Closure $next): Response\n    {\n        if ($request->query('gone') === '1') {\n            return redirect('/')->with('status', 'Gone');\n        }\n\n        return $next($request);\n    }\n}\n",
+    )
+    .unwrap();
+    let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
+    let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
+    let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+    let desk = routes.iter_mut().find(|r| r["uri"] == "desk").unwrap();
+    for list in ["middleware", "middleware_expanded"] {
+        if let Some(list) = desk[list].as_array_mut() {
+            list.push("App\\Http\\Middleware\\SendsHome".into());
+        }
+    }
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    assert_eq!(tables(&opts), [false, false]);
+}
+
+/// An app that leaves PHP no route still gives it the input only it can judge, and starts without it.
+/// PHP doesn't know a session of the app's own, so a route with one keeps its 501, and the report
+/// says so.
+#[test]
+fn an_app_with_no_route_left_to_php_looks_at_its_input_too() {
+    for (session, looked_at, may_stop) in [
+        (
+            false,
+            &["POST api/new/kValid", "POST api/new/kPicked"][..],
+            &[][..],
+        ),
+        (
+            true,
+            &["POST api/new/kValid"][..],
+            &["POST api/new/kPicked"][..],
+        ),
+    ] {
+        let mut opts = options("yard-app");
+        opts.untranslated = cognate_gen::Untranslated::Php;
+        let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
+        let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
+        let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+        for r in routes.iter_mut().filter(|r| r["uri"] == "api/new/kPicked") {
+            if session {
+                r["middleware"] = serde_json::json!(["web"]);
+                r["middleware_expanded"] = serde_json::json!([
+                    "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                    "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                    "Illuminate\\Session\\Middleware\\StartSession",
+                    "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                    "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                    "Illuminate\\Routing\\Middleware\\SubstituteBindings",
+                ]);
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        opts.php_facts = dir.path().join("php-facts.json");
+        // The app without the routes it leaves to PHP.
+        let generated = loop {
+            std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+            let generated = cognate_gen::generate(&opts).unwrap();
+            let forwarded: BTreeSet<String> = generated
+                .report
+                .units
+                .iter()
+                .filter(|u| u.status == cognate_gen::report::Status::Forwarded)
+                .filter_map(|u| u.id.strip_prefix("route:").map(str::to_owned))
+                .collect();
+            if forwarded.is_empty() {
+                break generated;
+            }
+            let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+            let all = routes.len();
+            routes.retain(|r| {
+                let label = [&r["method"], &r["uri"]].map(|t| t.as_str().unwrap_or_default());
+                !forwarded.contains(&label.join(" "))
+            });
+            assert!(routes.len() < all, "{forwarded:?}");
+        };
+        let left = generated.report.routes.php.clone().expect("routes.php");
+        assert_eq!(left.routes, 0, "{left:?}");
+        for id in looked_at {
+            assert!(left.looked_at.iter().any(|l| l == id), "{id}: {left:?}");
+        }
+        // Whatever stops that nothing foresaw is PHP's too, but for the one whose session it doesn't know.
+        let kept = |id: &str| left.looked_at.iter().any(|l| l == id);
+        assert!(kept("POST api/new/kPicked") != session, "{left:?}");
+        assert!(left.looked_at.len() > looked_at.len(), "{left:?}");
+        let stopping: Vec<&str> = left.may_answer_501.iter().map(|r| &*r.route).collect();
+        assert_eq!(stopping, may_stop, "{left:?}");
+        for r in &left.may_answer_501 {
+            let told = |w: &str| w.contains("a session of its own") || w.contains(".php: ");
+            assert!(r.why.iter().all(|w| told(w)), "{r:?}");
+        }
+        let file = |path: &str| {
+            let file = generated.files.iter().find(|f| f.path == path);
+            file.unwrap_or_else(|| panic!("{path}")).contents.as_str()
+        };
+        // It starts without PHP's address.
+        let optional = "forwarding_routes(crate::php_routes::LEFT).optional()";
+        assert!(file("src/bridge.rs").contains(optional));
+        assert!(file("src/php_routes.rs").contains("async fn look("));
+    }
+}
+
+/// An operation that stops only for a value of the request's own leaves its route to the app: the
+/// look has the same check before the route's code.
+#[test]
+fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
+    /// The routes, each with a check the look has for it.
+    type Checks = &'static [(&'static str, &'static str)];
+    const CHECKS: [(&str, Checks, &[&str]); 2] = [
+        (
+            "routes-app",
+            &[
+                (
+                    "GET|HEAD api/pages/books",
+                    "let size = crate::php::input_integer(size, 15)?;",
+                ),
+                (
+                    "POST api/hampers/crew",
+                    "crate::php::ids_fit(valid.value(\"skills\")?)",
+                ),
+                (
+                    "POST api/hampers/seal",
+                    "password(valid.value(\"word\")?)?;",
+                ),
+                (
+                    "POST api/parcels",
+                    "case::<crate::models::ParcelState>(valid.value(\"state\")?)?;",
+                ),
+            ],
+            // Its text is trimmed: the look doesn't have the value the column gets.
+            &["POST api/hampers/pack"],
+        ),
+        (
+            "keyed-app",
+            &[(
+                "GET|HEAD api/posts-by-id/{post}",
+                "crate::php::int_key(FRONT.parameter(\"GET|HEAD api/posts-by-id/{post}\", request, \"post\")",
+            )],
+            &[],
+        ),
+    ];
+    for (fixture, checks, left_out) in CHECKS {
+        let mut opts = options(fixture);
+        opts.untranslated = cognate_gen::Untranslated::Php;
+        let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
+        let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
+        // Two of its routes share a router order, which no app's do.
+        for (i, r) in facts["laravel"]["routes"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .enumerate()
+        {
+            r["order"] = serde_json::json!(i);
+        }
+        let dir = tempfile::tempdir().unwrap();
+        opts.php_facts = dir.path().join("php-facts.json");
+        std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let left = generated.report.routes.php.clone().expect("routes.php");
+        let file = generated
+            .files
+            .iter()
+            .find(|f| f.path == "src/php_routes.rs");
+        let routes = &file.unwrap().contents;
+        for (id, check) in checks {
+            assert!(left.looked_at.iter().any(|l| l == id), "{id}: {left:?}");
+            let arm = routes.split(&format!("        \"{id}\" => {{\n")).nth(1);
+            let arm = arm
+                .unwrap_or_else(|| panic!("{id}"))
+                .split("\n        }\n")
+                .next();
+            assert!(arm.unwrap().contains(check), "{id}: {arm:?}");
+        }
+        for id in left_out {
+            assert!(
+                left.translated.iter().any(|r| r.route == *id),
+                "{id}: {left:?}"
+            );
+        }
+    }
+}
+
+/// The setting that names a query's connection is the same for every request: with PHP behind the
+/// app it is checked once, when the app starts, and leaves no route to PHP.
+#[test]
+fn a_connections_setting_is_checked_at_the_start() {
+    let mut opts = options("run-app");
+    let stubs = cognate_gen::generate(&opts).unwrap();
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let generated = cognate_gen::generate(&opts).unwrap();
+    let checked = |g: &cognate_gen::Generated| {
+        let app = g.files.iter().find(|f| f.path == "src/app.rs");
+        app.unwrap().contents.contains("(\"DB_CONNECTION (config('tenancy.database.central_connection'))\", crate::php::config_text(")
+    };
+    assert!(checked(&generated));
+    assert!(!checked(&stubs));
+    let left = generated.report.routes.php.clone().expect("routes.php");
+    for route in &left.translated {
+        for why in &route.why {
+            assert!(!why.contains("the connection `config("), "{route:?}");
+        }
+    }
+}
+
+/// The jobs of the routes the app answers are looked at when it starts, so the queue leaves none of
+/// them to PHP. Without PHP each request looks itself.
+#[test]
+fn a_queue_is_checked_at_the_start() {
+    let mut opts = options("tx-app");
+    let stubs = cognate_gen::generate(&opts).unwrap();
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let generated = cognate_gen::generate(&opts).unwrap();
+    let checked = |g: &cognate_gen::Generated| {
+        let app = g.files.iter().find(|f| f.path == "src/app.rs");
+        app.unwrap()
+            .contents
+            .contains("the app can't send its jobs")
+    };
+    assert!(checked(&generated));
+    assert!(!checked(&stubs));
+    let left = generated.report.routes.php.clone().expect("routes.php");
+    for route in &left.translated {
+        for why in &route.why {
+            assert!(!why.contains("queue readiness"), "{route:?}");
+        }
+    }
+}
+
+/// A route whose code depends on the PHP version is PHP's when the app may run several. With the
+/// version told it is the app's, once PHP says that it runs that one.
+#[test]
+fn a_told_php_version_gives_its_routes_back() {
+    let mut opts = options("events-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    // Its rates as integers: a float may be too large for the JSON on any version.
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/PaymentController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = "(float $m): float => round(";
+    assert_eq!(source.matches(old).count(), 1);
+    let source = source.replace(old, "(float $m): int => (int) round(");
+    std::fs::write(&file, source).unwrap();
+    opts.app_dir = app;
+    let generate = cognate_gen::generate;
+    let any = generate(&opts).unwrap();
+    let left = any.report.routes.php.clone().expect("routes.php");
+    let rates = |routes: &[cognate_gen::report::RouteWhy]| {
+        routes.iter().any(|r| r.route.ends_with(" api/rates"))
+    };
+    assert!(rates(&left.translated), "{left:?}");
+    assert!(left.of_version.is_empty() && left.version.is_none());
+    opts.php = Some((8, 4));
+    let told = generate(&opts).unwrap();
+    let left = told.report.routes.php.clone().expect("routes.php");
+    assert!(!rates(&left.translated), "{left:?}");
+    assert!(rates(&left.of_version), "{left:?}");
+    assert!(left.looked_at.iter().any(|r| r.ends_with(" api/rates")));
+    let file = |g: &cognate_gen::Generated| {
+        let file = g.files.iter().find(|f| f.path == "src/php_routes.rs");
+        file.unwrap().contents.clone()
+    };
+    assert!(!file(&any).contains("OF_VERSION"));
+    for part in [
+        "cognate::PhpVersion::new(\"8.4\")",
+        "if stops || unproven(id).await {",
+        "refuse_unproven(&request).await?;",
+    ] {
+        assert!(file(&told).contains(part), "{part}");
+    }
+    // The app's own range has to admit it.
+    opts.php = Some((8, 2));
+    let refused = generate(&opts).err().unwrap().to_string();
+    assert!(refused.contains("--php=8.2"), "{refused}");
+}
+
+/// In a service an integer read from a float may be any, one that is cut off at a count isn't past
+/// it, and a counter doesn't come near the last integer.
+#[test]
+fn a_services_sum_stays_an_integer_where_its_parts_say_so() {
+    let mut opts = options("handles-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    opts.php = Some((8, 4));
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    // The routes' middleware is known: none of them is PHP's for a throttle.
+    let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
+    let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
+    for route in facts["laravel"]["routes"].as_array_mut().unwrap() {
+        route["middleware_expanded"] = serde_json::json!([]);
+    }
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    let file = app.join("app/Services/Handles/Counter.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = "    public function count(): int\n    {\n        return $this->n;\n";
+    assert_eq!(source.matches(old).count(), 1);
+    opts.app_dir = app;
+    let stops = |code: &str| {
+        let new = format!("    public function count(): int\n    {{\n{code}");
+        std::fs::write(&file, source.replace(old, &new)).unwrap();
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let left = generated.report.routes.php.expect("routes.php");
+        let kept = left.may_stop.iter().chain(&left.may_answer_501);
+        let mut whys = (left.translated.iter().chain(kept))
+            .flat_map(|r| &r.why)
+            .filter(|w| w.contains("Counter::count`"));
+        whys.any(|w| w.contains("may leave the integers"))
+    };
+    let window = |cut: &str| {
+        format!(
+            "        $strip = [$this->n, 2, 3];\n        $n = count($strip);\n        $off = (int) (mt_rand() / (mt_getrandmax() + 1) * $n);\n{cut}        $sum = 0;\n        for ($row = 0; $row < 3; $row++) {{\n            $sum = ($off + $row) % $n;\n        }}\n        return $sum;\n"
+        )
+    };
+    assert!(stops(&window("")));
+    for cut in ["$off >= $n", "$off > $n"] {
+        let cut = format!("        if ({cut}) {{\n            $off = $n - 1;\n        }}\n");
+        assert!(!stops(&window(&cut)), "{cut}");
+    }
+    let low = "        if ($off <= $n) {\n            $off = $n - 1;\n        }\n";
+    assert!(stops(&window(low)));
+}
+
+/// A row written inside a transaction is undone when the request stops there, so what may stop
+/// before the outermost commit isn't after anything the request did.
+#[test]
+fn a_stop_inside_a_transaction_comes_before_its_rows() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("flow-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let file = app.join("app/Services/PermitDesk.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let start = source.find("        $owner = Holder::query()").unwrap();
+    let end = source.find("        $stamp = ").unwrap();
+    opts.app_dir = app;
+    let stops = |new: &str| {
+        let body = format!("{}{new}{}", &source[..start], &source[end..]);
+        let body = body.replace(
+            "use App\\Models\\Visit;\n",
+            "use App\\Models\\Visit;\nuse Illuminate\\Support\\Facades\\DB;\n",
+        );
+        std::fs::write(&file, body).unwrap();
+        let report = cognate_gen::generate(&opts).unwrap().report;
+        let details = report.units.iter().map(|u| &u.details);
+        let whys = details.filter_map(|d| d.get("stops_after_effect")?.as_array());
+        let whys = whys.flatten().filter_map(|w| w.as_str());
+        whys.filter(|w| w.contains("PermitDesk.php") && w.contains("an integer operation"))
+            .count()
+    };
+    let find = "$owner = Holder::query()->firstOrCreate(['external_ref' => $holder], ['label' => $holder]);";
+    let sum = "$owner->id * $permit->id";
+    let inside = |then: &str| {
+        format!(
+            "        $spent = DB::transaction(function () use ($holder, $permit): int {{\n            {find}\n{then}        }});\n        $owner = Holder::query()->where('external_ref', $holder)->firstOrFail();\n"
+        )
+    };
+    assert_eq!(stops(&inside(&format!("            return {sum};\n"))), 0);
+    let after = format!("        $spent = {sum};\n");
+    let committed = inside("            return $owner->id;\n") + &after;
+    assert_eq!(stops(&committed), 1);
+    assert_eq!(stops(&format!("        {find}\n{after}")), 1);
+    assert_eq!(
+        stops(&inside(&format!(
+            "            DB::transaction(function () use ($permit) {{\n                $permit->update(['state' => 'held']);\n            }});\n            return {sum};\n"
+        ))),
+        0
+    );
+}
+
+/// A stop only PHP's version decides leaves its route to PHP too once a row is written for good.
+#[test]
+fn a_trim_after_a_write_leaves_the_route_to_php() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("tx-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/OrderController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let start = source.find("        $order->status = 'revised';").unwrap();
+    let end = start + source[start..].find("    }\n").unwrap();
+    opts.app_dir = app;
+    let phps = |body: &str| {
+        let new = format!("{}{body}{}", &source[..start], &source[end..]);
+        std::fs::write(&file, new).unwrap();
+        let report = cognate_gen::generate(&opts).unwrap().report;
+        let left = report.routes.php.expect("routes.php");
+        let revise = |r: &&cognate_gen::report::RouteWhy| r.route.ends_with("/revise");
+        let route = left.translated.iter().find(revise);
+        assert!(route.is_some() || left.may_stop.iter().any(|r| revise(&r)));
+        route.is_some_and(|r| r.why.iter().any(|w| w.contains("`trim()`")))
+    };
+    let write = "        $order->update(['status' => 'revised']);\n";
+    let answer = "        return response()->json(['status' => trim($order->status)]);\n";
+    let inside = "        DB::transaction(function () use ($order) {\n            $order->update(['status' => 'revised']);\n        });\n";
+    assert!(!phps(answer));
+    assert!(phps(&format!("{write}{answer}")));
+    assert!(phps(&format!("{inside}{answer}")));
+    let first = format!(
+        "        $status = trim($order->status);\n{write}\n        return response()->json(['status' => $status]);\n"
+    );
+    assert!(!phps(&first));
+}
+
+/// Another ID for PHP's session waits for the answer where the `web` group holds it, and a stop leaves
+/// it to PHP. A route outside that group sends it at once. Neither has a key the bridge lists.
+#[test]
+fn a_session_with_another_id_comes_before_a_stop_only_outside_the_web_group() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("tx-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/OrderController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let start = source.find("    public function revise(").unwrap();
+    let end = start + source[start..].find("    }\n").unwrap();
+    let new = "    public function revise(\\Illuminate\\Http\\Request $request, Order $order): JsonResponse\n    {\n        $request->session()->regenerate();\n\n        return response()->json(['status' => trim($order->status)]);\n";
+    std::fs::write(
+        &file,
+        format!("{}{new}{}", &source[..start], &source[end..]),
+    )
+    .unwrap();
+    opts.app_dir = app;
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+    opts.php_facts = dir.path().join("php-facts.json");
+    for web in [false, true] {
+        let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+        let revise = routes
+            .iter_mut()
+            .find(|r| r["uri"].as_str().unwrap().ends_with("/revise"));
+        if web {
+            let revise = revise.unwrap();
+            revise["uri"] = serde_json::json!("desk/{order}/revise");
+            revise["middleware"] = serde_json::json!(["web"]);
+            revise["middleware_expanded"] = serde_json::json!([
+                "Illuminate\\Session\\Middleware\\StartSession",
+                "Illuminate\\Routing\\Middleware\\SubstituteBindings"
+            ]);
+        }
+        std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let left = generated.report.routes.php.expect("routes.php");
+        let is = |r: &&cognate_gen::report::RouteWhy| r.route.ends_with("/revise");
+        let phps = left.translated.iter().find(is);
+        assert_eq!(phps.is_some(), !web, "web: {web}, {left:?}");
+        if web {
+            assert!(left.may_stop.iter().any(|r| is(&r)), "{left:?}");
+            let bridge = generated
+                .files
+                .iter()
+                .find(|f| f.path == "src/bridge.rs")
+                .unwrap();
+            assert!(bridge.contents.contains("pub struct SessionWrites"));
+        }
+    }
+}
+
+/// Nothing follows the `throw` that ends a job, which Rust would warn about.
+#[test]
+fn a_job_that_ends_in_a_throw_returns_nothing_after_it() {
+    let generated = cognate_gen::generate(&options("courier-app")).unwrap();
+    let path = "src/jobs/reject_parcel.rs";
+    let job = generated.files.iter().find(|f| f.path == path).unwrap();
+    let thrown = job.contents.split("was refused").nth(1).unwrap();
+    let rest = thrown.split("async fn ").next().unwrap();
+    assert!(!rest.contains("Ok(())"), "{}", job.contents);
+}
+
+/// A MySQL app that leaves routes to PHP has each of its runtime's functions once.
+#[test]
+fn a_mysql_app_behind_php_names_no_function_twice() {
+    let dir = tempfile::tempdir().unwrap();
+    let function = regex::Regex::new(r"(?m)^(?:pub(?:\([^)]*\))? )?(?:async )?fn (\w+)").unwrap();
+    for fixture in ["handles-app", "services-app"] {
+        let mut opts = options(fixture);
+        opts.untranslated = cognate_gen::Untranslated::Php;
+        let SchemaSource::File(schema) = &opts.schema else {
+            panic!("{fixture}: no schema file");
+        };
+        let schema = std::fs::read_to_string(schema).unwrap();
+        let mut schema: serde_json::Value = serde_json::from_str(&schema).unwrap();
+        schema["driver"] = serde_json::json!("mysql");
+        let path = dir.path().join(format!("{fixture}.json"));
+        std::fs::write(&path, schema.to_string()).unwrap();
+        opts.schema = SchemaSource::File(path);
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let file = generated.files.iter().find(|f| f.path == "src/php.rs");
+        let mut seen = BTreeSet::new();
+        for name in function.captures_iter(&file.unwrap().contents) {
+            assert!(seen.insert(name[1].to_owned()), "{fixture}: `{}`", &name[1]);
+        }
+    }
+}
+
+/// What a stored value, a page, an answer or a caught error may stop at is counted after an effect.
+#[test]
+fn a_stop_at_a_stored_value_after_an_effect_is_counted() {
+    let stored = [
+        "a stored JSON text too deep or with a number too large",
+        "a stored NaN or infinity",
+        "a stored far date",
+        "the JSON of NaN or infinity",
+        "a page past the integers or its links",
+    ];
+    let caught = [
+        "a caught error's message",
+        "a `catch` of an error the generated code may not raise as PHP's",
+    ];
+    for (fixture, texts) in [
+        ("tenant-app", stored.as_slice()),
+        ("events-app", caught.as_slice()),
+    ] {
+        let mut opts = options(fixture);
+        opts.untranslated = cognate_gen::Untranslated::Php;
+        opts.php = Some((8, 4));
+        let report = cognate_gen::generate(&opts).unwrap().report;
+        let details = report.units.iter().map(|u| &u.details);
+        let whys = details.filter_map(|d| d.get("stops_after_effect")?.as_array());
+        let whys: Vec<&str> = whys.flatten().filter_map(|w| w.as_str()).collect();
+        for text in texts {
+            let counted = whys.iter().any(|w| w.ends_with(text));
+            assert!(counted, "{fixture}: {text}: {whys:?}");
+        }
+    }
+}
+
+/// What PHP's float past 64 bits comes to is raised where it is an error of PHP's: PostgreSQL
+/// refuses it, or an `int` parameter does.
+#[test]
+fn a_sum_past_64_bits_is_phps_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("flow-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    let file = app.join("app/Services/PermitDesk.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = "        $permit->increment('uses');\n";
+    assert_eq!(source.matches(old).count(), 1);
+    opts.app_dir = app;
+    let generated = |new: &str| {
+        let spend = "    private function spend(Permit $permit, int $by): void\n    {\n        $permit->update(['state' => 'spent']);\n    }\n}\n";
+        let at = source.trim_end().strip_suffix('}').unwrap();
+        std::fs::write(&file, format!("{}{spend}", at.replace(old, new))).unwrap();
+        let out = cognate_gen::generate(&opts).unwrap();
+        let files = out.files.into_iter().map(|f| f.contents);
+        files
+            .filter(|f| f.contains("fn ") || f.contains("func "))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let row_first = generated(old);
+    let (update, sum) = (
+        "uses += cognate_a0",
+        "crate::php::column_add(permit.uses, cognate_a0)?",
+    );
+    assert!(row_first.find(update).unwrap() < row_first.find(sum).unwrap());
+    let saved = generated(
+        "        $permit->uses += 1;\n        $permit->state = 'held';\n        $permit->save();\n",
+    );
+    assert!(
+        saved.contains("crate::php::saved_sum(permit.uses, "),
+        "{saved}"
+    );
+    let passed = generated(
+        "        $left = $owner->id - $permit->id;\n        if ($left !== 0) {\n            $this->spend($permit, $left);\n        }\n",
+    );
+    for part in [
+        "crate::php::int_passed(",
+        "PermitDesk::spend(): Argument #2 ($by) must be of type int, float given",
+    ] {
+        assert!(passed.contains(part), "{part}: {passed}");
+    }
+    let given = generated("        $this->spend($permit, -$owner->id);\n");
+    let calls: Vec<&str> = given.lines().filter(|l| l.contains("spend(")).collect();
+    assert!(
+        given.contains("crate::php::int_passed(0_i64, owner.id, "),
+        "{calls:#?}"
+    );
+    let last = generated(
+        "        $permit->uses += 1;\n        $permit->save();\n        $permit->uses += 1;\n",
+    );
+    assert!(
+        last.contains("crate::php::column_add(permit.uses, "),
+        "{last}"
+    );
+}
+
+/// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into
+/// the PHP app's configuration.
+#[test]
+fn what_php_reads_of_a_request_is_built_in() {
+    let mut opts = options("lodge-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let (mut facts, db) = cognate_gen::load(&opts).unwrap();
+    facts.forward_guard = Some(serde_json::json!({
+        "headers": ["x-region"],
+        "uploads": ["POST login"],
+    }));
+    let generated = cognate_gen::generate_with(&opts, facts, db).unwrap();
+    let file = |path: &str| {
+        let file = generated.files.iter().find(|f| f.path == path);
+        file.unwrap_or_else(|| panic!("{path}")).contents.as_str()
+    };
+    let policy: serde_json::Value =
+        serde_json::from_str(file("cognate/forward-guard.json")).unwrap();
+    assert_eq!(policy["uploads"], serde_json::json!(["POST login"]));
+    let routes = policy["routes"].as_array().unwrap();
+    assert!(routes.iter().any(|r| r["id"] == "POST login"), "{policy}");
+    let php = file("cognate/php/cognate-bridge.php");
+    for line in [
+        "        'policy' => env('COGNATE_BRIDGE_FORWARD_POLICY') ?: [\n",
+        "            'uploads' => [\n                'POST login',\n            ],\n",
+        "'id' => 'POST login'",
+        "        'uploads' => env('COGNATE_BRIDGE_FORWARD_UPLOADS', ''),\n",
+    ] {
+        assert!(php.contains(line), "{line}: {php}");
+    }
+    let bridge = file("src/bridge.rs");
+    let built_in = ".forward_policy(include_str!(\"../cognate/forward-guard.json\"))";
+    assert!(bridge.contains(built_in), "{bridge}");
 }

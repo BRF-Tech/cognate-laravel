@@ -102,6 +102,25 @@ pub async fn route_check(request: Request, next: Next) -> laravel::Result<Respon
     Ok(response)
 }
 
+/// Outermost, behind the connector: what the app didn't read of a request's body is read before the
+/// answer goes out, or the connector, which may still send it, could lose the answer
+/// (`COGNATE_BRIDGE_FORWARD_MAX_BODY` bytes, for `COGNATE_BRIDGE_TIMEOUT`).
+#[middleware]
+pub async fn read_out(request: Request, next: Next) -> laravel::Result<Response> {
+    if !behind_connector() {
+        return Ok(next.run(request).await);
+    }
+    let (request, unread) = cognate::keep_unread(request);
+    let response = next.run(request).await;
+    let (max, within) = {
+        let config = laravel::config();
+        let bridge = config.section::<cognate::BridgeConfig>();
+        (bridge.forward_max_body, bridge.timeout)
+    };
+    unread.read_out(max, within).await;
+    Ok(response)
+}
+
 /// The global half: behind the connector, a request that names no route, before routing; then
 /// a request that names a route but met no route check. A request no route check met that Laravel
 /// Rust's router answered itself gets PHP's router's answer instead ([`router_answer`]). Every

@@ -25,8 +25,8 @@ type Directive struct {
 
 // The directive kinds.
 const (
-	// KindReroute: the request is PHP's (reason flash_pending); answered with an empty 409
-	// before the app's handler ran, or after its first validation refused a form.
+	// KindReroute: the request is PHP's (reason flash_pending or input); answered with an empty
+	// 409 before the app's handler ran, or after its first validation refused a form.
 	KindReroute = "reroute"
 	// KindError: the receiver refused the forward (code route_mismatch or table_unknown).
 	KindError = "error"

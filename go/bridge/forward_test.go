@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -171,6 +172,62 @@ func TestForwardRefusesBeforeSendingAnything(t *testing.T) {
 	answer.Body.Close()
 }
 
+func TestANamedRouteReplacesThePrefixList(t *testing.T) {
+	s := newStandin(t, false)
+	var refuse atomic.Bool
+	s.forward = func(w http.ResponseWriter, _ *http.Request, nonce string) {
+		status := http.StatusCreated
+		if refuse.Load() {
+			status = http.StatusConflict
+			w.Header().Set(HeaderCognateDirective, "refused")
+		}
+		w.Header().Set(HeaderSignature, s.key.Sign(ForwardResponsePayload(nonce, status)))
+		w.WriteHeader(status)
+	}
+	client := s.client(t, func(cfg *Config) { *cfg = cfg.ForwardingRoutes("POST posts") })
+
+	answer, err := client.ForwardRoute(context.Background(), browser("POST", "/posts", nil), visitor, "POST posts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer.Body.Close()
+	if answer.Status != http.StatusCreated {
+		t.Errorf("answered %d", answer.Status)
+	}
+	if got := envelopeOf(t, s.seen()[0]); got != `{"context":{},"for":"203.0.113.9","host":"app.example.com","length":null,"proto":"https","route":"POST posts"}` {
+		t.Errorf("envelope %s", got)
+	}
+
+	// PHP's router finds the route, among the listed ones.
+	answer, err = client.ForwardRouter(context.Background(), browser("PATCH", "/posts", nil), visitor, "unmatched")
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer.Body.Close()
+	if got := envelopeOf(t, s.seen()[1]); got != `{"context":{},"fallback":"unmatched","for":"203.0.113.9","host":"app.example.com","length":null,"proto":"https"}` {
+		t.Errorf("envelope %s", got)
+	}
+
+	// PHP's refusal of the route is no answer to the browser.
+	refuse.Store(true)
+	_, err = client.ForwardRoute(context.Background(), browser("POST", "/posts", nil), visitor, "POST posts")
+	if _, invalid := errors.AsType[*InvalidResponseError](err); !invalid {
+		t.Errorf("a refused route: %v", err)
+	}
+
+	// A route that isn't listed, and the path without a route, never leave the app.
+	_, err = client.ForwardRoute(context.Background(), browser("GET", "/posts", nil), visitor, "GET|HEAD posts")
+	if _, config := errors.AsType[*ConfigError](err); !config {
+		t.Errorf("a route that isn't listed: %v", err)
+	}
+	if _, err = client.Forward(context.Background(), browser("POST", "/posts", nil), visitor); !isRefused(err, http.StatusNotFound) {
+		t.Errorf("the path without a route: %v", err)
+	}
+	if sent := len(s.seen()); sent != 3 {
+		t.Errorf("%d requests reached PHP", sent)
+	}
+}
+
 func isRefused(err error, status int) bool {
 	refused, ok := errors.AsType[*RefusedError](err)
 
@@ -179,7 +236,10 @@ func isRefused(err error, status int) bool {
 
 func TestForwardBodies(t *testing.T) {
 	s := newStandin(t, false)
-	client := s.client(t, func(cfg *Config) { cfg.Forward = []string{"/admin"} })
+	client := s.client(t, func(cfg *Config) {
+		cfg.Forward = []string{"/admin"}
+		cfg.ForwardGuard.Raw = []string{"POST /admin/upload"}
+	})
 	ctx := context.Background()
 	payload := bytes.Repeat([]byte("0123456789abcdef"), 5<<16)
 

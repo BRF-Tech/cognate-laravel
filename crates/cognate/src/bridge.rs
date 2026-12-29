@@ -945,6 +945,10 @@ pub struct SessionTouched {
     /// `{"op": "remembered", "kept", "login"}` first; `login` says the page asked.
     #[serde(default)]
     pub held: bool,
+    /// The session had nothing of [`SessionAsk::hold_for`] and was saved as without
+    /// [`SessionAsk::hold`]: no close follows. An older bridge package never says so, and holds it.
+    #[serde(default)]
+    pub released: bool,
     /// The session's CSRF token after that login, for what the page prints from then on.
     #[serde(default)]
     pub next_token: Option<String>,
@@ -970,6 +974,11 @@ pub struct SessionAsk<'a> {
     pub guard: Option<&'a str>,
     /// The session is opened and not saved: [`PhpBridge::session_close`] saves it once at the end.
     pub hold: bool,
+    /// Only with `hold`, for a page that writes nothing and may still leave the request to PHP: the
+    /// session is held only when it has one of these, and saved at once otherwise
+    /// ([`SessionTouched::released`]). `"flash"`: what it was flashed. `"previous"`: the page before
+    /// this one, for `url()->previous()` without a `Referer`. Empty: held whatever it has.
+    pub hold_for: &'a [&'a str],
     /// The flash keys the page reads.
     pub flash: &'a [&'a str],
     /// The keys the request may put or forget, and flash: PHP refuses one that isn't listed

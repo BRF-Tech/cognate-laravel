@@ -8,6 +8,7 @@ declare(strict_types=1);
 //
 //   php cases.php --mode=<name> --auth-session=yes|no --collect=yes|no --app=<dir> --database=<file> --php=<port>
 //     --log=<the PHP server's log> --secrets=<file> --program=<name>:<port>:<port without PHP>..
+//     [--left=<name>:<port of the program that leaves to PHP what it can't answer>..]
 
 const OWN_COOKIE = 'lodge-own';
 const SESSION_COOKIE = 'lodge-session';
@@ -25,9 +26,10 @@ final class Browser
 
     /**
      * @param  array<string, string>|null  $form
+     * @param  array{string, string}|null  $raw  the body as it is, after its type
      * @return array{status: int, location: string, kind: string, body: string, cookies: list<string>, xsrf: string}
      */
-    public function ask(int $port, string $page, bool $json = false, ?array $form = null, bool $keep = false, string $referer = ''): array
+    public function ask(int $port, string $page, bool $json = false, ?array $form = null, bool $keep = false, string $referer = '', ?array $raw = null): array
     {
         $headers = ['Host: localhost', 'User-Agent: lodge', 'Expect:', 'Accept: '.($json ? 'application/json' : 'text/html')];
         if ($referer !== '') {
@@ -40,6 +42,9 @@ final class Browser
         curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => 30, CURLOPT_PROXY => '']);
         if ($form !== null) {
             curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($form));
+        }
+        if ($raw !== null) {
+            curl_setopt_array($curl, [CURLOPT_POSTFIELDS => $raw[1], CURLOPT_HTTPHEADER => ["Content-Type: $raw[0]", ...$headers]]);
         }
         $answer = curl_exec($curl);
         if ($answer === false) {
@@ -79,7 +84,7 @@ final class Browser
     }
 }
 
-$options = getopt('', ['mode:', 'auth-session:', 'collect:', 'app:', 'database:', 'php:', 'log:', 'secrets:', 'program:']);
+$options = getopt('', ['mode:', 'auth-session:', 'collect:', 'app:', 'database:', 'php:', 'log:', 'secrets:', 'program:', 'left:']);
 $mode = $options['mode'];
 $authed = $options['auth-session'] === 'yes';
 $php = (int) $options['php'];
@@ -640,6 +645,46 @@ foreach ($bad as [$name, $spoil]) {
         }
     }
 }
+// A file of the disk Laravel serves, through a signed URL, and with arrays where the URL has text.
+$file = 'storage/app/private/signed.txt';
+$bases = [$options['app']];
+foreach ($programs as $program => [$port]) {
+    $bases[] = dirname($options['app'])."/run-$program-$port";
+}
+foreach ($bases as $base) {
+    if (! is_dir(dirname("$base/$file"))) {
+        mkdir(dirname("$base/$file"), recursive: true);
+    }
+    file_put_contents("$base/$file", 'signed');
+}
+$signed = fn (string $query): string => "/storage/signed.txt?$query".($query === '' ? '' : '&').'signature='.hash_hmac('sha256', rtrim("/storage/signed.txt?$query", '?'), getenv('APP_KEY'));
+$until = 'expires='.(time() + 3600);
+// Laravel before 13.7 reads an array in another way, and the programs are generated from a later one.
+$urls = file_get_contents($options['app'].'/vendor/laravel/framework/src/Illuminate/Routing/UrlGenerator.php');
+$strict = str_contains($urls, '! is_string($signature)') && str_contains($urls, '! is_string($expires)');
+foreach ([
+    'signed' => [$signed($until), 200],
+    'signed, for ever' => [$signed(''), 200],
+    'expired' => [$signed('expires=1'), 404],
+    'without a signature' => ["/storage/signed.txt?$until", 404],
+    'a list as the upload' => [$signed("$until&upload[]=1"), 200],
+    'an upload' => [$signed("$until&upload=1"), 404],
+    ...$strict ? [
+        'a list as the signature' => ["/storage/signed.txt?$until&signature[]=x", 404],
+        'an array as the signature' => ["/storage/signed.txt?$until&signature[a]=1", 404],
+        'the signature, then a list' => [$signed($until).'&signature[]=x', 404],
+        'a list as the expiry, signed' => [$signed('expires[]=9999999999'), 404],
+        'an array as the expiry, signed' => [$signed('expires[a]=9999999999'), 404],
+    ] : [],
+] as $case => [$page, $status]) {
+    $want = null;
+    foreach (['php' => [$php]] + $programs as $program => [$port]) {
+        $answer = (new Browser)->ask($port, $page);
+        $got = [$answer['status'], $status === 200 ? $answer['body'] : ''];
+        $want ??= $got;
+        $check($got === $want && $got[0] === $status, "a served file, $case, $program: ".json_encode($got).', PHP '.json_encode($want));
+    }
+}
 // A session that lost its login and keeps the hash of an earlier one: AuthenticateSession ends it.
 foreach ([['/', false], ['/desk', false], ['/me', true], ['/back', false], ['/resume', false]] as [$page, $json]) {
     $want = null;
@@ -771,6 +816,153 @@ foreach ($programs as $program => [, $off]) {
             $forget($email);
         }
     }
+}
+
+// What a program can't answer is PHP's in the one generated to leave it there, and 501 in the other.
+foreach ((array) ($options['left'] ?? []) as $program) {
+    [$name, $port] = explode(':', $program);
+    $asked = ['php' => $php, 'left' => (int) $port, 'stub' => $programs[$name][0]];
+    foreach ([
+        'a login' => [$states[4], '/login', ['password' => 'password'], 200],
+        'a login, remembered' => [$states[4], '/login', ['password' => 'password', 'remember' => '1'], 200],
+        'a wrong password' => [$states[4], '/login', ['password' => 'wrong'], 401],
+        'no password' => [$states[4], '/login', [], 401],
+        'another token' => [$states[4], '/login', ['password' => 'password', '_token' => 'another'], 401],
+        'a login of a member who is in' => [$states[0], '/login', ['password' => 'password'], 200],
+        'a logout' => [$states[0], '/logout', [], 401],
+        'a logout of a guest' => [$states[4], '/logout', [], 401],
+    ] as $case => [$state, $page, $form, $after]) {
+        $got = [];
+        foreach ($asked as $who => $at) {
+            [$browser, $email, $id] = $visitor($state);
+            $form += ['_token' => ''];
+            $token = $form['_token'] ?: $open($browser->cookies['XSRF-TOKEN']);
+            $got[$who] = $plain($browser->ask($at, $page, form: ['_token' => $token, 'email' => $email] + $form, keep: true), $email, $id);
+            if ($who !== 'stub') {
+                $me = $browser->ask($at, '/me', true)['status'];
+                $check($me === $after, "$case, $name, $who: then /me answers $me");
+            }
+            $forget($email);
+        }
+        $check($got['left'] === $got['php'], "$case, $name: {$short($got['left'])}, PHP {$short($got['php'])}");
+        if (in_array($case, ['a login', 'a logout'], true)) {
+            $check($got['stub']['status'] === 501, "$case, $name without its routes left to PHP: {$short($got['stub'])}");
+        }
+    }
+    // A page of the app's own whose view stops at what only PHP prints: PHP answers it, once.
+    $got = [];
+    foreach (['php' => $php, 'left' => (int) $port] as $who => $at) {
+        [$browser, $email, $id] = $visitor($states[0]);
+        $db->prepare('update users set name = ? where email = ?')->execute(['界界界', $email]);
+        $from = $logged();
+        $got[$who] = $plain($browser->ask($at, '/desk', keep: true), $email, $id);
+        // $calls waits for the last line of PHP's log.
+        $calls($from);
+        $whole = substr_count(file_get_contents($options['log'], offset: $from), '/_cognate-bridge/forward/desk');
+        $check($whole === ($who === 'left' ? 1 : 0), "a page that stops in its view, $name, $who: PHP answered $whole forwarded requests");
+        $me = $browser->ask($at, '/me', true)['status'];
+        $check($me === 200, "a page that stops in its view, $name, $who: then /me answers $me");
+        $forget($email);
+    }
+    $check($got['left'] === $got['php'] && str_contains($got['php']['body'], '界界界'), "a page that stops in its view, $name: {$short($got['left'])}, PHP {$short($got['php'])}");
+    // That page holds the session only for what PHP would miss: a flash, and without a Referer the page before
+    // it. Otherwise it is one call, as any other page.
+    $wide = fn (string $email) => $db->prepare('update users set name = ? where email = ?')->execute(['界界界', $email]);
+    foreach ([
+        'nothing flashed' => [false, 'http://localhost/', '1+0'],
+        'nothing flashed, no Referer' => [false, '', '1+0 and 1 others'],
+        'a flash' => [true, 'http://localhost/', '1+0 and 1 others'],
+        'a flash, no Referer' => [true, '', '1+0 and 1 others'],
+    ] as $case => [$flashed, $referer, $held]) {
+        foreach ([false, true] as $stops) {
+            $what = "a page that may stop, $case, ".($stops ? 'and does' : "and doesn't").", $name";
+            $got = [];
+            foreach (['php' => $php, 'left' => (int) $port] as $who => $at) {
+                [$browser, $email, $id] = $visitor($states[0]);
+                // The page before this one, whatever the login asked for.
+                $browser->ask($php, '/keys', keep: true);
+                $before = json_decode($store($browser, 'dump'), true)['previous']['url'] ?? null;
+                $check($before === 'http://localhost/keys', "$what: the page before is ".json_encode($before));
+                if ($flashed) {
+                    $tamper('flash')($browser);
+                }
+                if ($stops) {
+                    $wide($email);
+                }
+                $from = $logged();
+                $first = $plain($browser->ask($at, '/desk', keep: true, referer: $referer), $email, $id);
+                $made = $calls($from);
+                if ($who === 'left') {
+                    // One that stops saves nothing after the touch: PHP answers it.
+                    $check($made === ($stops ? '1+0' : $held), "$what: $made calls");
+                }
+                $dumped = json_decode($store($browser, 'dump'), true);
+                unset($dumped['token'], $dumped['row']);
+                $from = $logged();
+                $again = $plain($browser->ask($at, '/desk', keep: true), $email, $id);
+                $made = $calls($from);
+                if ($who === 'left' && ! $stops) {
+                    $check($made === '1+0', "$what, then once more: $made calls");
+                }
+                $got[$who] = [$first, $dumped, $again];
+                $forget($email);
+            }
+            $check($got['left'] === $got['php'], "$what: ".json_encode($got['left']).', PHP '.json_encode($got['php']));
+            $shown = ($flashed ? 'Seen once.' : 'nothing flashed').' From '.($referer === '' ? 'http://localhost/keys' : $referer).'</p>';
+            $check(str_contains($got['php'][0]['body'], $shown) === $stops && ! str_contains($got['php'][2]['body'], 'Seen once.'), "$what: PHP shows {$got['php'][0]['body']}");
+        }
+    }
+    // The app's own form: what its code reads as PHP does it answers. PHP answers the rest of the requests,
+    // which it gets once and whole, before the program asked for the session.
+    $box = function (array $fields): array {
+        $parts = array_map(fn ($name, $value) => "--Box\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n", array_keys($fields), $fields);
+
+        return ['multipart/form-data; boundary=Box', implode('', $parts)."--Box--\r\n"];
+    };
+    foreach ([
+        'a title' => [['title' => 'Bread'], false, 'Pinned: Bread'],
+        'no title' => [['title' => ''], false, 'The title field is required.'],
+        'a title in a multipart form' => [['title' => 'Bread'], true, 'Pinned: Bread'],
+        'no title in a multipart form' => [['title' => ''], true, 'The title field is required.'],
+    ] as $case => [$fields, $multipart, $shown]) {
+        $got = [];
+        foreach (['php' => $php, 'left' => (int) $port] as $who => $at) {
+            [$browser, $email, $id] = $visitor($states[0]);
+            $fields['_token'] = $open($browser->cookies['XSRF-TOKEN']);
+            $from = $logged();
+            $sent = $multipart
+                ? $browser->ask($at, '/board', keep: true, referer: 'http://localhost/board', raw: $box($fields))
+                : $browser->ask($at, '/board', form: $fields, keep: true, referer: 'http://localhost/board');
+            $made = $calls($from);
+            $lines = file_get_contents($options['log'], offset: $from);
+            $whole = substr_count($lines, '/_cognate-bridge/forward/board');
+            if ($who === 'left') {
+                $check($multipart ? $whole === 1 && $made === '0+0 and 1 others' : $whole === 0 && str_starts_with($made, '1+0'), "$case, $name: PHP answered $whole requests, $made calls");
+            }
+            $first = $browser->ask((int) $port, '/board', keep: true);
+            $again = $browser->ask((int) $port, '/board', keep: true);
+            $check(str_contains($first['body'], $shown) && ! str_contains($again['body'], $shown), "$case, $name, $who: the board shows it ".substr_count($first['body'], $shown).' and '.substr_count($again['body'], $shown).' times');
+            $got[$who] = [$plain($sent, $email, $id), $plain($first, $email, $id)];
+            $forget($email);
+        }
+        $check($got['left'] === $got['php'], "$case, $name: {$short($got['left'][0])}, PHP {$short($got['php'][0])}");
+    }
+    [$browser, $email] = $visitor($states[0]);
+    foreach (['{', '{"title": "Bread"', "{\"title\": \"\xFF\"}"] as $body) {
+        $from = $logged();
+        $refused = $browser->ask((int) $port, '/board', true, raw: ['application/json', $body]);
+        usleep(30_000);
+        $lines = file_get_contents($options['log'], offset: $from);
+        $check($refused['status'] === 400 && $lines === '', "a body that isn't JSON, $name: {$short($refused)}, PHP's log: $lines");
+    }
+    $forget($email);
+    // The page at the same path stays the program's.
+    [$browser, $email] = $visitor($states[4]);
+    $from = $logged();
+    $page = $browser->ask((int) $port, '/login');
+    $made = $calls($from);
+    $check($page['status'] === 200 && $made === '1+0', "the page of the login, $name: {$short($page)}, $made calls");
+    $forget($email);
 }
 
 echo "$mode: $done checks passed, ".count($failures)." failed\n";

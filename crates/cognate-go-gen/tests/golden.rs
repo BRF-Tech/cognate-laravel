@@ -178,6 +178,8 @@ fn options(fixture: &str) -> Options {
         cognate: cognate_gen::ir::CognateDep::default(),
         decisions: Some(fixtures.join("decisions.json")).filter(|p| p.is_file()),
         php_session: fixture == "lodge-app",
+        untranslated: cognate_gen::Untranslated::Stub,
+        php: None,
         diff: Some(fixtures.join("diff.json")).filter(|p| p.is_file()),
     }
 }
@@ -2009,7 +2011,7 @@ fn a_job_that_cannot_be_sent_stops_the_request_first() {
             .unwrap_or_else(|| panic!("no unit {id}"));
         let stops = unit["details"]["stops_after_write"].to_string();
         assert!(
-            stops.contains("app/Jobs/NotifyPartner.php:38: an HTTP client response"),
+            stops.contains("app/Jobs/NotifyPartner.php:38: a URL with a `{name}` in it"),
             "{id}: {stops}"
         );
     }
@@ -8579,4 +8581,369 @@ fn a_page_reads_the_user_of_phps_session() {
         checks: "ChecksPassword: true",
     }
     .check(&|| options("diff-app"));
+}
+
+/// A route that isn't translated, or may stop at some request, is PHP's from the start; the page
+/// at the same path stays the app's.
+#[test]
+fn what_may_answer_501_is_left_to_php() {
+    let mut opts = options("lodge-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let (facts, db) = cognate_gen::load(&opts).unwrap();
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generated = cognate_go_gen::generate(&opts, facts, db, &target).unwrap();
+    let left = generated.report.routes.php.clone().expect("routes.php");
+    for id in ["route:POST login", "route:POST logout"] {
+        let unit = generated.report.units.iter().find(|u| u.id == id);
+        let unit = unit.unwrap_or_else(|| panic!("{id}"));
+        assert_eq!(unit.status, cognate_gen::report::Status::Forwarded, "{id}");
+        assert!(unit.reasons[0].starts_with("PHP answers it: "), "{unit:?}");
+    }
+    assert!(left.routes >= 2, "{left:?}");
+    assert!(left.may_answer_501.is_empty(), "{left:?}");
+    for id in ["POST board", "POST board/full"] {
+        assert!(left.looked_at.iter().any(|l| l == id), "{left:?}");
+    }
+    let file = |path: &str| {
+        let file = generated.files.iter().find(|f| f.path == path);
+        file.unwrap_or_else(|| panic!("{path}")).contents.as_str()
+    };
+    let php = file("cognate/php/cognate-bridge.php");
+    for id in ["POST login", "POST logout", "GET|HEAD login", "POST board"] {
+        assert!(php.contains(&format!("            '{id}',\n")), "{php}");
+    }
+    let routes = file("bridgeapp/phproutes.go");
+    let row = |id: &str| {
+        let name = format!("ID: \"{id}\"");
+        let row = routes.lines().find(|l| l.contains(&name));
+        row.unwrap_or_else(|| panic!("{id}: {routes}"))
+    };
+    assert!(row("POST login").ends_with("PHP: true},"), "{routes}");
+    assert!(!row("GET|HEAD login").contains("PHP: true"), "{routes}");
+    assert!(row("POST board").ends_with("LookedAt: true},"), "{routes}");
+    assert!(routes.contains(":= inputs.Judge"), "{routes}");
+    // A disk's upload takes any body, and PHP has no permission for one.
+    assert!(!row("PUT storage/{path}").contains("LookedAt"), "{routes}");
+}
+
+#[test]
+fn a_value_only_php_can_judge_is_looked_for_before_the_route_runs() {
+    /// The routes, each with a check the look has for it.
+    type Checks = &'static [(&'static str, &'static str)];
+    const CHECKS: [(&str, Checks, &[&str]); 2] = [
+        (
+            "routes-app",
+            &[
+                (
+                    "GET|HEAD api/pages/books",
+                    "php.InputInteger(php.InputOpt(r, \"per_page\"), 15)",
+                ),
+                (
+                    "POST api/hampers/crew",
+                    "ids(php.InputRaw(valid, \"skills\", true))",
+                ),
+                (
+                    "POST api/hampers/seal",
+                    "password(php.InputRaw(valid, \"word\", true))",
+                ),
+                (
+                    "POST api/parcels",
+                    "aCase(php.InputRaw(valid, \"state\", true), ",
+                ),
+            ],
+            // Its text is trimmed: the look doesn't have the value the column gets.
+            &["POST api/hampers/pack"],
+        ),
+        (
+            "keyed-app",
+            &[(
+                "GET|HEAD api/posts-by-id/{post}",
+                "key(r, leftRoutes().Parameter(r.Request, id, \"post\"), 64, \"eq\")",
+            )],
+            &[],
+        ),
+    ];
+    for (fixture, checks, left_out) in CHECKS {
+        let mut opts = options(fixture);
+        opts.untranslated = cognate_gen::Untranslated::Php;
+        let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
+        let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
+        // Two of its routes share a router order, which no app's do.
+        for (i, r) in facts["laravel"]["routes"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .enumerate()
+        {
+            r["order"] = serde_json::json!(i);
+        }
+        let dir = tempfile::tempdir().unwrap();
+        opts.php_facts = dir.path().join("php-facts.json");
+        std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+        let (facts, db) = cognate_gen::load(&opts).unwrap();
+        let target = cognate_go_gen::LaravelGo::new(None);
+        let generated = cognate_go_gen::generate(&opts, facts, db, &target).unwrap();
+        let left = generated.report.routes.php.clone().expect("routes.php");
+        let file = generated
+            .files
+            .iter()
+            .find(|f| f.path == "bridgeapp/phproutes.go");
+        let routes = &file.unwrap().contents;
+        // An error PHP raises at one field, as for a key that wasn't sent, doesn't end the look at
+        // the others.
+        for line in routes.lines().filter(|l| l.contains("](valid, ")) {
+            let start = line.trim_start();
+            assert!(start.starts_with("if err := php.Asked(func() { "), "{line}");
+        }
+        for (id, check) in checks {
+            assert!(left.looked_at.iter().any(|l| l == id), "{id}: {left:?}");
+            let arm = routes.split(&format!("\tcase \"{id}\":\n")).nth(1);
+            let arm = arm
+                .unwrap_or_else(|| panic!("{id}"))
+                .split("\n\tcase ")
+                .next();
+            assert!(arm.unwrap().contains(check), "{id}: {arm:?}");
+        }
+        for id in left_out {
+            assert!(
+                left.translated.iter().any(|r| r.route == *id),
+                "{id}: {left:?}"
+            );
+        }
+    }
+}
+
+/// An input that refuses every request before its rules run has no rules in the code: the look at
+/// its route's requests has none to run.
+#[test]
+fn an_input_without_rules_has_none_to_judge() {
+    let mut opts = options("yard-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let (facts, db) = cognate_gen::load(&opts).unwrap();
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generated = cognate_go_gen::generate(&opts, facts, db, &target).unwrap();
+    let inputs = "inputs/yard_controller_inputs.go";
+    let file = generated.files.iter().find(|f| f.path == inputs).unwrap();
+    let mut judges = 0;
+    for line in file.contents.lines() {
+        let line = line.trim();
+        if let Some((rules, _)) = line
+            .strip_prefix("return ")
+            .and_then(|l| l.split_once(".Judge("))
+        {
+            assert!(
+                file.contents.contains(&format!("\nvar {rules} = ")),
+                "{rules}"
+            );
+        }
+        judges += usize::from(line.starts_with("func Judge"));
+    }
+    assert!(judges > 0, "{}", file.contents);
+}
+
+/// The setting that names a query's connection is the same for every request: with PHP behind the
+/// app it is checked once, when the app starts, and leaves no route to PHP.
+#[test]
+fn a_connections_setting_is_checked_at_the_start() {
+    let mut opts = options("run-app");
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generate = |opts: &cognate_gen::Options| {
+        let (facts, db) = cognate_gen::load(opts).unwrap();
+        cognate_go_gen::generate(opts, facts, db, &target).unwrap()
+    };
+    let stubs = generate(&opts);
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let generated = generate(&opts);
+    let checked = |g: &cognate_gen::Generated| {
+        let app = g.files.iter().find(|f| f.path == "bootstrap/app.go");
+        app.unwrap().contents.contains(
+            "php.StartConnection(env, \"tenancy.database.central_connection\", \"DB_CONNECTION\", ",
+        )
+    };
+    assert!(checked(&generated));
+    assert!(!checked(&stubs));
+    let left = generated.report.routes.php.clone().expect("routes.php");
+    for route in &left.translated {
+        for why in &route.why {
+            assert!(!why.contains("the connection `config("), "{route:?}");
+        }
+    }
+}
+
+/// The jobs of the routes the app answers are looked at when it starts, so the queue leaves none of
+/// them to PHP. Without PHP each request looks itself.
+#[test]
+fn a_queue_is_checked_at_the_start() {
+    let mut opts = options("tx-app");
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generate = |opts: &cognate_gen::Options| {
+        let (facts, db) = cognate_gen::load(opts).unwrap();
+        cognate_go_gen::generate(opts, facts, db, &target).unwrap()
+    };
+    let stubs = generate(&opts);
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let generated = generate(&opts);
+    let checked = |g: &cognate_gen::Generated| {
+        let app = g.files.iter().find(|f| f.path == "bootstrap/app.go");
+        app.unwrap()
+            .contents
+            .contains("php.StartQueue(app, php.QueueSite{")
+    };
+    assert!(checked(&generated));
+    assert!(!checked(&stubs));
+    let left = generated.report.routes.php.clone().expect("routes.php");
+    for route in &left.translated {
+        for why in &route.why {
+            assert!(!why.contains("queue readiness"), "{route:?}");
+        }
+    }
+}
+
+/// A route whose code depends on the PHP version is PHP's when the app may run several. With the
+/// version told it is the app's, once PHP says that it runs that one.
+#[test]
+fn a_told_php_version_gives_its_routes_back() {
+    let mut opts = options("events-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    // Its rates as integers: a float may be too large for the JSON on any version.
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    let file = app.join("app/Http/Controllers/PaymentController.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = "(float $m): float => round(";
+    assert_eq!(source.matches(old).count(), 1);
+    let source = source.replace(old, "(float $m): int => (int) round(");
+    std::fs::write(&file, source).unwrap();
+    opts.app_dir = app;
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generate = |opts: &cognate_gen::Options| {
+        let (facts, db) = cognate_gen::load(opts)?;
+        cognate_go_gen::generate(opts, facts, db, &target)
+    };
+    let any = generate(&opts).unwrap();
+    let left = any.report.routes.php.clone().expect("routes.php");
+    let rates = |routes: &[cognate_gen::report::RouteWhy]| {
+        routes.iter().any(|r| r.route.ends_with(" api/rates"))
+    };
+    assert!(rates(&left.translated), "{left:?}");
+    assert!(left.of_version.is_empty() && left.version.is_none());
+    opts.php = Some((8, 4));
+    let told = generate(&opts).unwrap();
+    let left = told.report.routes.php.clone().expect("routes.php");
+    assert!(!rates(&left.translated), "{left:?}");
+    assert!(rates(&left.of_version), "{left:?}");
+    assert!(left.looked_at.iter().any(|r| r.ends_with(" api/rates")));
+    let file = |g: &cognate_gen::Generated| {
+        let file = g.files.iter().find(|f| f.path == "bridgeapp/phproutes.go");
+        file.unwrap().contents.clone()
+    };
+    assert!(!file(&any).contains("ofVersion"));
+    for part in [
+        "bridge.PHPVersion{Minor: \"8.4\"}",
+        "if unproven(r, id) || php.Stops(",
+        "if refused(r) {",
+    ] {
+        assert!(file(&told).contains(part), "{part}");
+    }
+    // The app's own range has to admit it.
+    opts.php = Some((8, 2));
+    let refused = generate(&opts).err().unwrap().to_string();
+    assert!(refused.contains("--php=8.2"), "{refused}");
+}
+
+/// What PHP's float past 64 bits comes to is raised where it is an error of PHP's: PostgreSQL
+/// refuses it, or an `int` parameter does.
+#[test]
+fn a_sum_past_64_bits_is_phps_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("flow-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    let file = app.join("app/Services/PermitDesk.php");
+    let source = std::fs::read_to_string(&file).unwrap();
+    let old = "        $permit->increment('uses');\n";
+    assert_eq!(source.matches(old).count(), 1);
+    opts.app_dir = app;
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generated = |new: &str| {
+        let spend = "    private function spend(Permit $permit, int $by): void\n    {\n        $permit->update(['state' => 'spent']);\n    }\n}\n";
+        let at = source.trim_end().strip_suffix('}').unwrap();
+        std::fs::write(&file, format!("{}{spend}", at.replace(old, new))).unwrap();
+        let out = {
+            let (facts, db) = cognate_gen::load(&opts).unwrap();
+            cognate_go_gen::generate(&opts, facts, db, &target).unwrap()
+        };
+        let files = out.files.into_iter().map(|f| f.contents);
+        files
+            .filter(|f| f.contains("fn ") || f.contains("func "))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let row_first = generated(old);
+    let (update, sum) = ("php.Adding(\"uses\"", "php.ColumnAdd(");
+    for part in [update, sum] {
+        assert!(row_first.contains(part), "{part}: {row_first}");
+    }
+    assert!(row_first.find(update).unwrap() < row_first.find(sum).unwrap());
+    let saved = generated(
+        "        $permit->uses += 1;\n        $permit->state = 'held';\n        $permit->save();\n",
+    );
+    assert!(saved.contains("php.SavedSum("), "{saved}");
+    let passed = generated(
+        "        $left = $owner->id - $permit->id;\n        if ($left !== 0) {\n            $this->spend($permit, $left);\n        }\n",
+    );
+    for part in [
+        "php.IntPassed(",
+        "PermitDesk::spend(): Argument #2 ($by) must be of type int, float given",
+    ] {
+        assert!(passed.contains(part), "{part}: {passed}");
+    }
+    let given = generated("        $this->spend($permit, -$owner->id);\n");
+    assert!(given.contains("IntPassed("), "{given}");
+    let last = generated(
+        "        $permit->uses += 1;\n        $permit->save();\n        $permit->uses += 1;\n",
+    );
+    assert!(last.contains("php.ColumnAdd("), "{last}");
+}
+
+/// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into
+/// the PHP app's configuration.
+#[test]
+fn what_php_reads_of_a_request_is_built_in() {
+    let mut opts = options("lodge-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let (mut facts, db) = cognate_gen::load(&opts).unwrap();
+    facts.forward_guard = Some(serde_json::json!({
+        "headers": ["x-region"],
+        "uploads": ["POST login"],
+    }));
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generated = cognate_go_gen::generate(&opts, facts, db, &target).unwrap();
+    let file = |path: &str| {
+        let file = generated.files.iter().find(|f| f.path == path);
+        file.unwrap_or_else(|| panic!("{path}")).contents.as_str()
+    };
+    let policy: serde_json::Value =
+        serde_json::from_str(file("cognate/forward-guard.json")).unwrap();
+    assert_eq!(policy["uploads"], serde_json::json!(["POST login"]));
+    let routes = policy["routes"].as_array().unwrap();
+    assert!(routes.iter().any(|r| r["id"] == "POST login"), "{policy}");
+    let php = file("cognate/php/cognate-bridge.php");
+    for line in [
+        "        'policy' => env('COGNATE_BRIDGE_FORWARD_POLICY') ?: [\n",
+        "            'uploads' => [\n                'POST login',\n            ],\n",
+        "'id' => 'POST login'",
+        "        'uploads' => env('COGNATE_BRIDGE_FORWARD_UPLOADS', ''),\n",
+    ] {
+        assert!(php.contains(line), "{line}: {php}");
+    }
+    let bridge = file("bridgeapp/bridge.go");
+    for line in [
+        "const policy = \"",
+        "bridge.ConfigFrom(env).ForwardingRoutes(left...).ForwardingPolicy(policy)",
+    ] {
+        assert!(bridge.contains(line), "{line}: {bridge}");
+    }
 }

@@ -150,6 +150,8 @@ pub fn analyze(facts: &Facts) -> Served {
                     public,
                     upload_from_input: rules.upload_from_input,
                     expires_fallback: rules.expires_fallback,
+                    signature_must_be_text: rules.signature_must_be_text,
+                    expires_must_be_text: rules.expires_must_be_text,
                 });
             }
             Err((file, why)) => {
@@ -307,41 +309,76 @@ struct Rules {
     /// `signatureHasNotExpired()` reads `expires` from the raw query string when the cleaned
     /// query has none.
     expires_fallback: bool,
+    /// `hasCorrectSignature()` refuses a `signature` that isn't a string, instead of casting it.
+    signature_must_be_text: bool,
+    /// `signatureHasNotExpired()` refuses an `expires` that isn't a string.
+    expires_must_be_text: bool,
     evidence: String,
 }
 
 impl Rules {
+    /// The rules in `ServeFile.php` and `UrlGenerator.php`.
+    fn of(serve: &str, url: &str) -> Self {
+        let upload_from_input = serve.contains("$request->boolean('upload')");
+        let expires_fallback = url.contains("HeaderUtils::parseQuery");
+        Self {
+            upload_from_input,
+            expires_fallback,
+            signature_must_be_text: url.contains("! is_string($signature)"),
+            expires_must_be_text: url.contains("! is_string($expires)"),
+            evidence: format!(
+                "the app's vendor/laravel/framework reads `upload` from {} and {} `expires` in the raw query string",
+                if upload_from_input {
+                    "the input (`$request->boolean()`)"
+                } else {
+                    "the query string"
+                },
+                if expires_fallback {
+                    "falls back to"
+                } else {
+                    "doesn't fall back to"
+                }
+            ),
+        }
+    }
+
     fn read(facts: &Facts) -> Self {
         let read = |rel: &str| std::fs::read_to_string(facts.app_dir.join(rel)).ok();
         let serve = read("vendor/laravel/framework/src/Illuminate/Filesystem/ServeFile.php");
         let url = read("vendor/laravel/framework/src/Illuminate/Routing/UrlGenerator.php");
         match (serve, url) {
-            (Some(serve), Some(url)) => {
-                let upload_from_input = serve.contains("$request->boolean('upload')");
-                let expires_fallback = url.contains("HeaderUtils::parseQuery");
-                Self {
-                    upload_from_input,
-                    expires_fallback,
-                    evidence: format!(
-                        "the app's vendor/laravel/framework reads `upload` from {} and {} `expires` in the raw query string",
-                        if upload_from_input {
-                            "the input (`$request->boolean()`)"
-                        } else {
-                            "the query string"
-                        },
-                        if expires_fallback {
-                            "falls back to"
-                        } else {
-                            "doesn't fall back to"
-                        }
-                    ),
-                }
-            }
+            (Some(serve), Some(url)) => Self::of(&serve, &url),
             _ => Self {
                 upload_from_input: false,
                 expires_fallback: true,
+                signature_must_be_text: true,
+                expires_must_be_text: true,
                 evidence: "no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)".to_owned(),
             },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Rules;
+
+    #[test]
+    fn an_array_in_a_signed_url_is_read_as_the_apps_laravel_reads_it() {
+        // Laravel 13.6, 12.68 and 13.7.
+        for (signature, expires) in [(false, false), (true, false), (true, true)] {
+            let mut url = String::new();
+            if signature {
+                url.push_str("if (! is_string($signature)) { return false; }\n");
+            }
+            if expires {
+                url.push_str("if ($expires !== null && ! is_string($expires)) { return false; }\n");
+            }
+            let rules = Rules::of("$request->boolean('upload')", &url);
+            assert_eq!(
+                (rules.signature_must_be_text, rules.expires_must_be_text),
+                (signature, expires)
+            );
         }
     }
 }

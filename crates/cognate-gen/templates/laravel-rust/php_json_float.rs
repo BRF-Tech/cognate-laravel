@@ -71,6 +71,8 @@ pub const SQLITE_DATE_GAP: &str = "SQLite date cast outside Y-m-d or Y-m-d 00:00
 pub const SQLITE_TINY_GAP: &str = "SQLite tinyint(1) value outside INTEGER or NULL storage";
 /// What `crate::clock::out_of_range` says of a date near the end of the year 9999.
 pub const DATE_RANGE_GAP: &str = "a date beyond the years -9999..9999 isn't translated";
+pub const JSON_NUMBER_GAP: &str =
+    "a JSON number past a float's range, which PHP reads as INF, isn't used";
 
 /// Why the probe stopped, with unrelated serialization errors left to the writer.
 #[derive(Debug)]
@@ -102,6 +104,7 @@ impl serde::ser::Error for ProbeError {
             SQLITE_DATE_GAP => ProbeError::SqliteDate,
             SQLITE_TINY_GAP => ProbeError::SqliteTiny,
             DATE_RANGE_GAP => ProbeError::DateRange,
+            JSON_NUMBER_GAP => ProbeError::NotFinite,
             _ => ProbeError::Other,
         }
     }

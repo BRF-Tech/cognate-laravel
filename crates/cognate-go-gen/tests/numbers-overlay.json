@@ -1,0 +1,6 @@
+{
+  "Replace": {
+    "php/numbers.go": "../../../templates/laravel-go/php/numbers.go",
+    "phprt/numbers_test.go": "../../numbers_test.go"
+  }
+}

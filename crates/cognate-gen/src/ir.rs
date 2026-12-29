@@ -127,6 +127,9 @@ pub struct App {
     pub flash_readers: Vec<FlashReader>,
     /// The `web` pages that may write PHP's session (`flash.rs`).
     pub session_writers: Vec<SessionWriter>,
+    /// The `web` pages that write nothing there, and may stop and leave the request to PHP
+    /// (`php_routes.rs`): the touch holds the session only for what PHP would miss then.
+    pub session_stops: Vec<SessionWriter>,
     /// Sanctum's personal access tokens, where the generated app issues or reads them.
     pub tokens: Option<crate::body::login::Tokens>,
     /// The `web` routes that validate the request before anything else.
@@ -154,6 +157,7 @@ impl App {
         app.dispatchers = self.rust_order.dispatchers.clone();
         app.flash_readers = self.rust_order.flash_readers.clone();
         app.session_writers = self.rust_order.session_writers.clone();
+        app.session_stops = self.rust_order.session_stops.clone();
         app.validates_first = self.rust_order.validates_first.clone();
         app
     }
@@ -457,6 +461,8 @@ pub struct BridgeWiring {
     /// `session_write`: the PHP session keys translated handlers write through the bridge, each
     /// with the `file:line`s that write it (`cognate-bridge.session.keys`, the allow list).
     pub session_keys: Vec<(String, Vec<String>)>,
+    /// A translated handler writes PHP's session: one that only gives it another ID has no key.
+    pub session_writes: bool,
     /// The flash keys the generated app writes to PHP's session and reads from it
     /// (`cognate-bridge.session.flash`); the old input and the messages need no entry.
     pub session_flash: Vec<String>,
@@ -466,6 +472,52 @@ pub struct BridgeWiring {
     pub php_session: bool,
     /// The user PHP's session names, for the `web` routes that read who is logged in.
     pub session_user: Option<SessionUser>,
+    /// Every route of the PHP app, when some are left to PHP (`php_routes.rs`); else none.
+    pub routes: Vec<FrontRoute>,
+    /// What the code of each route with [`FrontRoute::looked_at`] asks of the input, by its ID.
+    pub asks: std::collections::BTreeMap<String, crate::asks::Asks>,
+    /// The settings that name the database connection of generated queries, which the app checks
+    /// once when it starts (`php_routes.rs`): one it doesn't set up stops the start, so no request
+    /// meets it. Empty where the app answers 501 instead.
+    pub start_connections: Vec<String>,
+    /// What may answer 501 is PHP's (`Untranslated::Php`): what a service may stop at is looked for
+    /// in its own code (`service_stops.rs`), and what only the environment decides is checked when
+    /// the app starts.
+    pub leaves_routes: bool,
+    /// The writes that leave nothing PHP would see when it takes the request over
+    /// (`untraced.rs`), where some routes are left to PHP.
+    pub untraced: std::collections::BTreeSet<crate::untraced::Write>,
+    /// The PHP version the app was generated for (`Options::php`), such as `8.4`.
+    pub php: Option<String>,
+    /// What the PHP routes read of a forwarded request that has to be listed, as JSON
+    /// (`cognate/forward-guard.json`); `None` from php-facts that don't say.
+    pub forward_policy: Option<String>,
+}
+
+/// A route of the PHP app, as the generated app looks at it before its own router
+/// (`cognate::FrontRoute`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FrontRoute {
+    /// `connector::route_id`.
+    pub id: String,
+    pub methods: Vec<String>,
+    pub scheme: Option<String>,
+    pub regex: String,
+    pub host_regex: Option<String>,
+    pub approx: bool,
+    /// PHP answers it.
+    pub php: bool,
+    /// The app answers it, and PHP's list has it too: PHP gets some of its requests, or it shares
+    /// a path with one PHP gets requests of.
+    pub shared: bool,
+    /// The app answers it, but for the requests whose input only PHP can judge (`asks.rs`).
+    pub looked_at: bool,
+    /// Its code may stop where only PHP knows the answer: PHP then answers the request from the
+    /// start, when it did nothing yet (`target/marks.rs`).
+    pub stops: bool,
+    /// Its code does what one PHP version does (`Options::php`): the app looks at its requests, and
+    /// PHP gets them until it says that it runs that version.
+    pub of_version: bool,
 }
 
 /// The Laravel Rust app's own `guest`, for a home other than `/`: a [`MiddlewareRef::Stub`].
@@ -492,12 +544,24 @@ pub struct Verified {
 }
 
 impl BridgeWiring {
+    /// Whether the app looks at some requests' input before its code runs
+    /// ([`FrontRoute::looked_at`]).
+    pub fn looks(&self) -> bool {
+        self.routes.iter().any(|r| r.looked_at)
+    }
+
     pub fn is_used(&self) -> bool {
+        self.is_needed() || !self.routes.is_empty()
+    }
+
+    /// Whether the app can't start without PHP's address. The routes left to PHP don't ask for it:
+    /// without it they answer 501.
+    pub fn is_needed(&self) -> bool {
         !self.forward.is_empty()
             || self.tenant
             || !self.adapters.is_empty()
             || !self.guards.is_empty()
-            || !self.session_keys.is_empty()
+            || self.session_writes
             || self.end_tenant
             || self.php_session
     }
@@ -512,7 +576,7 @@ impl BridgeWiring {
             || self.tenant
             || self.queue_tenant
             || !self.guards.is_empty()
-            || !self.session_keys.is_empty()
+            || self.session_writes
             || self.end_tenant
             || self.php_session
     }
@@ -550,6 +614,11 @@ pub struct ServedDisk {
     /// The app's Laravel reads `expires` from the raw query string when the cleaned query has
     /// none.
     pub expires_fallback: bool,
+    /// The app's Laravel refuses a `signature` that isn't a string, where earlier releases cast it.
+    pub signature_must_be_text: bool,
+    /// The app's Laravel refuses an `expires` that isn't a string, where earlier releases compare
+    /// it to the time.
+    pub expires_must_be_text: bool,
 }
 
 /// A `Route::redirect('/from', '/to', $status)` route: its handler answers as PHP's
@@ -1175,6 +1244,8 @@ pub struct RustOrder {
     pub flash_readers: Vec<FlashReader>,
     /// [`App::session_writers`] for this registration.
     pub session_writers: Vec<SessionWriter>,
+    /// [`App::session_stops`] for this registration.
+    pub session_stops: Vec<SessionWriter>,
     /// [`App::validates_first`] for this registration.
     pub validates_first: Vec<ValidatesFirst>,
 }

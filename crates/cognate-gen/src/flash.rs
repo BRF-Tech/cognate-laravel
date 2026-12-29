@@ -184,7 +184,8 @@ pub fn writers(input: &Inputs<'_>) -> Vec<ir::SessionWriter> {
     out
 }
 
-fn leaves_session(app_fns: &[AppFn], stmts: &[S]) -> bool {
+/// Whether the statements, or an app function they call, may leave something in PHP's session.
+pub(crate) fn leaves_session(app_fns: &[AppFn], stmts: &[S]) -> bool {
     let mut found = false;
     let mut seen = BTreeSet::new();
     let mut bodies = vec![stmts];

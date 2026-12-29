@@ -64,6 +64,8 @@ fn a_relation_by_a_key_that_may_be_null_finds_no_row_by_a_null() {
                 cognate: Default::default(),
                 decisions: None,
                 php_session: false,
+                untranslated: cognate_gen::Untranslated::Stub,
+                php: None,
                 diff: None,
             };
             let rust = cognate_gen::generate(&options).unwrap();

@@ -74,6 +74,13 @@ func New(cfg Config, appKey string) (*Client, error) {
 	if cfg.ForwardMaxConcurrency <= 0 {
 		cfg.ForwardMaxConcurrency = defaults.ForwardMaxConcurrency
 	}
+	if err := cfg.ForwardGuard.load(appKey); err != nil {
+		return nil, err
+	}
+	if len(cfg.Forward)+len(cfg.ForwardRoutes) > 0 {
+		cfg.ForwardGuard.warnMissing()
+	}
+	cfg.ForwardGuard.Uploads = append(cfg.ForwardGuard.Uploads[:len(cfg.ForwardGuard.Uploads):len(cfg.ForwardGuard.Uploads)], "POST "+Livewire(appKey)+"/upload-file", "POST /livewire/upload-file")
 	ep, err := parseEndpoint(cfg.URL, cfg.Host)
 	if err != nil {
 		return nil, err

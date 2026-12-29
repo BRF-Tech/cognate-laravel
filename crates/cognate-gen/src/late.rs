@@ -6,32 +6,88 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::body::{AppFn, Body};
-use crate::ir::{App, Driver, FieldType, Model};
+use crate::body::{AppFn, Body, E, HParam, S, Translated, Ty};
+use crate::ir::{App, Driver, FieldType, Handler, Model};
 use crate::report::{Kind, Report, Status};
+use crate::service_stops::{Island, Services};
+use crate::sifted::{self, Sift};
+
+#[path = "late_texts.rs"]
+mod texts;
 
 /// The key of the reasons in a unit's `details`.
 pub const DETAIL: &str = "stops_after_write";
 
 /// What a statement of a body does, in order.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     /// It calls one of the app's functions, by its generated name.
     Call(String),
     /// It runs a member of the app's services.
     Service(String),
+    /// It takes what a member of the services returns, as text or (`json`) as an array.
+    Result { member: String, json: bool },
+    /// It runs PHP code over PHP's values, the services it calls apart.
+    Island(Island),
     /// It sends a queued job, by its name: on the `sync` queue it runs in the request.
     Job(String),
     /// It sends a request with Laravel's HTTP client.
     Http,
     /// It reads rows of a model, or of the relation `path` of one.
     Rows { model: String, path: String },
+    /// It compares a value, a `text` or any other one, with an integer column of `bits` bits.
+    Key { text: bool, bits: i64 },
+    /// It queries the connection the setting `key` names. `early`: as below.
+    Connection { key: String, early: bool },
     /// It may answer 501. `early`: the same check runs before the body's first write too.
-    Stop { why: String, early: bool },
+    Stop {
+        why: String,
+        early: bool,
+        proof: Proof,
+    },
+}
+
+/// Why a [`Step::Stop`] never happens, where the app leaves its routes to PHP.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Proof {
+    None,
+    /// Its values never get there.
+    Never,
+    /// The app runs on one PHP version, whose answer the code gives.
+    OneVersion,
+}
+
+impl Proof {
+    pub(crate) fn of(op: &str, args: &[E]) -> Self {
+        match op {
+            "int_arithmetic" if args.first().is_some_and(crate::int_range::stays) => Self::Never,
+            // Only a float is a key PHP's versions tell apart.
+            "json_get_key" | "json_index" if args.get(1).is_some_and(no_float) => Self::Never,
+            "json_int" | "float_text" | "opt_float_text" | "implode" | "json_get_key"
+            | "json_index" => Self::OneVersion,
+            _ => Self::None,
+        }
+    }
+}
+
+/// Whether `key` is text, an integer or null by its type.
+fn no_float(key: &E) -> bool {
+    match key {
+        E::Str(_) | E::Int(_) | E::Null | E::Locale | E::DefaultLocale | E::ToText(_) => true,
+        E::Var(_, ty) | E::Field(_, _, ty) => {
+            let ty = match ty {
+                Ty::Opt(ty) => &**ty,
+                ty => ty,
+            };
+            matches!(ty, Ty::Str | Ty::Int)
+        }
+        E::ToJson(x) | E::Some(x) => no_float(x),
+        _ => false,
+    }
 }
 
 /// A PHP statement of a body.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Part {
     pub line: u32,
     /// It may write, a call of one of the app's functions apart.
@@ -66,9 +122,7 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
         "int_arithmetic" => "an integer operation whose result may leave the integers",
         "in_array_loose" => "`in_array()` of two arrays without `strict`",
         "mb_strtolower" | "mb_strtoupper" => "a letter whose case PHP versions change differently",
-        "int_key" | "key_text" | "text_int_key" | "json_get_key" | "json_index" => {
-            "a key of another type than the code reads"
-        }
+        "int_key" | "key_text" | "text_int_key" | "json_get_key" | "json_index" => sifted::KEY,
         "where_opt_text" | "where_opt_int" | "where_opt_int_text" => {
             "a list where a query compares with one value"
         }
@@ -91,11 +145,15 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
     })
 }
 
-struct Look<'a> {
+pub(crate) struct Look<'a> {
     app: &'a App,
     /// Why the target's HTTP client may answer 501, if it may.
     http: Option<&'a str>,
     fns: BTreeMap<&'a str, &'a AppFn>,
+    /// Where the services may stop, when that is looked for.
+    services: Option<Services<'a>>,
+    /// The services' members whose numbers no body asks more of than INF answers.
+    unread: BTreeSet<String>,
 }
 
 /// What a walk through a body found.
@@ -108,6 +166,85 @@ struct Seen<'a> {
 }
 
 impl<'a> Look<'a> {
+    pub(crate) fn new(app: &'a App, http: Option<&'a str>) -> Self {
+        let services = app.bridge.leaves_routes.then(|| {
+            let mut islands = Vec::new();
+            for stmts in bodies(app) {
+                for step in crate::body::steps(stmts) {
+                    if let Step::Island(island) = step {
+                        islands.push(island);
+                    }
+                }
+            }
+            let mut services = Services::of(app, &islands);
+            for (island, texts) in texts::of_islands(app, &services) {
+                services.give(island, texts);
+            }
+            services
+        });
+        let unread = match &services {
+            Some(_) => crate::number_use::unread(&bodies(app)),
+            None => BTreeSet::new(),
+        };
+        Look {
+            app,
+            http,
+            fns: app.app_fns.iter().map(|f| (f.rust.as_str(), f)).collect(),
+            services,
+            unread,
+        }
+    }
+
+    pub(crate) fn app(&self) -> &'a App {
+        self.app
+    }
+
+    /// The app's function of that generated name.
+    pub(crate) fn function(&self, name: &str) -> Option<&'a AppFn> {
+        self.fns.get(name).copied()
+    }
+
+    /// Why `step` itself may stop, not what it calls.
+    pub(crate) fn reasons(&self, step: &Step) -> Vec<String> {
+        match step {
+            Step::Call(_) | Step::Job(_) => Vec::new(),
+            Step::Http => self.http.map(str::to_owned).into_iter().collect(),
+            Step::Service(_) | Step::Result { .. } | Step::Island(_) => self.service(step),
+            Step::Rows { model, path } => self.stored(model, path).into_iter().collect(),
+            Step::Key { text, bits } => sifted::key_stops(self.app.driver, *text, *bits)
+                .then(|| sifted::KEY.to_owned())
+                .into_iter()
+                .collect(),
+            Step::Connection { key, .. } => self.connection(key).into_iter().collect(),
+            Step::Stop { proof, .. } if self.proven(*proof) => Vec::new(),
+            Step::Stop { why, .. } => vec![why.clone()],
+        }
+    }
+
+    /// Why a step that runs or reads the services may stop.
+    fn service(&self, step: &Step) -> Vec<String> {
+        match (step, &self.services) {
+            (Step::Service(member), None) => vec![format!("a call of `{member}`, which may stop")],
+            (Step::Service(member), Some(s)) => s.member(member),
+            (Step::Result { member, json }, Some(s)) => {
+                s.result(member, *json && !self.unread.contains(member))
+            }
+            (Step::Island(island), Some(s)) => s.island(island),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether a stop with this proof never happens. An app that answers 501 itself reports every
+    /// one.
+    fn proven(&self, proof: Proof) -> bool {
+        self.services.is_some()
+            && match proof {
+                Proof::None => false,
+                Proof::Never => true,
+                Proof::OneVersion => self.app.php_versions.minors.len() == 1,
+            }
+    }
+
     /// Walks `parts` of `file`, entered with rows `written` or not. Returns whether it may have
     /// written any.
     fn walk(&self, file: &str, parts: &'a [Part], mut written: bool, seen: &mut Seen<'a>) -> bool {
@@ -129,20 +266,30 @@ impl<'a> Look<'a> {
                             seen.add(&at, why);
                         }
                     }
-                    Step::Service(member) if now => {
-                        seen.add(&at, &format!("a call of `{member}`, which may stop"));
+                    Step::Service(_) | Step::Result { .. } | Step::Island(_) if now => {
+                        for why in self.service(step) {
+                            seen.add(&at, &why);
+                        }
                     }
                     Step::Rows { model, path } if now => {
                         if let Some(why) = self.stored(model, path) {
                             seen.add(&at, &why);
                         }
                     }
+                    Step::Stop { proof, .. } if self.proven(*proof) => {}
                     // A check before the body's own first write comes after its caller's.
                     Step::Stop { why, .. }
                         if seen.lines_checked
                             && seen.open.is_empty()
                             && Some(why.as_str()) == self::why("trans_text") => {}
-                    Step::Stop { why, early } if now && (entered || !early) => seen.add(&at, why),
+                    Step::Connection { key, early } if now && (entered || !early) => {
+                        if let Some(why) = self.connection(key) {
+                            seen.add(&at, &why);
+                        }
+                    }
+                    Step::Stop { why, early, .. } if now && (entered || !early) => {
+                        seen.add(&at, why)
+                    }
                     _ => {}
                 }
             }
@@ -187,6 +334,15 @@ impl<'a> Look<'a> {
         seen.open.remove(&(j.name.as_str(), written));
     }
 
+    /// Why a query on the connection the setting `key` names may stop: nothing where the app
+    /// checks the name when it starts.
+    fn connection(&self, key: &str) -> Option<String> {
+        let checked = &self.app.bridge.start_connections;
+        (!checked.iter().any(|k| k == key)).then(|| {
+            format!("the connection `config('{key}')` names, which the environment may change")
+        })
+    }
+
     /// Why a row of `model` (of its relation `path`) may stop when it is read: a column whose
     /// stored text the generated model checks.
     fn stored(&self, model: &str, path: &str) -> Option<String> {
@@ -215,6 +371,198 @@ impl<'a> Look<'a> {
                 })
             })
     }
+}
+
+/// What [`Look::stops`] found.
+#[derive(Default)]
+struct Stops {
+    seen: Seen<'static>,
+    /// The functions and jobs looked at.
+    open: BTreeSet<String>,
+}
+
+impl Look<'_> {
+    /// Every 501 `stmts`, at `source`, may answer, with what they call.
+    fn stops(&self, source: &str, stmts: &[S], found: &mut Stops) {
+        self.stops_at(source, crate::body::steps(stmts), found);
+    }
+
+    fn stops_at(&self, source: &str, steps: Vec<Step>, found: &mut Stops) {
+        for step in steps {
+            match step {
+                Step::Call(name) => {
+                    let Some(f) = self.fns.get(name.as_str()) else {
+                        continue;
+                    };
+                    if f.cut.is_some() {
+                        let why = format!("a call of `{}`, which isn't translated in full", f.key);
+                        found.seen.add(source, &why);
+                    }
+                    if found.open.insert(name)
+                        && let Ok(body) = &f.body
+                    {
+                        self.stops(&f.source, body, found);
+                    }
+                }
+                // On the `sync` queue it runs in the request.
+                Step::Job(name) => {
+                    let Some(j) = self.app.jobs.iter().find(|j| j.name == name) else {
+                        continue;
+                    };
+                    if found.open.insert(format!("job {name}")) {
+                        let failed = j.failed.iter().map(|(_, body)| body);
+                        for body in j.body.iter().chain(failed) {
+                            self.stops(&j.source, body, found);
+                        }
+                    }
+                }
+                step => {
+                    for why in self.reasons(&step) {
+                        found.seen.add(source, &why);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The settings that name the connection of a query the app's requests may run.
+pub(crate) fn connection_settings(app: &App) -> BTreeSet<String> {
+    let mut keys = BTreeSet::new();
+    for stmts in bodies(app) {
+        for step in crate::body::steps(stmts) {
+            if let Step::Connection { key, .. } = step {
+                keys.insert(key);
+            }
+        }
+    }
+    keys
+}
+
+/// The bodies the app's requests may run, a job's too: on the `sync` queue it runs in one.
+pub(crate) fn bodies(app: &App) -> Vec<&[S]> {
+    let mut out: Vec<&[S]> = Vec::new();
+    for h in app.handlers.iter().flat_map(|m| &m.handlers) {
+        if let Body::Translated(t) = &h.body {
+            out.push(&t.stmts);
+        }
+    }
+    for f in &app.app_fns {
+        out.push(f.body.as_deref().unwrap_or_default());
+    }
+    for m in &app.middleware {
+        out.push(m.body.as_deref().unwrap_or_default());
+    }
+    for j in &app.jobs {
+        let failed = j.failed.iter().map(|(_, body)| body);
+        for body in j.body.iter().chain(failed) {
+            out.push(body);
+        }
+    }
+    out
+}
+
+/// The translated middleware of a route.
+pub(crate) fn translated_middleware<'a>(
+    app: &'a App,
+    r: &'a crate::ir::Route,
+) -> impl Iterator<Item = &'a crate::ir::MiddlewareStub> {
+    r.middleware.iter().filter_map(move |m| {
+        let crate::ir::MiddlewareRef::Stub(path) = m else {
+            return None;
+        };
+        let module = path.split("::").next()?;
+        app.middleware
+            .iter()
+            .find(|m| m.module == module && m.body.is_some())
+    })
+}
+
+/// The translated handler of that name.
+pub(crate) fn translated_handler<'a>(
+    app: &'a App,
+    module: &str,
+    function: &str,
+) -> Option<(&'a Handler, &'a Translated)> {
+    let handlers = app.handlers.iter().filter(|m| m.module == module);
+    handlers
+        .flat_map(|m| &m.handlers)
+        .filter(|h| h.function == function)
+        .find_map(|h| match &h.body {
+            Body::Translated(t) => Some((h, t)),
+            Body::Stub(_) => None,
+        })
+}
+
+/// Why a route's translated code may answer 501 to some request, by `connector::route_id`: the
+/// steps [`found`] looks at, wherever they are, in the middleware too. `http`: as there. What the
+/// look at the request settles before the code runs ([`sifted`]) isn't one.
+pub fn anywhere(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
+    let look = Look::new(app, http);
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    visit_routes(app, |id, module, function, r, _| {
+        let mut found = Stops::default();
+        for m in translated_middleware(app, r) {
+            let source = m.source.as_deref().unwrap_or(&m.php_class);
+            look.stops(source, m.body.as_deref().unwrap_or_default(), &mut found);
+        }
+        let mut reasons = found.seen.reasons;
+        if let Some((h, t)) = translated_handler(app, module, function) {
+            let sift = Sift::new(app.driver, &id, &t.params, &t.stmts);
+            let steps = crate::body::steps_but(&t.stmts, &|v| sift.probe(v).is_some());
+            let mut found = Stops::default();
+            look.stops_at(h.source.as_deref().unwrap_or(&h.php), steps, &mut found);
+            reasons.extend(found.seen.reasons);
+        }
+        if !reasons.is_empty() {
+            out.insert(id, reasons);
+        }
+    });
+    out
+}
+
+/// The routes whose request is read, by `connector::route_id`: by the handler, a translated
+/// middleware or the `web` group's CSRF check.
+pub(crate) fn reads_input(app: &App) -> BTreeSet<String> {
+    let handlers: BTreeSet<(&str, &str)> = app
+        .handlers
+        .iter()
+        .flat_map(|m| m.handlers.iter().map(move |h| (m.module.as_str(), h)))
+        .filter(|(_, h)| {
+            let Body::Translated(t) = &h.body else {
+                return false;
+            };
+            t.params
+                .iter()
+                .any(|p| matches!(p, HParam::Request { .. } | HParam::Valid { .. }))
+        })
+        .map(|(module, h)| (module, h.function.as_str()))
+        .collect();
+    let mut out = BTreeSet::new();
+    visit_routes(app, |id, module, function, r, _| {
+        let checked = app.routes.web.iter().any(|w| std::ptr::eq(w, r))
+            && r.methods
+                .iter()
+                .any(|m| !matches!(m.as_str(), "GET" | "HEAD" | "OPTIONS"));
+        if checked
+            || handlers.contains(&(module, function))
+            || translated_middleware(app, r).any(|m| m.uses.input)
+        {
+            out.insert(id);
+        }
+    });
+    out
+}
+
+/// The routes that take the body as it came, whatever its type: a disk's signed upload.
+pub(crate) fn takes_raw_body(app: &App) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    visit_routes(app, |id, module, function, _, _| {
+        if module == "storage" && function.starts_with("receive_") {
+            out.insert(id);
+        }
+    });
+    out
 }
 
 impl Seen<'_> {
@@ -281,7 +629,10 @@ pub(crate) fn each_registration(app: &App, mut visit: impl FnMut(String, &str, &
     });
 }
 
-fn visit_routes(app: &App, mut visit: impl FnMut(String, &str, &str, &crate::ir::Route, bool)) {
+pub(crate) fn visit_routes(
+    app: &App,
+    mut visit: impl FnMut(String, &str, &str, &crate::ir::Route, bool),
+) {
     for r in registrations(app) {
         let id = |methods: &[String], uri: &str| {
             crate::connector::route_id(methods, r.domain.as_deref(), uri)
@@ -471,11 +822,7 @@ fn file_of(source: &str) -> &str {
 /// The reasons of each handler and queued job that has any, and of the handler's routes, by unit.
 /// `http`: why the target's HTTP client may answer 501, if it may.
 pub fn found(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
-    let look = Look {
-        app,
-        http,
-        fns: app.app_fns.iter().map(|f| (f.rust.as_str(), f)).collect(),
-    };
+    let look = Look::new(app, http);
     let lines = early_lines(app);
     let mut writers = BTreeMap::new();
     for r in registrations(app) {

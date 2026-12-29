@@ -1184,7 +1184,7 @@ impl Callees {
 
 impl Ty {
     /// The app's class an object of this type (or a nullable one) has.
-    fn class(&self) -> Option<&ClassRef> {
+    pub(crate) fn class(&self) -> Option<&ClassRef> {
         match self {
             Ty::Obj(c) => Some(c),
             Ty::Opt(t) => t.class(),

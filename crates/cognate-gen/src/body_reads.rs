@@ -11,8 +11,9 @@ use super::app::{AppE, AppS};
 use super::walk::{Visit, each_call_in_stmts};
 use super::{E, InputRead, S, Ty, WRITE_METHODS, php_write_count};
 use crate::inputs::is_request;
-use crate::late::{Part, Step};
+use crate::late::{Part, Proof, Step};
 use crate::php::{self, Expr, Stmt};
+use crate::service_stops::Island;
 
 /// Where a body may write first.
 #[derive(Debug, Clone, Copy)]
@@ -278,21 +279,87 @@ pub(super) fn parts(
 pub(super) fn job_parts(stmts: &[S], marks: &[Mark]) -> Vec<Part> {
     let mut out = parts(stmts, marks, None, None, &[]);
     for step in out.iter_mut().flat_map(|p| &mut p.steps) {
-        if let Step::Stop { early, .. } = step {
+        if let Step::Stop { early, .. } | Step::Connection { early, .. } = step {
             *early = false;
         }
     }
     out
 }
 
+/// Every step of `stmts`, wherever it is, for the 501s it may answer at all (`late.rs`,
+/// `anywhere`). A view apart: what fails in one is PHP's own error, a 500.
+pub(crate) fn steps(stmts: &[S]) -> Vec<Step> {
+    steps_but(stmts, &|_| false)
+}
+
+/// [`steps`] without the stops of what is `settled` before the body runs.
+pub(crate) fn steps_but(stmts: &[S], settled: &dyn Fn(Visit<'_>) -> bool) -> Vec<Step> {
+    let early = early(stmts, &[], stmts.len(), &[]);
+    let mut out = Vec::new();
+    each_call_in_stmts(stmts, &mut |v| {
+        let step = match crate::sifted::key(v) {
+            Some((value, bits, _)) => Some(Step::Key {
+                text: crate::sifted::is_text(value),
+                bits,
+            }),
+            None if matches!(v, Visit::View(_) | Visit::ViewComputed { .. }) => None,
+            None => step(v, &early).or_else(|| also(v)),
+        };
+        let stops = matches!(step, Some(Step::Key { .. } | Step::Stop { .. }));
+        if !(stops && settled(v)) {
+            out.extend(step);
+        }
+    });
+    out
+}
+
+/// The stop at `v` that is no operation's.
+fn also(v: Visit<'_>) -> Option<Step> {
+    let (why, proof) = crate::sifted::also(v)?;
+    Some(Step::Stop {
+        why: why.to_owned(),
+        early: false,
+        proof,
+    })
+}
+
+/// The step of one place of a body, wherever it stands; a view is one here.
+pub(crate) fn step_of(v: Visit<'_>) -> Option<Step> {
+    match crate::sifted::key(v) {
+        Some((value, bits, _)) => Some(Step::Key {
+            text: crate::sifted::is_text(value),
+            bits,
+        }),
+        None => step(v, &early(&[], &[], 0, &[])).or_else(|| also(v)),
+    }
+}
+
 fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
     if let Some(key) = set_connection(v) {
-        return Some(Step::Stop {
-            why: format!(
-                "the connection `config('{key}')` names, which the environment may change"
-            ),
+        return Some(Step::Connection {
+            key: key.to_owned(),
             early: true,
         });
+    }
+    match v {
+        Visit::Expr(E::Island { value, back, .. }) => {
+            return Some(Step::Island(Island::Value(value.clone(), *back)));
+        }
+        Visit::Stmt(S::Island { block, muts, .. }) => {
+            return Some(Step::Island(Island::Block(block.clone(), muts.clone())));
+        }
+        Visit::Expr(E::Service {
+            class,
+            method,
+            returns: returns @ ("json" | "str"),
+            ..
+        }) => {
+            return Some(Step::Result {
+                member: crate::php_ir::member_key(&class.fqn, &method.php),
+                json: *returns == "json",
+            });
+        }
+        _ => {}
     }
     Some(match v {
         Visit::Call { function, .. } => Step::Call(function.to_owned()),
@@ -300,10 +367,12 @@ fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
         Visit::View(name) => Step::Stop {
             why: format!("the view `{name}`, whose own values may stop it"),
             early: false,
+            proof: Proof::None,
         },
         Visit::ViewComputed { .. } => Step::Stop {
             why: "a view whose name is computed".to_owned(),
             early: false,
+            proof: Proof::None,
         },
         Visit::Reads(model) | Visit::Rows(model) => Step::Rows {
             model: model.to_owned(),
@@ -320,6 +389,7 @@ fn step(v: Visit<'_>, early: &Early<'_>) -> Option<Step> {
         Visit::Op { op, args } => Step::Stop {
             why: crate::late::why(op)?.to_owned(),
             early: conversion(op, args, early, &mut 0).is_some(),
+            proof: Proof::of(op, args),
         },
         Visit::Dispatch(AppS::Dispatch { path, .. }) => {
             Step::Job(path.rsplit("::").next().unwrap_or(path).to_owned())
@@ -477,7 +547,7 @@ fn conversions(
 
 /// The setting that names the connection a query uses: whether it has a name, and the one the
 /// generated application knows, is seen when the application runs.
-fn set_connection(v: Visit<'_>) -> Option<&str> {
+pub(crate) fn set_connection(v: Visit<'_>) -> Option<&str> {
     let name = match v {
         Visit::Query(q) => q.connection.as_deref(),
         Visit::Expr(E::OnConnection(name, _)) => Some(name.as_str()),

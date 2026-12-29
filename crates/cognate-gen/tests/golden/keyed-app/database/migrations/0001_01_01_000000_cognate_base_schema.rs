@@ -2,14 +2,17 @@
 // Regenerating overwrites this file.
 
 //! The base schema: every table, index and foreign key of the database the PHP app runs on,
-//! read from the live schema (not from the PHP migrations). Run it on a fresh database; on the
-//! database the PHP app already uses, record it as run instead (docs/generate.md).
+//! read from the live schema (not from the PHP migrations). On the database
+//! the PHP app already uses it finds them, and changes nothing (src/php_tables.rs).
 
 #![allow(unused_imports)]
 
 use laravel::db::{self, Transaction};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    if crate::php_tables::there(tx).await? {
+        return Ok(());
+    }
     tx.schema()
         .create("authors", |table| {
             table.id();

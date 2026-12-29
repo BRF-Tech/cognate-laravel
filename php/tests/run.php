@@ -52,6 +52,72 @@ $check = static function (bool $ok, string $what) use (&$failures): void {
 $tmp = rtrim(sys_get_temp_dir(), '/').'/cognate-facts-unit-'.getmypid().'-'.bin2hex(random_bytes(3));
 mkdir($tmp, 0777, true);
 
+$vectors = json_decode(file_get_contents($root.'/tools/vectors/php-request-guard.json'), true, flags: JSON_THROW_ON_ERROR);
+foreach ($vectors['discovery'] as $case) {
+    $reads = Cognate\Audit\Facts\ForwardReads::inspect($case['source']);
+    foreach (['raw', 'headers', 'warn'] as $key) {
+        $check($reads[$key] === $case[$key], 'forward '.$case['id'].' '.$key);
+    }
+}
+$check(! Cognate\Audit\Facts\ForwardReads::inspect('// $request->getContent()')['raw'], 'a comment never grants raw access');
+$handler = static function ($request) {
+    $request->headers->get('Stripe-Signature');
+
+    return $request->getContent();
+};
+$reads = (new Cognate\Audit\Facts\ForwardReads)->action($handler);
+$policy = Cognate\Audit\Facts\ForwardReads::policy([
+    (object) ['domain' => 'hooks.example', 'methods' => ['POST'], 'uri' => 'events', 'forward_reads' => (object) $reads],
+    (object) ['domain' => null, 'methods' => ['POST'], 'uri' => 'other'],
+]);
+$check(($policy['headers'] ?? []) === ['stripe-signature'], 'an action supplies its literal header');
+$check(($policy['raw'] ?? []) === ['POST //hooks.example/events'], 'raw access stays with its own action');
+$paths = static fn (string $key, string $other): array => array_map(static fn (string $uri): object => (object) ['uri' => $uri], [
+    'notes/{note}',
+    'livewire-'.substr(hash('sha256', $key.'livewire-endpoint'), 0, 8).'/update',
+    'files/v1-'.$other.'/{file}',
+]);
+[$written, $warnings] = Cognate\Audit\Facts\KeyedUris::written($paths('k1', 'a1b2'), $paths('k2', 'a1c3'), 'k1', 'k2');
+$check(array_values($written) === ['livewire-@livewire_key@/update', 'files/v1-@app_key@/{file}'], 'a path computed from the app key is written with a placeholder');
+$check(count($warnings) === 1 && str_contains($warnings[0], 'files/v1-@app_key@/{file}'), 'an unknown computed path is a warning');
+[$written, $warnings] = Cognate\Audit\Facts\KeyedUris::written($paths('k1', 'a'), [], 'k1', 'k2');
+$check(array_values($written) === ['livewire-@livewire_key@/update'] && count($warnings) === 1, 'without a second list only Livewire\'s is known');
+$check(! Cognate\Audit\Facts\ForwardReads::inspect('$response->getContent();')['raw'], 'a response never grants raw access');
+
+// Rules can establish a file input even when a handler never calls file().
+foreach (['file', 'image', 'mimes:jpg,png', 'mimetypes:image/jpeg', 'extensions:jpg', 'dimensions:min_width=2'] as $rule) {
+    $source = '$data = $request->validate(["photos.*" => "required|'.$rule.'"]); $data["photos"];';
+    $check(Cognate\Audit\Facts\ForwardReads::inspect($source)['upload'], 'nested upload rule '.$rule);
+}
+foreach (['File::types(["png"])', 'Rule::file()', 'new ImageFile'] as $rule) {
+    $source = 'Validator::make($request->all(), ["photo" => ["required", '.$rule.']]); $request["photo"];';
+    $check(Cognate\Audit\Facts\ForwardReads::inspect($source)['upload'], 'object upload rule '.$rule);
+}
+class ForwardPhotoRequest
+{
+    public function rules(): array
+    {
+        return ['photo' => ['image']];
+    }
+}
+$scanner = new Cognate\Audit\Facts\ForwardReads;
+$photo = static function (ForwardPhotoRequest $input) {
+    return $input->photo;
+};
+$check($scanner->action($photo)['upload'] ?? false, 'form request rules alongside a property read');
+$check(! Cognate\Audit\Facts\ForwardReads::inspect('$request->validate(["file" => "string"]);')['upload'], 'a key alone is not an upload rule');
+$uncertain = $scanner->action('MissingForwardHandler@handle');
+$rules = $scanner->action(static function ($request) {
+    return $request->validate($request->rules());
+});
+foreach ([$uncertain, $rules] as $unknown) {
+    $policy = Cognate\Audit\Facts\ForwardReads::policy([
+        (object) ['domain' => '{tenant}.example.com', 'methods' => ['POST', 'PUT'], 'uri' => 'a/{x?}', 'forward_reads' => (object) $unknown],
+    ]);
+    $check(($policy['uploads'] ?? []) === ['POST|PUT //{tenant}.example.com/a/{x?}']
+        && str_contains(implode(' ', $policy['warnings'] ?? []), 'uncertain'), 'uncertain grants are reported by route ID');
+}
+
 // Token-only fallback: a nonstandard app layout must work without a bootable application.
 $scan = $tmp.'/model-scan';
 foreach ([

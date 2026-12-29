@@ -12,6 +12,7 @@ use crate::names::{self, string_literal as lit};
 
 /// Runtime operations that can fail (PHP throws): the call ends with `?`.
 const FALLIBLE: &[&str] = &[
+    "int_passed",
     "sent",
     "tiny_read",
     "opt_tiny_read",
@@ -466,6 +467,8 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
             let value = match *op {
                 "+=" => format!("crate::php::column_add({var}.{field}, {value})?"),
                 "-=" => format!("crate::php::column_sub({var}.{field}, {value})?"),
+                "+=!" => format!("crate::php::saved_sum({var}.{field}, {value}, false)?"),
+                "-=!" => format!("crate::php::saved_sum({var}.{field}, {value}, true)?"),
                 _ => value,
             };
             let _ = writeln!(s, "{ind}{var}.{field} = {value};");
@@ -531,6 +534,7 @@ pub fn app_stmt(s: &mut String, st: &AppS, depth: usize) {
             on_updated,
             changes,
             sent,
+            ..
         } if !sent.is_empty() => {
             let _ = changes;
             super::upsert::fill_sent(s, var, model, sets, sent, touch, on_updated, &ind)
@@ -780,7 +784,7 @@ fn exc_expr(e: &crate::body::try_::ExcE) -> String {
             )
         }
         ExcE::Raise(x) => format!("({}).raise()", top(x)),
-        ExcE::Message(x) => format!("({}).message.clone()", expr(x)),
+        ExcE::Message(x) => format!("({}).text()?", expr(x)),
         ExcE::Prop { of, name, int } => format!(
             "({}).prop_{}({})",
             expr(of),
@@ -1366,7 +1370,7 @@ pub fn app_expr(e: &AppE) -> String {
                 s = format!("crate::clock::at({s})");
             }
             if *json {
-                s = format!("crate::php::json_of({s})");
+                s = format!("crate::php::json_of({s})?");
             }
             s
         }
@@ -1383,7 +1387,7 @@ pub fn app_expr(e: &AppE) -> String {
             let read = if *time {
                 format!("crate::clock::at({read})")
             } else if *json {
-                format!("crate::php::json_of({read})")
+                format!("crate::php::json_of({read})?")
             } else {
                 read
             };

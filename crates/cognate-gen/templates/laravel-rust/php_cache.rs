@@ -466,16 +466,6 @@ pub async fn scope(request: Request, next: Next) -> laravel::Result<Response> {
         .await)
 }
 
-/// laravel-rust 0.1.5 refuses to start when `CACHE_STORE` names a store it doesn't define
-/// (`laravel-rust-core` 0.1.5 `src/config/cache.rs:24-25`, `from_env` :75-84): PHP's `array`
-/// store is its `memory` store (one per application), which only its own code uses.
-#[laravel::config::section]
-fn cache(env: &laravel::config::Env) -> laravel::config::cache::Cache {
-    let mut cache = laravel::config::cache::Cache::from_env(env);
-    cache.add_store("array", laravel::config::cache::StoreConfig::Memory);
-    cache
-}
-
 /// PHP's `env($name)` (`Illuminate\Support\Env::get`): unset is `None`; `true`, `false`, `empty`
 /// and `null` (bare or in parentheses) become those values, quotes around the value are dropped.
 #[derive(Debug, Clone, PartialEq)]

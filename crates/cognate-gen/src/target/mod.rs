@@ -2,6 +2,9 @@
 
 mod bridge;
 pub mod laravel_rust;
+/// Not an API: public for the Go target.
+#[doc(hidden)]
+pub mod marks;
 /// Temporary source compatibility for the previous module path. Use [`laravel_rust`].
 pub use self::laravel_rust as laravel_rust_0_1;
 mod redirect;

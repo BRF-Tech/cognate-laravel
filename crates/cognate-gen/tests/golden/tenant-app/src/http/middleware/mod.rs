@@ -212,27 +212,24 @@ pub fn attribute<T: Clone + 'static>(request: &laravel::http::Request, name: &st
 
 /// `$request->input($key)` as PHP reads it after its global `TrimStrings` and
 /// `ConvertEmptyStringsToNull`: [`input_value`], text trimmed, `None` when it is missing, empty
-/// or null. `false`, a list or an object answers 501: PHP keeps it, and it must not pass for a
-/// null.
+/// or null. Any other value of a JSON body (a number, a boolean, a list) answers 501: PHP keeps it
+/// as it is, and a `string` parameter refuses it.
 #[allow(dead_code)]
 pub async fn input_text(
     request: &mut laravel::http::Request,
     key: &str,
 ) -> laravel::Result<Option<String>> {
     match input_value(request, key).await? {
-        Some(
-            serde_json::Value::Bool(false)
-            | serde_json::Value::Array(_)
-            | serde_json::Value::Object(_),
-        ) => Err(crate::php::not_translated(format!(
-            "`false`, a list or an object sent as `{key}`, which the app reads as text"
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::String(text)) => Ok(Some(text)),
+        Some(_) => Err(crate::php::not_translated(format!(
+            "a value that isn't text sent as `{key}`, which the app reads as text"
         ))),
-        value => Ok(scalar_text(value)),
     }
 }
 
-/// [`input_text`] where PHP takes `false`, a list and an object as no text
-/// (`$request->boolean()`).
+/// [`input_text`] where PHP reads a number and `true` as their text, and `false`, a list and an
+/// object as none (`$request->boolean()`).
 #[allow(dead_code)]
 pub async fn input_scalar(
     request: &mut laravel::http::Request,

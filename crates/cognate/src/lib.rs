@@ -34,12 +34,19 @@ mod database;
 mod download;
 mod error;
 pub mod forward;
+pub mod forward_guard;
+#[cfg(feature = "laravel")]
+mod front;
 mod http;
+#[cfg(feature = "laravel")]
+mod php_version;
 pub mod protocol;
 #[cfg(feature = "laravel")]
 mod provider;
 mod queue;
 mod transport;
+#[cfg(feature = "laravel")]
+mod unread;
 #[cfg(feature = "laravel")]
 mod user;
 
@@ -60,16 +67,24 @@ pub use config::BridgeConfig;
 pub use database::{context_connection, using_context_connection};
 pub use download::Download;
 pub use error::{BridgeError, PhpError};
-pub use forward::{ForwardClient, ForwardContexts, ForwardReplay, ForwardRequest, ForwardResponse};
+pub use forward::{
+    ForwardClient, ForwardContexts, ForwardReplay, ForwardRequest, ForwardResponse, ForwardRoute,
+};
 pub use forward::{LIVEWIRE_PREFIX, forward_prefix, livewire_prefix};
 #[cfg(feature = "laravel")]
 pub use forward::{forward_routes, forward_to_php};
+#[cfg(feature = "laravel")]
+pub use front::{FrontRoute, FrontRoutes, OwnRoute, look_at_body};
 pub use http::{HttpBridge, forwarded_cookies};
+#[cfg(feature = "laravel")]
+pub use php_version::PhpVersion;
 pub use protocol::PROTOCOL;
 #[cfg(feature = "laravel")]
 pub use provider::PhpBridgeServiceProvider;
 pub use queue::{DispatchOptions, Dispatched, JobOutcome};
 pub use transport::{BoxError, BridgeBody};
+#[cfg(feature = "laravel")]
+pub use unread::{Unread, keep_unread};
 #[cfg(feature = "laravel")]
 pub use user::PhpUser;
 

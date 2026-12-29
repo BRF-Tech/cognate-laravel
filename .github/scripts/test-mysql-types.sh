@@ -109,13 +109,14 @@ serve() {
     kill -TERM "$pid"
     wait "$pid" 2>/dev/null || :
 }
-# queue_tables <who> <directory> <program>: the tables of the target's own queue, as its migrations
+# queue_tables <who> <directory> <program>: the tables of the target's own queue and its cache, as its migrations
 # make them in an empty database, beside the application's.
 queue_tables() {
     root -e 'DROP DATABASE IF EXISTS types_empty; CREATE DATABASE types_empty CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
     (use empty && cd "$2" && CACHE_STORE=memory timeout 120 "$3" migrate --force)
-    local t
-    for t in jobs failed_jobs job_batches job_batch_jobs; do root -e "CREATE TABLE IF NOT EXISTS types_$1.cognate_$t LIKE types_empty.cognate_$t"; done
+    local t own=cognate_
+    [[ $1 != go ]] || own=cognate_go_
+    for t in jobs failed_jobs job_batches job_batch_jobs cache cache_locks; do root -e "CREATE TABLE IF NOT EXISTS types_$1.$own$t LIKE types_empty.$own$t"; done
 }
 # settings <command..>: PHP's session for each config/database.php of settings.php, and what the
 # generator makes of the same file. The server's own sql_mode is an empty one meanwhile.
@@ -214,10 +215,10 @@ one_app() {
             mkdir -p "$work/made"
             if [[ $target == rust ]]; then
                 command=("$bin/cargo-cognate" generate)
-                more=(--name types-rust --cognate-path "$repo/crates/cognate")
+                more=(--untranslated 501 --name types-rust --cognate-path "$repo/crates/cognate")
             else
                 command=("$bin/cargo-cognate-go" cognate-go generate)
-                more=(--name types-go --cognate-go-path "$repo/go")
+                more=(--untranslated 501 --name types-go --cognate-go-path "$repo/go")
             fi
             command+=("$laravel" --php-facts "$out/facts.json" --database "$source" "${more[@]}")
             "${command[@]}" --out "$made-review"

@@ -36,6 +36,13 @@ OPTIONS:
     --session php          Keep PHP's session on the web routes through the bridge, for an app
                            whose other pages stay in PHP: PHP logs in and out, and the
                            generated GET pages read who is logged in
+    --untranslated <php|501>
+                           Who answers a route whose code may answer 501: PHP, through the
+                           bridge, or the generated app with the 501, for an app that runs
+                           without PHP [default: php]
+    --php <8.x>            The PHP version the PHP app runs. The generated code then does what
+                           that version does, where the versions composer.json admits differ;
+                           PHP answers those routes until it says that it runs it
     --decisions <FILE>     A cognate.decisions/1 file: a human's answers to the report's
                            needs_decision questions, bound to the code they answer
     --diff <FILE>          A cognate.diff/1 report (cargo cognate diff) with this app as the
@@ -63,6 +70,8 @@ pub fn main(args: &[String]) -> ExitCode {
     let mut cognate_go_path: Option<String> = None;
     let mut decisions: Option<PathBuf> = None;
     let mut php_session = false;
+    let mut untranslated = cognate_gen::Untranslated::default();
+    let mut php = None;
     let mut diff: Option<PathBuf> = None;
     let mut all_gaps = false;
     let mut iter = args.iter();
@@ -97,6 +106,10 @@ pub fn main(args: &[String]) -> ExitCode {
                     "php" => php_session = true,
                     other => return Err(format!("--session takes `php`, not `{other}`")),
                 },
+                "--untranslated" => {
+                    untranslated = cognate_gen::Untranslated::from_option(&value(flag)?)?;
+                }
+                "--php" => php = Some(cognate_gen::php_range::from_option(&value(flag)?)?),
                 "--decisions" => decisions = Some(PathBuf::from(value(flag)?)),
                 "--diff" => diff = Some(PathBuf::from(value(flag)?)),
                 "--all-gaps" if inline.is_none() => all_gaps = true,
@@ -179,6 +192,8 @@ pub fn main(args: &[String]) -> ExitCode {
         decisions,
         php_session,
         diff,
+        untranslated,
+        php,
     };
     eprintln!("Generating from {} ...", app_dir.display());
     let (facts, db) = match cognate_gen::load(&options) {
@@ -191,15 +206,14 @@ pub fn main(args: &[String]) -> ExitCode {
     if options.package.is_none() {
         options.package = Some(cognate_go_gen::default_name(&facts.app_name()));
     }
-    let analysis = match cognate_gen::analyze(&options, facts, db) {
-        Ok(a) => a,
+    let target = LaravelGo::new(cognate_go_path).with_all_gaps(all_gaps);
+    let generated = match cognate_go_gen::generate(&options, facts, db, &target) {
+        Ok(g) => g,
         Err(e) => {
             eprintln!("error: {e}");
             return ExitCode::from(1);
         }
     };
-    let target = LaravelGo::new(cognate_go_path).with_all_gaps(all_gaps);
-    let generated = cognate_go_gen::render(analysis, &target);
     if let Err(e) = cognate_gen::write(&generated, &app_dir, &out) {
         eprintln!("error: {e}");
         return ExitCode::from(1);

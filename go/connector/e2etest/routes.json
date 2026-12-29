@@ -1,0 +1,84 @@
+{
+  "format": "cognate.routes/1",
+  "generator": {
+    "name": "e2etest",
+    "version": "0"
+  },
+  "target": "rust",
+  "prefixes": [
+    {
+      "prefix": "/panel",
+      "owner": "php"
+    },
+    {
+      "prefix": "{livewire}",
+      "owner": "php"
+    }
+  ],
+  "routes": [
+    {
+      "id": "GET|HEAD login",
+      "order": 0,
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "domain": null,
+      "uri": "login",
+      "scheme": null,
+      "regex": "(?s)^/login$",
+      "host_regex": null,
+      "approx": false,
+      "session": true,
+      "owner": "php"
+    },
+    {
+      "id": "POST login",
+      "order": 1,
+      "methods": [
+        "POST"
+      ],
+      "domain": null,
+      "uri": "login",
+      "scheme": null,
+      "regex": "(?s)^/login$",
+      "host_regex": null,
+      "approx": false,
+      "session": true,
+      "owner": "php"
+    },
+    {
+      "id": "GET|HEAD connector-e2e/generated",
+      "order": 2,
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "domain": null,
+      "uri": "connector-e2e/generated",
+      "scheme": null,
+      "regex": "(?s)^/connector\\-e2e/generated$",
+      "host_regex": null,
+      "approx": false,
+      "session": false,
+      "owner": "rust"
+    },
+    {
+      "id": "GET|HEAD connector-e2e/mismatch",
+      "order": 3,
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "domain": null,
+      "uri": "connector-e2e/mismatch",
+      "scheme": null,
+      "regex": "(?s)^/connector\\-e2e/mismatch$",
+      "host_regex": null,
+      "approx": false,
+      "session": false,
+      "owner": "php"
+    }
+  ],
+  "unmatched": "php"
+}

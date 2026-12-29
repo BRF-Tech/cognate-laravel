@@ -4,9 +4,11 @@
 
 use std::fmt::Write as _;
 
+use crate::asks::Size;
 use crate::ir::{App, CognateDep, FieldType};
 use crate::names::string_literal as lit;
 use crate::report::KnownDifference;
+use crate::sifted::{Check, Probe, Source};
 
 use super::laravel_rust::HEADER;
 
@@ -165,6 +167,20 @@ pub fn php_session_module(app: &App) -> String {
     } else {
         READ_QUERY
     });
+    if app.bridge.leaves_routes {
+        for (at, with) in [
+            (
+                "    // StartSession::saveSession(), after the action and its error page: the one save of a\n",
+                "    if crate::php_touched::hands_over().await {\n        // PHP answers the request instead (src/php_routes.rs), with its session as it was.\n        return Ok(response);\n    }\n    // StartSession::saveSession(), after the action and its error page: the one save of a\n",
+            ),
+            (
+                "    *response = laravel::http::IntoResponse::into_response(error);\n",
+                "    if error\n        .downcast_ref::<crate::errors::Exception>()\n        .is_some_and(|e| e.classes == crate::errors::NOT_TRANSLATED)\n    {\n        crate::php_touched::stopped();\n    }\n    *response = laravel::http::IntoResponse::into_response(error);\n",
+            ),
+        ] {
+            s = super::marks::swap(&s, at, with);
+        }
+    }
     s.push_str(&csrf_const(app));
     s.push_str(&session_user(app));
     let strings = |list: &[String]| list.iter().map(|x| lit(x)).collect::<Vec<_>>().join(", ");
@@ -246,20 +262,31 @@ pub fn php_session_module(app: &App) -> String {
         s.push('\n');
     }
     s.push_str("];\n");
-    s.push_str("\n/// The `web` pages that may write PHP's session: the touch holds it, and it is saved once after\n/// the action. So does every request with another method than `GET`, `HEAD` and `OPTIONS`.\nconst SESSION_WRITERS: &[(&[&str], &str, Option<&str>)] = &[");
-    for r in &app.session_writers {
-        let _ = write!(
-            s,
-            "\n    (&[{}], {}, {}),",
-            strings(&r.methods),
-            lit(&r.uri),
-            option(r.domain.as_deref())
-        );
+    for (head, pages) in [
+        (
+            "\n/// The `web` pages that may write PHP's session: the touch holds it, and it is saved once after\n/// the action. So does every request with another method than `GET`, `HEAD` and `OPTIONS`.\nconst SESSION_WRITERS",
+            &app.session_writers,
+        ),
+        (
+            "\n/// The `web` pages that write nothing there, and may stop and leave the request to PHP: the touch\n/// holds the session only for what PHP would miss then.\nconst SESSION_STOPS",
+            &app.session_stops,
+        ),
+    ] {
+        let _ = write!(s, "{head}: &[(&[&str], &str, Option<&str>)] = &[");
+        for r in pages {
+            let _ = write!(
+                s,
+                "\n    (&[{}], {}, {}),",
+                strings(&r.methods),
+                lit(&r.uri),
+                option(r.domain.as_deref())
+            );
+        }
+        if !pages.is_empty() {
+            s.push('\n');
+        }
+        s.push_str("];\n");
     }
-    if !app.session_writers.is_empty() {
-        s.push('\n');
-    }
-    s.push_str("];\n");
     s.push_str("\n/// The `web` routes that validate the request before anything else: when that refuses it,\n/// nothing has been written yet, and PHP can answer it instead.\nconst VALIDATES_FIRST: &[(&[&str], &str, Option<&str>)] = &[");
     for r in &app.validates_first {
         let _ = write!(
@@ -448,6 +475,386 @@ pub fn env_example(app: &App) -> String {
     s
 }
 
+/// The checks of `asks()`, by the name of the function: each stops for a value the route's code
+/// would stop at.
+const PROBES: &[(&str, &str)] = &[
+    (
+        "case",
+        r#"
+/// Text of one of the enum's cases, or null.
+fn case<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> laravel::Result<()> {
+    match value {
+        serde_json::Value::Null => Ok(()),
+        serde_json::Value::String(text) => crate::php::enum_from_text::<T>(text).map(|_| ()),
+        _ => Err(crate::php::not_translated("a value of another type than the enum's text")),
+    }
+}
+"#,
+    ),
+    (
+        "password",
+        r#"
+/// A password the code can hash: text of at most 72 bytes, or a whole number.
+fn password(value: serde_json::Value) -> laravel::Result<()> {
+    if value.is_null() {
+        return Err(crate::php::not_translated("a password that isn't text"));
+    }
+    crate::php::only_stops(crate::php::password_fits(value))
+}
+"#,
+    ),
+    (
+        "hashed",
+        r#"
+/// Text for a column with the `hashed` cast, or null.
+fn hashed(value: serde_json::Value) -> laravel::Result<()> {
+    match value {
+        serde_json::Value::Null => Ok(()),
+        serde_json::Value::String(text) => crate::php::only_stops(crate::php::hashed_fits(text)),
+        _ => Err(crate::php::not_translated("a value of another type than the column's text")),
+    }
+}
+"#,
+    ),
+    (
+        "whole",
+        r#"
+/// Text that spells a whole number the plain way, or null.
+fn whole(value: serde_json::Value) -> laravel::Result<()> {
+    match value {
+        serde_json::Value::Null => Ok(()),
+        serde_json::Value::String(text) => crate::php::int_from_text(text).map(|_| ()),
+        _ => Err(crate::php::not_translated("a value of another type than the text the code reads")),
+    }
+}
+"#,
+    ),
+    (
+        "tiny",
+        r#"
+/// Text compared with SQLite's one-byte integer, or null.
+fn tiny(value: serde_json::Value) -> laravel::Result<()> {
+    match value {
+        serde_json::Value::Null => Ok(()),
+        serde_json::Value::String(text) => crate::php::text_int_key(text).map(|_| ()),
+        _ => Err(crate::php::not_translated("a value of another type than the text the code reads")),
+    }
+}
+"#,
+    ),
+    (
+        "single",
+        r#"
+/// A value compared with a text key: no list, of which PHP looks up each.
+fn single(value: serde_json::Value) -> laravel::Result<()> {
+    if value.is_array() || value.is_object() {
+        return Err(crate::php::not_translated("a list where one key is expected"));
+    }
+    Ok(())
+}
+"#,
+    ),
+    (
+        "login",
+        r#"
+/// The email or the password of a login: text, or a whole number.
+fn login(value: serde_json::Value) -> laravel::Result<()> {
+    if value.is_string() || value.is_i64() {
+        return Ok(());
+    }
+    Err(crate::php::not_translated("a login with an email or a password that isn't text"))
+}
+"#,
+    ),
+    (
+        "edges",
+        r#"
+/// Text whose blanks go the same way on every PHP version of the app.
+fn edges(value: serde_json::Value) -> laravel::Result<()> {
+    match value {
+        serde_json::Value::String(text) => crate::php::trim(&text).map(|_| ()),
+        _ => Ok(()),
+    }
+}
+"#,
+    ),
+];
+
+/// A check of the look at a request for the route `id`.
+fn probe(id: &str, probe: &Probe) -> String {
+    let value = match &probe.of {
+        Source::Valid(key) => format!("valid.value({})?", lit(key)),
+        Source::Input(key) => format!(
+            "crate::http::middleware::input_value(request, {}).await?.unwrap_or_default()",
+            lit(key)
+        ),
+        Source::Query(key) => format!(
+            "crate::http::middleware::query_text(request, {})?.map_or(serde_json::Value::Null, serde_json::Value::String)",
+            lit(key)
+        ),
+        Source::Route(name) => format!(
+            "FRONT.parameter({}, request, {}).map_or(serde_json::Value::Null, serde_json::Value::String)",
+            lit(id),
+            lit(name)
+        ),
+    };
+    let call = match &probe.check {
+        Check::Case(name) => format!("case::<crate::models::{name}>({value})?"),
+        Check::Ids => format!("crate::php::only_stops(crate::php::ids_fit({value}))?"),
+        Check::Password => format!("password({value})?"),
+        Check::Hashed => format!("hashed({value})?"),
+        Check::Whole => format!("whole({value})?"),
+        Check::Single => format!("single({value})?"),
+        Check::Login => format!("login({value})?"),
+        Check::Integer => {
+            format!("crate::php::only_stops(crate::php::json_int({value}))?")
+        }
+        Check::Edges => format!("edges({value})?"),
+        Check::Key(8, _) => format!("tiny({value})?"),
+        Check::Key(bits, op) => format!(
+            "crate::php::only_stops(crate::php::int_key({value}, {bits}, {}.to_owned()))?",
+            lit(op)
+        ),
+    };
+    format!("{}{call};\n", " ".repeat(if probe.valid { 16 } else { 12 }))
+}
+
+/// `asks()` of `src/php_routes.rs`: the reads of the input each route's code does.
+fn asks(app: &App) -> String {
+    let mut arms = String::new();
+    for (id, asks) in &app.bridge.asks {
+        let mut reads = String::new();
+        for key in &asks.queries {
+            let _ = writeln!(
+                reads,
+                "            crate::http::middleware::query_text(request, {})?;",
+                lit(key)
+            );
+        }
+        for key in &asks.texts {
+            let _ = writeln!(
+                reads,
+                "            crate::http::middleware::input_text(request, {}).await?;",
+                lit(key)
+            );
+        }
+        for key in &asks.values {
+            let _ = writeln!(
+                reads,
+                "            crate::http::middleware::input_value(request, {}).await?;",
+                lit(key)
+            );
+        }
+        if asks.all {
+            reads.push_str("            crate::http::php_input::all(request).await?;\n");
+        }
+        for (size, query) in &asks.pages {
+            let size = match size {
+                Size::Fixed(size) => size.to_string(),
+                Size::Sent { key, default } => {
+                    let _ = writeln!(
+                        reads,
+                        "            let size = crate::http::middleware::input_value(request, {}).await?;\n            let size = crate::php::input_integer(size, {default})?;",
+                        lit(key)
+                    );
+                    "size".to_owned()
+                }
+            };
+            let _ = writeln!(
+                reads,
+                "            crate::http::page::state(request, 0, {size}, 0, {query}, String::new(), String::new()).await?;"
+            );
+        }
+        let probes = |valid: bool| -> String {
+            asks.probes
+                .iter()
+                .filter(|p| p.valid == valid)
+                .map(|p| probe(id, p))
+                .collect()
+        };
+        reads.push_str(&probes(false));
+        if let Some(asked) = &asks.validated {
+            let judge = format!(
+                "crate::http::rules::judge::<crate::http::inputs::{}::{}>(request, {}).await?",
+                asked.module, asked.name, asked.ignored
+            );
+            let fields: Vec<String> = asked
+                .reads
+                .iter()
+                .filter_map(|r| {
+                    let reader = super::laravel_rust::input_reader(&r.ty, r.read)?;
+                    let (key, get) = (lit(&r.key), if r.or_null { "value" } else { "index" });
+                    Some(format!(
+                        "                crate::php::only_stops(valid.{get}({key}).and_then(|v| crate::http::rules::{reader}({key}, v)))?;\n"
+                    ))
+                })
+                .collect();
+            let fields = fields.concat() + &probes(true);
+            if fields.is_empty() {
+                let _ = writeln!(reads, "            {judge};");
+            } else {
+                let name = if fields.contains("valid.") {
+                    "valid"
+                } else {
+                    "_"
+                };
+                let _ = writeln!(
+                    reads,
+                    "            if let Some({name}) = {judge} {{\n{fields}            }}"
+                );
+            }
+        }
+        if !reads.is_empty() {
+            let _ = writeln!(arms, "        {} => {{\n{reads}        }}", lit(id));
+        }
+    }
+    let mut s = "\n/// Reads of the input what the code of the route `id` reads, and stops where that stops.\n"
+        .to_owned();
+    if arms.is_empty() {
+        s.push_str("async fn asks(_id: &str, request: &mut Request) -> laravel::Result<()> {\n    crate::http::php_input::judge(request).await\n}\n");
+    } else {
+        let _ = write!(
+            s,
+            "async fn asks(id: &str, request: &mut Request) -> laravel::Result<()> {{\n    crate::http::php_input::judge(request).await?;\n    match id {{\n{arms}        _ => {{}}\n    }}\n    Ok(())\n}}\n"
+        );
+    }
+    for (name, code) in PROBES {
+        if arms.contains(&format!(" {name}(")) || arms.contains(&format!(" {name}::<")) {
+            s.push_str(code);
+        }
+    }
+    s
+}
+
+/// `src/php_routes.rs`: the routes left to PHP, and the two steps that send their requests there.
+pub fn php_routes(app: &App) -> String {
+    let list = |items: &[String]| {
+        let items: Vec<String> = items.iter().map(|i| lit(i)).collect();
+        items.join(", ")
+    };
+    let maybe = |text: &Option<String>| match text {
+        Some(text) => format!("Some({})", lit(text)),
+        None => "None".to_owned(),
+    };
+    let mut s = format!(
+        "{HEADER}\n{}",
+        include_str!("../../templates/laravel-rust/php_routes.rs")
+    );
+    if app.bridge.looks() {
+        s = s
+            .replace(
+                "use cognate::{ForwardRoute, FrontRoute, FrontRoutes};",
+                "use cognate::protocol::{\n    AUDIENCE_RUST, HEADER_COGNATE_DIRECTIVE, HEADER_COGNATE_DIRECTIVE_SIGNATURE, HEADER_COGNATE_NONCE,\n    HEADER_COGNATE_REPLAYABLE, HEADER_COGNATE_ROUTE, SigningKey, input_reroute_directive, route_header,\n};\nuse cognate::{ForwardRoute, FrontRoute, FrontRoutes, OwnRoute};",
+            )
+            .replace(
+                "use laravel::http::{Next, Request, Response, middleware};",
+                "use laravel::axum::http::HeaderName;\nuse laravel::http::{HeaderValue, Next, Request, Response, middleware};",
+            )
+            .replace(
+                "    if !connected() {\n",
+                "    if behind_connector() {\n        return Ok(next.run(named(request)).await);\n    }\n    if !connected() {\n",
+            )
+            .replace(
+                "    let bridge = laravel::container::resolve",
+                "    if behind_connector() {\n        return reroute(&request).map(crate::route_check::answered_by_php);\n    }\n    let bridge = laravel::container::resolve",
+            )
+            .replace(
+                "    let Some(route) = request.extension::<ForwardRoute>()",
+                "    let request = look(request).await?;\n    let Some(route) = request.extension::<ForwardRoute>()",
+            );
+        s.push_str(include_str!(
+            "../../templates/laravel-rust/php_routes_look.rs"
+        ));
+        s.push_str(&asks(app));
+    }
+    if app.bridge.leaves_routes && app.bridge.looks() {
+        for (at, with) in [
+            (
+                "    let Some(route) = request.extension::<ForwardRoute>().cloned() else {\n        return Ok(next.run(request).await);\n    };\n",
+                "    let request = match answer(request, next).await {\n        ControlFlow::Break(response) => return Ok(response),\n        ControlFlow::Continue(request) => request,\n    };\n    let Some(route) = request.extension::<ForwardRoute>().cloned() else {\n        return Err(laravel::abort(500));\n    };\n    crate::php::answered_by_php();\n",
+            ),
+            (
+                "use std::sync::LazyLock;\n",
+                "use std::ops::ControlFlow;\nuse std::sync::LazyLock;\n",
+            ),
+            (
+                "    let copy = match body {\n",
+                "    let kept = body.clone().map(|body| Kept(parts.clone(), body));\n    let copy = match body {\n",
+            ),
+            (
+                "        parts.extensions.insert(ForwardRoute::Named(id.to_owned()));\n    }\n",
+                "        parts.extensions.insert(ForwardRoute::Named(id.to_owned()));\n    } else if let Some(kept) = kept {\n        parts.extensions.insert(kept);\n    }\n",
+            ),
+        ] {
+            s = super::marks::swap(&s, at, with);
+        }
+        s.push_str(include_str!(
+            "../../templates/laravel-rust/php_routes_again.rs"
+        ));
+    }
+    let versioned: Vec<&str> = app
+        .bridge
+        .routes
+        .iter()
+        .filter(|r| r.of_version)
+        .map(|r| r.id.as_str())
+        .collect();
+    if let Some(version) = app.bridge.php.as_deref().filter(|_| !versioned.is_empty()) {
+        for (at, with) in [
+            ("    if stops {\n", "    if stops || unproven(id).await {\n"),
+            (
+                "        return Ok(next.run(named(request)).await);\n",
+                "        let request = named(request);\n        refuse_unproven(&request).await?;\n        return Ok(next.run(request).await);\n",
+            ),
+        ] {
+            assert_eq!(s.matches(at).count(), 1, "src/php_routes.rs: {at}");
+            s = s.replace(at, with);
+        }
+        s.push_str(include_str!(
+            "../../templates/laravel-rust/php_routes_version.rs"
+        ));
+        let _ = writeln!(
+            s,
+            "\n/// The PHP version the app was generated for (`--php`).\nstatic PHP: cognate::PhpVersion = cognate::PhpVersion::new({});\n\n/// The routes whose code does what that version does where PHP's versions differ.\nconst OF_VERSION: &[&str] = &[",
+            lit(version)
+        );
+        for id in versioned {
+            let _ = writeln!(s, "    {},", lit(id));
+        }
+        s.push_str("];\n");
+    }
+    s.push_str("\n/// The IDs of the routes PHP may get requests of: the ones left to it");
+    s.push_str(if app.bridge.looks() {
+        ",\n/// then the app's own that [`look`] looks at.\n"
+    } else {
+        ".\n"
+    });
+    s.push_str("pub const LEFT: &[&str] = &[\n");
+    for id in crate::php_routes::listed(&app.bridge.routes).0 {
+        let _ = writeln!(s, "    {},", lit(id));
+    }
+    for r in app.bridge.routes.iter().filter(|r| r.looked_at) {
+        let _ = writeln!(s, "    {},", lit(&r.id));
+    }
+    s.push_str("];\n\n/// Every route of the PHP app, in the order its router tries them.\nconst ROUTES: &[FrontRoute] = &[\n");
+    for r in &app.bridge.routes {
+        let _ = writeln!(
+            s,
+            "    FrontRoute {{ id: {}, methods: &[{}], scheme: {}, regex: {}, host_regex: {}, approx: {}, php: {}, looked_at: {} }},",
+            lit(&r.id),
+            list(&r.methods),
+            maybe(&r.scheme),
+            lit(&r.regex),
+            maybe(&r.host_regex),
+            r.approx,
+            r.php,
+            r.looked_at
+        );
+    }
+    s.push_str("];\n");
+    s
+}
+
 /// `src/bridge.rs`: the bridge provider and the forwarded routes.
 pub fn module(app: &App) -> String {
     let mut s = format!(
@@ -469,7 +876,20 @@ pub fn module(app: &App) -> String {
         let _ = writeln!(s, "    {},", lit(&crate::bridge_php::written_prefix(f)));
     }
     s.push_str("];\n\n");
-    s.push_str("/// The bridge's service provider (`Inject<dyn PhpBridge>`, `PhpUser`, the boot check of the PHP\n/// side), with the forwarded prefixes allowed on top of `COGNATE_BRIDGE_FORWARD`.\npub fn provider() -> cognate::PhpBridgeServiceProvider {\n    cognate::PhpBridgeServiceProvider::new().forwarding(FORWARD)\n}\n\n/// [`FORWARD`] as the running app has it: `{livewire}` is Livewire's endpoint prefix for this\n/// app's `APP_KEY` (`cognate::forward_prefix`; the provider's allow list expands it the same way).\npub fn forward() -> Vec<String> {\n    FORWARD.iter().map(|p| cognate::forward_prefix(p)).collect()\n}\n\n");
+    s.push_str("/// The bridge's service provider (`Inject<dyn PhpBridge>`, `PhpUser`, the boot check of the PHP\n/// side), with the forwarded prefixes allowed on top of `COGNATE_BRIDGE_FORWARD`.\npub fn provider() -> cognate::PhpBridgeServiceProvider {\n    cognate::PhpBridgeServiceProvider::new().forwarding(FORWARD)// cognate: routes\n}\n\n/// [`FORWARD`] as the running app has it: `{livewire}` is Livewire's endpoint prefix for this\n/// app's `APP_KEY` (`cognate::forward_prefix`; the provider's allow list expands it the same way).\npub fn forward() -> Vec<String> {\n    FORWARD.iter().map(|p| cognate::forward_prefix(p)).collect()\n}\n\n");
+    let routes = if app.bridge.routes.is_empty() {
+        ""
+    } else if app.bridge.is_needed() {
+        ".forwarding_routes(crate::php_routes::LEFT)"
+    } else {
+        ".forwarding_routes(crate::php_routes::LEFT).optional()"
+    };
+    let policy = if app.bridge.forward_policy.is_some() {
+        ".forward_policy(include_str!(\"../cognate/forward-guard.json\"))"
+    } else {
+        ""
+    };
+    s = s.replace("// cognate: routes", &format!("{policy}{routes}"));
     let api = lit(app.routes.api_prefix.as_deref().unwrap_or("/api"));
     let _ = writeln!(
         s,
@@ -484,7 +904,7 @@ pub fn module(app: &App) -> String {
     if !app.bridge.adapters.is_empty() {
         s.push_str(ADAPTER_CALL);
     }
-    if !app.bridge.session_keys.is_empty() {
+    if app.bridge.session_writes {
         s.push_str(&session_write(php_session_used(app)));
     }
     if app.bridge.end_tenant {

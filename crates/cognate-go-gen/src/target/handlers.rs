@@ -2264,6 +2264,12 @@ impl<'a, 'c> Gen<'a, 'c> {
                 let f = if op == "+=" { "ColumnAdd" } else { "ColumnSub" };
                 self.line(&format!("{target}.{go} = php.{f}({target}.{go}, {code})"));
             }
+            "+=!" | "-=!" if !f.nullable && !time => {
+                self.uses("app/php");
+                let minus = op == "-=!";
+                let t = self.fallible(format!("php.SavedSum({target}.{go}, {code}, {minus})"));
+                self.line(&format!("{target}.{go} = {t}"));
+            }
             other => {
                 return unsupported(
                     "an attribute write of this operator",
@@ -2499,7 +2505,12 @@ impl<'a, 'c> Gen<'a, 'c> {
             let Some(field) = m.fields.iter().find(|x| &x.name == f) else {
                 return unsupported("a model field the IR doesn't list", f.clone());
             };
-            if !matches!(*op, "=" | ROW_ONLY | "+=" | "-=" | "+=?" | "-=?") {
+            // `!`: a sum the row can't take either is the database's error, as in PHP.
+            let (sign, refused) = match op.strip_suffix('!') {
+                Some(sign) => (sign, true),
+                None => (*op, false),
+            };
+            if !matches!(sign, "=" | ROW_ONLY | "+=" | "-=" | "+=?" | "-=?") {
                 return unsupported("a model write of this operator", format!("{f} {op}"));
             }
             let (code, ty) = self.expr(v)?;
@@ -2520,14 +2531,15 @@ impl<'a, 'c> Gen<'a, 'c> {
                 // does; `null + n` is `n`.
                 self.uses("app/php");
                 let go = model_field(m, f);
-                let null = op.ends_with('?');
+                let null = sign.ends_with('?');
                 let was = if null {
                     format!("php.Deref({target}.{go})")
                 } else {
                     format!("{target}.{go}")
                 };
                 let sum = if op.starts_with('+') { "Add" } else { "Sub" };
-                let new = self.hold(format!("php.Column{sum}({was}, {held})"));
+                let new = format!("php.Column{sum}({was}, {held})");
+                let new = if refused { new } else { self.hold(new) };
                 let new = if null { format!("php.Ptr({new})") } else { new };
                 arith.push((model_column(m, f), go, *op, held, new));
             }
@@ -3589,6 +3601,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                     on_updated,
                     changes,
                     sent,
+                    quiet: _,
                 } => {
                     if changes.is_some() {
                         return unsupported(
@@ -3596,7 +3609,16 @@ impl<'a, 'c> Gen<'a, 'c> {
                             model.clone(),
                         );
                     }
+                    let start = self.out.len();
                     self.fill(var, model, sets, sent, touch.as_ref(), on_updated)?;
+                    // A write PHP may make again doesn't keep the request from it (php/touched.go).
+                    let untraced = &self.cx.app.bridge.untraced;
+                    if cognate_gen::untraced::clock_write(s).is_some_and(|w| untraced.contains(&w))
+                    {
+                        let code = self.out.split_off(start);
+                        self.out
+                            .push_str(&code.replace(".Update(r, ", ".Update(php.Unmarked(r), "));
+                    }
                 }
                 AppS::Snapshot { var, field } => self.snapshot(var, field)?,
                 AppS::SetField {
@@ -5460,6 +5482,17 @@ impl<'a, 'c> Gen<'a, 'c> {
                     format!("php.{f}({}, {}, len({}))", code(0), code(1), code(2)),
                     Ty::Json,
                 )
+            }
+            ("int_passed", [Ty::Int, Ty::Int, Ty::Str, Ty::Str]) => {
+                self.uses("app/php");
+                let t = self.fallible(format!(
+                    "php.IntPassed({}, {}, {}, {})",
+                    code(0),
+                    code(1),
+                    code(2),
+                    code(3)
+                ));
+                (t, Ty::Int)
             }
             // Text or an array value compared with an integer column, as the database takes it.
             ("int_key", [Ty::Str | Ty::Opt(_) | Ty::Json, Ty::Int, Ty::Str]) => {

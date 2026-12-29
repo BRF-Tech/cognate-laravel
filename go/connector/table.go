@@ -70,7 +70,8 @@ type Prefix struct {
 	Owner  string `json:"owner"`
 }
 
-// Route is one route of the PHP app.
+// Route is one route of the PHP app. With Input, its owner looks at the input first and leaves the
+// requests to PHP whose input only PHP can judge.
 type Route struct {
 	ID        string   `json:"id"`
 	Order     int      `json:"order"`
@@ -82,6 +83,7 @@ type Route struct {
 	HostRegex *string  `json:"host_regex"`
 	Approx    bool     `json:"approx"`
 	Session   bool     `json:"session"`
+	Input     bool     `json:"input,omitempty"`
 	Owner     string   `json:"owner"`
 	Why       []string `json:"why,omitempty"`
 }
@@ -94,17 +96,18 @@ type Generator struct {
 
 // Table is a signed routing table.
 type Table struct {
-	Format    string         `json:"format"`
-	Version   int64          `json:"version"`
-	IssuedAt  string         `json:"issued_at"`
-	Generator Generator      `json:"generator"`
-	Target    string         `json:"target"`
-	Apps      map[string]App `json:"apps"`
-	Prefixes  []Prefix       `json:"prefixes"`
-	Routes    []Route        `json:"routes"`
-	Unmatched string         `json:"unmatched"`
-	Digest    string         `json:"digest"`
-	Signature string         `json:"signature"`
+	Format       string         `json:"format"`
+	Version      int64          `json:"version"`
+	IssuedAt     string         `json:"issued_at"`
+	Generator    Generator      `json:"generator"`
+	Target       string         `json:"target"`
+	Apps         map[string]App `json:"apps"`
+	Prefixes     []Prefix       `json:"prefixes"`
+	Routes       []Route        `json:"routes"`
+	Unmatched    string         `json:"unmatched"`
+	ForwardGuard *ForwardGuard  `json:"forward_guard,omitempty"`
+	Digest       string         `json:"digest"`
+	Signature    string         `json:"signature"`
 }
 
 // Ref is what a forward names of its table.

@@ -309,23 +309,22 @@ func InputFilled(v *any) bool {
 }
 
 // InputText is $request->input($key) read as text: nil when missing, null or empty (after the
-// global middleware). false, a list or an object answers 501: PHP keeps it, and it must not pass
-// for a null or a text.
+// global middleware). Any other value of a JSON body (a number, a boolean, a list) answers 501:
+// PHP keeps it as it is, and a string parameter refuses it.
 func InputText(r *web.Request, key string) *string {
 	switch v, _ := InputValue(r, key); v := v.(type) {
-	case bool:
-		if !v {
-			stop("false sent as " + key + ", which the app reads as text")
-		}
-	case Object, []any:
-		stop("a list or an object sent as " + key + ", which the app reads as text")
+	case nil:
+	case string:
+		return &v
+	default:
+		stop("a value that isn't text sent as " + key + ", which the app reads as text")
 	}
 
-	return InputScalar(r, key)
+	return nil
 }
 
-// InputScalar is InputText where PHP takes false, a list and an object as no text
-// ($request->boolean()).
+// InputScalar is InputText where PHP reads a number and true as their text, and false, a list and
+// an object as none ($request->boolean()).
 func InputScalar(r *web.Request, key string) *string {
 	v, ok := InputValue(r, key)
 	if !ok || v == nil {
@@ -583,7 +582,11 @@ func DecodeJSON(text string) (any, error) {
 	return decodeOrdered(dec)
 }
 
-func decodeOrdered(dec *json.Decoder) (any, error) {
+func decodeOrdered(dec *json.Decoder) (any, error) { return decodeJSON(dec, false) }
+
+// decodeJSON is decodeOrdered. infinite: a number past float64's range is INF, as json_decode()
+// reads it; an error otherwise.
+func decodeJSON(dec *json.Decoder, infinite bool) (any, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
@@ -599,7 +602,7 @@ func decodeOrdered(dec *json.Decoder) (any, error) {
 					return nil, err
 				}
 				key, _ := keyTok.(string)
-				value, err := decodeOrdered(dec)
+				value, err := decodeJSON(dec, infinite)
 				if err != nil {
 					return nil, err
 				}
@@ -610,7 +613,7 @@ func decodeOrdered(dec *json.Decoder) (any, error) {
 		case '[':
 			list := []any{}
 			for dec.More() {
-				value, err := decodeOrdered(dec)
+				value, err := decodeJSON(dec, infinite)
 				if err != nil {
 					return nil, err
 				}
@@ -624,6 +627,9 @@ func decodeOrdered(dec *json.Decoder) (any, error) {
 			return i, nil
 		}
 		f, err := strconv.ParseFloat(string(t), 64)
+		if infinite && math.IsInf(f, 0) {
+			return f, nil
+		}
 		return f, err
 	case string, bool, nil:
 		return t, nil

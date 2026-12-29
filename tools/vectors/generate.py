@@ -267,6 +267,7 @@ def connector():
         return {"code": "route_mismatch", "expected": expected, "kind": "error", "matched": matched, "v": 1}
 
     reroute = {"kind": "reroute", "reason": "flash_pending", "to": "php", "v": 1}
+    of_input = {"kind": "reroute", "reason": "input", "to": "php", "v": 1}
     rust_key = derive(APP_KEY, "cognate-bridge/v1/peer/laravel-rust")
     go_key = derive(APP_KEY, "cognate-bridge/v1/peer/laravel-go")
     bridge_key = derive(APP_KEY, "cognate-bridge/v1")
@@ -316,6 +317,13 @@ def connector():
                 dict(audience="laravel-rust", key=rust_key.hex(), nonce=NONCE, **directive(rust_key, 409, reroute)),
                 dict(audience="laravel-go", key=go_key.hex(), nonce=NONCE, **directive(go_key, 409, reroute)),
                 dict(audience="laravel-go", key=go_key.hex(), nonce=NONCE.upper(), refused=True),
+                dict(audience="laravel-go", key=go_key.hex(), nonce=NONCE[:31], refused=True),
+                dict(audience="laravel-rust", key=rust_key.hex(), nonce="", refused=True),
+            ],
+            # The same for a request whose input only PHP can judge.
+            "input_reroute": [
+                dict(audience="laravel-rust", key=rust_key.hex(), nonce=NONCE, **directive(rust_key, 409, of_input)),
+                dict(audience="laravel-go", key=go_key.hex(), nonce=NONCE, **directive(go_key, 409, of_input)),
                 dict(audience="laravel-go", key=go_key.hex(), nonce=NONCE[:31], refused=True),
                 dict(audience="laravel-rust", key=rust_key.hex(), nonce="", refused=True),
             ],

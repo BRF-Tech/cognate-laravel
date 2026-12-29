@@ -13,7 +13,7 @@ use crate::models::*;
 
 /// PHP: `App\Http\Controllers\PaymentController::refusal` (app/Http/Controllers/PaymentController.php:48).
 pub async fn payment_controller_refusal(mut e: crate::errors::Exception) -> laravel::Result<crate::errors::Exception> {
-    let code = (e.clone()).message.clone();
+    let code = (e.clone()).text()?;
     let status = if code.clone() == "insufficient_funds".to_owned() { 409_i64 } else { 422_i64 };
     return Ok(crate::errors::Exception::value(&["App\\Exceptions\\PaymentRefused", "RuntimeException", "Exception", "Throwable"], {
         let code = crate::php_rt::Str::from(code.clone().as_str());

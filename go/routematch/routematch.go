@@ -9,12 +9,11 @@ package routematch
 
 import (
 	"fmt"
+	"iter"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/brf-tech/cognate-laravel/go/bridge"
 )
 
 // Verbs is Router::$verbs (Illuminate/Routing/Router.php:136): the methods
@@ -101,6 +100,41 @@ func (rs *Routes) Methods() []string {
 	return slices.Clone(rs.methods)
 }
 
+// RawURLDecode decodes a path as PHP's rawurldecode does: every "%" and two hex digits is that
+// byte, and anything else, a "%" that doesn't start an escape and "+" included, stays as it is.
+func RawURLDecode(s string) string {
+	if !strings.Contains(s, "%") {
+		return s
+	}
+	out := make([]byte, 0, len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && i+2 < len(s) && isHex(s[i+1]) && isHex(s[i+2]) {
+			out = append(out, unhex(s[i+1])<<4|unhex(s[i+2]))
+			i += 2
+
+			continue
+		}
+		out = append(out, s[i])
+	}
+
+	return string(out)
+}
+
+func isHex(c byte) bool {
+	return ('0' <= c && c <= '9') || ('a' <= c && c <= 'f') || ('A' <= c && c <= 'F')
+}
+
+func unhex(c byte) byte {
+	switch {
+	case '0' <= c && c <= '9':
+		return c - '0'
+	case 'a' <= c && c <= 'f':
+		return c - 'a' + 10
+	default:
+		return c - 'A' + 10
+	}
+}
+
 // Normalize is the path PHP's UriValidator matches (Illuminate/Routing/Matching/UriValidator.php:
 // 17-22: rtrim($request->getPathInfo(), '/') ?: '/', then rawurldecode()), and whether it is valid
 // UTF-8: PHP's route regexes carry the u modifier, so a path that isn't matches no route.
@@ -109,7 +143,7 @@ func Normalize(rawPath string) (string, bool) {
 	if trimmed == "" {
 		trimmed = "/"
 	}
-	path := bridge.RawURLDecode(trimmed)
+	path := RawURLDecode(trimmed)
 
 	return path, utf8.ValidString(path)
 }
@@ -136,6 +170,17 @@ func (rs *Routes) First(method, path, host string, secure bool) int {
 	}
 
 	return fallback
+}
+
+// Matching are the routes that match, in order, whether or not one is a fallback.
+func (rs *Routes) Matching(method, path, host string, secure bool) iter.Seq[int] {
+	return func(yield func(int) bool) {
+		for _, i := range rs.byMethod[method] {
+			if rs.matches(i, path, host, secure) && !yield(i) {
+				return
+			}
+		}
+	}
 }
 
 // Alternates is checkForAlternateVerbs (Illuminate/Routing/AbstractRouteCollection.php:56-69):

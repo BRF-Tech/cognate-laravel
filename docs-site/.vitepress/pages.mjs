@@ -14,6 +14,7 @@ export const sections = [
       ['bridge', 'Bridge'],
       ['bridge-peers', 'Three-way bridge'],
       ['connector', 'Connector'],
+      ['php-request-guard', 'Checks before PHP'],
     ],
   },
   {

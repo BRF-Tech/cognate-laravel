@@ -1,0 +1,237 @@
+go bridgeapp/tenancy.go EndTenant 1 also:the end of a tenant inside it
+go bridgeapp/websession.go Handle 1 session
+go mysql_columns.go.inc KeyText 1 op
+go mysql_insert.go.inc DecimalSent 1 op
+go mysql_insert.go.inc FitsChar 1 op
+go mysql_insert.go.inc FitsDecimal 1 op
+go mysql_insert.go.inc FloatSent 1 op
+go mysql_insert.go.inc OptDecimalSent 1 op
+go mysql_insert.go.inc OptFloatSent 1 op
+go php/carbon.go carbonOutOfRange 1 also:a date moved
+go php/casts.go Decrypt 1 op
+go php/casts.go Encrypt 1 op
+go php/casts.go HashCheck 1 op
+go php/casts.go HashMake 1 op
+go php/casts.go HashedFits 1 op
+go php/casts.go PasswordFits 1 late:hash_make
+go php/casts.go decryptWith 1 late:decrypt
+go php/casts.go hashedCast 2 late:hash_make
+go php/casts.go passwordText 1 late:hash_make
+go php/clock.go DateFromText 2 op
+go php/clock.go UncastTimeText 1 op
+go php/coll.go looseScalarEqual 1 also:`unique()`
+go php/cors.go Handle 1 before
+go php/errors.go ExceptionMessage 1 also:a caught error's message
+go php/errors.go Handle 2 before
+go php/errors.go NotTranslated 1 raise
+go php/errors.go Render 1 raise
+go php/errors.go StatusCode 1 raise
+go php/errors.go errorPage 1 raise
+go php/errors.go renderException 1 raise
+go php/errors.go stop 1 raise
+go php/filament_notifications.go - 2 before
+go php/flash.go Flashed 1 session
+go php/flash.go RedirectIntended 1 session
+go php/flash.go invalidRedirect 1 session
+go php/http_client.go Data 1 http
+go php/http_client.go requestURL 1 http
+go php/http_client.go wire 1 http
+go php/input.go AllInput 3 late:sent
+go php/input.go InputText 1 late:sent
+go php/input.go MergeInput 2 late:sent
+go php/input.go QueryText 1 late:sent
+go php/input.go parseCheck 1 before
+go php/json.go SessionJSON 1 session
+go php/lang.go LineText 1 late:trans_text
+go php/login.go Attempt 1 also:a login
+go php/login.go Login 1 login
+go php/login.go loginText 1 also:a login
+go php/look.go Judge 1 judged
+go php/look.go Stops 1 judged
+go php/loops.go intOverflow 1 late:int_arithmetic
+go php/loops.go offsetKey 1 late:int_key
+go php/middleware.go Params 1 before
+go php/middleware.go guest 1 before
+go php/models.go BindOptInt 1 op
+go php/models.go Check 1 rows
+go php/models.go ConnectionNamed 1 start
+go php/models.go DecryptPluck 1 late:decrypt
+go php/models.go EnumFromText 1 op
+go php/models.go FindJSON 1 asked
+go php/models.go IntFromText 1 op
+go php/models.go Pluck 1 rows
+go php/models.go TextBindings 1 late:int_key
+go php/models.go fromDB 1 also:a stored NaN or infinity|a stored far date
+go php/models.go intKey 1 op
+go php/models.go plainInt 1 late:int_key
+go php/models.go postgresInt 1 late:int_key
+go php/numbers.go NumFromJSON 2 start
+go php/page.go PageState 2 also:a page past the integers or its links
+go php/page.go pageQuery 2 also:a page past the integers or its links
+go php/pivot.go joinIDs 1 late:pivot_attach
+go php/queue_redis.go redisReady 1 asked
+go php/queueing.go Dispatch 2 asked
+go php/queueing.go MarshalJSON 1 asked
+go php/queueing.go Push 1 asked
+go php/queueing.go ownQueueTable 2 asked
+go php/queueing.go pushJob 1 asked
+go php/queueing.go pushedInside 1 asked
+go php/queueing.go ready 3 asked
+go php/queueing.go unsentDriver 1 asked
+go php/queueing.go within 1 asked
+go php/responses.go jsonResponse 3 also:the JSON of NaN or infinity|a stored JSON text too deep or with a number too large
+go php/routing.go Match 1 before
+go php/routing.go Unrendered 1 raise
+go php/strings.go caseRunes 1 late:mb_strtolower
+go php/validate.go Check 1 judged
+go php/validate.go InputExact 1 judged
+go php/validate.go Validate 1 judged
+go php/validate.go calls 1 judged
+go php/validate.go defaultMessage 1 judged
+go php/validate.go leftOut 1 judged
+go php/validate.go message 2 judged
+go php/validate.go untranslatedRule 1 judged
+go php/validate.go untranslatedValue 1 judged
+go php/validate_database.go refused 1 judged
+go php/validate_files.go StoreFile 2 also:a file its disk refuses
+go php/validate_files.go extension 1 judged
+go php/validate_files.go filePasses 1 judged
+go php/validate_files.go noFiles 1 judged
+go php/validate_nested.go expand 3 judged
+go php/validate_nested.go validated 1 judged
+go php/values.go InputTextOr 1 op
+go php/values.go Sent 1 op
+go php/values.go sentOther 1 late:sent
+go php/views.go echoed 2 view
+go php/views.go funcs 4 view
+go php/views.go renderView 2 view
+go php/views.go value 1 view
+go php/views.go viewArith 1 view
+go php/views.go viewCompare 2 view
+go php/views.go viewEnum 1 view
+go php/views.go viewErrors 1 view
+go php/views.go viewJS 1 view
+go php/views.go viewJSON 2 view
+go php/views.go viewLimit 1 view
+go php/views.go viewRoute 5 view
+go php/views.go viewTime 1 view
+go php/vite.go viteFonts 2 view
+go php/vite.go viteTags 2 view
+go php/worker.go ShiftTime 1 also:a date moved
+go phprt/config.go Config 3 service
+go phprt/helpers.go ContainerClass 1 service
+go phprt/ops.go overflow 1 raise
+go phprt/strings.go JsonEncode 2 service
+go phprt/value.go Untranslated 1 raise
+go phprt/value.go fromJSON 2 service
+go phprt/value.go stop 1 raise
+rust clock.rs out_of_range 1 also:a date moved
+rust clock.rs parts 1 late:date_from_text
+rust cors.rs handle_cors 1 before
+rust csrf_input.rs csrf_input 1 before
+rust errors.rs json_key_text 1 asked
+rust errors.rs not_raised_as_php 1 also:a `catch` of an error
+rust errors.rs text 1 also:a caught error's message
+rust filament_notifications.rs livewire_answers 2 before
+rust join_table.rs join_ids 1 late:pivot_attach
+rust lang_mod.rs group_as_text 1 late:trans_text
+rust lang_mod.rs settled 1 late:trans_text
+rust mysql.rs column_decode 2 also:a stored far date
+rust mysql.rs whole_number 1 late:int_key
+rust mysql_columns.rs key_text 1 op
+rust mysql_float.rs decimal_sent 1 op
+rust mysql_float.rs decode 1 start
+rust mysql_float.rs fits_char 1 op
+rust mysql_float.rs fits_decimal 1 op
+rust mysql_float.rs float_sent 1 op
+rust mysql_float.rs number_text 1 late:float_text
+rust mysql_float.rs opt_decimal_sent 1 op
+rust mysql_float.rs opt_float_sent 1 op
+rust page.rs query_of 2 also:a page past the integers or its links
+rust page.rs state 2 also:a page past the integers or its links
+rust php.rs check_json_gap 1 also:the JSON of NaN or infinity
+rust php.rs checked_finite 4 also:the JSON of NaN or infinity|a stored JSON text too deep or with a number too large
+rust php.rs connection_name 2 start
+rust php.rs date_cast_from_text 2 op
+rust php.rs date_from_text_in 1 late:date_from_text
+rust php.rs enum_from_text 1 op
+rust php.rs fits 1 also:a stored JSON text too deep or with a number too large
+rust php.rs float_param 1 also:a stored NaN or infinity
+rust php.rs hash_check 1 op
+rust php.rs hash_make 1 op
+rust php.rs hashed_cast 1 late:hash_make
+rust php.rs hashed_fits 1 op
+rust php.rs in_array_loose 1 op
+rust php.rs input_text_or 1 op
+rust php.rs int_from_text 1 op
+rust php.rs int_key_on 1 late:int_key
+rust php.rs json_held 1 start
+rust php.rs json_leaf 1 also:the JSON of NaN or infinity
+rust php.rs loose_scalar_eq 1 also:`unique()`
+rust php.rs mb_strtolower 1 op
+rust php.rs mb_strtoupper 1 op
+rust php.rs numeric_decode 3 also:a stored NaN or infinity|a stored far date
+rust php.rs overflow 1 late:int_arithmetic
+rust php.rs password_fits 1 late:hash_make
+rust php.rs password_text 1 late:hash_make
+rust php.rs plain_int 1 late:int_key
+rust php.rs postgres_int 1 late:int_key
+rust php.rs used 1 also:a stored JSON text too deep or with a number too large
+rust php.rs sent 1 op
+rust php.rs sent_other 1 late:sent_int
+rust php.rs sqlite_float_param 1 also:a stored NaN or infinity
+rust php.rs trans_text 1 op
+rust php.rs uncast_time_text 2 op
+rust php.rs versioned 1 also:`trim()` of a text|a number no integer holds|a stored NaN or infinity
+rust php.rs view_float 1 view
+rust php.rs where_opt_int 1 op
+rust php.rs where_opt_text 1 op
+rust php_cache.rs fail 1 also:PHP's cache
+rust php_input.rs not_here 1 before
+rust php_numbers.rs num_from_json 1 start
+rust php_numbers.rs num_int 1 late:int_arithmetic
+rust php_session.rs intended 1 session
+rust php_session.rs php_csrf 1 before
+rust php_session.rs php_session 3 session
+rust queue_ready.rs own_table 3 asked
+rust queue_ready.rs pushed_inside 1 asked
+rust queue_ready.rs sendable 2 asked
+rust queue_redis.rs sendable 1 asked
+rust queue_within.rs only_sends 1 start
+rust queue_within.rs push 2 asked
+rust queue_within.rs schema 1 asked
+rust queueing.rs run 1 start
+rust queueing.rs unsent 1 asked
+rust rules.rs all 1 judged
+rust rules.rs attribute 1 judged
+rust rules.rs check 7 judged
+rust rules.rs date_gap 1 judged
+rust rules.rs distinct 1 judged
+rust rules.rs in_values 1 judged
+rust rules.rs message 3 judged
+rust rules.rs open 1 judged
+rust rules.rs other_type 1 judged
+rust rules.rs own_lines 1 judged
+rust rules.rs read_rule 2 judged
+rust rules.rs run 5 judged
+rust rules.rs settled 1 before
+rust rules.rs ucfirst 1 judged
+rust rules.rs url 1 judged
+rust rules.rs validate 3 judged
+rust rules.rs value 1 judged
+rust rules_database.rs row_exists 2 judged
+rust rules_database_mysql.rs rows_found 3 judged
+rust rules_files.rs file_extension 1 judged
+rust rules_files.rs store_file 2 also:a file its disk refuses
+rust sqlite_tiny.rs tiny_read 1 op
+rust views.rs float_to 1 view
+rust views.rs php 1 view
+rust views.rs php_arith 1 view
+rust views.rs php_diff_for_humans 1 view
+rust views.rs php_enum 1 view
+rust views.rs php_fonts 1 view
+rust views.rs php_js 1 view
+rust views.rs php_limit 1 view
+rust views.rs php_route 5 view
+rust views.rs scalar 1 view
+rust views.rs time_of 1 view

@@ -2,23 +2,37 @@
 // Regenerating overwrites this file.
 
 // Package migrations holds the base migration: every table, index and foreign key of the
-// database the PHP app runs on, read from the live schema (not from the PHP migrations). Run it
-// on a fresh database; on the database the PHP app already uses, record it as run instead.
+// database the PHP app runs on, read from the live schema (not from the PHP migrations). On the
+// database the PHP app already uses it finds them, and changes nothing (php/tables.go).
 package migrations
 
 import (
 	"context"
 
+	"app/php"
 	"go.laravel.com/db"
 )
 
 // All lists the app's migrations (laravel.Options.Migrations).
 var All = []db.Migration{
 	{Name: "0001_01_01_000000_cognate_go_base_schema", Run: baseSchema},
+	// The table of this app's own sessions, with SESSION_DRIVER=database (php/stores.go).
+	{Name: "0001_01_01_000003_cognate_go_sessions_table", Run: php.CreateSessionsTable},
+}
+
+// Tables are the tables baseSchema creates.
+var Tables = []string{
+	"activities",
+	"attachments",
+	"notes",
+	"users",
 }
 
 // cognate-go: `migrations` left out: Laravel's migration history is excluded from the generated base schema
 func baseSchema(ctx context.Context) error {
+	if there, err := php.TablesThere(ctx, Tables); err != nil || there {
+		return err
+	}
 	for _, statement := range []string{
 		"create table \"activities\" (\"id\" integer primary key autoincrement not null, \"subject_type\" varchar not null, \"subject_id\" integer not null, \"description\" varchar not null, \"created_at\" datetime, \"updated_at\" datetime)",
 		"create index \"activities_subject_type_subject_id_index\" on \"activities\" (\"subject_type\", \"subject_id\")",

@@ -33,8 +33,10 @@ pub fn configure() -> ApplicationBuilder {
                 connection.sticky = env.get::<bool>("DB_STICKY").unwrap_or(false);
             }
         })
-        // The connections the sessions, the cache and the queue name (src/php.rs).
+        // The connections the queue and PHP's cache store name (src/php.rs).
         .booted(|_| async { crate::php::known_connections(false, crate::php_cache::connection()) })
+        // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).
+        .booted(|_| crate::php_tables::keep())
         // The session PHP's connection opens (config/database.php).
         .with_config(|config, env| {
             let database = &mut config.database;
@@ -45,6 +47,13 @@ pub fn configure() -> ApplicationBuilder {
                 }
             }
         })
+        // This app's own log, sessions and cache, whatever PHP's .env says (src/own_stores.rs).
+        .with_envs(crate::own_stores::log_channel())
+        .with_config(|config, env| {
+            let redis = env.get::<String>("REDIS_URL").is_some_and(|url| !url.is_empty());
+            crate::own_stores::configure(config, redis);
+        })
+        .booted(|_| crate::own_stores::ready())
         // The SQLite file keeps the journal mode PHP gives it (src/sqlite.rs).
         .with_config(|config, _| {
             let mode: Option<String> = None;

@@ -49,7 +49,7 @@ pub async fn pull_weather_insist(mut base: String) -> laravel::Result<String> {
             if cognate_caught.is("Illuminate\\Http\\Client\\RequestException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(format!("gave up: {}", (e.clone()).message.clone()));
+                return Ok(format!("gave up: {}", (e.clone()).text()?));
             }
             return Err(cognate_error_61);
         }
@@ -72,7 +72,7 @@ pub async fn pull_weather_only_when_unreachable(mut base: String) -> laravel::Re
             if cognate_caught.is("Illuminate\\Http\\Client\\RequestException") {
                 #[allow(unused_variables)]
                 let e = cognate_caught.clone();
-                return Ok(format!("not retried: {}", (e.clone()).message.clone()));
+                return Ok(format!("not retried: {}", (e.clone()).text()?));
             }
             return Err(cognate_error_73);
         }

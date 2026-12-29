@@ -833,6 +833,9 @@ func FindJSON[T any](ctx context.Context, v any, bits int64) (*T, error) {
 		}
 
 		return Find[T](ctx, "1")
+	case []any, Object:
+		// PHP finds a collection, which the app doesn't take for a model.
+		return nil, NotTranslatedHere("find() of a list")
 	default:
 		return Find[T](ctx, Str(x))
 	}

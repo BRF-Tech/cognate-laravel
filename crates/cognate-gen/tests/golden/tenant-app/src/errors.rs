@@ -95,6 +95,8 @@ pub const ROUTE_NOT_FOUND_EXCEPTION: &[&str] = &[
 
 /// An error PHP would have raised as something this app doesn't name.
 pub const ERROR: &[&str] = &["Exception", "Throwable"];
+/// What `catch` sees of an error the generated code didn't raise as PHP's: no name PHP has.
+const FOREIGN: &[&str] = &["Exception", "Throwable", ""];
 
 /// Where the generated code stops because it doesn't do what PHP does
 /// ([`crate::php::not_translated`]): a class PHP doesn't have, so no `catch` names it.
@@ -270,7 +272,25 @@ impl Exception {
                 errors: serde_json::Value::Null,
             };
         }
-        Self::of(error)
+        let seen = Self::of(error);
+        if seen.classes == ERROR {
+            return Self {
+                classes: FOREIGN,
+                ..seen
+            };
+        }
+        seen
+    }
+
+    /// `$e->getMessage()`. PHP's text of an error the generated code didn't raise as PHP's is the
+    /// driver's: the request stops.
+    pub fn text(&self) -> laravel::Result<String> {
+        if self.classes == FOREIGN {
+            return Err(crate::php::not_translated(
+                "getMessage() of an error the generated code doesn't raise as PHP's",
+            ));
+        }
+        Ok(self.message.clone())
     }
 
     /// Whether the generated code raised `error` (which `caught` gave) as PHP's exception: its
@@ -282,7 +302,7 @@ impl Exception {
     /// before its own test (Cognate's `body_try.rs`); `Exception` and `Throwable` take it, as
     /// PHP's do.
     pub fn raised_as_php(error: &laravel::Error, caught: &Exception) -> bool {
-        error.downcast_ref::<Exception>().is_some() || caught.classes != ERROR
+        error.downcast_ref::<Exception>().is_some() || caught.classes != FOREIGN
     }
 
     /// The 501 of a catch that can't tell whether PHP would take an error
@@ -855,13 +875,17 @@ pub fn json_get(value: &serde_json::Value, key: &str, strict: bool) -> laravel::
     }
 }
 
-/// A value from a PHP array as a text key (`Model::find($value)`): `None` for null.
-pub fn json_key_text(value: &serde_json::Value) -> Option<String> {
+/// A value from a PHP array as a text key (`Model::find($value)`): `None` for null. A list finds
+/// a collection in PHP, which the app doesn't take for a model: 501.
+pub fn json_key_text(value: &serde_json::Value) -> laravel::Result<Option<String>> {
     match value {
-        serde_json::Value::String(s) => Some(s.clone()),
-        serde_json::Value::Number(n) => Some(n.to_string()),
-        serde_json::Value::Bool(true) => Some("1".to_owned()),
-        _ => None,
+        serde_json::Value::String(s) => Ok(Some(s.clone())),
+        serde_json::Value::Number(n) => Ok(Some(n.to_string())),
+        serde_json::Value::Bool(true) => Ok(Some("1".to_owned())),
+        serde_json::Value::Array(_) | serde_json::Value::Object(_) => {
+            Err(crate::php::not_translated("`find()` of a list"))
+        }
+        _ => Ok(None),
     }
 }
 
@@ -962,6 +986,8 @@ mod framework_class_tests {
                 !foreign,
                 "{name}: raised as PHP's"
             );
+            // PHP's text of a driver's error isn't known.
+            assert_eq!(e.text().is_err(), foreign, "{name}: getMessage()");
         }
         let missing = laravel::Error::new(
             404,

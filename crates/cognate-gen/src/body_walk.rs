@@ -85,7 +85,7 @@ pub enum Visit<'a> {
     Leaves(&'a [super::redirect::Flash]),
 }
 
-/// `+`, `-` or `*` of integers.
+/// `+=` or `-=` of an integer column. A `+`, `-` or `*` of integers has itself as its argument.
 const INT_ARITHMETIC: Visit<'static> = Visit::Op {
     op: "int_arithmetic",
     args: &[],
@@ -384,7 +384,10 @@ pub fn each_call(e: &E, f: &mut OnCall<'_>) {
             each_call(l, f);
             each_call(r, f);
             if matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul) && *ty == Ty::Int {
-                f(INT_ARITHMETIC);
+                f(Visit::Op {
+                    op: "int_arithmetic",
+                    args: std::slice::from_ref(e),
+                });
             }
         }
         E::Not(x) => each_call(x, f),
@@ -1444,6 +1447,8 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
         } => {
             f(Visit::OwnConnection(model));
             each_call_in_filters(sets, f);
+            // The model's own sum may leave the integers even where the row's didn't: another
+            // request may have written the row since the model was read.
             if sets.iter().any(|(_, op, _)| op.starts_with(['+', '-'])) {
                 f(INT_ARITHMETIC);
             }
@@ -1471,7 +1476,7 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             value,
         } => {
             each_call(value, f);
-            if op.starts_with(['+', '-']) {
+            if op.starts_with(['+', '-']) && !op.ends_with('!') {
                 f(INT_ARITHMETIC);
             }
         }
@@ -1593,6 +1598,7 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             on_updated,
             changes,
             sent,
+            quiet: _,
         } => {
             f(Visit::OwnConnection(model));
             each_call_in_pairs(sent, f);

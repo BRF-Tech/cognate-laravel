@@ -138,7 +138,12 @@ fi
 
 # The queued jobs against PHP's recorded answers, laid over the app's bootstrap package.
 if [[ $name == courier-app ]]; then
-  unformatted=$(gofmt -l ../../courier-tests)
+  required+=(app/phprt:TestPHPNumbers)
+  if ! go test -count=1 -json -overlay=../../numbers-overlay.json -run '^TestPHPNumbers$' ./phprt >> "$log"; then
+    jq -rj 'select(.Test == "TestPHPNumbers" and .Output) | .Output' "$log"
+    exit 1
+  fi
+  unformatted=$(gofmt -l ../../courier-tests ../../numbers_test.go ../../../templates/laravel-go/php/numbers.go)
   if [[ -n $unformatted ]]; then
     echo "::error::$name: gofmt -l lists $unformatted"
     exit 1
@@ -149,6 +154,9 @@ if [[ $name == courier-app ]]; then
     app/bootstrap:TestQueuedJobsOnAnUnknownConnectionFailAsPHP
     app/bootstrap:TestQueuedJobsWithoutAQueueNameTakeTheConnections
     app/php:TestQueuedJobsNameTheirWorker
+    app/php:TestQueuedJobsDecodePartnerResponses
+    app/php:TestQueuedJobsDecodePartnerResponsesTruncatedZstd
+    app/php:TestQueuedJobsDecompressionLimit
     app/php:TestQueuedJobsKeepTheirRedisNamesApart
     app/php:TestQueuedJobsHaveRedisNamesOfTheirOwn
   )

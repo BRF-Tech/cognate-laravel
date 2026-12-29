@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use cognate_gen::ir::{Authorization, Input, InputModule, PhpRule, PhpRules};
+use cognate_gen::ir::{App, Authorization, Input, InputModule, PhpRule, PhpRules};
 
 use crate::golang::{self, quote};
 
@@ -246,6 +246,36 @@ fn input(i: &Input) -> String {
         rules_name(&i.name),
         rule_set(&i.rules)
     );
+    s
+}
+
+/// `Judge<Name>` of each input a route's look at its request runs (`bridgeapp/phproutes.go`).
+/// `code`: the module's, without them. An input that refuses every request before its rules run has
+/// none there, and nothing to stop at.
+pub(super) fn judges(m: &InputModule, app: &App, code: &str) -> String {
+    let asked: BTreeSet<&str> = app
+        .bridge
+        .asks
+        .values()
+        .filter_map(|asks| asks.validated.as_ref())
+        .filter(|asked| asked.module == m.module)
+        .map(|asked| asked.name.as_str())
+        .collect();
+    let mut s = String::new();
+    for name in asked {
+        let rules = rules_name(name);
+        if !code.contains(&format!("\nvar {rules} = ")) {
+            let _ = write!(
+                s,
+                "\n// Judge{name} stops at nothing: Validate{name} refuses every request before its rules run.\nfunc Judge{name}(*web.Request, int) ({name}, bool, error) {{\n\treturn php.Validated{{}}, false, nil\n}}\n"
+            );
+            continue;
+        }
+        let _ = write!(
+            s,
+            "\n// Judge{name} says what Validate{name} stops at (php.RuleSet's Judge).\nfunc Judge{name}(r *web.Request, ignored int) ({name}, bool, error) {{\n\treturn {rules}.Judge(r, ignored)\n}}\n"
+        );
+    }
     s
 }
 

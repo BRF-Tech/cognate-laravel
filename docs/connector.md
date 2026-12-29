@@ -1,6 +1,6 @@
-# The connector (design)
+# The connector
 
-> **Status: design decided, step A in progress.** Every identifier carries the product's name,
+> **Status: preview.** CI runs the three layouts below on one test app. Every identifier carries the product's name,
 > Cognate for Laravel (`cognate.routes/1`, `X-Cognate-*`, `COGNATE_CONNECTOR_*`, the
 > `cognate.bridge/1` protocol, the `Cognate\` namespace, the crates). The table's format, the
 > signing contexts and the headers below can still change before 1.0.
@@ -17,13 +17,27 @@ raw request to that app.
 browser ── TLS ──▶ web server (Caddy, nginx): TLS, compression, static files
                      └─▶ cognate-connector (Unix socket or loopback; the web server is its one trusted proxy)
                            ├─▶ PHP  (FrankenPHP, php-fpm, a Unix socket)  its routes, everything unmatched, the fallback
-                           ├─▶ Rust (loopback)                            the routes it generated
-                           └─▶ Go   (loopback or a Unix socket)          the routes it generated
+                           ├─▶ Rust (loopback)                            the routes the table gives it
+                           └─▶ Go   (loopback)                            the routes the table gives it
 apps ◀──────────▶ apps: package calls, session/touch, auth/user, ... (direct; the table is the registry)
 ```
 
+## Install
+
+The connector needs Go 1.27 or newer:
+
+```sh
+go install github.com/brf-tech/cognate-laravel/go/cmd/cognate-connector@v0.1.0-beta.2
+cognate-connector version
+```
+
+`go install` puts it in `$(go env GOPATH)/bin`: add that directory to your `PATH`. From a checkout, run
+`go install ./cmd/cognate-connector` in `go/`. [Run the apps together](getting-started.md#run-the-apps-together)
+starts PHP, Rust, Go and the connector step by step.
+
 ## Contents
 
+- [The three layouts](#the-three-layouts)
 - [Why a routing layer](#why-a-routing-layer)
 - [Decisions](#decisions)
 - [The signed routing table](#the-signed-routing-table)
@@ -39,6 +53,74 @@ apps ◀──────────▶ apps: package calls, session/touch, au
 - [What a new target implements](#what-a-new-target-implements)
 - [The differential test through the connector](#the-differential-test-through-the-connector)
 - [Migration path](#migration-path)
+
+## The three layouts
+
+PHP always stands behind the connector: it serves the routes no generated app owns and is the
+fallback for the rest. In front of it goes a generated Rust app, a generated Go app, or both. The
+steps are the same; only the apps named differ.
+
+| Layout | `connector-table` | `table sign` |
+|---|---|---|
+| Rust + PHP | `--generated rust-app` | `--app php=.. --app rust=..` |
+| Go + PHP | `--generated go-app` | `--app php=.. --app go=..` |
+| Rust + Go + PHP | `--generated rust-app --generated go-app` | `--app php=.. --app rust=.. --app go=..` |
+
+```
+cargo cognate connector-table --php-facts php-facts.json \
+                              --generated rust-app --generated go-app \
+                              [--placement placement.json] --out routes.json
+cognate-connector table sign  --in routes.json --out routes.signed.json \
+                              --app php=unix:///run/php/app.sock \
+                              --app rust=http://127.0.0.1:8081 --app go=http://127.0.0.1:8082
+```
+
+**PHP's settings for both apps.** With two `--generated`, `connector-table` also writes `cognate-bridge.php`
+beside the table (`--php-config` names another file): what either app needs of PHP, as one file. Merge that one
+into the PHP app's `config/cognate-bridge.php`. With one generated app, merge the app's own
+`cognate/php/cognate-bridge.php`.
+
+Which app owns a route:
+
+1. the one generated app that translated it in full;
+2. where both did, the one whose `--generated` comes first;
+3. where none did, PHP;
+4. a route named in `placement.json` goes where the file says, within the limits under
+   [Compilation](#compilation):
+
+```json
+{"format": "cognate.placement/1",
+ "routes": {"GET|HEAD board": "go", "POST board": "rust", "GET|HEAD reports": "php"}}
+```
+
+Methods are routed one by one, so a page and the form it posts can belong to two apps. For the
+visitor it stays one site:
+
+- **The user.** Every app reads PHP's session through the bridge, so a login or a logout counts
+  everywhere. An app with a session of its own can't share it; the table then refuses to split the
+  session's routes ([Compilation](#compilation)).
+- **The CSRF token** is PHP's in every app: a form shown by one is accepted by another.
+- **Flash.** Messages one app leaves are shown by the next page, whoever owns it.
+- **An app that is down** answers `502` on its own routes. The request isn't sent to another app, so
+  a form can't run twice.
+
+**What goes to PHP is checked first.** The connector checks each such request once, whether its
+route is PHP's, nothing matched or an app sent it back, and PHP checks it again. Upload routes and
+webhooks have to be listed. The table and PHP's settings carry the list `cognate-facts` found, and you can add to
+it on both sides: see [the check before PHP](bridge.md#the-check-before-php). Requests a generated app answers
+itself aren't affected.
+
+**Input only PHP can judge.** A generated app looks at a request's input before its code runs, as it does
+[in front of PHP by itself](generate.md#routes-left-to-php). When only PHP can judge it, the app sends the request
+back, and the connector gives it to PHP. A multipart form, and a body the connector doesn't hold, go to PHP without
+asking the app. The table marks these routes (`"input": true`); compile it again after you generate the apps.
+
+Each generated app needs `TRUSTED_PROXIES` set to the connector's address, the PHP app's `APP_KEY`
+and `COGNATE_BRIDGE_URL`. When both run, give each a `SESSION_COOKIE` of its own (by default the
+names differ): the cookie carries the app's own framework session, not the visitor's login.
+
+`php/tests/session/run.sh` runs the three layouts in CI (mode `connector`): one app with its login,
+forms and flash behind the real connector, with the routes shared out in six ways.
 
 ## Why a routing layer
 
@@ -93,7 +175,8 @@ Decided on 2026-12-06:
   "issued_at": "2026-12-06T12:00:00Z",
   "apps": {
     "php":  {"via": "forward",  "url": "unix:///run/php/app.sock", "prefix": "_cognate-bridge"},
-    "rust": {"via": "upstream", "url": "http://127.0.0.1:8081", "health": "/up", "audience": "laravel-rust"}
+    "rust": {"via": "upstream", "url": "http://127.0.0.1:8081", "health": "/up", "audience": "laravel-rust"},
+    "go":   {"via": "upstream", "url": "http://127.0.0.1:8082", "health": "/up", "audience": "laravel-go"}
   },
   "prefixes": [
     {"prefix": "/admin", "owner": "php", "packages": ["filament/filament"]},
@@ -118,7 +201,8 @@ Decided on 2026-12-06:
   domain, URI): its methods joined by `|`, a space, `//` with its domain and `/` for a domain
   route, then its URI as `route:list` prints it (`GET|HEAD things/{thing}`,
   `GET|HEAD //{account}.example.com/dashboard`). `session` says whether the route's middleware
-  starts a session (the `web` group or `StartSession`).
+  starts a session (the `web` group or `StartSession`). `@livewire_key@` in an `id`, `uri` or `regex`
+  stands for the part of Livewire's paths that it computes from `APP_KEY`; each side puts in its own.
 - `regex` and `host_regex` are Go regular expressions (RE2 syntax) that match exactly what PHP's
   compiled route matches, or, with `approx`, a superset of it.
 - `prefixes` carry the package prefixes `http_forward` uses today; `{livewire}` is Livewire 4's
@@ -127,34 +211,45 @@ Decided on 2026-12-06:
   (`/{prefix}/forward{target}`), `upstream` a plain HTTP upstream that trusts the connector as its
   proxy. App addresses live in the signed table, not in the connector's configuration, so routing
   can't change without signing a new table.
+- `forward_guard` lists what PHP's routes read of a request that
+  [the check before PHP](bridge.md#the-check-before-php) doesn't let through by itself: `headers`, and
+  the IDs of the routes that take files (`uploads`) or a raw body (`raw`). `connector-table` copies it
+  from the generated apps' `cognate/forward-guard.json`. A table without it lets files and raw bodies
+  through on every route, and the connector says so when it starts.
 - There is no per-route fallback field: PHP is the fallback for everything (`unmatched`).
 
 ### Compilation
 
 `cargo cognate connector-table` compiles the table from the generator's inputs and output: PHP's
 route list in router order (`php-facts`: domains, methods, URIs, `where()` constraints,
-fallbacks), the package prefixes, the generated app's `cognate/report.json` (which routes the
-target generated) and an optional `placement.json`. It writes `cognate/routes.json` without
+fallbacks), the package prefixes, each generated app's `cognate/report.json` (which target it is and
+which routes it generated) and an optional `placement.json`. `--generated` names an app's directory;
+give it once for each app, the preferred one first. Two apps of one target are an error. It writes
+`cognate/routes.json` in the first app's directory, or `--out`, without
 `version`, `issued_at`, `apps`, `digest` and `signature`: deterministic, so it is checked in tests
 like any generated file. `cognate-connector table sign` completes and signs it at deploy time,
 where `APP_KEY` and the apps' addresses are; `cognate-connector table check` verifies a signed
 table.
 
-Ownership in step A: a generated app owns the routes whose report unit is `generated` and not
-forwarded; PHP owns everything else, partial routes (a `501` stub, a stubbed middleware) included.
-A placement file (`{"format": "cognate.placement/1", "routes": {"<route id>": "php" | "rust"}}`)
-can give such a route to the target explicitly or move a route back to PHP; it can never give a
-target a route the target didn't register.
+Ownership: a generated app can own the routes whose report unit is `generated` and not forwarded.
+With two apps, the first one given that can own a route gets it. PHP owns everything else, partial
+routes (a `501` stub, a stubbed middleware) included, and translated ones that may stop after they did something
+that can't be taken back. A generated app follows the same rule without a
+connector: see [Routes left to PHP](generate.md#routes-left-to-php). A placement file
+(`{"format": "cognate.placement/1", "routes": {"<route id>": "php" | "rust" | "go"}}`)
+can give a partial route to an app explicitly, or move a route to the other app or back to PHP; it
+can never give an app a route the app didn't register, or name an app the table has no report of.
 
 **A visitor's session has one owner.** An app with a session of its own (`session` in its report is
 `own`) owns every route that starts one, or none: when PHP answers a single one of them, PHP gets
 them all, and the routes without a session stay where they were. Split, a login on one side would be a
 guest on the other, a flashed message would never show, and a form's token would be refused. A
-placement that asks for the split is an error. An app that uses PHP's session through the bridge
+placement that asks for the split is an error. The same holds between two generated apps: the routes
+that start a session can't be shared with an app that keeps its own. An app that uses PHP's session through the bridge
 (`php`) has no such limit. A report that doesn't name the session comes from an older generator:
 the table asks to generate the app again when the routes would be split.
 
-**Throttled routes stay PHP's.** A generated app answers `501` on a throttled route, because its
+**Throttled routes stay PHP's.** Without PHP, a generated app answers `501` on a throttled route, because its
 framework's limiter doesn't count requests as PHP's does ([generate.md](generate.md#routes)).
 A route whose resolved middleware (php-facts' `middleware_expanded`) names
 `throttle:..`, `ThrottleRequests` or `ThrottleRequestsWithRedis` is PHP's, and a placement can't
@@ -164,7 +259,11 @@ an alias may hide a throttle (`throttleApi()` puts one in the `api` group), so i
 target's. Two routes php-facts lists with the same label but different domains stay PHP's as well:
 the report can't tell them apart.
 
-**Routes the generated app can't keep in PHP's order stay PHP's.** PHP tries routes in the order
+**So do routes that take the session's lock,** with `->block()` on the route or `session.block` in the
+configuration (php-facts' `session_lock`; php-facts from before it name none). PHP then runs one visitor's
+requests one after the other. The bridge takes no lock, and a flash could show twice or not at all.
+
+**Routes the generated Rust app can't keep in PHP's order aren't its own.** PHP tries routes in the order
 they were registered; laravel-rust's router (matchit) tries a literal segment before a parameter
 and a parameter before a wildcard, whatever the order. When a route registered earlier has a
 parameter (or a wildcard, or an optional parameter) where a later route has a more specific
@@ -178,13 +277,15 @@ route"). Where a dispatcher can't express the pair (different middleware; an opt
 a wildcard, a constraint the generator can't read or text after a parameter; a domain against none
 or another; parameters at one position with different text before them), the generated app answers
 with 501 both routes, or, where PHP passes over the earlier route, the later one, and the table
-keeps those on PHP (`rust-route-order`, with the reason); a placement can't move them. The
+doesn't give it those (`rust-route-order`, with the reason), nor can a placement: they go to the Go
+app if it generated them, else to PHP. The
 generator and the table compiler decide by one rule (`route_order.rs`). The check fails closed: a
 parameter is taken to match any literal, a constraint the regex engine can't read (or one with an
 anchor left once Symfony sanitizes it, docs/generate.md) covers the rest of the path, and a route
 without a domain overlaps every domain; methods count only for whether
-PHP passes over a route. The table compiler writes tables for a generated Rust app only; a
-generated Go app keeps PHP's order with its own routing.
+PHP passes over a route. The rule is about matchit, so it doesn't limit a generated Go app, which
+keeps PHP's order with its own routing; where it can't, its report has a gap on the route, and the
+route isn't its own by default.
 
 Each route's regex is built the way Symfony's `RouteCompiler` builds it (Laravel compiles every
 route with it): a parameter's regex is its `where()` constraint, or by default "anything but `/`
@@ -239,7 +340,7 @@ A forward is accepted only when all of these hold:
 1. the signature is valid, within the allowed clock skew, and the nonce is new (as today);
 2. the app knows the table's version and digest;
 3. the route the envelope names is the app's own in that table, or the envelope names a
-   `fallback` (PHP only: `unmatched`, `approx`, `reroute:flash_pending`);
+   `fallback` (PHP only: `unmatched`, `approx`, `reroute:flash_pending`, `reroute:input`);
 4. **the app's own router matches the rebuilt request to the same route.** A mismatch answers a
    signed `409 route_mismatch`; the connector logs it and answers `502`. A misroute never reaches
    a handler silently.
@@ -257,14 +358,14 @@ way, with new fields that are left out when empty, so today's envelopes keep the
 |---|---|
 | `route` | the route ID the connector matched |
 | `table` | `{"version", "digest"}` of the table it matched with |
-| `fallback` | `unmatched`, `approx` or `reroute:flash_pending` |
+| `fallback` | `unmatched`, `approx`, `reroute:flash_pending` or `reroute:input` |
 | `replayable` | whether the connector holds the whole body, so it could replay the request |
 | `replay.reconnect` | for differential-test replays: the harness rebuilt the database |
 
 Each app runs its full kernel on the raw request: the browser's own cookies and body, with the
 client's address, scheme and host from the envelope. So cookies, CSRF and sessions work natively.
 
-In step A a generated Rust app isn't a signed receiver yet: it is a plain upstream that listens on
+A generated app, Rust or Go, isn't a signed receiver yet: it is a plain upstream that listens on
 loopback only and trusts only the connector's address as a proxy (`TRUSTED_PROXIES`), so it
 reads the client from `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`.
 
@@ -314,9 +415,10 @@ UTF-8 that is `%`, below 0x20 or above 0x7e becomes `%XX`; `tools/vectors` has e
   names no PHP route, so a request named for one of its PHP routes is a mismatch.
 
 Answers stream back with every `Set-Cookie`. The connector strips signatures and directives
-before the browser sees an answer. Bodies stream; the connector buffers a body only when it may
-have to replay it (a session route owned by a generated app, under `COGNATE_CONNECTOR_REPLAY_MAX_BODY`)
-or to read a `POST`'s method override.
+before the browser sees an answer. A body for a generated app streams; the connector holds one only when it may
+have to replay it (a generated app's route with a session, or whose input it looks at first, under `COGNATE_CONNECTOR_REPLAY_MAX_BODY`)
+or to read a `POST`'s method override. A body for PHP is read whole before it is sent, because
+[the check](bridge.md#the-check-before-php) comes first; a multipart form waits in a temporary file.
 
 ## Directives
 
@@ -334,10 +436,11 @@ X-Cognate-Directive-Signature: hex HMAC-SHA256(the answering app's key,
   with the answering app's own key (a generated app's bridge audience key, such as
   `cognate-bridge/v1/peer/laravel-rust`; PHP's the bridge key), so a browser can't forge one. The
   connector strips any copy a client sends.
-- **Kinds.** `reroute` (to `php`, reason `flash_pending`), answered with an empty `409` before
-  the app's handler ran, or once its first validation refused a form and nothing had been written
+- **Kinds.** `reroute` (to `php`, reason `flash_pending`, or `input` for a request only PHP can
+  answer), answered with an empty `409` before
+  the app's handler ran, once its code stopped and it had done nothing, or once its first validation refused a form and nothing had been written
   ([below](#a-form-the-generated-app-refuses)), by a generated Rust or Go app (the shared vectors list each audience's:
-  `signing.directive.flash_reroute`, with nonces that sign nothing). Unknown kinds are ignored and logged: no routing change is the safe
+  `signing.directive.flash_reroute` and `input_reroute`, with nonces that sign nothing). Unknown kinds are ignored and logged: no routing change is the safe
   default. A badly signed directive is a `502`.
 
 ## Flash and the session
@@ -468,13 +571,14 @@ A value that doesn't parse stops the connector at start; it never falls back to 
 ```
 cognate-connector serve
 cognate-connector table sign  --in cognate/routes.json --out routes.signed.json \
-                              --app php=unix:///run/php/app.sock --app rust=http://127.0.0.1:8081 \
+                              --app php=unix:///run/php/app.sock \
+                              [--app rust=http://127.0.0.1:8081] [--app go=http://127.0.0.1:8082] \
                               [--prefix php=_cognate-bridge] [--health rust=/up] [--audience rust=laravel-rust] [--version n]
 cognate-connector table check --table routes.signed.json
 ```
 
 The PHP app loads the same signed table: `COGNATE_CONNECTOR_TABLE` (`cognate-bridge.connector.table`),
-and `COGNATE_CONNECTOR_PREVIOUS_TABLE` while a deploy rolls. A generated Rust app behind the
+and `COGNATE_CONNECTOR_PREVIOUS_TABLE` while a deploy rolls. A generated app behind the
 connector listens on loopback only and sets `TRUSTED_PROXIES` to the connector's address.
 
 ## What a new target implements
@@ -506,6 +610,10 @@ upstream. Every app's shim applies them. In replay mode only, the connector adds
 `X-Cognate-Served-By` (the app, and the reroute reason) for the report.
 
 ## Migration path
+
+The table compiler and the end-to-end tests cover Go-owned routes, and both apps at once, with the
+apps as plain upstreams ([The three layouts](#the-three-layouts)); signed receivers and placement
+presets are what is left of step B.
 
 | Step | What | Done when |
 |---|---|---|

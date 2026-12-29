@@ -3,7 +3,8 @@ name: Bridge
 # The PHP bridge (docs/bridge.md): the example app's PHP tests, the freshness of the schema
 # fixture, the generated clients and the generated adapters, and the end-to-end run of both apps
 # over TCP and a Unix socket (calls, adapter_call, http_forward, tenant_context, acting_as, files,
-# queued calls and callbacks). The `packages` job runs the package matrix (examples/packages):
+# queued calls and callbacks), and the go/ module's own end-to-end tests against the same PHP app
+# (its bridge client and the connector). The `packages` job runs the package matrix (examples/packages):
 # common Composer packages, each called from Rust. The workspace's Rust tests (HttpBridge,
 # PhpUser, the callback routes, the generators' golden tests) run in ci.yml.
 
@@ -15,6 +16,7 @@ on:
       - 'crates/cognate/**'
       - 'crates/cognate-bridge-gen/**'
       - 'crates/cargo-cognate/**'
+      - 'go/**'
       - 'php/src/**'
       - 'examples/medialibrary/**'
       - 'examples/packages/**'
@@ -55,6 +57,10 @@ jobs:
         with:
           toolchain: stable
           components: clippy, rustfmt
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: go/go.sum
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -122,7 +128,10 @@ jobs:
           cargo fmt --manifest-path examples/medialibrary/rust/Cargo.toml --check
           cargo clippy --manifest-path examples/medialibrary/rust/Cargo.toml --all-targets -- -D warnings
 
-      - name: End to end (artisan serve on TCP, FrankenPHP on a Unix socket)
+      - name: End to end (artisan serve on TCP, FrankenPHP on a Unix socket, the go/ module)
+        env:
+          COGNATE_BRIDGE_E2E_MODES: tcp uds go
+          GOFLAGS: -mod=readonly
         run: bash examples/medialibrary/e2e.sh
 
   packages:
