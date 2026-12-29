@@ -34,7 +34,7 @@ pub fn read(version: Option<&str>) -> (LaravelRules, Option<String>) {
             )),
         );
     };
-    // The fixes on Laravel's 12.x branch after 12.78.0.
+    // On Laravel's 12.x branch after 12.78.0, so in the release that follows it (not out yet).
     let both = since_13_50 || since(">=12.79 <13") == Some(true);
     (
         LaravelRules {

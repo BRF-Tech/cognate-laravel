@@ -350,7 +350,7 @@ fn items(v: &Value) -> Vec<(String, &Value)> {
 }
 
 /// Whether the app's Laravel (php-facts) keeps the data's order for a rule key that ends in `*`
-/// (since 13.50, and in 12 since 12.79). Before, the items that hold keys come after the others.
+/// (since 13.50, and on Laravel's 12.x branch after 12.78). Before, the items that hold keys come after the others.
 const WILDCARDS_IN_ORDER: bool = false;
 
 /// Whether `date_equals` is one of the app's Laravel's `$dependentRules` (since 13.50).

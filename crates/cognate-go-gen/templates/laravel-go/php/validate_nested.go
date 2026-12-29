@@ -40,7 +40,7 @@ func (v *validator) explode() {
 }
 
 // WildcardsInOrder: the app's Laravel (php-facts) keeps the input's order for a rule key that ends
-// with `*` (since 13.50, and in 12 since 12.79).
+// with `*` (since 13.50, and on Laravel's 12.x branch after 12.78).
 var WildcardsInOrder bool
 
 // expand is explodeWildcardRules(): the input's keys a key with `*` stands for, and the ones its

@@ -50,7 +50,7 @@ pub struct ServedDisk {
     /// the time, which PHP says is never past an array.
     pub expires_must_be_text: bool,
     /// The app's Laravel takes one `expires` in the raw query string, of digits alone, and refuses
-    /// any other (since 13.50, and in 12 since 12.79).
+    /// any other (since 13.50, and on Laravel's 12.x branch after 12.78).
     pub expires_once: bool,
 }
 

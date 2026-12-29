@@ -67,7 +67,7 @@ type ServedDisk struct {
 	// releases compare it to the time, which PHP says is never past an array.
 	ExpiresMustBeText bool
 	// ExpiresOnce: the app's Laravel takes one `expires` in the raw query string, of digits
-	// alone, and refuses any other (since 13.50, and in 12 since 12.79).
+	// alone, and refuses any other (since 13.50, and on Laravel's 12.x branch after 12.78).
 	ExpiresOnce bool
 }
 

@@ -4216,12 +4216,13 @@ Some answers changed within a major. The generated app has the ones of the relea
 | | since | before |
 |---|---|---|
 | a model that isn't found, with `APP_DEBUG` off: the 404's JSON, and what the app's `render` callbacks and error views read. A `catch` in the app sees the model's own message in every release | 13.50: `Not Found` | `No query results for model [App\Models\Packet] 9` |
-| the items of a rule key that ends in `*` (`tags.*`), in the errors and in `validated()` | 13.50, and 12.x after 12.78: in the order they were sent | the ones that are lists with something in them come last |
+| the items of a rule key that ends in `*` (`tags.*`), in the errors and in `validated()` | 13.50, and merged for the 12.x release after 12.78: in the order they were sent | the ones that are lists with something in them come last |
 | `date_equals` with a `*` in its argument (`date_equals:days.*.from`) | 13.50: the item's own field, which isn't translated (501) | a field of that name, so no date |
-| `expires` in a signed URL of a served disk, read from `vendor/` where it is there | 13.50, and 12.x after 12.78: once, and digits alone, or the URL isn't valid | [served disks](#served-disks) |
+| `expires` in a signed URL of a served disk, read from `vendor/` where it is there | 13.50, and merged for the 12.x release after 12.78: once, and digits alone, or the URL isn't valid | [served disks](#served-disks) |
 
-Facts that name no release give the older answers and a warning. After an upgrade of Laravel the
-generators stop until the facts are collected again, because `composer.lock` has changed
+Facts that name no release give the older answers and a warning. When `composer update` changes the
+PHP app's Laravel, collect the facts and generate the app again: a running generated app doesn't notice.
+Until the facts are collected again the generators stop, because `composer.lock` has changed
 ([Sources](php-facts.md#sources)).
 
 **Model events and observers.** A write runs the observers PHP runs, in PHP's order (Laravel 13
