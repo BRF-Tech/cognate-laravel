@@ -422,6 +422,7 @@ fn analyze_with_models(
     let driver = db.database()?;
     facts.mysql = driver == ir::Driver::MySql;
     facts.php_answers = options.untranslated == Untranslated::Php;
+    db.own_names_are_free()?;
     let generated_tables = db.generated_tables();
     let mysql = if driver == ir::Driver::MySql {
         let mut own = db.clone();

@@ -101,6 +101,25 @@ pub struct View {
     pub materialized: bool,
 }
 
+/// The generated apps' own sessions and cache, with the column that holds a time.
+const OWN_STORES: [(&str, &str); 6] = [
+    ("cognate_sessions", "last_activity"),
+    ("cognate_cache", "expiration"),
+    ("cognate_cache_locks", "expiration"),
+    ("cognate_go_sessions", "last_activity"),
+    ("cognate_go_cache", "expiration"),
+    ("cognate_go_cache_locks", "expiration"),
+];
+
+/// Whether a generated app made this table: Laravel PHP holds these times as integers, the generated apps as
+/// timestamps.
+fn is_own_store(table: &Table, time: &str) -> bool {
+    table
+        .columns
+        .iter()
+        .any(|c| c.name == time && !c.ty.contains("int"))
+}
+
 impl DbSchema {
     /// The database the generated code is written for. A schema of any other one is an error.
     pub fn database(&self) -> Result<crate::ir::Driver> {
@@ -137,10 +156,34 @@ impl DbSchema {
                 ["jobs", "failed_jobs", "job_batches", "job_batch_jobs"]
                     .map(|table| format!("{prefix}{table}"))
             })
-            .chain(["cognate_", "cognate_go_"].into_iter().flat_map(|prefix| {
-                ["sessions", "cache", "cache_locks"].map(|table| format!("{prefix}{table}"))
-            }))
+            .chain(
+                self.tables
+                    .iter()
+                    .filter(|t| {
+                        OWN_STORES
+                            .iter()
+                            .any(|(name, time)| t.name == *name && is_own_store(t, time))
+                    })
+                    .map(|t| t.name.clone()),
+            )
             .collect()
+    }
+
+    /// A table of PHP's with the name of one the generated app makes for itself is an error: `migrate` could
+    /// make neither the app's own nor, on a new database, PHP's.
+    pub(crate) fn own_names_are_free(&self) -> Result<()> {
+        let taken = self.tables.iter().find(|t| {
+            OWN_STORES
+                .iter()
+                .any(|(name, time)| t.name == *name && !is_own_store(t, time))
+        });
+        match taken {
+            None => Ok(()),
+            Some(table) => Err(Error::new(format!(
+                "the PHP app has a table `{}`, the name of one the generated app makes for its own sessions or cache. Give PHP's another name (SESSION_TABLE, DB_CACHE_TABLE or DB_CACHE_LOCK_TABLE, and the table itself), then generate again",
+                table.name
+            ))),
+        }
     }
 
     /// Adds the tables and views of a tenant's MySQL database.

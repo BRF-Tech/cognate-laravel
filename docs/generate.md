@@ -3989,6 +3989,7 @@ the generated app never uses PHP's `sessions`, `cache` and `cache_locks` for its
   `CACHE_STORE=database` its `queue:work` doesn't; both name that command. They are on the default database connection:
   `SESSION_TABLE`, `SESSION_CONNECTION` and the `DB_CACHE_*` settings are PHP's. With `SESSION_DRIVER=redis` a
   `SESSION_CONNECTION` of `default` or `cache` counts, as both frameworks have these two; for any other it is `default`.
+- PHP can't have a table of one of these names: the generator stops and names it.
 - With `SESSION_DRIVER=file` they are in `storage/framework/cognate_sessions` and `cognate_go_sessions`, not in PHP's
   `sessions`.
 - **With [PHP's session on the `web` routes](#phps-session-and-csrf-check-on-the-web-routes)** the framework's own
