@@ -636,7 +636,8 @@ COGNATE_DOWN_FILE=/srv/demo/app/storage/framework/down
 ```
 
 While it is there they answer `503` with the `--retry`, `--refresh`, `--status` and `--render` of the command, and leave
-open the paths PHP does, such as its health route. A file they can't read closes them too. The routes left to PHP get
+open the paths PHP does, such as its health route. (An entry of the `except` list that is a whole URL,
+`https://...`, is PHP's alone: they compare only paths.) A file they can't read closes them too. The routes left to PHP get
 PHP's own answer, or `502` from the connector once its health check finds PHP closed. Without that file, on another machine or with
 `APP_MAINTENANCE_DRIVER=cache`, the apps go on answering and writing: start them with the variable and make the file
 yourself, or let the web server close the whole site. `php artisan up` removes the file. In the nginx `server` block:

@@ -16,6 +16,10 @@ package and the Go module share one version.
 
 ### Fixed
 
+- **A `GET` could run twice.** When an app's connection broke after the connector had sent it a request, before the answer
+  began, the connector sent a `GET`, `HEAD` or `OPTIONS`, or a request without a body that had an `Idempotency-Key`, a second
+  time. A route that writes did so twice. It is a `502` now. The Go app's forwards to PHP did the same, where
+  PHP refused the second one. The Rust app never did. [Failure modes](docs/connector.md#failure-modes).
 - **Session cookies and files.** With PHP's `.env` unchanged, Rust, Go and PHP had one cookie name, and each answer
   replaced the last one's session. With `SESSION_DRIVER=file` they shared a directory too.
   [Names](docs/generate.md#the-apps-own-sessions-and-cache).
