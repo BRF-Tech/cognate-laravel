@@ -147,14 +147,14 @@ func TestArtisanDownClosesTheApp(t *testing.T) {
 
 		return res
 	}
-	down := `{"except":["elsewhere"],"redirect":null,"retry":60,"refresh":15,"secret":null,"status":503,"template":null}`
+	down := `{"except":["elsewhere","flash/*"],"redirect":null,"retry":60,"refresh":15,"secret":null,"status":503,"template":null}`
 	// Open, the page redirects back.
 	ask("", "/flash/input", 302)
 	closed := ask(down, "/flash/input", 503)
 	if closed.Header().Get("Retry-After") != "60" || closed.Header().Get("Refresh") != "15" || !strings.Contains(closed.Body.String(), "Service Unavailable") {
 		t.Errorf("%v %s", closed.Header(), closed.Body)
 	}
-	// A path PHP leaves open too, which no route has.
+	// A path PHP leaves open too, which no route has. The file alone opens none.
 	ask(down, "/elsewhere", 404)
 	page := `{"status":500,"template":"<p>Back soon</p>"}`
 	// PHP has no page for a request that expects JSON.

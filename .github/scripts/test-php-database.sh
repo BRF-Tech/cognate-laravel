@@ -3,7 +3,8 @@
 # The application of .github/php-database has a route that sends a job on the `database` queue. After each
 # step PHP's tables hold what they held: their columns, their rows and PHP's rows of `migrations`.
 #   - without its own tables the app doesn't start, and says which command makes them;
-#   - `migrate --force` adds those tables, and only them; a second one has nothing to do;
+#   - `migrate --force` adds those tables, and only them; a second one has nothing to do, and ends at once;
+#   - a `migrate` that can't take its lock doesn't run, and one that loses it stops;
 #   - the app starts, and a job a request sends runs once;
 #   - `migrate:fresh --force` refuses, before and after `migrate`, and still works on a database of the app's own;
 #   - with some of PHP's tables gone `migrate` names them and writes nothing;
@@ -134,6 +135,50 @@ refuses_fresh() {
     if app migrate:fresh --force; then wrong "migrate:fresh ran ($1)"; fi
     same "migrate:fresh, $1"
     said "migrate:fresh" "$1"
+}
+
+# holds <seconds>: keeps `migrations` from everyone else, so that a `migrate` waits with its lock taken.
+holds() {
+    case $on in
+    pgsql) "$pgbin/psql" -qd "$DB_DATABASE" -c "begin; lock table migrations; select pg_sleep($1)" ;;
+    mysql) root "$DB_DATABASE" -e "lock tables migrations write; select sleep($1)" ;;
+    esac > /dev/null 2>&1
+}
+# locker: the server's number of the connection that has the generated apps' lock.
+locker() {
+    case $on in
+    pgsql) "$pgbin/psql" -Atd "$DB_DATABASE" -c "select pid from pg_locks where locktype = 'advisory' and granted and database = (select oid from pg_database where datname = current_database()) and (classid::bigint << 32) + objid::bigint = 27988512718550117" ;;
+    mysql) root -N -e "select is_used_lock(left('cognate_migrate:$DB_DATABASE', 64))" | grep -v NULL ;;
+    esac
+}
+loses_its_lock() {
+    local holder pid lock="" status=0 began
+    holds 25 &
+    holder=$!
+    sleep 1
+    app migrate --force &
+    pid=$!
+    for _ in {1..50}; do
+        lock=$(locker) && [[ -n $lock ]] && break
+        sleep 0.2
+    done
+    if [[ -z $lock ]]; then
+        wrong "migrate takes no lock"
+    else
+        case $on in
+        pgsql) "$pgbin/psql" -Atd "$DB_DATABASE" -c "select pg_terminate_backend($lock)" > /dev/null ;;
+        mysql) root -e "kill $lock" ;;
+        esac
+    fi
+    began=$SECONDS
+    wait "$pid" || status=$?
+    [[ $status == 1 && $((SECONDS - began)) -lt 10 ]] || wrong "migrate went on without its lock (exit $status after $((SECONDS - began))s)"
+    said "lost its lock" "a lost lock"
+    wait "$holder" || :
+    same "a lost lock"
+    # A server that doesn't answer isn't a database that isn't there.
+    if (export DB_PORT=1 DATABASE_URL="${DATABASE_URL:+${DATABASE_URL/port=$PGPORT/port=1}}"; [[ -n $DATABASE_URL ]] || unset DATABASE_URL; app migrate --force); then wrong "migrate ran without a server"; fi
+    said "can't take its lock" "no server"
 }
 
 # build <target>: the application for the database in use, into $made, and its $program.
@@ -538,8 +583,16 @@ for on in sqlite pgsql mysql; do
         said "already" "migrate"
         same "migrate"
         queue_there 4 "migrate"
-        app migrate --force || wrong "the second migrate failed"
-        same "the second migrate"
+        for i in second third; do
+            began=$SECONDS
+            app migrate --force || wrong "the $i migrate failed"
+            took=$((SECONDS - began))
+            echo "the $i migrate on $on-$target: ${took}s"
+            [[ $took -lt 5 ]] || wrong "the $i migrate took $took seconds"
+            if grep -q "still checked out" "$out/said"; then wrong "the $i migrate left a connection behind"; fi
+            same "the $i migrate"
+        done
+        [[ $on == sqlite ]] || loses_its_lock
         app migrate:status || wrong "migrate:status failed"
         if grep -q pending "$out/said"; then wrong "a migration is pending after migrate"; fi
 

@@ -28,9 +28,8 @@ const BEFORE: &str = "http://localhost/panel/before";
 /// The browser whose touch PHP answers with a pending flash nobody asked it to look for.
 const PENDING: &str = "pending";
 
-/// The browser whose pages take a while. PHP gives its session another token meanwhile.
+/// The browser whose pages take a while.
 const SLOW: &str = "slow";
-const LATER: &str = "llllllllllllllllllllllllllllllllllllllll";
 
 /// What each request asked of PHP's session: whether a touch held it, and what a close wrote.
 #[derive(Debug, Clone, PartialEq)]
@@ -75,22 +74,16 @@ impl PhpBridge for Php {
         &'a self,
         _: &'a str,
         ops: Vec<Value>,
-        previous: Option<PreviousUrl>,
-        visitor: SessionVisitor,
+        _: Option<PreviousUrl>,
+        _: SessionVisitor,
         seen: Option<Vec<String>>,
     ) -> BridgeFuture<'a, SessionWritten> {
-        let slow = visitor.user_agent == SLOW;
-        if slow {
-            // What the other request flashed stays, and the page before it.
-            assert_eq!((seen, previous), (Some(Vec::new()), None));
-        } else {
-            assert_eq!(seen, Some(vec!["status".to_owned()]));
-        }
+        assert_eq!(seen, Some(vec!["status".to_owned()]));
         ASKED.lock().unwrap().push(Asked::Close(ops));
-        Box::pin(async move {
+        Box::pin(async {
             Ok(SessionWritten {
                 id: Some("i".repeat(40)),
-                token: Some(if slow { LATER } else { TOKEN }.to_owned()),
+                token: Some(TOKEN.to_owned()),
                 ..SessionWritten::default()
             })
         })
@@ -297,17 +290,29 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         json!({"title": ["The title field is required."]})
     );
 
-    // A page that took a while tells the browser the token the session has by then.
-    asked();
-    let slow = app
-        .request(Method::GET, "/notes/list")
-        .header("host", "localhost")
-        .header("accept", "text/html")
-        .header("user-agent", SLOW)
-        .await;
-    assert_eq!(slow.status().as_u16(), 200);
-    assert_eq!(asked(), [Asked::Touch(false), Asked::Close(Vec::new())]);
-    assert_eq!(slow.cookie("XSRF-TOKEN").as_deref(), Some(LATER));
+    // A page that took a while leaves the token alone that the browser has: the session may have a newer one by
+    // then. PHP isn't asked again.
+    for (agent, cookie, sent) in [
+        ("quick", Some(TOKEN), true),
+        (SLOW, Some(TOKEN), false),
+        (SLOW, Some("another"), true),
+        (SLOW, None, true),
+    ] {
+        asked();
+        let mut request = app
+            .request(Method::GET, "/notes/list")
+            .header("host", "localhost")
+            .header("accept", "text/html")
+            .header("user-agent", agent);
+        if let Some(token) = cookie {
+            request = request.header("cookie", format!("XSRF-TOKEN={token}"));
+        }
+        let page = request.await;
+        assert_eq!(page.status().as_u16(), 200);
+        assert_eq!(asked(), [Asked::Touch(false)]);
+        let token = page.cookie("XSRF-TOKEN");
+        assert_eq!(token.as_deref(), sent.then_some(TOKEN), "{agent} {cookie:?}");
+    }
 
     // The page doesn't run without its flash. The status alone doesn't say so: without a session the CSRF
     // middleware fails too, after the handler.

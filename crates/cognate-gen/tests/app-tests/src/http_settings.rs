@@ -112,14 +112,14 @@ async fn artisan_down_closes_the_app(app: laravel::Application) {
     let _ = std::fs::remove_file(down_file());
     // Open, the page redirects back.
     assert_eq!(ask("/flash/input").await.status().as_u16(), 302);
-    let down = r#"{"except":["elsewhere"],"redirect":null,"retry":60,"refresh":15,"secret":null,"status":503,"template":null}"#;
+    let down = r#"{"except":["elsewhere","flash/*"],"redirect":null,"retry":60,"refresh":15,"secret":null,"status":503,"template":null}"#;
     std::fs::write(down_file(), down).unwrap();
     let closed = ask("/flash/input").await;
     assert_eq!(closed.status().as_u16(), 503);
     assert_eq!(closed.header("retry-after"), Some("60"));
     assert_eq!(closed.header("refresh"), Some("15"));
     assert!(closed.text().contains("Service Unavailable"), "{}", closed.text());
-    // A path PHP leaves open too, which no route has.
+    // A path PHP leaves open too, which no route has. The file alone opens none.
     assert_eq!(ask("/elsewhere").await.status().as_u16(), 404);
     std::fs::write(down_file(), r#"{"status":500,"template":"<p>Back soon</p>"}"#).unwrap();
     let page = app

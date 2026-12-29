@@ -1,7 +1,9 @@
 package once
 
 import (
+	"bufio"
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -150,5 +152,92 @@ func TestTheServerSeesTheRequestAsItWas(t *testing.T) {
 	}
 	if len(header) != 1 || header.Get("Idempotency-Key") != "k" {
 		t.Errorf("the caller's headers are %v now", header)
+	}
+}
+
+// lingering is a connection that takes its time to close.
+type lingering struct{ net.Conn }
+
+func (l lingering) Close() error {
+	time.Sleep(50 * time.Millisecond)
+
+	return l.Conn.Close()
+}
+
+// A server may stop to answer and still read. The end of its answers says nothing about a request that was
+// written: it isn't sent again.
+func TestAServerThatStillReadsHasARequestOnce(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	var mu sync.Mutex
+	seen := map[string]int{}
+	var latest *net.TCPConn
+	go func() {
+		for {
+			c, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			latest = c.(*net.TCPConn)
+			mu.Unlock()
+			go func() {
+				defer c.Close()
+				in := bufio.NewReader(c)
+				for {
+					r, err := http.ReadRequest(in)
+					if err != nil {
+						return
+					}
+					mu.Lock()
+					seen[r.URL.Path]++
+					mu.Unlock()
+					_, _ = io.WriteString(c, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+				}
+			}()
+		}
+	}()
+	tr := transport(func(ctx context.Context, network, address string) (net.Conn, error) {
+		c, err := (&net.Dialer{}).DialContext(ctx, network, address)
+
+		return lingering{c}, err
+	})
+	halfClosing := httptrace.WithClientTrace(context.Background(), &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
+		if info.Reused {
+			mu.Lock()
+			_ = latest.CloseWrite()
+			mu.Unlock()
+			time.Sleep(20 * time.Millisecond)
+		}
+	}})
+	unknown := 0
+	for i := range 40 {
+		if err := ask(t, tr, context.Background(), "GET", fmt.Sprintf("http://%s/first/%d", listener.Addr(), i), nil); err != nil {
+			t.Fatal(err)
+		}
+		if ask(t, tr, halfClosing, "GET", fmt.Sprintf("http://%s/second/%d", listener.Addr(), i), nil) != nil {
+			unknown++
+		}
+	}
+	time.Sleep(100 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	for path, times := range seen {
+		if times > 1 {
+			t.Errorf("the server had %s %d times", path, times)
+		}
+	}
+	if unknown == 0 {
+		t.Error("no request was written after the server's end, so this tests nothing")
+	}
+}
+
+func TestTraceIsntSent(t *testing.T) {
+	a := newApp(t)
+	if err := ask(t, transport((&net.Dialer{}).DialContext), context.Background(), "TRACE", a.URL, nil); err == nil || len(a.seen) > 0 {
+		t.Errorf("%v, and the app had %d requests", err, len(a.seen))
 	}
 }

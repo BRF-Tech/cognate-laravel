@@ -856,3 +856,13 @@ func TestRequestsShareAConnection(t *testing.T) {
 		t.Errorf("50 requests each came from %v", from)
 	}
 }
+
+func TestTraceIsRefused(t *testing.T) {
+	h := newHarness(t, nil)
+	asked := 0
+	h.rust.answer = func(http.ResponseWriter, *http.Request) { asked++ }
+	res, _ := h.do("TRACE", "/things/1", nil, nil)
+	if res.StatusCode != http.StatusMethodNotAllowed || asked > 0 {
+		t.Errorf("%d, and the app had %d requests", res.StatusCode, asked)
+	}
+}
