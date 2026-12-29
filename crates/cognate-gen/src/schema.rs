@@ -41,6 +41,9 @@ pub struct Table {
     pub indexes: Vec<Index>,
     #[serde(default)]
     pub foreign_keys: Vec<ForeignKey>,
+    /// Its triggers, and PostgreSQL's rules. A file written before 0.1.0-beta.3 doesn't say.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub triggers: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -112,6 +115,13 @@ impl DbSchema {
                 "the schema is of a {other:?} database: the generators write code for `sqlite`, `pgsql` and `mysql` only"
             ))),
         }
+    }
+
+    /// Whether a table of that name, in any schema, is known to have a trigger.
+    pub(crate) fn has_triggers(&self, name: &str) -> bool {
+        let name = name.rsplit('.').next().unwrap_or(name);
+        let mut tables = self.tables.iter().filter(|t| t.name == name);
+        tables.any(|t| !t.triggers.is_empty())
     }
 
     pub fn table(&self, name: &str) -> Option<&Table> {
@@ -379,6 +389,15 @@ pub fn from_sqlite(path: &Path) -> Result<DbSchema> {
             })
             .collect();
 
+        let mut stmt = db
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND lower(tbl_name) = lower(?1) ORDER BY name")
+            .map_err(err)?;
+        let triggers = stmt
+            .query_map([&name], |r| r.get::<_, String>(0))
+            .map_err(err)?
+            .collect::<std::result::Result<_, _>>()
+            .map_err(err)?;
+
         tables.push(Table {
             mysql_collation: None,
             schema: None,
@@ -387,6 +406,7 @@ pub fn from_sqlite(path: &Path) -> Result<DbSchema> {
             primary_key,
             indexes,
             foreign_keys,
+            triggers,
         });
     }
 
@@ -482,6 +502,12 @@ fks AS (
 pks AS (
   SELECT con.conrelid AS rel, (SELECT json_agg(a.attname ORDER BY k.ord) FROM unnest(con.conkey) WITH ORDINALITY k(attnum, ord) JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum) AS pk
   FROM pg_constraint con WHERE con.contype = 'p'
+),
+trg AS (
+  SELECT x.rel, json_agg(x.name ORDER BY x.name) AS triggers
+  FROM (SELECT tgrelid AS rel, tgname::text AS name FROM pg_trigger WHERE NOT tgisinternal
+        UNION ALL SELECT ev_class, rulename::text FROM pg_rewrite WHERE rulename <> '_RETURN') x
+  GROUP BY x.rel
 )
 SELECT json_build_object(
   'tables', COALESCE((SELECT json_agg(json_build_object(
@@ -489,7 +515,8 @@ SELECT json_build_object(
       'columns', COALESCE(cols.columns, '[]'::json),
       'primary_key', COALESCE(pks.pk, '[]'::json),
       'indexes', COALESCE(idx.indexes, '[]'::json),
-      'foreign_keys', COALESCE(fks.foreign_keys, '[]'::json)
+      'foreign_keys', COALESCE(fks.foreign_keys, '[]'::json),
+      'triggers', COALESCE(trg.triggers, '[]'::json)
     ) ORDER BY n.nspname, c.relname)
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -497,6 +524,7 @@ SELECT json_build_object(
     LEFT JOIN idx ON idx.rel = c.oid
     LEFT JOIN fks ON fks.rel = c.oid
     LEFT JOIN pks ON pks.rel = c.oid
+    LEFT JOIN trg ON trg.rel = c.oid
     WHERE c.relkind IN ('r', 'p') AND n.nspname IN (SELECT name FROM sch)), '[]'::json),
   'views', COALESCE((SELECT json_agg(json_build_object(
       'schema', n.nspname, 'name', c.relname,

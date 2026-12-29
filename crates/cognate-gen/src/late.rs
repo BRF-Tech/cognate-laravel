@@ -475,6 +475,18 @@ pub(crate) fn translated_middleware<'a>(
     })
 }
 
+/// Whether one of a route's middleware is only a stub.
+pub(crate) fn has_untranslated_middleware(app: &App, r: &crate::ir::Route) -> bool {
+    r.middleware.iter().any(|m| {
+        let crate::ir::MiddlewareRef::Stub(path) = m else {
+            return false;
+        };
+        let module = path.split("::").next().unwrap_or(path);
+        let mut stubs = app.middleware.iter().filter(|m| m.module == module);
+        stubs.any(|m| m.body.is_none())
+    })
+}
+
 /// The translated handler of that name.
 pub(crate) fn translated_handler<'a>(
     app: &'a App,

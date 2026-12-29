@@ -14995,6 +14995,270 @@ fn a_trim_after_a_write_leaves_the_route_to_php() {
     assert!(!phps(&first));
 }
 
+/// The app marks the requests of the routes that may date a row twice, so a stop nothing foresaw
+/// hands over none of the others: a route that reads the date isn't in the list, wherever it does,
+/// and no route is when any code of the app compares or sorts by it.
+#[test]
+fn only_a_route_that_reads_no_date_is_marked() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("flow-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    opts.php = Some((8, 4));
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    opts.app_dir = app.clone();
+    let SchemaSource::File(schema) = &opts.schema else {
+        panic!("no schema file");
+    };
+    let mut schema: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(schema).unwrap()).unwrap();
+    let clients = |schema: &mut serde_json::Value, key: &str, value: serde_json::Value| {
+        let tables = schema["tables"].as_array_mut().unwrap();
+        let table = tables.iter_mut().find(|t| t["name"] == "clients").unwrap();
+        if key == "columns" {
+            table[key].as_array_mut().unwrap().push(value);
+        } else {
+            table[key] = value;
+        }
+    };
+    let seen_at = serde_json::json!({
+        "name": "seen_at",
+        "type": "timestamp(0) without time zone",
+        "nullable": true,
+        "auto_increment": false
+    });
+    clients(&mut schema, "columns", seen_at);
+    let path = dir.path().join("schema.json");
+    std::fs::write(&path, schema.to_string()).unwrap();
+    opts.schema = SchemaSource::File(path.clone());
+
+    // Without the router's order no route is left to PHP, and with an unknown group all are.
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+    let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+    let show = routes
+        .iter()
+        .find(|r| r["uri"].as_str().unwrap().ends_with("{visit}"));
+    let mut state = show.unwrap().clone();
+    state["uri"] = serde_json::json!("api/v1/visits/{visit}/state");
+    state["action"] = serde_json::json!("App\\Http\\Controllers\\AdmitController@state");
+    routes.push(state);
+    for (order, route) in routes.iter_mut().enumerate() {
+        route["order"] = serde_json::json!(order);
+        route["middleware_expanded"] = serde_json::json!([
+            "Illuminate\\Routing\\Middleware\\SubstituteBindings",
+            "App\\Http\\Middleware\\ResolveClient"
+        ]);
+    }
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+
+    let key = app.join("app/Http/Middleware/ResolveClient.php");
+    let set = "        $request->attributes->set('client', $client);\n";
+    let middleware = std::fs::read_to_string(&key).unwrap();
+    assert_eq!(middleware.matches(set).count(), 1);
+    let date = "        $client->forceFill(['seen_at' => now()])->saveQuietly();\n";
+    let dated = |after: &str| {
+        let next = "        return $next($request);\n";
+        let text = middleware.replace(set, &format!("{date}{set}"));
+        std::fs::write(&key, text.replace(next, &format!("{after}{next}"))).unwrap();
+    };
+    dated("");
+    let model = app.join("app/Models/Client.php");
+    let text = std::fs::read_to_string(&model).unwrap();
+    let cast = "['scopes' => 'array']";
+    assert_eq!(text.matches(cast).count(), 1);
+    let text = text.replace(cast, "['scopes' => 'array', 'seen_at' => 'datetime']");
+    std::fs::write(&model, &text).unwrap();
+    let controller = app.join("app/Http/Controllers/AdmitController.php");
+    let plain = std::fs::read_to_string(&controller).unwrap();
+    let action = "    public function show(";
+    assert_eq!(plain.matches(action).count(), 1);
+    let other = "    public function state(Request $request, string $visit): JsonResponse\n    {\n        return response()->json(['id' => Visit::query()->firstOrFail()->id]);\n    }\n\n";
+    let plain = plain.replace(action, &format!("{other}{action}"));
+    let show = "        return response()->json($this->summary(Visit::findOrFail($visit)));\n";
+    assert_eq!(plain.matches(show).count(), 1);
+
+    let marked = |uri: &str| {
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let mut files = generated.files.iter();
+        let Some(file) = files.find(|f| f.path == "src/php_routes.rs") else {
+            panic!("no route is handed over: {:?}", generated.report.routes.php);
+        };
+        // Both routes may be PHP's from the start.
+        let list = file.contents.split_once("const DATES_AGAIN: ");
+        let Some((_, list)) = list else {
+            return false;
+        };
+        let list = &list[..list.find("\n];").unwrap()];
+        list.contains(&format!("{uri}\", &[\"Client: seen_at, updated_at\"]"))
+    };
+    let client = "$request->attributes->get('client')";
+    let mut bad = Vec::new();
+    for (name, more, may) in [
+        ("nothing", String::new(), true),
+        ("another field", format!("        abort_if({client}->name === 'x', 409);\n"), true),
+        ("the date", format!("        abort_if({client}->seen_at === null, 409);\n"), false),
+        ("the whole model", format!("        return response()->json({client});\n"), false),
+        ("toArray()", format!("        return response()->json({client}->toArray());\n"), false),
+        ("toJson()", format!("        return response({client}->toJson());\n"), false),
+        ("a copy", format!("        {client}->replicate()->save();\n"), false),
+        (
+            "a view of it",
+            format!("        return response(view('card', ['visit' => {client}]));\n"),
+            false,
+        ),
+        (
+            "a query",
+            "        abort_if(\\App\\Models\\Client::query()->whereNull('seen_at')->count() > 9, 409);\n"
+                .to_owned(),
+            false,
+        ),
+        (
+            "a view",
+            "        return response(view('card', ['visit' => Visit::findOrFail($visit)]));\n"
+                .to_owned(),
+            false,
+        ),
+    ] {
+        let views = app.join("resources/views");
+        std::fs::create_dir_all(&views).unwrap();
+        std::fs::write(views.join("card.blade.php"), "<p>{{ $visit->seen_at }}</p>\n").unwrap();
+        std::fs::write(&controller, plain.replace(show, &format!("{more}{show}"))).unwrap();
+        if marked("api/v1/visits/{visit}") != may {
+            bad.push(name);
+        }
+    }
+    std::fs::write(&controller, &plain).unwrap();
+    // Another route that only shows the date finds the first time or the second.
+    let shows = format!(
+        "        $client = {client};\n        return response()->json(['at' => $client->seen_at]);\n"
+    );
+    std::fs::write(&controller, plain.replace(show, &format!("{shows}{show}"))).unwrap();
+    if marked("api/v1/visits/{visit}") || !marked("api/v1/visits/{visit}/state") {
+        bad.push("only the route that shows it");
+    }
+    std::fs::write(&controller, &plain).unwrap();
+    // An accessor, and an attribute PHP appends to the model's JSON, compute from the date.
+    let accessor = text.replace(
+        "    protected function casts()",
+        "    protected $appends = ['idle'];\n\n    public function getIdleAttribute(): bool\n    {\n        return $this->seen_at === null;\n    }\n\n    protected function casts()",
+    );
+    std::fs::write(&model, accessor).unwrap();
+    for (name, code) in [
+        (
+            "an accessor",
+            format!("        abort_if({client}->idle, 409);\n"),
+        ),
+        (
+            "an appended attribute",
+            format!("        return response()->json({client});\n"),
+        ),
+    ] {
+        std::fs::write(&controller, plain.replace(show, &format!("{code}{show}"))).unwrap();
+        if marked("api/v1/visits/{visit}") {
+            bad.push(name);
+        }
+    }
+    std::fs::write(&controller, &plain).unwrap();
+    std::fs::write(&model, &text).unwrap();
+    // The middleware itself, which every route has.
+    dated(&format!(
+        "        abort_if({client}->seen_at->isPast(), 409);\n"
+    ));
+    if marked("api/v1/visits/{visit}") {
+        bad.push("a middleware");
+    }
+    dated("");
+    // A command that runs beside the request.
+    let command = app.join("app/Console/Commands/DropKeys.php");
+    std::fs::create_dir_all(command.parent().unwrap()).unwrap();
+    for (code, may) in [
+        (
+            r"\App\Models\Client::query()->whereKey(1)->update(['seen_at' => now()]);",
+            true,
+        ),
+        (
+            r"\App\Models\Client::query()->where('seen_at', '<', now())->delete();",
+            false,
+        ),
+        (
+            r"\Illuminate\Support\Facades\DB::delete('delete from clients where seen_at < now()');",
+            false,
+        ),
+        (
+            r"\App\Models\Client::query()->orderBy($this->argument('by'))->get();",
+            false,
+        ),
+    ] {
+        let class =
+            r"namespace App\Console\Commands; class DropKeys extends \Illuminate\Console\Command";
+        let text = format!("<?php {class} {{ public function handle(): void {{ {code} }} }}\n");
+        std::fs::write(&command, text).unwrap();
+        if marked("api/v1/visits/{visit}") != may {
+            bad.push(code);
+        }
+    }
+    std::fs::remove_file(&command).unwrap();
+    // PHP's write would run the trigger again.
+    clients(&mut schema, "triggers", serde_json::json!(["count_keys"]));
+    std::fs::write(&path, schema.to_string()).unwrap();
+    if marked("api/v1/visits/{visit}") {
+        bad.push("a trigger");
+    }
+
+    // The write counts now. A stored date the app can't hold stops only what may look at it.
+    let untaken = || {
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let file = generated
+            .files
+            .iter()
+            .find(|f| f.path == "src/php_routes.rs");
+        let list = file.unwrap().contents.split_once("const DATES_UNTAKEN: ");
+        list.is_some_and(|(_, list)| {
+            let list = &list[..list.find("\n];").unwrap()];
+            list.contains("\"GET|HEAD api/v1/visits/{visit}/state\"")
+        })
+    };
+    let only = "response()->json(['id' => Visit::query()->firstOrFail()->id]);\n";
+    for (code, may) in [
+        (only.to_owned(), true),
+        (
+            format!(
+                "response()->json(['id' => Visit::query()->firstOrFail()->id, 'since' => {client}->created_at === null]);\n"
+            ),
+            true,
+        ),
+        (
+            "response()->json(Visit::query()->firstOrFail());\n".to_owned(),
+            false,
+        ),
+        (
+            "response()->json(Visit::query()->firstOrFail()->toArray());\n".to_owned(),
+            false,
+        ),
+        (
+            "response()->json(['at' => Visit::query()->firstOrFail()->created_at]);\n".to_owned(),
+            false,
+        ),
+        (
+            "response(view('card', ['visit' => Visit::query()->firstOrFail()]));\n".to_owned(),
+            false,
+        ),
+    ] {
+        assert_eq!(plain.matches(only).count(), 1);
+        std::fs::write(&controller, plain.replace(only, &code)).unwrap();
+        if untaken() != may {
+            bad.push(if may {
+                "a date nobody looks at"
+            } else {
+                "a date it may show"
+            });
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
 /// Another ID for PHP's session waits for the answer where the `web` group holds it, and a stop leaves
 /// it to PHP. A route outside that group sends it at once. Neither has a key the bridge lists.
 #[test]
@@ -15108,6 +15372,13 @@ fn a_stop_at_a_stored_value_after_an_effect_is_counted() {
         let mut opts = options(fixture);
         opts.untranslated = cognate_gen::Untranslated::Php;
         opts.php = Some((8, 4));
+        // The date a middleware writes counts when any code of the app sorts by it.
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        let sorted = "<?php\n\nnamespace App;\n\nclass Idle\n{\n    public static function first(): mixed\n    {\n        return Models\\AccessKey::query()->oldest('last_used_at')->first();\n    }\n}\n";
+        std::fs::write(app.join("app/Idle.php"), sorted).unwrap();
+        opts.app_dir = app;
         let report = cognate_gen::generate(&opts).unwrap().report;
         let details = report.units.iter().map(|u| &u.details);
         let whys = details.filter_map(|d| d.get("stops_after_effect")?.as_array());

@@ -376,7 +376,7 @@ func Create[T any](ctx context.Context, table string, values db.Values, stamps [
 		return row, err
 	}
 
-	return readDB(row, false)
+	return readDB(ctx, row)
 }
 
 // FromDB moves the times a query read into the app's zone (FromDBTime): a model's date and
@@ -385,20 +385,33 @@ func Create[T any](ctx context.Context, table string, values db.Values, stamps [
 // model that was read) is right. It is for what this code has just written; a query's rows go
 // through ReadDB.
 func FromDB[T any](v T) T {
-	_ = fromDB(reflect.ValueOf(&v).Elem(), false)
+	_ = fromDB(reflect.ValueOf(&v).Elem(), false, false)
 
 	return v
 }
 
 // ReadDB checks the times and SQLite float casts of a freshly fetched model.
 func ReadDB[T any](v T) (T, error) {
-	return readDB(v, true)
+	err := fromDB(reflect.ValueOf(&v).Elem(), true, false)
+
+	return v, err
+}
+
+// dateUntaken says that no code of the request looks at a date it reads from here on, and that PHP
+// can't take the request over (php/touched.go).
+var dateUntaken = func(context.Context) bool { return false }
+
+// readRows is ReadDB of what a request read.
+func readRows[T any](ctx context.Context, v T) (T, error) {
+	err := fromDB(reflect.ValueOf(&v).Elem(), true, dateUntaken(ctx))
+
+	return v, err
 }
 
 // An insert returns the model PHP just filled. Its attributes have not been
 // fetched again. Check its stored times without refusing a successful write.
-func readDB[T any](v T, fresh bool) (T, error) {
-	err := fromDB(reflect.ValueOf(&v).Elem(), fresh)
+func readDB[T any](ctx context.Context, v T) (T, error) {
+	err := fromDB(reflect.ValueOf(&v).Elem(), false, dateUntaken(ctx))
 
 	return v, err
 }
@@ -486,8 +499,9 @@ func (c SQLiteTiny) JSON(value any) any {
 const sqliteFloatReadGap = "PHP casts SQLite NAN/INF text to 0.0 and the scanned float no longer preserves the text"
 const sqliteRawFloatReadGap = "PHP reads SQLite NAN/INF text as a string on an uncast REAL column"
 
-// fromDB moves every time in v and answers the first error; a time it can't move stays.
-func fromDB(v reflect.Value, fresh bool) error {
+// fromDB moves every time in v and answers the first error; a time it can't move stays, with
+// untaken as if nothing were wrong (dateUntaken).
+func fromDB(v reflect.Value, fresh, untaken bool) error {
 	var first error
 	keep := func(err error) {
 		if first == nil {
@@ -497,7 +511,9 @@ func fromDB(v reflect.Value, fresh bool) error {
 	move := func(t time.Time) {
 		moved, err := readDBTime(t)
 		if err != nil {
-			keep(err)
+			if !untaken {
+				keep(err)
+			}
 
 			return
 		}
@@ -511,6 +527,9 @@ func fromDB(v reflect.Value, fresh bool) error {
 		// A time of its own: the caller may still have to write the one it points to.
 		if t, ok := v.Interface().(*time.Time); ok && v.CanSet() {
 			moved, err := readDBTime(*t)
+			if err != nil && untaken {
+				return nil
+			}
 			if err != nil {
 				return err
 			}
@@ -518,10 +537,10 @@ func fromDB(v reflect.Value, fresh bool) error {
 
 			return nil
 		}
-		keep(fromDB(v.Elem(), fresh))
+		keep(fromDB(v.Elem(), fresh, untaken))
 	case reflect.Slice, reflect.Array:
 		for i := range v.Len() {
-			keep(fromDB(v.Index(i), fresh))
+			keep(fromDB(v.Index(i), fresh, untaken))
 		}
 	case reflect.Interface:
 		if t, ok := v.Interface().(time.Time); ok && v.CanSet() {
@@ -560,7 +579,7 @@ func fromDB(v reflect.Value, fresh bool) error {
 			}
 			relation := f.Tag.Get("model") != ""
 			if _, column := f.Tag.Lookup("db"); column || relation {
-				keep(fromDB(v.Field(i), fresh || relation))
+				keep(fromDB(v.Field(i), fresh || relation, untaken))
 			}
 		}
 	}
@@ -575,7 +594,7 @@ func Get[T any](ctx context.Context, q *model.Builder[T]) ([]T, error) {
 		return rows, err
 	}
 
-	return ReadDB(rows)
+	return readRows(ctx, rows)
 }
 
 // Pluck is a query's pluck($column): the column's values, a time in the app's zone (ReadDB).
@@ -621,7 +640,7 @@ func Pluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]an
 		}
 	}
 
-	return ReadDB(values)
+	return readRows(ctx, values)
 }
 
 // PluckAs is Pluck of a column whose cast makes another value of what the column holds: each value
@@ -631,7 +650,7 @@ func PluckAs[T, V any](ctx context.Context, q *model.Builder[T], column string, 
 	if err != nil {
 		return nil, err
 	}
-	if values, err = ReadDB(values); err != nil {
+	if values, err = readRows(ctx, values); err != nil {
 		return nil, err
 	}
 	out := make([]any, len(values))
@@ -852,7 +871,7 @@ func Find[T any](ctx context.Context, key any) (*T, error) {
 		}
 		return nil, err
 	}
-	if m, err = ReadDB(m); err != nil {
+	if m, err = readRows(ctx, m); err != nil {
 		return nil, err
 	}
 
@@ -883,7 +902,7 @@ func First[T any](ctx context.Context, q *model.Builder[T]) (*T, error) {
 		}
 		return nil, err
 	}
-	if m, err = ReadDB(m); err != nil {
+	if m, err = readRows(ctx, m); err != nil {
 		return nil, err
 	}
 
@@ -922,7 +941,7 @@ func Load[T any](ctx context.Context, m T, relations ...string) (T, error) {
 	}
 
 	// Load only fetched the relations. The parent can still hold its original input.
-	return readDB(m, false)
+	return readDB(ctx, m)
 }
 
 // LoadPaths is Load of nested relations ("comments.user"); the caller marks each path loaded.
@@ -931,7 +950,7 @@ func LoadPaths[T any](ctx context.Context, m T, relations ...string) (T, error) 
 		return m, err
 	}
 
-	return readDB(m, false)
+	return readDB(ctx, m)
 }
 
 // LoadMissing is a model as a view reads it: the relations it reads, loaded where they weren't.
@@ -940,7 +959,7 @@ func LoadMissing[T any](ctx context.Context, m T, relations ...string) (T, error
 		return m, err
 	}
 
-	return readDB(m, false)
+	return readDB(ctx, m)
 }
 
 // LoadManyMissing is LoadMissing for a list of models.
@@ -949,7 +968,7 @@ func LoadManyMissing[T any](ctx context.Context, rows []T, relations ...string) 
 		return rows, err
 	}
 
-	return readDB(rows, false)
+	return readDB(ctx, rows)
 }
 
 // LoadWhere loads one relation of a model by a query with more clauses.
@@ -958,7 +977,7 @@ func LoadWhere[T, R any](ctx context.Context, m T, relation string, clauses func
 		return m, err
 	}
 
-	return readDB(m, false)
+	return readDB(ctx, m)
 }
 
 // LoadManyWhere is LoadWhere for a list of models.
@@ -967,7 +986,7 @@ func LoadManyWhere[T, R any](ctx context.Context, rows []T, relation string, cla
 		return rows, err
 	}
 
-	return readDB(rows, false)
+	return readDB(ctx, rows)
 }
 
 // MarkLoaded records relations a query's with() loaded on each of its models.
@@ -1075,7 +1094,7 @@ func FirstOrCreateWith[T any](ctx context.Context, table string, find, values db
 		if err != nil {
 			return err
 		}
-		if m, err = readDB(m, false); err != nil || after == nil {
+		if m, err = readDB(ctx, m); err != nil || after == nil {
 			return err
 		}
 		m, err = after(ctx, m)
@@ -1109,7 +1128,7 @@ func QueryFind[T any](ctx context.Context, q *model.Builder[T], key any) (*T, er
 		}
 		return nil, err
 	}
-	if m, err = ReadDB(m); err != nil {
+	if m, err = readRows(ctx, m); err != nil {
 		return nil, err
 	}
 

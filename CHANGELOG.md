@@ -15,8 +15,22 @@ package and the Go module share one version.
 
 Generate again for what is below.
 
+### Changed
+
+- **A row's "last used" time and the routes PHP takes over.** PHP may get a request after the app has set such a time,
+  and sets it again. In 0.1.0-beta.2 one route that read the column was enough for all of them to count the write.
+  Now each route is judged alone, but fewer writes qualify: when any PHP code of the app compares or sorts by a column of
+  that name, a command or raw SQL too, the write counts on every route. So does one on a table with a trigger. Some
+  routes move to PHP with this and others away from it. [What it can't see](docs/generate.md#routes-left-to-php).
+- **A stored date nobody looks at.** A date the app can't hold, past the year 9999 say, made every route PHP's that read
+  its row after a write. Now only a route whose code may look at the column is: by name, in a view, or with the whole
+  model in an answer, an event or a job. PHP reads such a column only when the code asks for it too.
+
 ### Fixed
 
+- **`auth:sanctum` and a stop.** The guard's update of `last_used_at` counted when the request ran, but not when the
+  routes were chosen: a route of the app that then stopped where only PHP knows the answer got `501`. The two agree
+  now. Such a request goes to PHP, or the route is PHP's from the start.
 - **A value an `encrypted` cast can't decrypt, in Go.** It answered `501`, or left the route to PHP. The app now raises
   PHP's `DecryptException` with PHP's message, which the app's code can catch; uncaught it answers `500`, as in Rust.
 

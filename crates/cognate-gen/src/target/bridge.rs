@@ -791,6 +791,19 @@ pub fn php_routes(app: &App) -> String {
         s.push_str(include_str!(
             "../../templates/laravel-rust/php_routes_again.rs"
         ));
+        s.push_str("\n/// The times a route's requests set on a row that nothing of the route reads: PHP may set them again\n/// (`crate::php_touched::unmarked`).\nconst DATES_AGAIN: &[(&str, &[&str])] = &[\n");
+        for (id, writes) in &app.bridge.untraced.0 {
+            let writes: Vec<String> = writes
+                .iter()
+                .map(|w| lit(&crate::untraced::named(w)))
+                .collect();
+            let _ = writeln!(s, "    ({}, &[{}]),", lit(id), writes.join(", "));
+        }
+        s.push_str("];\n\n/// The routes whose code looks at no date it reads after an effect (`crate::php_touched::date_untaken`).\nconst DATES_UNTAKEN: &[&str] = &[\n");
+        for id in &app.bridge.dates_untaken {
+            let _ = writeln!(s, "    {},", lit(id));
+        }
+        s.push_str("];\n");
     }
     let versioned: Vec<&str> = app
         .bridge

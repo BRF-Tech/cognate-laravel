@@ -20,6 +20,7 @@ use crate::ir::App;
 use crate::late::{self, Look, Step};
 use crate::open_stops::Open;
 use crate::sifted::Sift;
+use crate::untraced::Reach;
 
 /// How far a request has come.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -88,6 +89,8 @@ fn of_expr(e: &E) -> Option<Effect> {
                 | LoginE::Login { .. }
                 | LoginE::Logout { .. } => Some(Effect::Now),
             },
+            // The rows between two models.
+            AppE::Php { op, .. } if op.starts_with("pivot_") => Some(Effect::Row),
             AppE::Upload(_) => Some(Effect::Now),
             _ => None,
         },
@@ -138,6 +141,12 @@ struct Walk<'l, 'a> {
     /// What the look at the request settles in the handler, and the handler's place.
     sift: Sift<'a>,
     handler: &'a str,
+    /// The route, by `connector::route_id`.
+    id: &'a str,
+    /// All of its code.
+    reach: Option<&'a Reach<'a>>,
+    /// After an effect it reads a stored date it never looks at.
+    untaken: bool,
     reasons: Vec<String>,
     /// The functions and jobs that are looked at now.
     open: BTreeSet<(String, State)>,
@@ -378,13 +387,14 @@ impl<'a> Walk<'_, 'a> {
         let known = &self.look.app().bridge.untraced;
         let open = state.open;
         let sends = !self.holds_session;
+        let id = self.id;
         let untraced =
-            |s: &S| !open && crate::untraced::clock_write(s).is_some_and(|w| known.contains(&w));
+            |s: &S| !open && crate::untraced::clock_write(s).is_some_and(|w| known.may(id, &w));
         let mut n = 0_usize;
         // What an expression does comes after the parts it is made of: (the first visit after
         // them, the effect).
         let mut due: Vec<(usize, Effect)> = Vec::new();
-        let mut others = Open::new(self.look.app());
+        let mut others = Open::of_route(self.look.app(), self.reach);
         each(&mut |v| {
             due.retain(|&(at, effect)| {
                 if at <= n {
@@ -408,8 +418,10 @@ impl<'a> Walk<'_, 'a> {
             };
             due.extend(own);
             n += 1;
+            others.untaken = false;
             let more = others.why(v);
             if state.done {
+                self.untaken |= others.untaken;
                 for why in more {
                     self.add(source, &why);
                 }
@@ -492,8 +504,33 @@ impl<'a> Walk<'_, 'a> {
 /// Why a route's translated code may answer 501 once the request has done something outside itself,
 /// by `connector::route_id`. `http`: as [`late::anywhere`] takes it.
 pub fn stops(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    each_route(app, http, |id, reasons, _| {
+        if !reasons.is_empty() {
+            out.insert(id.to_owned(), reasons);
+        }
+    });
+    out
+}
+
+/// The routes, by `connector::route_id`, that read a stored date after an effect and never look at
+/// one: there a date the app can't hold isn't a stop (`php_touched.rs`).
+pub fn dates_untaken(app: &App) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let mut taken = BTreeSet::new();
+    each_route(app, None, |id, reasons, untaken| {
+        if reasons.iter().any(|w| w.ends_with(crate::open_stops::FAR)) {
+            taken.insert(id.to_owned());
+        } else if untaken {
+            out.insert(id.to_owned());
+        }
+    });
+    out.difference(&taken).cloned().collect()
+}
+
+/// Walks every translated route: why it may stop after an effect, and `Walk::untaken`.
+fn each_route(app: &App, http: Option<&str>, mut found: impl FnMut(&str, Vec<String>, bool)) {
     let look = Look::new(app, http);
-    let mut out = BTreeMap::new();
     late::visit_routes(app, |id, module, function, r, _| {
         let Some((h, t)) = late::translated_handler(app, module, function) else {
             return;
@@ -507,6 +544,7 @@ pub fn stops(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
             .collect();
         chain.push((handler, &t.stmts));
         let sift = Sift::new(app.driver, &id, &t.params, &t.stmts);
+        let reach = t.cut.is_none().then(|| Reach::route(app, r, &t.stmts));
         let web = app.routes.web.iter().any(|w| std::ptr::eq(w, r));
         let mut walk = Walk {
             look: &look,
@@ -514,16 +552,23 @@ pub fn stops(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
             chain,
             sift,
             handler,
+            id: &id,
+            reach: reach.as_ref(),
+            untaken: false,
             reasons: Vec::new(),
             open: BTreeSet::new(),
             left: BTreeMap::new(),
         };
-        walk.link(0, State::default());
-        if !walk.reasons.is_empty() {
-            out.insert(id, walk.reasons);
-        }
+        // Sanctum's guard has dated the token's row.
+        let dated = crate::untraced::reads_token(r)
+            && !app.bridge.untraced.may(&id, &crate::untraced::token_use());
+        let first = State {
+            done: dated,
+            ..State::default()
+        };
+        walk.link(0, first);
+        found(&id, walk.reasons, walk.untaken);
     });
-    out
 }
 
 /// The key of [`stops`] in a route's `details`.
@@ -604,6 +649,9 @@ pub(crate) fn counted(ops: &[String]) -> Vec<String> {
         chain: Vec::new(),
         sift: Sift::new(app.driver, "GET samples", &[], &[]),
         handler: "",
+        id: "",
+        reach: None,
+        untaken: false,
         reasons: Vec::new(),
         open: BTreeSet::new(),
         left: BTreeMap::new(),
@@ -833,6 +881,10 @@ mod tests {
                 "watch: a table a rollback doesn't reach",
                 Done::Apart("only the database tells it"),
             ),
+            (
+                "watch: a table with a trigger",
+                Done::Apart("only the database tells it"),
+            ),
         ]
     }
 
@@ -908,6 +960,9 @@ mod tests {
                 chain: Vec::new(),
                 sift: Sift::new(app.driver, "GET a", &[], &[]),
                 handler: "",
+                id: "",
+                reach: None,
+                untaken: false,
                 reasons: Vec::new(),
                 open: BTreeSet::new(),
                 left: BTreeMap::new(),

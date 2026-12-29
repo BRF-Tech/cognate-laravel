@@ -390,6 +390,8 @@ impl Plan {
             let id = connector::route_id(&r.methods, r.domain.as_deref(), &r.uri);
             if let Some(whys) = stops.get(&id)
                 && hands_over(&id)
+                // What stops it once PHP can't start over is why it is PHP's.
+                let whys = done.get(&id).filter(|_| known).unwrap_or(whys);
                 && !hidden(r)
             {
                 handed.insert(id.clone(), whys.clone());
@@ -527,7 +529,10 @@ impl Plan {
             .zip(&table.routes)
             .zip(versioned.iter().zip(&may_stop))
             .map(|((reads, t), (versioned, stops))| {
-                *versioned || *stops || *reads && (some_php || !own_session || !t.session)
+                // A date it can't hold stops it before its first effect, not after.
+                let far = !t.session && analysis.app.bridge.dates_untaken.contains(&t.id);
+                let far = far && t.owner != PHP;
+                *versioned || *stops || far || *reads && (some_php || !own_session || !t.session)
             })
             .collect();
         let behind = some_php || looked_at.contains(&true);

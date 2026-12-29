@@ -1336,8 +1336,21 @@ drops what it was about to answer, its cookies too, and PHP gets the request as 
 - **Transactions.** Rows written in a transaction count from the outermost commit on. A stop inside it rolls back
   first, and if the rollback fails, PHP doesn't get the request. On MySQL a table whose engine has no transactions
   counts at once.
-- **Sanctum's `last_used_at`.** The write of the token's last use doesn't count when nothing listens to it. PHP makes
-  it again, so the token's row is updated once more than usual.
+- **A time that says "last used".** One `UPDATE` without events that sets nothing but the current time on a row the
+  request read, as Sanctum does with `last_used_at`, doesn't count where PHP can make it again and nobody notices.
+  The row is then updated once more than usual. It is judged for each route and each such write:
+  - nothing of the route reads the column: no middleware, handler, view, job or whole model in an answer;
+  - no PHP code of the app compares or sorts by a column of that name, on any model: a command, a job, a scope, a
+    Filament table that sorts by it, raw SQL. Code that computes a column's name or a statement's text may, so an app
+    with `orderBy($column)` keeps no such write out of the count. Packages aren't read;
+  - the table has no trigger, nor a rule of PostgreSQL's. The database is asked again before PHP gets the request. MySQL
+    shows triggers only to a user with the `TRIGGER` privilege: without it the write counts.
+- **What this can't see.** A client of the database outside the app that puts a condition on such a column, for example
+  `UPDATE keys SET active = false WHERE last_used_at > '…'`, can run between the two updates and find the first time.
+  With such a client, keep those routes in PHP with the connector's [placement file](connector.md).
+- **A stored date the app can't hold,** past the year 9999 say, read after such an effect. It leaves the route to PHP
+  only when the route's code may look at that column: by name, in a view, or with the whole model in an answer, an
+  event or a job. Otherwise the app goes on, as PHP does, which reads such a column when the code asks for it.
 - **The session.** A page whose code or view is known to stop at some value holds PHP's session until it is through
   where PHP would otherwise miss something of it, one more call of the bridge: a flash, or, when the browser sends
   no `Referer`, the page before this one (`url()->previous()`). A session without them is saved at once, as on any

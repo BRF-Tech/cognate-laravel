@@ -12,6 +12,7 @@
 //! handlers' islands as the typed tree of [`php_ir`], the `withExceptions` callbacks as that of
 //! [`error_ir`]); a [`target`] writes code for one Laravel Rust release.
 
+mod asked_columns;
 pub mod asks;
 pub mod attributes;
 pub mod blade;
@@ -982,7 +983,8 @@ fn analyze_with_models(
     app.guards = guards::read(&facts, &app, &units);
     app.bridge.leaves_routes = options.untranslated == Untranslated::Php;
     if app.bridge.leaves_routes {
-        app.bridge.untraced = untraced::found(&app);
+        app.bridge.untraced = untraced::found(&app, &db, &facts);
+        app.bridge.dates_untaken = effects::dates_untaken(&app);
     }
     app.bridge.php = options.php.map(|(major, minor)| format!("{major}.{minor}"));
     let mut review_items = r.review;

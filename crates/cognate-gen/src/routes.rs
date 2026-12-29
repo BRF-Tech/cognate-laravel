@@ -155,6 +155,7 @@ impl Output {
             start_connections: Vec::new(),
             leaves_routes: false,
             untraced: Default::default(),
+            dates_untaken: Default::default(),
             php: None,
             asks: BTreeMap::new(),
             forward_policy: None,

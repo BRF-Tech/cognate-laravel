@@ -484,9 +484,12 @@ pub struct BridgeWiring {
     /// in its own code (`service_stops.rs`), and what only the environment decides is checked when
     /// the app starts.
     pub leaves_routes: bool,
-    /// The writes that leave nothing PHP would see when it takes the request over
+    /// The writes that leave nothing PHP would see when it takes the request over, by route
     /// (`untraced.rs`), where some routes are left to PHP.
-    pub untraced: std::collections::BTreeSet<crate::untraced::Write>,
+    pub untraced: crate::untraced::Untraced,
+    /// The routes where a stored date the app can't hold isn't a stop after an effect
+    /// (`effects::dates_untaken`).
+    pub dates_untaken: std::collections::BTreeSet<String>,
     /// The PHP version the app was generated for (`Options::php`), such as `8.4`.
     pub php: Option<String>,
     /// What the PHP routes read of a forwarded request that has to be listed, as JSON

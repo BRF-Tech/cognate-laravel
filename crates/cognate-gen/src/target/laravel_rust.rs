@@ -61,7 +61,7 @@ impl Target for LaravelRust {
             })
         };
         upsert::set_cloned_keys(&app.models);
-        upsert::set_untraced(&app.bridge.untraced);
+        upsert::set_untraced(&app.bridge.untraced.writes());
         add("Cargo.toml", cargo_toml(app));
         add(
             "build.rs",
@@ -85,7 +85,10 @@ impl Target for LaravelRust {
             }
         }
         if app.bridge.leaves_routes {
-            add("src/php_touched.rs", super::marks::touched_rs());
+            add(
+                "src/php_touched.rs",
+                super::marks::touched_rs(app.driver == Driver::Sqlite),
+            );
         }
         add(
             "src/main.rs",
@@ -344,7 +347,17 @@ impl Target for LaravelRust {
         if let Some(login) = login {
             add("src/http/login.rs", login);
         }
-        if let Some(tokens) = tokens {
+        if let Some(mut tokens) = tokens {
+            let used = crate::untraced::token_use();
+            if app.bridge.untraced.writes().contains(&used) {
+                let write = "            PersonalAccessToken::query()\n                .filter(PersonalAccessToken::id.eq(row.id))\n                .update()\n                .last_used_at(now)\n                .updated_at(now)\n                .await?;\n";
+                assert!(tokens.contains(write), "the write of a token's use");
+                let name = names::string_literal(&crate::untraced::named(&used));
+                let again = format!(
+                    "            let used = PersonalAccessToken::query()\n                .filter(PersonalAccessToken::id.eq(row.id))\n                .update()\n                .last_used_at(now)\n                .updated_at(now);\n            crate::php::unmarked({name}, used).await?;\n"
+                );
+                tokens = tokens.replace(write, &again);
+            }
             add("src/http/tokens.rs", tokens);
         }
         if app.pages {
@@ -1765,7 +1778,15 @@ fn php_cache_rs(cache: &crate::cache_store::Config) -> String {
 /// `src/clock.rs`: the generated code's clock, with `config('app.timezone')` as PHP reads it.
 fn clock_rs(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
-    s.push_str(include_str!("../../templates/laravel-rust/clock.rs"));
+    let clock = include_str!("../../templates/laravel-rust/clock.rs");
+    let read = "        read_column(row, index)\n";
+    assert!(clock.contains(read), "clock.rs: {read}");
+    s.push_str(&if app.bridge.leaves_routes {
+        let untaken = "        match read_column(row, index) {\n            Err(_) if crate::php_touched::date_untaken() => Ok(DbTime(Timestamp::MAX)),\n            read => read,\n        }\n";
+        clock.replace(read, untaken)
+    } else {
+        clock.to_owned()
+    });
     let tz = &app.timezone;
     let value = match &tz.env {
         Some(env) => format!(

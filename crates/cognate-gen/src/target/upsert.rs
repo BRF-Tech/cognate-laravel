@@ -49,10 +49,11 @@ pub fn set_untraced(writes: &BTreeSet<crate::untraced::Write>) {
 /// it doesn't keep the request from PHP (`php_touched.rs`).
 pub fn unmarked(st: &crate::body::S, code: &str) -> String {
     let known = crate::untraced::clock_write(st)
-        .is_some_and(|write| UNTRACED.with(|known| known.borrow().contains(&write)));
-    if !known {
+        .filter(|write| UNTRACED.with(|known| known.borrow().contains(write)));
+    let Some(name) = known.map(|write| names::string_literal(&crate::untraced::named(&write)))
+    else {
         return code.to_owned();
-    }
+    };
     let mut out = String::new();
     for line in code.lines() {
         let text = line.trim_start();
@@ -61,7 +62,7 @@ pub fn unmarked(st: &crate::body::S, code: &str) -> String {
                 if write == "cognate_update" || write.starts_with("laravel::model::update!(") =>
             {
                 let ind = &line[..line.len() - text.len()];
-                let _ = writeln!(out, "{ind}crate::php::unmarked({write}).await?;");
+                let _ = writeln!(out, "{ind}crate::php::unmarked({name}, {write}).await?;");
             }
             _ => {
                 let _ = writeln!(out, "{line}");

@@ -364,16 +364,18 @@ impl From<&&DbTime> for laravel::db::Value<'_> {
 /// in an app whose zone is a fixed `UTC` only) a point in time.
 impl laravel::db::Decode for DbTime {
     fn decode(row: &laravel::db::Row, index: usize) -> laravel::Result<Self> {
-        if let Ok(text) = <String as laravel::db::Decode>::decode(row, index) {
-            return from_db_text_in(&text, timezone());
-        }
-        if let Ok(wall) =
-            <laravel::time::civil::DateTime as laravel::db::Decode>::decode(row, index)
-        {
-            return from_db_wall_in(wall, timezone());
-        }
-        <Timestamp as laravel::db::Decode>::decode(row, index).map(DbTime)
+        read_column(row, index)
     }
+}
+
+fn read_column(row: &laravel::db::Row, index: usize) -> laravel::Result<DbTime> {
+    if let Ok(text) = <String as laravel::db::Decode>::decode(row, index) {
+        return from_db_text_in(&text, timezone());
+    }
+    if let Ok(wall) = <laravel::time::civil::DateTime as laravel::db::Decode>::decode(row, index) {
+        return from_db_wall_in(wall, timezone());
+    }
+    <Timestamp as laravel::db::Decode>::decode(row, index).map(DbTime)
 }
 
 /// PHP's JSON of a model's time (`HasAttributes::serializeDate()`): `Carbon::toJSON()`, always with
