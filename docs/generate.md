@@ -952,11 +952,20 @@ as a statement of such a provider's `boot()` or `register()`. A
 change that touches one group (`web(append:)`, `pushMiddlewareToGroup('api', ..)`) stops that
 group's routes, any other all of them.
 
-**Run php-facts again before every `generate`.** After the facts were collected, a middleware added to a route, a
-route bound to another action, a model's new `$table`, a macro whose name is computed and a newly installed package
-change nothing in the generated app, and it gives no warning: a route that just got `auth` is still answered without
-a login. Collect the facts, run the audit, generate, and compile the connector's table in one script, from the same
-source you deploy.
+**Run php-facts again before every `generate`.** What the facts say of a route's middleware and action, a model's
+table, a macro or a package isn't looked up in the source again. So `generate` first compares the app with the hashes
+in the facts ([php-facts.md](php-facts.md#sources)), and stops with exit code 1 when a file the facts were taken from
+has changed, is gone or has a new one beside it:
+
+```text
+error: the php-facts are older than the app: routes/api.php changed. What they say of its routes, middleware and
+models may not be so any more: run php-facts again, then this command
+```
+
+No option turns this off. A change in the rest of the app's PHP files is a warning, since `generate` reads those
+itself. It can't see a changed `.env` or environment, or a package whose files were edited under `vendor/`. Facts
+without hashes, from 0.1.0-beta.2 or older, are read as before, with a warning. Collect the facts, run the audit,
+generate, and compile the connector's table in one script, from the same source you deploy.
 
 **Run php-facts with production's configuration.** Like `php artisan route:cache`, the facts are a
 picture of the routes under the configuration of the moment. Where a route file decides a route or

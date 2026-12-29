@@ -190,6 +190,9 @@ pub fn main(args: &[String]) -> ExitCode {
         php,
     };
     eprintln!("Generating from {} ...", app_dir.display());
+    if let Ok(Some(unknown)) = cognate_gen::sources::unknown(&options.php_facts) {
+        eprintln!("warning: {unknown}");
+    }
     let generated = match cognate_gen::generate(&options) {
         Ok(g) => g,
         Err(e) => {

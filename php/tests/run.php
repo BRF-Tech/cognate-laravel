@@ -467,6 +467,27 @@ if (! method_exists(FactsCommand::class, 'unusable')) {
     }
 }
 
+// 1g. The hashes of the app's files (Sources): the same for the same source, wherever it is.
+if (! class_exists(Cognate\Audit\Facts\Sources::class)) {
+    $check(false, 'sources: the hashes of the app\'s files exist');
+} else {
+    $apps = [];
+    foreach (['one' => "\n", 'two' => "\r\n"] as $name => $end) {
+        $app = $apps[] = $tmp.'/sources-'.$name;
+        foreach (['composer.lock' => '{}', '.env' => 'SECRET=x', 'config/app.php' => 'a', 'config/cognate-bridge.php' => $name, 'app/Models/Note.php' => 'b', 'app/Models/Tag.php' => 'c', 'app/Services/Rates.php' => 'd', 'app/notes.txt' => 'e', 'bootstrap/app.php' => 'f', 'bootstrap/cache/services.php' => $name, 'tests/T.php' => 'g', 'database/seeders/DatabaseSeeder.php' => 'h'] as $path => $text) {
+            is_dir(dirname($app.'/'.$path)) || mkdir(dirname($app.'/'.$path), 0777, true);
+            file_put_contents($app.'/'.$path, $text.$end.$text.$end);
+        }
+    }
+    $of = static fn (string $app): array => Cognate\Audit\Facts\Sources::of($app, ['app/Models/Note.php', 'config/app.php', 'config/cognate-bridge.php', '.env', 'bootstrap/app.php', 'gone.php'], ['app', 'database/seeders']);
+    $sources = $of($apps[0]);
+    $check(array_keys($sources['read']) === ['app/Models/Note.php', 'bootstrap/app.php', 'composer.lock', 'config/app.php'], 'sources: the files the facts were taken from, no .env, no cache and not our own config (got '.json_encode(array_keys($sources['read'])).')');
+    $check(array_keys($sources['other']) === ['app/Models/Tag.php', 'app/Services/Rates.php'], 'sources: the rest of the app\'s PHP files (got '.json_encode(array_keys($sources['other'])).')');
+    $check($sources['roots'] === ['app'], 'sources: database/ is no directory where a new file counts, though Composer loads it (got '.json_encode($sources['roots']).')');
+    $check($sources === $of($apps[1]), 'sources: another directory and CRLF line ends give the same hashes');
+    $check($sources['read']['config/app.php'] === hash('sha256', "a\na\n"), 'sources: SHA-256 of the file with LF line ends');
+}
+
 // 1f. route:list entries get the router's facts for the same route (FactsCommand::mergeRouter),
 // whichever form route:list prints a `{x:col}` binding field in: Laravel 13 prints it inside a
 // required parameter, Laravel 12 leaves it out, and neither prints it inside an optional one.
@@ -528,6 +549,10 @@ if (is_array($facts)) {
     $check(str_contains($failedMigration['message'] ?? '', '2026_01_01_000004_add_tag_label_check.php') && str_contains($failedMigration['detail'] ?? '', 'CONSTRAINT'), 'golden: the failed tenant migration is named in the message, its database error is in detail');
     $tenantStage = $facts['stages']['migrate']['tenant'] ?? [];
     $check(array_intersect_key($tenantStage, array_flip(['from', 'paths', 'migrations', 'migrated', 'failed'])) == ['from' => 'tenancy_config', 'paths' => ['database/tenant'], 'migrations' => 3, 'migrated' => 2, 'failed' => 1], 'golden: the tenant migrations come from the tenancy config and run one file at a time (3, 1 failed)');
+    $read = array_keys($facts['sources']['read'] ?? []);
+    $wanted = ['app/Models/Glyph.php', 'app/Providers/AppServiceProvider.php', 'bootstrap/app.php', 'composer.json', 'composer.lock', 'config/tenancy.php', 'database/tenant/2026_01_01_000003_create_tags_table.php', 'routes/web.php'];
+    $check(array_diff($wanted, $read) === [], 'golden: the facts have the hashes of the files they were taken from (missing '.json_encode(array_values(array_diff($wanted, $read))).')');
+    $check(array_filter([...$read, ...array_keys($facts['sources']['other'] ?? [])], static fn (string $p): bool => preg_match('#(^|/)\.env|^vendor/|^storage/|^/#', $p) === 1) === [], 'golden: no .env, vendor/ or storage/ file is among them');
     $check(($facts['stages']['model:show']['tenant']['conflicts'] ?? null) === 5, 'golden: the five tables both schemas create with other columns are counted');
 
     $models = [];

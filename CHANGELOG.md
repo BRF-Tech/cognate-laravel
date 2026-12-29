@@ -3,6 +3,16 @@
 Cognate for Laravel is in beta: until 1.0, any release can change what the last one did. The crates, the PHP
 package and the Go module share one version.
 
+## Unreleased
+
+### Upgrading from 0.1.0-beta.2
+
+- **`generate` and `connector-table` now stop when the PHP app has changed since its php-facts were collected,** and
+  name the files. 0.1.0-beta.2 took old facts without a word: a route that got `->middleware('auth')` since was still
+  answered without a login. Until you upgrade, run `cognate-facts` before every generation. After it, collect the facts
+  once with the new version: older ones have no hashes, and only give a warning.
+  [What counts as a change](docs/php-facts.md#sources).
+
 ## 0.1.0-beta.2 (2026-12-29)
 
 PHP now answers what the generated app can't, and every request that goes to PHP is checked first. You can put

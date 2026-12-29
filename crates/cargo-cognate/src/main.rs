@@ -200,13 +200,20 @@ fn audit(args: &[String]) -> ExitCode {
             "Packages the seed table doesn't know are looked up on crates.io (one request per second, cached)."
         );
     }
-    let report = match cognate_audit::audit(&options) {
+    let mut report = match cognate_audit::audit(&options) {
         Ok(report) => report,
         Err(error) => {
             eprintln!("error: {error}");
             return ExitCode::from(1);
         }
     };
+    // The audit's own numbers come from the source; only what it repeats of the facts is old.
+    if let Some(php_facts) = &args.php_facts {
+        match cognate_gen::sources::stated(php_facts, Some(&args.app_dir)) {
+            Ok(stated) => report.warnings.extend(stated.notes),
+            Err(error) => report.warnings.push(error.to_string()),
+        }
+    }
     let written =
         match cognate_audit::write_outputs(&report, &args.app_dir, &args.out, args.json, args.html)
         {

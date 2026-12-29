@@ -249,8 +249,10 @@ The package isn't a `--dev` one here: PHP needs it to answer the other apps.
 ### 2. Facts, then the generated apps
 
 > **Run `cognate-facts` again before every `generate`, and again before `connector-table`.** Routes, their middleware
-> and the models' tables come from `php-facts.json`, not from the source. If you add `->middleware('auth')` to a route
-> and generate from an old file, the generated app goes on answering that route **without a login**, and nothing warns you.
+> and the models' tables come from `php-facts.json`, not from the source. When a route, middleware, a model or a package
+> has changed since, both commands stop and name the files. Collect the facts, generate and deploy again. Facts that
+> 0.1.0-beta.2 collected can't be checked: from those the generated app goes on answering a route that got `auth` since
+> **without a login**, and the command only warns that it can't tell.
 
 ```sh
 php app/vendor/bin/cognate-facts app --out php-facts.json

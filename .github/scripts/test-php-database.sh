@@ -467,6 +467,10 @@ both_sides() {
 }
 
 failed=0
+# Before the facts: a package installed after them makes them out of date.
+if [[ " ${targets[*]} " == *" both "* ]]; then
+    (cd "$laravel" && composer require --no-interaction --no-progress --no-scripts --quiet predis/predis)
+fi
 out=$work/facts
 mkdir "$out"
 on=sqlite
@@ -475,7 +479,6 @@ artisan migrate --force --quiet
 CACHE_STORE=array php "$ci_root/php/bin/cognate-facts" "$laravel" --work-dir "$out/facts" --out "$out/facts.json" --skip phpstan,lazy_loading
 facts=$out/facts.json
 if [[ " ${targets[*]} " == *" both "* ]]; then
-    (cd "$laravel" && composer require --no-interaction --no-progress --no-scripts --quiet predis/predis)
     redis-server --port 18379 --bind 127.0.0.1 --save '' --appendonly no --daemonize no > "$work/redis.log" 2>&1 &
     redis_pid=$!
     export REDIS_CLIENT=predis REDIS_HOST=127.0.0.1 REDIS_PORT=18379 REDIS_URL=redis://127.0.0.1:18379
