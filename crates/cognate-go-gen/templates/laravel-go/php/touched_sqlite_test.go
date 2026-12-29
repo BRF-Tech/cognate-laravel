@@ -138,3 +138,37 @@ func TestJSONTheAppCannotUseStopsBeforeTheFirstEffect(t *testing.T) {
 		}
 	}
 }
+
+type defaultRow struct {
+	ID      int64  `db:"id"`
+	Payload string `db:"payload,default"`
+}
+
+func (defaultRow) TableName() string { return "default_rows" }
+
+// A column with a DEFAULT has an option in its tag.
+func TestJSONOfAColumnWithADefaultStopsBeforeTheFirstEffect(t *testing.T) {
+	conn, err := db.Open(db.Config{URL: "sqlite::memory:", MaxConnections: 1}, Watched{Driver: sqlite.Driver})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := conn.Context(t.Context())
+	for _, sql := range []string{
+		"create table default_rows (id integer primary key, payload text not null default '[]')",
+		"insert into default_rows values (1, '[1e999]')",
+	} {
+		if _, err := db.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, first := range []bool{false, true} {
+		reads := Reads{}
+		if first {
+			reads.JSONFirst = []string{"default_rows.payload"}
+		}
+		if _, err := Find[defaultRow](WatchRequest(ctx, reads), int64(1)); (err != nil) != first {
+			t.Errorf("first %t: %v before the first effect", first, err)
+		}
+	}
+}

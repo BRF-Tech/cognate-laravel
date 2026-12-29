@@ -612,6 +612,8 @@ func fromDB(v reflect.Value, fresh bool, reads Reads) error {
 			relation := f.Tag.Get("model") != ""
 			name, column := f.Tag.Lookup("db")
 			if column {
+				// `payload,default` is the column payload.
+				name, _, _ = strings.Cut(name, ",")
 				keep(reads.json(ty, name, v.Field(i).Interface()))
 			}
 			if column || relation {
