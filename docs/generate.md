@@ -1361,7 +1361,9 @@ too, under a comment of its own: for some requests there only PHP's router can t
 - **`AuthenticateSession`.** The middleware (`authenticateSessions()` in `bootstrap/app.php`) is translated only
   together with PHP's session. In an app with a session of its own, every route behind it is PHP's.
 - **Without PHP.** An app that uses the bridge for nothing else starts without `COGNATE_BRIDGE_URL`. It logs one
-  warning, and these routes, and input only PHP can judge, answer 501.
+  warning, and these routes, and input only PHP can judge, answer 501. An app that shares PHP's session, such as one
+  generated with `--session php`, needs the address and [doesn't start without it](bridge.md#php-side), also with
+  `--untranslated=501`.
 - **When no route is left to PHP,** the app looks at the input all the same. A route with a session is the
   exception: PHP doesn't know the app's own session, so that input answers 501 unless you generate with
   `--session php`. So does a value its code can't take as PHP does: a stored date past the year 9999, a JSON column
@@ -3920,7 +3922,8 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
 - `COGNATE_QUEUE_PREFIX` replaces `cognate_` (the Go app still adds `go_`); an empty value keeps it. `DB_QUEUE_TABLE` and
   `DB_QUEUE_FAILED_TABLE` aren't read: a shared `.env` has PHP's names in them.
 - The migration `0001_01_01_000001_cognate_queue_tables.rs` (Go: `0001_01_01_000001_cognate_go_queue_tables`) makes the four tables and touches no
-  other. `<app> migrate --force` runs it, on [PHP's database](#the-base-migration) too. An app whose routes
+  other. `<app> migrate --force` runs it, on [PHP's database](#the-base-migration) too. The Go app then says, that one
+  time, how many rows are left in the tables of 0.1.0-beta.1, `cognate_jobs` and `cognate_failed_jobs`: a Rust app's own jobs are among them. An app whose routes
   send jobs on this queue doesn't start without the tables, and names that command. With `--untranslated=501` it
   starts, and those routes answer 501 with the command in the reason.
 - The tables are on the default database connection (or `DB_QUEUE_CONNECTION`), also for a job sent
