@@ -4,7 +4,7 @@
 
 [Website](https://cognate.brf.sh) · [Documentation](https://cognate.brf.sh/docs/) · [Release notes](https://github.com/BRF-Tech/cognate-laravel/releases/tag/v0.1.0-beta.2) · [crates.io](https://crates.io/crates/cargo-cognate/0.1.0-beta.2) · [Packagist](https://packagist.org/packages/brf-tech/cognate-laravel) · [Go module](https://pkg.go.dev/github.com/brf-tech/cognate-laravel/go@v0.1.0-beta.2/bridge)
 
-> **Status: beta (0.1.0-beta.2).** It doesn't move a whole app yet: in two real applications the generated app answers 18 of 140 routes itself and forwards the rest to PHP. Run generated code against test data, and compare every route with PHP before you rely on it.
+> **Status: beta (0.1.0-beta.2).** It doesn't move a whole app yet: in two real applications the app generated for PHP 8.4 answers 18 of 140 routes itself and forwards the rest to PHP. Run generated code against test data, and compare every route with PHP before you rely on it.
 
 It is for teams with a Laravel PHP app who want to move parts of it, and not rewrite it. The PHP app keeps running. There are two ways to use Cognate, and the first doesn't need the second:
 
@@ -58,12 +58,12 @@ The PHP app runs as its own process. A Rust or Go app sends it signed requests o
 
 ## 2. Convert
 
-> **Don't expect a whole app to move today.** We tested two real applications with 140 routes together, on PostgreSQL. The generated app answers 18 of them, and in the cases we asked, all 18 gave PHP's answer on Laravel Rust and on Laravel Go. PHP answers the other 122, so it has to keep running: 110 are package pages such as Filament, Horizon and Livewire, 11 are translated but could stop after they have written something, and 1 is translated only in part. In one of the two apps, only Laravel's own three routes are translated. On MySQL 8.4 we ran a copy of the larger one, adapted for it: the same 15 routes gave PHP's answer. The other one wasn't tried there. 0.1.0-beta.1 said 30 of 141: a route that could stop after a write is now PHP's from the start. In a sample blog app with 56 routes, on SQLite, PostgreSQL and MySQL 8.4 alike, the generated app answers 51 itself, with PHP's answer in the cases we asked. PHP answers the other 5: login, registration, logout, deleting the account, and creating a post with an image. [Connect](#1-connect) doesn't depend on any of this.
+> **Don't expect a whole app to move today.** We tested two real applications with 140 routes together, on PostgreSQL, generated for PHP 8.4 (`--php=8.4`). The generated app answers 18 of them, and in the cases we asked, all 18 gave PHP's answer on Laravel Rust and on Laravel Go. PHP answers the other 122, so it has to keep running: 110 are package pages such as Filament, Horizon and Livewire, 11 are translated but could stop after they have written something, and 1 is translated only in part. In one of the two apps, only Laravel's own three routes are translated. On MySQL 8.4 we ran a copy of the larger one, adapted for it: the same 15 routes gave PHP's answer. The other one wasn't tried there. 0.1.0-beta.1 said 30 of 141: a route that could stop after a write is now PHP's from the start. In a sample blog app with 56 routes, on SQLite, PostgreSQL and MySQL 8.4 alike, the generated app answers 51 itself, with PHP's answer in the cases we asked. PHP answers the other 5: login, registration, logout, deleting the account, and creating a post with an image. [Connect](#1-connect) doesn't depend on any of this.
 
 1. **Collect facts.** `cognate-facts` reads types, routes and models from a copy of the PHP app. Run it again before
    every generation: a generated app doesn't notice middleware you added after the facts were collected.
 2. **Audit.** `cargo cognate audit` reports what needs care and how each Composer package maps.
-3. **Generate.** `cargo cognate generate` writes a Laravel Rust app. `cargo cognate-go generate` writes a Laravel Go app from the same facts.
+3. **Generate.** `cargo cognate generate` writes a Laravel Rust app. `cargo cognate-go generate` writes a Laravel Go app from the same facts. Say which PHP your app runs, such as `--php=8.4`: without it, code whose result depends on the PHP version stays in PHP.
 4. **Compare.** `cargo cognate diff` replays recorded requests on PHP and on the generated app. It compares status, headers, bodies and database changes.
 
 **A route that is translated in full runs in Rust or Go. The rest stay in PHP.** The generator doesn't guess: when it can't translate a route, the generated app sends its requests to the PHP app, and the report says why, with the file and line. An app that has to run without PHP is generated with `--untranslated=501`, and answers `501 Not Implemented` on those routes. You choose what stands in front:

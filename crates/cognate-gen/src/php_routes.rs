@@ -669,6 +669,14 @@ pub(crate) fn summary(routes: &report::PhpRoutes) -> String {
     for r in &routes.translated {
         let _ = writeln!(lines, "  {}: {}", r.route, r.why.join("; "));
     }
+    let untold = |r: &&RouteWhy| r.why.iter().all(|w| w.contains(crate::php_range::TOLD));
+    let untold = routes.translated.iter().filter(untold).count();
+    if untold > 0 {
+        let _ = writeln!(
+            lines,
+            "PHP's only because its version isn't told: {untold} of them; add `--php=` and the version the app runs"
+        );
+    }
     let _ = writeln!(
         lines,
         "answered here, but for the requests only PHP can answer: {} routes",

@@ -23,17 +23,22 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
 - **Empty the Go app's queue first.** Its jobs move to tables and Redis keys of their own (`cognate_go_jobs`
   instead of `cognate_jobs`). Before you replace the 0.1.0-beta.1 Go app, stop sending jobs, let its worker
   empty the queue, and retry or drop its failed jobs. The new version doesn't run what is left; its
-  `migrate --force`, which makes the new tables, says how many jobs that are. A Rust app's queue stays as it is.
+  `migrate --force` says how many jobs are left, only the first time, when it makes the new tables. It counts every row
+  of the old tables, so a Rust app's waiting and failed jobs too. A Rust app's queue stays as it is.
 - **Upgrade the PHP package first,** then the Rust and Go apps. A generated app now names the PHP route a request
   is for, and the older package accepts only path prefixes, so it refuses those requests.
-- **Upgrade the connector and its table together.** The connector of 0.1.0-beta.1 refuses a table compiled by this
-  version, and says the table has an unknown field.
 - **Collect the facts and generate again.** Facts collected by an older version have no list of the routes that
   take files, raw bodies or headers of their own, and don't say which routes take the session's lock (`->block()`,
   `session.block`). Such a route stays with PHP only with new facts. What [Fixed](#fixed) says is in 0.1.0-beta.1 is in
   the apps it generated, and stays there until you generate again.
-- **Merge the new `cognate/php/cognate-bridge.php`** into the PHP app's `config/cognate-bridge.php`. It lists the
-  routes PHP answers (`forward.routes`) and what they read (`forward.policy`).
+- **Then upgrade the connector and its table together.** Compile the table with `connector-table` from the new facts
+  and the newly generated apps, and sign it again. From the old ones the command makes a table too, without an error,
+  but the connector's new check before PHP isn't in it. The connector of 0.1.0-beta.1 refuses a table compiled by
+  this version, and says the table has an unknown field.
+- **Merge the new `cognate-bridge.php`** into the PHP app's `config/cognate-bridge.php`. It lists the
+  routes PHP answers (`forward.routes`) and what they read (`forward.policy`). With one generated app it is that app's
+  `cognate/php/cognate-bridge.php`. With two, take the one `connector-table` writes beside `routes.json`: it has what
+  both need. [Where each is](docs/getting-started.md#4-phps-settings).
 - **Run `<app> migrate --force` before you start each app.** It leaves PHP's tables as they are and makes the app's own: for a
   `database` queue, and now with `SESSION_DRIVER=database` or `CACHE_STORE=database` for its sessions and its cache too. Without
   them the app doesn't start, or its `queue:work` doesn't. If you wrote the base migration's row into `migrations` by
@@ -53,8 +58,9 @@ Laravel Rust, Laravel Go or both in front of the same PHP app.
 - **`config/cognate-bridge.php`:** a variable can start to count now, where your file has the section it belongs to but not
   its key. For example, a `forward` without `prefixes` now takes them from `COGNATE_BRIDGE_FORWARD`. Unset the
   ones you don't want.
-- **The old behaviour,** `501` for what isn't translated: generate with `--untranslated=501`. An app without a
-  bridge URL answers `501` too.
+- **The old behaviour,** `501` for what isn't translated: generate with `--untranslated=501`. An app that uses
+  the bridge for nothing else also answers `501` when it has no `COGNATE_BRIDGE_URL`. One generated with
+  `--session php` needs the address and doesn't start without it, also with `--untranslated=501`.
 
 ### Added
 

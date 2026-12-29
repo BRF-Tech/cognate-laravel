@@ -15,11 +15,14 @@ const CLASS: &str = "App\\Http\\Controllers\\PlainController";
 struct Case {
     /// What a provider's `boot()` does.
     boot: &'static str,
+    /// The macros the booted app then holds, as php-facts has them: the class and the name.
+    booted: &'static [(&'static str, &'static str)],
     action: &'static str,
     /// What the report says; `None`: the action is translated as without the provider.
     why: Option<&'static str>,
 }
 
+const BUILDER: &str = "Illuminate\\Database\\Eloquent\\Builder";
 const WHERE_IN: &str = "return Note::query()->whereIn('id', [1])->get();";
 const ORDER_BY: &str = "return Note::query()->orderBy('id')->get();";
 const VALIDATE: &str =
@@ -28,57 +31,68 @@ const VALIDATE: &str =
 const CASES: &[Case] = &[
     Case {
         boot: "Builder::macro('whereIn', fn ($column, $values) => $this->whereNotIn($column, $values));",
+        booted: &[(BUILDER, "whereIn")],
         action: WHERE_IN,
         why: Some("whereIn"),
     },
     Case {
         boot: "Builder::macro('whereIn', fn ($column, $values) => $this->whereNotIn($column, $values));",
+        booted: &[(BUILDER, "whereIn")],
         action: ORDER_BY,
         why: None,
     },
     Case {
         boot: "$name = 'where'.'In';\nBuilder::macro($name, fn ($column, $values) => $this);",
+        booted: &[(BUILDER, "whereIn")],
         action: WHERE_IN,
         why: Some("whereIn"),
     },
     Case {
         boot: "Builder::mixin(new Words);",
+        booted: &[(BUILDER, "whereIn")],
         action: WHERE_IN,
         why: Some("whereIn"),
     },
     Case {
         boot: "Builder::mixin(new Words);",
+        booted: &[(BUILDER, "whereIn")],
         action: ORDER_BY,
         why: None,
     },
     Case {
         boot: "HasMany::macro('get', fn () => 'macro');",
+        booted: &[("Illuminate\\Database\\Eloquent\\Relations\\Relation", "get")],
         action: "$note = Note::findOrFail(1);\nreturn $note->attachments()->get();",
         why: Some("get"),
     },
     Case {
         boot: "Request::macro('validate', fn (array $rules) => ['title' => 'macro']);",
+        booted: &[("Illuminate\\Http\\Request", "validate")],
         action: VALIDATE,
         why: Some("validate"),
     },
     Case {
         boot: "DB::macro('transaction', fn ($callback) => null);",
+        booted: &[("Illuminate\\Database\\DatabaseManager", "transaction")],
         action: "DB::transaction(function () {\nNote::query()->where('title', 'a')->delete();\n});\nreturn ['ok' => true];",
         why: Some("transaction"),
     },
     // The class has the method: PHP never comes to the macro.
     Case {
         boot: "Collection::macro('count', fn () => 'macro');\nBuilder::macro('get', fn () => 'macro');",
+        booted: &[(BUILDER, "get")],
         action: "return ['v' => Note::query()->get()->count()];",
         why: None,
     },
     Case {
         boot: "Model::$snakeAttributes = false;",
+        booted: &[],
         action: "return Note::with('attachments')->first();",
         why: Some("$snakeAttributes"),
     },
     Case {
         boot: "Model::$snakeAttributes = true;",
+        booted: &[],
         action: "return Note::with('attachments')->first();",
         why: None,
     },
@@ -89,7 +103,10 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
     let facts: Value = serde_json::from_str(&std::fs::read_to_string(facts).unwrap()).unwrap();
     let mut wrong = Vec::new();
     for case in CASES {
-        for boot in ["", case.boot] {
+        // Without the provider; with it, and facts from before php-facts had the booted app's macros
+        // and settings; with it, and facts collected again. Facts that are older than the provider
+        // don't tell of a macro whose name the code computes.
+        for (boot, fresh) in [("", true), (case.boot, false), (case.boot, true)] {
             let dir = tempfile::tempdir().unwrap();
             let to = dir.path().join("app");
             copy(app, &to);
@@ -116,6 +133,25 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
                 ),
             );
             let mut facts = facts.clone();
+            let laravel = facts["laravel"].as_object_mut().unwrap();
+            if fresh {
+                let mut macros = serde_json::Map::new();
+                for (class, name) in case.booted.iter().filter(|_| !boot.is_empty()) {
+                    macros.insert((*class).to_owned(), json!([name]));
+                }
+                laravel.insert("macros".to_owned(), macros.into());
+                laravel.insert(
+                    "mass_assignment".to_owned(),
+                    json!({
+                        "unguarded": false,
+                        "prevents_silent_discards": false,
+                        "snake_attributes": !boot.contains("$snakeAttributes = false"),
+                    }),
+                );
+            } else {
+                laravel.remove("macros");
+                laravel.remove("mass_assignment");
+            }
             let mut plain = route(
                 "plain",
                 &format!("{CLASS}@answer"),
@@ -142,7 +178,7 @@ pub fn check(generate: &dyn Fn(&Path, &Path) -> Generated, app: &Path, facts: &P
             };
             if !right {
                 wrong.push(format!(
-                    "{boot:?}, {:?}: {:?} {:?}",
+                    "{boot:?}, {:?}, facts collected again {fresh}: {:?} {:?}",
                     case.action, unit.status, unit.gaps
                 ));
             }

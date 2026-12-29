@@ -721,6 +721,11 @@
                     "web"
                 ],
                 "path": "routes/web.php:6",
+                "wheres": {},
+                "order": 9,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -742,6 +747,11 @@
                     "api"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 0,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
                 ],
@@ -759,6 +769,11 @@
                     "auth"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 3,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Auth\\Middleware\\Authenticate",
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
@@ -776,6 +791,11 @@
                     "api"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 1,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
                 ],
@@ -806,6 +826,11 @@
                     "auth"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 4,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Auth\\Middleware\\Authenticate",
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
@@ -837,6 +862,11 @@
                     "auth"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 5,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Auth\\Middleware\\Authenticate",
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
@@ -868,6 +898,11 @@
                     "auth"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 6,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Auth\\Middleware\\Authenticate",
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
@@ -898,6 +933,20 @@
                     "api"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 7,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [
+                    [
+                        "destination",
+                        "/api/notes/{note}"
+                    ],
+                    [
+                        "status",
+                        302
+                    ]
+                ],
                 "middleware_expanded": [
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
                 ],
@@ -914,6 +963,11 @@
                     "web"
                 ],
                 "path": "routes/web.php:19",
+                "wheres": {},
+                "order": 18,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -935,6 +989,20 @@
                     "web"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 14,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [
+                    [
+                        "destination",
+                        "/notes/create"
+                    ],
+                    [
+                        "status",
+                        307
+                    ]
+                ],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -956,6 +1024,20 @@
                     "web"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 16,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [
+                    [
+                        "destination",
+                        "https://docs.example.com/notes?from=app"
+                    ],
+                    [
+                        "status",
+                        302
+                    ]
+                ],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -977,6 +1059,20 @@
                     "web"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 13,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [
+                    [
+                        "destination",
+                        "/"
+                    ],
+                    [
+                        "status",
+                        302
+                    ]
+                ],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -998,6 +1094,11 @@
                     "api"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 2,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Routing\\Middleware\\SubstituteBindings"
                 ],
@@ -1028,6 +1129,11 @@
                     "auth"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 11,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -1051,6 +1157,11 @@
                     "auth"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 10,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -1073,6 +1184,11 @@
                     "web"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 12,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -1107,6 +1223,11 @@
                     "web"
                 ],
                 "path": "routes/web.php:26",
+                "wheres": {},
+                "order": 19,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -1141,6 +1262,20 @@
                     "web"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 15,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [
+                    [
+                        "destination",
+                        "/notes/{note}"
+                    ],
+                    [
+                        "status",
+                        301
+                    ]
+                ],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -1162,6 +1297,20 @@
                     "web"
                 ],
                 "path": null,
+                "wheres": {},
+                "order": 17,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [
+                    [
+                        "destination",
+                        "notes/create"
+                    ],
+                    [
+                        "status",
+                        302
+                    ]
+                ],
                 "middleware_expanded": [
                     "Illuminate\\Cookie\\Middleware\\EncryptCookies",
                     "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
@@ -1181,6 +1330,13 @@
                 "action": "Closure",
                 "middleware": [],
                 "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:111",
+                "wheres": {
+                    "path": ".*"
+                },
+                "order": 26,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [],
                 "explicit_bindings": [],
                 "bindings": []
@@ -1193,11 +1349,27 @@
                 "action": "Closure",
                 "middleware": [],
                 "path": "vendor/laravel/framework/src/Illuminate/Filesystem/FilesystemServiceProvider.php:119",
+                "wheres": {
+                    "path": ".*"
+                },
+                "order": 27,
+                "excluded_middleware": [],
+                "scheme": null,
+                "defaults": [],
                 "middleware_expanded": [],
                 "explicit_bindings": [],
                 "bindings": []
             }
         ],
+        "forward_guard": {
+            "headers": [
+                "accept",
+                "location"
+            ],
+            "uploads": [
+                "POST api/notes/{note}/attachments"
+            ]
+        },
         "models": [
             {
                 "class": "App\\Models\\Activity",
@@ -1637,6 +1809,13 @@
             "events": {},
             "wildcards": []
         },
+        "mass_assignment": {
+            "unguarded": false,
+            "prevents_silent_discards": false,
+            "snake_attributes": true
+        },
+        "blade_directives": [],
+        "macros": {},
         "http_middleware": {
             "global": [
                 "Illuminate\\Http\\Middleware\\ValidatePathEncoding",

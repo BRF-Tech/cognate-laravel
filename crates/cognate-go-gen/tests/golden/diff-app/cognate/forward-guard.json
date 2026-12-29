@@ -1,0 +1,271 @@
+{
+  "headers": [
+    "accept",
+    "location"
+  ],
+  "uploads": [
+    "POST api/notes/{note}/attachments"
+  ],
+  "routes": [
+    {
+      "id": "GET|HEAD api/notes",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "regex": "(?s)^/api/notes$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD api/notes/{note}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "regex": "(?s)^/api/notes/(?:[^/]+)$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "POST api/notes/{note}/preview",
+      "methods": [
+        "POST"
+      ],
+      "regex": "(?s)^/api/notes/(?:[^/]+)/preview$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "POST api/notes",
+      "methods": [
+        "POST"
+      ],
+      "regex": "(?s)^/api/notes$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "PATCH api/notes/{note}",
+      "methods": [
+        "PATCH"
+      ],
+      "regex": "(?s)^/api/notes/(?:[^/]+)$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "DELETE api/notes/{note}",
+      "methods": [
+        "DELETE"
+      ],
+      "regex": "(?s)^/api/notes/(?:[^/]+)$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "POST api/notes/{note}/attachments",
+      "methods": [
+        "POST"
+      ],
+      "regex": "(?s)^/api/notes/(?:[^/]+)/attachments$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY api/v1/notes/{note}",
+      "methods": [
+        "GET",
+        "HEAD",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+        "QUERY"
+      ],
+      "regex": "(?s)^/api/v1/notes/(?:[^/]+)$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD /",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "regex": "(?s)^/$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD notes/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "regex": "(?s)^/notes/create$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "POST notes",
+      "methods": [
+        "POST"
+      ],
+      "regex": "(?s)^/notes$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD notes/{note}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "regex": "(?s)^/notes/(?:[^/]+)$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY home",
+      "methods": [
+        "GET",
+        "HEAD",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+        "QUERY"
+      ],
+      "regex": "(?s)^/home$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY drafts",
+      "methods": [
+        "GET",
+        "HEAD",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+        "QUERY"
+      ],
+      "regex": "(?s)^/drafts$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY old-notes/{note}",
+      "methods": [
+        "GET",
+        "HEAD",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+        "QUERY"
+      ],
+      "regex": "(?s)^/old\\-notes/(?:[^/]+)$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY help",
+      "methods": [
+        "GET",
+        "HEAD",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+        "QUERY"
+      ],
+      "regex": "(?s)^/help$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY start",
+      "methods": [
+        "GET",
+        "HEAD",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+        "QUERY"
+      ],
+      "regex": "(?s)^/start$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD demo",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "regex": "(?s)^/demo$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD notes/{note}/raw",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "regex": "(?s)^/notes/(?:[^/]+)/raw$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "GET|HEAD storage/{path}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "regex": "(?s)^/storage/(?:.*)$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    },
+    {
+      "id": "PUT storage/{path}",
+      "methods": [
+        "PUT"
+      ],
+      "regex": "(?s)^/storage/(?:.*)$",
+      "host_regex": null,
+      "scheme": null,
+      "approx": false
+    }
+  ]
+}

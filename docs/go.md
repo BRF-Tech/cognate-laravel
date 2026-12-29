@@ -34,6 +34,7 @@ cargo cognate-go generate path/to/app \
   --php-facts php-facts.json \
   --audit audit.json \
   --database pgsql:app_db \
+  --php=8.4 \
   --out ../app-go
 
 cd ../app-go && go build ./...
@@ -557,7 +558,7 @@ guards:
 - `round()` of a float that PHP 8.3 and PHP 8.4 round differently, when the app's PHP range admits
   both; the report names the calls on their units and on the routes that reach them
   (`details.run_time_guards`; a method this target writes as a stub has none), and `~8.3.0` or
-  `^8.4` in composer.json removes the guard ([generate.md](generate.md#run-time-guards)).
+  `^8.4` in composer.json, or `--php`, removes the guard ([generate.md](generate.md#run-time-guards)).
 - a value whose answer PHP changed between 8.3 and 8.6, when the app's PHP range admits versions that
   answer it differently: `(int)` of a float no int holds, NAN as a text, a form feed at the edge of a
   `trim()`ed text and the words of a few errors (`php/versions.go`;

@@ -8828,9 +8828,23 @@ fn a_told_php_version_gives_its_routes_back() {
     };
     assert!(rates(&left.translated), "{left:?}");
     assert!(left.of_version.is_empty() && left.version.is_none());
+    // The command and the reason say what gives them back.
+    let hint = "PHP's only because its version isn't told";
+    let said = cognate_gen::summary(&any.report);
+    assert!(said.contains(hint) && said.contains("`--php=`"), "{said}");
+    let of = left
+        .translated
+        .iter()
+        .find(|r| r.route.ends_with(" api/rates"));
+    let why = of.unwrap().why.join("; ");
+    assert!(
+        why.contains("`--php=` and the version the app runs (8.3 to 8.6)"),
+        "{why}"
+    );
     opts.php = Some((8, 4));
     let told = generate(&opts).unwrap();
     let left = told.report.routes.php.clone().expect("routes.php");
+    assert!(!cognate_gen::summary(&told.report).contains(hint));
     assert!(!rates(&left.translated), "{left:?}");
     assert!(rates(&left.of_version), "{left:?}");
     assert!(left.looked_at.iter().any(|r| r.ends_with(" api/rates")));
