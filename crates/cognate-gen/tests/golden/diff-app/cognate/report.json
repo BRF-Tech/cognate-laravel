@@ -1209,7 +1209,10 @@
     }
   ],
   "warnings": [
-    "no audit.json given: package routes and config files are recognised by namespace and name only"
+    "no audit.json given: package routes and config files are recognised by namespace and name only",
+    "PHP request guard (uploads): POST api/notes/{note}/attachments",
+    "PHP request guard (headers): accept",
+    "PHP request guard (headers): location"
   ],
   "diff_coverage": {
     "recorded": 12,
