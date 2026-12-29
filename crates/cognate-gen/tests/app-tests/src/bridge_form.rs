@@ -28,6 +28,10 @@ const BEFORE: &str = "http://localhost/panel/before";
 /// The browser whose touch PHP answers with a pending flash nobody asked it to look for.
 const PENDING: &str = "pending";
 
+/// The browser whose pages take a while. PHP gives its session another token meanwhile.
+const SLOW: &str = "slow";
+const LATER: &str = "llllllllllllllllllllllllllllllllllllllll";
+
 /// What each request asked of PHP's session: whether a touch held it, and what a close wrote.
 #[derive(Debug, Clone, PartialEq)]
 enum Asked {
@@ -48,6 +52,9 @@ static RAN: AtomicUsize = AtomicUsize::new(0);
 #[middleware]
 async fn before_the_handler(request: Request, next: Next) -> laravel::Result<Response> {
     RAN.fetch_add(1, Ordering::SeqCst);
+    if request.header("user-agent") == Some(SLOW) {
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    }
     Ok(next.run(request).await)
 }
 
@@ -68,16 +75,22 @@ impl PhpBridge for Php {
         &'a self,
         _: &'a str,
         ops: Vec<Value>,
-        _: Option<PreviousUrl>,
-        _: SessionVisitor,
+        previous: Option<PreviousUrl>,
+        visitor: SessionVisitor,
         seen: Option<Vec<String>>,
     ) -> BridgeFuture<'a, SessionWritten> {
-        assert_eq!(seen, Some(vec!["status".to_owned()]));
+        let slow = visitor.user_agent == SLOW;
+        if slow {
+            // What the other request flashed stays, and the page before it.
+            assert_eq!((seen, previous), (Some(Vec::new()), None));
+        } else {
+            assert_eq!(seen, Some(vec!["status".to_owned()]));
+        }
         ASKED.lock().unwrap().push(Asked::Close(ops));
-        Box::pin(async {
+        Box::pin(async move {
             Ok(SessionWritten {
                 id: Some("i".repeat(40)),
-                token: Some(TOKEN.to_owned()),
+                token: Some(if slow { LATER } else { TOKEN }.to_owned()),
                 ..SessionWritten::default()
             })
         })
@@ -283,6 +296,18 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         serde_json::from_str::<Value>(&refused.text()).unwrap()["errors"],
         json!({"title": ["The title field is required."]})
     );
+
+    // A page that took a while tells the browser the token the session has by then.
+    asked();
+    let slow = app
+        .request(Method::GET, "/notes/list")
+        .header("host", "localhost")
+        .header("accept", "text/html")
+        .header("user-agent", SLOW)
+        .await;
+    assert_eq!(slow.status().as_u16(), 200);
+    assert_eq!(asked(), [Asked::Touch(false), Asked::Close(Vec::new())]);
+    assert_eq!(slow.cookie("XSRF-TOKEN").as_deref(), Some(LATER));
 
     // The page doesn't run without its flash. The status alone doesn't say so: without a session the CSRF
     // middleware fails too, after the handler.

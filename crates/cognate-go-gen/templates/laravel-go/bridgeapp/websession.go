@@ -7,6 +7,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 	"go.laravel.com/config"
@@ -113,6 +114,9 @@ var QuietSessionCookie = web.MiddlewareFunc(func(r *web.Request, next web.Next) 
 // from is kept there by the touch itself where the generator could tell the page needs a login
 // (php.GuestPages), and by one more save after any other (php.RememberIntended).
 type PhpSession struct{}
+
+// latePage is how long a page takes before its session's token is asked for again.
+const latePage = 250 * time.Millisecond
 
 // Handle runs the request with PHP's session started.
 func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
