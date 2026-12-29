@@ -4019,8 +4019,9 @@ digits of its SHA-256, keeps apart the apps PHP keeps apart. With `REDIS_PREFIX=
 name itself is hashed, not its slug: every process of the app needs the same `APP_NAME`. A blank
 `REDIS_PREFIX` is no prefix, as in PHP.
 
-- `COGNATE_QUEUE_PREFIX` takes the place of all that, as it is (the Go app adds `go:`): end it with a `:`, and give each app on the
-  Redis database its own. With a character other than ASCII letters, digits and `-_.:` a job of the `redis`
+- `COGNATE_QUEUE_PREFIX` takes the place of all that, as it is: end it with a `:`, and give each PHP app on the
+  Redis database its own. The Go app's names have `go:` after it, so the Rust and the Go app of one PHP app can have
+  the same. A queue that PHP itself names `go:…` or `rust:…` has `rust:` before that name in the Rust app. With a character other than ASCII letters, digits and `-_.:` a job of the `redis`
   queue is a 501.
 
 - **Run `queue:work redis` of the generated app** beside PHP's workers and Horizon, which never see its

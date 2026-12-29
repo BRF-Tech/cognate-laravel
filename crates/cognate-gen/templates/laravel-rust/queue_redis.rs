@@ -149,9 +149,14 @@ fn assigns(dotenv: &str, name: &str) -> bool {
     })
 }
 
-/// The queue's name in this app.
+/// The queue's name in this app. After one `COGNATE_QUEUE_PREFIX` the Go app's names start with `go:`, so a
+/// queue PHP names like that has `rust:` before it, and so has one that starts with `rust:` itself.
 fn full_name(namespace: &str, queue: &str) -> String {
-    format!("{namespace}{queue}")
+    if queue.starts_with("go:") || queue.starts_with("rust:") {
+        format!("{namespace}rust:{queue}")
+    } else {
+        format!("{namespace}{queue}")
+    }
 }
 
 /// `COGNATE_QUEUE_PREFIX`, as it is. A worker's `--queue` list and Redis Cluster's `{..}` give some
