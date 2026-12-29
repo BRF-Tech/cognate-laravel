@@ -2409,7 +2409,7 @@ fn app_rs(app: &App) -> String {
         }
     );
     s.push_str(
-        "\n        // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).\n        .booted(|_| crate::php_tables::keep())",
+        "\n        // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).\n        .booted(|_| crate::php_tables::keep())\n        // One `migrate` at a time.\n        .booted(|_| crate::php_tables::alone())",
     );
     s.push_str(&start_connections(app));
     if app.bridge.leaves_routes {

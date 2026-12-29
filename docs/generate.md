@@ -3990,7 +3990,10 @@ the generated app never uses PHP's `sessions`, `cache` and `cache_locks` for its
   `SESSION_TABLE`, `SESSION_CONNECTION` and the `DB_CACHE_*` settings are PHP's.
 - **With [PHP's session on the `web` routes](#phps-session-and-csrf-check-on-the-web-routes)** the framework's own
   session lasts one request. It is never written to a store, whatever `SESSION_DRIVER` says.
-- **Run `migrate` in one app at a time.** Two at once can both try to record or create the same thing, and one stops.
+- **Two `migrate`s at once wait for each other,** of one app or of both: on PostgreSQL and MySQL through a lock on the
+  server, for which `DB_MAX_CONNECTIONS` must be 2 or more, and on SQLite through a file beside the database
+  (`….cognate-migrate`, which stays there). PHP's `artisan migrate` takes no such lock: run it before theirs. So does a
+  database that isn't there yet, which the first `migrate` makes: make it before you start several.
 - **The framework's queue commands** (`queue:clear`, `queue:flush`, `queue:work`) never reach PHP's jobs. An app
   that sends no jobs has only the `sync` and `discard` connections, and one that does has its own tables and keys
   for `database` and `redis`. PHP's `sqs` and `beanstalkd` aren't there.
