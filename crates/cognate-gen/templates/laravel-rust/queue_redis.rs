@@ -109,7 +109,7 @@ pub fn configure(config: &mut Config, env: impl Fn(&str) -> Option<String>) {
                     );
                     let mut jobs = RedisQueue::new()
                         .connection(own)
-                        .queue(format!("{namespace}{}", of(&queue.queue)));
+                        .queue(full_name(namespace, &of(&queue.queue)));
                     if let Ok(seconds @ 1..) = block_for.parse::<u32>() {
                         jobs = jobs.block_for(std::time::Duration::from_secs(seconds.into()));
                     }
@@ -147,6 +147,11 @@ fn assigns(dotenv: &str, name: &str) -> bool {
         line.strip_prefix(name)
             .is_some_and(|rest| rest.trim_start().starts_with('='))
     })
+}
+
+/// The queue's name in this app.
+fn full_name(namespace: &str, queue: &str) -> String {
+    format!("{namespace}{queue}")
 }
 
 /// `COGNATE_QUEUE_PREFIX`, as it is. A worker's `--queue` list and Redis Cluster's `{..}` give some
@@ -340,7 +345,7 @@ pub fn names(connection: &str) -> String {
 /// The queue of this app that `queue` is (`None`: the connection's own).
 pub fn queue_name(connection: &str, queue: Option<String>) -> laravel::Result<Option<String>> {
     match route(connection) {
-        Route::Open(namespace) => Ok(queue.map(|queue| format!("{namespace}{queue}"))),
+        Route::Open(namespace) => Ok(queue.map(|queue| full_name(&namespace, &queue))),
         Route::Undefined(name) => Err(crate::errors::Exception {
             classes: &["InvalidArgumentException", "LogicException", "Exception", "Throwable"],
             message: format!("Redis connection [{name}] not configured."),
@@ -355,7 +360,7 @@ pub fn queue_name(connection: &str, queue: Option<String>) -> laravel::Result<Op
 
 #[cfg(test)]
 mod tests {
-    use super::{address, assigns, namespace, own_namespace, php_text};
+    use super::{address, assigns, full_name, namespace, own_namespace, php_text};
 
     fn settings(of: [&str; 7]) -> [String; 7] {
         of.map(str::to_owned)
@@ -402,6 +407,19 @@ mod tests {
         assert_eq!(own_namespace("shop:".to_owned()), Ok("shop:".to_owned()));
         for bad in ["shop/", "{shop}", "a,b", "ma\u{11f}aza_"] {
             assert!(own_namespace(bad.to_owned()).unwrap_err().starts_with("COGNATE_QUEUE_PREFIX"), "{bad}");
+        }
+    }
+
+    /// With one `COGNATE_QUEUE_PREFIX` in both apps, the Go app's `default` is `shop_go:default`.
+    #[test]
+    fn a_queue_of_another_target_isnt_named() {
+        for (queue, name) in [
+            ("default", "shop_default"),
+            ("golf", "shop_golf"),
+            ("go:default", "shop_rust:go:default"),
+            ("rust:go:default", "shop_rust:rust:go:default"),
+        ] {
+            assert_eq!(full_name("shop_", queue), name);
         }
     }
 
