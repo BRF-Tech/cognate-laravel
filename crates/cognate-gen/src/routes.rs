@@ -4901,6 +4901,7 @@ mod php_order_tests {
             order: Some(order),
             excluded_middleware: None,
             scheme: None,
+            session_lock: false,
             middleware_expanded: None,
             defaults: Some(Vec::new()),
             explicit_bindings: None,

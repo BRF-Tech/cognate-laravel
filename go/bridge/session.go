@@ -60,7 +60,10 @@ type SessionTouched struct {
 	// (SessionAsk.Login LoginLater): nothing was saved, and [Client.SessionClose] must, with
 	// [Remembered] first. NextToken is the session's CSRF token after that login, for what the page
 	// prints from then on. Kept is that token and the session as the touch saw it, encrypted.
-	Held      bool   `json:"held"`
+	Held bool `json:"held"`
+	// Released says the session had nothing of SessionAsk.HoldFor and was saved as without Hold: no
+	// close follows. An older bridge package never says so, and holds it.
+	Released  bool   `json:"released"`
 	NextToken string `json:"next_token"`
 	Kept      string `json:"kept"`
 }
@@ -76,9 +79,14 @@ type SessionTouched struct {
 // flash: PHP refuses one that isn't listed (`cognate-bridge.session.keys`, `.flash`) here, before
 // the action, and not at the close.
 type SessionAsk struct {
-	Guard    string
-	End      bool
-	Hold     bool
+	Guard string
+	End   bool
+	Hold  bool
+	// HoldFor comes only with Hold, for a page that writes nothing and may still leave the request to
+	// PHP: the session is held only when it has one of these, and saved at once otherwise
+	// (SessionTouched.Released). HoldFlash: what it was flashed. HoldPrevious: the page before this one,
+	// for `url()->previous()` without a Referer. Empty: held whatever it has.
+	HoldFor  []string
 	Flash    []string
 	Writes   []string
 	Flashes  []string
@@ -91,6 +99,12 @@ type SessionAsk struct {
 	// LoginLater. Empty: auth/user answers, and nobody is logged in.
 	Login string
 }
+
+// What SessionAsk.HoldFor names.
+const (
+	HoldFlash    = "flash"
+	HoldPrevious = "previous"
+)
 
 // When a remember-me cookie logs its user in: in PHP that is the first time a request asks who is
 // logged in. LoginNow is in the touch, for a page that certainly asks and doesn't write the session.
@@ -196,6 +210,7 @@ type sessionTouchBody struct {
 	User      string            `json:"user,omitempty"`
 	End       bool              `json:"end,omitempty"`
 	Hold      bool              `json:"hold,omitempty"`
+	HoldFor   []string          `json:"hold_for,omitempty"`
 	Flash     []string          `json:"flash,omitempty"`
 	Writes    []string          `json:"writes,omitempty"`
 	Flashes   []string          `json:"flashes,omitempty"`
@@ -241,6 +256,7 @@ func (c *Client) SessionTouchUser(ctx context.Context, cookies []*http.Cookie, p
 		User:      ask.Guard,
 		End:       ask.End,
 		Hold:      ask.Hold,
+		HoldFor:   ask.HoldFor,
 		Flash:     ask.Flash,
 		Writes:    ask.Writes,
 		Flashes:   ask.Flashes,

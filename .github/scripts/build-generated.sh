@@ -123,5 +123,12 @@ for driver in sqlite pgsql mysql; do
         done
     done
 done
+# A job without a limit of tries stays PHP's. Here no job is left for the generated app.
+cp -r crates/cognate-gen/tests/fixtures/courier-app/app "$work/endless"
+for job in "$work"/endless/app/Jobs/*.php; do
+    sed -i -e '/ \$tries = /d' -e 's/^{$/{\n    public int $tries = 0;\n/' "$job"
+    grep -q '^    public int \$tries = 0;$' "$job"
+done
+build courier-app "$work/endless" crates/cognate-gen/tests/fixtures/courier-app/php-facts.json sqlite php
 echo "$built apps, ${#failed[@]} failed"
-[ "$built" -eq 30 ] && [ ${#failed[@]} -eq 0 ]
+[ "$built" -eq 31 ] && [ ${#failed[@]} -eq 0 ]

@@ -97,7 +97,7 @@ pub const RUST: &[Mark] = &[
     Mark {
         path: "src/php_session.rs",
         at: "    let mut unread = None;\n",
-        mark: "    if !held && !touched.held && (touched.flash_consumed || cookies.contains(\"remember_\")) {\n        crate::php::touch(\"PHP's session\");\n    }\n",
+        mark: "    if !held && !touched.held && !touched.released && (touched.flash_consumed || cookies.contains(\"remember_\")) {\n        crate::php::touch(\"PHP's session\");\n    }\n",
         sometimes: false,
     },
 ];

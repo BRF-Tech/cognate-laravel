@@ -6,7 +6,7 @@ use App\Models\Sigil;
 use App\Models\Totem;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => ['ok' => true])->name('home');
+Route::get('/', fn () => ['ok' => true])->name('home')->block(10, 5);
 Route::get('/posts', [PostController::class, 'index'])->name('posts.index');
 Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
 Route::post('/posts', [PostController::class, 'store'])->middleware('auth')->name('posts.store');

@@ -1190,6 +1190,139 @@ class BridgeSessionTouchTest extends TestCase
         $this->touchRaw(['cookies' => $cookies, 'writes' => ['desk']])->assertStatus(400);
     }
 
+    public function test_a_session_with_nothing_to_hold_is_saved_by_the_touch(): void
+    {
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $page = ['url' => 'http://localhost/desk', 'route' => 'desk'];
+        $ask = ['cookies' => $cookies, 'previous' => $page, 'hold' => true];
+        $both = $ask + ['hold_for' => ['flash', 'previous']];
+        $flash = $ask + ['hold_for' => ['flash']];
+
+        // The page before this one is another: held, and nothing is changed.
+        $before = $this->sessionData($id);
+        $held = $this->touchRaw($both)->assertOk()->json('result');
+        $this->assertArrayNotHasKey('released', $held);
+        $this->assertSame([], $held['flash_seen']);
+        $this->assertSame($before, $this->sessionData($id));
+
+        // The browser named that page itself, or it is this one: saved, as by a touch that holds nothing.
+        foreach ([$flash, $both] as $body) {
+            $saved = $this->touchRaw($body)->assertOk()->json('result');
+            $this->assertSame([true, $id, $before['_token']], [$saved['released'], $saved['id'], $saved['token']]);
+            $this->assertArrayNotHasKey('flash_seen', $saved);
+            $this->assertSame('http://localhost/desk', $this->sessionData($id)['_previous']['url']);
+        }
+
+        // A flash is held whatever the page before was, for the request that may still go to PHP.
+        $this->flashStatus($cookies, 'for this request');
+        $before = $this->sessionData($id);
+        foreach ([$flash, $both] as $body) {
+            $held = $this->touchRaw($body)->assertOk()->json('result');
+            $this->assertArrayNotHasKey('released', $held);
+            $this->assertSame([['status'], true], [$held['flash_seen'], $held['flash_consumed']]);
+            $this->assertSame($before, $this->sessionData($id));
+        }
+        // Without `hold_for` it is held as before, and says nothing of it.
+        $this->touchRaw(['cookies' => $cookies])->assertOk();
+        $before = $this->sessionData($id);
+        $this->assertArrayNotHasKey('released', $this->touchRaw($ask)->assertOk()->json('result'));
+        $this->assertSame($before, $this->sessionData($id));
+
+        // A new session has nothing, and PHP won't get its cookie.
+        $new = $this->touchRaw(['cookies' => new \stdClass] + $both)->assertOk()->json('result');
+        $this->assertSame([true, true], [$new['released'], $new['started']]);
+        $this->assertSame($new['token'], $this->sessionData($new['id'])['_token']);
+
+        foreach ([['hold_for' => ['login']], ['hold_for' => 'flash'], ['hold_for' => ['a' => 'flash']], ['hold' => false, 'hold_for' => ['flash']]] as $wrong) {
+            $this->touchRaw($wrong + $ask)->assertStatus(400);
+        }
+    }
+
+    /** `session()->flush()` and a redirect with a flash leave a session without a token. */
+    public function test_a_flash_in_a_session_without_a_token_waits_for_its_page(): void
+    {
+        config(['cognate-bridge.session.flash' => ['status']]);
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        $flushed = ['status' => 'Signed out.', '_flash' => ['old' => ['status'], 'new' => []], '_previous' => ['url' => 'http://localhost/account']];
+        $page = ['url' => 'http://localhost/desk', 'route' => 'desk'];
+
+        foreach ([['hold_for' => ['flash']], ['hold_for' => ['flash', 'previous']], []] as $for) {
+            file_put_contents(config('session.files').'/'.$id, serialize($flushed));
+            $held = $this->touchRaw(['cookies' => $cookies, 'previous' => $page, 'hold' => true] + $for)->assertOk()->json('result');
+            $this->assertArrayNotHasKey('released', $held);
+            $this->assertSame([$id, ['status'], true], [$held['id'], $held['flash_seen'], $held['flash_consumed']]);
+            // The token is in the session, with everything it had: PHP may get the request now.
+            $data = $this->sessionData($id);
+            $this->assertSame($held['token'], $data['_token']);
+            unset($data['_token']);
+            $this->assertEquals($flushed, $data);
+
+            $this->bridge('POST', 'session/write', ['cookies' => $cookies, 'close' => true, 'previous' => $page, 'flash_seen' => $held['flash_seen'], 'ops' => []])->assertOk()->assertJsonPath('result.token', $held['token']);
+            $data = $this->sessionData($id);
+            $this->assertArrayNotHasKey('status', $data);
+            $this->assertSame('http://localhost/desk', $data['_previous']['url']);
+        }
+
+        // Nothing but the page before: the browser may have named it itself.
+        file_put_contents(config('session.files').'/'.$id, serialize(['_previous' => $flushed['_previous']]));
+        $ask = ['cookies' => $cookies, 'previous' => $page, 'hold' => true];
+        $this->assertArrayNotHasKey('released', $this->touchRaw($ask + ['hold_for' => ['flash', 'previous']])->assertOk()->json('result'));
+        $this->assertTrue($this->touchRaw($ask + ['hold_for' => ['flash']])->assertOk()->json('result.released'));
+    }
+
+    public function test_a_flash_left_for_the_next_request_holds_the_session_too(): void
+    {
+        $cookies = $this->login();
+        $id = $this->decryptCookie($cookies['example_php_session']);
+        file_put_contents(config('session.files').'/'.$id, serialize(['status' => 'for the next request', '_flash' => ['old' => [], 'new' => ['status']]] + $this->sessionData($id)));
+
+        $held = $this->touchRaw(['cookies' => $cookies, 'hold' => true, 'hold_for' => ['flash']])->assertOk()->json('result');
+        $this->assertArrayNotHasKey('released', $held);
+        $this->assertSame(['status'], $this->sessionData($id)['_flash']['new']);
+    }
+
+    public function test_the_visitor_a_remember_cookie_names_keeps_a_page_that_may_stop_held(): void
+    {
+        $logins = 0;
+        [$cookies, $id] = $this->remembered($logins);
+        $before = $this->sessionData($id);
+        $ask = ['cookies' => $cookies, 'hold' => true, 'hold_for' => ['flash']];
+
+        // The cookie logs its user in: in the close, or in PHP if the request goes there.
+        $held = $this->touchRaw($ask + ['login' => 'later'] + self::REMEMBERING)->assertOk()->json('result');
+        $this->assertTrue($held['held']);
+        // Nobody asked what the cookie does, and the save may log its user in.
+        $unasked = $this->touchRaw($ask + ['client' => self::REMEMBERING['client']])->assertOk()->json('result');
+        foreach ([$held, $unasked] as $result) {
+            $this->assertArrayNotHasKey('released', $result);
+        }
+        $this->assertSame([$before, 0], [$this->sessionData($id), $logins]);
+
+        // A cookie that logs nobody in holds nothing.
+        User::query()->update(['remember_token' => str_repeat('n', 60)]);
+        $guest = $this->touchRaw($ask + ['login' => 'later'] + self::REMEMBERING)->assertOk()->json('result');
+        $this->assertSame([true, null], [$guest['released'], $guest['user']['id']]);
+    }
+
+    public function test_the_page_a_guest_asked_for_is_kept_by_a_touch_that_holds_nothing(): void
+    {
+        $id = $this->touchRaw(['cookies' => new \stdClass])->assertOk()->json('result.id');
+        $cookies = ['example_php_session' => $id];
+        $ask = ['cookies' => $cookies, 'hold' => true, 'hold_for' => ['flash'], 'intended' => 'http://localhost/desk'] + self::REMEMBERING;
+
+        $kept = $this->touchRaw($ask)->assertOk()->json('result');
+        $this->assertSame([true, true], [$kept['released'], $kept['intended_kept']]);
+        $this->assertSame('http://localhost/desk', $this->sessionData($id)['url']['intended']);
+
+        $this->putInSession($id, 'url', null);
+        file_put_contents(config('session.files').'/'.$id, serialize(['status' => 'waits', '_flash' => ['old' => ['status'], 'new' => []]] + $this->sessionData($id)));
+        $held = $this->touchRaw($ask)->assertOk()->json('result');
+        $this->assertFalse($held['intended_kept']);
+        $this->assertArrayNotHasKey('url', $this->sessionData($id));
+    }
+
     public function test_a_new_session_is_saved_even_when_it_is_held(): void
     {
         $held = $this->touchRaw(['cookies' => new \stdClass, 'hold' => true])->assertOk()->json('result');

@@ -715,6 +715,7 @@ impl HttpBridge {
                 }
             }
             for (name, keys) in [
+                ("hold_for", ask.hold_for),
                 ("flash", ask.flash),
                 ("writes", ask.writes),
                 ("flashes", ask.flashes),

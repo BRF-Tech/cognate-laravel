@@ -18,6 +18,26 @@ func Program() string {
 	return filepath.Base(os.Args[0])
 }
 
+// Command is the command that args run, as Laravel Go reads them: the options every command takes may come
+// first (`-q cache:clear`), and without a command it serves.
+func Command(args []string) string {
+	for _, arg := range args {
+		switch arg {
+		case "-h", "-help", "--help":
+			return "help"
+		}
+		if !strings.HasPrefix(arg, "-") {
+			return arg
+		}
+		name, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
+		if !slices.Contains([]string{"q", "quiet", "v", "vv", "vvv", "verbose", "n", "no-interaction", "h", "help"}, name) {
+			break
+		}
+	}
+
+	return "serve"
+}
+
 // TablesThere tells whether the base schema's tables are there already, so that its migration has
 // nothing to do: `migrate` leaves PHP's tables as they are. A part of them is neither PHP's database
 // nor a new one: nothing is created then.

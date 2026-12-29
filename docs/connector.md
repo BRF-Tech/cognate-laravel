@@ -246,6 +246,10 @@ an alias may hide a throttle (`throttleApi()` puts one in the `api` group), so i
 target's. Two routes php-facts lists with the same label but different domains stay PHP's as well:
 the report can't tell them apart.
 
+**So do routes that take the session's lock,** with `->block()` on the route or `session.block` in the
+configuration (php-facts' `session_lock`; php-facts from before it name none). PHP then runs one visitor's
+requests one after the other. The bridge takes no lock, and a flash could show twice or not at all.
+
 **Routes the generated Rust app can't keep in PHP's order aren't its own.** PHP tries routes in the order
 they were registered; laravel-rust's router (matchit) tries a literal segment before a parameter
 and a parameter before a wildcard, whatever the order. When a route registered earlier has a

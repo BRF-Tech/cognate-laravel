@@ -1151,10 +1151,10 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
 
 `POST /_cognate-bridge/session/touch`, body `{"cookies": {name: value}, "previous": null | {"url",
 "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}, "user"?: guard,
-"end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...],
+"end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "hold_for"?: ["flash" | "previous", ...], "writes"?: [key, ...],
 "flashes"?: [key, ...], "read_previous"?: bool, "read_intended"?: bool, "login"?: "now" | "later"}`. The answer is `{"id", "token", "started", "config": null |
 {"cookie", "lifetime", "expire_on_close", "path", "domain", "secure", "http_only", "same_site",
-"partitioned"}, "xsrf", "flash_consumed", "flash_pending", "user"?, "flash"?, "flash_seen"?, "previous_url"?, "intended_url"?, "intended_kept"?, "held"?, "next_token"?, "kept"?}`, and nothing else of the session.
+"partitioned"}, "xsrf", "flash_consumed", "flash_pending", "user"?, "flash"?, "flash_seen"?, "previous_url"?, "intended_url"?, "intended_kept"?, "released"?, "held"?, "next_token"?, "kept"?}`, and nothing else of the session.
 
 - **Which session.** The one the browser's PHP session cookie names (decrypted with the app's own
   `EncryptCookies` when it arrives encrypted), never an ID from the body; without a valid one, a
@@ -1278,6 +1278,14 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   the request may put or forget, and flash; one the PHP app doesn't list is `403
   session_key_not_allowed` here, before the action. `flash_seen` in the answer is the names of what was
   flashed for this request; the close sends it back.
+- **Held for what is there** (`"hold_for": ["flash", "previous"]`, only with `hold`), for a page that writes
+  nothing and may still [leave the request to PHP](generate.md#routes-left-to-php). It names what PHP would miss if
+  the touch had saved the session: `flash`, what the session was flashed, and `previous`, the page before this one
+  (the caller names it when the browser sent no `Referer`; the session has it to lose when `previous` in the body is
+  another page). Where the session has one of them it is held as above. Otherwise the touch saves it, as without
+  `hold`, and answers `"released": true`: no close follows, so the page is one call. A new session is
+  saved at once too. A visitor whose remember-me cookie logs a user in, or may, stays held. An older bridge package doesn't know the field and holds
+  the session every time, and the caller closes it unless the answer says `released`.
 - **Another request ended the session meanwhile**, while this one runs. The answer has the same status and the
   same redirect as PHP's, and nobody is logged in by it. What is left in the session differs, on purpose: PHP
   saves the copy it read, and the bridge keeps what the other request left.
@@ -1437,7 +1445,7 @@ All endpoints are under `/{prefix}` (default `/_cognate-bridge`). Requests and r
 | `POST call` | `{"service": "media", "method": "add", "args": {...}}` | the method's result |
 | `POST auth/user` | `{"cookies": {name: value}, "guard"?: "web", "replay"?: {act_as, token}}` | `{"user": {type, id, attributes, via} \| null}` |
 | `POST session/write` | `{"cookies": {name: value}, "ops": [{op, key?, value?, keys?, destroy?, values?, bag?}, ...], "client"?: {ip, user_agent}, "close"?: bool, "previous"?: null \| {"url", "route"}}` | `{"cookie": {name, header} \| null, "id"?, "token"?}` |
-| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}, "user"?: guard, "end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "writes"?: [key, ...], "flashes"?: [key, ...], "read_previous"?: bool, "read_intended"?: bool}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed", "flash_pending", "user"?: {id, ask, password, ended?, forget?}, "flash"?: {key: value}, "flash_seen"?: [key, ...], "previous_url"?: text, "intended_url"?: text, "intended_kept"?: bool}` |
+| `POST session/touch` | `{"cookies": {name: value}, "previous"?: null \| {"url", "route"}, "peek_flash"?: bool, "client"?: {ip, user_agent}, "user"?: guard, "end"?: bool, "intended"?: url, "flash"?: [key, ...], "hold"?: bool, "hold_for"?: ["flash" \| "previous", ...], "writes"?: [key, ...], "flashes"?: [key, ...], "read_previous"?: bool, "read_intended"?: bool}` | `{"id", "token", "started", "config": {cookie, lifetime, expire_on_close, path, domain, secure, http_only, same_site, partitioned} \| null, "xsrf", "flash_consumed", "flash_pending", "user"?: {id, ask, password, ended?, forget?}, "flash"?: {key: value}, "flash_seen"?: [key, ...], "released"?: bool, "previous_url"?: text, "intended_url"?: text, "intended_kept"?: bool}` |
 | `POST context/resolve` | `{"context": "tenant", "by": "domain", "value": "acme.example.com"}` | `{"context": {name, id, data} \| null}` |
 | `POST queue/dispatch` | a call, plus `"job": {queue?, delay?, tries?, timeout?, backoff?, callback?}`; `Idempotency-Key` required | `{"job", "connection", "queue", "expires_at"}` |
 | `POST batch` | `{"calls": [call, ...]}`, at most `cognate-bridge.max_batch` (100); no files, no Download results, no `Idempotency-Key` | `[{"status", "ok": true, "result"} \| {"status", "ok": false, "error"}, ...]`, in order; one call failing doesn't stop the others, nothing is rolled back |

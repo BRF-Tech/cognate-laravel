@@ -13,6 +13,10 @@ var FlashReaders = []php.FlashReader{}
 // touch holds it, and it is saved once after the action.
 var SessionWriters = []string{}
 
+// SessionStops is this app's web pages that write nothing there, and may stop and leave the request to
+// PHP (php.MayStop): the touch holds the session only for what PHP would miss then.
+var SessionStops = []string{}
+
 // GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address
 // for a guest (php.GuestPage).
 var GuestPages = []string{}

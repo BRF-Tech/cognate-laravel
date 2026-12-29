@@ -9,7 +9,8 @@ PHP can produce come from `vendor/bin/cognate-facts`, a command in the Composer 
   Eloquent attribute and relation reads with Larastan's types;
 - **routes** from `php artisan route:list --json`, with what `route:list` doesn't print: each
   route's `where()` constraints, the order the router tries it in, its scheme restriction
-  (`scheme`: `http` or `https` from the route's action, or null), its `defaults()` in the order
+  (`scheme`: `http` or `https` from the route's action, or null), whether it takes the session's lock
+  (`session_lock`, there only when true: `->block()`, or `session.block` in the configuration), its `defaults()` in the order
   the route set them (`defaults`: `[key, value]` pairs, a value that isn't a scalar or null
   written as `{"type": ..}`; the router passes them to the action after the path's parameters)
   and its middleware with every group and alias resolved as the router runs it

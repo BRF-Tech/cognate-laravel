@@ -730,6 +730,9 @@ final class FactsCommand
                 $route->order = $found->order;
                 $route->excluded_middleware = $found->excluded_middleware ?? [];
                 $route->scheme = $found->scheme ?? null;
+                if ($found->session_lock ?? false) {
+                    $route->session_lock = true;
+                }
                 if (isset($found->defaults)) {
                     $route->defaults = $found->defaults;
                 }

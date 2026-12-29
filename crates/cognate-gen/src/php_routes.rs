@@ -27,8 +27,8 @@ use crate::ir::{App, FrontRoute, RouteTarget, SessionWriter};
 use crate::report::{self, Bridge, Bridged, Kind, NeedsPhp, Report, RouteWhy, Status};
 use crate::schema::DbSchema;
 use crate::{
-    Analysis, Error, Generated, Options, Result, Untranslated, asks, blade, effects, guards, late,
-    route_order,
+    Analysis, Error, Generated, Options, Result, Untranslated, asks, blade, effects, flash, guards,
+    late, route_order,
 };
 
 /// What the rule needs to know of a target.
@@ -220,11 +220,13 @@ fn stopping_views(app: &App) -> BTreeSet<String> {
     out
 }
 
-/// A `web` page whose code may stop holds PHP's session as one that writes it does: nothing of the
-/// session is saved before PHP answers the request instead, and it finds its flash.
+/// A `web` page whose code may stop holds PHP's session where it has something the save would take from
+/// PHP, which may answer the request instead: a flash, the page before this one. One whose middleware
+/// writes the session holds it as a page that writes it does.
 fn hold_sessions(app: &mut App) {
     let held = |app: &App| {
         let mut writers = app.session_writers.clone();
+        let mut stopping = Vec::new();
         late::visit_routes(app, |id, _, _, r, _| {
             let stops = app.bridge.routes.iter().any(|f| f.stops && f.id == id);
             let web = app.routes.web.iter().any(|w| std::ptr::eq(w, r));
@@ -239,22 +241,34 @@ fn hold_sessions(app: &mut App) {
                     .find(|d| &d.function == function)
                     .and_then(|d| d.bare_uri.clone()),
             };
+            let writes = late::translated_middleware(app, r).any(|m| {
+                flash::leaves_session(&app.app_fns, m.body.as_deref().unwrap_or_default())
+            });
             for uri in std::iter::once(r.uri.clone()).chain(bare) {
-                let writer = SessionWriter {
+                let page = SessionWriter {
                     methods: r.methods.clone(),
                     uri,
                     domain: r.domain.clone(),
                 };
-                if !writers.contains(&writer) {
-                    writers.push(writer);
+                if writers.contains(&page) {
+                    continue;
+                }
+                if writes {
+                    writers.push(page);
+                } else if !stopping.contains(&page) {
+                    stopping.push(page);
                 }
             }
         });
-        writers
+        stopping.retain(|page| !writers.contains(page));
+        (writers, stopping)
     };
-    let ordered = held(&app.in_php_order());
-    app.session_writers = held(app);
-    app.rust_order.session_writers = ordered;
+    let (writers, stopping) = held(&app.in_php_order());
+    app.rust_order.session_writers = writers;
+    app.rust_order.session_stops = stopping;
+    let (writers, stopping) = held(app);
+    app.session_writers = writers;
+    app.session_stops = stopping;
 }
 
 /// What only the environment decides, the same for every request: the app checks it once when it

@@ -165,7 +165,7 @@ func tenantBridge(t *testing.T) string {
 
 // ownTables are the jobs tables a statement for PHP's names in the generated app.
 func ownTables(sql string) string {
-	return regexp.MustCompile(`\b(failed_)?jobs\b`).ReplaceAllString(sql, "cognate_${1}jobs")
+	return regexp.MustCompile(`\b(failed_)?jobs\b`).ReplaceAllString(sql, "cognate_go_${1}jobs")
 }
 
 // newTenantApp starts the app on a queue connection. on: the database connection of its jobs, which PHP
@@ -219,7 +219,7 @@ func startTenantApp(t *testing.T, connection, on string) (*tenantApp, error) {
 func redisPort() string { return os.Getenv("COGNATE_TEST_REDIS_PORT") }
 
 // redisJobs are the app's jobs waiting in Redis.
-const redisJobs = "queues:{cognate_tenant_jobs-database_5b7653aca91a:notes}"
+const redisJobs = "queues:{cognate_go_tenant_jobs-database_5b7653aca91a:notes}"
 
 func (a *tenantApp) redis() (redis.Client, context.Context) {
 	ctx := a.app.Context(a.t.Context())
@@ -470,7 +470,7 @@ func TestAJobThatCantBeSentStopsBeforeTheMiddlewareWrites(t *testing.T) {
 	if status, used := send(); status != http.StatusNotImplemented || used != "0" {
 		t.Errorf("without the table: status %d, %s keys used", status, used)
 	}
-	a.run([]string{"ALTER TABLE public.jobs_away RENAME TO cognate_jobs"})
+	a.run([]string{"ALTER TABLE public.jobs_away RENAME TO cognate_go_jobs"})
 	if status, used := send(); status != http.StatusNoContent || used != "1" {
 		t.Errorf("with the table: status %d, %s keys used", status, used)
 	}

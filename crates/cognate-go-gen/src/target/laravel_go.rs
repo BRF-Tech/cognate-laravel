@@ -16,7 +16,7 @@ use cognate_gen::body::walk::reached;
 use cognate_gen::body::{Body, HParam, S, Ty};
 use cognate_gen::ir::{
     App, BridgeWiring, Cors, Driver, FieldType, JournalMode, MiddlewareRef, MiddlewareStub, Route,
-    RouteTarget, RuleValues, ServerZone,
+    RouteTarget, RuleValues, ServerZone, SessionWriter,
 };
 use cognate_gen::php_ir::member_key;
 use cognate_gen::report::{Gap, GapClass, Kind};
@@ -319,6 +319,10 @@ const RUNTIME: &[(&str, &str)] = &[
     (
         "php/lang.go",
         include_str!("../../templates/laravel-go/php/lang.go"),
+    ),
+    (
+        "php/stores.go",
+        include_str!("../../templates/laravel-go/php/stores.go"),
     ),
     (
         "php/tables.go",
@@ -864,7 +868,7 @@ impl Target for LaravelGo {
         // The base migration, and the queue's.
         add(
             "database/migrations/migrations.go",
-            models::migration(HEADER, app, !jobs.is_empty()),
+            models::migration(HEADER, app, !jobs.is_empty(), own_sessions(app)),
         );
 
         // The queued jobs (handlers/jobs.go).
@@ -1249,7 +1253,7 @@ impl Target for LaravelGo {
                 include_str!("../../templates/laravel-go/php/start.go").to_owned(),
             );
         }
-        if !cognate_gen::queue_sites::at_start(app).is_empty() {
+        if !job_code.is_empty() && !cognate_gen::queue_sites::at_start(app).is_empty() {
             add(
                 "php/start_queue.go",
                 include_str!("../../templates/laravel-go/php/start_queue.go").to_owned(),
@@ -2014,7 +2018,7 @@ pub const MARKS: &[Mark] = &[
     Mark {
         path: "bridgeapp/websession.go",
         at: "\t// PHP holds the session of a remembered visitor too.\n",
-        mark: "\tif !left.held && !touched.Held && (touched.FlashConsumed || php.SentRememberCookie(r)) {\n\t\tphp.Touch(r, \"PHP's session\")\n\t}\n",
+        mark: "\tif !left.held && !touched.Held && !touched.Released && (touched.FlashConsumed || php.SentRememberCookie(r)) {\n\t\tphp.Touch(r, \"PHP's session\")\n\t}\n",
         sometimes: false,
     },
     // PHP answers the request instead, with its session as it was.
@@ -2096,6 +2100,12 @@ fn needs_bridge(app: &App) -> bool {
 fn php_sessions(app: &App) -> bool {
     (app.bridge.shares_session() || tenancy(app))
         && (!app.routes.web.is_empty() || app.bridge.session_writes)
+}
+
+/// Whether Laravel Go's own session lasts from a request to the next one: the app has `web` routes,
+/// and PHP's session isn't theirs (`bridgeapp/websession.go`).
+fn own_sessions(app: &App) -> bool {
+    !app.routes.web.is_empty() && !php_sessions(app)
 }
 
 /// The web group's `bridgeapp.PreventRequestForgery` as the app configures it (ir::CsrfConfig).
@@ -3046,19 +3056,23 @@ fn flash_routes(app: &App) -> String {
         .filter(|id| !id.is_empty())
         .collect();
     let first = first.iter().map(|id| quote(id)).collect::<Vec<_>>();
-    let writers: BTreeSet<String> = app
-        .routes
-        .web
-        .iter()
-        .filter(|r| {
-            app.session_writers
-                .iter()
-                .any(|w| w.methods == r.methods && w.uri == r.uri && w.domain == r.domain)
-        })
-        .map(|r| route_php_id(app, r))
-        .filter(|id| !id.is_empty())
-        .collect();
-    let writers = writers.iter().map(|id| quote(id)).collect::<Vec<_>>();
+    let ids = |pages: &[SessionWriter]| {
+        let ids: BTreeSet<String> = app
+            .routes
+            .web
+            .iter()
+            .filter(|r| {
+                pages
+                    .iter()
+                    .any(|w| w.methods == r.methods && w.uri == r.uri && w.domain == r.domain)
+            })
+            .map(|r| route_php_id(app, r))
+            .filter(|id| !id.is_empty())
+            .collect();
+        ids.iter().map(|id| quote(id)).collect::<Vec<_>>()
+    };
+    let writers = ids(&app.session_writers);
+    let stops = ids(&app.session_stops);
     let guests: BTreeSet<String> = cognate_gen::flash::guest_pages(app)
         .map(|r| route_php_id(app, r))
         .filter(|id| !id.is_empty())
@@ -3070,8 +3084,9 @@ fn flash_routes(app: &App) -> String {
         .collect();
     let users = users.iter().map(|id| quote(id)).collect::<Vec<_>>();
     let writers = format!(
-        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n\n// GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address\n// for a guest (php.GuestPage).\nvar GuestPages = []string{{{}}}\n\n// UserPages is this app's web routes that run `auth`, `guest` or `verified`: they ask who is logged\n// in (php.AsksUser).\nvar UserPages = []string{{{}}}\n",
+        "\n// SessionWriters is this app's web pages that may write PHP's session (php.WritesSession): the\n// touch holds it, and it is saved once after the action.\nvar SessionWriters = []string{{{}}}\n\n// SessionStops is this app's web pages that write nothing there, and may stop and leave the request to\n// PHP (php.MayStop): the touch holds the session only for what PHP would miss then.\nvar SessionStops = []string{{{}}}\n\n// GuestPages is this app's web pages whose first middleware is `auth`: the touch keeps their address\n// for a guest (php.GuestPage).\nvar GuestPages = []string{{{}}}\n\n// UserPages is this app's web routes that run `auth`, `guest` or `verified`: they ask who is logged\n// in (php.AsksUser).\nvar UserPages = []string{{{}}}\n",
         writers.join(", "),
+        stops.join(", "),
         guests.join(", "),
         users.join(", ")
     );
@@ -3845,12 +3860,15 @@ fn connection_name_test_go(mut test: String, driver: Driver, jobs: bool, named: 
     }
     let _ = write!(
         test,
-        "\n// TestAConnectionTheAppDoesNotHaveStopsTheStart: sessions, a cache or a queue in the database, on a\n// connection the app doesn't have, stop the start, and the error has both names. No name, and another\n// driver, start it.\nfunc TestAConnectionTheAppDoesNotHaveStopsTheStart(t *testing.T) {{\n\tfor name, c := range map[string]struct {{\n\t\tdriver, other string\n\t\tstops         bool\n\t}}{{\n\t\t\"DB_QUEUE_CONNECTION\":        {{\"QUEUE_CONNECTION\", \"sync\", {named}}},\n\t\t\"DB_QUEUE_FAILED_CONNECTION\": {{\"QUEUE_CONNECTION\", \"sync\", {jobs}}},\n\t\t\"SESSION_CONNECTION\":         {{\"SESSION_DRIVER\", \"memory\", true}},\n\t\t\"DB_CACHE_CONNECTION\":        {{\"CACHE_STORE\", \"memory\", true}},\n\t\t\"DB_CACHE_LOCK_CONNECTION\":   {{\"CACHE_STORE\", \"memory\", true}},\n\t}} {{\n\t\tfor _, ask := range []struct {{\n\t\t\tdriver, connection string\n\t\t\tstops              bool\n\t\t}}{{{{\"database\", \"nowhere\", c.stops}}, {{\"database\", \"\", false}}, {{c.other, \"nowhere\", false}}}} {{\n\t\t\tt.Run(name+\"=\"+ask.connection+\" on \"+ask.driver, func(t *testing.T) {{\n\t\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\t\tt.Setenv(c.driver, ask.driver)\n\t\t\t\tt.Setenv(name, ask.connection)\n\t\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\t\tif err == nil {{\n\t\t\t\t\t_ = app.Close()\n\t\t\t\t}}\n\t\t\t\tif (err != nil) != ask.stops || err != nil && (!strings.Contains(err.Error(), name) || !strings.Contains(err.Error(), `\"nowhere\"`)) {{\n\t\t\t\t\tt.Fatalf(\"stops %t: %v\", ask.stops, err)\n\t\t\t\t}}\n\t\t\t}})\n\t\t}}\n\t}}\n}}\n"
+        "\n// TestAConnectionTheAppDoesNotHaveStopsTheStart: a queue in the database, on a connection the app doesn't\n// have, stops the start, and the error has both names. No name, and another driver, start it. The app's own\n// sessions and cache are on the default connection, whatever PHP's settings name.\nfunc TestAConnectionTheAppDoesNotHaveStopsTheStart(t *testing.T) {{\n\tfor name, c := range map[string]struct {{\n\t\tdriver, other string\n\t\tstops         bool\n\t}}{{\n\t\t\"DB_QUEUE_CONNECTION\":        {{\"QUEUE_CONNECTION\", \"sync\", {named}}},\n\t\t\"DB_QUEUE_FAILED_CONNECTION\": {{\"QUEUE_CONNECTION\", \"sync\", {jobs}}},\n\t\t\"SESSION_CONNECTION\":         {{\"SESSION_DRIVER\", \"memory\", false}},\n\t\t\"DB_CACHE_CONNECTION\":        {{\"CACHE_STORE\", \"memory\", false}},\n\t\t\"DB_CACHE_LOCK_CONNECTION\":   {{\"CACHE_STORE\", \"memory\", false}},\n\t}} {{\n\t\tfor _, ask := range []struct {{\n\t\t\tdriver, connection string\n\t\t\tstops              bool\n\t\t}}{{{{\"database\", \"nowhere\", c.stops}}, {{\"database\", \"\", false}}, {{c.other, \"nowhere\", false}}}} {{\n\t\t\tt.Run(name+\"=\"+ask.connection+\" on \"+ask.driver, func(t *testing.T) {{\n\t\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\t\tt.Setenv(c.driver, ask.driver)\n\t\t\t\tt.Setenv(name, ask.connection)\n\t\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\t\tif err == nil {{\n\t\t\t\t\t_ = app.Close()\n\t\t\t\t}}\n\t\t\t\tif (err != nil) != ask.stops || err != nil && (!strings.Contains(err.Error(), name) || !strings.Contains(err.Error(), `\"nowhere\"`)) {{\n\t\t\t\t\tt.Fatalf(\"stops %t: %v\", ask.stops, err)\n\t\t\t\t}}\n\t\t\t}})\n\t\t}}\n\t}}\n}}\n"
     );
     let _ = write!(
         test,
         "\n// TestPHPsConnectionNameStartsTheApp: PHP takes its default database connection's name in these\n// settings. Laravel Go has no connection of that name.\nfunc TestPHPsConnectionNameStartsTheApp(t *testing.T) {{\n\tfor name, store := range map[string][2]string{{\n\t\t\"DB_QUEUE_CONNECTION\":        {{\"QUEUE_CONNECTION\", \"database\"}},\n\t\t\"DB_QUEUE_FAILED_CONNECTION\": {{\"QUEUE_CONNECTION\", \"database\"}},\n\t\t\"SESSION_CONNECTION\":         {{\"SESSION_DRIVER\", \"database\"}},\n\t\t\"DB_CACHE_CONNECTION\":        {{\"CACHE_STORE\", \"database\"}},\n\t\t\"DB_CACHE_LOCK_CONNECTION\":   {{\"CACHE_STORE\", \"database\"}},\n\t}} {{\n\t\tt.Run(name, func(t *testing.T) {{\n\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\tt.Setenv(store[0], store[1])\n\t\t\tt.Setenv(name, {})\n\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\tif err != nil {{\n\t\t\t\tt.Fatal(err)\n\t\t\t}}\n\t\t\tif err := app.Close(); err != nil {{\n\t\t\t\tt.Fatal(err)\n\t\t\t}}\n\t\t}})\n\t}}\n}}\n",
         quote(default_connection(driver))
+    );
+    test.push_str(
+        "\n// TestPHPsStoresStartTheApp: what PHP's .env may have for its sessions, its cache and its queue starts this\n// app, and names none of PHP's tables here.\nfunc TestPHPsStoresStartTheApp(t *testing.T) {\n\tfor setting, values := range map[string][]string{\n\t\t\"SESSION_DRIVER\":   {\"database\", \"file\", \"cookie\", \"array\", \"memcached\", \"dynamodb\"},\n\t\t\"CACHE_STORE\":      {\"database\", \"file\", \"array\", \"null\", \"memcached\", \"dynamodb\", \"octane\"},\n\t\t\"QUEUE_CONNECTION\": {\"database\", \"beanstalkd\", \"sync\"},\n\t\t\"LOG_CHANNEL\":      {\"stack\", \"single\", \"daily,slack\"},\n\t} {\n\t\tfor _, value := range values {\n\t\t\tt.Run(setting+\"=\"+value, func(t *testing.T) {\n\t\t\t\tt.Setenv(\"APP_KEY\", \"base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\")\n\t\t\t\tt.Setenv(\"COGNATE_BRIDGE_URL\", \"http://127.0.0.1:9\")\n\t\t\t\tt.Setenv(\"SESSION_TABLE\", \"sessions\")\n\t\t\t\tt.Setenv(\"DB_CACHE_TABLE\", \"cache\")\n\t\t\t\tt.Setenv(\"DB_CACHE_LOCK_TABLE\", \"cache_locks\")\n\t\t\t\tt.Setenv(setting, value)\n\t\t\t\tapp, err := laravel.New(bootstrap.Options())\n\t\t\t\tif err != nil {\n\t\t\t\t\tt.Fatal(err)\n\t\t\t\t}\n\t\t\t\tcfg := app.Config()\n\t\t\t\ttables := []string{cfg.Session.Table, cfg.Cache.Table, cfg.Cache.LockTable, cfg.Queue.Failed.Table, cfg.Queue.Batches.Table, cfg.Queue.Batches.JobsTable}\n\t\t\t\t// `queue:clear` and `queue:flush` run in every app.\n\t\t\t\tfor name, conn := range cfg.Queue.Connections {\n\t\t\t\t\tswitch conn.Driver {\n\t\t\t\t\tcase \"sync\", \"discard\", \"redis\":\n\t\t\t\t\tcase \"database\":\n\t\t\t\t\t\ttables = append(tables, conn.Table)\n\t\t\t\t\tdefault:\n\t\t\t\t\t\tt.Errorf(\"the queue connection %s is PHP's\", name)\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tif err := app.Close(); err != nil {\n\t\t\t\t\tt.Fatal(err)\n\t\t\t\t}\n\t\t\t\tfor _, table := range tables {\n\t\t\t\t\tif !strings.HasPrefix(table, \"cognate_go_\") {\n\t\t\t\t\t\tt.Fatalf(\"%q\", tables)\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t})\n\t\t}\n\t}\n}\n",
     );
     test
 }
@@ -4203,7 +4221,7 @@ fn bootstrap(
     if connection_settings(app).contains("strings.") {
         imports.insert("strings".to_owned());
     }
-    if app.queue.is_some() {
+    if !jobs.is_empty() {
         imports.insert("go.laravel.com/queue".to_owned());
     }
     if user.is_some() {
@@ -4223,11 +4241,12 @@ fn bootstrap(
         "{HEADER}\n// Package bootstrap configures the application: its routes, database, middleware and\n// PHP's error handling.\npackage bootstrap\n\n"
     );
     s.push_str(&golang::imports(&imports));
-    s.push_str("\n// Options is the application's configuration (laravel.Run(bootstrap.Options())).\nfunc Options() laravel.Options {\n");
+    s.push_str("\n// Options is the application's configuration (laravel.Run(bootstrap.Options())).\nfunc Options() laravel.Options {\n\tphp.LogChannel()\n");
     s.push_str("\tphp.CognateRoutes = routes.Cognate\n");
     if php_sessions(app) {
         s.push_str("\tphp.FlashReaders = routes.FlashReaders\n");
         s.push_str("\tphp.SessionWriters = routes.SessionWriters\n");
+        s.push_str("\tphp.SessionStops = routes.SessionStops\n");
         s.push_str("\tphp.GuestPages = routes.GuestPages\n");
         if let Some(user) = &app.bridge.session_user {
             s.push_str("\tphp.UserPages = routes.UserPages\n");
@@ -4354,8 +4373,13 @@ fn bootstrap(
         ]);
     }
     fields.push(vec!["Configure:".to_owned(), "configure,".to_owned()]);
-    let queued = cognate_gen::queue_sites::at_start(app);
-    if app.queue.is_some() {
+    // Without a job the target renders there is no php/queueing.go.
+    let queued = if jobs.is_empty() {
+        Vec::new()
+    } else {
+        cognate_gen::queue_sites::at_start(app)
+    };
+    if !jobs.is_empty() {
         fields.push(vec![
             "LogHandler:".to_owned(),
             "php.NoteQueueWorker,".to_owned(),
@@ -4373,7 +4397,7 @@ fn bootstrap(
     ]);
     s.push_str(&golang::align(&fields, "\t\t"));
     s.push_str("\t}\n}\n\n");
-    s.push_str("// start stops a start that shouldn't be: `migrate:fresh` on a database with PHP's tables, and an\n// app that can't send its routes' jobs, which no request finds out. It makes no services.\nfunc start(_ *config.Env, app *laravel.App) any {\n\tphp.KeepTables(app, migrations.All, migrations.Tables)\n");
+    s.push_str("// start stops a start that shouldn't be: `migrate:fresh` on a database with PHP's tables, an app without\n// the tables of its own sessions or cache, and one that can't send its routes' jobs, which no request\n// finds out. It makes no services.\nfunc start(_ *config.Env, app *laravel.App) any {\n\tphp.KeepTables(app, migrations.All, migrations.Tables)\n\tphp.StartStores(app)\n");
     if !queued.is_empty() {
         let _ = writeln!(
             s,
@@ -4445,12 +4469,13 @@ fn bootstrap(
     }
     let _ = writeln!(
         s,
-        "\t// PHP's default database connection has no name in Laravel Go, which would refuse to start.\n\tunnamed := func(connection *string) {{\n\t\tif *connection == env.String(\"DB_CONNECTION\", {}) {{\n\t\t\t*connection = \"\"\n\t\t}}\n\t}}\n\tif cfg.Cache.Store == \"database\" || cfg.Cache.Store == \"failover\" {{\n\t\tunnamed(&cfg.Cache.Connection)\n\t\tunnamed(&cfg.Cache.LockConnection)\n\t}} else {{\n\t\t// Nothing is kept there.\n\t\tcfg.Cache.Connection, cfg.Cache.LockConnection = \"\", \"\"\n\t}}\n\tif cfg.Session.Driver == \"database\" {{\n\t\tunnamed(&cfg.Session.Connection)\n\t}}",
-        quote(default_connection)
+        "\t// This app's own sessions and cache, away from PHP's tables (php/stores.go).\n\tphp.StoresConfigured(cfg, env.String(\"REDIS_URL\", \"\") != \"\", php.Stores{{Sessions: {}, Queue: {}, TextUsers: {}}})",
+        own_sessions(app),
+        !jobs.is_empty(),
+        user.and_then(|u| u.fields.iter().find(|f| f.key || f.name == "id"))
+            .is_some_and(|key| !matches!(key.ty, FieldType::I16 | FieldType::I32 | FieldType::I64))
     );
-    if jobs.is_empty() {
-        s.push_str("\t// The app sends no job: its queue's connection is never used.\n\tfor name, conn := range cfg.Queue.Connections {\n\t\tif conn.Driver == \"database\" {\n\t\t\tconn.Connection = \"\"\n\t\t\tcfg.Queue.Connections[name] = conn\n\t\t}\n\t}\n\tcfg.Queue.Failed.Connection = \"\"\n");
-    } else {
+    if !jobs.is_empty() {
         let _ = writeln!(
             s,
             "\tphp.QueueConfigured(cfg, env, {})",

@@ -682,7 +682,8 @@ PHP's tables as they are:
 | none | creates them |
 | some | stops, names the ones there and the ones missing, and creates nothing |
 
-Then the migration of [the queue's tables](#the-database-queue) runs, in an app with queued jobs. The tables are
+Then the migrations of [the queue's tables](#the-database-queue) and of [the app's own sessions and
+cache](#the-apps-own-sessions-and-cache) run, in an app that has them. PHP's tables are
 found by name; their columns aren't compared.
 
 Both apps record their migrations in the same `migrations` table, each skipping the names it doesn't know. PHP's
@@ -696,8 +697,8 @@ migration history: every table of the default schema with its columns, primary k
 and plain indexes, then the foreign keys in a second pass (so the order of tables doesn't
 matter), then the views. A column the schema builder can't express is added with raw SQL in the
 same transaction. Left out, and listed: Laravel's own `migrations` table, tables in other
-PostgreSQL schemas (tenant schemas), expression or partial indexes, and the queue's tables of an
-app generated before.
+PostgreSQL schemas (tenant schemas), expression or partial indexes, and the queue's, sessions' and cache's
+tables of an app generated before.
 
 ## Configuration
 
@@ -1297,6 +1298,7 @@ start, whole, through the bridge:
 - a route that isn't translated, or only in part, and one the target's router can't register;
 - a translated route with code that may stop after it did something that can't be taken back (a
   [501 after a write](#a-501-after-a-write)), or with a [guard](#run-time-guards);
+- a route that takes the session's lock (`->block()`, or `session.block` for all of them), which the bridge doesn't take;
 - a throttled route, and the others [the connector's table](connector.md) gives to PHP. The owners are the same.
 
 The choice is made when the app is generated. One kind of request changes hands later: one the app's code stops
@@ -1315,8 +1317,10 @@ drops what it was about to answer, its cookies too, and PHP gets the request as 
   counts at once.
 - **Sanctum's `last_used_at`.** The write of the token's last use doesn't count when nothing listens to it. PHP makes
   it again, so the token's row is updated once more than usual.
-- **The session.** A page whose code or view is known to stop at some value holds PHP's session until it is through,
-  one more call of the bridge, so that PHP still finds the flash.
+- **The session.** A page whose code or view is known to stop at some value holds PHP's session until it is through
+  where PHP would otherwise miss something of it, one more call of the bridge: a flash, or, when the browser sends
+  no `Referer`, the page before this one (`url()->previous()`). A session without them is saved at once, as on any
+  other page. A page that writes the session holds it always.
 - **A session of the app's own** isn't PHP's to read: a route with one keeps its `501`.
 
 **Input only PHP can judge.** A translated route may read input the generated app can't read as PHP does: a list
@@ -1762,7 +1766,7 @@ own namespaced views) each make it one. A `web` route with no view and a transla
 never one.
 
 **Cost.** A page that shares PHP's session makes at least one bridge call per request, and a second one where
-its code may stop and hand the request to PHP. Each is a request to the PHP app, which boots Laravel for it, so
+it writes the session, or [may leave the request to PHP](#routes-left-to-php) while the session has something for it. Each is a request to the PHP app, which boots Laravel for it, so
 a light page can be slower than PHP's own. An `api` route without a session doesn't make this call. Measured on the observatory fixture (1,000
 `GET /charts` after 50, one browser, the PHP app under PHP 8.4's `php artisan serve` with one
 worker and database sessions): p50 33.6 ms and p99 48.8 ms with the session touch, against 1.7 ms and 2.5 ms
@@ -2004,12 +2008,12 @@ reads every golden app's source for a guard raised another way.
 
 ### Connections a setting names
 
-The generated app has the one database connection `DB_CONNECTION` names. With `SESSION_DRIVER`,
-`CACHE_STORE` or `QUEUE_CONNECTION` on the database, `SESSION_CONNECTION`, `DB_CACHE_CONNECTION`,
-`DB_CACHE_LOCK_CONNECTION`, `DB_QUEUE_CONNECTION` and `DB_QUEUE_FAILED_CONNECTION` may name another. PHP
+The generated app has the one database connection `DB_CONNECTION` names. With
+`QUEUE_CONNECTION` on the database, `DB_QUEUE_CONNECTION` and `DB_QUEUE_FAILED_CONNECTION` may name another. PHP
 opens it; the generated app doesn't start, on both targets, and the error has the setting and the
 connection: a request would fail there after its first write. An empty name is the default connection.
-The queue's settings count in an app that sends jobs. A job sent to another queue connection than the
+The queue's settings count in an app that sends jobs. [The app's own sessions and
+cache](#the-apps-own-sessions-and-cache) are always on the default connection. A job sent to another queue connection than the
 default one is asked for before the request writes, and answers 501.
 
 ### A 501 after a write
@@ -2311,7 +2315,7 @@ with `X-Cognate-Replay-Diff-Error`; the headers are removed before the app sees 
   from the config tree, `QUEUE_CONNECTION` (`crate::queueing::target`, PHP's `queue.default`
   as `config/queue.php` writes it): run the candidate with the PHP copy's value. On the `database`
   driver the candidate writes to [its own tables](#the-database-queue), which its database needs
-  too: run the migration `cognate_queue_tables` there, or a request that may send a job answers 501.
+  too: run the migration `cognate_queue_tables` (Go: `cognate_go_queue_tables`) there, or a request that may send a job answers 501.
 - `X-Cognate-Replay-Http-Fakes` (base64 of a JSON list) gives the request's HTTP client calls the answers
   the recording holds for them, in order, and refuses any other call
   ([Laravel's HTTP client](#laravels-http-client)); a replayed request without it gets no
@@ -3895,15 +3899,17 @@ writes PHP's `jobs`, `failed_jobs` and `job_batches`. The two layouts differ (La
 times as timestamps, PHP's `jobs` as integers), and so do the payloads: PHP's holds a `serialize()`d
 command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names the tables:
 
-| PHP | Generated |
-|---|---|
-| `jobs` | `cognate_jobs` |
-| `failed_jobs` | `cognate_failed_jobs` |
-| `job_batches` | `cognate_job_batches`, `cognate_job_batch_jobs` |
+| PHP | Generated for Laravel Rust | Generated for Laravel Go |
+|---|---|---|
+| `jobs` | `cognate_jobs` | `cognate_go_jobs` |
+| `failed_jobs` | `cognate_failed_jobs` | `cognate_go_failed_jobs` |
+| `job_batches` | `cognate_job_batches`, `cognate_job_batch_jobs` | `cognate_go_job_batches`, `cognate_go_job_batch_jobs` |
 
-- `COGNATE_QUEUE_PREFIX` replaces `cognate_`; an empty value keeps it. `DB_QUEUE_TABLE` and
+- **A Rust and a Go app in front of the same PHP app** each have their own tables, so they can share the
+  database and the `.env`. Laravel Rust and Laravel Go can't run each other's jobs either: run a worker for each.
+- `COGNATE_QUEUE_PREFIX` replaces `cognate_` (the Go app still adds `go_`); an empty value keeps it. `DB_QUEUE_TABLE` and
   `DB_QUEUE_FAILED_TABLE` aren't read: a shared `.env` has PHP's names in them.
-- The migration `0001_01_01_000001_cognate_queue_tables.rs` makes the four tables and touches no
+- The migration `0001_01_01_000001_cognate_queue_tables.rs` (Go: `0001_01_01_000001_cognate_go_queue_tables`) makes the four tables and touches no
   other. `<app> migrate --force` runs it, on [PHP's database](#the-base-migration) too. An app whose routes
   send jobs on this queue doesn't start without the tables, and names that command. With `--untranslated=501` it
   starts, and those routes answer 501 with the command in the reason.
@@ -3914,7 +3920,11 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
   app's own `queue:work`. While both apps answer routes, run both workers. With only PHP's, the
   jobs of the routes that moved wait forever. A job sent before a route moved stays PHP's: keep
   PHP's worker until its `jobs` table is empty. Between the two sides jobs have no order, and
-  `queue:failed` and `queue:retry` see only their own side's.
+  `queue:failed`, `queue:retry`, `queue:flush` and `queue:clear` see only their own side's.
+- `queue:restart` and `queue:pause` leave their signal in [the app's own cache](#the-apps-own-sessions-and-cache),
+  so they need a `CACHE_STORE` that the app's processes share, such as `database`. They reach the workers of their own side only.
+- **The scheduler stays PHP's.** Neither target translates `routes/console.php`'s schedule, so no task runs
+  twice: keep PHP's `schedule:run`, and don't add one for the generated apps.
 - A handler or a command that may send a job checks first, before anything of it runs
   (`crate::queueing::ready`), and answers 501 with the reason when a table isn't there, when it is
   PHP's, when the connection's driver isn't `sync`, `database` or `redis`, or when a job
@@ -3935,6 +3945,40 @@ The command and `cognate/report.json` warn about an app with such a queue, and t
 one line when it starts to serve with `queue.default` on one: without its own `queue:work` the jobs
 pile up without an error.
 
+<a id="the-apps-own-sessions-and-cache"></a>
+**The app's own sessions and cache.** You can give the generated app PHP's `.env` as it is. A new Laravel
+application keeps its sessions, its cache and its queue in the database (`SESSION_DRIVER`, `CACHE_STORE`,
+`QUEUE_CONNECTION`). Laravel Rust and Laravel Go have tables of the same names for theirs, in another format, so
+the generated app never uses PHP's `sessions`, `cache` and `cache_locks` for its own data:
+
+| PHP | Generated for Laravel Rust | Generated for Laravel Go | In an app |
+|---|---|---|---|
+| `sessions` | `cognate_sessions` | `cognate_go_sessions` | with `web` routes whose session isn't PHP's |
+| `cache`, `cache_locks` | `cognate_cache`, `cognate_cache_locks` | `cognate_go_cache`, `cognate_go_cache_locks` | that sends jobs |
+
+- `<app> migrate --force` makes them (`…_000002_cognate_cache_tables` and `…_000003_cognate_sessions_table`; Go:
+  `cognate_go_…`). With `SESSION_DRIVER=database` an app without its sessions' table doesn't start, and with
+  `CACHE_STORE=database` its `queue:work` doesn't; both name that command. They are on the default database connection:
+  `SESSION_TABLE`, `SESSION_CONNECTION` and the `DB_CACHE_*` settings are PHP's.
+- **With [PHP's session on the `web` routes](#phps-session-and-csrf-check-on-the-web-routes)** the framework's own
+  session lasts one request. It is never written to a store, whatever `SESSION_DRIVER` says.
+- **Run `migrate` in one app at a time.** Two at once can both try to record or create the same thing, and one stops.
+- **The framework's queue commands** (`queue:clear`, `queue:flush`, `queue:work`) never reach PHP's jobs. An app
+  that sends no jobs has only the `sync` and `discard` connections, and one that does has its own tables and keys
+  for `database` and `redis`. PHP's `sqs` and `beanstalkd` aren't there.
+- A driver the app doesn't have (`memcached`, `dynamodb`, PHP's `file` cache) doesn't stop the start: the sessions
+  go to an encrypted cookie and the cache to the app's own table, and the app says so in one line. The same goes for
+  `redis` without a `REDIS_URL`: neither framework reads PHP's `REDIS_HOST`.
+- The same goes for the log: a new Laravel application has `LOG_CHANNEL=stack`, and neither framework has PHP's `stack`
+  and `single`. The app logs to the channels of `LOG_CHANNEL` it has (`stderr`, `stdout`, `daily`), else to `stderr`.
+- **`Cache::` in your PHP code** is another matter: on the Rust target it reads and writes PHP's own store, in PHP's
+  format, so that both sides see the same values.
+- **`cache:clear` and Redis.** Laravel Rust and Laravel Go empty a Redis store with `FLUSHDB`, which takes everything
+  in that Redis database: PHP's cache and sessions, and queues. The generated app refuses `cache:clear` there. On the
+  database it empties the app's own table only.
+- Routes you add by hand with `cognate::callback_routes` keep their nonces in the app's default cache. An app that sends no
+  jobs has no cache table, and says that each process then keeps its own.
+
 <a id="the-redis-queue"></a>
 **The `redis` queue.** The generated app uses the Redis servers of `config/database.php` and never
 reads or writes PHP's keys. Both frameworks keep a queue under `queues:<name>`, in formats the other
@@ -3942,11 +3986,12 @@ can't read, so the generated app's queue names start with a prefix of its own:
 `cognate_<prefix>_<hash>:`, from PHP's own Redis prefix (`redis.options.prefix` as config/database.php has
 it). `<prefix>` shows it with every character but ASCII letters, digits and `-_.` as `_`; `<hash>`, 12
 digits of its SHA-256, keeps apart the apps PHP keeps apart. With `REDIS_PREFIX=parcels_`, the queue
-`default` is `queues:{cognate_parcels_5bcbe221d9c1:default}`. Where PHP makes the prefix of `APP_NAME`, the
+`default` is `queues:{cognate_parcels_5bcbe221d9c1:default}`, and in the Go app
+`queues:{cognate_go_parcels_5bcbe221d9c1:default}`. Where PHP makes the prefix of `APP_NAME`, the
 name itself is hashed, not its slug: every process of the app needs the same `APP_NAME`. A blank
 `REDIS_PREFIX` is no prefix, as in PHP.
 
-- `COGNATE_QUEUE_PREFIX` takes the place of all that, as it is: end it with a `:`, and give each app on the
+- `COGNATE_QUEUE_PREFIX` takes the place of all that, as it is (the Go app adds `go:`): end it with a `:`, and give each app on the
   Redis database its own. With a character other than ASCII letters, digits and `-_.:` a job of the `redis`
   queue is a 501.
 
@@ -3962,7 +4007,7 @@ name itself is hashed, not its slug: every process of the app needs the same `AP
   the environment variables `config/database.php` names. A cluster, a Unix socket, a TLS context, options in the URL, a prefix of the
   connection's own, a `redis.options` entry that PHP puts over the connections' settings (`database`) and a
   computed setting answer 501 before anything of the request runs. No error names a password.
-- A failed job goes to `cognate_failed_jobs`, so the migration is needed here too.
+- A failed job goes to `cognate_failed_jobs` (Go: `cognate_go_failed_jobs`), so the migration is needed here too.
 - The check before the request doesn't ask the server. When Redis is down the dispatch fails where PHP's
   does, with the rows written before it kept: a 500, or what a `catch (\Exception)` makes of it. A read
   of that exception's message, and a catch of `RuntimeException`, can't be PHP's (its text is the PHP
@@ -4406,7 +4451,8 @@ command return an error (a [run-time guard](#run-time-guards)), a policy ability
 
 - **Jobs** (`app/Jobs`, classes implementing `ShouldQueue`): a `#[derive(Queueable)]` struct with
   the constructor's parameters as fields (`int`, `string`, `bool`, `float`, `array`, models), and
-  `#[job(..)]` on `handle`. `$this->field` reads the field. PHP's `$tries` is `tries = N`, and a
+  `#[job(..)]` on `handle`. `$this->field` reads the field. PHP's `$tries` is `tries = N` (`0`, no limit,
+  stays a gap), and a
   `backoff()` that returns a literal list (or number), or a `$backoff` property, is
   `backoff = [10.seconds(), ..]`: laravel-rust counts `tries` as every attempt, as PHP does, and
   each `backoff` entry is the wait before the retry it stands for, the last one repeating

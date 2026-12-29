@@ -119,10 +119,10 @@ impl DbSchema {
         self.tables.iter().find(|t| t.name == name)
     }
 
-    /// The tables an app generated before made for its own queue on this database, whatever
-    /// `COGNATE_QUEUE_PREFIX` was: `<prefix>job_batch_jobs`, which PHP has no table like, and the
-    /// three beside it. They aren't the PHP app's.
-    pub(crate) fn generated_queue_tables(&self) -> std::collections::BTreeSet<String> {
+    /// The tables an app generated before made for itself on this database: its sessions and its cache, and
+    /// its queue, whatever `COGNATE_QUEUE_PREFIX` was: `<prefix>job_batch_jobs`, which PHP has no table
+    /// like, and the three beside it. They aren't the PHP app's.
+    pub(crate) fn generated_tables(&self) -> std::collections::BTreeSet<String> {
         self.tables
             .iter()
             .filter(|t| {
@@ -137,6 +137,9 @@ impl DbSchema {
                 ["jobs", "failed_jobs", "job_batches", "job_batch_jobs"]
                     .map(|table| format!("{prefix}{table}"))
             })
+            .chain(["cognate_", "cognate_go_"].into_iter().flat_map(|prefix| {
+                ["sessions", "cache", "cache_locks"].map(|table| format!("{prefix}{table}"))
+            }))
             .collect()
     }
 

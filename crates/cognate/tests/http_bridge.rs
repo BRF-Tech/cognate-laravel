@@ -580,6 +580,35 @@ async fn both_session_calls_sign_the_visitor_seen_by_laravel() {
 }
 
 #[tokio::test]
+async fn a_session_is_held_for_what_php_would_miss() {
+    let (server, url) = tcp_server().await;
+    let bridge = bridge(&url, |_| {});
+    for (hold_for, body) in [
+        (&["flash", "previous"][..], json!(["flash", "previous"])),
+        (&[], Value::Null),
+    ] {
+        let ask = cognate::SessionAsk {
+            hold: true,
+            hold_for,
+            ..Default::default()
+        };
+        let visitor = cognate::SessionVisitor {
+            ip: "192.0.2.7".parse().unwrap(),
+            user_agent: "Example browser".to_owned(),
+        };
+        let touched = bridge
+            .session_touch_user("", None, false, visitor, ask)
+            .await
+            .unwrap();
+        // An older bridge package says nothing of it, and holds the session.
+        assert!(!touched.released);
+        let sent = server.last_body.lock().unwrap().clone();
+        assert_eq!(sent["hold"], json!(true));
+        assert_eq!(sent["hold_for"], body);
+    }
+}
+
+#[tokio::test]
 async fn the_user_is_found_from_the_php_session_cookie_only() {
     let (server, url) = tcp_server().await;
     let bridge = bridge(&url, |_| {});

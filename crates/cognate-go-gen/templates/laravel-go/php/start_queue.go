@@ -20,7 +20,7 @@ func StartQueue(app interface {
 }, sites ...QueueSite,
 ) {
 	args := os.Args[1:]
-	serves := len(args) == 0 || args[0] == "serve" || strings.HasPrefix(args[0], "-")
+	serves := Command(args) == "serve"
 	// `go test` runs its own program, whose flags start so.
 	tested := len(args) > 0 && strings.HasPrefix(args[0], "-test.")
 	if !serves || tested || app.Config().App.Env == config.Testing {

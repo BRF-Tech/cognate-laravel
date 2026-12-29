@@ -421,10 +421,10 @@ fn analyze_with_models(
     let driver = db.database()?;
     facts.mysql = driver == ir::Driver::MySql;
     facts.php_answers = options.untranslated == Untranslated::Php;
-    let queue_tables = db.generated_queue_tables();
+    let generated_tables = db.generated_tables();
     let mysql = if driver == ir::Driver::MySql {
         let mut own = db.clone();
-        own.tables.retain(|t| !queue_tables.contains(&t.name));
+        own.tables.retain(|t| !generated_tables.contains(&t.name));
         Some(ir::MySqlMigration {
             statements: mysql::ddl(&own)?,
             settings: config::mysql_settings(&facts)?,
@@ -776,10 +776,10 @@ fn analyze_with_models(
             ));
             continue;
         }
-        if queue_tables.contains(&t.name) {
+        if generated_tables.contains(&t.name) {
             migration.skipped.push((
                 t.name.clone(),
-                "a table of a generated app's own queue, which the migration `cognate_queue_tables` makes".to_owned(),
+                "a table of a generated app's own, which that app's migration makes".to_owned(),
             ));
             continue;
         }
@@ -803,7 +803,7 @@ fn analyze_with_models(
         if migration
             .skipped
             .iter()
-            .any(|(t, _)| t != "migrations" && !queue_tables.contains(t))
+            .any(|(t, _)| t != "migrations" && !generated_tables.contains(t))
         {
             Status::Partial
         } else {
@@ -973,6 +973,7 @@ fn analyze_with_models(
         http: facts.http_settings.clone(),
         flash_readers: r.flash_readers.clone(),
         session_writers: r.session_writers.clone(),
+        session_stops: Vec::new(),
         tokens: r.own_tokens.then(|| tokens.ok()).flatten(),
         validates_first: r.validates_first.clone(),
     };

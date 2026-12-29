@@ -300,6 +300,16 @@ func WritesSession(r *web.Request) bool {
 	return !IsReading(r) || slices.Contains(SessionWriters, cognateOwn(r))
 }
 
+// SessionStops is the app's web pages (by PHP route) that write nothing in PHP's session, and may stop
+// and leave the request to PHP (routes.SessionStops).
+var SessionStops []string
+
+// MayStop reports whether the request's page is one of them: the touch holds the session only for what
+// PHP would miss then, a flash or the page before this one, and saves it at once otherwise.
+func MayStop(r *web.Request) bool {
+	return !WritesSession(r) && slices.Contains(SessionStops, cognateOwn(r))
+}
+
 // FlashKeys are the flash keys the request's page reads; none where the generator couldn't tell.
 func FlashKeys(r *web.Request) []string {
 	id := cognateOwn(r)

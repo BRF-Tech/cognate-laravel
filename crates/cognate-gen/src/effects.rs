@@ -758,7 +758,7 @@ mod tests {
         let saved =
             "the one save of a held session: PHP was asked first whether it answers instead";
         let ended = "PHP ended the session: the visitor is sent away";
-        let used = "a page known to stop holds the session instead (`php_routes.rs`)";
+        let used = "a page known to stop holds the session where it has something to hold (`php_routes.rs`)";
         vec![
             ("src/http_client.rs let url = self.target();", http()),
             (

@@ -103,12 +103,25 @@ mod tests {
     #[test]
     fn a_serving_app_names_the_worker_its_jobs_wait_for() {
         let database = connection("database", false);
-        for command in [None, Some("serve"), Some("--port=80")] {
+        for (args, command) in [
+            (&[][..], "serve"),
+            (&["serve"], "serve"),
+            (&["--port=80"], "serve"),
+            (&["-q"], "serve"),
+            (&["-q", "cache:clear"], "cache:clear"),
+            (&["-vn", "--quiet", "migrate", "--force"], "migrate"),
+            (&["-q", "--help"], "help"),
+        ] {
+            let args = args.iter().map(|arg| (*arg).to_owned());
+            assert_eq!(crate::php_tables::command_of(args), command);
+            if command != "serve" {
+                continue;
+            }
             let note = worker_note(command, &database).unwrap();
             assert!(note.contains("`queue:work database`"), "{note}");
         }
-        assert_eq!(worker_note(Some("queue:work"), &database), None);
-        assert_eq!(worker_note(None, &connection("sync", false)), None);
+        assert_eq!(worker_note("queue:work", &database), None);
+        assert_eq!(worker_note("serve", &connection("sync", false)), None);
     }
 
     #[laravel::test(app = probe_app)]

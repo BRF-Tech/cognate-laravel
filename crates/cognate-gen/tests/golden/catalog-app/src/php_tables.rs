@@ -19,6 +19,26 @@ pub fn program() -> String {
         .unwrap_or_else(|| "this app".to_owned())
 }
 
+/// The command this process runs, as laravel-rust reads its arguments: the options every command takes may
+/// come first (`-q cache:clear`), and without a command it serves.
+pub fn command() -> String {
+    command_of(std::env::args().skip(1))
+}
+
+pub(crate) fn command_of(args: impl IntoIterator<Item = String>) -> String {
+    let global = |arg: &str| match arg.strip_prefix("--") {
+        Some(long) => matches!(long, "no-interaction" | "quiet" | "verbose"),
+        None => arg
+            .strip_prefix('-')
+            .is_some_and(|flags| !flags.is_empty() && flags.chars().all(|flag| "nqv".contains(flag))),
+    };
+    match args.into_iter().find(|arg| !global(arg)) {
+        Some(arg) if matches!(arg.as_str(), "-h" | "--help" | "-V" | "--version") => "help".to_owned(),
+        Some(arg) if !arg.starts_with('-') => arg,
+        _ => "serve".to_owned(),
+    }
+}
+
 /// Whether the base schema is there already, so that its migration has nothing to do. A part of it is
 /// neither PHP's database nor a new one: nothing is created then.
 pub async fn there(tx: &mut Transaction<'_>) -> laravel::Result<bool> {
@@ -128,6 +148,8 @@ const BASE: &str = "0001_01_01_000000_cognate_base_schema";
 fn own(name: &str) -> bool {
     name == BASE
         || name == "0001_01_01_000001_cognate_queue_tables"
+        || name == "0001_01_01_000002_cognate_cache_tables"
+        || name == "0001_01_01_000003_cognate_sessions_table"
         || laravel::config()
             .app
             .base_path

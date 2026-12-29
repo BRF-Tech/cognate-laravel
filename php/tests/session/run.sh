@@ -99,6 +99,12 @@ cp "$work/left/cognate-bridge.php" "$work/app/config/cognate-bridge.php"
 # No garbage collection by chance: where it deletes an expired row between the read and the save, Laravel's
 # database handler updates no row and the new session is lost. The mode database-collected is about that.
 echo "<?php return ['lottery' => [0, 100]];" > "$work/app/config/session.php"
+# What PHP's session still has when a program leaves the page to PHP; only such a page shows it.
+cat >> "$work/app/resources/views/desk.blade.php" <<'BLADE'
+@if (str_contains($name, '界'))
+<p>{{ session('seen', 'nothing flashed') }} From {{ url()->previous() }}</p>
+@endif
+BLADE
 cat >> "$work/app/routes/web.php" <<'PHP'
 
 // What cases.php leaves in this file runs once, between the first touch of a request and the one that ends

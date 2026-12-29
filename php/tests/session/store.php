@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// php store.php <app> <session cookie> plain|none|age|mark|out|stale|unread|empty|id|dump: changes or prints the session the
+// php store.php <app> <session cookie> plain|none|age|mark|out|stale|unread|flash|empty|id|dump: changes or prints the session the
 // browser's (encrypted) cookie names, with the app's own session store. The app's settings come from the
 // environment.
 //
@@ -13,6 +13,7 @@ declare(strict_types=1);
 // out    no login, the rest kept
 // stale  no login, and the password hash of another one
 // unread a value no program is told, where the board looks for its flash
+// flash  something flashed for the next request
 // empty  nothing at all
 // id     changes nothing; prints the ID's digest
 // dump   changes nothing; prints the keys, the old input, the token's digest, the pages it remembers, the flash's keys and
@@ -97,6 +98,7 @@ match ($how) {
     'mark' => $store->put('cart', 'kept'),
     'out' => $store->forget(array_filter(array_keys($store->all()), fn ($key) => str_starts_with($key, 'login_web_') || $key === 'password_hash_web')),
     'unread' => $store->put('status', 'not flashed'),
+    'flash' => $store->flash('seen', 'Seen once.'),
     'empty' => $store->flush(),
     'stale' => $store->put('password_hash_web', 'the hash of another password'),
 };

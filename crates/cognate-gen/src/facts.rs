@@ -38,6 +38,10 @@ pub struct PhpRoute {
     /// The scheme the route is restricted to (`http` or `https`, from the route's action), or
     /// `None`. php-facts files from before the field have none for every route.
     pub scheme: Option<String>,
+    /// The route takes the session's lock (`->block()`, or `session.block` for every route): PHP runs
+    /// two requests of one session one after the other. php-facts files from before the field have it
+    /// for no route.
+    pub session_lock: bool,
     /// The route's middleware with every group and alias resolved, as the router runs it
     /// (`Router::gatherRouteMiddleware`). `None` with php-facts files from before the field.
     pub middleware_expanded: Option<Vec<String>>,
@@ -379,6 +383,7 @@ pub fn routes_of(facts: &Value) -> Vec<PhpRoute> {
                         .as_array()
                         .map(|m| m.iter().filter_map(string).collect()),
                     scheme: string(&r["scheme"]),
+                    session_lock: r["session_lock"].as_bool().unwrap_or(false),
                     middleware_expanded: r["middleware_expanded"]
                         .as_array()
                         .map(|m| m.iter().filter_map(string).collect()),

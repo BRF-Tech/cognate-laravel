@@ -11,7 +11,6 @@ import (
 
 	"app/php"
 	"go.laravel.com/db"
-	"go.laravel.com/queue"
 )
 
 // All lists the app's migrations (laravel.Options.Migrations).
@@ -19,7 +18,9 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000000_cognate_go_base_schema", Run: baseSchema},
 	// The tables of this app's own `database` queue (php.QueueConfigured). Run it on the database
 	// the PHP app already uses too: PHP's `jobs` and `failed_jobs` stay as they are.
-	{Name: "0001_01_01_000001_cognate_queue_tables", Run: queue.CreateTables},
+	{Name: "0001_01_01_000001_cognate_go_queue_tables", Run: php.CreateQueueTables},
+	// The tables of this app's own cache, with CACHE_STORE=database (php/stores.go).
+	{Name: "0001_01_01_000002_cognate_go_cache_tables", Run: php.CreateCacheTables},
 }
 
 // Tables are the tables baseSchema creates.

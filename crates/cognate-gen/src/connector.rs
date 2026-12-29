@@ -24,6 +24,9 @@
 //! can't move one either. The throttle is read from php-facts' `middleware_expanded` (groups and
 //! aliases resolved); with php-facts from before that field, a route that names a group or an
 //! alias may hide one, so it is PHP's too ("throttle unknown").
+//!
+//! So does a route that takes the session's lock (`->block()`, `session.block`): the bridge takes none,
+//! and two requests of one visitor would run side by side.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -33,6 +36,9 @@ use serde_json::Value;
 use crate::facts::PhpRoute;
 use crate::route_order;
 use crate::{Error, Result};
+
+/// Why a route that takes the session's lock is PHP's.
+const SESSION_LOCK: &str = "it takes the session's lock (`->block()`, or `session.block`), and the bridge takes none: PHP runs one visitor's requests one after the other";
 
 /// The table's format.
 pub const FORMAT: &str = "cognate.routes/1";
@@ -1008,7 +1014,8 @@ impl<'a> Generated<'a> {
         })
     }
 
-    /// Whether the app can own a route. `limited` says how the route is throttled, `single` that
+    /// Whether the app can own a route. `limited` says why PHP keeps it whatever the app generated (its
+    /// throttle, the session's lock), `single` that
     /// no other route has its label, `approx` that PHP answers what its regex matches.
     fn candidate(
         &self,
@@ -1036,9 +1043,7 @@ impl<'a> Generated<'a> {
             Some(("generated" | "partial", body)) if body != "forwarded"
         );
         let placeable = if let Some(limited) = limited {
-            Err(format!(
-                "the route is {limited}: {name}'s limiter doesn't count as PHP's does; throttled routes stay PHP's"
-            ))
+            Err(limited.to_owned())
         } else if let Some(why) = pinned {
             Err(format!(
                 "{name}'s router doesn't keep PHP's order for it: {why}"
@@ -1189,20 +1194,30 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
         let label = r.label();
         let single = labels.get(&label).copied() == Some(1);
         // Why PHP owns the route whatever the apps generated.
+        let limits = |how: String| {
+            format!(
+                "the route is {how}: a generated app's limiter doesn't count as PHP's does; throttled routes stay PHP's"
+            )
+        };
+        let session = crate::routes::starts_session(r);
         let (limited, only_php) = match throttle(r) {
             Throttle::Limited(limiter) => (
-                Some(format!("throttled by `{limiter}`")),
+                Some(limits(format!("throttled by `{limiter}`"))),
                 Some(format!(
                     "throttled by `{limiter}`: a generated app's limiter doesn't count as PHP's does"
                 )),
             ),
             Throttle::Unknown(name) => (
-                Some(format!(
+                Some(limits(format!(
                     "possibly throttled inside `{name}` (throttle unknown)"
-                )),
+                ))),
                 Some(format!(
                     "throttle unknown: these php-facts don't resolve the middleware group or alias `{name}` (no middleware_expanded), which may hold a throttle; run php-facts again"
                 )),
+            ),
+            Throttle::None if session && r.session_lock => (
+                Some(SESSION_LOCK.to_owned()),
+                Some(SESSION_LOCK.to_owned()),
             ),
             Throttle::None if !single => (
                 None,
@@ -1215,7 +1230,6 @@ pub fn table(inputs: &Inputs<'_>) -> Result<Table> {
             }
             Throttle::None => (None, None),
         };
-        let session = crate::routes::starts_session(r);
         let php = approx || only_php.is_some();
         // An approximate route's reasons say it all.
         why.extend(only_php.filter(|_| !approx));
@@ -1650,6 +1664,7 @@ mod tests {
             order: v["order"].as_u64().map(|o| o as usize),
             excluded_middleware: None,
             scheme: v["scheme"].as_str().map(str::to_owned),
+            session_lock: false,
             middleware_expanded: Some(Vec::new()),
             defaults: Some(Vec::new()),
             explicit_bindings: None,
@@ -1839,6 +1854,7 @@ mod tests {
             order: Some(order),
             excluded_middleware: None,
             scheme: None,
+            session_lock: false,
             middleware_expanded: Some(middleware.iter().map(|m| (*m).to_owned()).collect()),
             defaults: Some(Vec::new()),
             explicit_bindings: None,
@@ -2108,6 +2124,29 @@ mod tests {
             let err = run(Some(&placement)).unwrap_err().to_string();
             assert!(err.contains(why), "{id} -> {owner}: {err}");
         }
+    }
+
+    /// A lock counts only where there is a session, and a placement can't move the route either.
+    #[test]
+    fn a_route_that_takes_the_sessions_lock_is_phps() {
+        let mut routes = vec![
+            route("GET|HEAD notes", 0, &["web"]),
+            route("GET|HEAD desk", 1, &["web"]),
+            route("GET|HEAD api/stats", 2, &["api"]),
+        ];
+        routes[1].session_lock = true;
+        routes[2].session_lock = true;
+        let report = report(&[
+            ("GET|HEAD notes", "generated", "translated"),
+            ("GET|HEAD desk", "generated", "translated"),
+            ("GET|HEAD api/stats", "generated", "translated"),
+        ]);
+        let t = compile_for(&routes, &report, &[], None).unwrap();
+        assert_eq!(owner_names(&t), ["rust", PHP, "rust"]);
+        assert_eq!(t.routes[1].why, [SESSION_LOCK]);
+        let placement = serde_json::json!({"format": PLACEMENT_FORMAT, "routes": {"GET|HEAD desk": "rust"}});
+        let err = compile_for(&routes, &report, &[], Some(&placement)).unwrap_err();
+        assert!(err.to_string().contains("session's lock"), "{err}");
     }
 
     fn owner_names(t: &Table) -> Vec<String> {

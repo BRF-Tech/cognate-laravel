@@ -405,6 +405,9 @@ func AsksPrevious(r *web.Request) bool {
 	return !hasReferer(r) && (GoesBack || r.Method != http.MethodGet || ExpectsJSON(r))
 }
 
+// HasReferer says the browser named the page before this one: PHP's session isn't asked for it.
+func HasReferer(r *web.Request) bool { return hasReferer(r) }
+
 func hasReferer(r *web.Request) bool {
 	referer := r.Header.Get("Referer")
 

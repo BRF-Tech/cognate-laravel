@@ -14,6 +14,7 @@ pub mod app_code;
 pub mod clock;
 pub mod route_check;
 pub mod errors;
+pub mod own_stores;
 pub mod php;
 pub mod php_case;
 pub mod php_tables;

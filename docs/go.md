@@ -672,11 +672,14 @@ properties, `Run` (`handle()`) and `Fail` (`failed()`). `php/queueing.go` sends 
 - The `sync` driver: run in place, in the caller's transaction, with `failed()` before its error goes
   on to the caller.
 - The `database` driver: Laravel Go's queue and its own worker (`queue:work`), in tables of the app's
-  own: `cognate_jobs`, `cognate_failed_jobs`, `cognate_job_batches` and `cognate_job_batch_jobs`.
-  `COGNATE_QUEUE_PREFIX` replaces `cognate_`; `DB_QUEUE_TABLE`, which names PHP's table, isn't read.
-  The migration `0001_01_01_000001_cognate_queue_tables` makes them: `<app> migrate --force`, on
+  own: `cognate_go_jobs`, `cognate_go_failed_jobs`, `cognate_go_job_batches` and `cognate_go_job_batch_jobs`.
+  `COGNATE_QUEUE_PREFIX` replaces `cognate_` and keeps the `go_`, so a Laravel Rust app on the same
+  database and `.env` has other tables; `DB_QUEUE_TABLE`, which names PHP's table, isn't read.
+  The migration `0001_01_01_000001_cognate_go_queue_tables` makes them: `<app> migrate --force`, on
   [PHP's database](generate.md#the-base-migration) too, whose own tables it leaves as they are.
-  A job is run by the side that sent it, PHP's `jobs` by PHP's worker and `cognate_jobs` by this
+  The app's own [sessions and cache](generate.md#the-apps-own-sessions-and-cache) have tables of their own in the same
+  way (`php/stores.go`), so PHP's `.env` can be given as it is.
+  A job is run by the side that sent it, PHP's `jobs` by PHP's worker and `cognate_go_jobs` by this
   app's: while both apps answer routes, run both workers, and keep PHP's until its table is empty.
 - Inside a transaction PHP pushes a job at once unless it waits for the commit. A `database` job's row is
   written in the transaction when the jobs are on its connection, and goes with a rollback; on another
@@ -688,7 +691,7 @@ properties, `Run` (`handle()`) and `Fail` (`failed()`). `php/queueing.go` sends 
   row is gone, the job fails for good.
 
 - The `redis` driver: Laravel Go's queue, in [keys of the app's own](generate.md#the-redis-queue), with
-  the rules, the worker and the limits of the Rust target.
+  the rules, the worker and the limits of the Rust target. The keys have a `go` that the Rust app's don't.
 - In an app with stancl/tenancy's `QueueTenancyBootstrapper` a job carries the key of the tenant it was
   sent in, and `Run` and `Fail` run in that tenant (`bridgeapp.RunJob`), or centrally without one.
 

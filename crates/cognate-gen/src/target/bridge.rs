@@ -262,20 +262,31 @@ pub fn php_session_module(app: &App) -> String {
         s.push('\n');
     }
     s.push_str("];\n");
-    s.push_str("\n/// The `web` pages that may write PHP's session: the touch holds it, and it is saved once after\n/// the action. So does every request with another method than `GET`, `HEAD` and `OPTIONS`.\nconst SESSION_WRITERS: &[(&[&str], &str, Option<&str>)] = &[");
-    for r in &app.session_writers {
-        let _ = write!(
-            s,
-            "\n    (&[{}], {}, {}),",
-            strings(&r.methods),
-            lit(&r.uri),
-            option(r.domain.as_deref())
-        );
+    for (head, pages) in [
+        (
+            "\n/// The `web` pages that may write PHP's session: the touch holds it, and it is saved once after\n/// the action. So does every request with another method than `GET`, `HEAD` and `OPTIONS`.\nconst SESSION_WRITERS",
+            &app.session_writers,
+        ),
+        (
+            "\n/// The `web` pages that write nothing there, and may stop and leave the request to PHP: the touch\n/// holds the session only for what PHP would miss then.\nconst SESSION_STOPS",
+            &app.session_stops,
+        ),
+    ] {
+        let _ = write!(s, "{head}: &[(&[&str], &str, Option<&str>)] = &[");
+        for r in pages {
+            let _ = write!(
+                s,
+                "\n    (&[{}], {}, {}),",
+                strings(&r.methods),
+                lit(&r.uri),
+                option(r.domain.as_deref())
+            );
+        }
+        if !pages.is_empty() {
+            s.push('\n');
+        }
+        s.push_str("];\n");
     }
-    if !app.session_writers.is_empty() {
-        s.push('\n');
-    }
-    s.push_str("];\n");
     s.push_str("\n/// The `web` routes that validate the request before anything else: when that refuses it,\n/// nothing has been written yet, and PHP can answer it instead.\nconst VALIDATES_FIRST: &[(&[&str], &str, Option<&str>)] = &[");
     for r in &app.validates_first {
         let _ = write!(

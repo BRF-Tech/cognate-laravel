@@ -58,29 +58,14 @@ pub fn connection_name(name: String, setting: &str) -> laravel::Result<String> {
     Ok(name)
 }
 
-/// Stops the start where the sessions, the cache or the queue are kept in the database
-/// (`SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION`) on a connection this app doesn't have: the
-/// first request to use it would fail after what it had written. `jobs`: the app sends jobs. `store`:
-/// the connection of PHP's cache store (src/php_cache.rs).
+/// Stops the start where the queue is kept in the database (`QUEUE_CONNECTION`), or PHP's cache store is,
+/// on a connection this app doesn't have: the first request to use it would fail after what it had
+/// written. `jobs`: the app sends jobs. `store`: the connection of PHP's cache store
+/// (src/php_cache.rs). The app's own sessions and cache are on the default one (src/own_stores.rs).
 pub fn known_connections(jobs: bool, store: Option<String>) -> laravel::Result<()> {
-    use laravel::config::cache::StoreConfig;
     use laravel::config::queue::{ConnectionConfig, FailedJobs};
     let config = laravel::config();
-    let mut asked: Vec<(&str, Option<String>)> = Vec::new();
-    let laravel::config::session::Session { driver, connection, .. } = &config.session;
-    if matches!(driver, laravel::config::session::Driver::Database) {
-        asked.push(("SESSION_CONNECTION", connection.clone()));
-    }
-    let stores = &config.cache.stores;
-    let kept = match stores.get(&config.cache.default) {
-        Some(StoreConfig::Failover(_)) => stores.get("database"),
-        kept => kept,
-    };
-    if let Some(StoreConfig::Database(kept)) = kept {
-        asked.push(("DB_CACHE_CONNECTION", kept.connection.clone()));
-        asked.push(("DB_CACHE_LOCK_CONNECTION", kept.lock_connection.clone()));
-    }
-    asked.push(("the cache store in config/cache.php", store));
+    let mut asked: Vec<(&str, Option<String>)> = vec![("the cache store in config/cache.php", store)];
     let queue = config.queue.connections.get(&config.queue.default);
     if jobs {
         if let Some(ConnectionConfig::Database(queue)) = queue {

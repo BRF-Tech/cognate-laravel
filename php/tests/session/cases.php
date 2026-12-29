@@ -865,6 +865,49 @@ foreach ((array) ($options['left'] ?? []) as $program) {
         $forget($email);
     }
     $check($got['left'] === $got['php'] && str_contains($got['php']['body'], '界界界'), "a page that stops in its view, $name: {$short($got['left'])}, PHP {$short($got['php'])}");
+    // That page holds the session only for what PHP would miss: a flash, and without a Referer the page before
+    // it. Otherwise it is one call, as any other page.
+    $wide = fn (string $email) => $db->prepare('update users set name = ? where email = ?')->execute(['界界界', $email]);
+    foreach ([
+        'nothing flashed' => [false, 'http://localhost/', '1+0'],
+        'nothing flashed, no Referer' => [false, '', '1+0 and 1 others'],
+        'a flash' => [true, 'http://localhost/', '1+0 and 1 others'],
+        'a flash, no Referer' => [true, '', '1+0 and 1 others'],
+    ] as $case => [$flashed, $referer, $held]) {
+        foreach ([false, true] as $stops) {
+            $what = "a page that may stop, $case, ".($stops ? 'and does' : "and doesn't").", $name";
+            $got = [];
+            foreach (['php' => $php, 'left' => (int) $port] as $who => $at) {
+                [$browser, $email, $id] = $visitor($states[0]);
+                if ($flashed) {
+                    $tamper('flash')($browser);
+                }
+                if ($stops) {
+                    $wide($email);
+                }
+                $from = $logged();
+                $first = $plain($browser->ask($at, '/desk', keep: true, referer: $referer), $email, $id);
+                $made = $calls($from);
+                if ($who === 'left') {
+                    // One that stops saves nothing after the touch: PHP answers it.
+                    $check($made === ($stops ? '1+0' : $held), "$what: $made calls");
+                }
+                $dumped = json_decode($store($browser, 'dump'), true);
+                unset($dumped['token'], $dumped['row']);
+                $from = $logged();
+                $again = $plain($browser->ask($at, '/desk', keep: true), $email, $id);
+                $made = $calls($from);
+                if ($who === 'left' && ! $stops) {
+                    $check($made === '1+0', "$what, then once more: $made calls");
+                }
+                $got[$who] = [$first, $dumped, $again];
+                $forget($email);
+            }
+            $check($got['left'] === $got['php'], "$what: ".json_encode($got['left']).', PHP '.json_encode($got['php']));
+            $shown = $flashed ? 'Seen once. From ' : 'nothing flashed From ';
+            $check(str_contains($got['php'][0]['body'], $shown) === $stops && ! str_contains($got['php'][2]['body'], 'Seen once.'), "$what: PHP shows {$got['php'][0]['body']}");
+        }
+    }
     // The app's own form: what its code reads as PHP does it answers. PHP answers the rest of the requests,
     // which it gets once and whole, before the program asked for the session.
     $box = function (array $fields): array {

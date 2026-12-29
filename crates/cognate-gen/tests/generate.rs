@@ -13161,6 +13161,13 @@ fn a_database_queue_has_its_own_tables() {
         &["batch_id", "job_id", "status"],
     ));
     tables.push(table("other_jobs", &["id"]));
+    for name in [
+        "cognate_sessions",
+        "cognate_go_cache",
+        "cognate_cache_locks",
+    ] {
+        tables.push(table(name, &["id"]));
+    }
     let saved = tempfile::tempdir().unwrap();
     let path = saved.path().join("schema.json");
     std::fs::write(&path, schema.to_string()).unwrap();
@@ -13174,6 +13181,12 @@ fn a_database_queue_has_its_own_tables() {
         .contents;
     assert!(again.contains(".create(\"other_jobs\""));
     assert!(!again.contains(".create(\"own_"), "{again}");
+    assert!(!again.contains(".create(\"cognate_"), "{again}");
+    // Its cache has too, beside PHP's.
+    assert!(
+        file("database/migrations/0001_01_01_000002_cognate_cache_tables.rs")
+            .contains("crate::own_stores::create_cache(tx).await")
+    );
     let handlers = file("src/http/handlers/order_controller.rs");
     let bill = &handlers[handlers.find("pub async fn bill(").unwrap()..];
     let first = bill.lines().nth(1).unwrap();
@@ -14504,6 +14517,68 @@ fn what_may_answer_501_is_left_to_php() {
             && routes.contains("return reroute(&request).map("),
         "{routes}"
     );
+}
+
+/// A page that writes nothing in PHP's session and may stop is told apart from one that writes it: the
+/// touch holds the session of the first only for what PHP would miss. One whose middleware writes the
+/// session is PHP's from the start, and in neither list.
+#[test]
+fn a_page_that_may_stop_holds_the_session_only_for_php() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("lodge-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    opts.app_dir = app.clone();
+    let tables = |opts: &cognate_gen::Options| {
+        let generated = cognate_gen::generate(opts).unwrap();
+        let session = file_of(&generated, "src/php_session.rs").unwrap();
+        ["SESSION_WRITERS", "SESSION_STOPS"].map(|name| {
+            let table = session.split(&format!("const {name}: ")).nth(1).unwrap();
+            table.split("];").next().unwrap().contains("\"/desk\"")
+        })
+    };
+    assert_eq!(tables(&opts), [false, false]);
+    let view = app.join("resources/views/desk.blade.php");
+    let source = std::fs::read_to_string(&view).unwrap();
+    let limited = source.replace("{{ $name }}", "{{ Str::limit($name, 40) }}");
+    assert_ne!(source, limited);
+    std::fs::write(&view, limited).unwrap();
+    assert_eq!(tables(&opts), [false, true]);
+
+    // One that takes the session's lock is PHP's, and the report says why.
+    let known = opts.php_facts.clone();
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&known).unwrap()).unwrap();
+    let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+    routes.iter_mut().find(|r| r["uri"] == "desk").unwrap()["session_lock"] = true.into();
+    opts.php_facts = dir.path().join("locked.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    assert_eq!(tables(&opts), [false, false]);
+    let report = cognate_gen::generate(&opts).unwrap().report;
+    let unit = report.units.iter().find(|u| u.id == "route:GET|HEAD desk").unwrap();
+    assert_eq!(unit.status, cognate_gen::report::Status::Forwarded);
+    assert!(unit.reasons[0].contains("the session's lock"), "{:?}", unit.reasons);
+    opts.php_facts = known;
+
+    std::fs::create_dir_all(app.join("app/Http/Middleware")).unwrap();
+    std::fs::write(
+        app.join("app/Http/Middleware/SendsHome.php"),
+        "<?php\n\nnamespace App\\Http\\Middleware;\n\nuse Closure;\nuse Illuminate\\Http\\Request;\nuse Symfony\\Component\\HttpFoundation\\Response;\n\nclass SendsHome\n{\n    public function handle(Request $request, Closure $next): Response\n    {\n        if ($request->query('gone') === '1') {\n            return redirect('/')->with('status', 'Gone');\n        }\n\n        return $next($request);\n    }\n}\n",
+    )
+    .unwrap();
+    let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
+    let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
+    let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+    let desk = routes.iter_mut().find(|r| r["uri"] == "desk").unwrap();
+    for list in ["middleware", "middleware_expanded"] {
+        if let Some(list) = desk[list].as_array_mut() {
+            list.push("App\\Http\\Middleware\\SendsHome".into());
+        }
+    }
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    assert_eq!(tables(&opts), [false, false]);
 }
 
 /// An app that leaves PHP no route still gives it the input only it can judge, and starts without it.

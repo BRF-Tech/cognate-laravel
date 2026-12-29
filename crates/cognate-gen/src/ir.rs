@@ -127,6 +127,9 @@ pub struct App {
     pub flash_readers: Vec<FlashReader>,
     /// The `web` pages that may write PHP's session (`flash.rs`).
     pub session_writers: Vec<SessionWriter>,
+    /// The `web` pages that write nothing there, and may stop and leave the request to PHP
+    /// (`php_routes.rs`): the touch holds the session only for what PHP would miss then.
+    pub session_stops: Vec<SessionWriter>,
     /// Sanctum's personal access tokens, where the generated app issues or reads them.
     pub tokens: Option<crate::body::login::Tokens>,
     /// The `web` routes that validate the request before anything else.
@@ -154,6 +157,7 @@ impl App {
         app.dispatchers = self.rust_order.dispatchers.clone();
         app.flash_readers = self.rust_order.flash_readers.clone();
         app.session_writers = self.rust_order.session_writers.clone();
+        app.session_stops = self.rust_order.session_stops.clone();
         app.validates_first = self.rust_order.validates_first.clone();
         app
     }
@@ -1240,6 +1244,8 @@ pub struct RustOrder {
     pub flash_readers: Vec<FlashReader>,
     /// [`App::session_writers`] for this registration.
     pub session_writers: Vec<SessionWriter>,
+    /// [`App::session_stops`] for this registration.
+    pub session_stops: Vec<SessionWriter>,
     /// [`App::validates_first`] for this registration.
     pub validates_first: Vec<ValidatesFirst>,
 }

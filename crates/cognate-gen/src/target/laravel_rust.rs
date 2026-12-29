@@ -388,7 +388,22 @@ impl Target for LaravelRust {
                 add("src/queue_redis.rs", queue_redis_rs(redis));
             }
         }
+        add("src/own_stores.rs", own_stores(app));
+        if own_sessions(app) {
+            add(
+                "database/migrations/0001_01_01_000003_cognate_sessions_table.rs",
+                format!(
+                    "{HEADER}\n//! The table of this app's own sessions, with SESSION_DRIVER=database (src/own_stores.rs). PHP's\n//! `sessions` stays as it is.\n\nuse laravel::db::Transaction;\n\npub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{\n    crate::own_stores::create_sessions(tx).await\n}}\n"
+                ),
+            );
+        }
         if own_queue(app) {
+            add(
+                "database/migrations/0001_01_01_000002_cognate_cache_tables.rs",
+                format!(
+                    "{HEADER}\n//! The tables of this app's own cache, with CACHE_STORE=database (src/own_stores.rs): its queue's\n//! locks and signals. PHP's `cache` and `cache_locks` stay as they are.\n\nuse laravel::db::Transaction;\n\npub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{\n    crate::own_stores::create_cache(tx).await\n}}\n"
+                ),
+            );
             add(
                 "src/queue_tables.rs",
                 format!(
@@ -564,6 +579,51 @@ impl Target for LaravelRust {
 /// Whether the app needs a queue's tables: it sends jobs, or has jobs a worker may run.
 fn own_queue(app: &App) -> bool {
     app.queue.is_some() || !app.jobs.is_empty()
+}
+
+/// Whether laravel-rust's own session lasts from a request to the next one: the app has `web` routes,
+/// and PHP's session isn't theirs (`src/php_session.rs`).
+fn own_sessions(app: &App) -> bool {
+    !app.routes.web.is_empty() && !super::bridge::php_session_used(app)
+}
+
+/// `src/own_stores.rs`, with what this app keeps in laravel-rust's sessions and cache.
+fn own_stores(app: &App) -> String {
+    let text_users = app
+        .models
+        .iter()
+        .find(|m| m.authenticatable)
+        .and_then(|m| m.fields.iter().find(|f| f.key || f.name == "id"))
+        .is_some_and(|key| !matches!(key.ty, FieldType::I16 | FieldType::I32 | FieldType::I64));
+    let mut s = format!(
+        "{HEADER}{}",
+        include_str!("../../templates/laravel-rust/own_stores.rs")
+    );
+    for (doc, name, value) in [
+        (
+            "The `web` routes keep laravel-rust's session.",
+            "SESSIONS",
+            own_sessions(app),
+        ),
+        (
+            "The queue keeps its locks and signals in laravel-rust's cache.",
+            "JOBS",
+            own_queue(app),
+        ),
+        (
+            "laravel-rust is built with Redis.",
+            "REDIS",
+            redis_queue(app),
+        ),
+        (
+            "The key of the user model is text.",
+            "TEXT_USERS",
+            text_users,
+        ),
+    ] {
+        let _ = writeln!(s, "/// {doc}\nconst {name}: bool = {value};");
+    }
+    s
 }
 
 /// PHP reads DB_QUEUE_CONNECTION only where config/queue.php does.
@@ -1002,7 +1062,7 @@ fn lib_rs(app: &App) -> String {
         s.push_str("pub mod app_code;\n");
     }
     s.push_str(
-        "pub mod clock;\npub mod route_check;\npub mod errors;\npub mod php;\npub mod php_case;\npub mod php_tables;\npub mod php_version;\n",
+        "pub mod clock;\npub mod route_check;\npub mod errors;\npub mod own_stores;\npub mod php;\npub mod php_case;\npub mod php_tables;\npub mod php_version;\n",
     );
     if app.filament_notifications {
         s.push_str("pub mod filament_notifications;\n");
@@ -1823,7 +1883,7 @@ fn start_queue(app: &App) -> String {
         return String::new();
     }
     format!(
-        "\n        // The jobs of the routes: no request finds out that the app can't send one.\n        .booted(|_| async {{\n            let command = std::env::args().nth(1);\n            let serves = command.is_none_or(|c| c == \"serve\" || c.starts_with('-'));\n            if serves && laravel::config().app.env.as_str() != \"testing\" {{\n                crate::queueing::ready({}).await.map_err(|e| {{\n                    laravel::Error::msg(format!(\n                        \"the app can't send its jobs, so it doesn't start (QUEUE_CONNECTION, config/queue.php): {{e}}\"\n                    ))\n                }})?;\n            }}\n            Ok(())\n        }})",
+        "\n        // The jobs of the routes: no request finds out that the app can't send one.\n        .booted(|_| async {{\n            if crate::php_tables::command() == \"serve\" && laravel::config().app.env.as_str() != \"testing\" {{\n                crate::queueing::ready({}).await.map_err(|e| {{\n                    laravel::Error::msg(format!(\n                        \"the app can't send its jobs, so it doesn't start (QUEUE_CONNECTION, config/queue.php): {{e}}\"\n                    ))\n                }})?;\n            }}\n            Ok(())\n        }})",
         queue_site_list(&sites)
     )
 }
@@ -2332,7 +2392,7 @@ fn app_rs(app: &App) -> String {
     );
     let _ = write!(
         s,
-        "\n        // The connections the sessions, the cache and the queue name (src/php.rs).\n        .booted(|_| async {{ crate::php::known_connections({}, {}) }})",
+        "\n        // The connections the queue and PHP's cache store name (src/php.rs).\n        .booted(|_| async {{ crate::php::known_connections({}, {}) }})",
         own_queue(app),
         if app.php_cache.is_some() {
             "crate::php_cache::connection()"
@@ -2365,6 +2425,9 @@ fn app_rs(app: &App) -> String {
             "\n        // A job sent inside a transaction (src/queue_within.rs).\n        .with_config(|config, _| crate::queue_within::configure(config))\n        .with_services(|app| crate::queue_within::register(app))\n        // Jobs that wait for a worker are no error, so the log names it (src/queueing.rs).\n        .booted(|_| async { crate::queueing::note_worker() })",
         );
     }
+    s.push_str(
+        "\n        // This app's own log, sessions and cache, whatever PHP's .env says (src/own_stores.rs).\n        .with_envs(crate::own_stores::log_channel())\n        .with_config(|config, env| {\n            let redis = env.get::<String>(\"REDIS_URL\").is_some_and(|url| !url.is_empty());\n            crate::own_stores::configure(config, redis);\n        })\n        .booted(|_| crate::own_stores::ready())",
+    );
     s.push_str(&start_queue(app));
     if app.driver == Driver::Sqlite {
         let mode = match &app.journal_mode {

@@ -16,6 +16,8 @@ import (
 // All lists the app's migrations (laravel.Options.Migrations).
 var All = []db.Migration{
 	{Name: "0001_01_01_000000_cognate_go_base_schema", Run: baseSchema},
+	// The table of this app's own sessions, with SESSION_DRIVER=database (php/stores.go).
+	{Name: "0001_01_01_000003_cognate_go_sessions_table", Run: php.CreateSessionsTable},
 }
 
 // Tables are the tables baseSchema creates.

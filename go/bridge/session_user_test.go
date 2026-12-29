@@ -90,6 +90,24 @@ func TestTheSessionsPagesAreAskedFor(t *testing.T) {
 	}
 }
 
+func TestASessionIsHeldForWhatPHPWouldMiss(t *testing.T) {
+	// An older bridge package says nothing of it, and holds the session.
+	for answer, released := range map[string]bool{`"released":true,`: true, ``: false} {
+		s := newStandin(t, false)
+		client := s.client(t, func(cfg *Config) { cfg.SessionCookie = "php_session" })
+		s.sessionTouch = func(w http.ResponseWriter, nonce string, _ []byte) {
+			s.answer(w, nonce, http.StatusOK, fmt.Sprintf(`{"ok":true,"result":{%s"id":%q,"token":%q,"started":false,"config":{"cookie":"php_session","lifetime":120,"path":"/","http_only":true},"xsrf":true}}`, answer, strings.Repeat("a", 40), strings.Repeat("t", 40)))
+		}
+		touched, err := client.SessionTouchUser(context.Background(), ParseCookies("php_session=enc"), nil, false, nil, SessionAsk{Hold: true, HoldFor: []string{HoldFlash, HoldPrevious}})
+		if err != nil || touched.Released != released {
+			t.Errorf("%q: %+v, %v", answer, touched, err)
+		}
+		if got := string(s.seen()[0].Body); got != `{"cookies":{"php_session":"enc"},"previous":null,"hold":true,"hold_for":["flash","previous"]}` {
+			t.Errorf("body %s", got)
+		}
+	}
+}
+
 func TestARememberedVisitorsSessionIsHeld(t *testing.T) {
 	s := newStandin(t, false)
 	client := s.client(t, func(cfg *Config) { cfg.SessionCookie = "php_session" })

@@ -48,6 +48,10 @@
 //! what the handler wrote and flashed goes to PHP's session with the one save after the action
 //! ([`Closing`], [`flashed`]), a refused form's messages and input (`Handler::invalid`) too.
 //!
+//! A page that writes nothing and may still stop and leave the request to PHP ([`SESSION_STOPS`]) holds
+//! it only for what PHP would miss then: a flash, or the page before this one. PHP looks
+//! (`hold_for`), and saves a session without them at once, as any other page's: one call.
+//!
 //! The touch also tells where a redirect goes that PHP's session decides: `back()` and a refused form
 //! without a `Referer` ([`previous`]), and `redirect()->intended()` ([`intended`]). The page a guest
 //! is sent to the login from is kept there by the touch itself where the generator could tell the
@@ -287,6 +291,18 @@ fn writes_session(request: &Request) -> bool {
         })
 }
 
+/// A page that writes nothing, and may stop and leave the request to PHP ([`SESSION_STOPS`]).
+fn may_stop(request: &Request) -> bool {
+    request.current_route().is_some_and(|route| {
+        is_flash_reader(
+            SESSION_STOPS,
+            request.method().as_str(),
+            route.uri(),
+            route.domain(),
+        )
+    })
+}
+
 /// The request certainly asks who is logged in: its route runs `auth`, `guest` or `verified`
 /// ([`USER_PAGES`]), or every page compares the password (`AuthenticateSession`).
 fn asks_user(request: &Request) -> bool {
@@ -402,16 +418,22 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let cookies = cookie_header(&request);
     let previous = previous_url(&request);
     let closing = Closing::default();
-    let held = writes_session(&request);
+    let writes = writes_session(&request);
+    let held = writes || may_stop(&request);
     closing.left().held = held;
     request.extensions_mut().insert(closing.clone());
     let ask = cognate::SessionAsk {
         guard: ASKED_GUARD,
         hold: held,
+        hold_for: match (held && !writes, referer(&request)) {
+            (false, _) => &[],
+            (true, Some(_)) => &["flash"],
+            (true, None) => &["flash", "previous"],
+        },
         flash: flash_keys(&request),
         writes: if held { SESSION_KEYS } else { &[] },
         flashes: if held { FLASHED_KEYS } else { &[] },
-        intended: ASKED_GUARD.filter(|_| !held).and_then(|_| guest_page(&request)),
+        intended: ASKED_GUARD.filter(|_| !writes).and_then(|_| guest_page(&request)),
         read_previous: referer(&request).is_none()
             && (GOES_BACK || *request.method() != Method::GET || crate::errors::expects_json(&request)),
         read_intended: held && PULLS_INTENDED,
@@ -421,6 +443,8 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let touched = bridge
         .session_touch_user(&cookies, previous.clone(), peek, visitor.clone(), ask)
         .await?;
+    // PHP found nothing to hold the session for, and has saved it. An older bridge package never does.
+    let held = writes || (held && !touched.released);
     let mut unread = None;
     match after_touch(&touched, peek, reader) {
         Flash::Shown => {}
@@ -2034,6 +2058,10 @@ const SESSION_WRITERS: &[(&[&str], &str, Option<&str>)] = &[
     (&["GET", "HEAD"], "/observers/leave", None),
     (&["GET", "HEAD"], "/observers/{observer}", None),
 ];
+
+/// The `web` pages that write nothing there, and may stop and leave the request to PHP: the touch
+/// holds the session only for what PHP would miss then.
+const SESSION_STOPS: &[(&[&str], &str, Option<&str>)] = &[];
 
 /// The `web` routes that validate the request before anything else: when that refuses it,
 /// nothing has been written yet, and PHP can answer it instead.

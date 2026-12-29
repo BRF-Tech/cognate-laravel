@@ -69,7 +69,7 @@ func readFixture(t *testing.T, name string, into any) {
 
 // ownTables are the jobs tables a statement for PHP's names in the generated app, which has its own.
 func ownTables(sql string) string {
-	return regexp.MustCompile(`\b(failed_)?jobs\b`).ReplaceAllString(sql, "cognate_${1}jobs")
+	return regexp.MustCompile(`\b(failed_)?jobs\b`).ReplaceAllString(sql, "cognate_go_${1}jobs")
 }
 
 // newCourier starts the app on a queue connection. PHP's jobs tables are always there. tables: whose

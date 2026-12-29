@@ -20,7 +20,7 @@ import (
 )
 
 // ownNames is what the app's queues start with where PHP's Redis prefix is `parcels_`.
-const ownNames = "cognate_parcels_5bcbe221d9c1:"
+const ownNames = "cognate_go_parcels_5bcbe221d9c1:"
 
 type redisCase struct {
 	Server, Path, Body, Rows, Sent, Done string
@@ -160,7 +160,7 @@ func TestQueuedJobsWithoutAQueueNameTakeTheConnections(t *testing.T) {
 	for _, want := range namedQueues(t, "database") {
 		c.reset(true)
 		c.sendTo(want.Queue)
-		got, err := db.SelectOne[string](c.rows, "SELECT queue FROM cognate_jobs")
+		got, err := db.SelectOne[string](c.rows, "SELECT queue FROM cognate_go_jobs")
 		if err != nil || got != want.On {
 			t.Errorf("onQueue(%q): %q, PHP's %q, %v", want.Queue, got, want.On, err)
 		}
