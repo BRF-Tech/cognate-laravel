@@ -648,7 +648,7 @@ func AsIs[V any](v V) any {
 }
 
 // DecryptPluck is pluck($column) of an `encrypted` column: Eloquent casts each value it plucks,
-// so each one is decrypted (Decrypt, which fails closed on a payload it can't open); null stays
+// so each one is decrypted (Decrypt); null stays
 // null.
 func DecryptPluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]any, error) {
 	values, err := q.Pluck[any](ctx, column)
@@ -669,7 +669,7 @@ func DecryptPluck[T any](ctx context.Context, q *model.Builder[T], column string
 				return nil, err
 			}
 		default:
-			return nil, NotTranslatedHere("an encrypted cast's value that isn't text")
+			return nil, decryptException(payloadInvalid)
 		}
 	}
 

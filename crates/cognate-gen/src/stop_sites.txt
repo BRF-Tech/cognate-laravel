@@ -8,13 +8,10 @@ go mysql_insert.go.inc FloatSent 1 op
 go mysql_insert.go.inc OptDecimalSent 1 op
 go mysql_insert.go.inc OptFloatSent 1 op
 go php/carbon.go carbonOutOfRange 1 also:a date moved
-go php/casts.go Decrypt 1 op
-go php/casts.go Encrypt 1 op
 go php/casts.go HashCheck 1 op
 go php/casts.go HashMake 1 op
 go php/casts.go HashedFits 1 op
 go php/casts.go PasswordFits 1 late:hash_make
-go php/casts.go decryptWith 1 late:decrypt
 go php/casts.go hashedCast 2 late:hash_make
 go php/casts.go passwordText 1 late:hash_make
 go php/clock.go DateFromText 2 op
@@ -55,7 +52,6 @@ go php/middleware.go guest 1 before
 go php/models.go BindOptInt 1 op
 go php/models.go Check 1 rows
 go php/models.go ConnectionNamed 1 start
-go php/models.go DecryptPluck 1 late:decrypt
 go php/models.go EnumFromText 1 op
 go php/models.go FindJSON 1 asked
 go php/models.go IntFromText 1 op

@@ -135,9 +135,6 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
         }
         "fits_char" | "opt_fits_char" => "text a CHAR column doesn't give back",
         "fits_decimal" | "opt_fits_decimal" => "a number of more digits than its DECIMAL column",
-        "encrypt" | "decrypt" | "decrypt_opt" => {
-            "a value the generated code can't encrypt or decrypt"
-        }
         "pivot_attach" | "pivot_detach" | "pivot_sync" | "pivot_keep" | "pivot_toggle" => {
             "ids that aren't written as whole numbers"
         }

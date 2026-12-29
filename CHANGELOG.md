@@ -13,6 +13,13 @@ package and the Go module share one version.
   once with the new version: older ones have no hashes, and only give a warning.
   [What counts as a change](docs/php-facts.md#sources).
 
+Generate again for what is below.
+
+### Fixed
+
+- **A value an `encrypted` cast can't decrypt, in Go.** It answered `501`, or left the route to PHP. The app now raises
+  PHP's `DecryptException` with PHP's message, which the app's code can catch; uncaught it answers `500`, as in Rust.
+
 ## 0.1.0-beta.2 (2026-12-29)
 
 PHP now answers what the generated app can't, and every request that goes to PHP is checked first. You can put
