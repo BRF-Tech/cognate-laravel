@@ -1205,3 +1205,61 @@ impl hyper::body::Body for Pieces {
         std::task::Poll::Ready(Some(Ok(Frame::data(piece))))
     }
 }
+
+/// Chunks of 100 bytes, and how many were read.
+struct Counted {
+    chunks: usize,
+    read: Arc<AtomicUsize>,
+}
+
+impl hyper::body::Body for Counted {
+    type Data = Bytes;
+    type Error = Infallible;
+
+    fn poll_frame(
+        self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+        if self.read.load(Ordering::SeqCst) == self.chunks {
+            return std::task::Poll::Ready(None);
+        }
+        self.read.fetch_add(1, Ordering::SeqCst);
+        std::task::Poll::Ready(Some(Ok(Frame::data(Bytes::from_static(&[b'x'; 100])))))
+    }
+}
+
+/// A server closes the connection of a body it hasn't read, and the client may lose the answer.
+#[tokio::test]
+async fn a_refused_body_is_read_up_to_the_limit() {
+    let (server, url) = server().await;
+    let bridge = bridge(&url);
+    let json = "application/json";
+    for (method, name, value, status) in [
+        ("GET", "content-type", json, 400),
+        ("POST", "content-encoding", "gzip", 415),
+        (
+            "POST",
+            "content-type",
+            "application/json; charset=latin1",
+            415,
+        ),
+        ("POST", "content-type", "application/json; charset", 400),
+    ] {
+        // The limit is 1024 bytes: all of 8 chunks, and no more than 11 of 1000.
+        for (chunks, want) in [(8, 8), (1000, 11)] {
+            let read = Arc::new(AtomicUsize::new(0));
+            let body = cognate::forward::body(Counted {
+                chunks,
+                read: Arc::clone(&read),
+            });
+            let request = request(method, "/panel/echo").header(name, value);
+            let error = bridge.forward(send(request, body)).await.unwrap_err();
+            assert!(
+                matches!(error, BridgeError::Refused { status: s, .. } if s == status),
+                "{method} {value}: {error}"
+            );
+            assert_eq!(read.load(Ordering::SeqCst), want, "{method} {value}");
+        }
+    }
+    assert_eq!(server.requests.load(Ordering::SeqCst), 0);
+}

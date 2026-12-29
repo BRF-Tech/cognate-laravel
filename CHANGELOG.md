@@ -43,6 +43,9 @@ Generate again for what is below.
   stop there now, and PHP answers. PostgreSQL's `infinity` gave `500` in Go without asking PHP; it goes to PHP too.
 - **"May still answer 501" in the report.** `may_answer_501` had only routes with a session. It left out the others that
   can stop at a stored value, such as a far date, where the app sends PHP no request. They are counted now.
+- **A lost `400` in Rust.** When the check before PHP refuses a request with a body, a `GET` with one say, a client still
+  sending could see its connection break and never get the answer. The rest of the body is read first now, up to
+  the size an accepted body may have. In Go this didn't happen.
 
 ## 0.1.0-beta.2 (2026-12-29)
 

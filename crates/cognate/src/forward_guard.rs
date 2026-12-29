@@ -470,22 +470,23 @@ impl ForwardGuard {
                 continue;
             }
             if size == 0 {
-                if matches!(method, "GET" | "HEAD" | "OPTIONS" | "TRACE") {
-                    return Err(bad("method_body"));
-                }
                 let encoding = value("content-encoding").unwrap_or("?");
-                if !encoding.is_empty() && !encoding.eq_ignore_ascii_case("identity") {
-                    return Err(BridgeError::refused(415, "content_encoding"));
-                }
-                let Some((_, params)) = &parsed else {
-                    return Err(bad("media_parameters"));
+                let refused = if matches!(method, "GET" | "HEAD" | "OPTIONS" | "TRACE") {
+                    Some(bad("method_body"))
+                } else if !encoding.is_empty() && !encoding.eq_ignore_ascii_case("identity") {
+                    Some(BridgeError::refused(415, "content_encoding"))
+                } else if let Some((_, params)) = &parsed {
+                    let other = |(k, v): &(String, String)| {
+                        k == "charset" && !v.eq_ignore_ascii_case("utf-8")
+                    };
+                    ((json || form) && params.iter().any(other))
+                        .then(|| BridgeError::refused(415, "charset"))
+                } else {
+                    Some(bad("media_parameters"))
                 };
-                if (json || form)
-                    && params
-                        .iter()
-                        .any(|(k, v)| k == "charset" && !v.eq_ignore_ascii_case("utf-8"))
-                {
-                    return Err(BridgeError::refused(415, "charset"));
+                if let Some(refused) = refused {
+                    read_rest(&mut body, limit - chunk.len()).await;
+                    return Err(refused);
                 }
                 if multi {
                     file = Some(temporary_file()?);
@@ -541,6 +542,19 @@ impl ForwardGuard {
             return Err(BridgeError::refused(415, "media_type"));
         }
         Ok((crate::forward::full(Bytes::from(bytes)), length))
+    }
+}
+
+/// Reads what is left of a body that is refused, up to the size an accepted one may have, and keeps
+/// none of it. The server closes a connection whose body it hasn't read, and a client still sending
+/// may then see it break and never get the answer.
+async fn read_rest(body: &mut BridgeBody, mut left: usize) {
+    while let Some(Ok(frame)) = body.frame().await {
+        let size = frame.data_ref().map_or(0, Bytes::len);
+        if size > left {
+            return;
+        }
+        left -= size;
     }
 }
 
