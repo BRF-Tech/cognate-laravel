@@ -3,13 +3,14 @@ package once
 import (
 	"bufio"
 	"context"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httptrace"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -155,35 +156,61 @@ func TestTheServerSeesTheRequestAsItWas(t *testing.T) {
 	}
 }
 
-// lingering is a connection that takes its time to close.
-type lingering struct{ net.Conn }
-
-func (l lingering) Close() error {
-	time.Sleep(50 * time.Millisecond)
-
-	return l.Conn.Close()
+// halfClosed is a connection whose server stops to answer as the second request is written, and reads on. The
+// client sees the end first, then writes.
+type halfClosed struct {
+	net.Conn
+	stop        func()
+	writes      atomic.Int64
+	ended, sent chan struct{}
+	once        sync.Once
 }
 
-// A server may stop to answer and still read. The end of its answers says nothing about a request that was
-// written: it isn't sent again.
+func (c *halfClosed) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	if err != nil {
+		c.once.Do(func() { close(c.ended) })
+	}
+
+	return n, err
+}
+
+func (c *halfClosed) Write(b []byte) (int, error) {
+	if c.writes.Add(1) != 2 {
+		return c.Conn.Write(b)
+	}
+	defer close(c.sent)
+	c.stop()
+	<-c.ended
+	time.Sleep(5 * time.Millisecond)
+
+	return c.Conn.Write(b)
+}
+
+func (c *halfClosed) Close() error {
+	if c.writes.Load() == 2 {
+		<-c.sent
+	}
+
+	return c.Conn.Close()
+}
+
+// The end of a server's answers says nothing about a request that was written: it isn't sent again.
 func TestAServerThatStillReadsHasARequestOnce(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	var mu sync.Mutex
-	seen := map[string]int{}
-	var latest *net.TCPConn
+	accepted := make(chan *net.TCPConn, 4)
+	seen := make(chan string, 8)
 	go func() {
 		for {
 			c, err := listener.Accept()
 			if err != nil {
 				return
 			}
-			mu.Lock()
-			latest = c.(*net.TCPConn)
-			mu.Unlock()
+			accepted <- c.(*net.TCPConn)
 			go func() {
 				defer c.Close()
 				in := bufio.NewReader(c)
@@ -192,9 +219,7 @@ func TestAServerThatStillReadsHasARequestOnce(t *testing.T) {
 					if err != nil {
 						return
 					}
-					mu.Lock()
-					seen[r.URL.Path]++
-					mu.Unlock()
+					seen <- r.URL.Path
 					_, _ = io.WriteString(c, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
 				}
 			}()
@@ -202,36 +227,26 @@ func TestAServerThatStillReadsHasARequestOnce(t *testing.T) {
 	}()
 	tr := transport(func(ctx context.Context, network, address string) (net.Conn, error) {
 		c, err := (&net.Dialer{}).DialContext(ctx, network, address)
+		if err != nil {
+			return nil, err
+		}
+		server := <-accepted
 
-		return lingering{c}, err
+		return &halfClosed{Conn: c, stop: func() { _ = server.CloseWrite() }, ended: make(chan struct{}), sent: make(chan struct{})}, nil
 	})
-	halfClosing := httptrace.WithClientTrace(context.Background(), &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
-		if info.Reused {
-			mu.Lock()
-			_ = latest.CloseWrite()
-			mu.Unlock()
-			time.Sleep(20 * time.Millisecond)
-		}
-	}})
-	unknown := 0
-	for i := range 40 {
-		if err := ask(t, tr, context.Background(), "GET", fmt.Sprintf("http://%s/first/%d", listener.Addr(), i), nil); err != nil {
-			t.Fatal(err)
-		}
-		if ask(t, tr, halfClosing, "GET", fmt.Sprintf("http://%s/second/%d", listener.Addr(), i), nil) != nil {
-			unknown++
-		}
+	if err := ask(t, tr, context.Background(), "GET", "http://"+listener.Addr().String()+"/first", nil); err != nil {
+		t.Fatal(err)
 	}
-	time.Sleep(100 * time.Millisecond)
-	mu.Lock()
-	defer mu.Unlock()
-	for path, times := range seen {
-		if times > 1 {
-			t.Errorf("the server had %s %d times", path, times)
-		}
+	if ask(t, tr, context.Background(), "GET", "http://"+listener.Addr().String()+"/second", nil) == nil {
+		t.Error("a request without an answer is no error")
 	}
-	if unknown == 0 {
-		t.Error("no request was written after the server's end, so this tests nothing")
+	time.Sleep(50 * time.Millisecond)
+	var paths []string
+	for len(seen) > 0 {
+		paths = append(paths, <-seen)
+	}
+	if !slices.Equal(paths, []string{"/first", "/second"}) {
+		t.Errorf("the server had %q", paths)
 	}
 }
 
