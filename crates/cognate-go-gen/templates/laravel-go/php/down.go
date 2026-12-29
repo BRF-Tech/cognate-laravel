@@ -55,14 +55,14 @@ func (d Down) Handle(r *web.Request, next web.Next) *web.Response {
 		status = http.StatusServiceUnavailable
 	}
 	var res *web.Response
-	if down.Template != nil {
+	// Only a page has the command's --render.
+	if down.Template != nil && !ExpectsJSON(r) {
 		res = web.HTML(*down.Template)
 		res.Status = status
 		if res.Header == nil {
 			res.Header = http.Header{}
 		}
 		res.Header.Set("Content-Type", "text/html; charset=utf-8")
-		res.Header.Set("Cache-Control", "no-cache, private")
 	} else {
 		res = Abort(status, "Service Unavailable")
 	}

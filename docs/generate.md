@@ -1727,7 +1727,8 @@ itself is measured against the PHP app served outside a replay copy (below).
 under one name would end each other, and a browser sends the PHP app and both generated apps the same cookies.
 `SESSION_COOKIE` names another, unless it is the name PHP's `config('session.cookie')` had when php-facts read it, as in
 PHP's own `.env`. `COGNATE_SESSION_COOKIE` is taken as it is: once PHP answers no route, set it to PHP's name if
-your clients look for that. Sessions without the bridge aren't shared, so a login in one app isn't one in the other.
+your clients look for that. Neither app can see another's settings: give the Rust and the Go app different names if you
+name them, and run php-facts again when PHP's own name changes. Sessions without the bridge aren't shared, so a login in one app isn't one in the other.
 
 **The app's own session cookie beside the bridge** (`SESSION_COOKIE`, `app_rust_session`) is laravel-rust's
 framework session, kept apart from PHP's by design; PHP never sends it. The generated

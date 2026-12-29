@@ -44,12 +44,17 @@ pub async fn closed(request: Request, next: Next) -> laravel::Result<Response> {
         .and_then(|status| u16::try_from(status).ok())
         .and_then(|status| StatusCode::from_u16(status).ok())
         .unwrap_or(StatusCode::SERVICE_UNAVAILABLE);
-    let mut response = match down["template"].as_str() {
+    // Only a page has the command's `--render`.
+    let page = down["template"]
+        .as_str()
+        .filter(|_| !crate::errors::expects_json(&request));
+    let mut response = match page {
         Some(page) => {
             let mut response = Response::new(page.to_owned()).with_status(status);
-            let headers = response.headers_mut();
-            headers.insert("content-type", HeaderValue::from_static("text/html; charset=utf-8"));
-            headers.insert("cache-control", HeaderValue::from_static("no-cache, private"));
+            response.headers_mut().insert(
+                "content-type",
+                HeaderValue::from_static("text/html; charset=utf-8"),
+            );
             response
         }
         None => laravel::http::IntoResponse::into_response(crate::errors::Exception::http(
