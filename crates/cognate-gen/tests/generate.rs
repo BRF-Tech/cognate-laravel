@@ -13225,11 +13225,14 @@ fn a_table_of_phps_with_the_name_of_the_apps_own_stops_the_generator() {
         ("cognate_go_sessions", "last_activity"),
     ] {
         let mut schema: serde_json::Value = serde_json::from_str(&schema).unwrap();
-        schema["tables"].as_array_mut().unwrap().push(serde_json::json!({
-            "name": name,
-            "columns": [{"name": time, "type": "integer", "nullable": false}],
-            "primary_key": [], "indexes": [], "foreign_keys": [],
-        }));
+        schema["tables"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "name": name,
+                "columns": [{"name": time, "type": "integer", "nullable": false}],
+                "primary_key": [], "indexes": [], "foreign_keys": [],
+            }));
         let path = saved.path().join(format!("{name}.json"));
         std::fs::write(&path, schema.to_string()).unwrap();
         opts.schema = cognate_gen::SchemaSource::File(path);

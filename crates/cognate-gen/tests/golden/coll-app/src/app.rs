@@ -38,6 +38,8 @@ pub fn configure() -> ApplicationBuilder {
         .booted(|_| async { crate::php::known_connections(false, None) })
         // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).
         .booted(|_| crate::php_tables::keep())
+        // One `migrate` at a time.
+        .booted(|_| crate::php_tables::alone())
         // The session PHP's connection opens (config/database.php).
         .with_config(|config, env| {
             let database = &mut config.database;
@@ -53,6 +55,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_config(|config, env| {
             let redis = env.get::<String>("REDIS_URL").is_some_and(|url| !url.is_empty());
             crate::own_stores::configure(config, redis);
+            config.session.cookie = crate::own_stores::session_cookie(|name| env.get::<String>(name));
         })
         .booted(|_| crate::own_stores::ready())
         // The SQLite file keeps the journal mode PHP gives it (src/sqlite.rs).
@@ -63,6 +66,11 @@ pub fn configure() -> ApplicationBuilder {
                 &config.app.base_path,
                 mode.as_deref(),
             );
+        })
+        // `php artisan down` closes this app too (src/down.rs).
+        .with_config(|config, env| crate::down::configure(config, env.get("COGNATE_DOWN_FILE")))
+        .with_middleware(|middleware, _| {
+            middleware.prepend(crate::down::closed);
         })
         // PHP's CORS headers (src/cors.rs).
         .with_middleware(|middleware, _| {

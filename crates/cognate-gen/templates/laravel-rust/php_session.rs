@@ -628,10 +628,10 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     } else if !held && !ended && late && response.extensions().get::<XsrfDue>().is_some() {
         // Only the token is asked for: nothing is written, and the flash stays for the page it was meant for.
         let named = format!("{}={id}", settings.cookie);
-        match bridge
+        let later = bridge
             .session_close(&named, Vec::new(), None, visitor.clone(), Some(Vec::new()))
-            .await
-        {
+            .await;
+        match later {
             Ok(saved) => (saved.id.unwrap_or(id), saved.token.unwrap_or(token)),
             // The page is made, and its session was saved by the touch.
             Err(_) => (id, token),

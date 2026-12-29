@@ -89,17 +89,15 @@ func configure(cfg *config.Config, env *config.Env) {
 	}
 	php.CheckServerZone(cfg.Database.Connection)
 	cfg.Database.Init = append(cfg.Database.Init, "SET search_path TO \"public\"")
-	// PHP's session cookie (`config('session.cookie')`), unless SESSION_COOKIE names another.
-	if _, set := env.Lookup("SESSION_COOKIE"); !set {
-		cfg.Session.Cookie = "granary_fixture_session"
-	}
 	// PHP keeps reads on replicas unless the connection enables sticky.
 	if _, set := env.Lookup("DB_STICKY"); !set && len(cfg.Database.ReadHosts) > 0 {
 		cfg.Database.Sticky = config.NeverSticky
 	}
 	// This app's own sessions and cache, away from PHP's tables (php/stores.go).
 	php.StoresConfigured(cfg, env.String("REDIS_URL", "") != "", php.Stores{Sessions: false, Queue: false, TextUsers: false})
+	cfg.Session.Cookie = php.OwnSessionCookie(env, "granary_fixture_session")
 	php.AppDebug = env.Bool("APP_DEBUG", false)
+	downFile = php.DownFile(cfg, env)
 	php.LaravelMajor = 13
 	if zone, err := time.LoadLocation(env.String("APP_TIMEZONE", "UTC")); err == nil {
 		php.Zone = zone
@@ -133,12 +131,18 @@ func databaseURL(env *config.Env) string {
 	return "sqlite:" + env.String("DB_DATABASE", "database/database.sqlite")
 }
 
+// downFile is the file `php artisan down` writes (configure).
+var downFile string
+
 // stacks makes Laravel Go's default middleware PHP's (laravel.go:998-1036): no
 // SecurityHeaders or TrustHosts (PHP's skeleton has neither), PHP's TrimStrings and
 // ConvertEmptyStringsToNull where the generated code reads input (php.Input), the replay shim
 // first, and the session guard of the app's user model on the web routes.
-func stacks(m *laravel.Middleware, _ *config.Config) {
+func stacks(m *laravel.Middleware, cfg *config.Config) {
+	php.OwnSessionFiles(m, cfg)
 	m.Global.Remove(middleware.SecurityHeaders{}, middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
+	// `php artisan down` closes this app too (php/down.go).
+	m.Global.Prepend(php.Down{File: downFile})
 	// PHP's CORS headers (php/cors.go).
 	m.Global.Remove(middleware.HandleCORS{})
 	m.Global.Prepend(php.CORS{Paths: []string{"api/*", "sanctum/csrf-cookie"}, MaxAge: "0"})

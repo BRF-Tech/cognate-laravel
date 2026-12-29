@@ -12,7 +12,12 @@
 //! start: the sessions go to an encrypted cookie, and the cache to this app's own table. So does `redis`
 //! without a `REDIS_URL`: laravel-rust doesn't read PHP's `REDIS_HOST`, and would use another server. The
 //! translated code's `Cache::` isn't part of this: it uses PHP's store as PHP does.
+//!
+//! The session's cookie has a name of its own too: a browser sends every app of a host all of its cookies,
+//! and the last answer replaces the one of a name. With the driver `file` the sessions are in
+//! `storage/framework/cognate_sessions`, as each app deletes what it takes for expired in its directory.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use laravel::config::Config;
@@ -22,6 +27,9 @@ use laravel::config::session::Driver;
 use laravel::db::Transaction;
 
 const SESSION_TABLE: &str = "cognate_sessions";
+const SESSION_COOKIE: &str = "app_rust_session";
+/// Under the base path, beside the `sessions` PHP and laravel-rust have.
+const SESSION_FILES: &str = "storage/framework/cognate_sessions";
 const CACHE_TABLE: &str = "cognate_cache";
 const CACHE_LOCK_TABLE: &str = "cognate_cache_locks";
 
@@ -37,6 +45,7 @@ pub fn configure(config: &mut Config, redis: bool) {
 
     let session = &mut config.session;
     SESSION_TABLE.clone_into(&mut session.table);
+    session.files = SESSION_FILES.into();
     let kept = match &session.driver {
         Driver::Cookie | Driver::Memory => true,
         Driver::Database => {
@@ -44,7 +53,13 @@ pub fn configure(config: &mut Config, redis: bool) {
             SESSIONS
         }
         Driver::File => SESSIONS,
-        Driver::Redis => SESSIONS && redis,
+        Driver::Redis => {
+            // `SESSION_CONNECTION` may name one of PHP's, and laravel-rust has these two.
+            session
+                .connection
+                .take_if(|name| !matches!(name.as_str(), "default" | "cache"));
+            SESSIONS && redis
+        }
         Driver::Custom(_) => false,
     };
     if !kept {
@@ -117,6 +132,17 @@ pub fn configure(config: &mut Config, redis: bool) {
         .extend(notes);
 }
 
+/// The name of this app's session cookie: `COGNATE_SESSION_COOKIE` as it is, or `SESSION_COOKIE` where it
+/// isn't PHP's name, which PHP's `.env` may set.
+pub fn session_cookie(env: impl Fn(&str) -> Option<String>) -> String {
+    let named = |name| env(name).filter(|value| !value.is_empty());
+    named("COGNATE_SESSION_COOKIE")
+        .or_else(|| {
+            named("SESSION_COOKIE").filter(|name| Some(name.as_str()) != PHP_SESSION_COOKIE)
+        })
+        .unwrap_or_else(|| SESSION_COOKIE.to_owned())
+}
+
 /// `LOG_CHANNEL` for laravel-rust, where PHP's `.env` names a channel it doesn't have: a new Laravel
 /// application's is `stack`, which stops the start.
 pub fn log_channel() -> Option<(&'static str, String)> {
@@ -162,6 +188,18 @@ fn redis_too() -> &'static str {
     }
 }
 
+/// Whether the program itself runs, and not a test of it.
+static STARTED: AtomicBool = AtomicBool::new(false);
+
+/// `main` says so. `APP_ENV=testing` doesn't: a server may have it too.
+pub fn started() {
+    STARTED.store(true, Ordering::Relaxed);
+}
+
+pub(crate) fn runs() -> bool {
+    STARTED.load(Ordering::Relaxed)
+}
+
 /// Stops the start where a table of this app's own that it would use isn't there, and a `cache:clear`
 /// that would take PHP's keys.
 pub async fn ready() -> laravel::Result<()> {
@@ -179,7 +217,7 @@ pub async fn ready() -> laravel::Result<()> {
         return named.iter().try_for_each(|name| clears(name));
     }
     // A test makes the tables it needs.
-    if config.app.env.as_str() == "testing" {
+    if !runs() {
         return Ok(());
     }
     let signals = matches!(
@@ -276,3 +314,5 @@ const JOBS: bool = false;
 const REDIS: bool = false;
 /// The key of the user model is text.
 const TEXT_USERS: bool = false;
+/// The PHP app's session cookie (`config('session.cookie')`), where php-facts has it.
+pub(crate) const PHP_SESSION_COOKIE: Option<&str> = Some("lodge_fixture_session");

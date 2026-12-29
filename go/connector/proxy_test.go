@@ -824,3 +824,35 @@ func TestARequestAnAppHasReadIsntSentAgain(t *testing.T) {
 		}
 	}
 }
+
+// The pool still holds: requests one after the other share a connection, to the app and to PHP.
+func TestRequestsShareAConnection(t *testing.T) {
+	h := newHarness(t, nil)
+	var mu sync.Mutex
+	from := map[string]map[string]bool{"app": {}, "php": {}}
+	note := func(name string, server *httptest.Server) {
+		inner := server.Config.Handler
+		server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			from[name][r.RemoteAddr] = true
+			mu.Unlock()
+			inner.ServeHTTP(w, r)
+		})
+	}
+	note("app", h.rust.server)
+	note("php", h.php.server)
+	for range 25 {
+		for _, target := range []string{"/things/1", "/elsewhere"} {
+			for _, method := range []string{"GET", "HEAD"} {
+				if res, _ := h.do(method, target, nil, nil); res.StatusCode != http.StatusOK {
+					t.Fatalf("%s %s: %d", method, target, res.StatusCode)
+				}
+			}
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(from["app"]) != 1 || len(from["php"]) != 1 {
+		t.Errorf("50 requests each came from %v", from)
+	}
+}

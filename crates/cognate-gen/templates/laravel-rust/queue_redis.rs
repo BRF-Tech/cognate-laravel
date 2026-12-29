@@ -149,8 +149,8 @@ fn assigns(dotenv: &str, name: &str) -> bool {
     })
 }
 
-/// The queue's name in this app. After one `COGNATE_QUEUE_PREFIX` the Go app's names start with `go:`, so a
-/// queue PHP names like that has `rust:` before it, and so has one that starts with `rust:` itself.
+/// The queue's name in this app. After one `COGNATE_QUEUE_PREFIX` the other target's names start with `go:`,
+/// so a queue PHP names like that has `rust:` before it, and so has one that starts with `rust:` itself.
 fn full_name(namespace: &str, queue: &str) -> String {
     if queue.starts_with("go:") || queue.starts_with("rust:") {
         format!("{namespace}rust:{queue}")
@@ -415,7 +415,7 @@ mod tests {
         }
     }
 
-    /// With one `COGNATE_QUEUE_PREFIX` in both apps, the Go app's `default` is `shop_go:default`.
+    /// With one `COGNATE_QUEUE_PREFIX` in both apps, the other one's `default` is `shop_go:default`.
     #[test]
     fn a_queue_of_another_target_isnt_named() {
         for (queue, name) in [

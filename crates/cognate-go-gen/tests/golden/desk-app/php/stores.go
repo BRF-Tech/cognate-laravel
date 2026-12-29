@@ -9,9 +9,11 @@ import (
 	"strings"
 	"sync"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/console"
+	"go.laravel.com/middleware"
 	"go.laravel.com/schema"
 	"go.laravel.com/session"
 )
@@ -62,7 +64,12 @@ func StoresConfigured(cfg *config.Config, redis bool, uses Stores) {
 		kept = true
 	case driver == "database":
 		sessions.Connection = ""
-	case driver == "file" || driver == "redis" && redis:
+	case driver == "redis" && redis:
+		// SESSION_CONNECTION may name one of PHP's, where Laravel Go refuses the start.
+		if _, known := cfg.Redis.Connections[sessions.Connection]; !known {
+			sessions.Connection = ""
+		}
+	case driver == "file":
 	default:
 		kept = false
 		if uses.Sessions {
@@ -109,6 +116,31 @@ func StoresConfigured(cfg *config.Config, redis bool, uses Stores) {
 	ownStores.mu.Lock()
 	defer ownStores.mu.Unlock()
 	ownStores.uses, ownStores.notes = uses, append(ownStores.notes, notes...)
+}
+
+// OwnSessionCookie is the name of this app's session cookie: COGNATE_SESSION_COOKIE as it is, or SESSION_COOKIE
+// where it isn't PHP's name, which PHP's `.env` may set. A browser sends every app of a host all of its
+// cookies, and the last answer replaces the one of a name. phps is `config('session.cookie')`, "" where
+// php-facts doesn't have it.
+func OwnSessionCookie(env *config.Env, phps string) string {
+	if name := env.String("COGNATE_SESSION_COOKIE", ""); name != "" {
+		return name
+	}
+	if name := env.String("SESSION_COOKIE", ""); name != "" && name != phps {
+		return name
+	}
+
+	return "app_go_session"
+}
+
+// OwnSessionFiles keeps the sessions of SESSION_DRIVER=file in storage/framework/cognate_go_sessions: Laravel
+// Go has PHP's directory for them, and deletes what it takes for expired there.
+func OwnSessionFiles(m *laravel.Middleware, cfg *config.Config) {
+	if cfg.Session.Driver != "file" {
+		return
+	}
+	dir := cfg.App.StoragePath("framework", sessionTable)
+	m.Replace(middleware.StartSession{Store: session.NewFileStore(dir, cfg.Session.Lifetime)})
 }
 
 // LogChannel gives Laravel Go a LOG_CHANNEL it has where PHP's `.env` names another: a new Laravel
@@ -174,10 +206,6 @@ func storesReady(ctx context.Context, cfg *config.Config, args []string) error {
 			}
 		}
 
-		return nil
-	}
-	// A test makes the tables it needs.
-	if cfg.App.Env == config.Testing {
 		return nil
 	}
 	signals := slices.Contains([]string{"queue:work", "queue:restart", "queue:pause", "queue:continue"}, command)

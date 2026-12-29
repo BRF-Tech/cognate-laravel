@@ -3,5 +3,6 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    app::own_stores::started();
     app::configure().run()
 }

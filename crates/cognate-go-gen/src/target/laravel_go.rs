@@ -4482,7 +4482,9 @@ fn bootstrap(
             quote(default_connection)
         );
     }
-    s.push_str("\tphp.AppDebug = env.Bool(\"APP_DEBUG\", false)\n\tdownFile = php.DownFile(cfg, env)\n");
+    s.push_str(
+        "\tphp.AppDebug = env.Bool(\"APP_DEBUG\", false)\n\tdownFile = php.DownFile(cfg, env)\n",
+    );
     // PHP's isJson() by the app's Laravel major (php/input.go IsJSON); unknown without it.
     if let Some(major) = app.laravel_major {
         let _ = writeln!(s, "\tphp.LaravelMajor = {major}");

@@ -1218,7 +1218,10 @@ async fn a_forward_php_has_read_isnt_sent_again() {
     let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
     let requests = Arc::clone(&seen);
     tokio::spawn(async move {
-        for connection in 0.. {
+        let mut connections = 0;
+        loop {
+            let connection = connections;
+            connections += 1;
             let (stream, _) = listener.accept().await.unwrap();
             let requests = Arc::clone(&requests);
             tokio::spawn(async move {

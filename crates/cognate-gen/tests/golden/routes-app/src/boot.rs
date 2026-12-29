@@ -105,6 +105,23 @@ async fn phps_stores_start_the_app(app: laravel::Application) {
             "LOG_CHANNEL={named}"
         );
     }
+    let php = crate::own_stores::PHP_SESSION_COOKIE;
+    for (set, own, name) in [
+        (None, None, "app_rust_session"),
+        (php, None, "app_rust_session"),
+        (Some("boats"), None, "boats"),
+        (php, Some("harbour-session"), "harbour-session"),
+    ] {
+        let cookie = crate::own_stores::session_cookie(|setting| {
+            let value = if setting == "SESSION_COOKIE" {
+                set
+            } else {
+                own
+            };
+            value.map(str::to_owned)
+        });
+        assert_eq!(cookie, name, "SESSION_COOKIE={set:?}");
+    }
     let central = app.config().database.default.clone();
     let mut wrong = Vec::new();
     for (setting, values) in [
@@ -184,6 +201,12 @@ async fn phps_stores_start_the_app(app: laravel::Application) {
                 wrong.push(format!(
                     "{setting}={value}: sessions in {}",
                     config.session.table
+                ));
+            }
+            if config.session.files != std::path::Path::new("storage/framework/cognate_sessions") {
+                wrong.push(format!(
+                    "{setting}={value}: session files in {}",
+                    config.session.files.display()
                 ));
             }
             let Some(laravel::config::cache::StoreConfig::Database(cache)) =

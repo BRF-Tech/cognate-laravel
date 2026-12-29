@@ -113,7 +113,11 @@ async fn phps_stores_start_the_app(app: laravel::Application) {
         (php, Some("harbour-session"), "harbour-session"),
     ] {
         let cookie = crate::own_stores::session_cookie(|setting| {
-            let value = if setting == "SESSION_COOKIE" { set } else { own };
+            let value = if setting == "SESSION_COOKIE" {
+                set
+            } else {
+                own
+            };
             value.map(str::to_owned)
         });
         assert_eq!(cookie, name, "SESSION_COOKIE={set:?}");

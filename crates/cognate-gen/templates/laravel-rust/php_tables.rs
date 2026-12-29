@@ -141,9 +141,9 @@ enum Lock {
 static LOCK: std::sync::Mutex<Option<Lock>> = std::sync::Mutex::new(None);
 
 /// Makes a `migrate` wait for another one on the same database: laravel-rust takes no lock, and two at once
-/// run a migration twice. On PostgreSQL and MySQL it is the lock Laravel Go's `migrate` holds, so the two
-/// targets wait for each other too. SQLite has none that outlives a transaction: there it is a file beside
-/// the database, and Laravel Go looks at `migrations` again in each migration's transaction.
+/// run a migration twice. On PostgreSQL and MySQL it is the lock the `migrate` of the other target's app
+/// holds, so the two wait for each other too. SQLite has none that outlives a transaction: there it is a file
+/// beside the database, and the other app looks at `migrations` again in each migration's transaction.
 pub async fn alone() -> laravel::Result<()> {
     if !matches!(command().as_str(), "migrate" | "migrate:fresh") {
         return Ok(());
@@ -178,10 +178,10 @@ pub async fn alone() -> laravel::Result<()> {
                 Ok::<_, std::io::Error>(file)
             })
             .await
-            .map_err(laravel::Error::msg)?
+            .map_err(|e| laravel::Error::msg(e.to_string()))?
             .map_err(|e| laravel::Error::msg(format!("the lock of `migrate` beside the database: {e}")))?;
             hold(Lock::File { _held: file });
-            // laravel-rust looks for the table and then makes it, and Laravel Go may do so in between.
+            // laravel-rust looks for the table and then makes it, and the other app may do so in between.
             if args.iter().any(|arg| arg == "--force") {
                 connection
                     .query("CREATE TABLE IF NOT EXISTS migrations (id integer primary key autoincrement not null, migration varchar not null, batch integer not null)")

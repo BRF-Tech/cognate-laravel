@@ -36,7 +36,10 @@ pub async fn closed(request: Request, next: Next) -> laravel::Result<Response> {
             .unwrap_or_default(),
     };
     let except = down["except"].as_array().into_iter().flatten();
-    if except.filter_map(Value::as_str).any(|path| request.resembles(path)) {
+    if except
+        .filter_map(Value::as_str)
+        .any(|path| request.resembles(path))
+    {
         return Ok(next.run(request).await);
     }
     let status = down["status"]
@@ -69,7 +72,9 @@ pub async fn closed(request: Request, next: Next) -> laravel::Result<Response> {
             _ => continue,
         };
         if let Ok(value) = HeaderValue::try_from(text) {
-            response.headers_mut().insert(HeaderName::from_static(name), value);
+            response
+                .headers_mut()
+                .insert(HeaderName::from_static(name), value);
         }
     }
     Ok(response)

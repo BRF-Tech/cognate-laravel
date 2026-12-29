@@ -67,13 +67,13 @@
 
 #![allow(dead_code)]
 
-use laravel::axum::http::HeaderName;
-use laravel::axum::http::header::{COOKIE, SET_COOKIE};
-use laravel::http::{HeaderValue, Method, Next, Request, Response, middleware};
 use cognate::protocol::{
     AUDIENCE_RUST, HEADER_COGNATE_DIRECTIVE, HEADER_COGNATE_DIRECTIVE_SIGNATURE,
     HEADER_COGNATE_NONCE, HEADER_COGNATE_REPLAYABLE, SigningKey, flash_reroute_directive,
 };
+use laravel::axum::http::HeaderName;
+use laravel::axum::http::header::{COOKIE, SET_COOKIE};
+use laravel::http::{HeaderValue, Method, Next, Request, Response, middleware};
 
 /// What `php_session` learned, for `php_csrf`.
 #[derive(Debug, Clone)]
@@ -116,7 +116,9 @@ struct Left {
 
 impl Closing {
     fn left(&self) -> std::sync::MutexGuard<'_, Left> {
-        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Takes a handler's session writes, when the request holds PHP's session; gives them back
@@ -154,7 +156,9 @@ impl Closing {
 /// Whether the request saves PHP's session at its end: a refused form's input and messages go there
 /// then, the query's keys and a named error bag too.
 pub fn holds(request: &Request) -> bool {
-    request.extension::<Closing>().is_some_and(|closing| closing.left().held)
+    request
+        .extension::<Closing>()
+        .is_some_and(|closing| closing.left().held)
 }
 
 fn referer(request: &Request) -> Option<&str> {
@@ -211,7 +215,8 @@ pub fn remember_intended(request: &Request, wants_page: bool) {
     };
     let mut left = closing.left();
     if left.started && !left.ended && !left.kept {
-        left.ops.push(serde_json::json!({ "op": "intended", "url": url }));
+        left.ops
+            .push(serde_json::json!({ "op": "intended", "url": url }));
     }
 }
 
@@ -250,7 +255,9 @@ fn leave_out(input: &mut serde_json::Map<String, serde_json::Value>, name: &str)
 /// What is at the path, taken out. A list without one of its items but the last is a map of the
 /// indexes that are left, as in PHP.
 fn forget(value: &mut serde_json::Value, path: &str) {
-    let (first, rest) = path.split_once('.').map_or((path, None), |(first, rest)| (first, Some(rest)));
+    let (first, rest) = path
+        .split_once('.')
+        .map_or((path, None), |(first, rest)| (first, Some(rest)));
     match value {
         serde_json::Value::Object(fields) => match rest {
             None => fields.retain(|key, _| key != first),
@@ -261,7 +268,11 @@ fn forget(value: &mut serde_json::Value, path: &str) {
             }
         },
         serde_json::Value::Array(list) => {
-            let Some(at) = first.parse::<usize>().ok().filter(|at| at.to_string() == first && *at < list.len()) else {
+            let Some(at) = first
+                .parse::<usize>()
+                .ok()
+                .filter(|at| at.to_string() == first && *at < list.len())
+            else {
                 return;
             };
             if let Some(rest) = rest {
@@ -269,8 +280,13 @@ fn forget(value: &mut serde_json::Value, path: &str) {
             } else if at + 1 == list.len() {
                 list.pop();
             } else {
-                let left = std::mem::take(list).into_iter().enumerate().filter(|(i, _)| *i != at);
-                *value = serde_json::Value::Object(left.map(|(i, item)| (i.to_string(), item)).collect());
+                let left = std::mem::take(list)
+                    .into_iter()
+                    .enumerate()
+                    .filter(|(i, _)| *i != at);
+                *value = serde_json::Value::Object(
+                    left.map(|(i, item)| (i.to_string(), item)).collect(),
+                );
             }
         }
         _ => {}
@@ -280,15 +296,17 @@ fn forget(value: &mut serde_json::Value, path: &str) {
 /// The request may write PHP's session: any but one that reads, and a page whose handler does
 /// ([`SESSION_WRITERS`]).
 fn writes_session(request: &Request) -> bool {
-    !matches!(*request.method(), Method::GET | Method::HEAD | Method::OPTIONS)
-        || request.current_route().is_some_and(|route| {
-            is_flash_reader(
-                SESSION_WRITERS,
-                request.method().as_str(),
-                route.uri(),
-                route.domain(),
-            )
-        })
+    !matches!(
+        *request.method(),
+        Method::GET | Method::HEAD | Method::OPTIONS
+    ) || request.current_route().is_some_and(|route| {
+        is_flash_reader(
+            SESSION_WRITERS,
+            request.method().as_str(),
+            route.uri(),
+            route.domain(),
+        )
+    })
 }
 
 /// A page that writes nothing, and may stop and leave the request to PHP ([`SESSION_STOPS`]).
@@ -360,7 +378,9 @@ fn flashed(session: &laravel::session::Session) -> Vec<serde_json::Value> {
         };
         session.forget(&key);
         match (key.as_str(), value) {
-            ("_old_input", value) => ops.push(serde_json::json!({ "op": "input", "values": value })),
+            ("_old_input", value) => {
+                ops.push(serde_json::json!({ "op": "input", "values": value }))
+            }
             ("errors", serde_json::Value::Object(bags)) => {
                 for (bag, fields) in bags {
                     ops.push(serde_json::json!({ "op": "errors", "bag": bag, "values": fields }));
@@ -391,10 +411,16 @@ pub async fn quiet_session_cookie(request: Request, next: Next) -> laravel::Resu
     let name = laravel::config().session.cookie.clone();
     let fresh = request.cookie(&name).is_none();
     let mut response = next.run(request).await;
-    if fresh && response.extensions_mut().remove::<PhpOnly>().is_some()
+    if fresh
+        && response.extensions_mut().remove::<PhpOnly>().is_some()
         && let Some(session) = response.extensions_mut().get::<laravel::session::Session>()
-        && session.all().keys().all(|k| matches!(k.as_str(), "_token" | "_previous" | "_flash"))
-        && session.get::<Vec<String>>("_flash.old").is_none_or(|keys| keys.is_empty())
+        && session
+            .all()
+            .keys()
+            .all(|k| matches!(k.as_str(), "_token" | "_previous" | "_flash"))
+        && session
+            .get::<Vec<String>>("_flash.old")
+            .is_none_or(|keys| keys.is_empty())
     {
         take_cookie(&mut response, &name);
     }
@@ -402,8 +428,15 @@ pub async fn quiet_session_cookie(request: Request, next: Next) -> laravel::Resu
 }
 
 fn php_only(values: &serde_json::Map<String, serde_json::Value>, token: &str) -> bool {
-    !token.is_empty() && values.len() == 1 && values.get("_token").and_then(|v| v.as_str()) == Some(token)
+    !token.is_empty()
+        && values.len() == 1
+        && values.get("_token").and_then(|v| v.as_str()) == Some(token)
 }
+
+/// How long a page takes before its session's token is asked for again. The touch has saved the session
+/// before the page ran, where PHP saves it after: a request beside this one may have given it another token
+/// meanwhile (`regenerateToken()`), and an `XSRF-TOKEN` with the one before would replace the browser's.
+const LATE_PAGE: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// PHP's `StartSession` for a request this app answers; appended to the `web` group in
 /// `src/app.rs`, before [`php_csrf`].
@@ -433,9 +466,13 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         flash: flash_keys(&request),
         writes: if held { SESSION_KEYS } else { &[] },
         flashes: if held { FLASHED_KEYS } else { &[] },
-        intended: ASKED_GUARD.filter(|_| !writes).and_then(|_| guest_page(&request)),
+        intended: ASKED_GUARD
+            .filter(|_| !writes)
+            .and_then(|_| guest_page(&request)),
         read_previous: referer(&request).is_none()
-            && (GOES_BACK || *request.method() != Method::GET || crate::errors::expects_json(&request)),
+            && (GOES_BACK
+                || *request.method() != Method::GET
+                || crate::errors::expects_json(&request)),
         read_intended: held && PULLS_INTENDED,
         login: remembered_login(&request, held),
         ..Default::default()
@@ -495,13 +532,16 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let id = touched.id.clone().unwrap_or_default();
     let token = touched.token.clone().unwrap_or_default();
     name_session(&mut request, &settings.cookie, &id)?;
-    let local = request.extension::<laravel::session::Session>().cloned().map(|session| {
-        session.put("_token", &token);
-        for (key, value) in touched.flash.iter().flatten() {
-            session.now(key, value);
-        }
-        (session.id(), session)
-    });
+    let local = request
+        .extension::<laravel::session::Session>()
+        .cloned()
+        .map(|session| {
+            session.put("_token", &token);
+            for (key, value) in touched.flash.iter().flatten() {
+                session.now(key, value);
+            }
+            (session.id(), session)
+        });
     // Symfony's `Response::prepare` turns a cookie's `secure` on for an HTTPS request when the
     // app's `session.secure` is null (Response.php:300-304, Cookie.php `isSecure`).
     let https = request.is_secure();
@@ -521,6 +561,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     } else {
         std::sync::Arc::new(|| {})
     };
+    let started = std::time::Instant::now();
     let mut response = if let Some(error) = unread {
         let mut response = laravel::http::IntoResponse::into_response(error);
         if touched.xsrf && matches!(*request.method(), Method::GET | Method::HEAD) {
@@ -530,6 +571,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     } else {
         crate::php::on_user_asked(asked, next.run(request)).await
     };
+    let late = started.elapsed() >= LATE_PAGE;
     if let Some(page) = page.filter(|_| response.status().is_success()) {
         page.remember();
     }
@@ -552,9 +594,12 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
             }
             InvalidForm::NotHere => {
                 messages = None;
-                fail(&mut response, crate::php::not_translated(
-                    "a refused form whose messages and input belong in PHP's session",
-                ));
+                fail(
+                    &mut response,
+                    crate::php::not_translated(
+                        "a refused form whose messages and input belong in PHP's session",
+                    ),
+                );
             }
         }
     }
@@ -563,7 +608,10 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         (std::mem::take(&mut left.ops), left.entered)
     };
     if let Some(kept) = &touched.kept {
-        ops.insert(0, serde_json::json!({ "op": "remembered", "kept": kept, "login": entered }));
+        ops.insert(
+            0,
+            serde_json::json!({ "op": "remembered", "kept": kept, "login": entered }),
+        );
     }
     if let Some((_, session)) = &local {
         if held {
@@ -572,16 +620,26 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
                     ops.push(serde_json::json!({ "op": "input", "values": input, "refused": DONT_FLASH }));
                     ops.push(serde_json::json!({ "op": "errors", "bag": bag, "values": messages }));
                 } else {
-                    fail(&mut response, crate::php::not_translated(
-                        "a refused form whose input wasn't validated before (src/php_session.rs)",
-                    ));
+                    fail(
+                        &mut response,
+                        crate::php::not_translated(
+                            "a refused form whose input wasn't validated before (src/php_session.rs)",
+                        ),
+                    );
                 }
             }
             ops.extend(flashed(session));
-        } else if !refused && session.get::<Vec<String>>("_flash.new").is_some_and(|keys| !keys.is_empty()) {
-            fail(&mut response, crate::php::not_translated(
-                "a page that flashes to PHP's session without holding it (src/php_session.rs SESSION_WRITERS)",
-            ));
+        } else if !refused
+            && session
+                .get::<Vec<String>>("_flash.new")
+                .is_some_and(|keys| !keys.is_empty())
+        {
+            fail(
+                &mut response,
+                crate::php::not_translated(
+                    "a page that flashes to PHP's session without holding it (src/php_session.rs SESSION_WRITERS)",
+                ),
+            );
         }
         for key in touched.flash.iter().flat_map(|flash| flash.keys()) {
             session.forget(key);
@@ -603,7 +661,13 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         // The remember-me cookie goes with it: PHP checks it again.
         let named = format!("{}={id}; {cookies}", settings.cookie);
         let saved = bridge
-            .session_close(&named, ops, previous, visitor.clone(), touched.flash_seen.clone())
+            .session_close(
+                &named,
+                ops,
+                previous,
+                visitor.clone(),
+                touched.flash_seen.clone(),
+            )
             .await?;
         (saved.id.unwrap_or(id), saved.token.unwrap_or(token))
     } else if !ended && !ops.is_empty() {
@@ -621,6 +685,17 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
                 (id, token)
             }
         }
+    } else if !held && !ended && late && response.extensions().get::<XsrfDue>().is_some() {
+        // Only the token is asked for: nothing is written, and the flash stays for the page it was meant for.
+        let named = format!("{}={id}", settings.cookie);
+        match bridge
+            .session_close(&named, Vec::new(), None, visitor.clone(), Some(Vec::new()))
+            .await
+        {
+            Ok(saved) => (saved.id.unwrap_or(id), saved.token.unwrap_or(token)),
+            // The page is made, and its session was saved by the touch.
+            Err(_) => (id, token),
+        }
     } else {
         (id, token)
     };
@@ -630,12 +705,14 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let (id, token) = match take_cookie(&mut response, &settings.cookie) {
         Some(new_id) if new_id != id => {
             let again = bridge
-                .session_touch_from(&format!("{}={new_id}", settings.cookie), None, false, Some(visitor))
+                .session_touch_from(
+                    &format!("{}={new_id}", settings.cookie),
+                    None,
+                    false,
+                    Some(visitor),
+                )
                 .await?;
-            (
-                again.id.unwrap_or(new_id),
-                again.token.unwrap_or(token),
-            )
+            (again.id.unwrap_or(new_id), again.token.unwrap_or(token))
         }
         _ => (id, token),
     };
@@ -644,7 +721,10 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     if let Some(name) = forget {
         // CookieJar::forget(): five years ago, never readable by a script.
         let gone = now.saturating_sub(2_628_000 * 60).max(1);
-        append(&mut response, &set_cookie(&name, "", gone, &settings, https, true))?;
+        append(
+            &mut response,
+            &set_cookie(&name, "", gone, &settings, https, true),
+        )?;
     }
     // PHP's order: the CSRF middleware adds XSRF-TOKEN as the response passes it, then
     // StartSession adds the session cookie (StartSession.php:124).
@@ -707,7 +787,10 @@ pub async fn php_csrf(mut request: Request, next: Next) -> laravel::Result<Respo
         // No CSRF middleware runs: no check, and no XSRF-TOKEN.
         return Ok(next.run(request).await);
     }
-    let reading = matches!(*request.method(), Method::HEAD | Method::GET | Method::OPTIONS);
+    let reading = matches!(
+        *request.method(),
+        Method::HEAD | Method::GET | Method::OPTIONS
+    );
     let step = if reading || crate::replay::is_replay_copy() || in_except(&CSRF, &request) {
         CsrfStep::Pass
     } else {
@@ -825,7 +908,11 @@ fn hash_equals(known: &[u8], user: &[u8]) -> bool {
     if known.len() != user.len() {
         return false;
     }
-    known.iter().zip(user).fold(0u8, |acc, (a, b)| acc | (a ^ b)) == 0
+    known
+        .iter()
+        .zip(user)
+        .fold(0u8, |acc, (a, b)| acc | (a ^ b))
+        == 0
 }
 
 /// The `web` group's CSRF middleware as the PHP app configures it (`ir::CsrfConfig`).
@@ -1208,11 +1295,20 @@ pub struct FirstRefusal(
 
 impl FirstRefusal {
     /// `input`: `$request->input()`, which a refused form leaves for `old()`.
-    pub fn validated(request: &Request, refused: bool, input: &serde_json::Map<String, serde_json::Value>) {
+    pub fn validated(
+        request: &Request,
+        refused: bool,
+        input: &serde_json::Map<String, serde_json::Value>,
+    ) {
         use std::sync::atomic::Ordering::Relaxed;
         if let Some(first) = request.extension::<FirstRefusal>() {
-            *first.1.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(input.clone());
-            let _ = first.0.compare_exchange(0, if refused { 1 } else { 2 }, Relaxed, Relaxed);
+            *first
+                .1
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(input.clone());
+            let _ = first
+                .0
+                .compare_exchange(0, if refused { 1 } else { 2 }, Relaxed, Relaxed);
             if refused {
                 let _ = first.0.compare_exchange(2, 3, Relaxed, Relaxed);
             }
@@ -1231,8 +1327,16 @@ impl FirstRefusal {
     /// The input of the last validation, without what the app never flashes ([`DONT_FLASH`]), and
     /// the error bag it names; `None` when nothing was validated.
     fn old_input(&self) -> Option<(serde_json::Map<String, serde_json::Value>, String)> {
-        let mut input = self.1.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take()?;
-        let bag = input.get("_error_bag").and_then(|bag| bag.as_str()).unwrap_or("default").to_owned();
+        let mut input = self
+            .1
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()?;
+        let bag = input
+            .get("_error_bag")
+            .and_then(|bag| bag.as_str())
+            .unwrap_or("default")
+            .to_owned();
         for name in DONT_FLASH {
             leave_out(&mut input, name);
         }
@@ -1295,10 +1399,16 @@ impl Form {
         let pages: Option<String> = request
             .extension::<laravel::session::Session>()
             .and_then(|session| session.get(Served::KEY));
-        let referer = request.headers().get("referer").and_then(|v| v.to_str().ok());
+        let referer = request
+            .headers()
+            .get("referer")
+            .and_then(|v| v.to_str().ok());
         let held = replayable(request) && validates_first(request);
         Form {
-            own: Served::has(pages.as_deref().unwrap_or_default(), referer.unwrap_or_default()),
+            own: Served::has(
+                pages.as_deref().unwrap_or_default(),
+                referer.unwrap_or_default(),
+            ),
             nonce: nonce.filter(|_| held),
             first,
         }
@@ -1335,7 +1445,11 @@ impl Served {
             return None;
         }
         request.current_route()?;
-        let query = request.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
+        let query = request
+            .uri()
+            .query()
+            .map(|q| format!("?{q}"))
+            .unwrap_or_default();
         Some(Served {
             session: request.extension::<laravel::session::Session>()?.clone(),
             address: format!("{}{}{query}", request.origin(), request.path()),
@@ -1344,7 +1458,8 @@ impl Served {
 
     fn remember(self) {
         let pages: String = self.session.get(Self::KEY).unwrap_or_default();
-        self.session.put(Self::KEY, Self::with(&pages, &self.address));
+        self.session
+            .put(Self::KEY, Self::with(&pages, &self.address));
     }
 
     /// `pages` with this one last.
@@ -1361,9 +1476,12 @@ impl Served {
 
     /// FNV-1a.
     fn hash(address: &str) -> String {
-        let hash = address.trim_end_matches('/').bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, b| {
-            (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-        });
+        let hash = address
+            .trim_end_matches('/')
+            .bytes()
+            .fold(0xcbf2_9ce4_8422_2325_u64, |hash, b| {
+                (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+            });
         format!("{hash:016x}")
     }
 }
@@ -1401,14 +1519,17 @@ fn reroute(app_key: &str, nonce: &str) -> laravel::Result<Response> {
         .map_err(|_| laravel::abort_with(500, "APP_KEY can't sign the connector's reroute"))?;
     let (directive, signature) = flash_reroute_directive(&key, nonce)
         .map_err(|_| laravel::abort_with(500, "X-Cognate-Nonce isn't the connector's nonce"))?;
-    let mut response = Response::new(String::new()).with_status(laravel::http::StatusCode::CONFLICT);
+    let mut response =
+        Response::new(String::new()).with_status(laravel::http::StatusCode::CONFLICT);
     for (name, value) in [
         (HEADER_COGNATE_DIRECTIVE, directive),
         (HEADER_COGNATE_DIRECTIVE_SIGNATURE, signature),
     ] {
         let value = HeaderValue::from_str(&value)
             .map_err(|_| laravel::abort_with(500, "the reroute directive isn't a valid header"))?;
-        response.headers_mut().insert(HeaderName::from_static(name), value);
+        response
+            .headers_mut()
+            .insert(HeaderName::from_static(name), value);
     }
     Ok(response)
 }
@@ -1472,7 +1593,12 @@ fn name_session(request: &mut Request, name: &str, id: &str) -> laravel::Result<
 /// Takes the response's `Set-Cookie` of `name` out, and gives its value.
 fn take_cookie(response: &mut Response, name: &str) -> Option<String> {
     let prefix = format!("{name}=");
-    let all: Vec<HeaderValue> = response.headers().get_all(SET_COOKIE).iter().cloned().collect();
+    let all: Vec<HeaderValue> = response
+        .headers()
+        .get_all(SET_COOKIE)
+        .iter()
+        .cloned()
+        .collect();
     let at = all
         .iter()
         .position(|v| v.to_str().is_ok_and(|v| v.starts_with(&prefix)))?;
@@ -1523,7 +1649,11 @@ fn set_cookie(
             expire.saturating_sub(real).max(0)
         ));
     }
-    let path = settings.path.as_deref().filter(|p| !p.is_empty()).unwrap_or("/");
+    let path = settings
+        .path
+        .as_deref()
+        .filter(|p| !p.is_empty())
+        .unwrap_or("/");
     s.push_str(&format!("; path={path}"));
     if let Some(domain) = settings.domain.as_deref().filter(|d| !d.is_empty()) {
         s.push_str(&format!("; domain={domain}"));
@@ -1580,10 +1710,16 @@ mod php_session_tests {
         for (values, quiet) in [
             (serde_json::json!({"_token":"php"}), true),
             (serde_json::json!({"_token":"changed"}), false),
-            (serde_json::json!({"_token":"php","_flash":{"new":["notice"]}}), false),
+            (
+                serde_json::json!({"_token":"php","_flash":{"new":["notice"]}}),
+                false,
+            ),
             (serde_json::json!({"_token":"php","user":1}), false),
             (serde_json::json!({"_token":"php","errors":[]}), false),
-            (serde_json::json!({"_token":"php","_cognate_pages":"page"}), false),
+            (
+                serde_json::json!({"_token":"php","_cognate_pages":"page"}),
+                false,
+            ),
         ] {
             assert_eq!(php_only(values.as_object().unwrap(), "php"), quiet);
         }
@@ -1623,14 +1759,42 @@ mod php_session_tests {
         ("allow_same_site", "POST", "", "none", "-", "419"),
         ("allow_same_site", "POST", "", "valid", "-", "pass"),
         ("allow_same_site", "POST", "", "wrong", "-", "419"),
-        ("allow_same_site", "POST", "same-origin", "none", "-", "pass"),
-        ("allow_same_site", "POST", "same-origin", "valid", "-", "pass"),
-        ("allow_same_site", "POST", "same-origin", "wrong", "-", "pass"),
+        (
+            "allow_same_site",
+            "POST",
+            "same-origin",
+            "none",
+            "-",
+            "pass",
+        ),
+        (
+            "allow_same_site",
+            "POST",
+            "same-origin",
+            "valid",
+            "-",
+            "pass",
+        ),
+        (
+            "allow_same_site",
+            "POST",
+            "same-origin",
+            "wrong",
+            "-",
+            "pass",
+        ),
         ("allow_same_site", "POST", "same-site", "none", "-", "pass"),
         ("allow_same_site", "POST", "same-site", "valid", "-", "pass"),
         ("allow_same_site", "POST", "same-site", "wrong", "-", "pass"),
         ("allow_same_site", "POST", "cross-site", "none", "-", "419"),
-        ("allow_same_site", "POST", "cross-site", "valid", "-", "pass"),
+        (
+            "allow_same_site",
+            "POST",
+            "cross-site",
+            "valid",
+            "-",
+            "pass",
+        ),
         ("allow_same_site", "POST", "cross-site", "wrong", "-", "419"),
         ("allow_same_site", "POST", "none", "none", "-", "419"),
         ("allow_same_site", "POST", "none", "valid", "-", "pass"),
@@ -1655,26 +1819,166 @@ mod php_session_tests {
         ("origin_only", "POST", "none", "none", "-", "403"),
         ("origin_only", "POST", "none", "valid", "-", "403"),
         ("origin_only", "POST", "none", "wrong", "-", "403"),
-        ("origin_only_allow_same_site", "GET", "", "none", "-", "pass"),
-        ("origin_only_allow_same_site", "GET", "same-origin", "none", "-", "pass"),
-        ("origin_only_allow_same_site", "GET", "same-site", "none", "-", "pass"),
-        ("origin_only_allow_same_site", "GET", "cross-site", "none", "-", "pass"),
-        ("origin_only_allow_same_site", "GET", "none", "none", "-", "pass"),
-        ("origin_only_allow_same_site", "POST", "", "none", "-", "403"),
-        ("origin_only_allow_same_site", "POST", "", "valid", "-", "403"),
-        ("origin_only_allow_same_site", "POST", "", "wrong", "-", "403"),
-        ("origin_only_allow_same_site", "POST", "same-origin", "none", "-", "pass"),
-        ("origin_only_allow_same_site", "POST", "same-origin", "valid", "-", "pass"),
-        ("origin_only_allow_same_site", "POST", "same-origin", "wrong", "-", "pass"),
-        ("origin_only_allow_same_site", "POST", "same-site", "none", "-", "pass"),
-        ("origin_only_allow_same_site", "POST", "same-site", "valid", "-", "pass"),
-        ("origin_only_allow_same_site", "POST", "same-site", "wrong", "-", "pass"),
-        ("origin_only_allow_same_site", "POST", "cross-site", "none", "-", "403"),
-        ("origin_only_allow_same_site", "POST", "cross-site", "valid", "-", "403"),
-        ("origin_only_allow_same_site", "POST", "cross-site", "wrong", "-", "403"),
-        ("origin_only_allow_same_site", "POST", "none", "none", "-", "403"),
-        ("origin_only_allow_same_site", "POST", "none", "valid", "-", "403"),
-        ("origin_only_allow_same_site", "POST", "none", "wrong", "-", "403"),
+        (
+            "origin_only_allow_same_site",
+            "GET",
+            "",
+            "none",
+            "-",
+            "pass",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "GET",
+            "same-origin",
+            "none",
+            "-",
+            "pass",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "GET",
+            "same-site",
+            "none",
+            "-",
+            "pass",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "GET",
+            "cross-site",
+            "none",
+            "-",
+            "pass",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "GET",
+            "none",
+            "none",
+            "-",
+            "pass",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "",
+            "none",
+            "-",
+            "403",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "",
+            "valid",
+            "-",
+            "403",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "",
+            "wrong",
+            "-",
+            "403",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "same-origin",
+            "none",
+            "-",
+            "pass",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "same-origin",
+            "valid",
+            "-",
+            "pass",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "same-origin",
+            "wrong",
+            "-",
+            "pass",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "same-site",
+            "none",
+            "-",
+            "pass",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "same-site",
+            "valid",
+            "-",
+            "pass",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "same-site",
+            "wrong",
+            "-",
+            "pass",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "cross-site",
+            "none",
+            "-",
+            "403",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "cross-site",
+            "valid",
+            "-",
+            "403",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "cross-site",
+            "wrong",
+            "-",
+            "403",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "none",
+            "none",
+            "-",
+            "403",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "none",
+            "valid",
+            "-",
+            "403",
+        ),
+        (
+            "origin_only_allow_same_site",
+            "POST",
+            "none",
+            "wrong",
+            "-",
+            "403",
+        ),
     ];
 
     /// The check answers each case of the shared table as the app's own major does: Laravel 13
@@ -1707,7 +2011,10 @@ mod php_session_tests {
                     CsrfStep::Token if token == "valid" => "pass",
                     CsrfStep::Token => "419",
                 };
-                assert_eq!(got, want, "Laravel {major}: {config} {method} {site:?} token {token}");
+                assert_eq!(
+                    got, want,
+                    "Laravel {major}: {config} {method} {site:?} token {token}"
+                );
             }
         }
     }
@@ -1735,14 +2042,29 @@ mod php_session_tests {
     #[test]
     fn a_flash_never_renders_silently() {
         for peek in [false, true] {
-            assert_eq!(after_touch(&touched(false, false), peek, true), Flash::Shown);
-            assert_eq!(after_touch(&touched(true, false), peek, false), Flash::Shown);
-            assert_eq!(after_touch(&touched(false, false), peek, false), Flash::Shown);
+            assert_eq!(
+                after_touch(&touched(false, false), peek, true),
+                Flash::Shown
+            );
+            assert_eq!(
+                after_touch(&touched(true, false), peek, false),
+                Flash::Shown
+            );
+            assert_eq!(
+                after_touch(&touched(false, false), peek, false),
+                Flash::Shown
+            );
             assert_eq!(after_touch(&touched(true, false), peek, true), Flash::Fail);
         }
-        assert_eq!(after_touch(&touched(false, true), true, true), Flash::Reroute);
+        assert_eq!(
+            after_touch(&touched(false, true), true, true),
+            Flash::Reroute
+        );
         assert_eq!(after_touch(&touched(false, true), false, true), Flash::Fail);
-        assert_eq!(after_touch(&touched(false, true), false, false), Flash::Fail);
+        assert_eq!(
+            after_touch(&touched(false, true), false, false),
+            Flash::Fail
+        );
     }
 
     #[test]
@@ -1754,7 +2076,10 @@ mod php_session_tests {
             assert_eq!(invalid_form(false, first, None), InvalidForm::NotHere);
         }
         assert_eq!(invalid_form(false, false, nonce()), InvalidForm::NotHere);
-        assert_eq!(invalid_form(false, true, nonce()), InvalidForm::Reroute(nonce().unwrap()));
+        assert_eq!(
+            invalid_form(false, true, nonce()),
+            InvalidForm::Reroute(nonce().unwrap())
+        );
     }
 
     #[test]
@@ -1765,10 +2090,15 @@ mod php_session_tests {
         assert!(!Served::has(&pages, "https://shop.test/orders/new?a=1"));
         assert!(!Served::has(&pages, ""));
         assert!(!Served::has("", form));
-        assert!(Served::has(&Served::with("", "https://shop.test/"), "https://shop.test"));
+        assert!(Served::has(
+            &Served::with("", "https://shop.test/"),
+            "https://shop.test"
+        ));
         // The page again is kept once, and only the last pages are kept.
         assert_eq!(Served::with(&pages, form).split(' ').count(), 2);
-        let many = (0..Served::KEPT).fold(pages, |pages, i| Served::with(&pages, &format!("{other}/{i}")));
+        let many = (0..Served::KEPT).fold(pages, |pages, i| {
+            Served::with(&pages, &format!("{other}/{i}"))
+        });
         assert_eq!(many.split(' ').count(), Served::KEPT);
         assert!(!Served::has(&many, form) && Served::has(&many, "https://shop.test/orders/0"));
     }
@@ -1779,8 +2109,12 @@ mod php_session_tests {
         let nonce = "00112233445566778899aabbccddeeff";
         let response = reroute(app_key, nonce).unwrap();
         assert_eq!(response.status(), laravel::http::StatusCode::CONFLICT);
-        let directive = response.headers()[HEADER_COGNATE_DIRECTIVE].to_str().unwrap();
-        let signature = response.headers()[HEADER_COGNATE_DIRECTIVE_SIGNATURE].to_str().unwrap();
+        let directive = response.headers()[HEADER_COGNATE_DIRECTIVE]
+            .to_str()
+            .unwrap();
+        let signature = response.headers()[HEADER_COGNATE_DIRECTIVE_SIGNATURE]
+            .to_str()
+            .unwrap();
         let key = SigningKey::peer(app_key, AUDIENCE_RUST).unwrap();
         assert!(key.verify(
             &cognate::protocol::directive_payload(nonce, 409, directive),
@@ -1797,18 +2131,50 @@ mod php_session_tests {
     #[test]
     fn the_input_is_left_out_as_arr_except_leaves_it_out() {
         for (name, input, want) in [
-            ("pin", serde_json::json!({"pin": 1, "x": 2}), serde_json::json!({"x": 2})),
-            ("a.b", serde_json::json!({"a.b": 1, "a": {"b": 2}}), serde_json::json!({"a": {"b": 2}})),
-            ("a.b", serde_json::json!({"a": {"b": 2, "c": 3}}), serde_json::json!({"a": {"c": 3}})),
-            ("a.0", serde_json::json!({"a": [1, 2]}), serde_json::json!({"a": {"1": 2}})),
-            ("a.1", serde_json::json!({"a": [1, 2]}), serde_json::json!({"a": [1]})),
-            ("a.1.b", serde_json::json!({"a": [1, {"b": 2}]}), serde_json::json!({"a": [1, []]})),
-            ("a.b", serde_json::json!({"a": "text"}), serde_json::json!({"a": "text"})),
+            (
+                "pin",
+                serde_json::json!({"pin": 1, "x": 2}),
+                serde_json::json!({"x": 2}),
+            ),
+            (
+                "a.b",
+                serde_json::json!({"a.b": 1, "a": {"b": 2}}),
+                serde_json::json!({"a": {"b": 2}}),
+            ),
+            (
+                "a.b",
+                serde_json::json!({"a": {"b": 2, "c": 3}}),
+                serde_json::json!({"a": {"c": 3}}),
+            ),
+            (
+                "a.0",
+                serde_json::json!({"a": [1, 2]}),
+                serde_json::json!({"a": {"1": 2}}),
+            ),
+            (
+                "a.1",
+                serde_json::json!({"a": [1, 2]}),
+                serde_json::json!({"a": [1]}),
+            ),
+            (
+                "a.1.b",
+                serde_json::json!({"a": [1, {"b": 2}]}),
+                serde_json::json!({"a": [1, []]}),
+            ),
+            (
+                "a.b",
+                serde_json::json!({"a": "text"}),
+                serde_json::json!({"a": "text"}),
+            ),
         ] {
-            let serde_json::Value::Object(mut left) = input else { panic!("{name}") };
+            let serde_json::Value::Object(mut left) = input else {
+                panic!("{name}")
+            };
             leave_out(&mut left, name);
             // An empty map is PHP's empty array.
-            let text = serde_json::Value::Object(left).to_string().replace("{}", "[]");
+            let text = serde_json::Value::Object(left)
+                .to_string()
+                .replace("{}", "[]");
             assert_eq!(text, want.to_string(), "{name}");
         }
     }
@@ -1823,7 +2189,12 @@ mod php_session_tests {
         assert!(is_flash_reader(table, "HEAD", "/", None));
         assert!(!is_flash_reader(table, "POST", "/", None));
         assert!(!is_flash_reader(table, "GET", "/charts", None));
-        assert!(is_flash_reader(table, "GET", "/forms/{form}", Some("shop.test")));
+        assert!(is_flash_reader(
+            table,
+            "GET",
+            "/forms/{form}",
+            Some("shop.test")
+        ));
         assert!(!is_flash_reader(table, "GET", "/forms/{form}", None));
         assert!(!is_flash_reader(&[], "GET", "/", None));
     }
@@ -1837,7 +2208,10 @@ mod php_session_tests {
         assert!(str_is("*/sky", b"north/sky"));
         assert!(!str_is("a*c", b"abd"));
         assert!(str_is("a*b*c", b"axxbyyc"));
-        assert!(!str_is("hooks/*", &[b'h', b'o', b'o', b'k', b's', b'/', 0xff]));
+        assert!(!str_is(
+            "hooks/*",
+            &[b'h', b'o', b'o', b'k', b's', b'/', 0xff]
+        ));
         assert!(str_is("/", b"/"));
     }
 
@@ -1848,7 +2222,10 @@ mod php_session_tests {
         assert_eq!(normalize_query("flag&x="), "flag=&x=");
         assert_eq!(normalize_query("10=a&9=b&x=c"), "9=b&10=a&x=c");
         assert_eq!(normalize_query("tags[]=1&a=2"), "a=2&tags%5B0%5D=1");
-        assert_eq!(normalize_query("a[y]=2&a[x][]=+&a[b=1"), "a%5By%5D=2&a%5Bx%5D%5B0%5D=%20&a%5Bb=1");
+        assert_eq!(
+            normalize_query("a[y]=2&a[x][]=+&a[b=1"),
+            "a%5By%5D=2&a%5Bx%5D%5B0%5D=%20&a%5Bb=1"
+        );
         assert_eq!(normalize_query("a.b[c.d%20e=1"), "a.b%5Bc_d_e=1");
         assert_eq!(normalize_query("=x&%20k=v"), "k=v");
     }
@@ -1877,7 +2254,9 @@ mod php_session_tests {
             "XSRF-TOKEN=abc; path=/; secure; samesite=lax"
         );
         let expired = set_cookie("XSRF-TOKEN", "abc", 1_711_800_000, &settings, false, false);
-        assert!(expired.starts_with("XSRF-TOKEN=abc; expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=0; path=/"));
+        assert!(expired.starts_with(
+            "XSRF-TOKEN=abc; expires=Sat, 30 Mar 2024 12:00:00 GMT; Max-Age=0; path=/"
+        ));
     }
 
     // Exercise the PHP session's actual token reader through the web middleware,
@@ -1904,7 +2283,11 @@ mod php_session_tests {
                 });
             })
             .for_testing(env!("CARGO_MANIFEST_DIR"))
-            .with_envs([("SESSION_DRIVER", "memory"), ("CACHE_STORE", "memory"), ("QUEUE_CONNECTION", "sync")])
+            .with_envs([
+                ("SESSION_DRIVER", "memory"),
+                ("CACHE_STORE", "memory"),
+                ("QUEUE_CONNECTION", "sync"),
+            ])
             .create()
     }
 
