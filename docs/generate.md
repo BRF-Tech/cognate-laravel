@@ -13,8 +13,12 @@ cargo cognate generate path/to/app \
   --php-facts php-facts.json \
   --audit audit.json \
   --database pgsql:app_db --pg-schema public \
+  --php=8.4 \
   --out ../app-rust
 ```
+
+`--php` is the version your PHP app runs. Without it, a route whose result depends on the PHP version stays in PHP,
+when composer.json admits several versions ([Routes left to PHP](#routes-left-to-php)).
 
 Nothing the generator writes is accepted on its own word. A generated handler is a candidate
 until it passes the differential test against the PHP app ([diff.md](diff.md)); the report marks

@@ -122,8 +122,12 @@ cargo cognate generate /path/to/app \
   --php-facts php-facts.json \
   --audit audit/audit.json \
   --database sqlite:/path/to/database.sqlite \
+  --php=8.4 \
   --out ../app-rust
 ```
+
+`--php` is the version your PHP app runs. Without it, a route whose result depends on the PHP version stays in PHP,
+when composer.json admits several versions ([why](generate.md#routes-left-to-php)).
 
 For PostgreSQL, use `--database pgsql:<name>`, and for MySQL 8.4 `--database mysql:<name>`. Set
 `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` in the environment. MySQL has
@@ -258,7 +262,7 @@ Rust:
 ```sh
 cargo cognate generate app --php-facts php-facts.json --audit audit/audit.json \
   --database sqlite:app/database/database.sqlite \
-  --session php --name app-rust --out app-rust
+  --session php --php=8.4 --name app-rust --out app-rust
 (cd app-rust && cargo build --release)
 ```
 
@@ -267,7 +271,7 @@ Go:
 ```sh
 cargo cognate-go generate app --php-facts php-facts.json --audit audit/audit.json \
   --database sqlite:app/database/database.sqlite \
-  --session php --name app-go --out app-go
+  --session php --php=8.4 --name app-go --out app-go
 (cd app-go && go mod download github.com/brf-tech/cognate-laravel/go && go build -o app-go .)
 ```
 
@@ -275,7 +279,7 @@ Your own app on PostgreSQL or MySQL: write `--database pgsql:<name>` or `--datab
 DB_USERNAME=... DB_PASSWORD=...` in front of the command. Don't `export` them: the apps you start from
 this terminal would take them over their `.env`.
 
-`--session php` keeps the login, the forms' token and flash messages in PHP, so every app sees them.
+`--php` is the version `php -v` shows for the PHP app. `--session php` keeps the login, the forms' token and flash messages in PHP, so every app sees them.
 
 **When the command says `review`,** it couldn't prove from the code who may send a form, and an app that owns such a
 route answers `403` until you decide. Read `cognate/review.json` in the generated app. This writes its proposals to a file:

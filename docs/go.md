@@ -34,6 +34,7 @@ cargo cognate-go generate path/to/app \
   --php-facts php-facts.json \
   --audit audit.json \
   --database pgsql:app_db \
+  --php=8.4 \
   --out ../app-go
 
 cd ../app-go && go build ./...
