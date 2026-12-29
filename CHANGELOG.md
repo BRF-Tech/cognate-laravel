@@ -34,6 +34,9 @@ Generate again for what is below.
 - **JSON read before a write and used after it.** A stored number past a float's range, which PHP reads as `INF`, stopped
   the code where it was used, and after a write that was `501`. The app now looks for such a value as it reads the row,
   while PHP can still take the request over. So it does with arrays nested deeper than 256.
+- **What a loop did counts for its condition.** A `while` or `for` whose body wrote a row and whose condition, or step, then
+  read one only PHP can answer for got `501`. The route is PHP's from the start now. A `continue` or `break` alone no
+  longer counts as something done.
 - **`sync()`, `attach()`, `detach()` and `toggle()` count as writes** when the routes are chosen. A route that then read a
   row only PHP can answer for got `501` with the join rows written. It is PHP's from the start now.
 - **A value an `encrypted` cast can't decrypt, in Go.** It answered `501`, or left the route to PHP. The app now raises

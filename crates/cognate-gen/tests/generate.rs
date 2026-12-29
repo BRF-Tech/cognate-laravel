@@ -15317,6 +15317,132 @@ fn every_way_to_write_a_row_counts_before_a_stop() {
     assert_eq!(translated, 32, "{left:?}");
 }
 
+/// A loop's condition is asked again after its body, and what a round did before it went on or left the
+/// loop is done. PHP can't start over at the stored date the code reads then.
+#[test]
+fn what_a_loop_did_counts_where_it_goes_on() {
+    let write = "Skill::create(['name' => 'a']);";
+    let far = "Barge::query()->orderBy('id')->firstOrFail()->created_at";
+    let bodies = [
+        (
+            "nothing",
+            format!("while ({far} === null) {{ $n = $n + 1; }}"),
+            false,
+        ),
+        (
+            "whileLoop",
+            format!("while ({far} === null) {{ {write} }}"),
+            true,
+        ),
+        (
+            "onlyBefore",
+            format!("$read = {far}; while ($n < 2) {{ {write} $n = $n + 1; }}"),
+            false,
+        ),
+        (
+            "condition",
+            format!("for ($i = 0; {far} === null && $i < 9; $i++) {{ {write} }}"),
+            true,
+        ),
+        (
+            "step",
+            format!("for ($i = 0; $i < 2; $i += {far} === null ? 1 : 2) {{ {write} }}"),
+            true,
+        ),
+        (
+            "stepContinue",
+            format!(
+                "for ($i = 0; $i < 2; $i += {far} === null ? 1 : 2) {{ if ($i === 0) {{ {write} continue; }} }}"
+            ),
+            true,
+        ),
+        (
+            "whileContinue",
+            format!(
+                "while ({far} === null) {{ if ($n === 0) {{ {write} continue; }} $n = $n + 1; }}"
+            ),
+            true,
+        ),
+        (
+            "eachContinue",
+            format!(
+                "foreach (Skill::query()->get() as $skill) {{ if ($skill->id === 1) {{ {write} continue; }} $read = {far}; }}"
+            ),
+            true,
+        ),
+        (
+            "eachBreak",
+            format!(
+                "foreach (Skill::query()->get() as $skill) {{ if ($skill->id === 1) {{ {write} break; }} $n = $skill->id; }} $read = {far};"
+            ),
+            true,
+        ),
+        (
+            "onlyContinue",
+            format!(
+                "foreach (Skill::query()->get() as $skill) {{ if ($skill->id === 1) {{ continue; }} $read = {far}; }}"
+            ),
+            false,
+        ),
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("routes-app");
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    opts.app_dir = app.clone();
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    opts.php = Some((8, 4));
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+    let mut controller = String::from(
+        "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\Barge;\nuse App\\Models\\Skill;\n\nclass LoopController\n{\n",
+    );
+    let mut routes = Vec::new();
+    for (order, (name, body, _)) in bodies.iter().enumerate() {
+        controller.push_str(&format!(
+            "    public function {name}()\n    {{\n        $n = 0;\n        {body}\n\n        return response()->json(['n' => $n]);\n    }}\n\n"
+        ));
+        routes.push(serde_json::json!({
+            "domain": null, "method": "POST", "uri": format!("loop/{name}"), "name": null,
+            "action": format!("App\\Http\\Controllers\\LoopController@{name}"),
+            "middleware": [], "middleware_expanded": [], "wheres": {}, "defaults": [],
+            "path": "app/Http/Controllers/LoopController.php:9", "order": order,
+        }));
+    }
+    controller.push_str("}\n");
+    std::fs::write(
+        app.join("app/Http/Controllers/LoopController.php"),
+        controller,
+    )
+    .unwrap();
+    facts["laravel"]["routes"] = routes.into();
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    let report = cognate_gen::generate(&opts).unwrap().report;
+    let left = report.routes.php.expect("routes.php");
+    let mut bad = Vec::new();
+    for (name, _, phps) in &bodies {
+        let id = format!("POST loop/{name}");
+        let unit = report
+            .units
+            .iter()
+            .find(|u| u.id == format!("route:{id}"))
+            .unwrap();
+        let found = left.translated.iter().find(|r| r.route == id);
+        let far = found.is_some_and(|r| r.why.iter().any(|w| w.ends_with("a stored far date")));
+        let whole = unit.status != cognate_gen::report::Status::Forwarded;
+        if far != *phps || whole == *phps {
+            let whys = report
+                .units
+                .iter()
+                .filter(|u| u.id.ends_with(&format!("@{name}")));
+            let whys: Vec<_> = whys.flat_map(|u| &u.gaps).collect();
+            bad.push(format!("{name}: {whys:?}"));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
 /// The app marks the requests of the routes that may date a row twice, so a stop nothing foresaw
 /// hands over none of the others: a route that reads the date isn't in the list, wherever it does,
 /// and no route is when any code of the app compares or sorts by it.

@@ -14,7 +14,7 @@ use crate::body::console::ConsoleE;
 use crate::body::login::LoginE;
 use crate::body::session::SessionOp;
 use crate::body::walk::{Visit, each_call, each_call_in_stmts};
-use crate::body::worker::WorkerE;
+use crate::body::worker::{WorkerE, WorkerS};
 use crate::body::{E, S};
 use crate::ir::App;
 use crate::late::{self, Look, Step};
@@ -102,6 +102,7 @@ fn of_expr(e: &E) -> Option<Effect> {
 fn of_stmt(s: &S) -> Option<Effect> {
     match s {
         S::Update { .. } => Some(Effect::Row),
+        S::Worker(w) if jumps(w) => None,
         S::PackageCall { .. } | S::Worker(_) => Some(Effect::Now),
         S::SessionWrite(w) => w
             .ops
@@ -124,6 +125,11 @@ fn of_stmt(s: &S) -> Option<Effect> {
         },
         _ => None,
     }
+}
+
+/// Whether it goes to the end of the loop around it.
+fn jumps(w: &WorkerS) -> bool {
+    matches!(w, WorkerS::Continue | WorkerS::Break)
 }
 
 /// A body of a route, by the place it is written at.
@@ -157,12 +163,23 @@ struct Walk<'l, 'a> {
     left: BTreeMap<(String, State), State>,
 }
 
-/// Where a statement list goes on: the state after it, `None` where every path leaves it, and the
-/// state of those that do.
+/// Where a statement list goes on: the state after it, `None` where every path leaves it, the
+/// state of those that leave the code, and of those that go to the end of the loop around it.
 #[derive(Default)]
 struct Ends {
     on: Option<State>,
     out: Option<State>,
+    jump: Option<State>,
+}
+
+impl Ends {
+    fn or(self, other: Self) -> Self {
+        Self {
+            on: either(self.on, other.on),
+            out: either(self.out, other.out),
+            jump: either(self.jump, other.jump),
+        }
+    }
 }
 
 fn either(a: Option<State>, b: Option<State>) -> Option<State> {
@@ -190,36 +207,55 @@ impl<'a> Walk<'_, 'a> {
     }
 
     fn list(&mut self, source: &str, body: &[S], mut state: State, at: usize) -> Ends {
-        let mut out = None;
+        let mut left = Ends::default();
         for s in body {
             let ends = self.stmt(source, s, state, at);
-            out = either(out, ends.out);
-            match ends.on {
+            let on = ends.on;
+            left = left.or(Ends { on: None, ..ends });
+            match on {
                 Some(next) => state = next,
-                None => return Ends { on: None, out },
+                None => return left,
             }
         }
         Ends {
             on: Some(state),
-            out,
+            ..left
         }
     }
 
-    /// A body that runs any number of times.
-    fn again(&mut self, source: &str, body: &[S], state: State, at: usize) -> Ends {
-        let once = self.list(source, body, state, at);
-        let next = once.on.map_or(state, |s| s.or(state));
-        let twice = self.list(source, body, next, at);
+    /// A body that runs any number of times, and the condition PHP asks before each.
+    fn again(
+        &mut self,
+        source: &str,
+        test: Option<&E>,
+        body: &[S],
+        mut state: State,
+        at: usize,
+    ) -> Ends {
+        let mut out = None;
+        // What one round leaves is all another adds, so the second meets every state there is.
+        for _ in 0..2 {
+            state = test.map_or(state, |t| self.expr(source, t, state));
+            let ends = self.list(source, body, state, at);
+            out = either(out, ends.out);
+            let next = either(ends.on, ends.jump);
+            state = next.map_or(state, |s| s.or(state));
+        }
         Ends {
-            on: either(Some(next), twice.on),
-            out: either(once.out, twice.out),
+            on: Some(test.map_or(state, |t| self.expr(source, t, state))),
+            out,
+            jump: None,
         }
     }
 
     fn stmt(&mut self, source: &str, s: &S, state: State, at: usize) -> Ends {
         let on = |state| Ends {
             on: Some(state),
-            out: None,
+            ..Ends::default()
+        };
+        let out = |state| Ends {
+            out: Some(state),
+            ..Ends::default()
         };
         match s {
             S::If {
@@ -230,35 +266,27 @@ impl<'a> Walk<'_, 'a> {
                 let mut ends = Ends::default();
                 for (test, body) in branches {
                     state = self.expr(source, test, state);
-                    let branch = self.list(source, body, state, at);
-                    ends.on = either(ends.on, branch.on);
-                    ends.out = either(ends.out, branch.out);
+                    ends = ends.or(self.list(source, body, state, at));
                 }
-                let last = self.list(source, otherwise.as_deref().unwrap_or_default(), state, at);
-                Ends {
-                    on: either(ends.on, last.on),
-                    out: either(ends.out, last.out),
-                }
+                let last = otherwise.as_deref().unwrap_or_default();
+                ends.or(self.list(source, last, state, at))
             }
             S::ForEach { iter, body, .. } => {
                 let state = self.expr(source, iter, state);
-                self.again(source, body, state, at)
+                self.again(source, None, body, state, at)
             }
+            S::Worker(w) if jumps(w) => Ends {
+                jump: Some(state),
+                ..Ends::default()
+            },
             S::LetSome {
                 value, otherwise, ..
             } => {
                 let state = self.expr(source, value, state);
-                let none = self.list(source, otherwise, state, at);
-                Ends {
-                    on: either(Some(state), none.on),
-                    out: none.out,
-                }
+                on(state).or(self.list(source, otherwise, state, at))
             }
             S::InTenant { tenant, body } => self.elsewhere(source, Some(tenant), body, state, at),
-            S::Next => Ends {
-                on: None,
-                out: Some(self.link(at + 1, state)),
-            },
+            S::Next => out(self.link(at + 1, state)),
             S::NextInto { .. } => on(self.link(at + 1, state)),
             S::NotTranslated(_) => {
                 if state.done {
@@ -272,16 +300,10 @@ impl<'a> Walk<'_, 'a> {
             | S::ReturnUnit
             | S::ReturnValue(_)
             | S::ReturnCode(_)
-            | S::ReturnNextResponse(_) => Ends {
-                on: None,
-                out: Some(self.leaf(source, s, state)),
-            },
+            | S::ReturnNextResponse(_) => out(self.leaf(source, s, state)),
             S::App(a) => match &**a {
                 AppS::Return(_) | AppS::ReturnResponse(_) | AppS::ReturnVoid | AppS::Throw(_) => {
-                    Ends {
-                        on: None,
-                        out: Some(self.leaf(source, s, state)),
-                    }
+                    out(self.leaf(source, s, state))
                 }
                 AppS::InTenant { tenant, body } => {
                     self.elsewhere(source, Some(tenant), body, state, at)
@@ -321,26 +343,22 @@ impl<'a> Walk<'_, 'a> {
                 }
                 AppS::Try(t) => {
                     let body = self.list(source, &t.body, state, at);
-                    let caught = either(either(body.on, body.out), Some(state)).unwrap_or(state);
+                    let left = either(either(body.on, body.out), body.jump);
+                    let caught = left.map_or(state, |s| s.or(state));
                     if caught.done && t.catches.iter().any(|c| c.foreign_fails_closed) {
                         self.add(source, crate::open_stops::CATCH);
                     }
                     let mut ends = body;
                     for c in &t.catches {
-                        let one = self.list(source, &c.body, caught, at);
-                        ends.on = either(ends.on, one.on);
-                        ends.out = either(ends.out, one.out);
+                        ends = ends.or(self.list(source, &c.body, caught, at));
                     }
                     ends
                 }
                 AppS::ForEachJson(l) => {
                     let state = self.expr(source, &l.iter, state);
-                    self.again(source, &l.body, state, at)
+                    self.again(source, None, &l.body, state, at)
                 }
-                AppS::While { cond, body } => {
-                    let state = self.expr(source, cond, state);
-                    self.again(source, body, state, at)
-                }
+                AppS::While { cond, body } => self.again(source, Some(cond), body, state, at),
                 AppS::MustSome { body, .. } => self.list(source, body, state, at),
                 _ => on(self.leaf(source, s, state)),
             },
@@ -372,6 +390,7 @@ impl<'a> Walk<'_, 'a> {
         Ends {
             on: back(ends.on),
             out: back(ends.out),
+            jump: back(ends.jump),
         }
     }
 
