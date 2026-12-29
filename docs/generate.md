@@ -1723,10 +1723,11 @@ token), so `cargo cognate diff` never sees a `419` from it. `generate --diff` ma
 The note explains that a replay skips CSRF checks and points to the review site. The check
 itself is measured against the PHP app served outside a replay copy (below).
 
-**The session cookie's name** is `config('session.cookie')` of the PHP app as php-facts read it,
-in an app without the bridge and without `SESSION_COOKIE`. The generated `.env.example` sets
-`SESSION_COOKIE` to another name: while the PHP app still answers some routes of the domain, two
-sessions under one name would end each other. Take the line out once PHP answers none.
+**The session cookie's name** is the app's own: `app_rust_session`, or `app_go_session` in the Go app. Two sessions
+under one name would end each other, and a browser sends the PHP app and both generated apps the same cookies.
+`SESSION_COOKIE` names another, unless it is the name PHP's `config('session.cookie')` had when php-facts read it, as in
+PHP's own `.env`. `COGNATE_SESSION_COOKIE` is taken as it is: once PHP answers no route, set it to PHP's name if
+your clients look for that. Sessions without the bridge aren't shared, so a login in one app isn't one in the other.
 
 **The app's own session cookie beside the bridge** (`SESSION_COOKIE`, `app_rust_session`) is laravel-rust's
 framework session, kept apart from PHP's by design; PHP never sends it. The generated

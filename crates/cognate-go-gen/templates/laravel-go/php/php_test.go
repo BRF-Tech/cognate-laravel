@@ -5125,3 +5125,19 @@ func TestIntegersStopAtTheirEnd(t *testing.T) {
 		}()
 	}
 }
+
+// TestTheSessionCookieIsTheAppsOwn: PHP's name in PHP's `.env` isn't taken.
+func TestTheSessionCookieIsTheAppsOwn(t *testing.T) {
+	for _, c := range []struct{ set, own, want string }{
+		{"", "", "app_go_session"},
+		{"harbour-session", "", "app_go_session"},
+		{"boats", "", "boats"},
+		{"boats", "harbour-session", "harbour-session"},
+	} {
+		t.Setenv("SESSION_COOKIE", c.set)
+		t.Setenv("COGNATE_SESSION_COOKIE", c.own)
+		if got := OwnSessionCookie(config.ReadEnv(t.TempDir()), "harbour-session"); got != c.want {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+}

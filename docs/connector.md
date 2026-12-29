@@ -116,8 +116,8 @@ back, and the connector gives it to PHP. A multipart form, and a body the connec
 asking the app. The table marks these routes (`"input": true`); compile it again after you generate the apps.
 
 Each generated app needs `TRUSTED_PROXIES` set to the connector's address, the PHP app's `APP_KEY`
-and `COGNATE_BRIDGE_URL`. When both run, give each a `SESSION_COOKIE` of its own (by default the
-names differ): the cookie carries the app's own framework session, not the visitor's login.
+and `COGNATE_BRIDGE_URL`. The session cookies of the two apps have different names (`app_rust_session`, `app_go_session`), also with PHP's
+`SESSION_COOKIE` in `.env`: the cookie carries the app's own framework session, not the visitor's login.
 
 `php/tests/session/run.sh` runs the three layouts in CI (mode `connector`): one app with its login,
 forms and flash behind the real connector, with the routes shared out in six ways.

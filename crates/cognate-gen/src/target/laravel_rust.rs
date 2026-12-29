@@ -623,6 +623,14 @@ fn own_stores(app: &App) -> String {
     ] {
         let _ = writeln!(s, "/// {doc}\nconst {name}: bool = {value};");
     }
+    let _ = writeln!(
+        s,
+        "/// The PHP app's session cookie (`config('session.cookie')`), where php-facts has it.\npub(crate) const PHP_SESSION_COOKIE: Option<&str> = {};",
+        match &app.http.session_cookie {
+            Some(name) => format!("Some({})", lit(name)),
+            None => "None".to_owned(),
+        }
+    );
     s
 }
 
@@ -2426,7 +2434,7 @@ fn app_rs(app: &App) -> String {
         );
     }
     s.push_str(
-        "\n        // This app's own log, sessions and cache, whatever PHP's .env says (src/own_stores.rs).\n        .with_envs(crate::own_stores::log_channel())\n        .with_config(|config, env| {\n            let redis = env.get::<String>(\"REDIS_URL\").is_some_and(|url| !url.is_empty());\n            crate::own_stores::configure(config, redis);\n        })\n        .booted(|_| crate::own_stores::ready())",
+        "\n        // This app's own log, sessions and cache, whatever PHP's .env says (src/own_stores.rs).\n        .with_envs(crate::own_stores::log_channel())\n        .with_config(|config, env| {\n            let redis = env.get::<String>(\"REDIS_URL\").is_some_and(|url| !url.is_empty());\n            crate::own_stores::configure(config, redis);\n            config.session.cookie = crate::own_stores::session_cookie(|name| env.get::<String>(name));\n        })\n        .booted(|_| crate::own_stores::ready())",
     );
     s.push_str(&start_queue(app));
     if app.driver == Driver::Sqlite {
@@ -2464,13 +2472,6 @@ fn app_rs(app: &App) -> String {
     s.push_str(
         "\n        // PHP sends no X-Frame-Options or X-Content-Type-Options of its own.\n        .with_middleware(|middleware, _| {\n            middleware.remove::<laravel::http::middleware::SecurityHeaders>();\n        })",
     );
-    if let Some(name) = app.own_session_cookie() {
-        let _ = write!(
-            s,
-            "\n        // PHP's session cookie (`config('session.cookie')`), unless SESSION_COOKIE names another.\n        .with_config(|config, env| {{\n            if env.get::<String>(\"SESSION_COOKIE\").is_none() {{\n                config.session.cookie = {}.to_owned();\n            }}\n        }})",
-            lit(name)
-        );
-    }
     let php_input = carries_php_input(app);
     if php_input {
         // Prepended before the replay shim and the route claim are, so it runs after them and

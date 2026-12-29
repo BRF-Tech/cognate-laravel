@@ -137,16 +137,6 @@ pub struct App {
 }
 
 impl App {
-    /// The name the generated app's own session cookie has without `SESSION_COOKIE`: PHP's, so that a
-    /// client sees no other name once PHP answers nothing. `None` beside the bridge, where PHP's
-    /// session stays PHP's and a second cookie of its name would end it.
-    pub fn own_session_cookie(&self) -> Option<&str> {
-        if self.bridge.is_used() {
-            return None;
-        }
-        self.http.session_cookie.as_deref()
-    }
-
     /// The app as the Laravel Rust target registers its routes: [`App::rust_order`]'s route lists
     /// and dispatchers in place of the plain ones.
     pub fn in_php_order(&self) -> App {

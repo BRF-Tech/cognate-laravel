@@ -4,6 +4,8 @@ package apptests
 
 import (
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -99,5 +101,19 @@ func TestAPageHasPHPsHeadersAndSessionCookie(t *testing.T) {
 	}
 	if !slices.Contains(names, "app_go_session") || slices.Contains(names, "harbour-session") {
 		t.Errorf("the cookies are %v", names)
+	}
+}
+
+// The app's session files are its own, also in a directory it shares with PHP or the Rust app: each of them
+// deletes what it takes for expired there.
+func TestSessionFilesAreTheAppsOwn(t *testing.T) {
+	app := routesAppWith(t, func(*laravel.Options) { t.Setenv("SESSION_DRIVER", "file") })
+	app.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/flash/input", nil))
+	dir := app.Config().App.StoragePath("framework")
+	if files, _ := filepath.Glob(filepath.Join(dir, "cognate_go_sessions", "*")); len(files) != 1 {
+		t.Errorf("the app's directory has %v", files)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "sessions")); err == nil {
+		t.Error("the app wrote to PHP's directory")
 	}
 }
