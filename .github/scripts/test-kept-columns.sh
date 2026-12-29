@@ -26,6 +26,10 @@ export KEPT_BLANK=
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$work/target}"
 laravel=$work/laravel
 composer create-project --no-interaction --no-progress --no-scripts --prefer-dist laravel/laravel "$laravel" '^13.0'
+# KEPT_LARAVEL: another release than the newest one. A generated application answers as its own Laravel.
+[[ -z ${KEPT_LARAVEL:-} ]] || (cd "$laravel" && composer require --no-interaction --no-progress --no-scripts --quiet \
+    --with-all-dependencies "laravel/framework:$KEPT_LARAVEL")
+(cd "$laravel" && composer show --no-interaction laravel/framework | grep '^versions')
 rm -f "$laravel/.env"
 cp -a "$here/app/." "$laravel/"
 cp "$here/bootstrap.php" "$laravel/bootstrap/app.php"
@@ -69,7 +73,7 @@ serve() {
     return "$status"
 }
 failed=0
-for round in sqlite pgsql sqlite-handler pgsql-handler sqlite-berlin pgsql-berlin; do
+for round in ${KEPT_ROUNDS:-sqlite pgsql sqlite-handler pgsql-handler sqlite-berlin pgsql-berlin}; do
     cp "$here/bootstrap.php" "$laravel/bootstrap/app.php"
     export ASK_PART=
     if [[ $round == *handler ]]; then
@@ -140,6 +144,9 @@ for round in sqlite pgsql sqlite-handler pgsql-handler sqlite-berlin pgsql-berli
         grep '^501' "$out/$target.txt" | cut -c1-200 | head -60 || :
         grep '^BY' "$out/$target.txt"
         grep '^SCORE' "$out/$target.txt" || failed=1
+        # Each of these is answered, whatever the release says.
+        [[ $round == *handler ]] || jq -e '[.[] | select(.case | test("^(GET (releases|told)/|POST releases/(words|lists) )")) | .code]
+            | length == 17 and all(. != 501)' "$out/$target.json" > /dev/null || { echo "WRONG $round-$target: a missing model or a list's rules"; failed=1; }
         # What fails in PHP too is an error, not a 501, with or without the handler.
         jq -e '[.[] | select(.case | startswith("GET lanterns/3/iso ")) | .code] == [500]' "$out/$target.json" > /dev/null \
             || { echo "WRONG $round-$target: an error of the action isn't a 500"; failed=1; }

@@ -49,6 +49,9 @@ pub struct ServedDisk {
     /// The app's Laravel refuses an `expires` that isn't a string; earlier releases compare it to
     /// the time, which PHP says is never past an array.
     pub expires_must_be_text: bool,
+    /// The app's Laravel takes one `expires` in the raw query string, of digits alone, and refuses
+    /// any other (since 13.50, and in 12 since 12.79).
+    pub expires_once: bool,
 }
 
 /// `ServeFile::__invoke()`.
@@ -278,6 +281,12 @@ fn has_correct_signature(
 /// `! ($expires && Carbon::now()->getTimestamp() > $expires)`. An array `expires` fails since
 /// Laravel 13.7; before, it is never past: PHP orders an array after any number.
 fn signature_has_not_expired(disk: &ServedDisk, query: &str) -> bool {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    if disk.expires_once {
+        return expires_once(query, now);
+    }
     let mut expires = query_value(query, "expires");
     if expires.is_none() && disk.expires_fallback {
         // `HeaderUtils::parseQuery($request->getQueryString())`: the value as sent, untrimmed.
@@ -291,10 +300,24 @@ fn signature_has_not_expired(disk: &ServedDisk, query: &str) -> bool {
     if expires.is_empty() || expires == "0" {
         return true;
     }
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64);
     !php_int_greater_than_string(now, &expires)
+}
+
+/// `signatureHasNotExpired()` since Laravel 13.50: `parse_str()` of each part of the raw query
+/// string finds `expires` never, or once and as digits (`ctype_digit()`) that aren't past. `(int)`
+/// of more digits than an int has is the largest one.
+fn expires_once(query: &str, now: i64) -> bool {
+    let mut sent = query.split('&').filter_map(parameter).filter(|p| p.name == "expires");
+    match (sent.next(), sent.next()) {
+        (None, _) => true,
+        (Some(only), None) => {
+            !only.array
+                && !only.value.is_empty()
+                && only.value.bytes().all(|b| b.is_ascii_digit())
+                && now <= only.value.parse().unwrap_or(i64::MAX)
+        }
+        _ => false,
+    }
 }
 
 /// PHP 8's `$int > $string`: numeric strings compare as numbers, others as strings.
@@ -341,30 +364,43 @@ enum Value {
     Array,
 }
 
-/// `$request->query($name)` as PHP fills `$_GET` from the raw query string (`+` and `%XX`
-/// decoded, spaces and dots in names read as `_`, the last value winning), after Laravel's
+/// One part of a query string as `parse_str()` reads it.
+struct Parameter {
+    /// Before a `[`.
+    name: String,
+    array: bool,
+    value: String,
+}
+
+/// `+` and `%XX` decoded, spaces and dots in names read as `_`; none for an empty part.
+fn parameter(pair: &str) -> Option<Parameter> {
+    if pair.is_empty() {
+        return None;
+    }
+    let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+    let key = urldecode(k);
+    let key = key.trim_start_matches(' ');
+    let (base, array) = match key.find('[') {
+        Some(i) if key[i..].contains(']') => (&key[..i], true),
+        _ => (key, false),
+    };
+    Some(Parameter {
+        name: base.chars().map(|c| if c == ' ' || c == '.' { '_' } else { c }).collect(),
+        array,
+        value: urldecode(v),
+    })
+}
+
+/// `$request->query($name)` as PHP fills `$_GET` from the raw query string ([`parameter`], the
+/// last value winning), after Laravel's
 /// global `TrimStrings` and `ConvertEmptyStringsToNull` middleware.
 fn query_value(query: &str, name: &str) -> Option<Value> {
     let mut found = None;
-    for pair in query.split('&') {
-        if pair.is_empty() {
-            continue;
-        }
-        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-        let key = urldecode(k);
-        let key = key.trim_start_matches(' ');
-        let (base, array) = match key.find('[') {
-            Some(i) if key[i..].contains(']') => (&key[..i], true),
-            _ => (key, false),
-        };
-        let base: String = base.chars().map(|c| if c == ' ' || c == '.' { '_' } else { c }).collect();
-        if base != name {
-            continue;
-        }
-        found = if array {
+    for sent in query.split('&').filter_map(parameter).filter(|p| p.name == name) {
+        found = if sent.array {
             Some(Value::Array)
         } else {
-            let value = crate::php::trimmed(name, &urldecode(v)).to_owned();
+            let value = crate::php::trimmed(name, &sent.value).to_owned();
             (!value.is_empty()).then_some(Value::Str(value))
         };
     }
@@ -703,4 +739,35 @@ fn extension_type(extension: &str) -> Option<&'static str> {
         "php" => "application/x-httpd-php",
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod expires_tests {
+    use super::*;
+
+    /// `signatureHasNotExpired()` of Laravel 13.50 at the second 1700000000.
+    #[test]
+    fn a_signed_url_expires_once_and_in_digits() {
+        for (query, valid) in [
+            ("", true),
+            ("a=1&&b", true),
+            ("expires=1700000000", true),
+            ("expires=1700000000&signature=x", true),
+            ("expires=1699999999", false),
+            ("expires=99999999999999999999", true),
+            ("expires=1700000001&expires=1700000001", false),
+            ("expires=1700000001&%65xpires=1700000001", false),
+            ("expires[]=1700000001", false),
+            ("expires[a]=1700000001&expires=1700000001", false),
+            ("expires=", false),
+            ("expires", false),
+            ("expires=0", false),
+            ("expires=%201700000001", false),
+            ("expires=1700000001.5", false),
+            ("expires=%2B1700000001", false),
+            ("expires=never", false),
+        ] {
+            assert_eq!(expires_once(query, 1_700_000_000), valid, "{query}");
+        }
+    }
 }

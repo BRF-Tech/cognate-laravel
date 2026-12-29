@@ -7,6 +7,16 @@ mod tests {
     use laravel::axum::http::Method;
     use laravel::http::Response;
 
+    /// `tags.*` over a list with a list in it: Laravel 13.50 keeps the input's order, earlier ones
+    /// put the items that hold keys last.
+    #[test]
+    fn a_star_opens_in_the_order_of_the_apps_laravel() {
+        let data = serde_json::json!({ "tags": ["a", ["b"], "c", []] });
+        let Value::Object(data) = data else { unreachable!() };
+        assert_eq!(open("tags.*", &data, true).unwrap(), ["tags.0", "tags.1", "tags.2", "tags.3"]);
+        assert_eq!(open("tags.*", &data, false).unwrap(), ["tags.0", "tags.2", "tags.3", "tags.1"]);
+    }
+
     // PHP counterparts: an authorized request validates name as required|string|in:A,B,
     // or display-name as nullable|string. Return only the submitted value.
     #[laravel::input]

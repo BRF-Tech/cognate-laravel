@@ -86,6 +86,19 @@ foreach (['ada', '7'] as $id) {
 foreach (['a', '5', '', 5, 0, -7, 1.5, 10.0, 1e25, 0.1, true, false, null, ['a'], []] as $name) {
     foreach (['loose', 'loose/returned', 'loose/returnedOrNull', 'strict', 'strict/returned', 'strict/returnedOrNull'] as $x) { $cases[] = ['POST', $x, ['sent' => json_encode(['name' => $name], JSON_PRESERVE_ZERO_FRACTION)]]; }
 }
+// What Laravel answers in another way since 13.50.
+foreach (['1/bound', '9/bound', 'x/bound', '1/found', '9/found', 'a/first', 'gone/first', '1/caught', '9/caught'] as $path) {
+    $cases[] = ['GET', "releases/$path", null];
+}
+$cases[] = ['GET', 'told/1', null];
+$cases[] = ['GET', 'told/9', null];
+foreach ([['one', 'two'], ['long', ['x'], 'longer'], [['x'], 'long', [], ['y' => 'z'], 5], ['a' => 'long', 'b' => ['x'], 'c' => null]] as $words) {
+    $cases[] = ['POST', 'releases/words', ['words' => $words]];
+    $cases[] = ['POST', 'releases/lists', ['words' => $words]];
+}
+foreach (['2026-01-02', '2026-01-03'] as $to) {
+    $cases[] = ['POST', 'releases/days', ['days' => [['from' => '2026-01-02', 'to' => $to]]]];
+}
 // The last day a date column is given: what an application writes for "never".
 $cases[] = ['GET', 'leases', null];
 foreach ([1, 2, 3] as $id) {

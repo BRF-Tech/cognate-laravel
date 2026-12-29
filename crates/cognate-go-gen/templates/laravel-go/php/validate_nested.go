@@ -39,9 +39,13 @@ func (v *validator) explode() {
 	}
 }
 
+// WildcardsInOrder: the app's Laravel (php-facts) keeps the input's order for a rule key that ends
+// with `*` (since 13.50, and in 12 since 12.79).
+var WildcardsInOrder bool
+
 // expand is explodeWildcardRules(): the input's keys a key with `*` stands for, and the ones its
-// elements lack. An element that is an array itself comes after the others when the key ends with
-// `*`, as in PHP.
+// elements lack. Before WildcardsInOrder, an element that is an array itself comes after the
+// others when the key ends with `*`.
 func (v *validator) expand(pattern string) []string {
 	parts := strings.Split(pattern, ".")
 	wild := slices.Index(parts, "*")
@@ -75,7 +79,7 @@ func (v *validator) expand(pattern string) []string {
 					stop("an input key with a dot or a `*` under the validation key " + pattern)
 				}
 			}
-			if children, isArray := asObject(value); isArray && len(children) > 0 {
+			if children, isArray := asObject(value); !WildcardsInOrder && isArray && len(children) > 0 {
 				arrays = append(arrays, key)
 			} else {
 				keys = append(keys, key)

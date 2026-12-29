@@ -66,6 +66,9 @@ type ServedDisk struct {
 	// ExpiresMustBeText: the app's Laravel refuses an `expires` that isn't a string; earlier
 	// releases compare it to the time, which PHP says is never past an array.
 	ExpiresMustBeText bool
+	// ExpiresOnce: the app's Laravel takes one `expires` in the raw query string, of digits
+	// alone, and refuses any other (since 13.50, and in 12 since 12.79).
+	ExpiresOnce bool
 }
 
 // RawBody leaves a route's body unread by Laravel Go's input parsing, so ReceiveFile stores
@@ -339,6 +342,9 @@ func correctSignature(disk ServedDisk, app config.App, rawPath, rawQuery string)
 // the request's clock, as Carbon::setTestNow() freezes it for a replayed request. Later releases
 // refuse an `expires` that is an array first.
 func signatureNotExpired(ctx context.Context, disk ServedDisk, rawQuery string) bool {
+	if disk.ExpiresOnce {
+		return expiresOnce(ctx, rawQuery)
+	}
 	expires, found := cleanQuery(rawQuery).Get("expires")
 	if (!found || expires == nil) && disk.ExpiresFallback {
 		// HeaderUtils::parseQuery($request->getQueryString()): the value as sent, untrimmed.
@@ -364,6 +370,28 @@ func signatureNotExpired(ctx context.Context, disk ServedDisk, rawQuery string) 
 	}
 
 	return !intGreaterThanString(now, Str(expires))
+}
+
+// expiresOnce is signatureHasNotExpired() since Laravel 13.50: parse_str() of each part of the raw
+// query string finds `expires` never, or once and as digits (ctype_digit()) that aren't past.
+// (int) of more digits than an int has is the largest one.
+func expiresOnce(ctx context.Context, rawQuery string) bool {
+	var sent []any
+	for _, part := range strings.Split(rawQuery, "&") {
+		if value, has := ParseStr(part).Get("expires"); has {
+			sent = append(sent, value)
+		}
+	}
+	if len(sent) == 0 {
+		return true
+	}
+	text, isText := sent[0].(string)
+	if len(sent) > 1 || !isText || text == "" || strings.Trim(text, "0123456789") != "" {
+		return false
+	}
+	at, err := strconv.ParseInt(text, 10, 64)
+
+	return err != nil || Now(ctx).Unix() <= at
 }
 
 // intGreaterThanString is PHP 8's `$int > $string`: a numeric string compares as a number,

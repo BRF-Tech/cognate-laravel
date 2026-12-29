@@ -1986,7 +1986,11 @@ fn replaced(s: &str, old: &str, new: &str) -> String {
 
 fn errors_rs(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
-    s.push_str(include_str!("../../templates/laravel-rust/errors.rs"));
+    s.push_str(&laravel_rule(
+        include_str!("../../templates/laravel-rust/errors.rs"),
+        "MISSING_MODEL_HIDDEN",
+        app.laravel_rules.missing_model_hidden,
+    ));
     if !app.services.is_empty() {
         s.push_str(ERRORS_PHP_RT);
         s.push_str(&php_classes_fn());
@@ -4358,6 +4362,12 @@ fn rules_rs(app: &App) -> String {
         .cloned()
         .collect();
     let mut rules = include_str!("../../templates/laravel-rust/rules.rs").to_owned();
+    for (name, holds) in [
+        ("WILDCARDS_IN_ORDER", app.laravel_rules.wildcards_in_order),
+        ("DATE_EQUALS_DEPENDS", app.laravel_rules.date_equals_depends),
+    ] {
+        rules = laravel_rule(&rules, name, holds);
+    }
     if mysql {
         rules = rules.replace(ROWS, MYSQL_ROWS);
     }
@@ -4387,6 +4397,13 @@ fn rules_rs(app: &App) -> String {
         include_str!("../../templates/laravel-rust/rules_data.rs"),
         include_str!("../../templates/laravel-rust/rules_tests.rs"),
     )
+}
+
+/// `text` with its constant `name`, which says how the app's Laravel answers.
+fn laravel_rule(text: &str, name: &str, holds: bool) -> String {
+    let from = format!("const {name}: bool = false;");
+    assert_eq!(text.matches(&from).count(), 1, "{name}");
+    text.replace(&from, &format!("const {name}: bool = {holds};"))
 }
 
 fn input_module(m: &InputModule, lines: Option<&str>) -> String {

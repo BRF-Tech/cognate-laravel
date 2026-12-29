@@ -1134,11 +1134,12 @@ differ. The generator writes the handlers itself instead (`src/http/handlers/sto
   later the query string only, and later releases also read `expires` from the raw query string
   when the cleaned one has none. The generator reads the app's
   `vendor/laravel/framework` and writes the rules it finds (the report's handler unit says
-  which); without `vendor/` it writes Laravel 13.45's;
+  which); without `vendor/` it writes Laravel 13.45's, and reads `expires` as php-facts' release does;
 - an array where the URL has text (`signature[]=x`, `expires[a]=1`) isn't a valid URL since Laravel
   13.7, so it answers 404 or 403 as below. Earlier releases cast the signature, which answers 500
   (the last 12.x releases don't), and take an array `expires` for a time to come. The generated
-  code does what the app's `vendor/` does. An array `upload` is false in every release. The `signed`
+  code does what the app's `vendor/` does. Since 13.50 `expires` is there once and digits alone,
+  or the URL isn't valid. An array `upload` is false in every release. The `signed`
   middleware is Laravel Rust's: it answers 403 to such a URL whatever the release;
 - a bad, expired or missing signature answers 404 when `APP_ENV` is `production` and 403
   otherwise (`abort_unless(..., $isProduction ? 404 : 403)`);
@@ -4200,11 +4201,28 @@ so the generated code binds it once before the query takes it in its column's fo
 as given (`crate::php::model_ids`: route text `09` stays `09`, `true` is `1`, `false` and `""`
 leave a trailing space); `null` (`findOrFail(null)`, a null filter value on a NOT NULL column)
 and `firstOrFail()` have no ids. A `catch` sees that exception and its message, and uncaught it is
-Laravel's 404 with the same text, the body PHP answers. A list of keys answers 501 before the
+Laravel's 404 with the same text, or with `Not Found` ([the release](#what-follows-the-laravel-release)
+says which), the body PHP answers. A list of keys answers 501 before the
 query. The Go target raises the same (`php.ModelNotFound`, `php.QueryFindOrFail` with the key as
 given). Both runtimes' tests carry the messages PHP wrote
 ([`php/tests/fixtures/model-not-found.json`](../php/tests/fixtures/model-not-found.json), the
 example app's `ModelNotFoundTest`).
+
+#### What follows the Laravel release
+
+Some answers changed within a major. The generated app has the ones of the release php-facts recorded
+(`generator.laravel`), which is the installed one:
+
+| | since | before |
+|---|---|---|
+| a model that isn't found, with `APP_DEBUG` off: the 404's JSON, and what the app's `render` callbacks and error views read. A `catch` in the app sees the model's own message in every release | 13.50: `Not Found` | `No query results for model [App\Models\Packet] 9` |
+| the items of a rule key that ends in `*` (`tags.*`), in the errors and in `validated()` | 13.50, and 12.x after 12.78: in the order they were sent | the ones that are lists with something in them come last |
+| `date_equals` with a `*` in its argument (`date_equals:days.*.from`) | 13.50: the item's own field, which isn't translated (501) | a field of that name, so no date |
+| `expires` in a signed URL of a served disk, read from `vendor/` where it is there | 13.50, and 12.x after 12.78: once, and digits alone, or the URL isn't valid | [served disks](#served-disks) |
+
+Facts that name no release give the older answers and a warning. After an upgrade of Laravel the
+generators stop until the facts are collected again, because `composer.lock` has changed
+([Sources](php-facts.md#sources)).
 
 **Model events and observers.** A write runs the observers PHP runs, in PHP's order (Laravel 13
 `Model::save`, `performInsert`, `performUpdate`, `incrementOrDecrement`): `create()` fires

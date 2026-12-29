@@ -4086,7 +4086,7 @@ fn storage_go(app: &App) -> String {
         let routes: Vec<String> = d.routes.iter().map(|r| format!("`{r}`")).collect();
         let _ = write!(
             s,
-            "\n// {var} is the `{}` disk{}: {}.\nvar {var} = php.ServedDisk{{Name: {}, URI: {}, Root: {}, Public: {}, UploadFromInput: {}, ExpiresFallback: {}, SignatureMustBeText: {}, ExpiresMustBeText: {}}}\n\n// {serve} is ServeFile for the `{}` disk.\nfunc {serve}(r *web.Request, _ []string) *web.Response {{\n\treturn php.ServeFile({var}, r)\n}}\n\n// {receive} is ReceiveFile for the `{}` disk.\nfunc {receive}(r *web.Request, _ []string) *web.Response {{\n\treturn php.ReceiveFile({var}, r)\n}}\n",
+            "\n// {var} is the `{}` disk{}: {}.\nvar {var} = php.ServedDisk{{Name: {}, URI: {}, Root: {}, Public: {}, UploadFromInput: {}, ExpiresFallback: {}, SignatureMustBeText: {}, ExpiresMustBeText: {}, ExpiresOnce: {}}}\n\n// {serve} is ServeFile for the `{}` disk.\nfunc {serve}(r *web.Request, _ []string) *web.Response {{\n\treturn php.ServeFile({var}, r)\n}}\n\n// {receive} is ReceiveFile for the `{}` disk.\nfunc {receive}(r *web.Request, _ []string) *web.Response {{\n\treturn php.ReceiveFile({var}, r)\n}}\n",
             d.name,
             if d.public { " (visibility public)" } else { "" },
             routes.join(", "),
@@ -4098,6 +4098,7 @@ fn storage_go(app: &App) -> String {
             d.expires_fallback,
             d.signature_must_be_text,
             d.expires_must_be_text,
+            d.expires_once,
             d.name,
             d.name,
         );
@@ -4504,6 +4505,16 @@ fn bootstrap(
     // PHP's isJson() by the app's Laravel major (php/input.go IsJSON); unknown without it.
     if let Some(major) = app.laravel_major {
         let _ = writeln!(s, "\tphp.LaravelMajor = {major}");
+    }
+    let rules = &app.laravel_rules;
+    for (name, holds) in [
+        ("MissingModelHidden", rules.missing_model_hidden),
+        ("WildcardsInOrder", rules.wildcards_in_order),
+        ("DateEqualsDepends", rules.date_equals_depends),
+    ] {
+        if holds {
+            let _ = writeln!(s, "\tphp.{name} = true");
+        }
     }
     if !app.http.trim_except.is_empty() {
         let keys: Vec<String> = app.http.trim_except.iter().map(|k| quote(k)).collect();

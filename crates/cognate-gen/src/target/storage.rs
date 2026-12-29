@@ -28,7 +28,7 @@ pub fn module(app: &App) -> String {
         let f = crate::names::ident(&d.name);
         let _ = writeln!(
             s,
-            "/// The `{name}` disk{public}: {routes}.\npub const {konst}: ServedDisk = ServedDisk {{\n    name: {lname},\n    uri: {uri},\n    root: {root},\n    public: {p},\n    upload_from_input: {ui},\n    expires_fallback: {ef},\n    signature_must_be_text: {st},\n    expires_must_be_text: {et},\n}};\n\n/// `ServeFile` for the `{name}` disk.\npub async fn serve_{f}(request: Request) -> laravel::Result<Response> {{\n    serve_file(&{konst}, request).await\n}}\n\n/// `ReceiveFile` for the `{name}` disk.\npub async fn receive_{f}(request: Request) -> laravel::Result<Response> {{\n    receive_file(&{konst}, request).await\n}}\n",
+            "/// The `{name}` disk{public}: {routes}.\npub const {konst}: ServedDisk = ServedDisk {{\n    name: {lname},\n    uri: {uri},\n    root: {root},\n    public: {p},\n    upload_from_input: {ui},\n    expires_fallback: {ef},\n    signature_must_be_text: {st},\n    expires_must_be_text: {et},\n    expires_once: {eo},\n}};\n\n/// `ServeFile` for the `{name}` disk.\npub async fn serve_{f}(request: Request) -> laravel::Result<Response> {{\n    serve_file(&{konst}, request).await\n}}\n\n/// `ReceiveFile` for the `{name}` disk.\npub async fn receive_{f}(request: Request) -> laravel::Result<Response> {{\n    receive_file(&{konst}, request).await\n}}\n",
             name = d.name,
             public = if d.public { " (visibility public)" } else { "" },
             routes = d
@@ -45,6 +45,7 @@ pub fn module(app: &App) -> String {
             ef = d.expires_fallback,
             st = d.signature_must_be_text,
             et = d.expires_must_be_text,
+            eo = d.expires_once,
         );
     }
     s.push_str(RUNTIME);

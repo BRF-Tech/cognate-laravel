@@ -50,6 +50,10 @@ package and the Go module share one version.
   package.
 - **`SESSION_CONNECTION`** with the name of a Redis connection only PHP has stopped the Go app's start.
 - **`APP_ENV=testing`** turned off the check for the app's own tables, so the first page failed instead of the start.
+- **Laravel 13.50** answers a few requests in another way, and the apps now answer as the release your facts were collected with. With `APP_DEBUG`
+  off, a model that isn't found is `Not Found`, no longer the name of its class and its key. The errors of a rule for a list's items
+  (`tags.*`) come in the order they were sent, and a signed file URL takes one `expires`. After you upgrade Laravel, collect the facts and generate
+  again. [What follows the release](docs/generate.md#what-follows-the-laravel-release).
 - **A table of PHP's called `cognate_cache`** (or another name the apps use) was taken for the app's own and left out
   without a word. The generator now stops and names any whose columns aren't exactly the app's.
 

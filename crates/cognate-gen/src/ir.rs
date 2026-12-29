@@ -99,6 +99,8 @@ pub struct App {
     /// The app's Laravel major, when the facts name it: PHP's `isJson()` differs between majors
     /// (`src/http/php_input.rs`).
     pub laravel_major: Option<u64>,
+    /// What the app's Laravel answers in another way since a release of its major.
+    pub laravel_rules: crate::laravel_rules::LaravelRules,
     /// How the app's PHP versions round a float; `None` when they don't settle it and nothing
     /// rounds (`src/php_round.rs`).
     pub rounding: Option<crate::php_range::Rounding>,
@@ -627,6 +629,8 @@ pub struct ServedDisk {
     /// The app's Laravel refuses an `expires` that isn't a string, where earlier releases compare
     /// it to the time.
     pub expires_must_be_text: bool,
+    /// The app's Laravel takes one `expires` of digits alone, and refuses any other.
+    pub expires_once: bool,
 }
 
 /// A `Route::redirect('/from', '/to', $status)` route: its handler answers as PHP's
