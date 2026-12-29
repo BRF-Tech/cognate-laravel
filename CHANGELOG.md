@@ -7,13 +7,16 @@ package and the Go module share one version.
 
 ### Upgrading from 0.1.0-beta.2
 
-- **Collect the facts again before you generate**, and generate the apps again.
+- **Collect the facts again before you generate**, and generate the apps again. `generate` and `connector-table` now
+  stop when the PHP app has changed since its php-facts were collected, and name the files. 0.1.0-beta.2 took old
+  facts without a word: a route that got `->middleware('auth')` since was still answered without a login. Until you
+  upgrade, run `cognate-facts` before every generation. Facts of an older version have no hashes, and only give a
+  warning. [What counts as a change](docs/php-facts.md#sources).
 - **Visitors of an app without the bridge get a new session once.** Its session cookie is now `app_rust_session` or
   `app_go_session`, also where PHP's `.env` names PHP's cookie. With `COGNATE_SESSION_COOKIE` it keeps the name
   you give it. Sessions in files move to a directory of their own, so those start again with any name.
 - **Queues with names that start with `go:` or `rust:`:** in Redis the Rust app puts `rust:` before them now. Empty such a
   queue with the old version first, its delayed and failed jobs too: [the steps](docs/generate.md#queues-named-go-or-rust).
-
 - **A Go app with a `database` queue and a character in `COGNATE_QUEUE_PREFIX` that isn't a letter, a digit or `_`:** its four tables
   have other names now, `acme_go_jobs` for `acme:go_jobs`. Stop the app and its workers and rename them, before you start the new version:
   `…jobs`, `…failed_jobs`, `…job_batches` and `…job_batch_jobs`. The jobs in them stay. `migrate` doesn't make them again.
