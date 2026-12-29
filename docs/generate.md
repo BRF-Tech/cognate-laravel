@@ -1726,7 +1726,8 @@ itself is measured against the PHP app served outside a replay copy (below).
 **The session cookie's name** is the app's own: `app_rust_session`, or `app_go_session` in the Go app. Two sessions
 under one name would end each other, and a browser sends the PHP app and both generated apps the same cookies.
 `SESSION_COOKIE` names another, unless it is the name PHP's `config('session.cookie')` had when php-facts read it, as in
-PHP's own `.env`. `COGNATE_SESSION_COOKIE` is taken as it is: once PHP answers no route, set it to PHP's name if
+PHP's own `.env`. PHP makes its name of `APP_NAME`: where that gives the app's own, as with `App Go`, the app's is
+`app_go_session_cognate` (`app_rust_session_cognate`). `COGNATE_SESSION_COOKIE` is taken as it is: once PHP answers no route, set it to PHP's name if
 your clients look for that. Neither app can see another's settings: give the Rust and the Go app different names if you
 name them, and run php-facts again when PHP's own name changes. Sessions without the bridge aren't shared, so a login in one app isn't one in the other.
 
@@ -3990,7 +3991,8 @@ the generated app never uses PHP's `sessions`, `cache` and `cache_locks` for its
   `CACHE_STORE=database` its `queue:work` doesn't; both name that command. They are on the default database connection:
   `SESSION_TABLE`, `SESSION_CONNECTION` and the `DB_CACHE_*` settings are PHP's. With `SESSION_DRIVER=redis` a
   `SESSION_CONNECTION` of `default` or `cache` counts, as both frameworks have these two; for any other it is `default`.
-- PHP can't have a table of one of these names: the generator stops and names it.
+- PHP can't have a table of one of these names. The generator takes one for the app's own only when its columns are
+  those `migrate` makes, by name, type and order, and stops and names it otherwise.
 - With `SESSION_DRIVER=file` they are in `storage/framework/cognate_sessions` and `cognate_go_sessions`, not in PHP's
   `sessions`.
 - **With [PHP's session on the `web` routes](#phps-session-and-csrf-check-on-the-web-routes)** the framework's own
@@ -3999,10 +4001,19 @@ the generated app never uses PHP's `sessions`, `cache` and `cache_locks` for its
   version has its rows there. So the last batch may be a generated app's: `php artisan migrate:rollback` then finds
   nothing of PHP's to undo. Name PHP's own batch, as in `php artisan migrate:rollback --batch=3`;
   `php artisan migrate:status` shows the numbers.
-- **Two `migrate`s at once wait for each other,** of one app or of both: on PostgreSQL and MySQL through a lock on the
-  server, for which `DB_MAX_CONNECTIONS` must be 2 or more, and on SQLite through a file beside the database
-  (`….cognate-migrate`, which stays there). PHP's `artisan migrate` takes no such lock: run it before theirs. So does a
-  database that isn't there yet, which the first `migrate` makes: make it before you start several.
+- **Two `migrate`s at once wait for each other,** of one app or of both, on PostgreSQL and MySQL: `migrate` and
+  `migrate:fresh` hold a lock on the server until they end, on one connection more than the app's own. `migrate:fresh`
+  looks for PHP's tables with the lock held. A `migrate` that can't take the lock doesn't run, and one whose lock is
+  lost, because its connection broke, stops with an error. Laravel Go needs `DB_MAX_CONNECTIONS` of 2 or more.
+  Without a lock run:
+  - PHP's `artisan migrate`: run it before theirs.
+  - The first `migrate` on a server without the database, which it makes: make it yourself before you start several.
+  - `db:seed`.
+- **On SQLite run one `migrate` at a time where you can.** The Rust app locks a file beside the database
+  (`….cognate-migrate`, which stays there), so two of its own wait for each other on one machine. On NFS and other network
+  file systems, or from containers that don't share the file system's locks, that isn't certain. The Go app takes no
+  lock: Laravel Go looks at `migrations` again in each migration's transaction, so none runs twice, but a
+  `migrate:fresh` beside another `migrate` isn't kept apart.
 - **The framework's queue commands** (`queue:clear`, `queue:flush`, `queue:work`) never reach PHP's jobs. An app
   that sends no jobs has only the `sync` and `discard` connections, and one that does has its own tables and keys
   for `database` and `redis`. PHP's `sqs` and `beanstalkd` aren't there.
@@ -4033,9 +4044,21 @@ name itself is hashed, not its slug: every process of the app needs the same `AP
 
 - `COGNATE_QUEUE_PREFIX` takes the place of all that, as it is: end it with a `:`, and give each PHP app on the
   Redis database its own. The Go app's names have `go:` after it, so the Rust and the Go app of one PHP app can have
-  the same. A queue that PHP itself names `go:…` or `rust:…` has `rust:` before that name in the Rust app. With a character other than ASCII letters, digits and `-_.:` a job of the `redis`
+  the same. A queue that PHP itself names `go:…` or `rust:…` has `rust:` before that name in the Rust app
+  ([upgrading](#queues-named-go-or-rust)). With a character other than ASCII letters, digits and `-_.:` a job of the `redis`
   queue is a 501.
 
+<a id="queues-named-go-or-rust"></a>
+- **Upgrading a Rust app of 0.1.0-beta.2 whose queue starts with `go:` or `rust:`.** Its jobs are under the name without
+  the added `rust:`, where the new version's workers don't look, and `queue:retry` puts a failed job back under the name
+  it had. With the same `COGNATE_QUEUE_PREFIX` in both apps `…go:default` is also the Go app's `default`. So, with the
+  old version:
+  1. Stop the Rust app, so that nothing sends another job, and the Go app's workers if both have one prefix.
+  2. Run its `queue:work redis --queue=<old full name>` until nothing is left. Delayed and reserved jobs count too:
+     `redis-cli LLEN 'queues:{<old full name>}'`, `ZCARD 'queues:{<old full name>}:delayed'` and
+     `ZCARD 'queues:{<old full name>}:reserved'` must all say 0.
+  3. For each job of that queue in `queue:failed`: `queue:retry <id>` and step 2 again, or `queue:forget <id>`.
+  4. Start the new version, with `rust:` before the name in every `--queue` list.
 - **Run `queue:work redis` of the generated app** beside PHP's workers and Horizon, which never see its
   jobs. Other queues than the connection's own take their full name, as in
   `queue:work redis --queue=cognate_parcels_5bcbe221d9c1:high,cognate_parcels_5bcbe221d9c1:default`; the

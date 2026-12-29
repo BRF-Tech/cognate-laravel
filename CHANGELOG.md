@@ -10,32 +10,34 @@ package and the Go module share one version.
 - **Collect the facts again before you generate**, and generate the apps again.
 - **Visitors of an app without the bridge get a new session once.** Its session cookie is now `app_rust_session` or
   `app_go_session`, also where PHP's `.env` names PHP's cookie. With `COGNATE_SESSION_COOKIE` it keeps the name
-  you give it. Sessions in files move to a directory of their own.
-- **Queues with names that start with `go:` or `rust:`:** in Redis the Rust app puts `rust:` before them now. Let its worker
-  empty such a queue first.
+  you give it. Sessions in files move to a directory of their own, so those start again with any name.
+- **Queues with names that start with `go:` or `rust:`:** in Redis the Rust app puts `rust:` before them now. Empty such a
+  queue with the old version first, its delayed and failed jobs too: [the steps](docs/generate.md#queues-named-go-or-rust).
 
 ### Fixed
 
 - **A `GET` could run twice.** When an app's connection broke after the connector had sent it a request, before the answer
   began, the connector sent a `GET`, `HEAD` or `OPTIONS`, or a request without a body that had an `Idempotency-Key`, a second
   time. A route that writes did so twice. It is a `502` now. The Go app's forwards to PHP did the same, where
-  PHP refused the second one. The Rust app never did. [Failure modes](docs/connector.md#failure-modes).
+  PHP refused the second one. The Rust app never did. Idle connections close after 4 seconds instead of 20, before the
+  server behind closes them. The connector answers `TRACE` with `405`. [Failure modes](docs/connector.md#failure-modes).
 - **Session cookies and files.** With PHP's `.env` unchanged, Rust, Go and PHP had one cookie name, and each answer
   replaced the last one's session. With `SESSION_DRIVER=file` they shared a directory too.
   [Names](docs/generate.md#the-apps-own-sessions-and-cache).
 - **Two `migrate`s at once** ran a migration twice in the Rust app, or stopped at a table the other had just made. They wait for
-  each other now, the Go app's too.
+  each other now, the Go app's too, on PostgreSQL and MySQL. [SQLite, and what has no lock](docs/generate.md#the-apps-own-sessions-and-cache).
 - **Redis queues.** With one `COGNATE_QUEUE_PREFIX` for both apps, a queue named `go:default` in the Rust app was the Go
   app's `default`.
-- **`XSRF-TOKEN` after a slow page.** When PHP gave the session another token while a page of the generated app ran for 250 ms or more,
-  the page put the old one back in the browser, and the next form answered `419`.
+- **`XSRF-TOKEN` after a slow page.** When PHP gave the session another token while a page of the generated app ran, the
+  page put the old one back in the browser, and the next form answered `419`. A page of 250 ms or more now leaves the
+  cookie alone where the browser had the token already. In other pages it can still happen.
   [What is left of it](docs/bridge.md#phps-session-on-the-web-routes-sessiontouch).
 - **An expired session on a page that goes to PHP.** `url()->previous()` gave that page itself. This is in the PHP
   package.
 - **`SESSION_CONNECTION`** with the name of a Redis connection only PHP has stopped the Go app's start.
 - **`APP_ENV=testing`** turned off the check for the app's own tables, so the first page failed instead of the start.
 - **A table of PHP's called `cognate_cache`** (or another name the apps use) was taken for the app's own and left out
-  without a word. The generator now stops and names it.
+  without a word. The generator now stops and names any whose columns aren't exactly the app's.
 
 ### Changed
 

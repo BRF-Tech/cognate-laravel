@@ -635,9 +635,11 @@ Laravel Rust's own. So open a page with a view after each release.
 COGNATE_DOWN_FILE=/srv/demo/app/storage/framework/down
 ```
 
-While it is there they answer `503` with the `--retry`, `--refresh`, `--status` and `--render` of the command, and leave
-open the paths PHP does, such as its health route. (An entry of the `except` list that is a whole URL,
-`https://...`, is PHP's alone: they compare only paths.) A file they can't read closes them too. The routes left to PHP get
+While it is there they answer `503` with the `--retry`, `--refresh`, `--status` and `--render` of the command. Open stay
+the paths that both the file and the app's own list have (`preventRequestsDuringMaintenance(except:)` and the health
+route, as php-facts read them): an old file opens nothing PHP closes. Without that list, in facts of an earlier version
+or where the app's middleware decides for itself, every path is closed. (An entry that is a whole URL, `https://...`, is
+PHP's alone: they compare only paths.) A file they can't read closes them too. The routes left to PHP get
 PHP's own answer, or `502` from the connector once its health check finds PHP closed. Without that file, on another machine or with
 `APP_MAINTENANCE_DRIVER=cache`, the apps go on answering and writing: start them with the variable and make the file
 yourself, or let the web server close the whole site. `php artisan up` removes the file. In the nginx `server` block:
