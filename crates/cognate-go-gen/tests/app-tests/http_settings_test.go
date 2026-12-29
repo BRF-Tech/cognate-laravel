@@ -126,6 +126,7 @@ func TestArtisanDownClosesTheApp(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	accept := "application/json"
 	ask := func(down, path string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		if err := os.WriteFile(file, []byte(down), 0o600); err != nil {
@@ -137,7 +138,7 @@ func TestArtisanDownClosesTheApp(t *testing.T) {
 			}
 		}
 		req := httptest.NewRequest("GET", path, nil)
-		req.Header.Set("Accept", "application/json")
+		req.Header.Set("Accept", accept)
 		res := httptest.NewRecorder()
 		app.ServeHTTP(res, req)
 		if res.Code != status {
@@ -154,8 +155,14 @@ func TestArtisanDownClosesTheApp(t *testing.T) {
 	}
 	// A path PHP leaves open too, which no route has.
 	ask(down, "/elsewhere", 404)
-	if page := ask(`{"status":500,"template":"<p>Back soon</p>"}`, "/flash/input", 500); page.Body.String() != "<p>Back soon</p>" {
-		t.Errorf("%s", page.Body)
+	page := `{"status":500,"template":"<p>Back soon</p>"}`
+	// PHP has no page for a request that expects JSON.
+	if json := ask(page, "/flash/input", 500); strings.Contains(json.Body.String(), "Back soon") {
+		t.Errorf("%s", json.Body)
+	}
+	accept = "text/html"
+	if html := ask(page, "/flash/input", 500); html.Body.String() != "<p>Back soon</p>" {
+		t.Errorf("%s", html.Body)
 	}
 	// One that can't be read closes the app as well.
 	ask("{", "/flash/input", 503)

@@ -121,8 +121,15 @@ async fn artisan_down_closes_the_app(app: laravel::Application) {
     // A path PHP leaves open too, which no route has.
     assert_eq!(ask("/elsewhere").await.status().as_u16(), 404);
     std::fs::write(down_file(), r#"{"status":500,"template":"<p>Back soon</p>"}"#).unwrap();
-    let page = ask("/flash/input").await;
+    let page = app
+        .request(Method::GET, "/flash/input")
+        .header("accept", "text/html")
+        .await;
     assert_eq!((page.status().as_u16(), page.text().as_str()), (500, "<p>Back soon</p>"));
+    // PHP has no page for a request that expects JSON.
+    let json = ask("/flash/input").await;
+    assert_eq!(json.status().as_u16(), 500);
+    assert!(!json.text().contains("Back soon"), "{}", json.text());
     // One that can't be read closes the app as well.
     std::fs::write(down_file(), "{").unwrap();
     assert_eq!(ask("/flash/input").await.status().as_u16(), 503);
