@@ -1284,7 +1284,7 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   (the caller names it when the browser sent no `Referer`; the session has it to lose when `previous` in the body is
   another page). Where the session has one of them it is held as above. Otherwise the touch saves it, as without
   `hold`, and answers `"released": true`: no close follows, so the page is one call. A new session is
-  saved at once too. A visitor whose remember-me cookie logs a user in, or may, stays held. An older bridge package doesn't know the field and holds
+  saved at once too, but not one that has expired: the browser still names it, so PHP would find this page as the one before. A visitor whose remember-me cookie logs a user in, or may, stays held. An older bridge package doesn't know the field and holds
   the session every time, and the caller closes it unless the answer says `released`.
 - **Another request ended the session meanwhile**, while this one runs. The answer has the same status and the
   same redirect as PHP's, and nobody is logged in by it. What is left in the session differs, on purpose: PHP
@@ -1295,6 +1295,10 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
     row that is gone: nothing is kept, `XSRF-TOKEN` has the token of the deleted session, and the browser's
     next request starts an empty session. The file driver writes the file again and so brings the old session
     back, its login too. A form printed before is refused (`419`) here and with the database driver.
+  - *Another token* (`regenerateToken()`). A page whose touch saved the session has the token from before it ran. When
+    it took 250 ms or more, it asks for the token once more (a close that writes nothing), so that its `XSRF-TOKEN`
+    doesn't put the old one back in the browser. In a faster page that can still happen: the next form answers
+    `419` until the browser loads another page. PHP writes the old token back into the session too.
   - *A password changed elsewhere*, where the `web` group runs `AuthenticateSession` and another request has
     already ended the session under the same ID. This request ends too and goes to the login page. PHP empties
     the session once more by its older copy: it is left without a token and a previous page until the next
