@@ -126,7 +126,7 @@ fn of_stmt(s: &S) -> Option<Effect> {
     }
 }
 
-/// Whether it goes to the end of the loop around it.
+/// Whether it leaves the round of the loop around it.
 fn jumps(w: &WorkerS) -> bool {
     matches!(w, WorkerS::Continue | WorkerS::Break)
 }
@@ -162,12 +162,14 @@ struct Walk<'l, 'a> {
 }
 
 /// Where a statement list goes on: the state after it, `None` where every path leaves it, the
-/// state of those that leave the code, and of those that go to the end of the loop around it.
+/// state of those that leave the code, of those that go to the loop's next round, and of those that
+/// leave the loop.
 #[derive(Default)]
 struct Ends {
     on: Option<State>,
     out: Option<State>,
     jump: Option<State>,
+    broke: Option<State>,
 }
 
 impl Ends {
@@ -176,6 +178,7 @@ impl Ends {
             on: either(self.on, other.on),
             out: either(self.out, other.out),
             jump: either(self.jump, other.jump),
+            broke: either(self.broke, other.broke),
         }
     }
 }
@@ -230,19 +233,22 @@ impl<'a> Walk<'_, 'a> {
         mut state: State,
         at: usize,
     ) -> Ends {
-        let mut out = None;
+        let (mut out, mut broke) = (None, None);
         // What one round leaves is all another adds, so the second meets every state there is.
         for _ in 0..2 {
             state = test.map_or(state, |t| self.expr(source, t, state));
             let ends = self.list(source, body, state, at);
             out = either(out, ends.out);
+            broke = either(broke, ends.broke);
             let next = either(ends.on, ends.jump);
             state = next.map_or(state, |s| s.or(state));
         }
+        // PHP doesn't ask the condition again after a `break`.
+        let asked = test.map_or(state, |t| self.expr(source, t, state));
         Ends {
-            on: Some(test.map_or(state, |t| self.expr(source, t, state))),
+            on: either(Some(asked), broke),
             out,
-            jump: None,
+            ..Ends::default()
         }
     }
 
@@ -273,6 +279,10 @@ impl<'a> Walk<'_, 'a> {
                 let state = self.expr(source, iter, state);
                 self.again(source, None, body, state, at)
             }
+            S::Worker(w) if matches!(**w, WorkerS::Break) => Ends {
+                broke: Some(state),
+                ..Ends::default()
+            },
             S::Worker(w) if jumps(w) => Ends {
                 jump: Some(state),
                 ..Ends::default()
@@ -341,7 +351,8 @@ impl<'a> Walk<'_, 'a> {
                 }
                 AppS::Try(t) => {
                     let body = self.list(source, &t.body, state, at);
-                    let left = either(either(body.on, body.out), body.jump);
+                    let jumped = either(body.jump, body.broke);
+                    let left = either(either(body.on, body.out), jumped);
                     let caught = left.map_or(state, |s| s.or(state));
                     if caught.done && t.catches.iter().any(|c| c.foreign_fails_closed) {
                         self.add(source, crate::open_stops::CATCH);
@@ -389,6 +400,7 @@ impl<'a> Walk<'_, 'a> {
             on: back(ends.on),
             out: back(ends.out),
             jump: back(ends.jump),
+            broke: back(ends.broke),
         }
     }
 

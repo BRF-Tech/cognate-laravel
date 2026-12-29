@@ -15379,6 +15379,18 @@ fn what_a_loop_did_counts_where_it_goes_on() {
             true,
         ),
         (
+            "onlyBreak",
+            format!(
+                "foreach (Skill::query()->get() as $skill) {{ if ($skill->id === 1) {{ {write} break; }} $read = {far}; }}"
+            ),
+            false,
+        ),
+        (
+            "whileBreak",
+            format!("while ({far} === null) {{ {write} break; }}"),
+            false,
+        ),
+        (
             "onlyContinue",
             format!(
                 "foreach (Skill::query()->get() as $skill) {{ if ($skill->id === 1) {{ continue; }} $read = {far}; }}"
