@@ -7,7 +7,7 @@ package and the Go module share one version.
 
 ### Upgrading from 0.1.0-beta.2
 
-- **Collect nothing again, generate again.** The facts of 0.1.0-beta.2 are enough.
+- **Generate the apps again.** The facts you collected with 0.1.0-beta.2 are enough.
 - **Visitors of an app without the bridge get a new session once.** Its session cookie is now `app_rust_session` or
   `app_go_session`, also where PHP's `.env` names PHP's cookie. With `COGNATE_SESSION_COOKIE` it keeps the name
   you give it. Sessions in files move to a directory of their own.
