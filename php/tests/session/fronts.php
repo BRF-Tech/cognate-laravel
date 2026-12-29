@@ -10,7 +10,7 @@ declare(strict_types=1);
 //     --connector=<port> --php=<port> --log=<the connector's log> --php-log=<the PHP server's log>
 //     --program=<name>:<port>:<pid>..
 
-$options = getopt('', ['layout:', 'table:', 'owners:', 'connector:', 'php:', 'log:', 'php-log:', 'program:']);
+$options = getopt('', ['layout:', 'table:', 'owners:', 'connector:', 'php:', 'log:', 'php-log:', 'program:', 'app:']);
 $layout = $options['layout'];
 $connector = (int) $options['connector'];
 $php = (int) $options['php'];
@@ -180,7 +180,8 @@ if ($looks['POST /board'] ?? false) {
 
 // A program that sends a request back has its answer at once, and the connector may still send the body:
 // it gets the answer whole, however slowly it sends.
-$slowly = function (int $port, string $method, string $page, string $body) use ($visitor): string {
+/** @return array{string, string} the status with the reason of the directive, and the whole answer */
+$slowly = function (int $port, string $method, string $page, string $body) use ($visitor): array {
     $curl = curl_init();
     foreach (curl_getinfo($visitor, CURLINFO_COOKIELIST) as $cookie) {
         curl_setopt($curl, CURLOPT_COOKIELIST, $cookie);
@@ -211,25 +212,43 @@ $slowly = function (int $port, string $method, string $page, string $body) use (
     ]);
     $answer = curl_exec($curl);
     if ($answer === false) {
-        return 'no answer: '.curl_error($curl);
+        return ['no answer: '.curl_error($curl), ''];
     }
     preg_match('/^x-cognate-directive: (\S+)/im', $answer, $directive);
 
-    return curl_getinfo($curl, CURLINFO_RESPONSE_CODE).' '.(json_decode(base64_decode(strtr($directive[1] ?? '', '-_', '+/')), true)['reason'] ?? substr($answer, 0, 300));
+    return [curl_getinfo($curl, CURLINFO_RESPONSE_CODE).' '.(json_decode(base64_decode(strtr($directive[1] ?? '', '-_', '+/')), true)['reason'] ?? 'answered'), $answer];
 };
 foreach ((array) $options['program'] as $program) {
     [$name, $port] = explode(':', $program);
     if ($owners['POST /board'] === $name && $looks['POST /board']) {
         $fields = ['_token' => $token($through($visitor, '/board')), 'title' => 'Slow', 'password' => str_repeat('x', 1_200_000)];
-        $back = $slowly((int) $port, 'POST', '/board', http_build_query($fields));
+        [$back] = $slowly((int) $port, 'POST', '/board', http_build_query($fields));
         $check($back === '409 input', "$name sends back a form that arrives slowly: $back");
     }
     if ($owners['GET /board'] === $name && ! $looks['GET /board']) {
-        $through($visitor, '/board', ['_token' => $token($through($visitor, '/board')), 'title' => '']);
-        $back = $slowly((int) $port, 'GET', '/board', str_repeat('x', 1_200_000));
-        $check($back === '409 flash_pending', "$name sends back a page with PHP's flash, whose body arrives slowly: $back");
+        // PHP tells the program the flash of this page, which shows it itself, once.
+        foreach (['no body' => '', 'a body' => 'x', 'a body that arrives slowly' => str_repeat('x', 1_200_000)] as $case => $body) {
+            $through($visitor, '/board', ['_token' => $token($through($visitor, '/board')), 'title' => '']);
+            [$back, $page] = $slowly((int) $port, 'GET', '/board', $body);
+            $check($back === '200 answered' && substr_count($page, 'The title field is required.') === 1, "$name shows PHP's flash on a page with $case: $back ".substr($page, -500));
+            $after = $through($visitor, '/board');
+            $check($after['status'] === 200 && ! str_contains($after['body'], 'The title field is required.'), "$name, a page with $case, then the page after it: {$short($after)}");
+        }
+        // What PHP doesn't tell it stays in PHP's session: the program sends the page back, and PHP shows it.
+        $cookie = '';
+        foreach (curl_getinfo($visitor, CURLINFO_COOKIELIST) as $line) {
+            $part = explode("\t", $line);
+            $cookie = $part[5] === 'lodge-session' ? $part[6] : $cookie;
+        }
+        // It prints the password's hash, which goes nowhere.
+        $made = proc_open([PHP_BINARY, __DIR__.'/store.php', $options['app'], $cookie, 'unread'], [1 => ['file', '/dev/null', 'w']], $pipes);
+        $check(proc_close($made) === 0, 'a value in the session that no program is told');
+        foreach (['no body' => '', 'a body that arrives slowly' => str_repeat('x', 1_200_000)] as $case => $body) {
+            [$back] = $slowly((int) $port, 'GET', '/board', $body);
+            $check($back === '409 flash_pending', "$name sends back a page with $case, for what only PHP can show: $back");
+        }
         $first = $through($visitor, '/board');
-        $check(str_contains($first['body'], 'The title field is required.'), "the page after it: {$short($first)}");
+        $check(str_contains($first['body'], 'Pinned: not flashed'), "the page PHP shows: {$short($first)}");
     }
 }
 

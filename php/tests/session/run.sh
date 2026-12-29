@@ -150,6 +150,8 @@ answers() {
 program() {
   local golden=$rust_golden dir="$work/run-$1-$2" port="$2"
   [ "$1" = rust ] || golden=$go_golden
+  # The views are files the Rust program reads where it runs: its own.
+  [ "$kind" != -left ] || golden="$work/left/$1"
   rm -rf -- "$dir"
   mkdir "$dir"
   tar -C "$golden" --exclude ./target -cf - . | tar -C "$dir" -xf -
@@ -191,7 +193,7 @@ front() {
     "$work/cognate-connector" serve > "$work/connector-$name.log" 2>&1 &
   pids+=("$!")
   answers 8360
-  php "$here/fronts.php" --layout="$name" --table="$dir/routes.json" --owners="$owners" --connector=8360 --php=8310 \
+  "${php_env[@]}" php "$here/fronts.php" --app="$app" --layout="$name" --table="$dir/routes.json" --owners="$owners" --connector=8360 --php=8310 \
     --log="$work/connector-$name.log" --php-log="$work/php-$mode.log" "${asked[@]}" || failed=1
   stop
 }

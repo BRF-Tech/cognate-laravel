@@ -856,6 +856,8 @@ foreach ((array) ($options['left'] ?? []) as $program) {
         $db->prepare('update users set name = ? where email = ?')->execute(['界界界', $email]);
         $from = $logged();
         $got[$who] = $plain($browser->ask($at, '/desk', keep: true), $email, $id);
+        // $calls waits for the last line of PHP's log.
+        $calls($from);
         $whole = substr_count(file_get_contents($options['log'], offset: $from), '/_cognate-bridge/forward/desk');
         $check($whole === ($who === 'left' ? 1 : 0), "a page that stops in its view, $name, $who: PHP answered $whole forwarded requests");
         $me = $browser->ask($at, '/me', true)['status'];

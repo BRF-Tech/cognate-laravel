@@ -2083,10 +2083,7 @@ fn touched_go() -> (String, String) {
 /// The bridge's other strategies (adapters, session writes, PHP guards) are in bodies the target
 /// doesn't render yet, and the routes left to PHP answer 501 without it.
 fn needs_bridge(app: &App) -> bool {
-    forwards(app)
-        || tenancy(app)
-        || !app.bridge.guards.is_empty()
-        || app.bridge.session_writes
+    forwards(app) || tenancy(app) || !app.bridge.guards.is_empty() || app.bridge.session_writes
 }
 
 /// Whether the generated app keeps PHP's session on its web routes (bridgeapp/websession.go):
