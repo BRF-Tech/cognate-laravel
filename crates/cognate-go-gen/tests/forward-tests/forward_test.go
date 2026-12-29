@@ -20,7 +20,8 @@ const appKey = "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 const moved = `<!DOCTYPE html><html><head><title>Redirecting to http://localhost/posts/stats</title></head></html>`
 
 // php is the PHP app: its redirect route (any method, no query in the address), Livewire's update
-// route (POST only), and a 404 for anything else. asked has each request it was forwarded.
+// route (POST only), and a 404 for anything else. asked has each request it was forwarded. The app asks its
+// health when it starts, for the name of its session cookie: that isn't one of them.
 func php(t *testing.T, asked *[]string) string {
 	t.Helper()
 	key, err := bridge.DeriveKey(appKey)
@@ -28,6 +29,14 @@ func php(t *testing.T, asked *[]string) string {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.RequestURI == "/_cognate-bridge/health" {
+			body := `{"ok":true,"result":{"protocol":"` + bridge.Protocol + `","max_execution_time":30,"session_cookie":"php_session"}}`
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set(bridge.HeaderSignature, key.Sign(bridge.ResponsePayload(r.Header.Get(bridge.HeaderNonce), http.StatusOK, []byte(body))))
+			_, _ = io.WriteString(w, body)
+
+			return
+		}
 		target, forwarded := strings.CutPrefix(r.RequestURI, "/_cognate-bridge/forward")
 		if !forwarded {
 			t.Errorf("PHP was asked %s", r.RequestURI)
