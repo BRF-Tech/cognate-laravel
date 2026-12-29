@@ -111,7 +111,10 @@ enum Own {
     Time,
 }
 
-const OWN_SESSIONS: &[(&str, Own, bool)] = &[
+/// Name, type, and whether it can be null.
+type OwnColumn = (&'static str, Own, bool);
+
+const OWN_SESSIONS: &[OwnColumn] = &[
     ("id", Own::Text(255), false),
     ("user_id", Own::User, true),
     ("ip_address", Own::Text(45), true),
@@ -119,19 +122,19 @@ const OWN_SESSIONS: &[(&str, Own, bool)] = &[
     ("payload", Own::LongText("longtext"), false),
     ("last_activity", Own::Time, false),
 ];
-const OWN_CACHE: &[(&str, Own, bool)] = &[
+const OWN_CACHE: &[OwnColumn] = &[
     ("key", Own::Text(255), false),
     ("value", Own::LongText("mediumtext"), false),
     ("expiration", Own::Time, false),
 ];
-const OWN_LOCKS: &[(&str, Own, bool)] = &[
+const OWN_LOCKS: &[OwnColumn] = &[
     ("key", Own::Text(255), false),
     ("owner", Own::Text(255), false),
     ("expiration", Own::Time, false),
 ];
 
 /// The generated apps' own sessions and cache.
-const OWN_STORES: [(&str, &[(&str, Own, bool)]); 6] = [
+const OWN_STORES: [(&str, &[OwnColumn]); 6] = [
     ("cognate_sessions", OWN_SESSIONS),
     ("cognate_cache", OWN_CACHE),
     ("cognate_cache_locks", OWN_LOCKS),
@@ -165,7 +168,7 @@ impl Own {
 
 /// Whether a generated app made this table: its columns are those `migrate` makes, and nothing else. Laravel
 /// PHP's own have integers for the times.
-fn is_own_store(driver: &str, table: &Table, columns: &[(&str, Own, bool)]) -> bool {
+fn is_own_store(driver: &str, table: &Table, columns: &[OwnColumn]) -> bool {
     table.columns.len() == columns.len()
         && table
             .columns
