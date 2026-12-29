@@ -402,6 +402,11 @@ fn php_only(values: &serde_json::Map<String, serde_json::Value>, token: &str) ->
     !token.is_empty() && values.len() == 1 && values.get("_token").and_then(|v| v.as_str()) == Some(token)
 }
 
+/// How long a page takes before its session's token is asked for again. The touch has saved the session
+/// before the page ran, where PHP saves it after: a request beside this one may have given it another token
+/// meanwhile (`regenerateToken()`), and an `XSRF-TOKEN` with the one before would replace the browser's.
+const LATE_PAGE: std::time::Duration = std::time::Duration::from_millis(250);
+
 /// PHP's `StartSession` for a request this app answers; appended to the `web` group in
 /// `src/app.rs`, before [`php_csrf`].
 #[middleware]
@@ -518,6 +523,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     } else {
         std::sync::Arc::new(|| {})
     };
+    let started = std::time::Instant::now();
     let mut response = if let Some(error) = unread {
         let mut response = laravel::http::IntoResponse::into_response(error);
         if touched.xsrf && matches!(*request.method(), Method::GET | Method::HEAD) {
@@ -527,6 +533,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     } else {
         crate::php::on_user_asked(asked, next.run(request)).await
     };
+    let late = started.elapsed() >= LATE_PAGE;
     if let Some(page) = page.filter(|_| response.status().is_success()) {
         page.remember();
     }
@@ -617,6 +624,17 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
                 fail(&mut response, error.into());
                 (id, token)
             }
+        }
+    } else if !held && !ended && late && response.extensions().get::<XsrfDue>().is_some() {
+        // Only the token is asked for: nothing is written, and the flash stays for the page it was meant for.
+        let named = format!("{}={id}", settings.cookie);
+        match bridge
+            .session_close(&named, Vec::new(), None, visitor.clone(), Some(Vec::new()))
+            .await
+        {
+            Ok(saved) => (saved.id.unwrap_or(id), saved.token.unwrap_or(token)),
+            // The page is made, and its session was saved by the touch.
+            Err(_) => (id, token),
         }
     } else {
         (id, token)
