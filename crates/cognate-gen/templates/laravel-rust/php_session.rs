@@ -402,9 +402,9 @@ fn php_only(values: &serde_json::Map<String, serde_json::Value>, token: &str) ->
     !token.is_empty() && values.len() == 1 && values.get("_token").and_then(|v| v.as_str()) == Some(token)
 }
 
-/// How long a page takes before its session's token is asked for again. The touch has saved the session
-/// before the page ran, where PHP saves it after: a request beside this one may have given it another token
-/// meanwhile (`regenerateToken()`), and an `XSRF-TOKEN` with the one before would replace the browser's.
+/// How long a page takes before it leaves `XSRF-TOKEN` alone in a browser that has this one already. The touch
+/// has saved the session before the page ran, where PHP saves it after: a request beside this one may have given
+/// it another token meanwhile (`regenerateToken()`), whose cookie this page's would replace.
 const LATE_PAGE: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// PHP's `StartSession` for a request this app answers; appended to the `web` group in
@@ -523,6 +523,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     } else {
         std::sync::Arc::new(|| {})
     };
+    let browsers = (!held && browser_has_token(&request, &cookies, &token)).then(|| token.clone());
     let started = std::time::Instant::now();
     let mut response = if let Some(error) = unread {
         let mut response = laravel::http::IntoResponse::into_response(error);
@@ -625,17 +626,6 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
                 (id, token)
             }
         }
-    } else if !held && !ended && late && response.extensions().get::<XsrfDue>().is_some() {
-        // Only the token is asked for: nothing is written, and the flash stays for the page it was meant for.
-        let named = format!("{}={id}", settings.cookie);
-        let later = bridge
-            .session_close(&named, Vec::new(), None, visitor.clone(), Some(Vec::new()))
-            .await;
-        match later {
-            Ok(saved) => (saved.id.unwrap_or(id), saved.token.unwrap_or(token)),
-            // The page is made, and its session was saved by the touch.
-            Err(_) => (id, token),
-        }
     } else {
         (id, token)
     };
@@ -663,7 +653,8 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     }
     // PHP's order: the CSRF middleware adds XSRF-TOKEN as the response passes it, then
     // StartSession adds the session cookie (StartSession.php:124).
-    if response.extensions_mut().remove::<XsrfDue>().is_some() {
+    let theirs = late && browsers.as_ref() == Some(&token);
+    if response.extensions_mut().remove::<XsrfDue>().is_some() && !theirs {
         // PreventRequestForgery::newCookie (:239-252): `availableAt(60 * lifetime)`, never
         // httponly, never a session cookie.
         let xsrf = set_cookie(
@@ -833,6 +824,27 @@ async fn tokens_match(request: &mut Request, session_token: &str) -> laravel::Re
         Php::Str(token) => hash_equals(session_token.as_bytes(), &token),
         _ => false,
     })
+}
+
+/// Whether the request's own `XSRF-TOKEN` cookie has this token, encrypted or in the clear.
+fn browser_has_token(request: &Request, cookies: &str, token: &str) -> bool {
+    let Some(value) = cookies
+        .split(';')
+        .find_map(|cookie| cookie.trim().strip_prefix("XSRF-TOKEN="))
+    else {
+        return false;
+    };
+    // What PHP's urlencode() changes in base64.
+    let value = value.replace("%3D", "=").replace("%2B", "+").replace("%2F", "/");
+    if hash_equals(token.as_bytes(), value.as_bytes()) {
+        return true;
+    }
+    request
+        .encrypter()
+        .ok()
+        .and_then(|encrypter| encrypter.decrypt_string(&value).ok())
+        .and_then(|plain| plain.as_bytes().get(41..).map(<[u8]>::to_vec))
+        .is_some_and(|known| hash_equals(token.as_bytes(), &known))
 }
 
 /// PHP's `hash_equals`: the same length, then every byte, in constant time.

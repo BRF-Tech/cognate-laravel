@@ -171,7 +171,7 @@ COGNATE_BRIDGE_URL=unix:///run/php/app.sock  # or http://127.0.0.1:8000
 | `COGNATE_BRIDGE_GUARD` | PHP's first guard | the guard `PhpUser` asks about |
 | `COGNATE_BRIDGE_BOOT_CHECK` | `true` | check `/health` when the app boots |
 | `COGNATE_BRIDGE_POOL` | `true` | keep connections to PHP open and reuse them (HTTP/1.1 keep-alive) |
-| `COGNATE_BRIDGE_POOL_IDLE_TIMEOUT` | `20` | seconds an idle connection stays open; keep it under the PHP server's keep-alive timeout |
+| `COGNATE_BRIDGE_POOL_IDLE_TIMEOUT` | `4` | seconds an idle connection stays open; keep it under the PHP server's keep-alive timeout (Apache's default is 5, nginx's 75) |
 | `COGNATE_BRIDGE_FORWARD` | none | comma-separated path prefixes forwarded to PHP (`http_forward`) |
 | `COGNATE_BRIDGE_FORWARD_MAX_BODY` | `67108864` | bytes of a forwarded request's body, and of one an app behind the connector reads without using it |
 | `COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY` | `32` | forwarded requests in flight, bodies included |
@@ -1296,9 +1296,10 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
     next request starts an empty session. The file driver writes the file again and so brings the old session
     back, its login too. A form printed before is refused (`419`) here and with the database driver.
   - *Another token* (`regenerateToken()`). A page whose touch saved the session has the token from before it ran. When
-    it took 250 ms or more, it asks for the token once more (a close that writes nothing), so that its `XSRF-TOKEN`
-    doesn't put the old one back in the browser. In a faster page that can still happen: the next form answers
-    `419` until the browser loads another page. PHP writes the old token back into the session too.
+    it took 250 ms or more and the browser has that token already, it sends no `XSRF-TOKEN`, so that it doesn't put
+    the old one back over a newer one. In a faster page, or where the browser had another token, that can still
+    happen: the next form answers `419` until the browser loads another page. PHP writes the old token back into the
+    session too.
   - *A password changed elsewhere*, where the `web` group runs `AuthenticateSession` and another request has
     already ended the session under the same ID. This request ends too and goes to the login page. PHP empties
     the session once more by its older copy: it is left without a token and a previous page until the next
