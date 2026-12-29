@@ -64,7 +64,12 @@ func StoresConfigured(cfg *config.Config, redis bool, uses Stores) {
 		kept = true
 	case driver == "database":
 		sessions.Connection = ""
-	case driver == "file" || driver == "redis" && redis:
+	case driver == "redis" && redis:
+		// SESSION_CONNECTION may name one of PHP's, where Laravel Go refuses the start.
+		if _, known := cfg.Redis.Connections[sessions.Connection]; !known {
+			sessions.Connection = ""
+		}
+	case driver == "file":
 	default:
 		kept = false
 		if uses.Sessions {
@@ -201,10 +206,6 @@ func storesReady(ctx context.Context, cfg *config.Config, args []string) error {
 			}
 		}
 
-		return nil
-	}
-	// A test makes the tables it needs.
-	if cfg.App.Env == config.Testing {
 		return nil
 	}
 	signals := slices.Contains([]string{"queue:work", "queue:restart", "queue:pause", "queue:continue"}, command)

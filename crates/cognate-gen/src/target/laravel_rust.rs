@@ -1891,7 +1891,7 @@ fn start_queue(app: &App) -> String {
         return String::new();
     }
     format!(
-        "\n        // The jobs of the routes: no request finds out that the app can't send one.\n        .booted(|_| async {{\n            if crate::php_tables::command() == \"serve\" && laravel::config().app.env.as_str() != \"testing\" {{\n                crate::queueing::ready({}).await.map_err(|e| {{\n                    laravel::Error::msg(format!(\n                        \"the app can't send its jobs, so it doesn't start (QUEUE_CONNECTION, config/queue.php): {{e}}\"\n                    ))\n                }})?;\n            }}\n            Ok(())\n        }})",
+        "\n        // The jobs of the routes: no request finds out that the app can't send one.\n        .booted(|_| async {{\n            if crate::php_tables::command() == \"serve\" && crate::own_stores::runs() {{\n                crate::queueing::ready({}).await.map_err(|e| {{\n                    laravel::Error::msg(format!(\n                        \"the app can't send its jobs, so it doesn't start (QUEUE_CONNECTION, config/queue.php): {{e}}\"\n                    ))\n                }})?;\n            }}\n            Ok(())\n        }})",
         queue_site_list(&sites)
     )
 }

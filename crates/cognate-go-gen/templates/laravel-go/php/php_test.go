@@ -5148,10 +5148,7 @@ func TestSessionsStayOnARedisConnectionTheAppHas(t *testing.T) {
 	for named, want := range map[string]string{"": "", "default": "default", "cache": "cache", "visitors": ""} {
 		t.Setenv("SESSION_DRIVER", "redis")
 		t.Setenv("SESSION_CONNECTION", named)
-		cfg, err := config.FromEnv(config.ReadEnv(t.TempDir()))
-		if err != nil {
-			t.Fatal(err)
-		}
+		cfg := config.FromEnv(config.ReadEnv(t.TempDir()))
 		StoresConfigured(cfg, true, Stores{Sessions: true})
 		if cfg.Session.Driver != "redis" || cfg.Session.Connection != want {
 			t.Errorf("SESSION_CONNECTION=%s: %s on %q", named, cfg.Session.Driver, cfg.Session.Connection)

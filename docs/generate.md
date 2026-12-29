@@ -3987,7 +3987,10 @@ the generated app never uses PHP's `sessions`, `cache` and `cache_locks` for its
 - `<app> migrate --force` makes them (`…_000002_cognate_cache_tables` and `…_000003_cognate_sessions_table`; Go:
   `cognate_go_…`). With `SESSION_DRIVER=database` an app without its sessions' table doesn't start, and with
   `CACHE_STORE=database` its `queue:work` doesn't; both name that command. They are on the default database connection:
-  `SESSION_TABLE`, `SESSION_CONNECTION` and the `DB_CACHE_*` settings are PHP's.
+  `SESSION_TABLE`, `SESSION_CONNECTION` and the `DB_CACHE_*` settings are PHP's. With `SESSION_DRIVER=redis` a
+  `SESSION_CONNECTION` of `default` or `cache` counts, as both frameworks have these two; for any other it is `default`.
+- With `SESSION_DRIVER=file` they are in `storage/framework/cognate_sessions` and `cognate_go_sessions`, not in PHP's
+  `sessions`.
 - **With [PHP's session on the `web` routes](#phps-session-and-csrf-check-on-the-web-routes)** the framework's own
   session lasts one request. It is never written to a store, whatever `SESSION_DRIVER` says.
 - **Two `migrate`s at once wait for each other,** of one app or of both: on PostgreSQL and MySQL through a lock on the

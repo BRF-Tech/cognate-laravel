@@ -15,6 +15,7 @@
 //! and the last answer replaces the one of a name. With the driver `file` the sessions are in
 //! `storage/framework/cognate_sessions`, as each app deletes what it takes for expired in its directory.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use laravel::config::Config;
@@ -50,7 +51,13 @@ pub fn configure(config: &mut Config, redis: bool) {
             SESSIONS
         }
         Driver::File => SESSIONS,
-        Driver::Redis => SESSIONS && redis,
+        Driver::Redis => {
+            // `SESSION_CONNECTION` may name one of PHP's, and laravel-rust has these two.
+            session
+                .connection
+                .take_if(|name| !matches!(name.as_str(), "default" | "cache"));
+            SESSIONS && redis
+        }
         Driver::Custom(_) => false,
     };
     if !kept {
@@ -179,6 +186,18 @@ fn redis_too() -> &'static str {
     }
 }
 
+/// Whether the program itself runs, and not a test of it.
+static STARTED: AtomicBool = AtomicBool::new(false);
+
+/// `main` says so. `APP_ENV=testing` doesn't: a server may have it too.
+pub fn started() {
+    STARTED.store(true, Ordering::Relaxed);
+}
+
+pub(crate) fn runs() -> bool {
+    STARTED.load(Ordering::Relaxed)
+}
+
 /// Stops the start where a table of this app's own that it would use isn't there, and a `cache:clear`
 /// that would take PHP's keys.
 pub async fn ready() -> laravel::Result<()> {
@@ -196,7 +215,7 @@ pub async fn ready() -> laravel::Result<()> {
         return named.iter().try_for_each(|name| clears(name));
     }
     // A test makes the tables it needs.
-    if config.app.env.as_str() == "testing" {
+    if !runs() {
         return Ok(());
     }
     let signals = matches!(
