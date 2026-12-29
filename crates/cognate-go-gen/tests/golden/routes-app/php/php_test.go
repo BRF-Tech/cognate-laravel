@@ -6,6 +6,7 @@ package php
 import (
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -3320,11 +3321,55 @@ func TestTheEncryptedCastReadsPHPsPayloadsAndItsOwn(t *testing.T) {
 	if got, err := EncryptOpt(ctx, nil); got != nil || err != nil {
 		t.Errorf("EncryptOpt(nil) = %v, %v", got, err)
 	}
-	// A payload it can't open fails closed, not with a message PHP may word differently.
-	tampered := encryptedCastCases[0].payload[:40] + "x" + encryptedCastCases[0].payload[41:]
-	if _, err := decryptWith(e, tampered); !failsClosed(err) {
-		t.Errorf("a tampered payload: %v, want the 501", err)
+	first := encryptedCastCases[0]
+	raw, _ := base64.StdEncoding.DecodeString(first.payload)
+	var p map[string]string
+	if err := json.Unmarshal(raw, &p); err != nil {
+		t.Fatal(err)
 	}
+	with := func(key string, value any) string {
+		q := map[string]any{"iv": p["iv"], "value": p["value"], "mac": p["mac"], "tag": ""}
+		q[key] = value
+		text, _ := json.Marshal(q)
+
+		return base64.StdEncoding.EncodeToString(text)
+	}
+	// What Illuminate\Encryption\Encrypter::decrypt() throws, in the order it looks.
+	for _, c := range []struct{ name, payload, message string }{
+		{"another value", with("value", "QUJD"+p["value"]), "The MAC is invalid."},
+		{"no mac", with("mac", nil), "The payload is invalid."},
+		{"a number", with("value", 5), "The payload is invalid."},
+		{"a short iv", with("iv", "QUJD"), "The payload is invalid."},
+		{"an iv that isn't base64", with("iv", "*"+p["iv"]), "The payload is invalid."},
+		{"a tag", with("tag", "QUJD"), "Unable to use tag because the cipher algorithm does not support AEAD."},
+		{"a list", "W10=", "The payload is invalid."},
+		{"empty text", "", "The payload is invalid."},
+	} {
+		if got, err := decryptWith(e, c.payload); !undecrypted(err, c.message) {
+			t.Errorf("%s: %q, %v; want %s", c.name, got, err, c.message)
+		}
+	}
+	// base64_decode() skips a line break.
+	if got, err := decryptWith(e, first.payload[:40]+"\n"+first.payload[40:]); err != nil || got != first.plaintext {
+		t.Errorf("a payload in two lines: %q, %v", got, err)
+	}
+	gcm, err := crypt.New(castsTestKey, crypt.AES256GCM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := decryptWith(gcm, gcm.EncryptString("a note")); err != nil || got != "a note" {
+		t.Errorf("aes-256-gcm: %q, %v", got, err)
+	}
+	if _, err := decryptWith(gcm, first.payload); !undecrypted(err, "The payload is invalid.") {
+		t.Errorf("aes-256-gcm, another cipher's payload: %v", err)
+	}
+}
+
+// undecrypted reports whether err is PHP's DecryptException with that message.
+func undecrypted(err error, message string) bool {
+	var e *Exception
+
+	return errors.As(err, &e) && e.InstanceOf(`Illuminate\Contracts\Encryption\DecryptException`) && e.Message == message
 }
 
 func TestTheHashedCastKeepsWhatPHPHashedAndHashesTheRest(t *testing.T) {
@@ -3535,8 +3580,8 @@ var secureHashedCases = []struct {
 	{"hashed: argon2id hash", "$argon2id$v=19$m=65536,t=4,p=1$c29tZXNhbHQ$RdescudvJCsgt3ub+b+dWRWJTmaaJObG", "", false, "Could not verify the hashed value's configuration."},
 }
 
-// Decrypt reads what PHP's `encrypted` cast stored; a stored text PHP can't decrypt fails closed
-// (Decrypt's 501: which DecryptException message Laravel Go's error matches isn't proven).
+// Decrypt reads what PHP's `encrypted` cast stored; a stored text PHP can't decrypt is its
+// DecryptException, with PHP's message.
 // Encrypt's payload reads back as its text.
 func TestTheEncryptedCastReadsPHPsRows(t *testing.T) {
 	e, err := crypt.New(secureCastsKey, crypt.AES256CBC)
@@ -3547,8 +3592,8 @@ func TestTheEncryptedCastReadsPHPsRows(t *testing.T) {
 		got, err := decryptWith(e, c.stored)
 		switch {
 		case c.thrown != "":
-			if !failsClosed(err) {
-				t.Errorf("%s: %q, %v; want the 501 (PHP: %s)", c.name, got, err, c.thrown)
+			if !undecrypted(err, c.thrown) {
+				t.Errorf("%s: %q, %v; want %s", c.name, got, err, c.thrown)
 			}
 		case err != nil || got != c.plain:
 			t.Errorf("%s: %q, %v; want %q", c.name, got, err, c.plain)

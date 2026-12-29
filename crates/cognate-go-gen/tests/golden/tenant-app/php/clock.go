@@ -66,8 +66,16 @@ func FromDBTime(t time.Time) time.Time {
 	return out
 }
 
-// readDBTime is FromDBTime, with the 501 of a time outside the years carbonResolve follows.
+// readDBTime is FromDBTime, with the 501 of a time outside the years carbonResolve follows. PHP
+// can't parse a year of five digits or PostgreSQL's text of one before the year 1, whatever the zone:
+// the code that asks for the column gets a DateMalformedStringException.
 func readDBTime(t time.Time) (time.Time, error) {
+	// The seconds of the years 2 to 9998: the year itself takes longer to work out.
+	if s := t.Unix(); s < -62104060800 || s >= 253370764800 {
+		if y := t.Year(); y < 1 || y > 9999 {
+			return t, carbonOutOfRange()
+		}
+	}
 	if t.Location() == time.Local {
 		return t.In(Zone), nil
 	}
