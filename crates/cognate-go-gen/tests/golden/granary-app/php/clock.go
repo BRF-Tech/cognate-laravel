@@ -66,13 +66,16 @@ func FromDBTime(t time.Time) time.Time {
 	return out
 }
 
-// readDBTime is FromDBTime, with the 501 of a time outside the years carbonResolve follows. PHP
-// can't parse a year of five digits or PostgreSQL's text of one before the year 1, whatever the zone:
-// the code that asks for the column gets a DateMalformedStringException.
+// firstYear is the first year of a stored date that PHP parses: PostgreSQL writes the one before the
+// year 1 as `0001-03-15 00:00:00 BC`. SQLite has PHP's own text, `0000-03-15 00:00:00`.
+const firstYear = 1
+
+// readDBTime is FromDBTime, with the 501 of a time PHP can't parse, whatever the zone: the code
+// that asks for the column gets a DateMalformedStringException for a year of five digits.
 func readDBTime(t time.Time) (time.Time, error) {
 	// The seconds of the years 2 to 9998: the year itself takes longer to work out.
 	if s := t.Unix(); s < -62104060800 || s >= 253370764800 {
-		if y := t.Year(); y < 1 || y > 9999 {
+		if y := t.Year(); y < firstYear || y > 9999 {
 			return t, carbonOutOfRange()
 		}
 	}
@@ -90,6 +93,16 @@ func readDBTime(t time.Time) (time.Time, error) {
 		mi: int64(t.Minute()),
 		s:  int64(t.Second()),
 		us: int64(t.Nanosecond() / 1000),
+	}
+
+	if w.y < 1 {
+		// The time the wall clock shows, at the zone's offset of that year.
+		at := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), Zone)
+		if at.UTC().Year() < firstYear {
+			return t, carbonOutOfRange()
+		}
+
+		return at, nil
 	}
 
 	return carbonResolve(w, false, false)
