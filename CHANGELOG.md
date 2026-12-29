@@ -38,6 +38,9 @@ Generate again for what is below.
   row only PHP can answer for got `501` with the join rows written. It is PHP's from the start now.
 - **A value an `encrypted` cast can't decrypt, in Go.** It answered `501`, or left the route to PHP. The app now raises
   PHP's `DecryptException` with PHP's message, which the app's code can catch; uncaught it answers `500`, as in Rust.
+- **A stored date PHP can't parse.** PHP throws once the code asks for such a column. With `APP_TIMEZONE=UTC` the Go app
+  read a date past the year 9999 and went on, and both apps did so with one before the year 1 on PostgreSQL. They
+  stop there now, and PHP answers. PostgreSQL's `infinity` gave `500` in Go without asking PHP; it goes to PHP too.
 - **"May still answer 501" in the report.** `may_answer_501` had only routes with a session. It left out the others that
   can stop at a stored value, such as a far date, where the app sends PHP no request. They are counted now.
 

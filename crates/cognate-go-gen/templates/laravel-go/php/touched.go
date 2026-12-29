@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"go.laravel.com/config"
 	"go.laravel.com/db"
@@ -419,8 +420,53 @@ func (c *watchedConn) QueryContext(ctx context.Context, query string, args []dri
 		return nil, driver.ErrSkip
 	}
 	c.see(ctx, query)
+	rows, err := raw.QueryContext(ctx, query, args)
 
-	return raw.QueryContext(ctx, query, args)
+	return c.connector.timed(rows), err
+}
+
+// typedRows are pgx's rows.
+type typedRows interface {
+	driver.RowsColumnTypeDatabaseTypeName
+	driver.RowsColumnTypeLength
+	driver.RowsColumnTypePrecisionScale
+	driver.RowsColumnTypeScanType
+}
+
+// timed is rows whose infinite times a time can hold.
+func (c *watchedConnector) timed(rows driver.Rows) driver.Rows {
+	if typed, ok := rows.(typedRows); ok && c.dialect == db.Postgres {
+		return &timedRows{typedRows: typed}
+	}
+
+	return rows
+}
+
+// timedRows are PostgreSQL's rows. pgx gives `infinity` in a time column as text, which no time.Time
+// takes, so the query failed. It is a time PHP can't parse either: one readDBTime refuses, before
+// or after all of them.
+type timedRows struct{ typedRows }
+
+func (r *timedRows) Next(dest []driver.Value) error {
+	if err := r.typedRows.Next(dest); err != nil {
+		return err
+	}
+	for i, v := range dest {
+		text, ok := v.(string)
+		if !ok || text != "infinity" && text != "-infinity" {
+			continue
+		}
+		switch r.ColumnTypeDatabaseTypeName(i) {
+		case "DATE", "TIMESTAMP", "TIMESTAMPTZ":
+			year := 10000
+			if text == "-infinity" {
+				year = -1
+			}
+			dest[i] = time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC)
+		}
+	}
+
+	return nil
 }
 
 func (c *watchedConn) Begin() (driver.Tx, error) {
@@ -518,7 +564,9 @@ func (s *watchedStmt) ExecContext(ctx context.Context, args []driver.NamedValue)
 func (s *watchedStmt) QueryContext(ctx context.Context, args []driver.NamedValue) (driver.Rows, error) {
 	s.conn.see(ctx, s.query)
 	if raw, ok := s.Stmt.(driver.StmtQueryContext); ok {
-		return raw.QueryContext(ctx, args)
+		rows, err := raw.QueryContext(ctx, args)
+
+		return s.conn.connector.timed(rows), err
 	}
 
 	return s.Stmt.Query(unnamed(args)) //nolint:staticcheck // the driver has no other

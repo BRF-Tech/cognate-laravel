@@ -1348,9 +1348,11 @@ drops what it was about to answer, its cookies too, and PHP gets the request as 
 - **What this can't see.** A client of the database outside the app that puts a condition on such a column, for example
   `UPDATE keys SET active = false WHERE last_used_at > '…'`, can run between the two updates and find the first time.
   With such a client, keep those routes in PHP with the connector's [placement file](connector.md).
-- **A stored date the app can't hold,** past the year 9999 say, read after such an effect. It leaves the route to PHP
-  only when the route's code may look at that column: by name, in a view, or with the whole model in an answer, an
-  event or a job. Otherwise the app goes on, as PHP does, which reads such a column when the code asks for it.
+- **A stored date the app can't hold,** past the year 9999 or before the year 1 say, read after such an effect. It leaves
+  the route to PHP only when the route's code may look at that column: by name, in a view, or with the whole model in an
+  answer, an event or a job. Otherwise the app goes on, as PHP does, which reads such a column when the code asks for it.
+  A known limit: a day before the year 1 in a PostgreSQL `date` column doesn't stop the Rust app. Code that uses it
+  other than in JSON may go on where PHP throws.
 - **Stored JSON the app can't use,** with a number past a float's range or arrays nested deeper than 256. A route that
   reads such a column before an effect and may use it after looks for these as it reads the row, so PHP gets the
   request. Read after an effect, the column leaves the route to PHP from the start when its code uses it.

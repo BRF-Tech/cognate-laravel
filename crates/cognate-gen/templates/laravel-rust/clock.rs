@@ -373,9 +373,33 @@ fn read_column(row: &laravel::db::Row, index: usize) -> laravel::Result<DbTime> 
         return from_db_text_in(&text, timezone());
     }
     if let Ok(wall) = <laravel::time::civil::DateTime as laravel::db::Decode>::decode(row, index) {
-        return from_db_wall_in(wall, timezone());
+        return from_db_wall_in(php_parses(wall)?, timezone());
     }
-    <Timestamp as laravel::db::Decode>::decode(row, index).map(DbTime)
+    let at = <Timestamp as laravel::db::Decode>::decode(row, index)?;
+    php_parses(TimeZone::UTC.to_datetime(at)).map(|_| DbTime(at))
+}
+
+/// PHP can't parse PostgreSQL's text of a time before the year 1 (`0044-03-15 00:00:00 BC`): the
+/// code that asks for the column gets a `DateMalformedStringException`.
+fn php_parses(
+    wall: laravel::time::civil::DateTime,
+) -> laravel::Result<laravel::time::civil::DateTime> {
+    if wall.year() < 1 {
+        return Err(crate::php::not_translated(crate::php::DATE_BC_GAP));
+    }
+    Ok(wall)
+}
+
+#[test]
+fn a_stored_date_before_the_year_1_stops() {
+    let wall = |year| laravel::time::civil::DateTime::new(year, 3, 15, 1, 2, 3, 0).unwrap();
+    for year in [-43, 0] {
+        let why = php_parses(wall(year)).unwrap_err();
+        assert_eq!(why.to_string(), crate::php::DATE_BC_GAP, "{year}");
+    }
+    for year in [1, 2026, 9999] {
+        assert_eq!(php_parses(wall(year)).unwrap(), wall(year));
+    }
 }
 
 /// PHP's JSON of a model's time (`HasAttributes::serializeDate()`): `Carbon::toJSON()`, always with
