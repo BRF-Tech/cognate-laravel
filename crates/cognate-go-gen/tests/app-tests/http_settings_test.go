@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -116,4 +117,47 @@ func TestSessionFilesAreTheAppsOwn(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "sessions")); err == nil {
 		t.Error("the app wrote to PHP's directory")
 	}
+}
+
+// `php artisan down` closes this app too, until `php artisan up`.
+func TestArtisanDownClosesTheApp(t *testing.T) {
+	app := routesApp(t)
+	file := app.Config().App.StoragePath("framework", "down")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(down, path string, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(down), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if down == "" {
+			if err := os.Remove(file); err != nil {
+				t.Fatal(err)
+			}
+		}
+		req := httptest.NewRequest("GET", path, nil)
+		req.Header.Set("Accept", "application/json")
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		if res.Code != status {
+			t.Errorf("%s answers %d with %q, want %d", path, res.Code, down, status)
+		}
+
+		return res
+	}
+	down := `{"except":["elsewhere"],"redirect":null,"retry":60,"refresh":15,"secret":null,"status":503,"template":null}`
+	ask("", "/flash/input", 200)
+	closed := ask(down, "/flash/input", 503)
+	if closed.Header().Get("Retry-After") != "60" || closed.Header().Get("Refresh") != "15" || !strings.Contains(closed.Body.String(), "Service Unavailable") {
+		t.Errorf("%v %s", closed.Header(), closed.Body)
+	}
+	// A path PHP leaves open too, which no route has.
+	ask(down, "/elsewhere", 404)
+	if page := ask(`{"status":500,"template":"<p>Back soon</p>"}`, "/flash/input", 500); page.Body.String() != "<p>Back soon</p>" {
+		t.Errorf("%s", page.Body)
+	}
+	// One that can't be read closes the app as well.
+	ask("{", "/flash/input", 503)
+	ask("", "/flash/input", 200)
 }
