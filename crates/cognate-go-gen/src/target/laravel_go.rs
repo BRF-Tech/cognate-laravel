@@ -530,6 +530,11 @@ impl Target for LaravelGo {
                         "{db.MySQL, \"+1\", \"eq\", \"+1\", false},",
                     );
             }
+            if *path == "php/clock.go" && app.driver == Driver::Sqlite {
+                let first = "const firstYear = 1\n";
+                assert!(source.contains(first), "clock.go: {first}");
+                source = source.replace(first, "const firstYear = 0\n");
+            }
             if *path == "php/clock.go" && app.driver == Driver::MySql {
                 source = source.replace(
                     "func readDBTime(t time.Time) (time.Time, error) {",

@@ -79,6 +79,39 @@ type farRow struct {
 
 func (farRow) TableName() string { return "far_rows" }
 
+// PHP parses a DATETIME of the year 0 as its text has it.
+func TestTheYear0IsReadAsPHPReadsIt(t *testing.T) {
+	defer func(zone *time.Location) { Zone = zone }(Zone)
+	conn, err := db.Open(db.Config{URL: "sqlite::memory:", MaxConnections: 1}, Watched{Driver: sqlite.Driver})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := conn.Context(t.Context())
+	for _, sql := range []string{
+		"create table far_rows (id integer primary key, seen_at datetime)",
+		"insert into far_rows values (1, '0000-03-15 01:02:03')",
+	} {
+		if _, err := db.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		zone *time.Location
+		json string
+	}{
+		{time.UTC, "0000-03-15T01:02:03.000000Z"},
+		{time.FixedZone("east", 3600), "0000-03-15T00:02:03.000000Z"},
+		{time.FixedZone("west", -3600), "0000-03-15T02:02:03.000000Z"},
+	} {
+		Zone = c.zone
+		row, err := Find[farRow](ctx, int64(1))
+		if err != nil || row == nil || CarbonJSON(row.SeenAt) != c.json {
+			t.Errorf("%s: %+v, %v", c.zone, row, err)
+		}
+	}
+}
+
 // PHP reads a date only when the code asks for it. Before its first effect PHP can still take the
 // request over.
 func TestADateNobodyLooksAtStopsNothingAfterTheWrite(t *testing.T) {
@@ -93,7 +126,7 @@ func TestADateNobodyLooksAtStopsNothingAfterTheWrite(t *testing.T) {
 		ctx := conn.Context(t.Context())
 		for _, sql := range []string{
 			"create table far_rows (id integer primary key, seen_at datetime)",
-			"insert into far_rows values (1, '0000-06-01 00:00:00')",
+			"insert into far_rows values (1, '0000-01-01 00:00:00')",
 		} {
 			if _, err := db.Exec(ctx, sql); err != nil {
 				t.Fatal(err)
@@ -164,7 +197,7 @@ func (r infiniteRows) Next(dest []driver.Value) error {
 	return nil
 }
 
-// PHP can't parse a year of five digits, one before the year 1 or PostgreSQL's infinity, in UTC
+// PHP can't parse a year of five digits, one before firstYear or PostgreSQL's infinity, in UTC
 // neither.
 func TestAStoredDatePHPCannotParseStopsInEveryZone(t *testing.T) {
 	zone := Zone
@@ -188,10 +221,10 @@ func TestAStoredDatePHPCannotParseStopsInEveryZone(t *testing.T) {
 		Zone = at
 		stored := []any{rows[0], rows[1], rows[2]}
 		for _, in := range []*time.Location{time.UTC, time.Local} {
-			for _, year := range []int{12000, 10000, 0, -43} {
+			for _, year := range []int{12000, 10000, firstYear - 1, -43} {
 				stored = append(stored, time.Date(year, 3, 15, 1, 2, 3, 0, in))
 			}
-			for _, year := range []int{1, 2, 9998, 9999} {
+			for _, year := range []int{firstYear, 1, 2, 9998, 9999} {
 				if _, err := readDBTime(time.Date(year, 6, 1, 0, 0, 0, 0, in)); err != nil {
 					t.Errorf("%s: the year %d: %v", name, year, err)
 				}

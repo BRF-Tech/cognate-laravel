@@ -64,6 +64,19 @@ mod again_tests {
         row.scalar::<crate::clock::DbTime>().await.is_ok()
     }
 
+    /// PHP parses a time of the year 0 as its text has it.
+    #[laravel::test(app = dated_app)]
+    async fn the_year_0_is_read_as_php_reads_it() -> laravel::Result<()> {
+        laravel::db::query!("CREATE TABLE cognate_keys (id INTEGER PRIMARY KEY, seen_at DATETIME)")
+            .statement()
+            .await?;
+        laravel::db::query!("INSERT INTO cognate_keys VALUES (1, '0000-03-15 01:02:03')")
+            .insert()
+            .await?;
+        assert!(reads().await);
+        Ok(())
+    }
+
     /// PHP reads a date only when the code asks for it. Before its first effect PHP can still take
     /// the request over.
     #[laravel::test(app = dated_app)]

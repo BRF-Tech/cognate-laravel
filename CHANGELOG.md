@@ -44,6 +44,7 @@ Generate again for what is below.
 - **A stored date PHP can't parse.** PHP throws once the code asks for such a column. With `APP_TIMEZONE=UTC` the Go app
   read a date past the year 9999 and went on, and both apps did so with one before the year 1 on PostgreSQL. They
   stop there now, and PHP answers. PostgreSQL's `infinity` gave `500` in Go without asking PHP; it goes to PHP too.
+- **The year 0 on SQLite, in Go.** PHP parses `0000-03-15 01:02:03`, and so did the Rust app. The Go app reads it now too.
 - **"May still answer 501" in the report.** `may_answer_501` had only routes with a session. It left out the others that
   can stop at a stored value, such as a far date, where the app sends PHP no request. They are counted now.
 - **A lost `400` in Rust.** When the check before PHP refuses a request with a body, a `GET` with one say, a client still

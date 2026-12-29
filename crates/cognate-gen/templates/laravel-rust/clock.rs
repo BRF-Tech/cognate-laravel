@@ -370,7 +370,12 @@ impl laravel::db::Decode for DbTime {
 
 fn read_column(row: &laravel::db::Row, index: usize) -> laravel::Result<DbTime> {
     if let Ok(text) = <String as laravel::db::Decode>::decode(row, index) {
-        return from_db_text_in(&text, timezone());
+        // In UTC, as JSON has it, a day of the year 0 may be one of the year before.
+        let at = from_db_text_in(&text, timezone())?;
+        if TimeZone::UTC.to_datetime(at.0).year() < 0 {
+            return Err(crate::php::not_translated(crate::php::DATE_BC_GAP));
+        }
+        return Ok(at);
     }
     if let Ok(wall) = <laravel::time::civil::DateTime as laravel::db::Decode>::decode(row, index) {
         return from_db_wall_in(php_parses(wall)?, timezone());
