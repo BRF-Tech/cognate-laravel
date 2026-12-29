@@ -61,7 +61,6 @@ impl Target for LaravelRust {
             })
         };
         upsert::set_cloned_keys(&app.models);
-        upsert::set_untraced(&app.bridge.untraced.writes());
         add("Cargo.toml", cargo_toml(app));
         add(
             "build.rs",
@@ -347,17 +346,7 @@ impl Target for LaravelRust {
         if let Some(login) = login {
             add("src/http/login.rs", login);
         }
-        if let Some(mut tokens) = tokens {
-            let used = crate::untraced::token_use();
-            if app.bridge.untraced.writes().contains(&used) {
-                let write = "            PersonalAccessToken::query()\n                .filter(PersonalAccessToken::id.eq(row.id))\n                .update()\n                .last_used_at(now)\n                .updated_at(now)\n                .await?;\n";
-                assert!(tokens.contains(write), "the write of a token's use");
-                let name = names::string_literal(&crate::untraced::named(&used));
-                let again = format!(
-                    "            let used = PersonalAccessToken::query()\n                .filter(PersonalAccessToken::id.eq(row.id))\n                .update()\n                .last_used_at(now)\n                .updated_at(now);\n            crate::php::unmarked({name}, used).await?;\n"
-                );
-                tokens = tokens.replace(write, &again);
-            }
+        if let Some(tokens) = tokens {
             add("src/http/tokens.rs", tokens);
         }
         if app.pages {
@@ -1602,7 +1591,7 @@ fn php_rs(app: &App) -> String {
         s.push_str(PHP_HASHES);
         let read = "        Ok(Self::read(&text))\n";
         assert_eq!(s.matches(read).count(), 1, "PhpJson's decode() changed");
-        s = s.replace(read, "        let read = Self::read(&text);\n        // An answer nests it a few arrays deeper.\n        if crate::php_touched::json_first() && (read.infinite || json_depth(text.as_bytes()) > 256) {\n            return Err(not_translated(JSON_NUMBER_GAP));\n        }\n        Ok(read)\n");
+        s = s.replace(read, "        let read = Self::read(&text);\n        // An answer nests it a few arrays deeper.\n        if crate::php_touched::json_first(row, index)\n            && (read.infinite || json_depth(text.as_bytes()) > 256) {\n            return Err(not_translated(JSON_NUMBER_GAP));\n        }\n        Ok(read)\n");
     }
     if app.driver == Driver::MySql {
         s = s.replace(
@@ -1695,7 +1684,7 @@ fn php_rs(app: &App) -> String {
         }
     }
     if app.bridge.leaves_routes {
-        s.push_str("\n/// What a request did that can't be taken back (src/php_touched.rs).\npub use crate::php_touched::{touch, unmarked};\n");
+        s.push_str("\n/// What a request did that can't be taken back (src/php_touched.rs).\npub use crate::php_touched::touch;\n");
         s.push_str("\n/// PHP answers the request instead: why this app's code stopped ([`stop_request`]) says nothing of\n/// that answer.\npub fn answered_by_php() {\n    let _ = JSON_GAP.try_with(|gap| gap.set(None));\n}\n");
         s.push_str(include_str!("../../templates/laravel-rust/php_sums.rs"));
         s.push_str(include_str!(
@@ -6720,9 +6709,7 @@ fn stmt(s: &mut String, st: &S, depth: usize) {
             middleware_stmts(s, std::slice::from_ref(st), depth);
         }
         S::App(a) => {
-            let mut code = String::new();
-            app_code::app_stmt(&mut code, a, depth);
-            s.push_str(&upsert::unmarked(st, &code));
+            app_code::app_stmt(s, a, depth);
         }
         S::Island { binds, muts, block } => {
             let code = services::island_block(block);

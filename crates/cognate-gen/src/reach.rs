@@ -1,147 +1,20 @@
-//! The writes a request may make and still be PHP's from the start (`effects.rs`): one `UPDATE`
-//! without events that sets nothing but the clock's time on a row the request read, such as
-//! `$key->forceFill(['last_used_at' => now()])->saveQuietly()`. PHP makes the same one again.
+//! The code a route may run, and which columns it looks at.
 //!
-//! PHP must not see that it was made: no code of the route PHP takes over may read those columns, by
-//! name or with the whole model, in a middleware, the handler, a view, an observer or a job. A route
-//! whose code isn't known to the end may. The columns are looked for in the code's text, so one of
-//! the same name on another model counts as read too, unless it is only written there.
-//!
-//! Each route is judged alone, and each of its writes. Another route that only shows the time finds
-//! the one of the first write or of the second, as with two requests PHP answers. The target marks
-//! the route's requests with these writes, so any other write counts, whatever the route's code
-//! turns out to do.
-//!
-//! What compares or sorts by the time is another matter, wherever it runs: `update keys set active
-//! = 0 where last_used_at > $since`, between the two writes, turns off a key that PHP alone would
-//! have used before or after. No route keeps such a write when any PHP code of the app may ask so
-//! (`asked_columns.rs`). A client of the database that isn't the app isn't seen.
-//!
-//! A trigger would run twice. The database is asked for one when the write was made and PHP is about
-//! to get the request (`php_touched.rs`); a schema that has one keeps the route here already.
+//! PHP casts a stored date or JSON when the code asks for the column. The generated code reads it
+//! with the row, so a value it can't hold stops it earlier. Where the whole route is known never to
+//! look at the column, by name or with the whole model, in a middleware, the handler, a view, an
+//! observer or a job, that stop isn't PHP's (`open_stops.rs`). The columns are looked for in the
+//! code's text, so one of the same name on another model counts as looked at too, unless a query
+//! only names it or the clock's time is written there.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use crate::asked_columns::Source;
 use crate::body::app::{AppE, AppS};
 use crate::body::walk::{Visit, each_call_in_stmts};
 use crate::body::{E, S, Ty};
-use crate::facts::Facts;
-use crate::ir::{App, MiddlewareRef, Model, Route};
+use crate::ir::{App, Model, Relation, Route};
 use crate::late::{self, Step};
-use crate::schema::DbSchema;
-
-/// The model and the columns of such a write, `updated_at` among them.
-pub type Write = (String, Vec<String>);
-
-/// The write `s` is, if only the clock's time is written, without events.
-pub fn clock_write(s: &S) -> Option<Write> {
-    let S::App(a) = s else {
-        return None;
-    };
-    let AppS::Fill {
-        model,
-        sets,
-        touch,
-        on_updated,
-        changes: None,
-        sent,
-        quiet: true,
-        ..
-    } = &**a
-    else {
-        return None;
-    };
-    let clock = |e: &E| match e {
-        E::Now => true,
-        E::App(a) => matches!(&**a, AppE::Column { value, .. } if **value == E::Now),
-        _ => false,
-    };
-    let only = on_updated.is_empty()
-        && sent.is_empty()
-        && sets.iter().all(|(_, e, _)| clock(e))
-        && touch.as_ref().is_none_or(clock);
-    let mut columns: Vec<String> = sets.iter().map(|(c, _, _)| c.clone()).collect();
-    columns.extend(touch.iter().map(|_| "updated_at".to_owned()));
-    columns.sort();
-    only.then(|| (model.clone(), columns))
-}
-
-/// The writes PHP may make again, by the route that makes them (`connector::route_id`).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Untraced(pub BTreeMap<String, BTreeSet<Write>>);
-
-impl Untraced {
-    /// Every write some route may leave to PHP to make again.
-    pub fn writes(&self) -> BTreeSet<Write> {
-        self.0.values().flatten().cloned().collect()
-    }
-
-    /// Whether PHP may make `write` again on the route `id`.
-    pub fn may(&self, id: &str, write: &Write) -> bool {
-        self.0.get(id).is_some_and(|writes| writes.contains(write))
-    }
-}
-
-/// Sanctum's guard dates the token's row on every request it lets in.
-pub fn token_use() -> Write {
-    let columns = ["last_used_at", "updated_at"];
-    let model = "PersonalAccessToken".to_owned();
-    (model, columns.map(str::to_owned).to_vec())
-}
-
-/// Whether a route has that guard.
-pub fn reads_token(r: &Route) -> bool {
-    r.middleware.contains(&MiddlewareRef::AuthenticateToken)
-}
-
-/// How the generated code names a write.
-pub fn named((model, columns): &Write) -> String {
-    format!("{model}: {}", columns.join(", "))
-}
-
-/// The routes of the app that make such writes, with those that nothing of the route reads.
-pub fn found(app: &App, db: &DbSchema, facts: &Facts) -> Untraced {
-    let mut writes: BTreeMap<String, BTreeSet<Write>> = BTreeMap::new();
-    let mut seen_by_php = BTreeSet::new();
-    let mut source = None;
-    let mut asked: BTreeMap<String, bool> = BTreeMap::new();
-    late::visit_routes(app, |id, module, function, r, _| {
-        let Some((_, t)) = late::translated_handler(app, module, function) else {
-            return;
-        };
-        let mut reach = Reach::route(app, r, &t.stmts);
-        reach.whole &= t.cut.is_none();
-        let mut made = reach.writes();
-        made.extend(reads_token(r).then(token_use));
-        for write in made {
-            let mut asks = |c: &String| {
-                *asked
-                    .entry(c.clone())
-                    .or_insert_with(|| source.get_or_insert_with(|| Source::of(facts)).asks(c))
-            };
-            // A route registered twice is one the app takes for the other.
-            let kept = if write == token_use() {
-                reach.keeps_token(&write, db)
-            } else {
-                reach.keeps(&write, db)
-            };
-            if kept && !write.1.iter().any(&mut asks) {
-                writes.entry(id.clone()).or_default().insert(write);
-            } else {
-                seen_by_php.insert((id.clone(), write));
-            }
-        }
-    });
-    for (id, write) in seen_by_php {
-        if let Some(kept) = writes.get_mut(&id) {
-            kept.remove(&write);
-        }
-    }
-    writes.retain(|_, kept| !kept.is_empty());
-    Untraced(writes)
-}
 
 /// The code a route may run.
 pub(crate) struct Reach<'a> {
@@ -216,92 +89,95 @@ impl<'a> Reach<'a> {
         }
     }
 
-    fn writes(&self) -> BTreeSet<Write> {
-        let mut out = BTreeSet::new();
-        self.each(&mut |v| {
-            if let Visit::Stmt(s) = v {
-                out.extend(clock_write(s));
-            }
-        });
-        out
-    }
-
-    /// Whether nothing of the route reads what `write` writes.
-    fn keeps(&self, write: &Write, db: &DbSchema) -> bool {
-        let (name, columns) = write;
-        let Some(model) = self.app.models.iter().find(|m| m.name == *name) else {
-            return false;
-        };
-        self.whole
-            && !model.pinned
-            && !model.central
-            && !model.authenticatable
-            && !db.has_triggers(&model.table)
-            && !columns.iter().any(|c| self.names_column(write, c))
-            && !self.names_relation(model)
-            && !self.shown_or_checked(model, columns)
-            && self.only_parts(name)
-    }
-
-    /// The same for the row of Sanctum's token, which only a model of the app's own could read.
-    fn keeps_token(&self, write: &Write, db: &DbSchema) -> bool {
-        let table = "personal_access_tokens";
-        self.whole
-            && !db.has_triggers(table)
-            && !self.app.models.iter().any(|m| m.table == table)
-            && !self.names_column(write, "last_used_at")
-    }
-
     /// Whether the code may look at what a row read from the database holds in `column`. The
     /// column's name in a query's conditions and order, and a time written there, don't.
     pub(crate) fn takes(&self, model: &Model, column: &str) -> bool {
-        let column = column.to_owned();
         !self.whole
-            || self.names(None, &model.name, &column)
+            || self.compares(&model.name, column)
+            || self.names(&model.name, column)
             || self.names_relation(model)
-            || self.shown_or_checked(model, std::slice::from_ref(&column))
+            || self.shown_or_checked(model, column)
             || !self.only_parts(&model.name)
     }
 
-    /// Whether the code names the column anywhere but where it is written, on this model or on
-    /// another one.
-    fn names_column(&self, write: &Write, column: &str) -> bool {
-        self.names(Some(write), &write.0, column)
+    /// Whether the code may load the relation of that name, which `refresh()` then loads again.
+    pub(crate) fn loads(&self, r: &Relation) -> bool {
+        let text = format!("{:?}", self.bodies);
+        !self.whole
+            || text.contains(&format!("{:?}", r.field))
+            || text.contains(&format!("{:?}", r.php_name))
     }
 
-    /// The same for the model `name`. `None`: where any clock's time is written, or a query compares
-    /// or sorts by it.
-    fn names(&self, write: Option<&Write>, name: &str, column: &str) -> bool {
+    /// Whether a write of a row that was read compares the column with what it held: `save()` sends
+    /// only what changed, and asks so of each attribute that was set, `updated_at` too.
+    fn compares(&self, name: &str, column: &str) -> bool {
+        let stamp = column == "updated_at";
+        let mut found = false;
+        self.each(&mut |v| {
+            found |= match v {
+                Visit::Expr(E::App(a)) => matches!(
+                    &**a,
+                    AppE::Upsert(u) if u.model == name && u.update
+                        && (stamp && u.touch.is_some() || u.values.iter().any(|(c, _)| c == column))
+                ),
+                // Whose row it is isn't always known.
+                Visit::Stmt(S::Update { fields, model, .. }) => {
+                    model.as_ref().is_none_or(|m| m == name)
+                        && (stamp || fields.iter().any(|(c, _)| c == column))
+                }
+                Visit::Stmt(S::App(a)) => match &**a {
+                    AppS::Save {
+                        model,
+                        fields,
+                        touch,
+                        ..
+                    } => {
+                        model == name
+                            && (stamp && touch.is_some() || fields.iter().any(|(c, _)| c == column))
+                    }
+                    AppS::Fill {
+                        model, sets, touch, ..
+                    } => {
+                        model == name
+                            && (stamp && touch.is_some() || sets.iter().any(|(c, ..)| c == column))
+                    }
+                    AppS::DraftSave(d) => {
+                        d.model == name
+                            && (stamp && d.touch.is_some()
+                                || d.compare.iter().any(|(c, _)| c == column))
+                    }
+                    AppS::Write { model, sets, .. } => {
+                        model == name && sets.iter().any(|(c, ..)| c == column)
+                    }
+                    _ => false,
+                },
+                _ => false,
+            };
+        });
+        found
+    }
+
+    /// Whether the code names the column anywhere but where a query compares or sorts by it, where
+    /// the clock's time is written, or on another model than `name`.
+    fn names(&self, name: &str, column: &str) -> bool {
         let count = |text: String| text.matches(column).count();
         let mut own = 0;
         // Each place once: what is counted twice would hide a read.
         let mut places = BTreeSet::new();
         self.each(&mut |v| {
             let place = match v {
-                Visit::Stmt(s) => std::ptr::from_ref(s).cast::<()>(),
-                Visit::Expr(e) => std::ptr::from_ref(e).cast::<()>(),
-                Visit::Query(q) if write.is_none() => std::ptr::from_ref(q).cast::<()>(),
+                Visit::Stmt(s) => (0, std::ptr::from_ref(s).cast::<()>()),
+                Visit::Query(q) => (1, std::ptr::from_ref(q).cast::<()>()),
+                Visit::Expr(e) => (2, std::ptr::from_ref(e).cast::<()>()),
                 _ => return,
             };
             let names = match v {
-                Visit::Stmt(s)
-                    if clock_write(s).is_some_and(|w| write.is_none_or(|own| w == *own)) =>
-                {
-                    count(format!("{s:?}"))
-                }
                 Visit::Query(q) => count(clauses(&q.filters, &q.groups, &q.order)),
-                Visit::Expr(E::Query { filters, order, .. }) if write.is_none() => {
-                    count(clauses(filters, &[], order))
-                }
+                Visit::Expr(E::Query { filters, order, .. }) => count(clauses(filters, &[], order)),
                 Visit::Expr(e) if others_field(e, name) == Some(column) => 1,
-                _ => stamps(v, write.map(|w| w.0.as_str())).map_or(0, count),
+                _ => stamps(v).map_or(0, count),
             };
-            let kind = match v {
-                Visit::Stmt(_) => 0,
-                Visit::Query(_) => 1,
-                _ => 2,
-            };
-            if names > 0 && places.insert((place, kind)) {
+            if names > 0 && places.insert(place) {
                 own += names;
             }
         });
@@ -323,21 +199,18 @@ impl<'a> Reach<'a> {
         })
     }
 
-    /// Whether a view, the app's error answers or its rules may read the columns. What a view reads
+    /// Whether a view, the app's error answers or its rules may read the column. What a view reads
     /// isn't followed: any of the app's views counts for a route that renders one.
-    fn shown_or_checked(&self, model: &Model, columns: &[String]) -> bool {
+    fn shown_or_checked(&self, model: &Model, column: &str) -> bool {
         let mut renders = false;
         self.each(&mut |v| {
             renders |= matches!(v, Visit::View(_) | Visit::ViewComputed { .. });
         });
-        let mut names: Vec<&str> = columns.iter().map(String::as_str).collect();
-        let errors = format!("{:?}", self.app.error_render);
-        if names.iter().any(|n| errors.contains(n)) {
+        let mut names = vec![column];
+        if format!("{:?}", self.app.error_render).contains(column) {
             return true;
         }
-        let rules = |text: &str| {
-            text.contains(&model.table) && columns.iter().any(|c| text.contains(c.as_str()))
-        };
+        let rules = |text: &str| text.contains(&model.table) && text.contains(column);
         if self.app.inputs.iter().any(|i| rules(&format!("{i:?}"))) {
             return true;
         }
@@ -398,10 +271,9 @@ fn clauses(
     names.fold(String::new(), |all, c| all + c + " ")
 }
 
-/// The text of the timestamps a write of another model than `name` sets to the clock's time: their
-/// names and the times, nothing the code computes, and the names of what a new row is given.
-/// `None`: a write of any model.
-fn stamps(v: Visit<'_>, name: Option<&str>) -> Option<String> {
+/// The text of the timestamps a write sets to the clock's time: their names and the times, nothing
+/// the code computes, and the names of what a new row is given.
+fn stamps(v: Visit<'_>) -> Option<String> {
     let mut out = String::new();
     let mut sent = Vec::new();
     let mut set = |column: &str, e: Option<&E>| {
@@ -416,7 +288,7 @@ fn stamps(v: Visit<'_>, name: Option<&str>) -> Option<String> {
             let _ = write!(out, "{column} {e:?} ");
         }
     };
-    let model = match v {
+    match v {
         Visit::Expr(E::App(a)) => match &**a {
             AppE::Create {
                 model,
@@ -426,38 +298,33 @@ fn stamps(v: Visit<'_>, name: Option<&str>) -> Option<String> {
             } => {
                 fields.iter().for_each(|(c, e)| set(c, Some(e)));
                 sent.extend(held.iter().filter(|h| h.model == *model));
-                model
             }
             AppE::Upsert(u) => {
                 u.stamps.iter().for_each(|(c, e)| set(c, Some(e)));
                 set("", u.touch.as_ref());
                 sent.extend(u.held.iter().filter(|h| h.model == u.model));
-                &u.model
             }
             _ => return None,
         },
         Visit::Stmt(S::App(a)) => match &**a {
-            AppS::Fill { model, touch, .. } | AppS::Save { model, touch, .. } => {
+            AppS::Fill { sets, touch, .. } => {
+                sets.iter().for_each(|(c, e, _)| set(c, Some(e)));
                 set("", touch.as_ref());
-                model
             }
-            AppS::Write { model, sets, .. } => {
-                sets.iter().for_each(|(c, _, e)| set(c, Some(e)));
-                model
-            }
+            AppS::Save { touch, .. } => set("", touch.as_ref()),
+            AppS::Write { sets, .. } => sets.iter().for_each(|(c, _, e)| set(c, Some(e))),
             AppS::DraftSave(d) => {
                 d.stamps.iter().for_each(|(c, e)| set(c, Some(e)));
                 set("", d.touch.as_ref());
-                &d.model
             }
             _ => return None,
         },
         _ => return None,
-    };
+    }
     for h in sent {
         let _ = write!(out, "{:?}", h.columns);
     }
-    (Some(model.as_str()) != name).then_some(out)
+    Some(out)
 }
 
 /// The field `e` reads of one row of another model than `name`.

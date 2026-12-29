@@ -3609,17 +3609,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                             model.clone(),
                         );
                     }
-                    let start = self.out.len();
                     self.fill(var, model, sets, sent, touch.as_ref(), on_updated)?;
-                    // A write PHP may make again doesn't keep the request from it (php/touched.go).
-                    let untraced = self.cx.app.bridge.untraced.writes();
-                    let write = cognate_gen::untraced::clock_write(s);
-                    if let Some(write) = write.filter(|w| untraced.contains(w)) {
-                        let name = quote(&cognate_gen::untraced::named(&write));
-                        let code = self.out.split_off(start);
-                        let marked = format!(".Update(php.Unmarked(r, {name}), ");
-                        self.out.push_str(&code.replace(".Update(r, ", &marked));
-                    }
                 }
                 AppS::Snapshot { var, field } => self.snapshot(var, field)?,
                 AppS::SetField {

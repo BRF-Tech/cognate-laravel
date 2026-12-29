@@ -1336,26 +1336,19 @@ drops what it was about to answer, its cookies too, and PHP gets the request as 
 - **Transactions.** Rows written in a transaction count from the outermost commit on. A stop inside it rolls back
   first, and if the rollback fails, PHP doesn't get the request. On MySQL a table whose engine has no transactions
   counts at once.
-- **A time that says "last used".** One `UPDATE` without events that sets nothing but the current time on a row the
-  request read, as Sanctum does with `last_used_at`, doesn't count where PHP can make it again and nobody notices.
-  The row is then updated once more than usual. It is judged for each route and each such write:
-  - nothing of the route reads the column: no middleware, handler, view, job or whole model in an answer;
-  - no PHP code of the app compares or sorts by a column of that name, on any model: a command, a job, a scope, a
-    Filament table that sorts by it, raw SQL. Code that computes a column's name or a statement's text may, so an app
-    with `orderBy($column)` keeps no such write out of the count. Packages aren't read;
-  - the table has no trigger, nor a rule of PostgreSQL's. The database is asked again before PHP gets the request. MySQL
-    shows triggers only to a user with the `TRIGGER` privilege: without it the write counts.
-- **What this can't see.** A client of the database outside the app that puts a condition on such a column, for example
-  `UPDATE keys SET active = false WHERE last_used_at > '…'`, can run between the two updates and find the first time.
-  With such a client, keep those routes in PHP with the connector's [placement file](connector.md).
+- **A time that says "last used"** counts as any write does, Sanctum's `last_used_at` too: a trigger, a query of
+  another program or a command of the app may have seen the first time before PHP sets it again. A route behind
+  `auth:sanctum` whose code is known to stop at some value is therefore PHP's from the start.
 - **A stored date the app can't hold,** past the year 9999 or before the year 1 say, read after such an effect. It leaves
   the route to PHP only when the route's code may look at that column: by name, in a view, or with the whole model in an
   answer, an event or a job. Otherwise the app goes on, as PHP does, which reads such a column when the code asks for it.
+  Saving a row looks at the columns it sets, and at `updated_at`, to find what changed. SQLite's year 0 is read as PHP reads
+  it.
   A known limit: a day before the year 1 in a PostgreSQL `date` column doesn't stop the Rust app. Code that uses it
   other than in JSON may go on where PHP throws.
 - **Stored JSON the app can't use,** with a number past a float's range or arrays nested deeper than 256. A route that
   reads such a column before an effect and may use it after looks for these as it reads the row, so PHP gets the
-  request. Read after an effect, the column leaves the route to PHP from the start when its code uses it.
+  request. It looks at no other column. Read after an effect, the column leaves the route to PHP from the start when its code uses it.
 - **The session.** A page whose code or view is known to stop at some value holds PHP's session until it is through
   where PHP would otherwise miss something of it, one more call of the bridge: a flash, or, when the browser sends
   no `Referer`, the page before this one (`url()->previous()`). A session without them is saved at once, as on any

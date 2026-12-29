@@ -12,7 +12,6 @@
 //! handlers' islands as the typed tree of [`php_ir`], the `withExceptions` callbacks as that of
 //! [`error_ir`]); a [`target`] writes code for one Laravel Rust release.
 
-mod asked_columns;
 pub mod asks;
 pub mod attributes;
 pub mod blade;
@@ -104,6 +103,7 @@ mod php_sums {
 }
 pub mod queue_redis;
 pub mod queue_sites;
+mod reach;
 mod relation_keys;
 pub mod report;
 pub mod resolve;
@@ -121,7 +121,6 @@ mod stop_sites;
 pub mod target;
 mod tenancy;
 pub mod unparsed;
-pub mod untraced;
 pub mod uri;
 pub mod view_files;
 pub mod view_ns;
@@ -983,7 +982,6 @@ fn analyze_with_models(
     app.guards = guards::read(&facts, &app, &units);
     app.bridge.leaves_routes = options.untranslated == Untranslated::Php;
     if app.bridge.leaves_routes {
-        app.bridge.untraced = untraced::found(&app, &db, &facts);
         app.bridge.stored = effects::stored(&app);
     }
     app.bridge.php = options.php.map(|(major, minor)| format!("{major}.{minor}"));

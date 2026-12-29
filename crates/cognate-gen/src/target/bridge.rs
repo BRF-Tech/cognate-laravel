@@ -791,21 +791,17 @@ pub fn php_routes(app: &App) -> String {
         s.push_str(include_str!(
             "../../templates/laravel-rust/php_routes_again.rs"
         ));
-        s.push_str("\n/// The times a route's requests set on a row that nothing of the route reads: PHP may set them again\n/// (`crate::php_touched::unmarked`).\nconst DATES_AGAIN: &[(&str, &[&str])] = &[\n");
-        for (id, writes) in &app.bridge.untraced.0 {
-            let writes: Vec<String> = writes
-                .iter()
-                .map(|w| lit(&crate::untraced::named(w)))
-                .collect();
-            let _ = writeln!(s, "    ({}, &[{}]),", lit(id), writes.join(", "));
-        }
-        s.push_str("];\n\n/// The routes whose code looks at no date it reads after an effect (`crate::php_touched::date_untaken`).\nconst DATES_UNTAKEN: &[&str] = &[\n");
+        s.push_str("\n/// The routes whose code looks at no date it reads after an effect (`crate::php_touched::date_untaken`).\nconst DATES_UNTAKEN: &[&str] = &[\n");
         for id in &app.bridge.stored.dates_untaken {
             let _ = writeln!(s, "    {},", lit(id));
         }
-        s.push_str("];\n\n/// The routes that read JSON before an effect and may use it after (`crate::php_touched::json_first`).\nconst JSON_FIRST: &[&str] = &[\n");
-        for id in &app.bridge.stored.json_first {
-            let _ = writeln!(s, "    {},", lit(id));
+        s.push_str("];\n\n/// The routes that read JSON before an effect and may use it after (`crate::php_touched::json_first`),\n/// with its columns.\nconst JSON_FIRST: &[(&str, &[&str])] = &[\n");
+        for (id, columns) in &app.bridge.stored.json_first {
+            // A row here names its columns, not their tables.
+            let names = columns.iter().map(|c| c.rsplit('.').next().unwrap_or(c));
+            let names: std::collections::BTreeSet<String> = names.map(lit).collect();
+            let names: Vec<String> = names.into_iter().collect();
+            let _ = writeln!(s, "    ({}, &[{}]),", lit(id), names.join(", "));
         }
         s.push_str("];\n");
     }

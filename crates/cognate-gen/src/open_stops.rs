@@ -11,7 +11,7 @@ use crate::body::walk::{Visit, each_call_in_stmts};
 use crate::body::{E, QueryEnd, S, Ty};
 use crate::ir::{App, Driver, Field, FieldType, Model};
 use crate::late::{self, Step};
-use crate::untraced::Reach;
+use crate::reach::Reach;
 
 /// What a query reads of its model's rows.
 enum Columns {
@@ -29,8 +29,8 @@ pub(crate) struct Open<'a> {
     reach: Option<&'a Reach<'a>>,
     /// A read had such a value.
     pub untaken: bool,
-    /// A read had JSON the code looks at.
-    pub json: bool,
+    /// The columns of JSON a read had that the code looks at, as `table.column`.
+    pub json: BTreeSet<String>,
 }
 
 impl<'a> Open<'a> {
@@ -40,7 +40,7 @@ impl<'a> Open<'a> {
             next: None,
             reach: None,
             untaken: false,
-            json: false,
+            json: BTreeSet::new(),
         }
     }
 
@@ -86,6 +86,19 @@ impl<'a> Open<'a> {
             }
             Visit::Loads { model, path } | Visit::RowsOf { model, path } => {
                 return self.read(model, path, &Columns::All);
+            }
+            // `refresh()` loads the relations again that were loaded. The row is `Visit::Rows`.
+            Visit::Stmt(S::App(a)) if matches!(&**a, AppS::Refresh { .. }) => {
+                let AppS::Refresh { model, .. } = &**a else {
+                    return Vec::new();
+                };
+                let mut whys = BTreeSet::new();
+                for r in self.model(model).iter().flat_map(|m| &m.relations) {
+                    if self.reach.is_none_or(|reach| reach.loads(r)) {
+                        whys.extend(self.read(model, &r.field, &Columns::All));
+                    }
+                }
+                return whys.into_iter().collect();
             }
             // A float bound to a statement: SQLite holds no NaN or infinity as a number, and PHP
             // versions make text of NaN or refuse to.
@@ -146,7 +159,10 @@ impl<'a> Open<'a> {
                 if late && self.reach.is_some_and(|reach| !reach.takes(m, &f.name)) {
                     self.untaken |= what == FAR;
                 } else {
-                    self.json |= what == JSON;
+                    if what == JSON {
+                        let column = f.column.as_ref().unwrap_or(&f.name);
+                        self.json.insert(format!("{}.{column}", m.table));
+                    }
                     out.insert(what.to_owned());
                 }
             }

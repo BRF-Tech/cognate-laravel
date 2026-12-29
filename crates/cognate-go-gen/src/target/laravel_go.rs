@@ -1076,16 +1076,10 @@ impl Target for LaravelGo {
             add("php/login.go", login_go(app));
         }
         if app.tokens.is_some() {
-            let mut tokens = include_str!("../../templates/laravel-go/php/tokens.go").to_owned();
-            let used = cognate_gen::untraced::token_use();
-            if app.bridge.untraced.writes().contains(&used) {
-                let write = ".Update(r, db.Values{\"last_used_at\"";
-                assert!(tokens.contains(write), "the write of a token's use");
-                let name = quote(&cognate_gen::untraced::named(&used));
-                let again = format!(".Update(Unmarked(r, {name}), db.Values{{\"last_used_at\"");
-                tokens = tokens.replace(write, &again);
-            }
-            add("php/tokens.go", tokens);
+            add(
+                "php/tokens.go",
+                include_str!("../../templates/laravel-go/php/tokens.go").to_owned(),
+            );
         }
         // Laravel's served local disks: Cognate's `storage/{path}` routes name the handlers
         // `storage::serve_<disk>` and `storage::receive_<disk>` (handlers/storage.go).
@@ -1274,6 +1268,8 @@ impl Target for LaravelGo {
             let (runtime, test) = touched_go();
             add("php/touched.go", runtime);
             add("php/touched_test.go", test);
+            let test = include_str!("../../templates/laravel-go/php/stored_dates_test.go");
+            add("php/stored_dates_test.go", format!("{HEADER}\n{test}"));
             if app.driver == Driver::Sqlite {
                 let test = include_str!("../../templates/laravel-go/php/touched_sqlite_test.go");
                 add("php/touched_sqlite_test.go", format!("{HEADER}\n{test}"));
@@ -1728,10 +1724,7 @@ impl Target for LaravelGo {
                     .map(|at| at + 20)
                 {
                     let end = driver + file.contents[driver..].find('\n').expect("a line");
-                    let watched = format!(
-                        "php.Watched{{Driver: {}, Default: true}}",
-                        &file.contents[driver..end]
-                    );
+                    let watched = format!("php.Watched{{Driver: {}}}", &file.contents[driver..end]);
                     file.contents.replace_range(driver..end, &watched);
                 }
             }
@@ -2082,14 +2075,11 @@ fn look_go(app: &App) -> String {
 /// `php/touched.go` and its test.
 fn touched_go() -> (String, String) {
     let words = marks::SQL_KNOWN.trim_end().replace('\n', "\n\t");
-    let mut runtime = marks::swap(
+    let runtime = marks::swap(
         include_str!("../../templates/laravel-go/php/touched.go"),
         "\nSQL_KNOWN`",
         &format!("\n\t{words}\n`"),
     );
-    for (at, sql) in marks::MORE_THAN_ROWS {
-        runtime = marks::swap(&runtime, at, sql);
-    }
     let mut test = format!(
         "{HEADER}\npackage php\n\nimport \"testing\"\n\nfunc TestOnlyAPlainSelectOnlyReads(t *testing.T) {{\n\tfor _, c := range []struct {{\n\t\tsql   string\n\t\tmysql bool\n\t\tdoes  sqlEffect\n\t}}{{\n"
     );
@@ -2102,27 +2092,6 @@ fn touched_go() -> (String, String) {
         let _ = writeln!(test, "\t\t{{{}, {mysql}, {does}}},", quote(sql));
     }
     test.push_str("\t} {\n\t\tif got := sqlKind(c.sql, c.mysql); got != c.does {\n\t\t\tt.Errorf(\"%s: %d, not %d\", c.sql, got, c.does)\n\t\t}\n\t}\n}\n");
-    test.push_str(
-        r#"
-func TestAnUpdateNamesItsTable(t *testing.T) {
-	for _, c := range []struct {
-		sql   string
-		mysql bool
-		table string
-	}{
-		{`update "keys" set "seen_at" = $1 where "id" = $2`, false, "keys"},
-		{`UPDATE "north"."keys" SET "seen_at" = $1`, false, "keys"},
-		{"update `keys` set `seen_at` = ?", true, "keys"},
-		{"update keys set a.b = 1", false, "keys"},
-		{"update", false, ""},
-	} {
-		if got := updated(c.sql, c.mysql); got != c.table {
-			t.Errorf("%s: %q, not %q", c.sql, got, c.table)
-		}
-	}
-}
-"#,
-    );
     (format!("{HEADER}\n{runtime}"), test)
 }
 
@@ -2695,7 +2664,7 @@ fn php_routes_go(app: &App) -> String {
 	// dropped, its cookies too.
 	kept := r.Request.Clone(r.Context())
 	kept.Body, kept.GetBody, kept.ContentLength = io.NopCloser(bytes.NewReader(body)), nil, int64(len(body))
-	watched := r.WithContext(php.WatchRequest(r.Context(), datesAgain[id], php.Reads{DatesUntaken: datesUntaken[id], JSONFirst: jsonFirst[id]}))
+	watched := r.WithContext(php.WatchRequest(r.Context(), php.Reads{DatesUntaken: datesUntaken[id], JSONFirst: jsonFirst[id]}))
 	res := next(watched)
 	if !php.HandsOver(watched, res) {
 		return res
@@ -2709,21 +2678,15 @@ fn php_routes_go(app: &App) -> String {
             look.to_owned()
         });
         if app.bridge.leaves_routes {
-            s.push_str("\n// datesAgain are the times a route's requests set on a row that nothing of the route reads: PHP may set\n// them again (php.Unmarked).\nvar datesAgain = map[string][]string{");
-            for (id, writes) in &app.bridge.untraced.0 {
-                let writes: Vec<String> = writes.iter().map(cognate_gen::untraced::named).collect();
-                // A line between two entries: gofmt aligns no values then.
-                let _ = write!(s, "\n\t{}: {},\n", quote(id), strings(&writes));
-            }
-            s.push_str("}\n");
             s.push_str("\n// datesUntaken are the routes whose code looks at no date it reads after an effect.\nvar datesUntaken = map[string]bool{");
             for id in &app.bridge.stored.dates_untaken {
                 let _ = write!(s, "\n\t{}: true,\n", quote(id));
             }
             s.push_str("}\n");
-            s.push_str("\n// jsonFirst are the routes that read JSON before an effect and may use it after.\nvar jsonFirst = map[string]bool{");
-            for id in &app.bridge.stored.json_first {
-                let _ = write!(s, "\n\t{}: true,\n", quote(id));
+            s.push_str("\n// jsonFirst are the routes that read JSON before an effect and may use it after, with its columns.\nvar jsonFirst = map[string][]string{");
+            for (id, columns) in &app.bridge.stored.json_first {
+                let columns: Vec<String> = columns.iter().cloned().collect();
+                let _ = write!(s, "\n\t{}: {},\n", quote(id), strings(&columns));
             }
             s.push_str("}\n");
         }

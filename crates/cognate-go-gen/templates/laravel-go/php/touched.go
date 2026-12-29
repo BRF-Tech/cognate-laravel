@@ -41,21 +41,11 @@ type trace struct {
 	stopped bool
 	// open counts the transactions that wrote and haven't ended.
 	open int
-	// datesAgain are the Unmarked writes of the route that PHP may make again, and dated the tables of
-	// those that were made.
-	datesAgain []string
-	dated      []datedTable
 	// reads is how the route takes what it reads: DatesUntaken after its first effect, JSONFirst
 	// before it.
 	reads Reads
 	// settled says HandsOver said yes. This app still saves its own session, which PHP doesn't know.
 	settled bool
-}
-
-// datedTable is a table an Unmarked write updated, and where.
-type datedTable struct {
-	at    *watchedConnector
-	table string
 }
 
 func traceOf(ctx context.Context) *trace {
@@ -64,11 +54,10 @@ func traceOf(ctx context.Context) *trace {
 	return t
 }
 
-// WatchRequest is the context of a request that is watched. datesAgain are the Unmarked writes that
-// set what no code of its route reads. The others count as any write does. In reads,
-// DatesUntaken is of what the route reads after its first effect, JSONFirst of what it reads before.
-func WatchRequest(ctx context.Context, datesAgain []string, reads Reads) context.Context {
-	return context.WithValue(ctx, traceKey{}, &trace{datesAgain: datesAgain, reads: reads})
+// WatchRequest is the context of a request that is watched. In reads, DatesUntaken is of what the
+// route reads after its first effect, JSONFirst of what it reads before.
+func WatchRequest(ctx context.Context, reads Reads) context.Context {
+	return context.WithValue(ctx, traceKey{}, &trace{reads: reads})
 }
 
 func init() {
@@ -82,10 +71,11 @@ func init() {
 		t.mu.Lock()
 		defer t.mu.Unlock()
 
-		return Reads{
-			DatesUntaken: t.reads.DatesUntaken && t.touched != "",
-			JSONFirst:    t.reads.JSONFirst && t.touched == "",
+		if t.touched == "" {
+			return Reads{JSONFirst: t.reads.JSONFirst}
 		}
+
+		return Reads{DatesUntaken: t.reads.DatesUntaken}
 	}
 }
 
@@ -131,56 +121,15 @@ func HandsOver(ctx context.Context, res *web.Response) bool {
 	if guard, ok := errors.AsType[*Exception](res.Cause()); ok && guard.InstanceOf(NotTranslatedClass) {
 		Stopped(ctx)
 	}
-	if !t.free() {
-		return false
-	}
-	t.mu.Lock()
-	dated := slices.Clone(t.dated)
-	t.mu.Unlock()
-	for _, d := range dated {
-		if !d.at.onlyDates(ctx, d.table) {
-			t.touch("a table with a trigger")
-		}
-	}
-	free := t.free()
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.settled = free
+	t.settled = t.stopped && t.touched == "" && t.open == 0
 
-	return free
-}
-
-// free reports whether the code stopped and did nothing.
-func (t *trace) free() bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-
-	return t.stopped && t.touched == "" && t.open == 0
-}
-
-type unmarkedKey struct{}
-
-// unmarked is an Unmarked write: its name, and its one statement once it was seen.
-type unmarked struct {
-	name string
-	sent atomic.Pointer[string]
-}
-
-// Unmarked is the context of a write that updates the times of a row of its own and nothing else.
-// name has the model and the columns. On a route whose code doesn't read them (WatchRequest) doing it
-// twice leaves what doing it once does: the first statement with it doesn't count, when it is an
-// UPDATE on the default connection outside a transaction. Any other does.
-func Unmarked(ctx context.Context, name string) context.Context {
-	return context.WithValue(ctx, unmarkedKey{}, &unmarked{name: name})
+	return t.settled
 }
 
 // Watched is a database driver whose statements are seen before they are sent.
-type Watched struct {
-	db.Driver
-	// Default says its pools are where the queries without a connection's name go, as a tenant's
-	// are; the app's own default connection says so by its name.
-	Default bool
-}
+type Watched struct{ db.Driver }
 
 // CommitRejected is the driver's, which the framework asks for beside db.Driver.
 func (d Watched) CommitRejected(err error) bool {
@@ -200,9 +149,7 @@ func (d Watched) Open(cfg db.Config) (*sql.DB, db.Dialect, error) {
 	single := dialect == db.SQLite && under.Stats().MaxOpenConnections == 1
 	under.SetMaxOpenConns(0)
 	under.SetMaxIdleConns(-1)
-	connector := &watchedConnector{pool: under, dialect: dialect, mysql: dialect == db.MySQL, named: d.Default || cfg.Name == "default"}
-	pool := sql.OpenDB(connector)
-	connector.over = pool
+	pool := sql.OpenDB(&watchedConnector{pool: under, dialect: dialect, mysql: dialect == db.MySQL})
 	cfg.Apply(pool)
 	if single {
 		pool.SetMaxOpenConns(1)
@@ -216,13 +163,9 @@ func (d Watched) Open(cfg db.Config) (*sql.DB, db.Dialect, error) {
 
 type watchedConnector struct {
 	pool *sql.DB
-	// over is the pool the app's queries go to, over this one.
-	over    *sql.DB
 	dialect db.Dialect
 	// mysql says the dialect is MySQL's.
 	mysql bool
-	// named says it is the default connection.
-	named bool
 	// engines says, once asked, whether a rollback undoes a write to any table: 1 it does, 2 not.
 	engines atomic.Int32
 }
@@ -274,47 +217,6 @@ func (c *watchedConnector) rollsBack(ctx context.Context) bool {
 	return known == 1
 }
 
-// onlyDates reports whether an UPDATE of the table does nothing but that: it has no trigger, nor a
-// rule of PostgreSQL's. MySQL shows a trigger only to a user with the privilege for it.
-func (c *watchedConnector) onlyDates(ctx context.Context, table string) bool {
-	known := func(r rune) bool {
-		return r == '_' || r >= '0' && r <= '9' || r|0x20 >= 'a' && r|0x20 <= 'z'
-	}
-	if table == "" || strings.ContainsFunc(table, func(r rune) bool { return !known(r) }) {
-		return false
-	}
-	query := "ON_PGSQL"
-	switch c.dialect {
-	case db.MySQL:
-		query = "ON_MYSQL"
-	case db.SQLite:
-		query = "ON_SQLITE"
-	}
-	// It is no statement of the request's.
-	ctx = context.WithValue(ctx, traceKey{}, (*trace)(nil))
-	more := -1
-	err := c.over.QueryRowContext(ctx, strings.ReplaceAll(query, "TABLE", table)).Scan(&more)
-
-	return err == nil && more == 0
-}
-
-// updated is the table an UPDATE names, without its schema.
-func updated(query string, mysql bool) string {
-	words, ok := sqlWords(query, mysql)
-	if !ok || len(words) < 2 {
-		return ""
-	}
-	table := words[1].text
-	for _, w := range words[2:] {
-		if !w.dotted {
-			break
-		}
-		table = w.text
-	}
-
-	return table
-}
-
 // watchedConn is the driver's connection. database/sql uses one at a time, for one caller.
 type watchedConn struct {
 	connector *watchedConnector
@@ -347,26 +249,7 @@ func (c *watchedConn) see(ctx context.Context, query string) {
 
 		return
 	}
-	if kind == sqlWrites && c.connector.named && len(query) > 6 && strings.EqualFold(strings.TrimSpace(query)[:6], "update") {
-		if w, ok := ctx.Value(unmarkedKey{}).(*unmarked); ok && slices.Contains(t.datesAgain, w.name) {
-			// The one statement, or that one sent again.
-			if w.sent.CompareAndSwap(nil, &query) || *w.sent.Load() == query {
-				t.dates(datedTable{at: c.connector, table: updated(query, c.connector.mysql)})
-
-				return
-			}
-		}
-	}
 	t.touch("a statement")
-}
-
-// dates keeps an Unmarked write that was made.
-func (t *trace) dates(d datedTable) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if !slices.Contains(t.dated, d) {
-		t.dated = append(t.dated, d)
-	}
 }
 
 // savesOwnSession is this app saving its own session for a request that goes to PHP.

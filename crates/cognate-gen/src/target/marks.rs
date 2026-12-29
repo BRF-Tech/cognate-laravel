@@ -224,24 +224,6 @@ pub const SQL_CASES: &[(&str, bool, &str)] = &[
     ("", false, "Other"),
 ];
 
-/// How many triggers, and on PostgreSQL rules, an `UPDATE` of the table `TABLE` may run, as `n`: by
-/// driver. PostgreSQL counts the table of that name in any schema. MySQL shows a user without the
-/// `TRIGGER` privilege none, which counts as one.
-pub const MORE_THAN_ROWS: [(&str, &str); 3] = [
-    (
-        "ON_PGSQL",
-        "select count(*) as n from pg_catalog.pg_class c where c.relname = 'TABLE' and (c.relhasrules or exists (select 1 from pg_catalog.pg_trigger t where t.tgrelid = c.oid and not t.tgisinternal))",
-    ),
-    (
-        "ON_MYSQL",
-        "select case when (select count(*) from information_schema.user_privileges where privilege_type = 'TRIGGER') + (select count(*) from information_schema.schema_privileges where privilege_type = 'TRIGGER' and database() like table_schema) + (select count(*) from information_schema.table_privileges where privilege_type = 'TRIGGER' and table_schema = database() and table_name = 'TABLE') = 0 then 1 else (select count(*) from information_schema.triggers where event_object_schema = database() and event_object_table = 'TABLE') end as n",
-    ),
-    (
-        "ON_SQLITE",
-        "select count(*) as n from sqlite_master where type = 'trigger' and lower(tbl_name) = lower('TABLE')",
-    ),
-];
-
 /// `src/php_touched.rs`.
 pub fn touched_rs(sqlite: bool) -> String {
     use std::fmt::Write as _;
@@ -258,9 +240,6 @@ pub fn touched_rs(sqlite: bool) -> String {
     let s = include_str!("../../templates/laravel-rust/php_touched.rs");
     let s = swap(s, "SQL_KNOWN];", &format!("{words}];"));
     let mut s = swap(&s, "SQL_CASES        ]", &format!("{cases}        ]"));
-    for (at, sql) in MORE_THAN_ROWS {
-        s = swap(&s, at, sql);
-    }
     if sqlite {
         s.push_str(include_str!(
             "../../templates/laravel-rust/php_touched_tests.rs"

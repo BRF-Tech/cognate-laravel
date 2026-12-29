@@ -17,26 +17,22 @@ Generate again for what is below.
 
 ### Changed
 
-- **A row's "last used" time and the routes PHP takes over.** PHP may get a request after the app has set such a time,
-  and sets it again. In 0.1.0-beta.2 one route that read the column was enough for all of them to count the write.
-  Now each route is judged alone, but fewer writes qualify: when any PHP code of the app compares or sorts by a column of
-  that name, a command or raw SQL too, the write counts on every route. So does one on a table with a trigger. Some
-  routes move to PHP with this and others away from it. [What it can't see](docs/generate.md#routes-left-to-php).
+- **A row's "last used" time counts as a write.** PHP could get a request after the app had set such a time, Sanctum's
+  `last_used_at` say, and set it again. Whether anything saw the first time can't be known: a trigger, a query of another
+  program, SQL put together in the code. A route that sets one, or has `auth:sanctum`, and whose code is known to stop at
+  some value is PHP's from the start now. So an app may have fewer routes of its own than with 0.1.0-beta.2.
 - **A stored date nobody looks at.** A date the app can't hold, past the year 9999 say, made every route PHP's that read
   its row after a write. Now only a route whose code may look at the column is: by name, in a view, or with the whole
   model in an answer, an event or a job. PHP reads such a column only when the code asks for it too.
 
 ### Fixed
 
-- **`auth:sanctum` and a stop.** The guard's update of `last_used_at` counted when the request ran, but not when the
-  routes were chosen: a route of the app that then stopped where only PHP knows the answer got `501`. The two agree
-  now. Such a request goes to PHP, or the route is PHP's from the start.
 - **JSON read before a write and used after it.** A stored number past a float's range, which PHP reads as `INF`, stopped
   the code where it was used, and after a write that was `501`. The app now looks for such a value as it reads the row,
   while PHP can still take the request over. So it does with arrays nested deeper than 256.
 - **What a loop did counts for its condition.** A `while` or `for` whose body wrote a row and whose condition, or step, then
-  read one only PHP can answer for got `501`. The route is PHP's from the start now. A `continue` or `break` alone no
-  longer counts as something done.
+  read one only PHP can answer for got `501`. So did a route with such a read in what `refresh()` loads again. They are
+  PHP's from the start now. A `continue` or `break` alone no longer counts as something done.
 - **`sync()`, `attach()`, `detach()` and `toggle()` count as writes** when the routes are chosen. A route that then read a
   row only PHP can answer for got `501` with the join rows written. It is PHP's from the start now.
 - **A value an `encrypted` cast can't decrypt, in Go.** It answered `501`, or left the route to PHP. The app now raises

@@ -484,9 +484,6 @@ pub struct BridgeWiring {
     /// in its own code (`service_stops.rs`), and what only the environment decides is checked when
     /// the app starts.
     pub leaves_routes: bool,
-    /// The writes that leave nothing PHP would see when it takes the request over, by route
-    /// (`untraced.rs`), where some routes are left to PHP.
-    pub untraced: crate::untraced::Untraced,
     /// The routes where a stored value stops only before an effect (`effects::stored`).
     pub stored: crate::effects::Stored,
     /// The PHP version the app was generated for (`Options::php`), such as `8.4`.

@@ -4817,7 +4817,6 @@ mod tests {
                         primary_key: vec!["id".to_owned()],
                         indexes: Vec::new(),
                         foreign_keys: Vec::new(),
-                        triggers: Vec::new(),
                     }],
                     views: Vec::new(),
                 };
@@ -4876,7 +4875,6 @@ mod tests {
                 primary_key: vec!["id".to_owned()],
                 indexes: Vec::new(),
                 foreign_keys: Vec::new(),
-                triggers: Vec::new(),
             }],
             views: Vec::new(),
         };

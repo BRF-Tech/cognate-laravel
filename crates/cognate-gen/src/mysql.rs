@@ -176,8 +176,6 @@ fn catalog(text: &str) -> Result<DbSchema> {
                         indexes: Vec::new(),
                         foreign_keys: Vec::new(),
                         primary_key: Vec::new(),
-                        // One is refused below.
-                        triggers: Vec::new(),
                     },
                 );
             }

@@ -4,8 +4,7 @@
 //! A row written inside a transaction is undone with it, so it counts from the outermost commit
 //! on. What PHP's session is given (a value, another ID) is kept with the response only, where the
 //! `web` group holds that session; elsewhere it is sent. All else counts where it happens: a row outside a transaction or of another connection, a job, a request sent, a file,
-//! the cache, a new session ID that drops the old one. A write that leaves nothing PHP would see
-//! (`untraced.rs`) isn't one.
+//! the cache, a new session ID that drops the old one.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,11 +15,11 @@ use crate::body::session::SessionOp;
 use crate::body::walk::{Visit, each_call, each_call_in_stmts};
 use crate::body::worker::{WorkerE, WorkerS};
 use crate::body::{E, S};
-use crate::ir::App;
+use crate::ir::{App, MiddlewareRef};
 use crate::late::{self, Look, Step};
 use crate::open_stops::Open;
+use crate::reach::Reach;
 use crate::sifted::Sift;
-use crate::untraced::Reach;
 
 /// How far a request has come.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -147,14 +146,13 @@ struct Walk<'l, 'a> {
     /// What the look at the request settles in the handler, and the handler's place.
     sift: Sift<'a>,
     handler: &'a str,
-    /// The route, by `connector::route_id`.
-    id: &'a str,
     /// All of its code.
     reach: Option<&'a Reach<'a>>,
     /// After an effect it reads a stored date it never looks at.
     untaken: bool,
-    /// Before any effect it reads stored JSON it looks at, and it has one.
-    json: bool,
+    /// The columns of stored JSON it looks at and reads before any effect (`Open::json`), and whether it
+    /// has one.
+    json: BTreeSet<String>,
     acts: bool,
     reasons: Vec<String>,
     /// The functions and jobs that are looked at now.
@@ -406,12 +404,7 @@ impl<'a> Walk<'_, 'a> {
     }
 
     fn visits(&mut self, source: &str, mut state: State, each: &Each<'_>) -> State {
-        let known = &self.look.app().bridge.untraced;
-        let open = state.open;
         let sends = !self.holds_session;
-        let id = self.id;
-        let untraced =
-            |s: &S| !open && crate::untraced::clock_write(s).is_some_and(|w| known.may(id, &w));
         let mut n = 0_usize;
         // What an expression does comes after the parts it is made of: (the first visit after
         // them, the effect).
@@ -431,7 +424,7 @@ impl<'a> Walk<'_, 'a> {
                     (n + parts, effect)
                 }),
                 Visit::Stmt(S::SessionWrite(_)) if sends => Some((n, Effect::Now)),
-                Visit::Stmt(s) => of_stmt(s).filter(|_| !untraced(s)).map(|effect| {
+                Visit::Stmt(s) => of_stmt(s).map(|effect| {
                     let mut parts = 0;
                     each_call_in_stmts(std::slice::from_ref(s), &mut |_| parts += 1);
                     (n + parts, effect)
@@ -440,7 +433,7 @@ impl<'a> Walk<'_, 'a> {
             };
             due.extend(own);
             n += 1;
-            (others.untaken, others.json) = (false, false);
+            (others.untaken, others.json) = Default::default();
             let more = others.why(v);
             if state.done {
                 self.untaken |= others.untaken;
@@ -448,7 +441,7 @@ impl<'a> Walk<'_, 'a> {
                     self.add(source, &why);
                 }
             } else {
-                self.json |= others.json;
+                self.json.append(&mut others.json);
             }
             let settled = source == self.handler && self.sift.probe(v).is_some();
             let Some(step) = crate::body::step_of(v).filter(|_| !settled) else {
@@ -545,14 +538,14 @@ pub struct Stored {
     /// They read a date after an effect and never look at one: there a date the app can't hold isn't
     /// a stop.
     pub dates_untaken: BTreeSet<String>,
-    /// They read JSON before one, and may use it after it: what the app can't use of it is looked for
-    /// as it is read, while PHP can still take the request over.
-    pub json_first: BTreeSet<String>,
+    /// The JSON columns (`table.column`) they read before one and may use after it: what the app can't
+    /// use of them is looked for as they are read, while PHP can still take the request over.
+    pub json_first: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl Stored {
     pub fn has(&self, id: &str) -> bool {
-        self.dates_untaken.contains(id) || self.json_first.contains(id)
+        self.dates_untaken.contains(id) || self.json_first.contains_key(id)
     }
 }
 
@@ -566,8 +559,9 @@ pub fn stored(app: &App) -> Stored {
         } else if walk.untaken {
             out.dates_untaken.insert(id.to_owned());
         }
-        if walk.json && walk.acts {
-            out.json_first.insert(id.to_owned());
+        if walk.acts && !walk.json.is_empty() {
+            let columns = out.json_first.entry(id.to_owned()).or_default();
+            columns.extend(walk.json);
         }
     });
     out.dates_untaken.retain(|id| !taken.contains(id));
@@ -598,18 +592,16 @@ fn each_route(app: &App, http: Option<&str>, mut found: impl FnMut(&str, Walk<'_
             chain,
             sift,
             handler,
-            id: &id,
             reach: reach.as_ref(),
             untaken: false,
-            json: false,
+            json: BTreeSet::new(),
             acts: false,
             reasons: Vec::new(),
             open: BTreeSet::new(),
             left: BTreeMap::new(),
         };
-        // Sanctum's guard has dated the token's row.
-        let dated = crate::untraced::reads_token(r)
-            && !app.bridge.untraced.may(&id, &crate::untraced::token_use());
+        // Sanctum's guard has dated the token's row (`last_used_at`).
+        let dated = r.middleware.contains(&MiddlewareRef::AuthenticateToken);
         let first = State {
             done: dated,
             ..State::default()
@@ -698,10 +690,9 @@ pub(crate) fn counted(ops: &[String]) -> Vec<String> {
         chain: Vec::new(),
         sift: Sift::new(app.driver, "GET samples", &[], &[]),
         handler: "",
-        id: "",
         reach: None,
         untaken: false,
-        json: false,
+        json: BTreeSet::new(),
         acts: false,
         reasons: Vec::new(),
         open: BTreeSet::new(),
@@ -932,10 +923,6 @@ mod tests {
                 "watch: a table a rollback doesn't reach",
                 Done::Apart("only the database tells it"),
             ),
-            (
-                "watch: a table with a trigger",
-                Done::Apart("only the database tells it"),
-            ),
         ]
     }
 
@@ -1011,10 +998,9 @@ mod tests {
                 chain: Vec::new(),
                 sift: Sift::new(app.driver, "GET a", &[], &[]),
                 handler: "",
-                id: "",
                 reach: None,
                 untaken: false,
-                json: false,
+                json: BTreeSet::new(),
                 acts: false,
                 reasons: Vec::new(),
                 open: BTreeSet::new(),

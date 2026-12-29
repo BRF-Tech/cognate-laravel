@@ -16,6 +16,9 @@ func GetColumns[T any](ctx context.Context, q *model.Builder[T], columns ...stri
 			if row.Type().FieldByIndex(f.Index).Tag.Get("cognate") == "mysql_float" {
 				mysqlSixDigits(reflect.Indirect(value))
 			}
+			if err := readsOf(ctx).json(row.Type(), f.Column, value.Interface()); err != nil {
+				return rows, err
+			}
 			if err := fromDB(value, true, readsOf(ctx)); err != nil {
 				return rows, err
 			}

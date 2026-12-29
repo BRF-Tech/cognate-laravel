@@ -15318,7 +15318,8 @@ fn every_way_to_write_a_row_counts_before_a_stop() {
 }
 
 /// A loop's condition is asked again after its body, and what a round did before it went on or left the
-/// loop is done. PHP can't start over at the stored date the code reads then.
+/// loop is done. PHP can't start over at the stored date the code reads then. Nor at one of a relation
+/// that `refresh()` loads again.
 #[test]
 fn what_a_loop_did_counts_where_it_goes_on() {
     let write = "Skill::create(['name' => 'a']);";
@@ -15384,6 +15385,30 @@ fn what_a_loop_did_counts_where_it_goes_on() {
             ),
             false,
         ),
+        (
+            "refresh",
+            format!(
+                "$band = Band::query()->with('trainings')->firstOrFail(); {write} \
+                 $band->refresh(); $n = $band->created_at === null ? 1 : 2;"
+            ),
+            true,
+        ),
+        (
+            "refreshRelation",
+            format!(
+                "$anchor = Anchor::query()->with('barge')->firstOrFail(); {write} \
+                 $anchor->refresh(); $n = $anchor->barge->created_at === null ? 1 : 2;"
+            ),
+            true,
+        ),
+        (
+            "refreshPlain",
+            format!(
+                "$anchor = Anchor::query()->firstOrFail(); {write} \
+                 $anchor->refresh(); $n = $anchor->id;"
+            ),
+            false,
+        ),
     ];
     let dir = tempfile::tempdir().unwrap();
     let mut opts = options("routes-app");
@@ -15395,7 +15420,7 @@ fn what_a_loop_did_counts_where_it_goes_on() {
     let mut facts: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
     let mut controller = String::from(
-        "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\Barge;\nuse App\\Models\\Skill;\n\nclass LoopController\n{\n",
+        "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\Anchor;\nuse App\\Models\\Band;\nuse App\\Models\\Barge;\nuse App\\Models\\Skill;\n\nclass LoopController\n{\n",
     );
     let mut routes = Vec::new();
     for (order, (name, body, _)) in bodies.iter().enumerate() {
@@ -15443,11 +15468,11 @@ fn what_a_loop_did_counts_where_it_goes_on() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// The app marks the requests of the routes that may date a row twice, so a stop nothing foresaw
-/// hands over none of the others: a route that reads the date isn't in the list, wherever it does,
-/// and no route is when any code of the app compares or sorts by it.
+/// A stored value the app can't hold leaves a route to PHP only where its code may look at it: once
+/// the middleware wrote a row, dates are read as they are where nobody looks, and JSON read before the
+/// write is looked at first where the code uses it after.
 #[test]
-fn only_a_route_that_reads_no_date_is_marked() {
+fn what_a_route_may_look_at_after_a_write_is_listed() {
     let dir = tempfile::tempdir().unwrap();
     let mut opts = options("flow-app");
     opts.untranslated = cognate_gen::Untranslated::Php;
@@ -15460,22 +15485,15 @@ fn only_a_route_that_reads_no_date_is_marked() {
     };
     let mut schema: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(schema).unwrap()).unwrap();
-    let clients = |schema: &mut serde_json::Value, key: &str, value: serde_json::Value| {
-        let tables = schema["tables"].as_array_mut().unwrap();
-        let table = tables.iter_mut().find(|t| t["name"] == "clients").unwrap();
-        if key == "columns" {
-            table[key].as_array_mut().unwrap().push(value);
-        } else {
-            table[key] = value;
-        }
-    };
     let seen_at = serde_json::json!({
         "name": "seen_at",
         "type": "timestamp(0) without time zone",
         "nullable": true,
         "auto_increment": false
     });
-    clients(&mut schema, "columns", seen_at);
+    let tables = schema["tables"].as_array_mut().unwrap();
+    let clients = tables.iter_mut().find(|t| t["name"] == "clients").unwrap();
+    clients["columns"].as_array_mut().unwrap().push(seen_at);
     let path = dir.path().join("schema.json");
     std::fs::write(&path, schema.to_string()).unwrap();
     opts.schema = SchemaSource::File(path.clone());
@@ -15524,138 +15542,15 @@ fn only_a_route_that_reads_no_date_is_marked() {
     assert_eq!(plain.matches(action).count(), 1);
     let other = "    public function state(Request $request, string $visit): JsonResponse\n    {\n        return response()->json(['id' => Visit::query()->firstOrFail()->id]);\n    }\n\n";
     let plain = plain.replace(action, &format!("{other}{action}"));
-    let show = "        return response()->json($this->summary(Visit::findOrFail($visit)));\n";
-    assert_eq!(plain.matches(show).count(), 1);
-
-    let marked = |uri: &str| {
-        let generated = cognate_gen::generate(&opts).unwrap();
-        let mut files = generated.files.iter();
-        let Some(file) = files.find(|f| f.path == "src/php_routes.rs") else {
-            panic!("no route is handed over: {:?}", generated.report.routes.php);
-        };
-        // Both routes may be PHP's from the start.
-        let list = file.contents.split_once("const DATES_AGAIN: ");
-        let Some((_, list)) = list else {
-            return false;
-        };
-        let list = &list[..list.find("\n];").unwrap()];
-        list.contains(&format!("{uri}\", &[\"Client: seen_at, updated_at\"]"))
-    };
+    let views = app.join("resources/views");
+    std::fs::create_dir_all(&views).unwrap();
+    std::fs::write(
+        views.join("card.blade.php"),
+        "<p>{{ $visit->seen_at }}</p>\n",
+    )
+    .unwrap();
     let client = "$request->attributes->get('client')";
     let mut bad = Vec::new();
-    for (name, more, may) in [
-        ("nothing", String::new(), true),
-        ("another field", format!("        abort_if({client}->name === 'x', 409);\n"), true),
-        ("the date", format!("        abort_if({client}->seen_at === null, 409);\n"), false),
-        ("the whole model", format!("        return response()->json({client});\n"), false),
-        ("toArray()", format!("        return response()->json({client}->toArray());\n"), false),
-        ("toJson()", format!("        return response({client}->toJson());\n"), false),
-        ("a copy", format!("        {client}->replicate()->save();\n"), false),
-        (
-            "a view of it",
-            format!("        return response(view('card', ['visit' => {client}]));\n"),
-            false,
-        ),
-        (
-            "a query",
-            "        abort_if(\\App\\Models\\Client::query()->whereNull('seen_at')->count() > 9, 409);\n"
-                .to_owned(),
-            false,
-        ),
-        (
-            "a view",
-            "        return response(view('card', ['visit' => Visit::findOrFail($visit)]));\n"
-                .to_owned(),
-            false,
-        ),
-    ] {
-        let views = app.join("resources/views");
-        std::fs::create_dir_all(&views).unwrap();
-        std::fs::write(views.join("card.blade.php"), "<p>{{ $visit->seen_at }}</p>\n").unwrap();
-        std::fs::write(&controller, plain.replace(show, &format!("{more}{show}"))).unwrap();
-        if marked("api/v1/visits/{visit}") != may {
-            bad.push(name);
-        }
-    }
-    std::fs::write(&controller, &plain).unwrap();
-    // Another route that only shows the date finds the first time or the second.
-    let shows = format!(
-        "        $client = {client};\n        return response()->json(['at' => $client->seen_at]);\n"
-    );
-    std::fs::write(&controller, plain.replace(show, &format!("{shows}{show}"))).unwrap();
-    if marked("api/v1/visits/{visit}") || !marked("api/v1/visits/{visit}/state") {
-        bad.push("only the route that shows it");
-    }
-    std::fs::write(&controller, &plain).unwrap();
-    // An accessor, and an attribute PHP appends to the model's JSON, compute from the date.
-    let accessor = text.replace(
-        "    protected function casts()",
-        "    protected $appends = ['idle'];\n\n    public function getIdleAttribute(): bool\n    {\n        return $this->seen_at === null;\n    }\n\n    protected function casts()",
-    );
-    std::fs::write(&model, accessor).unwrap();
-    for (name, code) in [
-        (
-            "an accessor",
-            format!("        abort_if({client}->idle, 409);\n"),
-        ),
-        (
-            "an appended attribute",
-            format!("        return response()->json({client});\n"),
-        ),
-    ] {
-        std::fs::write(&controller, plain.replace(show, &format!("{code}{show}"))).unwrap();
-        if marked("api/v1/visits/{visit}") {
-            bad.push(name);
-        }
-    }
-    std::fs::write(&controller, &plain).unwrap();
-    std::fs::write(&model, &text).unwrap();
-    // The middleware itself, which every route has.
-    dated(&format!(
-        "        abort_if({client}->seen_at->isPast(), 409);\n"
-    ));
-    if marked("api/v1/visits/{visit}") {
-        bad.push("a middleware");
-    }
-    dated("");
-    // A command that runs beside the request.
-    let command = app.join("app/Console/Commands/DropKeys.php");
-    std::fs::create_dir_all(command.parent().unwrap()).unwrap();
-    for (code, may) in [
-        (
-            r"\App\Models\Client::query()->whereKey(1)->update(['seen_at' => now()]);",
-            true,
-        ),
-        (
-            r"\App\Models\Client::query()->where('seen_at', '<', now())->delete();",
-            false,
-        ),
-        (
-            r"\Illuminate\Support\Facades\DB::delete('delete from clients where seen_at < now()');",
-            false,
-        ),
-        (
-            r"\App\Models\Client::query()->orderBy($this->argument('by'))->get();",
-            false,
-        ),
-    ] {
-        let class =
-            r"namespace App\Console\Commands; class DropKeys extends \Illuminate\Console\Command";
-        let text = format!("<?php {class} {{ public function handle(): void {{ {code} }} }}\n");
-        std::fs::write(&command, text).unwrap();
-        if marked("api/v1/visits/{visit}") != may {
-            bad.push(code);
-        }
-    }
-    std::fs::remove_file(&command).unwrap();
-    // PHP's write would run the trigger again.
-    clients(&mut schema, "triggers", serde_json::json!(["count_keys"]));
-    std::fs::write(&path, schema.to_string()).unwrap();
-    if marked("api/v1/visits/{visit}") {
-        bad.push("a trigger");
-    }
-
-    // The write counts now. A stored date the app can't hold stops only what may look at it.
     let listed = |name: &str| {
         let generated = cognate_gen::generate(&opts).unwrap();
         let file = generated
@@ -15667,6 +15562,11 @@ fn only_a_route_that_reads_no_date_is_marked() {
             let list = &list[..list.find("\n];").unwrap()];
             list.contains("\"GET|HEAD api/v1/visits/{visit}/state\"")
         })
+    };
+    let saves = |write: &str| {
+        format!(
+            "response()->json(['id' => $this->first()]);\n    }}\n\n    private function first(): int\n    {{\n        $first = Visit::query()->firstOrFail();\n        {write}\n\n        return $first->id;\n"
+        )
     };
     let only = "response()->json(['id' => Visit::query()->firstOrFail()->id]);\n";
     for (code, may) in [
@@ -15691,6 +15591,13 @@ fn only_a_route_that_reads_no_date_is_marked() {
         ),
         (
             "response(view('card', ['visit' => Visit::query()->firstOrFail()]));\n".to_owned(),
+            false,
+        ),
+        // What was set is compared with what the row held, the times too.
+        (saves("$first->update(['note' => 'b']);"), false),
+        (saves("$first->note = 'b'; $first->save();"), false),
+        (
+            saves("$first->forceFill(['created_at' => now()])->saveQuietly();"),
             false,
         ),
     ] {
@@ -15856,13 +15763,6 @@ fn a_stop_at_a_stored_value_after_an_effect_is_counted() {
         let mut opts = options(fixture);
         opts.untranslated = cognate_gen::Untranslated::Php;
         opts.php = Some((8, 4));
-        // The date a middleware writes counts when any code of the app sorts by it.
-        let dir = tempfile::tempdir().unwrap();
-        let app = dir.path().join("app");
-        copy_app(&opts.app_dir, &app);
-        let sorted = "<?php\n\nnamespace App;\n\nclass Idle\n{\n    public static function first(): mixed\n    {\n        return Models\\AccessKey::query()->oldest('last_used_at')->first();\n    }\n}\n";
-        std::fs::write(app.join("app/Idle.php"), sorted).unwrap();
-        opts.app_dir = app;
         let report = cognate_gen::generate(&opts).unwrap().report;
         let details = report.units.iter().map(|u| &u.details);
         let whys = details.filter_map(|d| d.get("stops_after_effect")?.as_array());

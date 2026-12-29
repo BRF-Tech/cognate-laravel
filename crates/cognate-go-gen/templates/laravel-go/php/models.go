@@ -402,8 +402,32 @@ type Reads struct {
 	// DatesUntaken says no code of it looks at a date it reads from here on, and PHP can't take the
 	// request over.
 	DatesUntaken bool
-	// JSONFirst says it may use JSON it reads now once PHP can't take the request over any more.
-	JSONFirst bool
+	// JSONFirst are the JSON columns (`table.column`) it reads now and may use once PHP can't take the
+	// request over any more.
+	JSONFirst []string
+}
+
+// json checks v, what the column of the model type ty holds, when it is one of JSONFirst.
+func (r Reads) json(ty reflect.Type, column string, v any) error {
+	if len(r.JSONFirst) == 0 {
+		return nil
+	}
+	m, ok := reflect.Zero(ty).Interface().(interface{ TableName() string })
+	if !ok || !slices.Contains(r.JSONFirst, m.TableName()+"."+column) {
+		return nil
+	}
+	switch text := v.(type) {
+	case string:
+		return usableJSON(text)
+	case []byte:
+		return usableJSON(string(text))
+	case *string:
+		if text != nil {
+			return usableJSON(*text)
+		}
+	}
+
+	return nil
 }
 
 // readsOf is how the request takes them now.
@@ -554,13 +578,6 @@ func fromDB(v reflect.Value, fresh bool, reads Reads) error {
 		if t, ok := v.Interface().(time.Time); ok && v.CanSet() {
 			move(t)
 		}
-		if text, ok := v.Interface().(string); ok && reads.JSONFirst {
-			keep(usableJSON(text))
-		}
-	case reflect.String:
-		if reads.JSONFirst {
-			keep(usableJSON(v.String()))
-		}
 	case reflect.Struct:
 		if t, ok := v.Interface().(time.Time); ok {
 			if v.CanSet() {
@@ -593,7 +610,11 @@ func fromDB(v reflect.Value, fresh bool, reads Reads) error {
 				}
 			}
 			relation := f.Tag.Get("model") != ""
-			if _, column := f.Tag.Lookup("db"); column || relation {
+			name, column := f.Tag.Lookup("db")
+			if column {
+				keep(reads.json(ty, name, v.Field(i).Interface()))
+			}
+			if column || relation {
 				keep(fromDB(v.Field(i), fresh || relation, reads))
 			}
 		}
@@ -602,34 +623,40 @@ func fromDB(v reflect.Value, fresh bool, reads Reads) error {
 	return first
 }
 
-// usableJSON refuses a column's text that is JSON with a number past a float's range, which PHP
-// reads as INF, or arrays so deep that an answer may nest them deeper than PHP writes. Which column
-// holds JSON isn't asked: PHP answers rightly for text that only looks like it.
+// usableJSON refuses a JSON column's text with a number past a float's range, which PHP reads as INF,
+// or arrays so deep that an answer may nest them deeper than PHP writes.
 func usableJSON(raw string) error {
-	if raw == "" || !strings.ContainsAny(raw[:1], "[{-0123456789 \t\r\n") {
-		return nil
-	}
 	var check jsonCheck
 	check.walk(JSONColumn(raw), 0)
 	if check.infNaN {
 		return NotTranslatedHere(floatJSONGap)
 	}
-	if depth, most := 0, 0; strings.Count(raw, "[")+strings.Count(raw, "{") > 256 {
-		for _, c := range raw {
-			switch c {
-			case '[', '{':
-				depth++
-				most = max(most, depth)
-			case ']', '}':
-				depth--
-			}
-		}
-		if most > 256 {
-			return NotTranslatedHere("a stored JSON text this deep")
-		}
+	if jsonDepth(raw) > 256 {
+		return NotTranslatedHere("a stored JSON text this deep")
 	}
 
 	return nil
+}
+
+// jsonDepth is how deep a JSON text nests its arrays and objects.
+func jsonDepth(raw string) int {
+	depth, most, quoted := 0, 0, false
+	for i := 0; i < len(raw); i++ {
+		switch c := raw[i]; {
+		case c == '"':
+			quoted = !quoted
+		case quoted && c == '\\':
+			i++
+		case quoted:
+		case c == '[' || c == '{':
+			depth++
+			most = max(most, depth)
+		case c == ']' || c == '}':
+			depth--
+		}
+	}
+
+	return most
 }
 
 // Get is a query's get(): its rows, their times in the app's zone (ReadDB).
@@ -684,8 +711,23 @@ func Pluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]an
 			break
 		}
 	}
+	if err := pluckedJSON[T](ctx, column, values); err != nil {
+		return nil, err
+	}
 
 	return readRows(ctx, values)
+}
+
+// pluckedJSON is Reads.JSONFirst of the values of one column of the model T.
+func pluckedJSON[T, V any](ctx context.Context, column string, values []V) error {
+	reads := readsOf(ctx)
+	for _, v := range values {
+		if err := reads.json(reflect.TypeFor[T](), column, v); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // PluckAs is Pluck of a column whose cast makes another value of what the column holds: each value
@@ -693,6 +735,9 @@ func Pluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]an
 func PluckAs[T, V any](ctx context.Context, q *model.Builder[T], column string, read func(V) any) ([]any, error) {
 	values, err := q.Pluck[V](ctx, column)
 	if err != nil {
+		return nil, err
+	}
+	if err := pluckedJSON[T](ctx, column, values); err != nil {
 		return nil, err
 	}
 	if values, err = readRows(ctx, values); err != nil {
