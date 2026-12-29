@@ -130,6 +130,9 @@ settings() {
     cat "$out/settings.txt"
     [[ $(grep -c '^SETTING [^ ]* same ' "$out/settings.txt") == 13 && $(wc -l < "$out/settings.txt") == 24 ]] || failed=1
     cp "$laravel/config/database.php" "$out/database.php"
+    # The same facts for every variant of the file: without the hashes, which stop the generators at a changed one.
+    cp "$out/facts.json" "$out/facts-hashed.json"
+    jq 'del(.sources)' "$out/facts-hashed.json" > "$out/facts.json"
     while read -r _ name read rest; do
         rm -f "$laravel/config/database.php"
         cp "$here/bootstrap.php" "$laravel/bootstrap/app.php"
@@ -145,6 +148,7 @@ settings() {
             failed=1
         fi
     done < "$out/settings.txt"
+    cp "$out/facts-hashed.json" "$out/facts.json"
     cp "$out/database.php" "$laravel/config/database.php"
     cp "$here/bootstrap.php" "$laravel/bootstrap/app.php"
 }
