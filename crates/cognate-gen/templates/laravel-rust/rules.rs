@@ -1006,7 +1006,7 @@ impl Checker<'_> {
     /// other.
     fn distinct(&self, key: &str, value: &Value, strict: bool) -> laravel::Result<bool> {
         let Some(star) = self.star(key) else { return Ok(true) };
-        for other in open(star, self.data)? {
+        for other in open(star, self.data, WILDCARDS_IN_ORDER)? {
             // `Arr::dot` leaves out an array that holds something.
             let Some(sent) = self.get(&other).filter(|v| other != key && items(v).is_empty()) else {
                 continue;

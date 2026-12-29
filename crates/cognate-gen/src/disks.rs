@@ -375,8 +375,14 @@ mod tests {
     fn expires_is_read_as_the_apps_laravel_reads_it() {
         // Laravel 13.49 and 13.50.
         for (url, once) in [
-            ("HeaderUtils::parseQuery($parameter); if ($expires !== null && ! is_string($expires)) {", false),
-            ("if (count($expirations) > 1 || ! is_string($expirations[0]) || ! ctype_digit($expirations[0])) {", true),
+            (
+                "HeaderUtils::parseQuery($parameter); if ($expires !== null && ! is_string($expires)) {",
+                false,
+            ),
+            (
+                "if (count($expirations) > 1 || ! is_string($expirations[0]) || ! ctype_digit($expirations[0])) {",
+                true,
+            ),
         ] {
             let rules = Rules::of("", url);
             assert_eq!((rules.expires_once, rules.expires_fallback), (once, !once));
