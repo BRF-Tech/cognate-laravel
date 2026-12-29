@@ -382,6 +382,9 @@ struct XsrfDue;
 #[derive(Clone, Copy)]
 struct PhpOnly;
 
+/// The name PHP's session cookie turned out to have, where this app had taken it.
+static SAME_NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
 /// Run outside StartSession: it adds the local cookie on the way out, after php_session.
 #[middleware]
 pub async fn quiet_session_cookie(request: Request, next: Next) -> laravel::Result<Response> {
@@ -393,6 +396,10 @@ pub async fn quiet_session_cookie(request: Request, next: Next) -> laravel::Resu
         && session.all().keys().all(|k| matches!(k.as_str(), "_token" | "_previous" | "_flash"))
         && session.get::<Vec<String>>("_flash.old").is_none_or(|keys| keys.is_empty())
     {
+        take_cookie(&mut response, &name);
+    }
+    if SAME_NAME.get() == Some(&name) {
+        // It would replace the one PHP gave the browser.
         take_cookie(&mut response, &name);
     }
     Ok(response)
@@ -450,6 +457,7 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     if let Some(settings) = &touched.config
         && settings.cookie == laravel::config().session.cookie
     {
+        let _ = SAME_NAME.set(settings.cookie.clone());
         eprintln!(
             "cognate: PHP's session cookie is `{}`, and this app's has the same name: answering 500. Restart this app while PHP runs, and it takes another name. If COGNATE_SESSION_COOKIE names it, change that",
             settings.cookie

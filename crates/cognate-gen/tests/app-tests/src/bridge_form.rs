@@ -355,5 +355,6 @@ async fn the_name_of_php_s_session_cookie_is_refused(app: laravel::Application) 
         .header("accept", "text/html")
         .await;
     assert_eq!(page.status().as_u16(), 500);
-    assert_eq!(page.cookie("XSRF-TOKEN"), None);
+    // This app's own neither, which would replace PHP's in the browser.
+    assert_eq!(page.headers().get("set-cookie"), None);
 }

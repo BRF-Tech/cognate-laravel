@@ -7,6 +7,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
@@ -64,18 +65,21 @@ var SessionKeys, FlashedKeys []string
 // after PhpSession returns. Never suppress an existing session's refresh.
 type quietKey struct{}
 
+// sameName is the name PHP's session cookie turned out to have, where this app had taken it.
+var sameName atomic.Pointer[string]
+
 func quietSession(s *session.Session, before, token string) bool {
 	return before != "" && before == s.ID() && token == s.Token() && len(s.All()) == 0 && len(s.ErrorBags()) == 0
 }
 
 var QuietSessionCookie = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 	name := config.From(r).Session.Cookie
-	if _, err := r.Cookie(name); err != http.ErrNoCookie {
-		return next(r)
-	}
+	_, err := r.Cookie(name)
 	var quiet bool
 	res := next(r.WithContext(context.WithValue(r.Context(), quietKey{}, &quiet)))
-	if quiet {
+	// One of PHP's name would replace the one PHP gave the browser.
+	same := sameName.Load()
+	if quiet && err == http.ErrNoCookie || same != nil && *same == name {
 		attached := res.Cookies()
 		for i, c := range attached {
 			if c.Name == name && c.MaxAge >= 0 {
@@ -156,6 +160,7 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	// Two cookies of one name: the browser keeps one of them, and every form would answer 419. The app chooses its
 	// name when it starts, and PHP may not have answered then.
 	if touched.Config != nil && r.HasSession() && touched.Config.Cookie == config.From(r).Session.Cookie {
+		sameName.Store(&touched.Config.Cookie)
 		log.Printf("cognate-go: PHP's session cookie is `%s`, and this app's has the same name: answering 500. Restart this app while PHP runs, and it takes another name. If COGNATE_SESSION_COOKIE names it, change that", touched.Config.Cookie)
 
 		return web.Fail(php.HTTP(http.StatusInternalServerError, "Server Error"))
