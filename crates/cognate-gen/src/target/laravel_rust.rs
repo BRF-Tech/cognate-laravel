@@ -4940,9 +4940,6 @@ fn cognate_rs(app: &App) -> String {
     }
     s.push_str("];\n");
     s.push_str(&forwarded_fn(app));
-    if !app.bridge.routes.is_empty() {
-        s.push_str("\n/// PHP's answer to a request left to it (src/php_routes.rs), which the route claim keeps as it is.\npub(crate) fn answered_by_php(mut response: Response) -> Response {\n    response.extensions_mut().insert(Checked);\n    response.extensions_mut().insert(CacheHeadersDone);\n    response\n}\n");
-    }
     s
 }
 

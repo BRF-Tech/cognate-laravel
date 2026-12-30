@@ -54,6 +54,12 @@ pub async fn closed(request: Request, next: Next) -> laravel::Result<Response> {
     let page = down["template"]
         .as_str()
         .filter(|_| !crate::errors::expects_json(&request));
+    // PHP prepares only the error page of these answers, and that adds HTTP/1.0's headers.
+    let http10 = page.is_none()
+        && !crate::errors::expects_json(&request)
+        && request
+            .extension::<crate::route_check::RequestFacts>()
+            .is_some_and(|facts| facts.http10);
     let mut response = match page {
         Some(page) => {
             let mut response = Response::new(page.to_owned()).with_status(status);
@@ -80,7 +86,13 @@ pub async fn closed(request: Request, next: Next) -> laravel::Result<Response> {
                 .insert(HeaderName::from_static(name), value);
         }
     }
-    Ok(response)
+    crate::php::page_cache_control(response.headers_mut());
+    if http10 {
+        crate::php::php_cache_headers(response.headers_mut(), true, false, "");
+    }
+    // The route the connector named isn't checked: a request with a wrong name gets this answer too,
+    // which has nothing of any route's.
+    Ok(crate::route_check::answered(response))
 }
 
 /// The paths PHP's own middleware leaves open, as php-facts read them.

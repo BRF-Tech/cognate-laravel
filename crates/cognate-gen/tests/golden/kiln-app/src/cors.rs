@@ -81,7 +81,7 @@ pub async fn handle_cors(request: Request, next: Next) -> laravel::Result<Respon
             HeaderValue::from_static("no-cache, private"),
         );
         SETTINGS.preflight(&asked, headers);
-        return Ok(response);
+        return Ok(crate::route_check::answered(response));
     }
     let mut response = next.run(request).await;
     SETTINGS.actual(&asked, response.headers_mut());

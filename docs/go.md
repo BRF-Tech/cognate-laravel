@@ -37,7 +37,9 @@ cargo cognate-go generate path/to/app \
   --php=8.4 \
   --out ../app-go
 
-cd ../app-go && go build ./...
+cd ../app-go
+go mod download github.com/brf-tech/cognate-laravel/go   # once; not when go.mod doesn't require it
+go build ./...
 ```
 
 The inputs and options are those of [`cargo cognate generate`](generate.md#inputs), with these

@@ -114,6 +114,8 @@ type cognateCheckedKey struct{}
 
 type cognateChecked struct {
 	done bool
+	// early is an answer of AnsweredEarly's.
+	early bool
 	// page and unprepared are how Render answered the request's error (renderedAs), for
 	// routeCacheHeaders.
 	page, unprepared bool
@@ -124,6 +126,16 @@ type cognateChecked struct {
 func Answered(r *web.Request) {
 	if h, ok := r.Context().Value(cognateCheckedKey{}).(*cognateChecked); ok {
 		h.done = true
+	}
+}
+
+// AnsweredEarly is Answered for an answer that stands in the place of every route's, whichever the
+// connector named: a global middleware's, which PHP gives before its router too. PHP prepares only
+// the error page of such answers (renderedAs), so any other goes without HTTP/1.0's headers.
+func AnsweredEarly(r *web.Request) {
+	Answered(r)
+	if h, ok := r.Context().Value(cognateCheckedKey{}).(*cognateChecked); ok {
+		h.early, h.unprepared = true, true
 	}
 }
 

@@ -764,7 +764,7 @@ pub fn php_routes(app: &App) -> String {
             )
             .replace(
                 "    let bridge = laravel::container::resolve",
-                "    if behind_connector() {\n        return reroute(&request).map(crate::route_check::answered_by_php);\n    }\n    let bridge = laravel::container::resolve",
+                "    if behind_connector() {\n        return reroute(&request).map(crate::route_check::answered);\n    }\n    let bridge = laravel::container::resolve",
             )
             .replace(
                 "    let Some(route) = request.extension::<ForwardRoute>()",

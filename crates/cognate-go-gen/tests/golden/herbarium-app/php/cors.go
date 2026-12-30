@@ -43,6 +43,7 @@ func (c CORS) Handle(r *web.Request, next web.Next) *web.Response {
 	if r.Method == http.MethodOptions && len(r.Header.Values("Access-Control-Request-Method")) > 0 {
 		h := http.Header{"Cache-Control": {"no-cache, private"}}
 		c.preflight(r.Request, h)
+		AnsweredEarly(r)
 
 		return &web.Response{Status: http.StatusNoContent, Header: h}
 	}

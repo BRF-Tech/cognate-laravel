@@ -47,5 +47,5 @@ pub async fn forward(request: Request, next: Next) -> laravel::Result<Response> 
     let bridge = laravel::container::resolve::<dyn cognate::PhpBridge>().await?;
     let answer =
         cognate::forward::forward_route_to_php(&*bridge, route, request.into_http()).await?;
-    Ok(crate::route_check::answered_by_php(Response::from_http(answer)))
+    Ok(crate::route_check::answered(Response::from_http(answer)))
 }

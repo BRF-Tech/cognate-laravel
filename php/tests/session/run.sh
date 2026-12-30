@@ -187,7 +187,8 @@ front() {
   php_app "$mode" COGNATE_CONNECTOR_TABLE="$dir/signed.json"
   for program in $programs; do
     if [ "$program" = rust ]; then golden=${from_rust:-$rust_golden} port=8340; else golden=${from_go:-$go_golden} port=8350; fi
-    program "$program" "$port" http://127.0.0.1:8310 TRUSTED_PROXIES=127.0.0.1 SESSION_COOKIE="lodge-own-$program"
+    program "$program" "$port" http://127.0.0.1:8310 TRUSTED_PROXIES=127.0.0.1 SESSION_COOKIE="lodge-own-$program" \
+      COGNATE_DOWN_FILE="$app/storage/framework/down"
     generated+=(--generated "$golden")
     apps+=(--app "$program=http://127.0.0.1:$port")
     asked+=(--program="$program:$port:${pids[-1]}")
