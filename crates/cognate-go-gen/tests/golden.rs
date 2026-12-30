@@ -9081,7 +9081,14 @@ fn missing_in_php(files: &BTreeMap<String, String>) -> Vec<String> {
                 .iter()
                 .find_map(|word| line.strip_prefix(word))
                 .unwrap_or(line);
-            declared.insert(line.split(|c| !is_word(c)).next().unwrap());
+            // `A, B bool` declares both.
+            for part in line.split(", ") {
+                let name = part.split(|c| !is_word(c)).next().unwrap();
+                declared.insert(name);
+                if name.len() < part.len() {
+                    break;
+                }
+            }
         }
     }
     let mut missing = std::collections::BTreeSet::new();
