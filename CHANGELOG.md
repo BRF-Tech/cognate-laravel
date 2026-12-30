@@ -3,7 +3,7 @@
 Cognate for Laravel is in beta: until 1.0, any release can change what the last one did. The crates, the PHP
 package and the Go module share one version.
 
-## Unreleased
+## 0.1.0-beta.4 (2026-12-30)
 
 The fixes are in the generated code: after the upgrade, generate the apps again.
 

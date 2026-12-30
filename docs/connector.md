@@ -27,7 +27,7 @@ apps ◀──────────▶ apps: package calls, session/touch, au
 The connector needs Go 1.27 or newer:
 
 ```sh
-go install github.com/brf-tech/cognate-laravel/go/cmd/cognate-connector@v0.1.0-beta.3
+go install github.com/brf-tech/cognate-laravel/go/cmd/cognate-connector@v0.1.0-beta.4
 cognate-connector version
 ```
 
