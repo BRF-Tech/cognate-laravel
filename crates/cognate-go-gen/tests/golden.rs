@@ -9039,6 +9039,126 @@ fn a_sum_past_64_bits_is_phps_error() {
     assert!(last.contains("php.ColumnAdd("), "{last}");
 }
 
+/// The files of an app that may leave routes to PHP, generated from facts `change` changed.
+fn with_php_behind(
+    mut opts: Options,
+    change: impl Fn(&mut Vec<serde_json::Value>),
+) -> BTreeMap<String, String> {
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
+    let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
+    if let Some(routes) = facts["laravel"]["routes"].as_array_mut() {
+        change(routes);
+    }
+    let dir = tempfile::tempdir().unwrap();
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    let (facts, db) = cognate_gen::load(&opts).unwrap();
+    let target = cognate_go_gen::LaravelGo::new(None);
+    let generated = cognate_go_gen::generate(&opts, facts, db, &target).unwrap();
+    let files = generated.files.into_iter();
+    files.map(|f| (f.path, f.contents)).collect()
+}
+
+/// Takes the router's order out of the facts: no route is left to PHP then.
+fn without_order(routes: &mut Vec<serde_json::Value>) {
+    for route in routes {
+        route.as_object_mut().unwrap().remove("order");
+    }
+}
+
+/// What the app calls in its package `php` and that isn't there.
+fn missing_in_php(files: &BTreeMap<String, String>) -> Vec<String> {
+    let is_word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut declared = std::collections::BTreeSet::new();
+    let package = files
+        .iter()
+        .filter(|(p, _)| p.strip_prefix("php/").is_some_and(|p| !p.contains('/')));
+    for (_, text) in package.filter(|(p, _)| p.ends_with(".go") && !p.ends_with("_test.go")) {
+        for line in text.lines() {
+            let line = line.strip_prefix('\t').unwrap_or(line);
+            let line = ["func ", "type ", "var ", "const "]
+                .iter()
+                .find_map(|word| line.strip_prefix(word))
+                .unwrap_or(line);
+            // `A, B bool` declares both.
+            for part in line.split(", ") {
+                let name = part.split(|c| !is_word(c)).next().unwrap();
+                declared.insert(name);
+                if name.len() < part.len() {
+                    break;
+                }
+            }
+        }
+    }
+    let mut missing = std::collections::BTreeSet::new();
+    let calls = files
+        .iter()
+        .filter(|(p, _)| p.ends_with(".go") && !p.starts_with("php/"));
+    for (path, text) in calls {
+        let code = text.lines().map(|l| l.split("// ").next().unwrap());
+        for line in code {
+            for (at, _) in line.match_indices("php.") {
+                let name = line[at + 4..].split(|c| !is_word(c)).next().unwrap();
+                let exported = name.starts_with(|c: char| c.is_ascii_uppercase());
+                if exported && !line[..at].ends_with(is_word) && !declared.contains(name) {
+                    missing.insert(format!("{path}: php.{name}"));
+                }
+            }
+        }
+    }
+    missing.into_iter().collect()
+}
+
+/// An app that may leave routes to PHP and has none to leave holds what its code calls all the same:
+/// the facts have no router order, or every route is the app's, with its own session.
+#[test]
+fn an_app_with_no_route_left_to_php_has_what_it_calls() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("flow-app");
+    let app = dir.path().join("app");
+    copy_tree(&opts.app_dir, &app);
+    std::fs::write(
+        app.join("app/Http/Controllers/OwedController.php"),
+        "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\Holder;\nuse App\\Models\\Permit;\nuse Illuminate\\Http\\JsonResponse;\n\nclass OwedController\n{\n    public function store(): JsonResponse\n    {\n        $n = Holder::query()->count();\n        $owed = $this->same(-$n);\n        $permit = Permit::query()->firstOrFail();\n        $permit->uses += 1;\n        $permit->save();\n\n        return response()->json(['owed' => $owed]);\n    }\n\n    private function same(int $n): int\n    {\n        return $n;\n    }\n}\n",
+    )
+    .unwrap();
+    opts.app_dir = app;
+    let route = |order: Option<usize>| {
+        serde_json::json!({
+            "domain": null, "method": "POST", "uri": "owed", "name": null,
+            "action": "App\\Http\\Controllers\\OwedController@store",
+            "middleware": ["web"],
+            "middleware_expanded": [
+                "Illuminate\\Cookie\\Middleware\\EncryptCookies",
+                "Illuminate\\Cookie\\Middleware\\AddQueuedCookiesToResponse",
+                "Illuminate\\Session\\Middleware\\StartSession",
+                "Illuminate\\View\\Middleware\\ShareErrorsFromSession",
+                "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestForgery",
+                "Illuminate\\Routing\\Middleware\\SubstituteBindings",
+            ],
+            "wheres": {}, "defaults": [],
+            "path": "app/Http/Controllers/OwedController.php:11", "order": order,
+        })
+    };
+    for order in [None, Some(0)] {
+        let files = with_php_behind(opts.clone(), |routes| *routes = vec![route(order)]);
+        assert!(!files.contains_key("bridgeapp/phproutes.go"), "{order:?}");
+        let code = &files["handlers/owed_controller.go"];
+        for call in ["php.SavedSum(", "php.IntPassed("] {
+            assert!(code.contains(call), "{order:?}, {call}: {code}");
+        }
+        assert_eq!(missing_in_php(&files), Vec::<String>::new(), "{order:?}");
+    }
+    let mut missing = Vec::new();
+    for fixture in FIXTURES {
+        let files = with_php_behind(options(fixture), without_order);
+        let of_app = missing_in_php(&files).into_iter();
+        missing.extend(of_app.map(|m| format!("{fixture}: {m}")));
+    }
+    assert_eq!(missing, Vec::<String>::new());
+}
+
 /// What the php-facts say PHP's routes read of a forwarded request is built into the app, and into
 /// the PHP app's configuration.
 #[test]
