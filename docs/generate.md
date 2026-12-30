@@ -3985,6 +3985,12 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
   jobs of the routes that moved wait forever. A job sent before a route moved stays PHP's: keep
   PHP's worker until its `jobs` table is empty. Between the two sides jobs have no order, and
   `queue:failed`, `queue:retry`, `queue:flush` and `queue:clear` see only their own side's.
+- **Several workers on one SQLite file: set `'transaction_mode' => 'IMMEDIATE'`** on PHP's `sqlite` connection in
+  `config/database.php` (it works from PHP 8.4). With Laravel's default, `DEFERRED`, PHP's worker can stop with "database is
+  locked" while it takes, deletes or releases a job, as SQLite doesn't wait for another writer there. The job then stays
+  reserved until `retry_after`, though it may have run already: it runs again, or fails with
+  `MaxAttemptsExceededException`. Workers of PHP alone do this to each other too, and so does a generated app's worker beside
+  PHP's. The generated apps' own transactions are `IMMEDIATE`.
 - `queue:restart` and `queue:pause` leave their signal in [the app's own cache](#the-apps-own-sessions-and-cache),
   so they need a `CACHE_STORE` that the app's processes share, such as `database`. They reach the workers of their own side only.
 - **The scheduler stays PHP's.** Neither target translates `routes/console.php`'s schedule, so no task runs

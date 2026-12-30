@@ -103,6 +103,9 @@ same names, and facts that were older than the app.
   the size an accepted body may have and for two seconds at most. In Go this didn't happen.
 - **A model with `$refreshes` stays in PHP.** Since Laravel 13.33 Eloquent reads the columns it names again after every save.
   The generated code didn't, so an answer could show their old values. `#[Refreshes]` already kept a model in PHP.
+- **A Go app with no route left to PHP didn't compile** (`undefined: php.SavedSum`, `undefined: php.IntPassed`) when its
+  code had an integer sum whose overflow is an error in PHP. It happened where the app answers every route itself, all of
+  them with its own session, and with facts that don't have the router's order. The Rust app didn't have this.
 
 ## 0.1.0-beta.2 (2026-12-29)
 

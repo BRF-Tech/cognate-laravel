@@ -1278,8 +1278,8 @@ impl Target for LaravelGo {
                 let test = include_str!("../../templates/laravel-go/php/touched_sqlite_test.go");
                 add("php/touched_sqlite_test.go", format!("{HEADER}\n{test}"));
             }
-        }
-        if leaves_routes(app) {
+            // Its calls are in the code as soon as PHP may answer, whether or not a route is left
+            // to it (`settle_sums`).
             add(
                 "php/sums.go",
                 include_str!("../../templates/laravel-go/php/sums.go").to_owned(),

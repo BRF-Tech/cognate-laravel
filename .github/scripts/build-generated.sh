@@ -130,5 +130,50 @@ for job in "$work"/endless/app/Jobs/*.php; do
     grep -q '^    public int \$tries = 0;$' "$job"
 done
 build courier-app "$work/endless" crates/cognate-gen/tests/fixtures/courier-app/php-facts.json sqlite php
+# PHP may answer and no route is left to it: the facts don't have the router's order, or every route is the
+# app's, with its own session. The code has sums past 64 bits that are PHP's errors.
+flow=crates/cognate-gen/tests/fixtures/flow-app
+cp -r "$flow/app" "$work/sums"
+cat > "$work/sums/app/Http/Controllers/OwedController.php" << 'PHP'
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Holder;
+use App\Models\Permit;
+use Illuminate\Http\JsonResponse;
+
+class OwedController
+{
+    public function store(): JsonResponse
+    {
+        $n = Holder::query()->count();
+        $owed = $this->same(-$n);
+        $permit = Permit::query()->firstOrFail();
+        $permit->uses += 1;
+        $permit->save();
+
+        return response()->json(['owed' => $owed]);
+    }
+
+    private function same(int $n): int
+    {
+        return $n;
+    }
+}
+PHP
+for order in null 0; do
+    jq --argjson order "$order" '.laravel.routes = [{
+        domain: null, method: "POST", uri: "owed", name: null, wheres: {}, defaults: [], order: $order,
+        action: "App\\Http\\Controllers\\OwedController@store", path: "app/Http/Controllers/OwedController.php:11",
+        middleware: ["web"], middleware_expanded: ["Cookie\\Middleware\\EncryptCookies",
+            "Cookie\\Middleware\\AddQueuedCookiesToResponse", "Session\\Middleware\\StartSession",
+            "View\\Middleware\\ShareErrorsFromSession", "Foundation\\Http\\Middleware\\PreventRequestForgery",
+            "Routing\\Middleware\\SubstituteBindings"] | map("Illuminate\\" + .)
+    }]' "$flow/php-facts.json" > "$work/owed.json"
+    build flow-app "$work/sums" "$work/owed.json" pgsql php
+    if [ "$target" = go ]; then own=handlers/owed_controller.go sums='php\.SavedSum\('; else own=src/http/handlers/owed_controller.rs sums='saved_sum\('; fi
+    grep -qE "$sums" "$out/$own" || failed+=("flow-app, order $order: no sum past 64 bits")
+done
 echo "$built apps, ${#failed[@]} failed"
-[ "$built" -eq 31 ] && [ ${#failed[@]} -eq 0 ]
+[ "$built" -eq 33 ] && [ ${#failed[@]} -eq 0 ]
