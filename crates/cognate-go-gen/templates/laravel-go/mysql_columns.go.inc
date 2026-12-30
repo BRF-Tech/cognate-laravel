@@ -6,6 +6,8 @@ func GetColumns[T any](ctx context.Context, q *model.Builder[T], columns ...stri
 	if err != nil {
 		return rows, err
 	}
+	reads := readsOf(ctx)
+	table := reads.table(reflect.TypeFor[T]())
 	for i := range rows {
 		row := reflect.ValueOf(&rows[i]).Elem()
 		for _, f := range db.Fields(row.Type()) {
@@ -16,10 +18,12 @@ func GetColumns[T any](ctx context.Context, q *model.Builder[T], columns ...stri
 			if row.Type().FieldByIndex(f.Index).Tag.Get("cognate") == "mysql_float" {
 				mysqlSixDigits(reflect.Indirect(value))
 			}
-			if err := readsOf(ctx).json(row.Type(), f.Column, value.Interface()); err != nil {
-				return rows, err
+			if reads.jsonFirst(table, f.Column) {
+				if err := storedJSON(value.Interface()); err != nil {
+					return rows, err
+				}
 			}
-			if err := fromDB(value, true, readsOf(ctx)); err != nil {
+			if err := fromDB(value, true, reads); err != nil {
 				return rows, err
 			}
 		}
