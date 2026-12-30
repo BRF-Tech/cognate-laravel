@@ -72,6 +72,11 @@ composer create-project --no-interaction --no-progress --no-scripts --prefer-dis
 rm -f "$laravel/.env"
 cp -a "$here/app/." "$laravel/"
 cp "$ci_root/.github/kept-columns/bootstrap.php" "$laravel/bootstrap/app.php"
+# With Laravel's default, DEFERRED, PHP's worker reads its jobs and then writes in one transaction. SQLite doesn't wait
+# for another writer there: "database is locked", and a job that was running stays reserved until retry_after. Two
+# workers of PHP's own do the same to each other.
+sed -i "s/'transaction_mode' => 'DEFERRED'/'transaction_mode' => 'IMMEDIATE'/" "$laravel/config/database.php"
+grep -q "'transaction_mode' => 'IMMEDIATE'" "$laravel/config/database.php"
 mkdir -p "$laravel"/storage/framework/{sessions,views,cache/data} "$laravel/storage/logs" "$laravel/bootstrap/cache"
 (cd "$laravel" && composer dump-autoload --quiet --no-scripts)
 (cd "$ci_root" && cargo build --locked -p cargo-cognate -p cargo-cognate-go)
@@ -310,6 +315,17 @@ sends() {
         [[ $answer == "{\"sent\":\"$label\"} 200" ]] || echo "WRONG $round: $who answers $answer to $label"
     done
 }
+# why: the exception of each failed job, the jobs a worker still holds, and what the workers' logs have on a lock.
+why() {
+    local who table
+    for who in rust go php; do
+        table=${prefix[$who]}failed_jobs
+        echo "$table:"
+        ask "select $([[ $who == php ]] && echo exception || echo error) from $table" 2>&1 | grep -v '^#[0-9]' | cut -c1-600 | head -n 20 || :
+        echo "${prefix[$who]}jobs, held: $(ask "select count(*) from ${prefix[$who]}jobs where reserved_at is not null" 2>&1 | head -n 1)"
+    done
+    grep -iE -A 12 "database (table )?is locked" "$out"/*-work.log | cut -c1-300 | head -n 60 || :
+}
 # marks <pattern> <number> <when>: waits for that many marks, then looks for one too many.
 marks() {
     local n=
@@ -320,7 +336,7 @@ marks() {
     done
     sleep 2
     n=$(ask "select count(*) from marks where seen like '$1'")
-    [[ $n == "$2" ]] || { : > "$out/said"; wrong "$n marks like $1, not $2 ($3)"; tail -n 6 "$out"/*-work.log | cut -c1-300; }
+    [[ $n == "$2" ]] || { : > "$out/said"; wrong "$n marks like $1, not $2 ($3)"; tail -n 6 "$out"/*-work.log | cut -c1-300; why; }
     n=$(ask "select seen from marks where seen like '$1' group by seen having count(*) <> 1")
     [[ -z $n ]] || { : > "$out/said"; wrong "ran more than once: $n ($3)"; }
 }
@@ -328,7 +344,7 @@ marks() {
 failures() {
     local n
     n="$(ask "select count(*) from cognate_failed_jobs") $(ask "select count(*) from cognate_go_failed_jobs") $(ask "select count(*) from failed_jobs")"
-    [[ $n == "$1 $2 $3" ]] || { : > "$out/said"; wrong "failed jobs of rust, go and php: $n, not $1 $2 $3 ($4)"; }
+    [[ $n == "$1 $2 $3" ]] || { : > "$out/said"; wrong "failed jobs of rust, go and php: $n, not $1 $2 $3 ($4)"; why; }
 }
 
 # serve_both: the two applications answer.
