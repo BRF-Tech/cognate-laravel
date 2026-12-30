@@ -5,10 +5,17 @@ package php
 
 import (
 	"context"
+	"crypto/aes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/hash"
@@ -21,15 +28,28 @@ import (
 // compat/fixtures/php/*, read by Laravel Go). What they don't prove fails closed (501).
 
 // Encrypt is the `encrypted` cast when a value is set: Crypt::encryptString() with the app key
-// (the app's encrypter, crypt.From: APP_KEY and APP_CIPHER, a fresh IV each time). Without a key
-// it fails closed: PHP's MissingAppKeyException isn't rendered.
+// (the app's encrypter, crypt.From: APP_KEY and APP_CIPHER, a fresh IV each time).
 func Encrypt(ctx context.Context, value string) (string, error) {
-	e, err := crypt.From(ctx)
+	e, err := encrypter(ctx)
 	if err != nil {
-		return "", NotTranslatedHere("the encrypted cast without an app key Laravel Go can use")
+		return "", err
 	}
 
 	return e.EncryptString(value), nil
+}
+
+// encrypter is app('encrypter'): PHP's MissingAppKeyException without a key, its Encrypter's
+// RuntimeException for one of another length than the cipher's.
+func encrypter(ctx context.Context) (*crypt.Encrypter, error) {
+	e, err := crypt.From(ctx)
+	switch {
+	case errors.Is(err, crypt.ErrMissingKey):
+		return nil, Thrown("No application encryption key has been specified.", `Illuminate\Encryption\MissingAppKeyException`, "RuntimeException", "Exception", "Throwable")
+	case err != nil:
+		return nil, Thrown("Unsupported cipher or incorrect key length. Supported ciphers are: aes-128-cbc, aes-256-cbc, aes-128-gcm, aes-256-gcm.", "RuntimeException", "Exception", "Throwable")
+	}
+
+	return e, nil
 }
 
 // EncryptOpt is Encrypt of a nullable column's value: null stays null.
@@ -46,13 +66,11 @@ func EncryptOpt(ctx context.Context, value *string) (*string, error) {
 }
 
 // Decrypt is reading an `encrypted` cast: Crypt::decryptString() with the app key and its
-// previous keys (APP_PREVIOUS_KEYS). A payload it can't open fails closed: PHP answers its
-// DecryptException ("The MAC is invalid.", "The payload is invalid.", ...), and which of those a
-// payload gets isn't proven to match Laravel Go's errors (a wrong key gives Laravel Go either).
+// previous keys (APP_PREVIOUS_KEYS). A payload it can't open is PHP's DecryptException.
 func Decrypt(ctx context.Context, payload string) (string, error) {
-	e, err := crypt.From(ctx)
+	e, err := encrypter(ctx)
 	if err != nil {
-		return "", NotTranslatedHere("the encrypted cast without an app key Laravel Go can use")
+		return "", err
 	}
 
 	return decryptWith(e, payload)
@@ -61,11 +79,99 @@ func Decrypt(ctx context.Context, payload string) (string, error) {
 // decryptWith is Decrypt with an encrypter of its own (the app's, or a test's).
 func decryptWith(e *crypt.Encrypter, payload string) (string, error) {
 	value, err := e.DecryptString(payload)
-	if err != nil {
-		return "", NotTranslatedHere("an encrypted cast's value Laravel Go can't decrypt")
+	if err == nil {
+		return value, nil
+	}
+	// PHP's base64_decode() skips what Laravel Go's refuses, such as a line break inside.
+	raw := base64Lenient(payload)
+	aead := e.Cipher() == crypt.AES128GCM || e.Cipher() == crypt.AES256GCM
+	if value, err := e.DecryptString(base64.StdEncoding.EncodeToString(raw)); err == nil {
+		return value, nil
+	}
+	var p map[string]any
+	if !utf8.Valid(raw) || json.Unmarshal(raw, &p) != nil {
+		return "", decryptException(payloadInvalid)
+	}
+	text := map[string]string{}
+	for _, item := range []string{"iv", "value", "mac"} {
+		s, ok := p[item].(string)
+		if !ok {
+			return "", decryptException(payloadInvalid)
+		}
+		text[item] = s
+	}
+	tag, isText := p["tag"].(string)
+	if p["tag"] != nil && !isText {
+		return "", decryptException(payloadInvalid)
+	}
+	iv, ivOK := base64Strict(text["iv"])
+	want := aes.BlockSize
+	if aead {
+		want = 12
+	}
+	if !ivOK || len(iv) != want {
+		return "", decryptException(payloadInvalid)
+	}
+	if aead {
+		// Nothing signs how these are written.
+		again, _ := json.Marshal(map[string]string{
+			"iv":    base64.StdEncoding.EncodeToString(iv),
+			"value": base64.StdEncoding.EncodeToString(base64Lenient(text["value"])),
+			"mac":   "",
+			"tag":   base64.StdEncoding.EncodeToString(base64Lenient(tag)),
+		})
+		if value, err := e.DecryptString(base64.StdEncoding.EncodeToString(again)); err == nil {
+			return value, nil
+		}
+
+		return "", decryptException("Could not decrypt the data.")
+	}
+	if tag != "" && tag != "0" {
+		return "", decryptException("Unable to use tag because the cipher algorithm does not support AEAD.")
+	}
+	for _, key := range e.Keys() {
+		h := hmac.New(sha256.New, key)
+		h.Write([]byte(text["iv"] + text["value"]))
+		if hmac.Equal([]byte(hex.EncodeToString(h.Sum(nil))), []byte(text["mac"])) {
+			return "", decryptException("Could not decrypt the data.")
+		}
 	}
 
-	return value, nil
+	return "", decryptException("The MAC is invalid.")
+}
+
+const payloadInvalid = "The payload is invalid."
+
+func decryptException(message string) error {
+	return Thrown(message, `Illuminate\Contracts\Encryption\DecryptException`, "RuntimeException", "Exception", "Throwable")
+}
+
+// base64Lenient is base64_decode($s): what isn't of the alphabet is skipped.
+func base64Lenient(s string) []byte {
+	kept := strings.Map(func(r rune) rune {
+		if r < 0x80 && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '+' || r == '/') {
+			return r
+		}
+
+		return -1
+	}, s)
+	if len(kept)%4 == 1 {
+		kept = kept[:len(kept)-1]
+	}
+	raw, _ := base64.RawStdEncoding.DecodeString(kept)
+
+	return raw
+}
+
+// base64Strict is base64_decode($s, true): white space is skipped, and the padding may be missing.
+func base64Strict(s string) ([]byte, bool) {
+	s = strings.NewReplacer(" ", "", "\t", "", "\r", "", "\n", "").Replace(s)
+	raw, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		raw, err = base64.RawStdEncoding.DecodeString(s)
+	}
+
+	return raw, err == nil
 }
 
 // DecryptOpt is Decrypt of a nullable column: null stays null.

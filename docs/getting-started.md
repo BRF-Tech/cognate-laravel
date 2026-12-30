@@ -75,6 +75,10 @@ cargo cognate-go generate php/tests/fixtures/diff-app \
 (cd ../notes-go && go build ./...)
 ```
 
+Both commands warn that these facts are from a version that didn't write down which files it read. That is so for the
+sample only: its facts are kept as they are for the repository's tests, without the few routes added to the app since.
+[Facts of your own app](#translate-your-own-app) don't give the warning.
+
 Open the generated `NoteController` handlers next to the
 [PHP controller](../php/tests/fixtures/diff-app/app/Http/Controllers/NoteController.php). `index` is
 translated in full. `destroy` isn't: its write, on a polymorphic relation, isn't translated yet. The code finds

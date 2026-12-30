@@ -1498,7 +1498,10 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             var: _,
             model,
             class: _,
-        } => f(Visit::OwnConnection(model)),
+        } => {
+            f(Visit::OwnConnection(model));
+            f(Visit::Rows(model));
+        }
         AppS::LetCreated {
             name: _,
             value,
@@ -1598,7 +1601,6 @@ fn each_call_in_app_stmt(a: &AppS, f: &mut OnCall<'_>) {
             on_updated,
             changes,
             sent,
-            quiet: _,
         } => {
             f(Visit::OwnConnection(model));
             each_call_in_pairs(sent, f);

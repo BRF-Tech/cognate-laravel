@@ -23,8 +23,11 @@ const BEGIN: &str = "// --- The column time (`DbTime`): begin.\n";
 const END: &str = "// --- The column time (`DbTime`): end.\n";
 /// The template's src/php.rs function that writes a column time in JSON.
 const TIME_JSON: &str = "pub fn time_json(";
-/// The template's src/php.rs constant that names the 501 of a time column's text.
-const TIME_TEXT: &str = "pub(crate) const TIME_TEXT_GAP: &str =";
+/// The template's src/php.rs constants that name a 501 of a time column.
+const GAPS: [&str; 2] = [
+    "pub(crate) const DATE_BC_GAP: &str =",
+    "pub(crate) const TIME_TEXT_GAP: &str =",
+];
 
 fn write(dir: &Path, rel: &str, text: &str) {
     let path = dir.join(rel);
@@ -122,11 +125,11 @@ fn a_stamp_builds_only_as_a_raw_identifier() {
         ),
     );
     if matches!(version, "0.1.5" | "0.2.0") {
-        // Keep the historical derives under test. Adapt only Decode's row parameter.
+        // Keep the historical derives under test. Adapt only the row's type.
         assert_ne!(version, active, "must check the exact target template");
-        const ROW: &str = "fn decode(row: &laravel::db::Row,";
-        const ANY_ROW: &str = "fn decode(row: &laravel::db::AnyRow,";
-        assert_eq!(section.matches(ROW).count(), 1);
+        const ROW: &str = "(row: &laravel::db::Row,";
+        const ANY_ROW: &str = "(row: &laravel::db::AnyRow,";
+        assert!(section.contains(ROW));
         write(&dir, "db_time.rs", &section.replace(ROW, ANY_ROW));
     } else {
         write(&dir, "db_time.rs", section);
@@ -134,13 +137,14 @@ fn a_stamp_builds_only_as_a_raw_identifier() {
     let php = include_str!("../templates/laravel-rust/php.rs");
     let start = php.find(TIME_JSON).expect("php.rs writes a time in JSON");
     let len = php[start..].find("\n}\n").expect("the function's end") + "\n}\n".len();
-    let gap = php.find(TIME_TEXT).expect("php.rs names the text's 501");
-    let gap_len = php[gap..].find(";\n").expect("the constant's end") + ";\n".len();
-    write(
-        &dir,
-        "time_json.rs",
-        &format!("{}{}", &php[gap..gap + gap_len], &php[start..start + len]),
-    );
+    let mut code = String::new();
+    for gap in GAPS {
+        let at = php.find(gap).expect("php.rs names the 501");
+        let end = php[at..].find(";\n").expect("the constant's end") + ";\n".len();
+        code.push_str(&php[at..at + end]);
+    }
+    code.push_str(&php[start..start + len]);
+    write(&dir, "time_json.rs", &code);
     write(&dir, "src/bin/raw.rs", &bin("r#created_at"));
     write(&dir, "src/bin/plain.rs", &bin("created_at"));
 

@@ -225,7 +225,7 @@ pub const SQL_CASES: &[(&str, bool, &str)] = &[
 ];
 
 /// `src/php_touched.rs`.
-pub fn touched_rs() -> String {
+pub fn touched_rs(sqlite: bool) -> String {
     use std::fmt::Write as _;
     let mut words = String::new();
     for line in SQL_KNOWN.lines() {
@@ -239,6 +239,11 @@ pub fn touched_rs() -> String {
     }
     let s = include_str!("../../templates/laravel-rust/php_touched.rs");
     let s = swap(s, "SQL_KNOWN];", &format!("{words}];"));
-    let s = swap(&s, "SQL_CASES        ]", &format!("{cases}        ]"));
+    let mut s = swap(&s, "SQL_CASES        ]", &format!("{cases}        ]"));
+    if sqlite {
+        s.push_str(include_str!(
+            "../../templates/laravel-rust/php_touched_tests.rs"
+        ));
+    }
     format!("{}\n{s}", super::laravel_rust::HEADER)
 }

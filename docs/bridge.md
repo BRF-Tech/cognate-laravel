@@ -3,7 +3,7 @@
 > **Status: preview.** The protocol (`cognate.bridge/1`), the PHP package's `Cognate\Bridge`
 > namespace and the `cognate` crate's API can still change before 1.0. The Rust crate is on
 > crates.io and the PHP package on Packagist, both as 0.1.0-beta.2. A `v0.3`, `v0.7`
-> or `v0.11` below is a step of the work before that release, and is part of it.
+> or `v0.11` below is a step of the work before the first release. Every release has all of them.
 
 The bridge lets a Laravel Rust app use native PHP Composer packages, such as
 [spatie/laravel-medialibrary](https://github.com/spatie/laravel-medialibrary), Filament, Livewire

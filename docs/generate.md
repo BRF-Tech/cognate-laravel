@@ -6,7 +6,7 @@ involved. Next to the crate it writes a report that says, for every unit, what w
 what was left as a stub and why, and which decisions are left to a human.
 
 A `v0.6` or `v0.12` on this page, said of the generators, is a step of the work before the first
-release. 0.1.0-beta.2 has all of them.
+release. Every release has all of them.
 
 ```sh
 cargo cognate generate path/to/app \
@@ -509,7 +509,9 @@ One `#[model]` struct per PHP model:
   `#[DateFormat]`, `#[UsePolicy]`, `#[UseFactory]`, `#[UseResource]`,
   `#[Boot]` / `#[Initialize]` methods, an attribute of the app's own or a package's, any other
   attribute on a method, a property or a parameter, and `#[Table]` unless it names only the
-  table model:show reports. Exact support comes per attribute. A `#[Table]` naming that table
+  table model:show reports. `#[Refreshes]` is one of them, and so is a `$refreshes` that isn't
+  empty (Laravel 13.33), on the model, a parent or a trait: Eloquent reads those columns again
+  after every save. Exact support comes per attribute. A `#[Table]` naming that table
   still makes the cast set not provable, as a hooked property and a method named
   `initialize..` do. The set is then
   Laravel's: the incrementing key's `$keyType`, `datetime` for the timestamps and for
@@ -1337,8 +1339,21 @@ drops what it was about to answer, its cookies too, and PHP gets the request as 
 - **Transactions.** Rows written in a transaction count from the outermost commit on. A stop inside it rolls back
   first, and if the rollback fails, PHP doesn't get the request. On MySQL a table whose engine has no transactions
   counts at once.
-- **Sanctum's `last_used_at`.** The write of the token's last use doesn't count when nothing listens to it. PHP makes
-  it again, so the token's row is updated once more than usual.
+- **A time that says "last used"** counts as any write does, Sanctum's `last_used_at` too: a trigger, a query of
+  another program or a command of the app may have seen the first time before PHP sets it again. A route behind
+  `auth:sanctum` whose code is known to stop at some value is therefore PHP's from the start.
+- **A stored date the app can't hold,** past the year 9999 or before the year 1 say, read after such an effect. It leaves
+  the route to PHP only when the route's code may look at that column: by name, in a view, or with the whole model in an
+  answer, an event or a job. Otherwise the app goes on, as PHP does, which reads such a column when the code asks for it.
+  Saving a row looks at the columns it sets, and at `updated_at`, to find what changed. SQLite's year 0 is read as PHP reads
+  it, but a time of that year which is in the year before it in UTC, the first hours of `0000-01-01` in a zone ahead of
+  UTC, is one the app can't hold.
+  A known limit: a day before the year 1 in a PostgreSQL `date` column doesn't stop the Rust app. Code that uses it
+  other than in JSON may go on where PHP throws.
+- **Stored JSON the app can't use,** with a number past a float's range or arrays nested deeper than 256. A route that
+  reads such a column before an effect and may use it after looks for these as it reads the row, so PHP gets the
+  request. The Rust app knows the column by its name only, so a column of the same name in
+  another table counts there too. Read after an effect, the column leaves the route to PHP from the start when its code uses it.
 - **The session.** A page whose code or view is known to stop at some value holds PHP's session until it is through
   where PHP would otherwise miss something of it, one more call of the bridge: a flash, or, when the browser sends
   no `Referer`, the page before this one (`url()->previous()`). A session without them is saved at once, as on any
@@ -1380,13 +1395,13 @@ too, under a comment of its own: for some requests there only PHP's router can t
   `--untranslated=501`.
 - **When no route is left to PHP,** the app looks at the input all the same. A route with a session is the
   exception: PHP doesn't know the app's own session, so that input answers 501 unless you generate with
-  `--session php`. So does a value its code can't take as PHP does: a stored date past the year 9999, a JSON column
-  with a number past a float's range, `NaN` in a JSON answer, the text of a caught driver error. The command says
-  how many routes that may be.
+  `--session php`. A value its code can't take as PHP does answers 501 too, with a session or without: a stored date
+  past the year 9999, a JSON column with a number past a float's range, `NaN` in a JSON answer, the text of a caught
+  driver error. The command says how many routes that may be.
 - **The report.** Such a route is `forwarded`, with the reason first. `routes.php` has how many there are, which of
   them are translated (`translated`), the app's own routes on PHP's list (`listed_too`), the ones whose input it
-  looks at first (`looked_at`), the ones with code known to stop (`may_stop`), and the app's routes that may still answer 501 (`may_answer_501`: only
-  the ones with a session, when no route is PHP's). The command prints them. `looked_at` may be longer for Go: Laravel Go
+  looks at first (`looked_at`), the ones with code known to stop (`may_stop`), and the app's routes that may still answer 501 (`may_answer_501`:
+  PHP doesn't get their requests). The command prints them. `looked_at` may be longer for Go: Laravel Go
   reads the body of every request before the route's code runs, so the app looks at the health page and a disk's files too.
 - **Services.** A route that calls a service of yours is the app's when nothing in the service, or in what it runs,
   can answer 501: an integer that may overflow, a number the PHP versions you admit treat differently, a setting that

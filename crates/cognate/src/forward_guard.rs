@@ -5,6 +5,7 @@ use std::io;
 use std::pin::Pin;
 use std::sync::{Mutex, OnceLock};
 use std::task::{Context, Poll};
+use std::time::Duration;
 
 use bytes::Bytes;
 use http::HeaderMap;
@@ -15,6 +16,8 @@ use http_body_util::BodyExt;
 use percent_encoding::percent_decode_str;
 use tokio::fs::File;
 use tokio::io::{AsyncRead, AsyncSeekExt, AsyncWriteExt, ReadBuf};
+use tokio::sync::OwnedSemaphorePermit;
+use tokio::time::Instant;
 
 use crate::BridgeError;
 use crate::transport::BridgeBody;
@@ -403,9 +406,9 @@ impl ForwardGuard {
         parts: &Parts,
         client: &crate::forward::ForwardClient,
         matched: Option<&str>,
-        mut body: BridgeBody,
-        declared: Option<u64>,
+        (mut body, declared): (BridgeBody, Option<u64>),
         max: usize,
+        permit: &mut Option<OwnedSemaphorePermit>,
     ) -> Result<(BridgeBody, Option<u64>), BridgeError> {
         let encoded = parts.uri.path();
         let decoded = percent_decode_str(encoded)
@@ -470,22 +473,25 @@ impl ForwardGuard {
                 continue;
             }
             if size == 0 {
-                if matches!(method, "GET" | "HEAD" | "OPTIONS" | "TRACE") {
-                    return Err(bad("method_body"));
-                }
                 let encoding = value("content-encoding").unwrap_or("?");
-                if !encoding.is_empty() && !encoding.eq_ignore_ascii_case("identity") {
-                    return Err(BridgeError::refused(415, "content_encoding"));
-                }
-                let Some((_, params)) = &parsed else {
-                    return Err(bad("media_parameters"));
+                let refused = if matches!(method, "GET" | "HEAD" | "OPTIONS" | "TRACE") {
+                    Some(bad("method_body"))
+                } else if !encoding.is_empty() && !encoding.eq_ignore_ascii_case("identity") {
+                    Some(BridgeError::refused(415, "content_encoding"))
+                } else if let Some((_, params)) = &parsed {
+                    let other = |(k, v): &(String, String)| {
+                        k == "charset" && !v.eq_ignore_ascii_case("utf-8")
+                    };
+                    ((json || form) && params.iter().any(other))
+                        .then(|| BridgeError::refused(415, "charset"))
+                } else {
+                    Some(bad("media_parameters"))
                 };
-                if (json || form)
-                    && params
-                        .iter()
-                        .any(|(k, v)| k == "charset" && !v.eq_ignore_ascii_case("utf-8"))
-                {
-                    return Err(BridgeError::refused(415, "charset"));
+                if let Some(refused) = refused {
+                    // PHP won't get this one, so the next request needn't wait for its client.
+                    drop(permit.take());
+                    read_rest(&mut body, limit - chunk.len()).await;
+                    return Err(refused);
                 }
                 if multi {
                     file = Some(temporary_file()?);
@@ -541,6 +547,24 @@ impl ForwardGuard {
             return Err(BridgeError::refused(415, "media_type"));
         }
         Ok((crate::forward::full(Bytes::from(bytes)), length))
+    }
+}
+
+/// How long [`read_rest`] waits for a slow client.
+const REST_WITHIN: Duration = Duration::from_secs(2);
+
+/// Reads what is left of a body that is refused, up to the size an accepted one may have and no longer
+/// than [`REST_WITHIN`], and keeps none of it. The server closes a connection whose body it hasn't read,
+/// and a client still sending may then see it break and never get the answer.
+async fn read_rest(body: &mut BridgeBody, mut left: usize) {
+    // A body that always has a frame ready never lets `timeout_at` look at the clock.
+    let end = Instant::now() + REST_WITHIN;
+    while left > 0 && Instant::now() < end {
+        let Ok(Some(Ok(frame))) = tokio::time::timeout_at(end, body.frame()).await else {
+            return;
+        };
+        let size = frame.data_ref().map_or(0, Bytes::len);
+        left = left.saturating_sub(size);
     }
 }
 

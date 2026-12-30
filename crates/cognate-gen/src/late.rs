@@ -135,9 +135,6 @@ pub(crate) fn why(op: &str) -> Option<&'static str> {
         }
         "fits_char" | "opt_fits_char" => "text a CHAR column doesn't give back",
         "fits_decimal" | "opt_fits_decimal" => "a number of more digits than its DECIMAL column",
-        "encrypt" | "decrypt" | "decrypt_opt" => {
-            "a value the generated code can't encrypt or decrypt"
-        }
         "pivot_attach" | "pivot_detach" | "pivot_sync" | "pivot_keep" | "pivot_toggle" => {
             "ids that aren't written as whole numbers"
         }
@@ -475,6 +472,18 @@ pub(crate) fn translated_middleware<'a>(
         app.middleware
             .iter()
             .find(|m| m.module == module && m.body.is_some())
+    })
+}
+
+/// Whether one of a route's middleware is only a stub.
+pub(crate) fn has_untranslated_middleware(app: &App, r: &crate::ir::Route) -> bool {
+    r.middleware.iter().any(|m| {
+        let crate::ir::MiddlewareRef::Stub(path) = m else {
+            return false;
+        };
+        let module = path.split("::").next().unwrap_or(path);
+        let mut stubs = app.middleware.iter().filter(|m| m.module == module);
+        stubs.any(|m| m.body.is_none())
     })
 }
 

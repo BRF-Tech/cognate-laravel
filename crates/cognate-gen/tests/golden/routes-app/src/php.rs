@@ -141,7 +141,8 @@ const TIME_RANGE: &str = "converting datetime with time zone offset `";
 
 /// What this code's own column types say of a value they don't read (`DbTime`, `PhpJson`). The
 /// driver boxes the error a type gives, and only its text is left.
-const COLUMN_GAPS: [&str; 2] = [DATE_RANGE_GAP, TIME_TEXT_GAP];
+const COLUMN_GAPS: [&str; 3] = [DATE_RANGE_GAP, DATE_BC_GAP, TIME_TEXT_GAP];
+pub(crate) const DATE_BC_GAP: &str = "a stored date before the year 1 isn't translated";
 pub(crate) const TIME_TEXT_GAP: &str =
     "a time column's text in another form than Y-m-d, Y-m-d H:i:s or ISO 8601 isn't translated";
 

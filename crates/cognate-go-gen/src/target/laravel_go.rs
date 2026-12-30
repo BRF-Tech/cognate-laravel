@@ -534,6 +534,11 @@ impl Target for LaravelGo {
                         "{db.MySQL, \"+1\", \"eq\", \"+1\", false},",
                     );
             }
+            if *path == "php/clock.go" && app.driver == Driver::Sqlite {
+                let first = "const firstYear = 1\n";
+                assert!(source.contains(first), "clock.go: {first}");
+                source = source.replace(first, "const firstYear = 0\n");
+            }
             if *path == "php/clock.go" && app.driver == Driver::MySql {
                 source = source.replace(
                     "func readDBTime(t time.Time) (time.Time, error) {",
@@ -1267,6 +1272,12 @@ impl Target for LaravelGo {
             let (runtime, test) = touched_go();
             add("php/touched.go", runtime);
             add("php/touched_test.go", test);
+            let test = include_str!("../../templates/laravel-go/php/stored_dates_test.go");
+            add("php/stored_dates_test.go", format!("{HEADER}\n{test}"));
+            if app.driver == Driver::Sqlite {
+                let test = include_str!("../../templates/laravel-go/php/touched_sqlite_test.go");
+                add("php/touched_sqlite_test.go", format!("{HEADER}\n{test}"));
+            }
         }
         if leaves_routes(app) {
             add(
@@ -1717,10 +1728,7 @@ impl Target for LaravelGo {
                     .map(|at| at + 20)
                 {
                     let end = driver + file.contents[driver..].find('\n').expect("a line");
-                    let watched = format!(
-                        "php.Watched{{Driver: {}, Default: true}}",
-                        &file.contents[driver..end]
-                    );
+                    let watched = format!("php.Watched{{Driver: {}}}", &file.contents[driver..end]);
                     file.contents.replace_range(driver..end, &watched);
                 }
             }
@@ -2660,7 +2668,7 @@ fn php_routes_go(app: &App) -> String {
 	// dropped, its cookies too.
 	kept := r.Request.Clone(r.Context())
 	kept.Body, kept.GetBody, kept.ContentLength = io.NopCloser(bytes.NewReader(body)), nil, int64(len(body))
-	watched := r.WithContext(php.WatchRequest(r.Context()))
+	watched := r.WithContext(php.WatchRequest(r.Context(), php.Reads{DatesUntaken: datesUntaken[id], JSONFirst: jsonFirst[id]}))
 	res := next(watched)
 	if !php.HandsOver(watched, res) {
 		return res
@@ -2673,6 +2681,19 @@ fn php_routes_go(app: &App) -> String {
         } else {
             look.to_owned()
         });
+        if app.bridge.leaves_routes {
+            s.push_str("\n// datesUntaken are the routes whose code looks at no date it reads after an effect.\nvar datesUntaken = map[string]bool{");
+            for id in &app.bridge.stored.dates_untaken {
+                let _ = write!(s, "\n\t{}: true,\n", quote(id));
+            }
+            s.push_str("}\n");
+            s.push_str("\n// jsonFirst are the routes that read JSON before an effect and may use it after, with its columns.\nvar jsonFirst = map[string][]string{");
+            for (id, columns) in &app.bridge.stored.json_first {
+                let columns: Vec<String> = columns.iter().cloned().collect();
+                let _ = write!(s, "\n\t{}: {},\n", quote(id), strings(&columns));
+            }
+            s.push_str("}\n");
+        }
         s.push_str(&asks);
     }
     let versioned: Vec<String> = app

@@ -61,7 +61,6 @@ impl Target for LaravelRust {
             })
         };
         upsert::set_cloned_keys(&app.models);
-        upsert::set_untraced(&app.bridge.untraced);
         add("Cargo.toml", cargo_toml(app));
         add(
             "build.rs",
@@ -85,7 +84,10 @@ impl Target for LaravelRust {
             }
         }
         if app.bridge.leaves_routes {
-            add("src/php_touched.rs", super::marks::touched_rs());
+            add(
+                "src/php_touched.rs",
+                super::marks::touched_rs(app.driver == Driver::Sqlite),
+            );
         }
         add("src/main.rs", main_rs(app));
         add(
@@ -1619,6 +1621,9 @@ fn php_rs(app: &App) -> String {
                 "PHP raises an exception for a hash that\n/// isn't bcrypt's `$2y$`.\n",
             );
         s.push_str(PHP_HASHES);
+        let read = "        Ok(Self::read(&text))\n";
+        assert_eq!(s.matches(read).count(), 1, "PhpJson's decode() changed");
+        s = s.replace(read, "        let read = Self::read(&text);\n        // An answer nests it a few arrays deeper.\n        if crate::php_touched::json_first(row, index)\n            && (read.infinite || json_depth(text.as_bytes()) > 256) {\n            return Err(not_translated(JSON_NUMBER_GAP));\n        }\n        Ok(read)\n");
     }
     if app.driver == Driver::MySql {
         s = s.replace(
@@ -1711,7 +1716,7 @@ fn php_rs(app: &App) -> String {
         }
     }
     if app.bridge.leaves_routes {
-        s.push_str("\n/// What a request did that can't be taken back (src/php_touched.rs).\npub use crate::php_touched::{touch, unmarked};\n");
+        s.push_str("\n/// What a request did that can't be taken back (src/php_touched.rs).\npub use crate::php_touched::touch;\n");
         s.push_str("\n/// PHP answers the request instead: why this app's code stopped ([`stop_request`]) says nothing of\n/// that answer.\npub fn answered_by_php() {\n    let _ = JSON_GAP.try_with(|gap| gap.set(None));\n}\n");
         s.push_str(include_str!("../../templates/laravel-rust/php_sums.rs"));
         s.push_str(include_str!(
@@ -1797,7 +1802,15 @@ fn php_cache_rs(cache: &crate::cache_store::Config) -> String {
 /// `src/clock.rs`: the generated code's clock, with `config('app.timezone')` as PHP reads it.
 fn clock_rs(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
-    s.push_str(include_str!("../../templates/laravel-rust/clock.rs"));
+    let clock = include_str!("../../templates/laravel-rust/clock.rs");
+    let read = "        read_column(row, index)\n";
+    assert!(clock.contains(read), "clock.rs: {read}");
+    s.push_str(&if app.bridge.leaves_routes {
+        let untaken = "        match read_column(row, index) {\n            Err(_) if crate::php_touched::date_untaken() => Ok(DbTime(Timestamp::MAX)),\n            read => read,\n        }\n";
+        clock.replace(read, untaken)
+    } else {
+        clock.to_owned()
+    });
     let tz = &app.timezone;
     let value = match &tz.env {
         Some(env) => format!(
@@ -6746,9 +6759,7 @@ fn stmt(s: &mut String, st: &S, depth: usize) {
             middleware_stmts(s, std::slice::from_ref(st), depth);
         }
         S::App(a) => {
-            let mut code = String::new();
-            app_code::app_stmt(&mut code, a, depth);
-            s.push_str(&upsert::unmarked(st, &code));
+            app_code::app_stmt(s, a, depth);
         }
         S::Island { binds, muts, block } => {
             let code = services::island_block(block);

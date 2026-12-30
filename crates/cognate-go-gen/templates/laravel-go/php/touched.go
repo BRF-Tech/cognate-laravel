@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"go.laravel.com/config"
 	"go.laravel.com/db"
@@ -40,6 +41,9 @@ type trace struct {
 	stopped bool
 	// open counts the transactions that wrote and haven't ended.
 	open int
+	// reads is how the route takes what it reads: DatesUntaken after its first effect, JSONFirst
+	// before it.
+	reads Reads
 	// settled says HandsOver said yes. This app still saves its own session, which PHP doesn't know.
 	settled bool
 }
@@ -50,9 +54,29 @@ func traceOf(ctx context.Context) *trace {
 	return t
 }
 
-// WatchRequest is the context of a request that is watched.
-func WatchRequest(ctx context.Context) context.Context {
-	return context.WithValue(ctx, traceKey{}, new(trace))
+// WatchRequest is the context of a request that is watched. In reads, DatesUntaken is of what the
+// route reads after its first effect, JSONFirst of what it reads before.
+func WatchRequest(ctx context.Context, reads Reads) context.Context {
+	return context.WithValue(ctx, traceKey{}, &trace{reads: reads})
+}
+
+func init() {
+	// A stored date this app can't hold is as good as any other then: PHP reads such a column only
+	// when the code asks for it. JSON this app can't use is found while PHP can still take the request.
+	readsOf = func(ctx context.Context) Reads {
+		t := traceOf(ctx)
+		if t == nil {
+			return Reads{}
+		}
+		t.mu.Lock()
+		defer t.mu.Unlock()
+
+		if t.touched == "" {
+			return Reads{JSONFirst: t.reads.JSONFirst}
+		}
+
+		return Reads{DatesUntaken: t.reads.DatesUntaken}
+	}
 }
 
 // Touch says the request is about to do something that can't be taken back.
@@ -104,23 +128,8 @@ func HandsOver(ctx context.Context, res *web.Response) bool {
 	return t.settled
 }
 
-type unmarkedKey struct{}
-
-// Unmarked is the context of a write that updates the times of a row of its own and nothing else,
-// which no code reads: doing it twice leaves what doing it once does. The first statement with it
-// doesn't count, when it is an UPDATE on the default connection outside a transaction. Any other
-// does.
-func Unmarked(ctx context.Context) context.Context {
-	return context.WithValue(ctx, unmarkedKey{}, new(atomic.Pointer[string]))
-}
-
 // Watched is a database driver whose statements are seen before they are sent.
-type Watched struct {
-	db.Driver
-	// Default says its pools are where the queries without a connection's name go, as a tenant's
-	// are; the app's own default connection says so by its name.
-	Default bool
-}
+type Watched struct{ db.Driver }
 
 // CommitRejected is the driver's, which the framework asks for beside db.Driver.
 func (d Watched) CommitRejected(err error) bool {
@@ -140,7 +149,7 @@ func (d Watched) Open(cfg db.Config) (*sql.DB, db.Dialect, error) {
 	single := dialect == db.SQLite && under.Stats().MaxOpenConnections == 1
 	under.SetMaxOpenConns(0)
 	under.SetMaxIdleConns(-1)
-	pool := sql.OpenDB(&watchedConnector{pool: under, mysql: dialect == db.MySQL, named: d.Default || cfg.Name == "default"})
+	pool := sql.OpenDB(&watchedConnector{pool: under, dialect: dialect, mysql: dialect == db.MySQL})
 	cfg.Apply(pool)
 	if single {
 		pool.SetMaxOpenConns(1)
@@ -154,10 +163,9 @@ func (d Watched) Open(cfg db.Config) (*sql.DB, db.Dialect, error) {
 
 type watchedConnector struct {
 	pool *sql.DB
+	dialect db.Dialect
 	// mysql says the dialect is MySQL's.
 	mysql bool
-	// named says it is the default connection.
-	named bool
 	// engines says, once asked, whether a rollback undoes a write to any table: 1 it does, 2 not.
 	engines atomic.Int32
 }
@@ -241,14 +249,6 @@ func (c *watchedConn) see(ctx context.Context, query string) {
 
 		return
 	}
-	if kind == sqlWrites && c.connector.named && len(query) > 6 && strings.EqualFold(strings.TrimSpace(query)[:6], "update") {
-		if seen, ok := ctx.Value(unmarkedKey{}).(*atomic.Pointer[string]); ok {
-			// The one statement, or that one sent again.
-			if seen.CompareAndSwap(nil, &query) || *seen.Load() == query {
-				return
-			}
-		}
-	}
 	t.touch("a statement")
 }
 
@@ -303,8 +303,53 @@ func (c *watchedConn) QueryContext(ctx context.Context, query string, args []dri
 		return nil, driver.ErrSkip
 	}
 	c.see(ctx, query)
+	rows, err := raw.QueryContext(ctx, query, args)
 
-	return raw.QueryContext(ctx, query, args)
+	return c.connector.timed(rows), err
+}
+
+// typedRows are pgx's rows.
+type typedRows interface {
+	driver.RowsColumnTypeDatabaseTypeName
+	driver.RowsColumnTypeLength
+	driver.RowsColumnTypePrecisionScale
+	driver.RowsColumnTypeScanType
+}
+
+// timed is rows whose infinite times a time can hold.
+func (c *watchedConnector) timed(rows driver.Rows) driver.Rows {
+	if typed, ok := rows.(typedRows); ok && c.dialect == db.Postgres {
+		return &timedRows{typedRows: typed}
+	}
+
+	return rows
+}
+
+// timedRows are PostgreSQL's rows. pgx gives `infinity` in a time column as text, which no time.Time
+// takes, so the query failed. It is a time PHP can't parse either: one readDBTime refuses, before
+// or after all of them.
+type timedRows struct{ typedRows }
+
+func (r *timedRows) Next(dest []driver.Value) error {
+	if err := r.typedRows.Next(dest); err != nil {
+		return err
+	}
+	for i, v := range dest {
+		text, ok := v.(string)
+		if !ok || text != "infinity" && text != "-infinity" {
+			continue
+		}
+		switch r.ColumnTypeDatabaseTypeName(i) {
+		case "DATE", "TIMESTAMP", "TIMESTAMPTZ":
+			year := 10000
+			if text == "-infinity" {
+				year = -1
+			}
+			dest[i] = time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC)
+		}
+	}
+
+	return nil
 }
 
 func (c *watchedConn) Begin() (driver.Tx, error) {
@@ -402,7 +447,9 @@ func (s *watchedStmt) ExecContext(ctx context.Context, args []driver.NamedValue)
 func (s *watchedStmt) QueryContext(ctx context.Context, args []driver.NamedValue) (driver.Rows, error) {
 	s.conn.see(ctx, s.query)
 	if raw, ok := s.Stmt.(driver.StmtQueryContext); ok {
-		return raw.QueryContext(ctx, args)
+		rows, err := raw.QueryContext(ctx, args)
+
+		return s.conn.connector.timed(rows), err
 	}
 
 	return s.Stmt.Query(unnamed(args)) //nolint:staticcheck // the driver has no other

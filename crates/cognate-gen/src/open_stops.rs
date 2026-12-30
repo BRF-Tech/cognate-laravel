@@ -11,6 +11,7 @@ use crate::body::walk::{Visit, each_call_in_stmts};
 use crate::body::{E, QueryEnd, S, Ty};
 use crate::ir::{App, Driver, Field, FieldType, Model};
 use crate::late::{self, Step};
+use crate::reach::Reach;
 
 /// What a query reads of its model's rows.
 enum Columns {
@@ -24,11 +25,31 @@ pub(crate) struct Open<'a> {
     app: &'a App,
     /// What the read that comes next takes.
     next: Option<Columns>,
+    /// The code of the whole route: a stored date or JSON none of it looks at stops nothing.
+    reach: Option<&'a Reach<'a>>,
+    /// A read had such a value.
+    pub untaken: bool,
+    /// The columns of JSON a read had that the code looks at, as `table.column`.
+    pub json: BTreeSet<String>,
 }
 
 impl<'a> Open<'a> {
     pub fn new(app: &'a App) -> Self {
-        Self { app, next: None }
+        Self {
+            app,
+            next: None,
+            reach: None,
+            untaken: false,
+            json: BTreeSet::new(),
+        }
+    }
+
+    /// The same for code of a route that leaves its stops to PHP.
+    pub fn of_route(app: &'a App, reach: Option<&'a Reach<'a>>) -> Self {
+        Self {
+            reach,
+            ..Self::new(app)
+        }
     }
 
     /// Why the place `v` may stop.
@@ -66,6 +87,19 @@ impl<'a> Open<'a> {
             Visit::Loads { model, path } | Visit::RowsOf { model, path } => {
                 return self.read(model, path, &Columns::All);
             }
+            // `refresh()` loads the relations again that were loaded. The row is `Visit::Rows`.
+            Visit::Stmt(S::App(a)) if matches!(&**a, AppS::Refresh { .. }) => {
+                let AppS::Refresh { model, .. } = &**a else {
+                    return Vec::new();
+                };
+                let mut whys = BTreeSet::new();
+                for r in self.model(model).iter().flat_map(|m| &m.relations) {
+                    if self.reach.is_none_or(|reach| reach.loads(r)) {
+                        whys.extend(self.read(model, &r.field, &Columns::All));
+                    }
+                }
+                return whys.into_iter().collect();
+            }
             // A float bound to a statement: SQLite holds no NaN or infinity as a number, and PHP
             // versions make text of NaN or refuse to.
             Visit::OwnConnection(m) | Visit::Moved(m)
@@ -96,7 +130,7 @@ impl<'a> Open<'a> {
         self.app.models.iter().find(|m| m.name == name)
     }
 
-    fn read(&self, model: &str, path: &str, columns: &Columns) -> Vec<String> {
+    fn read(&mut self, model: &str, path: &str, columns: &Columns) -> Vec<String> {
         let Some(mut at) = self.model(model) else {
             return Vec::new();
         };
@@ -117,7 +151,18 @@ impl<'a> Open<'a> {
                     Columns::None => false,
                     Columns::These(names) => names.contains(&f.name),
                 };
-                if let Some(what) = column(self.app.driver, &f.ty).filter(|_| read) {
+                let Some(what) = column(self.app.driver, &f.ty).filter(|_| read) else {
+                    continue;
+                };
+                // PHP casts a column when the code asks for it.
+                let late = matches!(what, FAR | JSON);
+                if late && self.reach.is_some_and(|reach| !reach.takes(m, &f.name)) {
+                    self.untaken |= what == FAR;
+                } else {
+                    if what == JSON {
+                        let column = f.column.as_ref().unwrap_or(&f.name);
+                        self.json.insert(format!("{}.{column}", m.table));
+                    }
                     out.insert(what.to_owned());
                 }
             }
@@ -180,13 +225,18 @@ impl<'a> Open<'a> {
     }
 }
 
+/// Of a stored date the generated code can't hold.
+pub(crate) const FAR: &str = "a stored far date";
+/// Of a stored JSON text.
+const JSON: &str = "a stored JSON text too deep or with a number too large";
+
 /// What a stored value of a column of this type may be that the generated code doesn't read.
 pub(crate) fn column(driver: Driver, ty: &FieldType) -> Option<&'static str> {
     Some(match ty {
-        FieldType::Json => "a stored JSON text too deep or with a number too large",
+        FieldType::Json => JSON,
         FieldType::Decimal if driver == Driver::Postgres => "a stored NaN or infinity",
         FieldType::F32 | FieldType::F64 if driver == Driver::Sqlite => "a stored NaN or infinity",
-        FieldType::Timestamp | FieldType::DateTime | FieldType::Date => "a stored far date",
+        FieldType::Timestamp | FieldType::DateTime | FieldType::Date => FAR,
         _ => return None,
     })
 }

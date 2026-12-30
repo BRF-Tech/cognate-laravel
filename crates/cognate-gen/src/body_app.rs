@@ -1395,8 +1395,6 @@ pub enum AppS {
         changes: Option<E>,
         /// The fields filled only when the request sent them.
         sent: super::mass::Sent,
-        /// It fires no event (`saveQuietly()`).
-        quiet: bool,
     },
 }
 
@@ -7148,7 +7146,6 @@ impl T<'_, '_> {
                             on_updated,
                             changes,
                             sent,
-                            quiet: false,
                         }))];
                         match self.observer_effects(line, var, &saved) {
                             Some(effects) => out.extend(effects),
@@ -8544,7 +8541,6 @@ impl T<'_, '_> {
             on_updated: Vec::new(),
             changes: None,
             sent: Vec::new(),
-            quiet: true,
         }))]))
     }
 

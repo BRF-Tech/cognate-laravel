@@ -376,7 +376,7 @@ func Create[T any](ctx context.Context, table string, values db.Values, stamps [
 		return row, err
 	}
 
-	return readDB(row, false)
+	return readDB(ctx, row)
 }
 
 // FromDB moves the times a query read into the app's zone (FromDBTime): a model's date and
@@ -385,20 +385,65 @@ func Create[T any](ctx context.Context, table string, values db.Values, stamps [
 // model that was read) is right. It is for what this code has just written; a query's rows go
 // through ReadDB.
 func FromDB[T any](v T) T {
-	_ = fromDB(reflect.ValueOf(&v).Elem(), false)
+	_ = fromDB(reflect.ValueOf(&v).Elem(), false, Reads{})
 
 	return v
 }
 
 // ReadDB checks the times and SQLite float casts of a freshly fetched model.
 func ReadDB[T any](v T) (T, error) {
-	return readDB(v, true)
+	err := fromDB(reflect.ValueOf(&v).Elem(), true, Reads{})
+
+	return v, err
+}
+
+// Reads is how a request takes a stored value this app can't hold (php/touched.go).
+type Reads struct {
+	// DatesUntaken says no code of it looks at a date it reads from here on, and PHP can't take the
+	// request over.
+	DatesUntaken bool
+	// JSONFirst are the JSON columns (`table.column`) it reads now and may use once PHP can't take the
+	// request over any more.
+	JSONFirst []string
+}
+
+// json checks v, what the column of the model type ty holds, when it is one of JSONFirst.
+func (r Reads) json(ty reflect.Type, column string, v any) error {
+	if len(r.JSONFirst) == 0 {
+		return nil
+	}
+	m, ok := reflect.Zero(ty).Interface().(interface{ TableName() string })
+	if !ok || !slices.Contains(r.JSONFirst, m.TableName()+"."+column) {
+		return nil
+	}
+	switch text := v.(type) {
+	case string:
+		return usableJSON(text)
+	case []byte:
+		return usableJSON(string(text))
+	case *string:
+		if text != nil {
+			return usableJSON(*text)
+		}
+	}
+
+	return nil
+}
+
+// readsOf is how the request takes them now.
+var readsOf = func(context.Context) Reads { return Reads{} }
+
+// readRows is ReadDB of what a request read.
+func readRows[T any](ctx context.Context, v T) (T, error) {
+	err := fromDB(reflect.ValueOf(&v).Elem(), true, readsOf(ctx))
+
+	return v, err
 }
 
 // An insert returns the model PHP just filled. Its attributes have not been
 // fetched again. Check its stored times without refusing a successful write.
-func readDB[T any](v T, fresh bool) (T, error) {
-	err := fromDB(reflect.ValueOf(&v).Elem(), fresh)
+func readDB[T any](ctx context.Context, v T) (T, error) {
+	err := fromDB(reflect.ValueOf(&v).Elem(), false, readsOf(ctx))
 
 	return v, err
 }
@@ -486,8 +531,9 @@ func (c SQLiteTiny) JSON(value any) any {
 const sqliteFloatReadGap = "PHP casts SQLite NAN/INF text to 0.0 and the scanned float no longer preserves the text"
 const sqliteRawFloatReadGap = "PHP reads SQLite NAN/INF text as a string on an uncast REAL column"
 
-// fromDB moves every time in v and answers the first error; a time it can't move stays.
-func fromDB(v reflect.Value, fresh bool) error {
+// fromDB moves every time in v and answers the first error; a time it can't move stays, with
+// Reads.DatesUntaken as if nothing were wrong.
+func fromDB(v reflect.Value, fresh bool, reads Reads) error {
 	var first error
 	keep := func(err error) {
 		if first == nil {
@@ -497,7 +543,9 @@ func fromDB(v reflect.Value, fresh bool) error {
 	move := func(t time.Time) {
 		moved, err := readDBTime(t)
 		if err != nil {
-			keep(err)
+			if !reads.DatesUntaken {
+				keep(err)
+			}
 
 			return
 		}
@@ -511,6 +559,9 @@ func fromDB(v reflect.Value, fresh bool) error {
 		// A time of its own: the caller may still have to write the one it points to.
 		if t, ok := v.Interface().(*time.Time); ok && v.CanSet() {
 			moved, err := readDBTime(*t)
+			if err != nil && reads.DatesUntaken {
+				return nil
+			}
 			if err != nil {
 				return err
 			}
@@ -518,10 +569,10 @@ func fromDB(v reflect.Value, fresh bool) error {
 
 			return nil
 		}
-		keep(fromDB(v.Elem(), fresh))
+		keep(fromDB(v.Elem(), fresh, reads))
 	case reflect.Slice, reflect.Array:
 		for i := range v.Len() {
-			keep(fromDB(v.Index(i), fresh))
+			keep(fromDB(v.Index(i), fresh, reads))
 		}
 	case reflect.Interface:
 		if t, ok := v.Interface().(time.Time); ok && v.CanSet() {
@@ -559,13 +610,55 @@ func fromDB(v reflect.Value, fresh bool) error {
 				}
 			}
 			relation := f.Tag.Get("model") != ""
-			if _, column := f.Tag.Lookup("db"); column || relation {
-				keep(fromDB(v.Field(i), fresh || relation))
+			name, column := f.Tag.Lookup("db")
+			if column {
+				// `payload,default` is the column payload.
+				name, _, _ = strings.Cut(name, ",")
+				keep(reads.json(ty, name, v.Field(i).Interface()))
+			}
+			if column || relation {
+				keep(fromDB(v.Field(i), fresh || relation, reads))
 			}
 		}
 	}
 
 	return first
+}
+
+// usableJSON refuses a JSON column's text with a number past a float's range, which PHP reads as INF,
+// or arrays so deep that an answer may nest them deeper than PHP writes.
+func usableJSON(raw string) error {
+	var check jsonCheck
+	check.walk(JSONColumn(raw), 0)
+	if check.infNaN {
+		return NotTranslatedHere(floatJSONGap)
+	}
+	if jsonDepth(raw) > 256 {
+		return NotTranslatedHere("a stored JSON text this deep")
+	}
+
+	return nil
+}
+
+// jsonDepth is how deep a JSON text nests its arrays and objects.
+func jsonDepth(raw string) int {
+	depth, most, quoted := 0, 0, false
+	for i := 0; i < len(raw); i++ {
+		switch c := raw[i]; {
+		case c == '"':
+			quoted = !quoted
+		case quoted && c == '\\':
+			i++
+		case quoted:
+		case c == '[' || c == '{':
+			depth++
+			most = max(most, depth)
+		case c == ']' || c == '}':
+			depth--
+		}
+	}
+
+	return most
 }
 
 // Get is a query's get(): its rows, their times in the app's zone (ReadDB).
@@ -575,7 +668,7 @@ func Get[T any](ctx context.Context, q *model.Builder[T]) ([]T, error) {
 		return rows, err
 	}
 
-	return ReadDB(rows)
+	return readRows(ctx, rows)
 }
 
 // Pluck is a query's pluck($column): the column's values, a time in the app's zone (ReadDB).
@@ -620,8 +713,23 @@ func Pluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]an
 			break
 		}
 	}
+	if err := pluckedJSON[T](ctx, column, values); err != nil {
+		return nil, err
+	}
 
-	return ReadDB(values)
+	return readRows(ctx, values)
+}
+
+// pluckedJSON is Reads.JSONFirst of the values of one column of the model T.
+func pluckedJSON[T, V any](ctx context.Context, column string, values []V) error {
+	reads := readsOf(ctx)
+	for _, v := range values {
+		if err := reads.json(reflect.TypeFor[T](), column, v); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // PluckAs is Pluck of a column whose cast makes another value of what the column holds: each value
@@ -631,7 +739,10 @@ func PluckAs[T, V any](ctx context.Context, q *model.Builder[T], column string, 
 	if err != nil {
 		return nil, err
 	}
-	if values, err = ReadDB(values); err != nil {
+	if err := pluckedJSON[T](ctx, column, values); err != nil {
+		return nil, err
+	}
+	if values, err = readRows(ctx, values); err != nil {
 		return nil, err
 	}
 	out := make([]any, len(values))
@@ -648,7 +759,7 @@ func AsIs[V any](v V) any {
 }
 
 // DecryptPluck is pluck($column) of an `encrypted` column: Eloquent casts each value it plucks,
-// so each one is decrypted (Decrypt, which fails closed on a payload it can't open); null stays
+// so each one is decrypted (Decrypt); null stays
 // null.
 func DecryptPluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]any, error) {
 	values, err := q.Pluck[any](ctx, column)
@@ -669,7 +780,7 @@ func DecryptPluck[T any](ctx context.Context, q *model.Builder[T], column string
 				return nil, err
 			}
 		default:
-			return nil, NotTranslatedHere("an encrypted cast's value that isn't text")
+			return nil, decryptException(payloadInvalid)
 		}
 	}
 
@@ -852,7 +963,7 @@ func Find[T any](ctx context.Context, key any) (*T, error) {
 		}
 		return nil, err
 	}
-	if m, err = ReadDB(m); err != nil {
+	if m, err = readRows(ctx, m); err != nil {
 		return nil, err
 	}
 
@@ -883,7 +994,7 @@ func First[T any](ctx context.Context, q *model.Builder[T]) (*T, error) {
 		}
 		return nil, err
 	}
-	if m, err = ReadDB(m); err != nil {
+	if m, err = readRows(ctx, m); err != nil {
 		return nil, err
 	}
 
@@ -922,7 +1033,7 @@ func Load[T any](ctx context.Context, m T, relations ...string) (T, error) {
 	}
 
 	// Load only fetched the relations. The parent can still hold its original input.
-	return readDB(m, false)
+	return readDB(ctx, m)
 }
 
 // LoadPaths is Load of nested relations ("comments.user"); the caller marks each path loaded.
@@ -931,7 +1042,7 @@ func LoadPaths[T any](ctx context.Context, m T, relations ...string) (T, error) 
 		return m, err
 	}
 
-	return readDB(m, false)
+	return readDB(ctx, m)
 }
 
 // LoadMissing is a model as a view reads it: the relations it reads, loaded where they weren't.
@@ -940,7 +1051,7 @@ func LoadMissing[T any](ctx context.Context, m T, relations ...string) (T, error
 		return m, err
 	}
 
-	return readDB(m, false)
+	return readDB(ctx, m)
 }
 
 // LoadManyMissing is LoadMissing for a list of models.
@@ -949,7 +1060,7 @@ func LoadManyMissing[T any](ctx context.Context, rows []T, relations ...string) 
 		return rows, err
 	}
 
-	return readDB(rows, false)
+	return readDB(ctx, rows)
 }
 
 // LoadWhere loads one relation of a model by a query with more clauses.
@@ -958,7 +1069,7 @@ func LoadWhere[T, R any](ctx context.Context, m T, relation string, clauses func
 		return m, err
 	}
 
-	return readDB(m, false)
+	return readDB(ctx, m)
 }
 
 // LoadManyWhere is LoadWhere for a list of models.
@@ -967,7 +1078,7 @@ func LoadManyWhere[T, R any](ctx context.Context, rows []T, relation string, cla
 		return rows, err
 	}
 
-	return readDB(rows, false)
+	return readDB(ctx, rows)
 }
 
 // MarkLoaded records relations a query's with() loaded on each of its models.
@@ -1075,7 +1186,7 @@ func FirstOrCreateWith[T any](ctx context.Context, table string, find, values db
 		if err != nil {
 			return err
 		}
-		if m, err = readDB(m, false); err != nil || after == nil {
+		if m, err = readDB(ctx, m); err != nil || after == nil {
 			return err
 		}
 		m, err = after(ctx, m)
@@ -1109,7 +1220,7 @@ func QueryFind[T any](ctx context.Context, q *model.Builder[T], key any) (*T, er
 		}
 		return nil, err
 	}
-	if m, err = ReadDB(m); err != nil {
+	if m, err = readRows(ctx, m); err != nil {
 		return nil, err
 	}
 

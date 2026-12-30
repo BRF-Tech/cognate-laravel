@@ -2753,7 +2753,8 @@ const ATTRIBUTES_KEPT_GENERATED: &[&str] = &[
 /// Every attribute keeps the model in PHP but `attributes::ALLOWED` anywhere,
 /// `ATTRIBUTES_KEPT_GENERATED` on the model's own class, a `#[Table]` there that names only
 /// the table the facts give, and `#[Scope]` on a protected method of it (`marks_a_scope`);
-/// exact support comes per attribute. `None`: none does.
+/// exact support comes per attribute. So does a `$refreshes` that isn't empty (`refreshes`), the
+/// property `#[Refreshes]` fills. `None`: none does.
 fn kept_by_attributes(facts: &Facts, class: &str, table: &str) -> Option<String> {
     let class = class.trim_start_matches('\\');
     let mut names = vec![class.to_owned()];
@@ -2805,12 +2806,75 @@ fn kept_by_attributes(facts: &Facts, class: &str, table: &str) -> Option<String>
             });
         }
     }
+    out.extend(refreshes(facts, class));
     (!out.is_empty()).then(|| {
         format!(
             "it carries {}, which the generator doesn't read exactly",
             out.join(", ")
         )
     })
+}
+
+/// The model `class`'s `$refreshes` (Laravel 13.33), unless it is empty: the columns Eloquent reads
+/// again after every save, which the generated code doesn't. PHP uses the nearest declaration, so
+/// an empty array on the class hides its parent's. A value that isn't a literal array counts as
+/// not empty, and so does a method of the class, a parent or a trait that writes the property.
+fn refreshes(facts: &Facts, class: &str) -> Option<String> {
+    let mut declared = false;
+    let mut seen = BTreeSet::new();
+    let mut levels = vec![class.to_owned()];
+    levels.extend(facts.ancestors(class));
+    for level in levels {
+        // The class and its traits, theirs included: PHP refuses two that differ.
+        let mut here = false;
+        let mut names = vec![level];
+        while let Some(name) = names.pop() {
+            if !seen.insert(name.clone()) {
+                continue;
+            }
+            let Some((_, file)) = facts.class(&name) else {
+                continue;
+            };
+            let Some(c) = file.class(&name) else {
+                continue;
+            };
+            names.extend(
+                c.traits
+                    .iter()
+                    .map(|t| t.trim_start_matches('\\').to_owned()),
+            );
+            let within = if name == class {
+                String::new()
+            } else {
+                format!(" (in `{name}`)")
+            };
+            if !declared {
+                let empty =
+                    c.properties.iter().find(|p| p.name == "refreshes").map(
+                        |p| matches!(&p.default, Some(Expr::Array(items)) if items.is_empty()),
+                    );
+                let hooked = c.hooked.iter().any(|h| h == "refreshes");
+                if empty == Some(false) || hooked {
+                    return Some(format!("a `$refreshes` that isn't empty{within}"));
+                }
+                here |= empty.is_some();
+            }
+            for m in &c.methods {
+                let mut writes = false;
+                for s in &m.body {
+                    php::visit_stmt(s, &mut |e| {
+                        writes |= matches!(e, Expr::Assign { target, .. }
+                            if writes_prop(target, "refreshes"));
+                    });
+                }
+                if writes {
+                    return Some(format!("a `$refreshes` that `{}()` sets{within}", m.name));
+                }
+            }
+        }
+        declared |= here;
+    }
+    None
 }
 
 /// Why a package class isn't checked in an app without a composer.lock.

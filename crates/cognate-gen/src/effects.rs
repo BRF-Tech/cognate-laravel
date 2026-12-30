@@ -4,8 +4,7 @@
 //! A row written inside a transaction is undone with it, so it counts from the outermost commit
 //! on. What PHP's session is given (a value, another ID) is kept with the response only, where the
 //! `web` group holds that session; elsewhere it is sent. All else counts where it happens: a row outside a transaction or of another connection, a job, a request sent, a file,
-//! the cache, a new session ID that drops the old one. A write that leaves nothing PHP would see
-//! (`untraced.rs`) isn't one.
+//! the cache, a new session ID that drops the old one.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,11 +13,12 @@ use crate::body::console::ConsoleE;
 use crate::body::login::LoginE;
 use crate::body::session::SessionOp;
 use crate::body::walk::{Visit, each_call, each_call_in_stmts};
-use crate::body::worker::WorkerE;
+use crate::body::worker::{WorkerE, WorkerS};
 use crate::body::{E, S};
-use crate::ir::App;
+use crate::ir::{App, MiddlewareRef};
 use crate::late::{self, Look, Step};
 use crate::open_stops::Open;
+use crate::reach::Reach;
 use crate::sifted::Sift;
 
 /// How far a request has come.
@@ -88,6 +88,8 @@ fn of_expr(e: &E) -> Option<Effect> {
                 | LoginE::Login { .. }
                 | LoginE::Logout { .. } => Some(Effect::Now),
             },
+            // The rows between two models.
+            AppE::Php { op, .. } if op.starts_with("pivot_") => Some(Effect::Row),
             AppE::Upload(_) => Some(Effect::Now),
             _ => None,
         },
@@ -99,6 +101,7 @@ fn of_expr(e: &E) -> Option<Effect> {
 fn of_stmt(s: &S) -> Option<Effect> {
     match s {
         S::Update { .. } => Some(Effect::Row),
+        S::Worker(w) if jumps(w) => None,
         S::PackageCall { .. } | S::Worker(_) => Some(Effect::Now),
         S::SessionWrite(w) => w
             .ops
@@ -123,6 +126,11 @@ fn of_stmt(s: &S) -> Option<Effect> {
     }
 }
 
+/// Whether it leaves the round of the loop around it.
+fn jumps(w: &WorkerS) -> bool {
+    matches!(w, WorkerS::Continue | WorkerS::Break)
+}
+
 /// A body of a route, by the place it is written at.
 type Written<'a> = (&'a str, &'a [S]);
 
@@ -138,6 +146,14 @@ struct Walk<'l, 'a> {
     /// What the look at the request settles in the handler, and the handler's place.
     sift: Sift<'a>,
     handler: &'a str,
+    /// All of its code.
+    reach: Option<&'a Reach<'a>>,
+    /// After an effect it reads a stored date it never looks at.
+    untaken: bool,
+    /// The columns of stored JSON it looks at and reads before any effect (`Open::json`), and whether it
+    /// has one.
+    json: BTreeSet<String>,
+    acts: bool,
     reasons: Vec<String>,
     /// The functions and jobs that are looked at now.
     open: BTreeSet<(String, State)>,
@@ -145,12 +161,26 @@ struct Walk<'l, 'a> {
     left: BTreeMap<(String, State), State>,
 }
 
-/// Where a statement list goes on: the state after it, `None` where every path leaves it, and the
-/// state of those that do.
+/// Where a statement list goes on: the state after it, `None` where every path leaves it, the
+/// state of those that leave the code, of those that go to the loop's next round, and of those that
+/// leave the loop.
 #[derive(Default)]
 struct Ends {
     on: Option<State>,
     out: Option<State>,
+    jump: Option<State>,
+    broke: Option<State>,
+}
+
+impl Ends {
+    fn or(self, other: Self) -> Self {
+        Self {
+            on: either(self.on, other.on),
+            out: either(self.out, other.out),
+            jump: either(self.jump, other.jump),
+            broke: either(self.broke, other.broke),
+        }
+    }
 }
 
 fn either(a: Option<State>, b: Option<State>) -> Option<State> {
@@ -178,36 +208,58 @@ impl<'a> Walk<'_, 'a> {
     }
 
     fn list(&mut self, source: &str, body: &[S], mut state: State, at: usize) -> Ends {
-        let mut out = None;
+        let mut left = Ends::default();
         for s in body {
             let ends = self.stmt(source, s, state, at);
-            out = either(out, ends.out);
-            match ends.on {
+            let on = ends.on;
+            left = left.or(Ends { on: None, ..ends });
+            match on {
                 Some(next) => state = next,
-                None => return Ends { on: None, out },
+                None => return left,
             }
         }
         Ends {
             on: Some(state),
-            out,
+            ..left
         }
     }
 
-    /// A body that runs any number of times.
-    fn again(&mut self, source: &str, body: &[S], state: State, at: usize) -> Ends {
-        let once = self.list(source, body, state, at);
-        let next = once.on.map_or(state, |s| s.or(state));
-        let twice = self.list(source, body, next, at);
+    /// A body that runs any number of times, and the condition PHP asks before each.
+    fn again(
+        &mut self,
+        source: &str,
+        test: Option<&E>,
+        body: &[S],
+        mut state: State,
+        at: usize,
+    ) -> Ends {
+        let (mut out, mut broke) = (None, None);
+        // What one round leaves is all another adds, so the second meets every state there is.
+        for _ in 0..2 {
+            state = test.map_or(state, |t| self.expr(source, t, state));
+            let ends = self.list(source, body, state, at);
+            out = either(out, ends.out);
+            broke = either(broke, ends.broke);
+            let next = either(ends.on, ends.jump);
+            state = next.map_or(state, |s| s.or(state));
+        }
+        // PHP doesn't ask the condition again after a `break`.
+        let asked = test.map_or(state, |t| self.expr(source, t, state));
         Ends {
-            on: either(Some(next), twice.on),
-            out: either(once.out, twice.out),
+            on: either(Some(asked), broke),
+            out,
+            ..Ends::default()
         }
     }
 
     fn stmt(&mut self, source: &str, s: &S, state: State, at: usize) -> Ends {
         let on = |state| Ends {
             on: Some(state),
-            out: None,
+            ..Ends::default()
+        };
+        let out = |state| Ends {
+            out: Some(state),
+            ..Ends::default()
         };
         match s {
             S::If {
@@ -218,35 +270,31 @@ impl<'a> Walk<'_, 'a> {
                 let mut ends = Ends::default();
                 for (test, body) in branches {
                     state = self.expr(source, test, state);
-                    let branch = self.list(source, body, state, at);
-                    ends.on = either(ends.on, branch.on);
-                    ends.out = either(ends.out, branch.out);
+                    ends = ends.or(self.list(source, body, state, at));
                 }
-                let last = self.list(source, otherwise.as_deref().unwrap_or_default(), state, at);
-                Ends {
-                    on: either(ends.on, last.on),
-                    out: either(ends.out, last.out),
-                }
+                let last = otherwise.as_deref().unwrap_or_default();
+                ends.or(self.list(source, last, state, at))
             }
             S::ForEach { iter, body, .. } => {
                 let state = self.expr(source, iter, state);
-                self.again(source, body, state, at)
+                self.again(source, None, body, state, at)
             }
+            S::Worker(w) if matches!(**w, WorkerS::Break) => Ends {
+                broke: Some(state),
+                ..Ends::default()
+            },
+            S::Worker(w) if jumps(w) => Ends {
+                jump: Some(state),
+                ..Ends::default()
+            },
             S::LetSome {
                 value, otherwise, ..
             } => {
                 let state = self.expr(source, value, state);
-                let none = self.list(source, otherwise, state, at);
-                Ends {
-                    on: either(Some(state), none.on),
-                    out: none.out,
-                }
+                on(state).or(self.list(source, otherwise, state, at))
             }
             S::InTenant { tenant, body } => self.elsewhere(source, Some(tenant), body, state, at),
-            S::Next => Ends {
-                on: None,
-                out: Some(self.link(at + 1, state)),
-            },
+            S::Next => out(self.link(at + 1, state)),
             S::NextInto { .. } => on(self.link(at + 1, state)),
             S::NotTranslated(_) => {
                 if state.done {
@@ -260,16 +308,10 @@ impl<'a> Walk<'_, 'a> {
             | S::ReturnUnit
             | S::ReturnValue(_)
             | S::ReturnCode(_)
-            | S::ReturnNextResponse(_) => Ends {
-                on: None,
-                out: Some(self.leaf(source, s, state)),
-            },
+            | S::ReturnNextResponse(_) => out(self.leaf(source, s, state)),
             S::App(a) => match &**a {
                 AppS::Return(_) | AppS::ReturnResponse(_) | AppS::ReturnVoid | AppS::Throw(_) => {
-                    Ends {
-                        on: None,
-                        out: Some(self.leaf(source, s, state)),
-                    }
+                    out(self.leaf(source, s, state))
                 }
                 AppS::InTenant { tenant, body } => {
                     self.elsewhere(source, Some(tenant), body, state, at)
@@ -309,26 +351,23 @@ impl<'a> Walk<'_, 'a> {
                 }
                 AppS::Try(t) => {
                     let body = self.list(source, &t.body, state, at);
-                    let caught = either(either(body.on, body.out), Some(state)).unwrap_or(state);
+                    let jumped = either(body.jump, body.broke);
+                    let left = either(either(body.on, body.out), jumped);
+                    let caught = left.map_or(state, |s| s.or(state));
                     if caught.done && t.catches.iter().any(|c| c.foreign_fails_closed) {
                         self.add(source, crate::open_stops::CATCH);
                     }
                     let mut ends = body;
                     for c in &t.catches {
-                        let one = self.list(source, &c.body, caught, at);
-                        ends.on = either(ends.on, one.on);
-                        ends.out = either(ends.out, one.out);
+                        ends = ends.or(self.list(source, &c.body, caught, at));
                     }
                     ends
                 }
                 AppS::ForEachJson(l) => {
                     let state = self.expr(source, &l.iter, state);
-                    self.again(source, &l.body, state, at)
+                    self.again(source, None, &l.body, state, at)
                 }
-                AppS::While { cond, body } => {
-                    let state = self.expr(source, cond, state);
-                    self.again(source, body, state, at)
-                }
+                AppS::While { cond, body } => self.again(source, Some(cond), body, state, at),
                 AppS::MustSome { body, .. } => self.list(source, body, state, at),
                 _ => on(self.leaf(source, s, state)),
             },
@@ -360,6 +399,8 @@ impl<'a> Walk<'_, 'a> {
         Ends {
             on: back(ends.on),
             out: back(ends.out),
+            jump: back(ends.jump),
+            broke: back(ends.broke),
         }
     }
 
@@ -375,16 +416,12 @@ impl<'a> Walk<'_, 'a> {
     }
 
     fn visits(&mut self, source: &str, mut state: State, each: &Each<'_>) -> State {
-        let known = &self.look.app().bridge.untraced;
-        let open = state.open;
         let sends = !self.holds_session;
-        let untraced =
-            |s: &S| !open && crate::untraced::clock_write(s).is_some_and(|w| known.contains(&w));
         let mut n = 0_usize;
         // What an expression does comes after the parts it is made of: (the first visit after
         // them, the effect).
         let mut due: Vec<(usize, Effect)> = Vec::new();
-        let mut others = Open::new(self.look.app());
+        let mut others = Open::of_route(self.look.app(), self.reach);
         each(&mut |v| {
             due.retain(|&(at, effect)| {
                 if at <= n {
@@ -399,7 +436,7 @@ impl<'a> Walk<'_, 'a> {
                     (n + parts, effect)
                 }),
                 Visit::Stmt(S::SessionWrite(_)) if sends => Some((n, Effect::Now)),
-                Visit::Stmt(s) => of_stmt(s).filter(|_| !untraced(s)).map(|effect| {
+                Visit::Stmt(s) => of_stmt(s).map(|effect| {
                     let mut parts = 0;
                     each_call_in_stmts(std::slice::from_ref(s), &mut |_| parts += 1);
                     (n + parts, effect)
@@ -408,11 +445,15 @@ impl<'a> Walk<'_, 'a> {
             };
             due.extend(own);
             n += 1;
+            (others.untaken, others.json) = Default::default();
             let more = others.why(v);
             if state.done {
+                self.untaken |= others.untaken;
                 for why in more {
                     self.add(source, &why);
                 }
+            } else {
+                self.json.append(&mut others.json);
             }
             let settled = source == self.handler && self.sift.probe(v).is_some();
             let Some(step) = crate::body::step_of(v).filter(|_| !settled) else {
@@ -441,6 +482,7 @@ impl<'a> Walk<'_, 'a> {
         for (_, effect) in due {
             state.after(effect);
         }
+        self.acts |= state.done;
         state
     }
 
@@ -492,8 +534,55 @@ impl<'a> Walk<'_, 'a> {
 /// Why a route's translated code may answer 501 once the request has done something outside itself,
 /// by `connector::route_id`. `http`: as [`late::anywhere`] takes it.
 pub fn stops(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    each_route(app, http, |id, walk| {
+        if !walk.reasons.is_empty() {
+            out.insert(id.to_owned(), walk.reasons);
+        }
+    });
+    out
+}
+
+/// The routes, by `connector::route_id`, whose stops at a stored value depend on whether the request
+/// did something yet (`php_touched.rs`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Stored {
+    /// They read a date after an effect and never look at one: there a date the app can't hold isn't
+    /// a stop.
+    pub dates_untaken: BTreeSet<String>,
+    /// The JSON columns (`table.column`) they read before one and may use after it: what the app can't
+    /// use of them is looked for as they are read, while PHP can still take the request over.
+    pub json_first: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl Stored {
+    pub fn has(&self, id: &str) -> bool {
+        self.dates_untaken.contains(id) || self.json_first.contains_key(id)
+    }
+}
+
+pub fn stored(app: &App) -> Stored {
+    let mut out = Stored::default();
+    let mut taken = BTreeSet::new();
+    each_route(app, None, |id, walk| {
+        let far = |w: &String| w.ends_with(crate::open_stops::FAR);
+        if walk.reasons.iter().any(far) {
+            taken.insert(id.to_owned());
+        } else if walk.untaken {
+            out.dates_untaken.insert(id.to_owned());
+        }
+        if walk.acts && !walk.json.is_empty() {
+            let columns = out.json_first.entry(id.to_owned()).or_default();
+            columns.extend(walk.json);
+        }
+    });
+    out.dates_untaken.retain(|id| !taken.contains(id));
+    out
+}
+
+/// Walks every translated route.
+fn each_route(app: &App, http: Option<&str>, mut found: impl FnMut(&str, Walk<'_, '_>)) {
     let look = Look::new(app, http);
-    let mut out = BTreeMap::new();
     late::visit_routes(app, |id, module, function, r, _| {
         let Some((h, t)) = late::translated_handler(app, module, function) else {
             return;
@@ -507,6 +596,7 @@ pub fn stops(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
             .collect();
         chain.push((handler, &t.stmts));
         let sift = Sift::new(app.driver, &id, &t.params, &t.stmts);
+        let reach = t.cut.is_none().then(|| Reach::route(app, r, &t.stmts));
         let web = app.routes.web.iter().any(|w| std::ptr::eq(w, r));
         let mut walk = Walk {
             look: &look,
@@ -514,16 +604,24 @@ pub fn stops(app: &App, http: Option<&str>) -> BTreeMap<String, Vec<String>> {
             chain,
             sift,
             handler,
+            reach: reach.as_ref(),
+            untaken: false,
+            json: BTreeSet::new(),
+            acts: false,
             reasons: Vec::new(),
             open: BTreeSet::new(),
             left: BTreeMap::new(),
         };
-        walk.link(0, State::default());
-        if !walk.reasons.is_empty() {
-            out.insert(id, walk.reasons);
-        }
+        // Sanctum's guard has dated the token's row (`last_used_at`).
+        let dated = r.middleware.contains(&MiddlewareRef::AuthenticateToken);
+        let first = State {
+            done: dated,
+            ..State::default()
+        };
+        walk.link(0, first);
+        walk.acts |= dated;
+        found(&id, walk);
     });
-    out
 }
 
 /// The key of [`stops`] in a route's `details`.
@@ -604,6 +702,10 @@ pub(crate) fn counted(ops: &[String]) -> Vec<String> {
         chain: Vec::new(),
         sift: Sift::new(app.driver, "GET samples", &[], &[]),
         handler: "",
+        reach: None,
+        untaken: false,
+        json: BTreeSet::new(),
+        acts: false,
         reasons: Vec::new(),
         open: BTreeSet::new(),
         left: BTreeMap::new(),
@@ -908,6 +1010,10 @@ mod tests {
                 chain: Vec::new(),
                 sift: Sift::new(app.driver, "GET a", &[], &[]),
                 handler: "",
+                reach: None,
+                untaken: false,
+                json: BTreeSet::new(),
+                acts: false,
                 reasons: Vec::new(),
                 open: BTreeSet::new(),
                 left: BTreeMap::new(),

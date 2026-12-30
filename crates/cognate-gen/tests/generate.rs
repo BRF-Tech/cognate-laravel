@@ -10103,6 +10103,123 @@ fn a_package_class_without_a_composer_lock_keeps_the_model() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// What `$refreshes` cases write into the app's models, as (what, the model's text, another
+/// file and its text, whether PHP keeps the model).
+const REFRESHES: &[(&str, &str, &str, &str, bool)] = &[
+    (
+        "its own",
+        "class Note extends Model { protected array $refreshes = ['total']; }",
+        "",
+        "",
+        true,
+    ),
+    (
+        "its own, empty",
+        "class Note extends Model { protected array $refreshes = []; }",
+        "",
+        "",
+        false,
+    ),
+    (
+        "computed",
+        "class Note extends Model { protected array $refreshes = self::AGAIN; const AGAIN = ['total']; }",
+        "",
+        "",
+        true,
+    ),
+    (
+        "set in a method",
+        "class Note extends Model { public function again() { $this->refreshes[] = 'total'; } }",
+        "",
+        "",
+        true,
+    ),
+    (
+        "a parent's",
+        "class Note extends Inkwell { }",
+        "Inkwell",
+        "abstract class Inkwell extends Model { protected array $refreshes = ['total']; }",
+        true,
+    ),
+    (
+        "a parent's, empty",
+        "class Note extends Inkwell { }",
+        "Inkwell",
+        "abstract class Inkwell extends Model { protected array $refreshes = []; }",
+        false,
+    ),
+    (
+        "a parent's, emptied",
+        "class Note extends Inkwell { protected array $refreshes = []; }",
+        "Inkwell",
+        "abstract class Inkwell extends Model { protected array $refreshes = ['total']; }",
+        false,
+    ),
+    (
+        "a trait's",
+        "class Note extends Model { use Inkwell; }",
+        "Inkwell",
+        "trait Inkwell { protected array $refreshes = ['total']; }",
+        true,
+    ),
+    (
+        "a trait's, empty",
+        "class Note extends Model { use Inkwell; }",
+        "Inkwell",
+        "trait Inkwell { protected array $refreshes = []; }",
+        false,
+    ),
+    (
+        "the attribute",
+        "#[\\Illuminate\\Database\\Eloquent\\Attributes\\Refreshes(['total'])]\nclass Note extends Model { }",
+        "",
+        "",
+        true,
+    ),
+];
+
+/// Laravel 13.33's `$refreshes` names columns Eloquent reads again after every save. The generated
+/// code doesn't, so a model with such a list, its own, a parent's or a trait's, stays in PHP as
+/// one with `#[Refreshes]` does; an empty list changes nothing.
+#[test]
+fn a_model_that_reads_columns_again_after_a_save_stays_in_php() {
+    let mut bad = Vec::new();
+    for &(what, note, other, text, kept) in REFRESHES {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("tenant-app");
+        let app = dir.path().join("app");
+        copy_app(&opts.app_dir, &app);
+        let write = |name: &str, text: &str| {
+            let head =
+                "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\n";
+            std::fs::write(
+                app.join(format!("app/Models/{name}.php")),
+                format!("{head}{text}\n"),
+            )
+            .unwrap();
+        };
+        write("Note", note);
+        if !other.is_empty() {
+            write(other, text);
+        }
+        opts.app_dir = app.clone();
+        let (want, words): (&str, &[&str]) = if kept {
+            (
+                "kept",
+                &["efreshes", "which the generator doesn't read exactly"],
+            )
+        } else {
+            ("generated", &[])
+        };
+        bad.extend(model_rows(
+            what,
+            &outputs_of(&opts),
+            &[("Note", want, words)],
+        ));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// Eloquent's classes are checked against the supported Laravel range (`SUPPORTED_LARAVEL`): with
 /// php-facts recording no Laravel version (`generator.laravel`), one that doesn't parse or one
 /// outside the range, every model stays in PHP, its reason naming why and the range; with the
@@ -15077,6 +15194,673 @@ fn a_trim_after_a_write_leaves_the_route_to_php() {
         "        $status = trim($order->status);\n{write}\n        return response()->json(['status' => $status]);\n"
     );
     assert!(!phps(&first));
+}
+
+/// Each way to write a row, then a read of a stored date the app may not hold: PHP can't start over
+/// once the row is written, so the route is PHP's. One that isn't translated is PHP's anyway.
+#[test]
+fn every_way_to_write_a_row_counts_before_a_stop() {
+    let band = "$band = Band::query()->orderBy('id')->firstOrFail();";
+    let barge = "$barge = Barge::query()->orderBy('id')->firstOrFail();";
+    let crew = "$crew = Crew::query()->orderBy('id')->firstOrFail();";
+    let parcel = "$parcel = Parcel::query()->orderBy('id')->firstOrFail();";
+    let gone = "$crew = Crew::withTrashed()->orderBy('id')->firstOrFail();";
+    let drill = "$drill = Drill::query()->orderBy('id')->firstOrFail();";
+    let writes: &[(&str, &str, &str)] = &[
+        ("attach", band, "$band->skills()->attach(1);"),
+        ("detach", band, "$band->skills()->detach(1);"),
+        ("detachAll", band, "$band->skills()->detach();"),
+        ("sync", band, "$band->skills()->sync([1]);"),
+        (
+            "syncWithoutDetaching",
+            band,
+            "$band->skills()->syncWithoutDetaching([1]);",
+        ),
+        (
+            "syncWithPivotValues",
+            band,
+            "$band->trainings()->syncWithPivotValues([1], ['skill_id' => 1]);",
+        ),
+        ("toggle", band, "$band->skills()->toggle([1]);"),
+        (
+            "updateExistingPivot",
+            band,
+            "$band->trainings()->updateExistingPivot(1, ['updated_at' => null]);",
+        ),
+        (
+            "pivotTable",
+            band,
+            "DB::table('band_skill')->insert(['band_id' => $band->id, 'skill_id' => 1]);",
+        ),
+        (
+            "relatedCreate",
+            barge,
+            "$barge->crews()->create(['name' => 'a']);",
+        ),
+        ("touch", band, "$band->touch();"),
+        ("save", band, "$band->name = 'a'; $band->save();"),
+        (
+            "saveQuietly",
+            band,
+            "$band->name = 'a'; $band->saveQuietly();",
+        ),
+        ("push", band, "$band->name = 'a'; $band->push();"),
+        (
+            "newSave",
+            "",
+            "$band = new Band; $band->name = 'a'; $band->save();",
+        ),
+        ("modelUpdate", band, "$band->update(['name' => 'a']);"),
+        (
+            "updateQuietly",
+            band,
+            "$band->updateQuietly(['name' => 'a']);",
+        ),
+        ("fillSave", band, "$band->fill(['name' => 'a'])->save();"),
+        (
+            "forceFillSave",
+            band,
+            "$band->forceFill(['name' => 'a'])->save();",
+        ),
+        ("increment", parcel, "$parcel->increment('grams');"),
+        ("decrement", parcel, "$parcel->decrement('grams', 2);"),
+        (
+            "queryIncrement",
+            "",
+            "Parcel::query()->where('id', 1)->increment('grams');",
+        ),
+        (
+            "queryDecrement",
+            "",
+            "Parcel::query()->where('id', 1)->decrement('grams');",
+        ),
+        ("create", "", "Band::create(['name' => 'a']);"),
+        ("queryCreate", "", "Band::query()->create(['name' => 'a']);"),
+        (
+            "createQuietly",
+            "",
+            "Band::query()->createQuietly(['name' => 'a']);",
+        ),
+        ("firstOrCreate", "", "Band::firstOrCreate(['name' => 'a']);"),
+        (
+            "updateOrCreate",
+            "",
+            "Band::updateOrCreate(['name' => 'a'], ['name' => 'b']);",
+        ),
+        (
+            "upsert",
+            "",
+            "Skill::upsert([['id' => 1, 'name' => 'a']], ['id'], ['name']);",
+        ),
+        (
+            "queryUpsert",
+            "",
+            "Skill::query()->upsert([['id' => 1, 'name' => 'a']], ['id'], ['name']);",
+        ),
+        ("insert", "", "Skill::insert(['name' => 'a']);"),
+        (
+            "queryInsert",
+            "",
+            "Skill::query()->insert([['name' => 'a']]);",
+        ),
+        (
+            "insertOrIgnore",
+            "",
+            "Skill::query()->insertOrIgnore(['id' => 1, 'name' => 'a']);",
+        ),
+        (
+            "insertGetId",
+            "",
+            "Skill::query()->insertGetId(['name' => 'a']);",
+        ),
+        (
+            "queryUpdate",
+            "",
+            "Skill::query()->where('id', 1)->update(['name' => 'a']);",
+        ),
+        (
+            "queryDelete",
+            "",
+            "Skill::query()->where('id', 1)->delete();",
+        ),
+        (
+            "queryForceDelete",
+            "",
+            "Crew::query()->where('id', 1)->forceDelete();",
+        ),
+        (
+            "queryRestore",
+            "",
+            "Crew::onlyTrashed()->where('id', 1)->restore();",
+        ),
+        ("delete", band, "$band->delete();"),
+        ("softDelete", crew, "$crew->delete();"),
+        ("deleteQuietly", band, "$band->deleteQuietly();"),
+        ("forceDelete", crew, "$crew->forceDelete();"),
+        ("restore", gone, "$crew->restore();"),
+        ("destroy", "", "Skill::destroy(1);"),
+        ("truncate", "", "Skill::truncate();"),
+        (
+            "tableInsert",
+            "",
+            "DB::table('skills')->insert(['name' => 'a']);",
+        ),
+        (
+            "tableUpdate",
+            "",
+            "DB::table('skills')->where('id', 1)->update(['name' => 'a']);",
+        ),
+        (
+            "tableDelete",
+            "",
+            "DB::table('skills')->where('id', 1)->delete();",
+        ),
+        (
+            "tableUpdateOrInsert",
+            "",
+            "DB::table('skills')->updateOrInsert(['id' => 1], ['name' => 'a']);",
+        ),
+        ("statement", "", "DB::statement('delete from skills');"),
+        (
+            "inTransaction",
+            band,
+            "DB::transaction(function () use ($band) { $band->skills()->attach(1); });",
+        ),
+        // A pivot model of the app's: `using()`, its class for the table, and its own rows.
+        ("usingAttach", band, "$band->drills()->attach(1);"),
+        ("usingDetach", band, "$band->drills()->detach(1);"),
+        ("usingSync", band, "$band->drills()->sync([1]);"),
+        ("usingToggle", band, "$band->drills()->toggle([1]);"),
+        (
+            "usingUpdate",
+            band,
+            "$band->drills()->updateExistingPivot(1, ['updated_at' => null]);",
+        ),
+        ("classAttach", band, "$band->drillsByClass()->attach(1);"),
+        ("classSync", band, "$band->drillsByClass()->sync([1]);"),
+        (
+            "pivotCreate",
+            "",
+            "Drill::create(['band_id' => 1, 'skill_id' => 1]);",
+        ),
+        ("pivotSave", drill, "$drill->skill_id = 2; $drill->save();"),
+        ("pivotDelete", drill, "$drill->delete();"),
+        (
+            "pivotQueryUpdate",
+            "",
+            "Drill::query()->where('band_id', 1)->update(['skill_id' => 2]);",
+        ),
+        (
+            "pivotQueryDelete",
+            "",
+            "Drill::query()->where('band_id', 1)->delete();",
+        ),
+        ("nothing", band, ""),
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("routes-app");
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    opts.app_dir = app.clone();
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    opts.php = Some((8, 4));
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+    let mut controller = String::from(
+        "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\Band;\nuse App\\Models\\Barge;\nuse App\\Models\\Crew;\nuse App\\Models\\Drill;\nuse App\\Models\\Parcel;\nuse App\\Models\\Skill;\nuse Illuminate\\Support\\Facades\\DB;\n\nclass EveryWriteController\n{\n",
+    );
+    let mut routes = Vec::new();
+    for (order, (name, before, write)) in writes.iter().enumerate() {
+        controller.push_str(&format!(
+            "    public function {name}()\n    {{\n        {before}\n        {write}\n        $read = Barge::query()->orderBy('id')->firstOrFail();\n\n        return response()->json($read);\n    }}\n\n"
+        ));
+        routes.push(serde_json::json!({
+            "domain": null, "method": "POST", "uri": format!("every/{name}"), "name": null,
+            "action": format!("App\\Http\\Controllers\\EveryWriteController@{name}"),
+            "middleware": [], "middleware_expanded": [], "wheres": {}, "defaults": [],
+            "path": "app/Http/Controllers/EveryWriteController.php:9", "order": order,
+        }));
+    }
+    controller.push_str("}\n");
+    let file = app.join("app/Http/Controllers/EveryWriteController.php");
+    std::fs::write(file, controller).unwrap();
+    facts["laravel"]["routes"] = routes.into();
+    std::fs::write(
+        app.join("app/Models/Drill.php"),
+        "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Relations\\Pivot;\n\nclass Drill extends Pivot\n{\n    protected $table = 'drills';\n\n    public $incrementing = true;\n\n    protected $guarded = [];\n}\n",
+    )
+    .unwrap();
+    let file = app.join("app/Models/Band.php");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let trainings = "    public function trainings()\n";
+    assert_eq!(text.matches(trainings).count(), 1);
+    let more = "    public function drills()\n    {\n        return $this->belongsToMany(Skill::class, 'drills')->using(Drill::class);\n    }\n\n    public function drillsByClass()\n    {\n        return $this->belongsToMany(Skill::class, Drill::class);\n    }\n\n";
+    std::fs::write(
+        &file,
+        text.replace(trainings, &format!("{more}{trainings}")),
+    )
+    .unwrap();
+    let columns = [
+        ("id", "integer", false),
+        ("band_id", "integer", false),
+        ("skill_id", "integer", false),
+        ("created_at", "datetime", true),
+        ("updated_at", "datetime", true),
+    ];
+    let models = facts["laravel"]["models"].as_array_mut().unwrap();
+    let band = models
+        .iter_mut()
+        .find(|m| m["class"] == "App\\Models\\Band")
+        .unwrap();
+    let relations = band["raw"]["relations"].as_array_mut().unwrap();
+    for name in ["drills", "drillsByClass"] {
+        relations.push(serde_json::json!({
+            "name": name, "type": "BelongsToMany", "related": "App\\Models\\Skill"
+        }));
+    }
+    let attributes = columns.map(|(name, ty, nullable)| {
+        let cast = match (name, ty) {
+            ("id", _) => Some("int"),
+            (_, "datetime") => Some("datetime"),
+            _ => None,
+        };
+        serde_json::json!({
+            "name": name, "type": ty, "increments": name == "id", "nullable": nullable,
+            "default": null, "unique": name == "id", "fillable": true, "hidden": false,
+            "appended": null, "cast": cast,
+        })
+    });
+    models.push(serde_json::json!({
+        "class": "App\\Models\\Drill",
+        "raw": {
+            "class": "App\\Models\\Drill", "database": "sqlite", "table": "drills",
+            "attributes": attributes, "relations": [], "events": [], "observers": [],
+        },
+    }));
+    let SchemaSource::File(schema) = &opts.schema else {
+        panic!("no schema file");
+    };
+    let mut schema: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(schema).unwrap()).unwrap();
+    let columns = columns.map(|(name, ty, nullable)| {
+        serde_json::json!({
+            "name": name, "type": ty, "nullable": nullable, "auto_increment": name == "id",
+        })
+    });
+    schema["tables"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "name": "drills", "columns": columns, "primary_key": ["id"], "indexes": [],
+            "foreign_keys": [],
+        }));
+    let file = dir.path().join("schema.json");
+    std::fs::write(&file, schema.to_string()).unwrap();
+    opts.schema = SchemaSource::File(file);
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    let report = cognate_gen::generate(&opts).unwrap().report;
+    let left = report.routes.php.expect("routes.php");
+    let mut translated = 0;
+    for (name, _, write) in writes {
+        let id = format!("POST every/{name}");
+        let unit = |id: &str| report.units.iter().find(|u| u.id == id).unwrap();
+        let forwarded =
+            unit(&format!("route:{id}")).status == cognate_gen::report::Status::Forwarded;
+        assert_eq!(forwarded, !write.is_empty(), "{name}: {left:?}");
+        // Whole code that is PHP's all the same.
+        if let Some(r) = left.translated.iter().find(|r| r.route == id) {
+            let far = |w: &String| w.ends_with("a stored far date");
+            assert!(r.why.iter().any(far), "{r:?}");
+            translated += 1;
+        }
+    }
+    assert_eq!(translated, 32, "{left:?}");
+}
+
+/// A loop's condition is asked again after its body, and what a round did before it went on or left the
+/// loop is done. PHP can't start over at the stored date the code reads then. Nor at one of a relation
+/// that `refresh()` loads again.
+#[test]
+fn what_a_loop_did_counts_where_it_goes_on() {
+    let write = "Skill::create(['name' => 'a']);";
+    let far = "Barge::query()->orderBy('id')->firstOrFail()->created_at";
+    let bodies = [
+        (
+            "nothing",
+            format!("while ({far} === null) {{ $n = $n + 1; }}"),
+            false,
+        ),
+        (
+            "whileLoop",
+            format!("while ({far} === null) {{ {write} }}"),
+            true,
+        ),
+        (
+            "onlyBefore",
+            format!("$read = {far}; while ($n < 2) {{ {write} $n = $n + 1; }}"),
+            false,
+        ),
+        (
+            "condition",
+            format!("for ($i = 0; {far} === null && $i < 9; $i++) {{ {write} }}"),
+            true,
+        ),
+        (
+            "step",
+            format!("for ($i = 0; $i < 2; $i += {far} === null ? 1 : 2) {{ {write} }}"),
+            true,
+        ),
+        (
+            "stepContinue",
+            format!(
+                "for ($i = 0; $i < 2; $i += {far} === null ? 1 : 2) {{ if ($i === 0) {{ {write} continue; }} }}"
+            ),
+            true,
+        ),
+        (
+            "whileContinue",
+            format!(
+                "while ({far} === null) {{ if ($n === 0) {{ {write} continue; }} $n = $n + 1; }}"
+            ),
+            true,
+        ),
+        (
+            "eachContinue",
+            format!(
+                "foreach (Skill::query()->get() as $skill) {{ if ($skill->id === 1) {{ {write} continue; }} $read = {far}; }}"
+            ),
+            true,
+        ),
+        (
+            "eachBreak",
+            format!(
+                "foreach (Skill::query()->get() as $skill) {{ if ($skill->id === 1) {{ {write} break; }} $n = $skill->id; }} $read = {far};"
+            ),
+            true,
+        ),
+        (
+            "onlyBreak",
+            format!(
+                "foreach (Skill::query()->get() as $skill) {{ if ($skill->id === 1) {{ {write} break; }} $read = {far}; }}"
+            ),
+            false,
+        ),
+        (
+            "whileBreak",
+            format!("while ({far} === null) {{ {write} break; }}"),
+            false,
+        ),
+        (
+            "onlyContinue",
+            format!(
+                "foreach (Skill::query()->get() as $skill) {{ if ($skill->id === 1) {{ continue; }} $read = {far}; }}"
+            ),
+            false,
+        ),
+        (
+            "refresh",
+            format!(
+                "$band = Band::query()->with('trainings')->firstOrFail(); {write} \
+                 $band->refresh(); $n = $band->created_at === null ? 1 : 2;"
+            ),
+            true,
+        ),
+        (
+            "refreshRelation",
+            format!(
+                "$anchor = Anchor::query()->with('barge')->firstOrFail(); {write} \
+                 $anchor->refresh(); $n = $anchor->barge->created_at === null ? 1 : 2;"
+            ),
+            true,
+        ),
+        (
+            "refreshPlain",
+            format!(
+                "$anchor = Anchor::query()->firstOrFail(); {write} \
+                 $anchor->refresh(); $n = $anchor->id;"
+            ),
+            false,
+        ),
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("routes-app");
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    opts.app_dir = app.clone();
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    opts.php = Some((8, 4));
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+    let mut controller = String::from(
+        "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\Anchor;\nuse App\\Models\\Band;\nuse App\\Models\\Barge;\nuse App\\Models\\Skill;\n\nclass LoopController\n{\n",
+    );
+    let mut routes = Vec::new();
+    for (order, (name, body, _)) in bodies.iter().enumerate() {
+        controller.push_str(&format!(
+            "    public function {name}()\n    {{\n        $n = 0;\n        {body}\n\n        return response()->json(['n' => $n]);\n    }}\n\n"
+        ));
+        routes.push(serde_json::json!({
+            "domain": null, "method": "POST", "uri": format!("loop/{name}"), "name": null,
+            "action": format!("App\\Http\\Controllers\\LoopController@{name}"),
+            "middleware": [], "middleware_expanded": [], "wheres": {}, "defaults": [],
+            "path": "app/Http/Controllers/LoopController.php:9", "order": order,
+        }));
+    }
+    controller.push_str("}\n");
+    std::fs::write(
+        app.join("app/Http/Controllers/LoopController.php"),
+        controller,
+    )
+    .unwrap();
+    facts["laravel"]["routes"] = routes.into();
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    let report = cognate_gen::generate(&opts).unwrap().report;
+    let left = report.routes.php.expect("routes.php");
+    let mut bad = Vec::new();
+    for (name, _, phps) in &bodies {
+        let id = format!("POST loop/{name}");
+        let unit = report
+            .units
+            .iter()
+            .find(|u| u.id == format!("route:{id}"))
+            .unwrap();
+        let found = left.translated.iter().find(|r| r.route == id);
+        let far = found.is_some_and(|r| r.why.iter().any(|w| w.ends_with("a stored far date")));
+        let whole = unit.status != cognate_gen::report::Status::Forwarded;
+        if far != *phps || whole == *phps {
+            let whys = report
+                .units
+                .iter()
+                .filter(|u| u.id.ends_with(&format!("@{name}")));
+            let whys: Vec<_> = whys.flat_map(|u| &u.gaps).collect();
+            bad.push(format!("{name}: {whys:?}"));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// A stored value the app can't hold leaves a route to PHP only where its code may look at it: once
+/// the middleware wrote a row, dates are read as they are where nobody looks, and JSON read before the
+/// write is looked at first where the code uses it after.
+#[test]
+fn what_a_route_may_look_at_after_a_write_is_listed() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut opts = options("flow-app");
+    opts.untranslated = cognate_gen::Untranslated::Php;
+    opts.php = Some((8, 4));
+    let app = dir.path().join("app");
+    copy_app(&opts.app_dir, &app);
+    opts.app_dir = app.clone();
+    let SchemaSource::File(schema) = &opts.schema else {
+        panic!("no schema file");
+    };
+    let mut schema: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(schema).unwrap()).unwrap();
+    let seen_at = serde_json::json!({
+        "name": "seen_at",
+        "type": "timestamp(0) without time zone",
+        "nullable": true,
+        "auto_increment": false
+    });
+    let tables = schema["tables"].as_array_mut().unwrap();
+    let clients = tables.iter_mut().find(|t| t["name"] == "clients").unwrap();
+    clients["columns"].as_array_mut().unwrap().push(seen_at);
+    let path = dir.path().join("schema.json");
+    std::fs::write(&path, schema.to_string()).unwrap();
+    opts.schema = SchemaSource::File(path.clone());
+
+    // Without the router's order no route is left to PHP, and with an unknown group all are.
+    let mut facts: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&opts.php_facts).unwrap()).unwrap();
+    let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+    let show = routes
+        .iter()
+        .find(|r| r["uri"].as_str().unwrap().ends_with("{visit}"));
+    let mut state = show.unwrap().clone();
+    state["uri"] = serde_json::json!("api/v1/visits/{visit}/state");
+    state["action"] = serde_json::json!("App\\Http\\Controllers\\AdmitController@state");
+    routes.push(state);
+    for (order, route) in routes.iter_mut().enumerate() {
+        route["order"] = serde_json::json!(order);
+        route["middleware_expanded"] = serde_json::json!([
+            "Illuminate\\Routing\\Middleware\\SubstituteBindings",
+            "App\\Http\\Middleware\\ResolveClient"
+        ]);
+    }
+    opts.php_facts = dir.path().join("php-facts.json");
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+
+    let key = app.join("app/Http/Middleware/ResolveClient.php");
+    let set = "        $request->attributes->set('client', $client);\n";
+    let middleware = std::fs::read_to_string(&key).unwrap();
+    assert_eq!(middleware.matches(set).count(), 1);
+    let date = "        $client->forceFill(['seen_at' => now()])->saveQuietly();\n";
+    let dated = |after: &str| {
+        let next = "        return $next($request);\n";
+        let text = middleware.replace(set, &format!("{date}{set}"));
+        std::fs::write(&key, text.replace(next, &format!("{after}{next}"))).unwrap();
+    };
+    dated("");
+    let model = app.join("app/Models/Client.php");
+    let text = std::fs::read_to_string(&model).unwrap();
+    let cast = "['scopes' => 'array']";
+    assert_eq!(text.matches(cast).count(), 1);
+    let text = text.replace(cast, "['scopes' => 'array', 'seen_at' => 'datetime']");
+    std::fs::write(&model, &text).unwrap();
+    let controller = app.join("app/Http/Controllers/AdmitController.php");
+    let plain = std::fs::read_to_string(&controller).unwrap();
+    let action = "    public function show(";
+    assert_eq!(plain.matches(action).count(), 1);
+    let other = "    public function state(Request $request, string $visit): JsonResponse\n    {\n        return response()->json(['id' => Visit::query()->firstOrFail()->id]);\n    }\n\n";
+    let plain = plain.replace(action, &format!("{other}{action}"));
+    let views = app.join("resources/views");
+    std::fs::create_dir_all(&views).unwrap();
+    std::fs::write(
+        views.join("card.blade.php"),
+        "<p>{{ $visit->seen_at }}</p>\n",
+    )
+    .unwrap();
+    let client = "$request->attributes->get('client')";
+    let mut bad = Vec::new();
+    let listed = |name: &str| {
+        let generated = cognate_gen::generate(&opts).unwrap();
+        let file = generated
+            .files
+            .iter()
+            .find(|f| f.path == "src/php_routes.rs");
+        let list = file.unwrap().contents.split_once(name);
+        list.is_some_and(|(_, list)| {
+            let list = &list[..list.find("\n];").unwrap()];
+            list.contains("\"GET|HEAD api/v1/visits/{visit}/state\"")
+        })
+    };
+    let saves = |write: &str| {
+        format!(
+            "response()->json(['id' => $this->first()]);\n    }}\n\n    private function first(): int\n    {{\n        $first = Visit::query()->firstOrFail();\n        {write}\n\n        return $first->id;\n"
+        )
+    };
+    let only = "response()->json(['id' => Visit::query()->firstOrFail()->id]);\n";
+    for (code, may) in [
+        (only.to_owned(), true),
+        (
+            format!(
+                "response()->json(['id' => Visit::query()->firstOrFail()->id, 'since' => {client}->created_at === null]);\n"
+            ),
+            true,
+        ),
+        (
+            "response()->json(Visit::query()->firstOrFail());\n".to_owned(),
+            false,
+        ),
+        (
+            "response()->json(Visit::query()->firstOrFail()->toArray());\n".to_owned(),
+            false,
+        ),
+        (
+            "response()->json(['at' => Visit::query()->firstOrFail()->created_at]);\n".to_owned(),
+            false,
+        ),
+        (
+            "response(view('card', ['visit' => Visit::query()->firstOrFail()]));\n".to_owned(),
+            false,
+        ),
+        // What was set is compared with what the row held, the times too.
+        (saves("$first->update(['note' => 'b']);"), false),
+        (saves("$first->note = 'b'; $first->save();"), false),
+        (
+            saves("$first->forceFill(['created_at' => now()])->saveQuietly();"),
+            false,
+        ),
+    ] {
+        assert_eq!(plain.matches(only).count(), 1);
+        std::fs::write(&controller, plain.replace(only, &code)).unwrap();
+        if listed("const DATES_UNTAKEN: ") != may {
+            bad.push(if may {
+                "a date nobody looks at"
+            } else {
+                "a date it may show"
+            });
+        }
+    }
+    // JSON the middleware read before its write, which the route uses after it.
+    for (code, may) in [
+        (only.to_owned(), false),
+        (
+            format!("response()->json(['scopes' => {client}->scopes]);\n"),
+            true,
+        ),
+    ] {
+        std::fs::write(&controller, plain.replace(only, &code)).unwrap();
+        if listed("const JSON_FIRST: ") != may {
+            bad.push("JSON read before the write");
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+
+    // Nobody answers for a row's date once no request reaches PHP, and the report says so.
+    std::fs::write(&key, &middleware).unwrap();
+    std::fs::write(
+        &controller,
+        plain.replace(action, &format!("{other}{action}")),
+    )
+    .unwrap();
+    let routes = facts["laravel"]["routes"].as_array_mut().unwrap();
+    routes.retain(|r| r["uri"].as_str().unwrap().ends_with("/state"));
+    (routes[0]["middleware"], routes[0]["middleware_expanded"]) = Default::default();
+    std::fs::write(&opts.php_facts, facts.to_string()).unwrap();
+    opts.php = None;
+    let report = cognate_gen::generate(&opts).unwrap().report;
+    let left = report.routes.php.expect("routes.php");
+    let id = "GET|HEAD api/v1/visits/{visit}/state";
+    assert!(!left.looked_at.iter().any(|l| l == id), "{left:?}");
+    let told = left.may_answer_501.iter().find(|r| r.route == id);
+    let told = told.unwrap_or_else(|| panic!("{left:?}"));
+    assert!(
+        told.why.iter().any(|w| w.ends_with("a stored far date")),
+        "{told:?}"
+    );
 }
 
 /// Another ID for PHP's session waits for the answer where the `web` group holds it, and a stop leaves

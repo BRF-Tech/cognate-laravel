@@ -585,9 +585,9 @@ guards:
 - text written to a date column that only `strtotime()` reads, or that names a wall time the app's
   zone skips; text written to a time column without a date cast in another form than
   `Y-m-d H:i:s`;
-- a date outside the years 1..9999, one a query reads included (`php.ReadDB`);
-- the `encrypted` cast without an app key Laravel Go can use, or of a value it can't decrypt or
-  that isn't text; the `hashed` cast of a value over bcrypt's 72 bytes or with a cost Laravel Go
+- a date outside the years 1..9999, one a query reads included (`php.ReadDB`), where
+  SQLite may have the year 0, but not a time of it that is in the year before in UTC;
+- the `hashed` cast of a value over bcrypt's 72 bytes or with a cost Laravel Go
   refuses;
 - a request's input in a shape that isn't read here, and a body Laravel Go's parser refuses; a path
   with an encoded slash (`%2F`); a route check the router can't make on the request;

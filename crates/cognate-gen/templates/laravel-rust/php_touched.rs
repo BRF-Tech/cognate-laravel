@@ -29,16 +29,25 @@ struct Trace {
     open: BTreeMap<String, bool>,
     /// The connections with a transaction that wrote and was rolled back.
     undone: BTreeSet<String>,
+    /// How the route takes what it reads.
+    reads: Reads,
     /// [`hands_over`] said yes. This app still saves its own session, which PHP doesn't know.
     settled: bool,
+}
+
+/// How a route takes a stored value the app can't hold.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Reads {
+    /// No code of it looks at a date it reads after its first effect.
+    pub dates_untaken: bool,
+    /// The columns of JSON it reads before one that it may use after it.
+    pub json_first: &'static [&'static str],
 }
 
 type Shared = Arc<Mutex<Trace>>;
 
 tokio::task_local! {
     static REQUEST: Shared;
-    /// The one statement [`unmarked`] lets pass, once it was seen.
-    static UNMARKED: Mutex<Option<String>>;
 }
 
 fn trace<T>(f: impl FnOnce(MutexGuard<'_, Trace>) -> T) -> Option<T> {
@@ -48,8 +57,12 @@ fn trace<T>(f: impl FnOnce(MutexGuard<'_, Trace>) -> T) -> Option<T> {
 }
 
 /// Runs a request, watched.
-pub async fn watched<F: Future>(request: F) -> F::Output {
-    REQUEST.scope(Shared::default(), request).await
+pub async fn watched<F: Future>(reads: Reads, request: F) -> F::Output {
+    let trace = Trace {
+        reads,
+        ..Trace::default()
+    };
+    REQUEST.scope(Arc::new(Mutex::new(trace)), request).await
 }
 
 /// The request is about to do something that can't be taken back.
@@ -64,11 +77,22 @@ pub fn stopped() {
     trace(|mut trace| trace.stopped = true);
 }
 
-/// `write` updates the times of a row of its own and nothing else, and no code reads them: doing
-/// it twice leaves what doing it once does. The first statement in it doesn't count, when it is an
-/// `UPDATE` on the default connection outside a transaction. Any other does.
-pub async fn unmarked<F: IntoFuture>(write: F) -> F::Output {
-    UNMARKED.scope(Mutex::new(None), write.into_future()).await
+/// A stored date this app can't hold is as good as any other now: the request did something, so
+/// PHP can't take it over, and no code of its route looks at a date it reads from here on. PHP
+/// reads such a column only when the code asks for it.
+pub fn date_untaken() -> bool {
+    trace(|trace| trace.reads.dates_untaken && trace.touched.is_some()).unwrap_or(false)
+}
+
+/// Whether the JSON in this column of the row has to be looked at as it is read: the route may use it
+/// after an effect, when PHP can't take the request over any more, and nothing was done so far.
+pub fn json_first(row: &laravel::db::Row, index: usize) -> bool {
+    let columns = trace(|trace| match trace.touched {
+        None => trace.reads.json_first,
+        Some(_) => &[],
+    });
+    let columns = columns.unwrap_or_default();
+    !columns.is_empty() && row.column_names().get(index).is_some_and(|name| columns.contains(name))
 }
 
 /// Whether PHP answers the request instead, from the start: its code stopped, and it did nothing.
@@ -162,14 +186,6 @@ fn see(query: &QueryInfo) {
         });
         return;
     }
-    if kind == Sql::Write
-        && !query.joined_transaction
-        && query.sql.trim_start().get(..6).is_some_and(|word| word.eq_ignore_ascii_case("update"))
-        && query.connection == laravel::db::manager().default_connection_name()
-        && passes_unmarked(&query.sql)
-    {
-        return;
-    }
     touch("a statement");
 }
 
@@ -178,16 +194,6 @@ fn saves_own_session(sql: &str) -> bool {
     let table = &laravel::config().session.table;
     trace(|trace| trace.settled).unwrap_or(false)
         && sql.contains(table.rsplit('.').next().unwrap_or(table))
-}
-
-/// [`unmarked`] lets the statement pass: it is the first one, or that one sent again.
-fn passes_unmarked(sql: &str) -> bool {
-    UNMARKED
-        .try_with(|seen| {
-            let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
-            seen.get_or_insert_with(|| sql.to_owned()) == sql
-        })
-        .unwrap_or(false)
 }
 
 /// What a statement does.

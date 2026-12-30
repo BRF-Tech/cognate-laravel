@@ -15,7 +15,12 @@ async fn answer(mut request: Request, next: Next) -> ControlFlow<Response, Reque
     let (Some(id), Some(Kept(mut parts, body))) = (own, kept) else {
         return ControlFlow::Break(next.run(request).await);
     };
-    let (response, hands_over) = crate::php_touched::watched(async {
+    let json = JSON_FIRST.iter().find(|(route, _)| *route == id.as_str());
+    let reads = crate::php_touched::Reads {
+        dates_untaken: DATES_UNTAKEN.contains(&id.as_str()),
+        json_first: json.map_or(&[][..], |(_, columns)| *columns),
+    };
+    let (response, hands_over) = crate::php_touched::watched(reads, async {
         let response = next.run(request).await;
         let hands_over = crate::php_touched::hands_over().await;
         (response, hands_over)

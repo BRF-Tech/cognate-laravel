@@ -3601,7 +3601,6 @@ impl<'a, 'c> Gen<'a, 'c> {
                     on_updated,
                     changes,
                     sent,
-                    quiet: _,
                 } => {
                     if changes.is_some() {
                         return unsupported(
@@ -3609,16 +3608,7 @@ impl<'a, 'c> Gen<'a, 'c> {
                             model.clone(),
                         );
                     }
-                    let start = self.out.len();
                     self.fill(var, model, sets, sent, touch.as_ref(), on_updated)?;
-                    // A write PHP may make again doesn't keep the request from it (php/touched.go).
-                    let untraced = &self.cx.app.bridge.untraced;
-                    if cognate_gen::untraced::clock_write(s).is_some_and(|w| untraced.contains(&w))
-                    {
-                        let code = self.out.split_off(start);
-                        self.out
-                            .push_str(&code.replace(".Update(r, ", ".Update(php.Unmarked(r), "));
-                    }
                 }
                 AppS::Snapshot { var, field } => self.snapshot(var, field)?,
                 AppS::SetField {

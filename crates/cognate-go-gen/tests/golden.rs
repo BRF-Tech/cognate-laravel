@@ -5838,6 +5838,123 @@ fn a_package_class_without_a_composer_lock_keeps_the_model_on_go() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// What `$refreshes` cases write into the app's models, as (what, the model's text, another
+/// file and its text, whether PHP keeps the model).
+const REFRESHES: &[(&str, &str, &str, &str, bool)] = &[
+    (
+        "its own",
+        "class Note extends Model { protected array $refreshes = ['total']; }",
+        "",
+        "",
+        true,
+    ),
+    (
+        "its own, empty",
+        "class Note extends Model { protected array $refreshes = []; }",
+        "",
+        "",
+        false,
+    ),
+    (
+        "computed",
+        "class Note extends Model { protected array $refreshes = self::AGAIN; const AGAIN = ['total']; }",
+        "",
+        "",
+        true,
+    ),
+    (
+        "set in a method",
+        "class Note extends Model { public function again() { $this->refreshes[] = 'total'; } }",
+        "",
+        "",
+        true,
+    ),
+    (
+        "a parent's",
+        "class Note extends Inkwell { }",
+        "Inkwell",
+        "abstract class Inkwell extends Model { protected array $refreshes = ['total']; }",
+        true,
+    ),
+    (
+        "a parent's, empty",
+        "class Note extends Inkwell { }",
+        "Inkwell",
+        "abstract class Inkwell extends Model { protected array $refreshes = []; }",
+        false,
+    ),
+    (
+        "a parent's, emptied",
+        "class Note extends Inkwell { protected array $refreshes = []; }",
+        "Inkwell",
+        "abstract class Inkwell extends Model { protected array $refreshes = ['total']; }",
+        false,
+    ),
+    (
+        "a trait's",
+        "class Note extends Model { use Inkwell; }",
+        "Inkwell",
+        "trait Inkwell { protected array $refreshes = ['total']; }",
+        true,
+    ),
+    (
+        "a trait's, empty",
+        "class Note extends Model { use Inkwell; }",
+        "Inkwell",
+        "trait Inkwell { protected array $refreshes = []; }",
+        false,
+    ),
+    (
+        "the attribute",
+        "#[\\Illuminate\\Database\\Eloquent\\Attributes\\Refreshes(['total'])]\nclass Note extends Model { }",
+        "",
+        "",
+        true,
+    ),
+];
+
+/// Laravel 13.33's `$refreshes` names columns Eloquent reads again after every save. The generated
+/// code doesn't, so a model with such a list, its own, a parent's or a trait's, stays in PHP as
+/// one with `#[Refreshes]` does; an empty list changes nothing.
+#[test]
+fn a_model_that_reads_columns_again_after_a_save_stays_in_php_on_go() {
+    let mut bad = Vec::new();
+    for &(what, note, other, text, kept) in REFRESHES {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = options("tenant-app");
+        let app = dir.path().join("app");
+        copy_tree(&opts.app_dir, &app);
+        let write = |name: &str, text: &str| {
+            let head =
+                "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\n";
+            std::fs::write(
+                app.join(format!("app/Models/{name}.php")),
+                format!("{head}{text}\n"),
+            )
+            .unwrap();
+        };
+        write("Note", note);
+        if !other.is_empty() {
+            write(other, text);
+        }
+        opts.app_dir = app.clone();
+        let (want, words): (&str, &[&str]) = if kept {
+            (
+                "kept",
+                &["efreshes", "which the generator doesn't read exactly"],
+            )
+        } else {
+            ("generated", &[])
+        };
+        bad.extend(model_rows(
+            what,
+            &outputs_of(&opts, false),
+            &[("Note", want, words)],
+        ));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// A write Eloquent stamps a left-out timestamp on, a view reading a left-out column, and a write
 /// whose keys aren't literal answer 501 (`STAMP_PATHS`, `VIEW_LEFT_OUT_PATHS`,
 /// `DYNAMIC_WRITE_PATHS`), on Go.
