@@ -9039,11 +9039,11 @@ fn a_sum_past_64_bits_is_phps_error() {
     assert!(last.contains("php.ColumnAdd("), "{last}");
 }
 
-/// A change to the routes of the php-facts.
-type RouteChange = dyn Fn(&mut Vec<serde_json::Value>);
-
 /// The files of an app that may leave routes to PHP, generated from facts `change` changed.
-fn with_php_behind(mut opts: Options, change: &RouteChange) -> BTreeMap<String, String> {
+fn with_php_behind(
+    mut opts: Options,
+    change: impl Fn(&mut Vec<serde_json::Value>),
+) -> BTreeMap<String, String> {
     opts.untranslated = cognate_gen::Untranslated::Php;
     let facts = std::fs::read_to_string(&opts.php_facts).unwrap();
     let mut facts: serde_json::Value = serde_json::from_str(&facts).unwrap();
@@ -9135,7 +9135,7 @@ fn an_app_with_no_route_left_to_php_has_what_it_calls() {
         })
     };
     for order in [None, Some(0)] {
-        let files = with_php_behind(opts.clone(), &|routes| *routes = vec![route(order)]);
+        let files = with_php_behind(opts.clone(), |routes| *routes = vec![route(order)]);
         assert!(!files.contains_key("bridgeapp/phproutes.go"), "{order:?}");
         let code = &files["handlers/owed_controller.go"];
         for call in ["php.SavedSum(", "php.IntPassed("] {
@@ -9145,7 +9145,7 @@ fn an_app_with_no_route_left_to_php_has_what_it_calls() {
     }
     let mut missing = Vec::new();
     for fixture in FIXTURES {
-        let files = with_php_behind(options(fixture), &without_order);
+        let files = with_php_behind(options(fixture), without_order);
         let of_app = missing_in_php(&files).into_iter();
         missing.extend(of_app.map(|m| format!("{fixture}: {m}")));
     }
