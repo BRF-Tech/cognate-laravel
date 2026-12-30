@@ -13,6 +13,13 @@ The fixes are in the generated code: after the upgrade, generate the apps again.
   `Retry-After` and `--render` page: the connector took the apps' answer for a refusal. The site was closed all the same.
   The `503` has PHP's `Cache-Control: no-cache, private` now too, also when an app is asked directly.
 - **A CORS preflight request behind the connector,** for a Rust or Go route that takes `OPTIONS` itself, answered `502`.
+- **Symfony 7.4.28, 8.1.16 and 8.2.3 (December 2026).** An app that had updated to 7.4.28 or 8.1.16 lost PHP's page for
+  a status without a view of its own, such as a `405`: the generator didn't know the page's new `viewport` line, and the
+  app sent its framework's page. It now has both pages. Three other answers changed with these releases, and the
+  generated apps give the one of the version in `vendor/`, else in `composer.lock`: a download for Internet Explorer 8
+  over HTTPS has `Cache-Control: private` (before, none); `getPreferredLanguage()` keeps a region of digits, as in
+  `es-419`; `fullUrl()` keeps the order of a query whose names PHP reads as one, such as `a.b` and `a_b`. Collect the
+  facts and generate again after `composer update`.
 
 ## 0.1.0-beta.3 (2026-12-30)
 

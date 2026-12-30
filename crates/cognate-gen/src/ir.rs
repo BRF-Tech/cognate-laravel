@@ -101,6 +101,8 @@ pub struct App {
     pub laravel_major: Option<u64>,
     /// What the app's Laravel answers in another way since a release of its major.
     pub laravel_rules: crate::laravel_rules::LaravelRules,
+    /// What the app's Symfony answers in another way since a release of its branch.
+    pub symfony_rules: crate::symfony_rules::SymfonyRules,
     /// How the app's PHP versions round a float; `None` when they don't settle it and nothing
     /// rounds (`src/php_round.rs`).
     pub rounding: Option<crate::php_range::Rounding>,

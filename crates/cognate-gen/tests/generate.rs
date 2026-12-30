@@ -2954,6 +2954,9 @@ fn symfonys_error_page_goes_by_the_apps_version() {
     for (handler, foundation, laravel, why) in [
         (Some("v7.2.0"), "v7.2.0", "12.76.0", None),
         (Some("v8.1.15"), "v8.1.15", "13.45.0", None),
+        (Some("v7.4.28"), "v7.4.27", "13.45.0", None),
+        (Some("v8.1.16"), "v8.1.16", "13.45.0", None),
+        (Some("v7.4.27"), "v7.4.28", "12.76.0", None),
         // Laravel 12 takes only Symfony 7.
         (None, "", "12.76.0", None),
         (
@@ -3012,6 +3015,31 @@ fn symfonys_error_page_goes_by_the_apps_version() {
             .contents;
         let set = format!("const SYMFONY_PAGE: bool = {};", why.is_none());
         assert!(errors.contains(&set), "{case}: no {set}");
+        // Each package's own release decides what it answers.
+        let since = |version: &str| ["v7.4.28", "v8.1.16"].contains(&version);
+        for (path, name, holds) in [
+            (
+                "src/errors.rs",
+                "ERROR_PAGE_VIEWPORT",
+                since(handler.unwrap_or("")),
+            ),
+            ("src/php.rs", "ATTACHMENT_STAYS_PRIVATE", since(foundation)),
+            ("src/php.rs", "NUMERIC_REGIONS", since(foundation)),
+        ] {
+            let set = format!("const {name}: bool = {holds};");
+            let file = generated.files.iter().find(|f| f.path == path).unwrap();
+            assert!(file.contents.contains(&set), "{case}: no {set}");
+        }
+        let queries: Vec<&str> = generated
+            .files
+            .iter()
+            .filter(|f| f.path.ends_with(".rs"))
+            .flat_map(|f| f.contents.lines())
+            .filter(|l| l.starts_with("const SAME_NAMES_IN_ORDER"))
+            .collect();
+        let set = format!("const SAME_NAMES_IN_ORDER: bool = {};", since(foundation));
+        assert!(!queries.is_empty(), "{case}: no {set}");
+        assert!(queries.iter().all(|l| *l == set), "{case}: {queries:?}");
     }
 }
 
@@ -4752,6 +4780,20 @@ fn the_rust_runtimes_cache_control_table_is_the_shared_one() {
         .lines()
         .collect();
     let text = |v: &serde_json::Value| table_literal(v.as_str().unwrap_or(""));
+    // The one case with another answer since Symfony's releases of `ATTACHMENT_STAYS_PRIVATE`.
+    let since: Vec<String> = shared_cache_control()
+        .iter()
+        .filter(|c| !c["cache_control_since"].is_null())
+        .map(|c| {
+            format!(
+                "    const CACHE_CONTROL_SINCE: (&str, &str) = ({}, {});\n",
+                text(&c["name"]),
+                text(&c["cache_control_since"])
+            )
+        })
+        .collect();
+    assert_eq!(since.len(), 1);
+    assert!(template.contains(&since[0]), "{}", since[0]);
     let shared: Vec<String> = shared_cache_control()
         .iter()
         .map(|c| {

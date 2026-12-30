@@ -12,9 +12,13 @@ import (
 // symfony/error-handler is one whose page this is (7.2 to 8.1).
 var SymfonyPage bool
 
+// ErrorPageViewport: the app's symfony/error-handler has the page's viewport line (7.4.28, 8.1.16 and
+// later in those branches).
+var ErrorPageViewport bool
+
 // symfonyPage is the page of Symfony's HtmlErrorRenderer for status with APP_DEBUG off:
 // Resources/views/error.html.php and Resources/assets/css/error.css of symfony/error-handler, the
-// same bytes from 7.2 to 8.1, with the status's text (Response::$statusTexts, FlattenException's
+// same bytes from 7.2 to 8.1 but for one line (ErrorPageViewport), with the status's text (Response::$statusTexts, FlattenException's
 // own text for another one). php/tests/fixtures/symfony-error-page.json has PHP's page for every
 // status.
 //
@@ -45,7 +49,12 @@ func symfonyPage(status int) string {
 		text = "Whoops, looks like something went wrong."
 	}
 
-	return strings.NewReplacer("@STATUS@", strconv.Itoa(status), "@TEXT@", text).Replace(symfonyErrorPage)
+	viewport := ""
+	if ErrorPageViewport {
+		viewport = "\n    <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />"
+	}
+
+	return strings.NewReplacer("@STATUS@", strconv.Itoa(status), "@TEXT@", text, "@VIEWPORT@", viewport).Replace(symfonyErrorPage)
 }
 
 var symfonyStatusTexts = map[int]string{
@@ -96,7 +105,7 @@ const symfonyErrorPage = `<!DOCTYPE html>
 <head>
     <meta charset="UTF-8" />
     <meta name="robots" content="noindex,nofollow,noarchive" />
-    <title>An Error Occurred: @TEXT@</title>
+    <title>An Error Occurred: @TEXT@</title>@VIEWPORT@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>❌</text></svg>" />
     <style>body { background-color: #fff; color: #222; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; }
 .container { margin: 30px; max-width: 600px; }

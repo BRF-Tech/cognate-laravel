@@ -1606,6 +1606,15 @@ fn php_rs(app: &App) -> String {
         &include_str!("../../templates/laravel-rust/php.rs")
             .replace("COGNATE_CALENDAR_PATTERN", crate::inputs::CALENDAR_PATTERN),
     );
+    for (name, holds) in [
+        (
+            "ATTACHMENT_STAYS_PRIVATE",
+            app.symfony_rules.attachment_stays_private,
+        ),
+        ("NUMERIC_REGIONS", app.symfony_rules.numeric_regions),
+    ] {
+        s = laravel_rule(&s, name, holds);
+    }
     if app.bridge.leaves_routes {
         // No look at the request finds a stored hash that isn't bcrypt's: it is PHP's error.
         let gap = "    if !hashed.starts_with(\"$2y$\") || hashed.len() != 60 {\n        return Err(not_translated(\n            \"a password hash that isn't bcrypt's isn't checked here\",\n        ));\n    }\n";
@@ -2093,7 +2102,7 @@ fn errors_rs(app: &App) -> String {
         s.push_str("\n/// `response()->json(['message' => ..], 401)`, where Laravel Rust would answer HTML.\nfn unauthenticated_json(e: &Exception) -> Response {\n    let body = crate::php::php_json_encode_flags(&serde_json::json!({ \"message\": e.message }), 0);\n    let mut json = Response::new(body).with_status(laravel::http::StatusCode::UNAUTHORIZED);\n    json.headers_mut().insert(\n        laravel::http::header::CONTENT_TYPE,\n        laravel::http::HeaderValue::from_static(\"application/json\"),\n    );\n    json\n}\n");
     }
     if let Some(pages) = pages {
-        s.push_str(&error_pages(pages));
+        s.push_str(&error_pages(app, pages));
     }
     s
 }
@@ -2122,7 +2131,7 @@ fn error_json(json: &ErrorJson) -> String {
 }
 
 /// The error pages' part of `src/errors.rs`: the views PHP has, `should_render_json` and `page`.
-fn error_pages(pages: &ErrorPages) -> String {
+fn error_pages(app: &App, pages: &ErrorPages) -> String {
     let mut s = String::from(
         "\n/// The `errors::` views PHP looks up (`Handler::getHttpExceptionView`), by name, with the text\n/// Blade prints before and after the converted page; `None`: PHP has the view, but it isn't\n/// converted (see the report's `error_pages` unit).\nconst ERROR_VIEWS: &[(&str, Option<(&str, &str)>)] = &[\n",
     );
@@ -2174,7 +2183,11 @@ fn error_pages(pages: &ErrorPages) -> String {
             .replace("        // COGNATE:LOCALE\n", locale),
     );
     s.push('\n');
-    s.push_str(include_str!("../../templates/laravel-rust/symfony_page.rs"));
+    s.push_str(&laravel_rule(
+        include_str!("../../templates/laravel-rust/symfony_page.rs"),
+        "ERROR_PAGE_VIEWPORT",
+        app.symfony_rules.error_page_viewport,
+    ));
     s
 }
 
@@ -4994,17 +5007,26 @@ fn flash_stmt(flash: &Flash) -> String {
     }
 }
 
+/// Symfony's `Request::normalizeQueryString`, as the app's symfony/http-foundation has it.
+pub(super) fn query_string(app: &App) -> String {
+    laravel_rule(
+        include_str!("../../templates/laravel-rust/query_string.rs"),
+        "SAME_NAMES_IN_ORDER",
+        app.symfony_rules.same_names_in_order,
+    )
+}
+
 /// `src/http/flash.rs`: the pages a redirect goes back to are PHP's session's where the web routes keep it.
 fn flash_module(app: &App) -> String {
     let (pages, query) = if super::bridge::php_session_used(app) {
         (
             "/// The pages PHP's session names.\n#[allow(unused_imports)]\npub use crate::php_session::{intended, previous};\n",
-            "",
+            String::new(),
         )
     } else {
         (
             include_str!("../../templates/laravel-rust/flash_own.rs"),
-            include_str!("../../templates/laravel-rust/query_string.rs"),
+            query_string(app),
         )
     };
     format!(
@@ -5262,7 +5284,7 @@ fn php_input_rs(app: &App) -> String {
         s.push_str(include_str!("../../templates/laravel-rust/csrf_input.rs"));
         s.push_str(include_str!("../../templates/laravel-rust/native_csrf.rs"));
         s.push('\n');
-        s.push_str(&super::bridge::csrf_rules());
+        s.push_str(&super::bridge::csrf_rules(app));
         s.push_str(&super::bridge::csrf_const(app));
     }
     if app.bridge.looks() {

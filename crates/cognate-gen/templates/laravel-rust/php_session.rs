@@ -1590,6 +1590,15 @@ mod php_session_tests {
         assert_eq!(normalize_query("a[y]=2&a[x][]=+&a[b=1"), "a%5By%5D=2&a%5Bx%5D%5B0%5D=%20&a%5Bb=1");
         assert_eq!(normalize_query("a.b[c.d%20e=1"), "a.b%5Bc_d_e=1");
         assert_eq!(normalize_query("=x&%20k=v"), "k=v");
+        // Names PHP reads as one: sorted before 7.4.28, as they came since.
+        for (query, sorted, kept) in [
+            ("a_b=1&a.b=2", "a.b=2&a_b=1", "a_b=1&a.b=2"),
+            ("z=0&&a%20b=+1&a.b[]=2&=3", "a%20b=%201&a.b%5B0%5D=2&z=0", "z=0&a%20b=%201&a.b%5B%5D=2&=3"),
+            ("b=2&a=1&a=3", "a=3&b=2", "a=3&b=2"),
+        ] {
+            assert_eq!(normalize_query_of(query, false), sorted);
+            assert_eq!(normalize_query_of(query, true), kept);
+        }
     }
 
     #[test]

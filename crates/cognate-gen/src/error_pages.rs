@@ -119,18 +119,22 @@ const BUNDLED_12: &[(&str, &str)] = &[(
 
 /// The versions of symfony/error-handler and symfony/http-foundation, from the first up to, not
 /// including, the last (major, minor), whose page and status texts are the generated
-/// `symfony_page`'s: 7.2.0 to 8.1.15. 8.2 puts a nonce attribute on the page's `<style>`.
+/// `symfony_page`'s: 7.2 to 8.1. 8.2 puts a nonce attribute on the page's `<style>`.
 const SYMFONY: ((u32, u32), (u32, u32)) = ((7, 2), (8, 2));
 
-/// The page's two files in symfony/error-handler, with their sha256.
-const SYMFONY_FILES: [(&str, &str); 2] = [
+/// The page's two files in symfony/error-handler, with their sha256: before the page's `viewport`
+/// line (`SymfonyRules::error_page_viewport`) and with it.
+const SYMFONY_FILES: [(&str, [&str; 2]); 2] = [
     (
         "vendor/symfony/error-handler/Resources/views/error.html.php",
-        "7e8a0ed53e476093df9a986aa0d7252a20d226c820f850cbcf833cf4df2765b9",
+        [
+            "7e8a0ed53e476093df9a986aa0d7252a20d226c820f850cbcf833cf4df2765b9",
+            "cefa9db2655d09d3ee76dd6991eb52368108e5c473465f636a14d46a31d37684",
+        ],
     ),
     (
         "vendor/symfony/error-handler/Resources/assets/css/error.css",
-        "de2c3d0581c6ce1a88e5d33e4844f27ebf7296e8ee1fbb7b19fa023b8e145687",
+        ["de2c3d0581c6ce1a88e5d33e4844f27ebf7296e8ee1fbb7b19fa023b8e145687"; 2],
     ),
 ];
 
@@ -163,13 +167,14 @@ fn symfony_unproven(facts: &Facts) -> Option<String> {
             ));
         }
     }
-    for (file, sha) in SYMFONY_FILES {
+    let viewport = crate::symfony_rules::read(facts).error_page_viewport;
+    for (file, shas) in SYMFONY_FILES {
         if let Ok(bytes) = std::fs::read(facts.app_dir.join(file)) {
             let read: String = sha2::Sha256::digest(&bytes)
                 .iter()
                 .map(|b| format!("{b:02x}"))
                 .collect();
-            if read != sha {
+            if read != shas[usize::from(viewport)] {
                 return Some(format!("`{file}` isn't Symfony's own"));
             }
         }
@@ -178,7 +183,7 @@ fn symfony_unproven(facts: &Facts) -> Option<String> {
 }
 
 /// The version of a Composer package the app runs: `vendor/`'s, else the one composer.lock pins.
-fn package_version(facts: &Facts, package: &str) -> Option<String> {
+pub(crate) fn package_version(facts: &Facts, package: &str) -> Option<String> {
     crate::http_middleware::installed(&facts.app_dir, package).or_else(|| {
         let text = std::fs::read_to_string(facts.app_dir.join("composer.lock")).ok()?;
         let lock: serde_json::Value = serde_json::from_str(&text).ok()?;

@@ -103,16 +103,40 @@ pub async fn input(request: &mut Request, only: Option<&[&str]>) -> laravel::Res
 /// Symfony's `Request::normalizeQueryString`: `HeaderUtils::parseQuery`, `ksort` and
 /// `http_build_query(.., PHP_QUERY_RFC3986)`.
 fn normalize_query(query: &str) -> String {
+    normalize_query_of(query, SAME_NAMES_IN_ORDER)
+}
+
+/// The app's symfony/http-foundation keeps the pairs of a query as they are, in their order, where
+/// PHP reads two of its names as one (`a.b` and `a_b`): 7.4.28, 8.1.16, 8.2.3 and later in those
+/// branches.
+const SAME_NAMES_IN_ORDER: bool = false;
+
+/// [`normalize_query`] with that rule or without it.
+fn normalize_query_of(query: &str, same_names_in_order: bool) -> String {
     let mut top: QueryParams = Vec::new();
     for part in query.split('&') {
-        let (key, value) = part.split_once('=').unwrap_or((part, ""));
-        let mut key = url_decode(key);
-        if let Some(nul) = key.iter().position(|b| *b == 0) {
-            key.truncate(nul);
+        let (name, value) = query_pair(part);
+        if let Some((base, path)) = query_path(&name) {
+            set_param(&mut top, base, &path, value);
         }
-        let start = key.iter().position(|b| *b != b' ').unwrap_or(key.len());
-        if let Some((base, path)) = query_path(&key[start..]) {
-            set_param(&mut top, base, &path, url_decode(value));
+    }
+    if same_names_in_order {
+        let mut names: Vec<Vec<u8>> = top
+            .iter()
+            .map(|(k, _)| k.iter().map(|b| if matches!(b, b'.' | b' ' | b'[') { b'_' } else { *b }).collect())
+            .collect();
+        names.sort();
+        names.dedup();
+        if names.len() < top.len() {
+            let pairs: Vec<String> = query
+                .split('&')
+                .filter(|part| !part.is_empty())
+                .map(|part| {
+                    let (name, value) = query_pair(part);
+                    format!("{}={}", raw_url_encode(&name), raw_url_encode(&value))
+                })
+                .collect();
+            return pairs.join("&");
         }
     }
     top.sort_by(|(a, _), (b, _)| php_key_cmp(a, b));
@@ -121,6 +145,18 @@ fn normalize_query(query: &str) -> String {
         write_param(&mut parts, &raw_url_encode(key), param);
     }
     parts.join("&")
+}
+
+/// A pair of a query, decoded: its name as `HeaderUtils::parseQuery` reads it (up to a NUL, without
+/// the blanks before it) and its value.
+fn query_pair(part: &str) -> (Vec<u8>, Vec<u8>) {
+    let (key, value) = part.split_once('=').unwrap_or((part, ""));
+    let mut key = url_decode(key);
+    if let Some(nul) = key.iter().position(|b| *b == 0) {
+        key.truncate(nul);
+    }
+    let start = key.iter().position(|b| *b != b' ').unwrap_or(key.len());
+    (key.split_off(start), url_decode(value))
 }
 
 /// A parameter of a query: its text, or the array its brackets made.

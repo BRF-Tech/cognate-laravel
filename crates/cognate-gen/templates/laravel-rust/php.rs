@@ -1392,8 +1392,16 @@ pub fn preferred_language(request: &laravel::http::Request, locales: Value) -> S
     first
 }
 
+/// The app's symfony/http-foundation reads a region of three digits, as in `es-419` (7.4.28, 8.1.16,
+/// 8.2.3 and later in those branches).
+const NUMERIC_REGIONS: bool = false;
+
 /// Symfony's `getLanguageComponents`: (language, Script, REGION).
 fn language_components(locale: &str) -> (String, Option<String>, Option<String>) {
+    language_components_of(locale, NUMERIC_REGIONS)
+}
+
+fn language_components_of(locale: &str, numeric_regions: bool) -> (String, Option<String>, Option<String>) {
     let l = locale.to_lowercase().replace('_', "-");
     let parts: Vec<&str> = l.split('-').collect();
     let alpha = |s: &str, min: usize, max: usize| s.len() >= min && s.len() <= max && s.bytes().all(|b| b.is_ascii_alphabetic());
@@ -1414,7 +1422,8 @@ fn language_components(locale: &str) -> (String, Option<String>, Option<String>)
         i += 1;
     }
     let mut region = None;
-    if parts.get(i).is_some_and(|p| alpha(p, 2, 2)) {
+    let digits = |p: &str| numeric_regions && p.len() == 3 && p.bytes().all(|b| b.is_ascii_digit());
+    if parts.get(i).is_some_and(|p| alpha(p, 2, 2) || digits(p)) {
         region = Some(parts[i].to_uppercase());
         i += 1;
     }
@@ -3226,14 +3235,29 @@ mod cookie_tests {
 /// one a `Cache-Control` (`__construct`, `set`, `computeCacheControlValue`), and
 /// `Response::prepare` adds `Pragma: no-cache` and `Expires: -1` to an HTTP/1.0 request's
 /// response whose `Cache-Control` has `no-cache` (setting `Expires` computes `Cache-Control`
-/// again), and drops `Cache-Control` from an attachment for Internet Explorer before 9 over HTTPS
-/// (`ensureIEOverSSLCompatibility`). A cookie changes nothing. Call it once per response: a
+/// again), and drops `Cache-Control` from an attachment for Internet Explorer before 9 over HTTPS,
+/// or makes it `private` (`ensureIEOverSSLCompatibility`, [`ATTACHMENT_STAYS_PRIVATE`]). A cookie changes nothing. Call it once per response: a
 /// computed value read back as the app's own isn't always the same value.
 pub fn php_cache_headers(
     headers: &mut laravel::http::HeaderMap,
     http10: bool,
     secure: bool,
     user_agent: &str,
+) {
+    cache_headers_of(headers, http10, secure, user_agent, ATTACHMENT_STAYS_PRIVATE);
+}
+
+/// The app's symfony/http-foundation gives an attachment for Internet Explorer before 9 over HTTPS
+/// `Cache-Control: private` (7.4.28, 8.1.16, 8.2.3 and later in those branches); before, none.
+const ATTACHMENT_STAYS_PRIVATE: bool = false;
+
+/// [`php_cache_headers`] with that rule or without it.
+fn cache_headers_of(
+    headers: &mut laravel::http::HeaderMap,
+    http10: bool,
+    secure: bool,
+    user_agent: &str,
+    stays_private: bool,
 ) {
     use laravel::http::HeaderValue;
     use laravel::http::header::{CACHE_CONTROL, CONTENT_DISPOSITION, EXPIRES, LAST_MODIFIED, PRAGMA};
@@ -3263,7 +3287,11 @@ pub fn php_cache_headers(
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.to_ascii_lowercase().contains("attachment"));
     if attachment && secure && msie_before_9(user_agent) {
-        headers.remove(CACHE_CONTROL);
+        if stays_private {
+            headers.insert(CACHE_CONTROL, laravel::http::HeaderValue::from_static("private"));
+        } else {
+            headers.remove(CACHE_CONTROL);
+        }
     }
 }
 
@@ -4058,6 +4086,11 @@ mod tests {
         assert_eq!(format_locale("en-us"), "en_US");
         assert_eq!(format_locale("zh-hans-tw"), "zh_Hans_TW");
         assert_eq!(format_locale("i-cherokee"), "cherokee");
+        let parts = |region: Option<&str>| ("es".to_owned(), None, region.map(str::to_owned));
+        assert_eq!(language_components_of("es-419", false), parts(None));
+        assert_eq!(language_components_of("es-419", true), parts(Some("419")));
+        assert_eq!(language_components_of("es-41", true), parts(None));
+        assert_eq!(language_components_of("es-mx", true), parts(Some("MX")));
         assert_eq!(language_combinations("fr_Latn_FR"), vec!["fr_Latn_FR", "fr_Latn", "fr_FR", "fr"]);
     }
 
@@ -4340,6 +4373,10 @@ pub(crate) mod cache_control_tests {
         ("abort(404), JSON, HTTP/1.0", &[], "HTTP/1.0", false, "", false, 404, "private, must-revalidate", "no-cache", "-1"),
     ];
 
+    /// The case that answers another `Cache-Control` where the app's symfony/http-foundation is one
+    /// of [`ATTACHMENT_STAYS_PRIVATE`]'s (the table's `cache_control_since`).
+    const CACHE_CONTROL_SINCE: (&str, &str) = ("an attachment for MSIE 8 over HTTPS", "private");
+
     #[test]
     fn an_empty_answer_has_no_content_type() {
         use laravel::http::header;
@@ -4351,11 +4388,21 @@ pub(crate) mod cache_control_tests {
         }
     }
 
-    /// Each case's headers from what the app set: [`php_cache_headers`] gives PHP's
+    /// Each case's headers from what the app set: [`cache_headers_of`] gives PHP's
     /// `Cache-Control`, `Pragma` and `Expires`, after [`page_cache_control`] for an error page.
     #[test]
     fn the_cache_headers_are_phps() {
+        for stays_private in [false, true] {
+            the_cache_headers_are_phps_with(stays_private);
+        }
+    }
+
+    fn the_cache_headers_are_phps_with(stays_private: bool) {
         for &(name, sets, protocol, https, user_agent, error_page, _, cache_control, pragma, expires) in CACHE_CONTROL_CASES {
+            let cache_control = match CACHE_CONTROL_SINCE {
+                (case, since) if stays_private && case == name => since,
+                _ => cache_control,
+            };
             let mut headers = laravel::http::HeaderMap::new();
             for &(header, value) in sets {
                 headers.insert(
@@ -4366,7 +4413,7 @@ pub(crate) mod cache_control_tests {
             if error_page {
                 page_cache_control(&mut headers);
             }
-            php_cache_headers(&mut headers, protocol == "HTTP/1.0", https, user_agent);
+            cache_headers_of(&mut headers, protocol == "HTTP/1.0", https, user_agent, stays_private);
             let header = |h: &str| {
                 headers
                     .get(h)

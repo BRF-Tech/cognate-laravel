@@ -2196,13 +2196,14 @@ Laravel major php-facts records (`generator.laravel`), because the pages differ 
 of Symfony's `HtmlErrorRenderer` (Handler.php:973-980), and so does the generated app, for every
 status from 400 to 599 with `APP_DEBUG` off (`symfony_page` in `src/errors.rs`,
 `php/symfony_page.go`; the page is symfony/error-handler's, MIT, and the file carries its notice).
-symfony/error-handler 7.2 to 8.1 have the same page and symfony/http-foundation 7.2 to 8.1 the same
-status texts; 8.2 changed the page. The app's `vendor/`, else its `composer.lock`, says which
-version it runs (without either, a Laravel 12 app's is a known one: it takes only Symfony 7). For
-another version, or an unknown one, the app keeps its framework's page and the `error_pages` unit
-names the version. `php/tests/fixtures/symfony-error-page.json` holds PHP's page for each status,
-written on Laravel 13 and 12 by the example app's `SymfonyErrorPageTest`. The app's own 501s (code
-that isn't translated) don't get the page.
+symfony/error-handler 7.2 to 8.1 have the same page but for one line, a `viewport` `<meta>` since 7.4.28
+and 8.1.16, and symfony/http-foundation 7.2 to 8.1 the same status texts; 8.2 changed the page. The
+app's `vendor/`, else its `composer.lock`, says which version it runs, and the page has that line or
+not (without either, a Laravel 12 app gets the page without it: it takes only Symfony 7). For another
+version, or an unknown one, the app keeps its framework's page and the `error_pages` unit names the
+version. `php/tests/fixtures/symfony-error-page.json` holds PHP's page for each status,
+with that line and without it, written on Laravel 13 and 12 by the example app's
+`SymfonyErrorPageTest`. The app's own 501s (code that isn't translated) don't get the page.
 
 The copies are Laravel's own bytes: `the_bundled_views_are_laravels_own` pins both
 `minimal.blade.php` files' sha256 (13.45: `62228df0…`, 12.76: `683b6181…`), so a new copy shows
@@ -2304,8 +2305,15 @@ sorted by name and joined by `, ` (`getCacheControlHeader`, `HeaderUtils::quote`
 unless one is `public`, `private` or `s-maxage`. `Response::prepare` adds `Pragma: no-cache` and
 `Expires: -1` to an HTTP/1.0 request's response whose `Cache-Control` has `no-cache` (and setting
 `Expires` computes `Cache-Control` again: `private, must-revalidate` without directives), and drops
-`Cache-Control` from an attachment for Internet Explorer before 9 over HTTPS. A cookie, the
-session's included, changes nothing.
+`Cache-Control` from an attachment for Internet Explorer before 9 over HTTPS, or makes it `private`
+since symfony/http-foundation 7.4.28, 8.1.16 and 8.2.3. A cookie, the session's included, changes
+nothing.
+
+The same releases of symfony/http-foundation read a locale's region of three digits
+(`getPreferredLanguage(['es-419'])` is `es_419`, not `es`), and keep a query's pairs in their order in
+`fullUrl()` where PHP reads two names as one (`?a_b=1&a.b=2`). For all three the generated app answers
+as the version in the app's `vendor/`, else its `composer.lock`, does (`symfony_rules.rs`); without a
+version, as before those releases.
 
 An error page the exception handler renders (`prepareResponse`) goes through
 `toIlluminateResponse`, which copies the page's headers into a new response, the `Cache-Control`
