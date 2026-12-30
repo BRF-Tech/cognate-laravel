@@ -35,8 +35,8 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
       <div>
         <h1>Run one Laravel app across PHP, Rust and Go</h1>
         <p class="lead">
-          Cognate connects a Laravel PHP app to Laravel Rust and Laravel Go, and translates PHP code to
-          either of them by rules. No LLM is involved.
+          Put Laravel Rust, Laravel Go or both in front of your Laravel PHP app. They get each request
+          before PHP does, and visitors see one site with one login.
         </p>
         <p class="actions">
           <a class="button" href="/docs/getting-started">Get started</a>
@@ -47,19 +47,49 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
           <a v-for="link in links" :key="link.link" :href="link.link">{{ link.text }}</a>
         </p>
       </div>
-      <figure class="cognates">
-        <figcaption>
-          <strong>cognate</strong>, <em>adjective</em>. Of words in different languages: descended from
-          the same source.
-        </figcaption>
-        <dl>
-          <div v-for="row in data.cognates" :key="row.lang">
-            <dt>{{ row.name }}</dt>
-            <dd><code><span v-for="([text, word], i) in row.parts" :key="i" :class="word && `word-${word}`">{{ text }}</span></code></dd>
-          </div>
-        </dl>
-        <p>Part of one query in a sample app, and what the generator wrote for it.</p>
+      <figure class="flow">
+        <figcaption>One site, in this order</figcaption>
+        <ol>
+          <li>
+            <strong>A request comes in</strong>
+            <span>Through your web server, nginx or Caddy.</span>
+          </li>
+          <li class="front">
+            <strong>Rust, Go or both</strong>
+            <span>Answer the routes they own. Check the rest: path, headers, body and files.</span>
+          </li>
+          <li>
+            <strong>PHP</strong>
+            <span>Your app as it is. It answers every other route, such as Filament and Livewire pages.</span>
+          </li>
+        </ol>
       </figure>
+    </section>
+
+    <section class="front">
+      <h2>What stands in front is your choice</h2>
+      <div class="vp-doc table" tabindex="0" role="region" aria-label="Who answers in each layout" v-html="data.front" />
+      <div class="points">
+        <div>
+          <h3>Nothing to rewrite first</h3>
+          <p>A route that isn’t translated goes to PHP by itself. Your packages keep working there.</p>
+        </div>
+        <div>
+          <h3>One login</h3>
+          <p>
+            Where PHP answers some of the pages, the session, the CSRF token and flash messages are PHP’s in
+            every layout.
+          </p>
+        </div>
+        <div>
+          <h3>Checked before PHP</h3>
+          <p>
+            Malformed requests, oversized forms and uploads to routes you didn’t list stop in front. This narrows
+            the attack surface that reaches PHP. <a href="/docs/bridge#the-check-before-php">What it checks, and its limits</a>
+          </p>
+        </div>
+      </div>
+      <p><a href="/docs/getting-started#run-the-apps-together">Run the apps together</a></p>
     </section>
 
     <section id="install" class="install">
@@ -83,7 +113,8 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
         <h3>Convert</h3>
         <p class="note" v-html="data.convertNote" />
         <p>
-          Turn the PHP app into a Laravel Rust or Laravel Go app. The generator reads its routes, types,
+          Generate the Laravel Rust or Laravel Go app that goes in front. It is written by rules, with no
+          LLM involved. The generator reads its routes, types,
           models and database schema, and writes source code and a report. Routes it can’t translate in
           full stay in PHP, and
           <a href="/docs/getting-started#run-the-apps-together">the apps run together</a> as one site.
@@ -98,6 +129,19 @@ const sample = computed(() => data.samples.find((s) => s.id === activeCase.value
 
     <section class="sample">
       <h2>What the generator writes</h2>
+      <figure class="cognates">
+        <figcaption>
+          <strong>cognate</strong>, <em>adjective</em>. Of words in different languages: descended from
+          the same source.
+        </figcaption>
+        <dl>
+          <div v-for="row in data.cognates" :key="row.lang">
+            <dt>{{ row.name }}</dt>
+            <dd><code><span v-for="([text, word], i) in row.parts" :key="i" :class="word && `word-${word}`">{{ text }}</span></code></dd>
+          </div>
+        </dl>
+        <p>Part of one query in a sample app, and what the generator wrote for it.</p>
+      </figure>
       <p class="intro">
         Real output for two small methods, taken from the files the project’s tests compare byte for byte.
       </p>

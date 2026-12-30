@@ -1,5 +1,5 @@
 // What the site takes from the main README, so that the two never say different things: the version,
-// the links, the status, the install commands and the note that opens "2. Convert".
+// the links, the status, the layouts, the install commands and the note that opens "2. Convert".
 import fs from 'node:fs'
 import path from 'node:path'
 import { repo } from './pages.mjs'
@@ -24,6 +24,7 @@ export function readme() {
     links,
     version: find('the install command', /cargo install --locked cargo-cognate --version (\S+)/),
     status: find('the status', /^> \*\*Status: (?:.+?)\*\* (.+)$/m),
+    front: find('the table of what stands in front', /^(\| In front \|.*(?:\n\|.*)+)/m),
     install: find('"Install"', /^## Install\n\n([\s\S]+?)\n\n(?=## )/m),
     // Its links are README anchors: keep their text only.
     note: find('the note that opens "2. Convert"', /^## 2\. Convert\n\n> (.+)$/m).replace(/\[([^\]]+)\]\(#[^)]*\)/g, '$1'),

@@ -44,7 +44,7 @@ const samples = [
   { id: 'destroy', files: notes, php: 'public function destroy(', rust: 'pub async fn destroy(', go: 'func NoteControllerDestroy(' },
 ]
 
-// The hero's three lines: [text, which of the shared words it is].
+// Three lines of the same query: [text, which of the shared words it is].
 const cognates = [
   { lang: 'php', name: 'PHP', parts: [['->'], ['orderByDesc', 1], ["('"], ['id', 2], ["')->"], ['limit', 3], ['(10)']] },
   { lang: 'rust', name: 'Rust', parts: [['.'], ['order_by', 1], ['(Post::'], ['id', 2], ['.'], ['desc', 1], ['()).'], ['limit', 3], ['(10)']] },
@@ -60,13 +60,14 @@ export default {
   async load() {
     const { markdown } = globalThis.VITEPRESS_CONFIG
     const md = await createMarkdownRenderer(repo, markdown, '/')
-    const { status, install, note } = readme()
+    const { status, front, install, note } = readme()
     const table = read('docs/coverage.md').match(/^\| \| Laravel Rust .*(?:\n\|.*)+/m)
     if (!table) throw new Error('docs/coverage.md: the table is gone')
     const env = { cleanUrls: true }
     return {
       cognates,
       status: md.renderInline(status, env),
+      front: md.render(front, env),
       install: md.render(install, env),
       convertNote: md.renderInline(note, env),
       coverage: md.render(table[0].replace(/\]\((?=[a-z-]+\.md)/g, '](/docs/'), env),
