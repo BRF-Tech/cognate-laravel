@@ -12,8 +12,13 @@
 //! start: the sessions go to an encrypted cookie, and the cache to this app's own table. So does `redis`
 //! without a `REDIS_URL`: laravel-rust doesn't read PHP's `REDIS_HOST`, and would use another server. The
 //! translated code's `Cache::` isn't part of this: it uses PHP's store as PHP does.
+//!
+//! The session's cookie has a name of its own too: a browser sends every app of a host all of its cookies,
+//! and the last answer replaces the one of a name. With the driver `file` the sessions are in
+//! `storage/framework/cognate_sessions`, as each app deletes what it takes for expired in its directory.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use laravel::config::Config;
 use laravel::config::cache::StoreConfig;
@@ -22,6 +27,9 @@ use laravel::config::session::Driver;
 use laravel::db::Transaction;
 
 const SESSION_TABLE: &str = "cognate_sessions";
+const SESSION_COOKIE: &str = "app_rust_session";
+/// Under the base path, beside the `sessions` PHP and laravel-rust have.
+const SESSION_FILES: &str = "storage/framework/cognate_sessions";
 const CACHE_TABLE: &str = "cognate_cache";
 const CACHE_LOCK_TABLE: &str = "cognate_cache_locks";
 
@@ -37,6 +45,7 @@ pub fn configure(config: &mut Config, redis: bool) {
 
     let session = &mut config.session;
     SESSION_TABLE.clone_into(&mut session.table);
+    session.files = SESSION_FILES.into();
     let kept = match &session.driver {
         Driver::Cookie | Driver::Memory => true,
         Driver::Database => {
@@ -44,7 +53,13 @@ pub fn configure(config: &mut Config, redis: bool) {
             SESSIONS
         }
         Driver::File => SESSIONS,
-        Driver::Redis => SESSIONS && redis,
+        Driver::Redis => {
+            // `SESSION_CONNECTION` may name one of PHP's, and laravel-rust has these two.
+            session
+                .connection
+                .take_if(|name| !matches!(name.as_str(), "default" | "cache"));
+            SESSIONS && redis
+        }
         Driver::Custom(_) => false,
     };
     if !kept {
@@ -117,6 +132,76 @@ pub fn configure(config: &mut Config, redis: bool) {
         .extend(notes);
 }
 
+/// The name of this app's session cookie: `COGNATE_SESSION_COOKIE` as it is, or `SESSION_COOKIE` where it
+/// isn't PHP's name, which PHP's `.env` may set. PHP makes its own name of `APP_NAME`, and that may be this
+/// app's too.
+///
+/// `now`: the name PHP's cookie has now, where it is known ([`ask_php`]). It counts before the one php-facts read.
+pub fn session_cookie(env: impl Fn(&str) -> Option<String>, now: Option<&str>) -> String {
+    let named = |name| env(name).filter(|value| !value.is_empty());
+    if let Some(name) = named("COGNATE_SESSION_COOKIE") {
+        return name;
+    }
+    let app_name = named("APP_NAME").map(|name| name + "session");
+    let set = named("SESSION_COOKIE");
+    let choose = |now: Option<&str>| {
+        let set = set
+            .as_deref()
+            .filter(|name| Some(*name) != PHP_SESSION_COOKIE && Some(*name) != now);
+        if let Some(name) = set {
+            return name.to_owned();
+        }
+        let mut own = SESSION_COOKIE.to_owned();
+        while [PHP_SESSION_COOKIE, app_name.as_deref(), now]
+            .into_iter()
+            .flatten()
+            .any(|php| alike(php, &own))
+        {
+            own.push_str("_cognate");
+        }
+        own
+    };
+    let name = choose(None);
+    let other = choose(now);
+    if name == other {
+        return name;
+    }
+    NOTES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(format!(
+            "cognate: PHP's session cookie is `{}` now, which is like this app's `{name}`, so this app's is `{other}`. php-facts read another name: run it again and generate again.",
+            now.unwrap_or_default()
+        ));
+    other
+}
+
+static PHP_NOW: OnceLock<String> = OnceLock::new();
+
+/// The name of PHP's session cookie, as `ask` got it from PHP when this app started to serve.
+pub fn ask_php(ask: impl FnOnce(&laravel::config::Env) -> Option<String>) {
+    if crate::php_tables::command() == "serve"
+        && let Some(name) = ask(&laravel::config::Env::from_process())
+    {
+        let _ = PHP_NOW.set(name);
+    }
+}
+
+pub(crate) fn php_now() -> Option<&'static str> {
+    PHP_NOW.get().map(String::as_str)
+}
+
+/// Laravel's versions write `App Rust` in several ways: `app_rust_session`, `app-rust-session`.
+fn alike(a: &str, b: &str) -> bool {
+    let letters = |name: &str| {
+        name.chars()
+            .filter(char::is_ascii_alphanumeric)
+            .collect::<String>()
+            .to_ascii_lowercase()
+    };
+    letters(a) == letters(b)
+}
+
 /// `LOG_CHANNEL` for laravel-rust, where PHP's `.env` names a channel it doesn't have: a new Laravel
 /// application's is `stack`, which stops the start.
 pub fn log_channel() -> Option<(&'static str, String)> {
@@ -162,6 +247,18 @@ fn redis_too() -> &'static str {
     }
 }
 
+/// Whether the program itself runs, and not a test of it.
+static STARTED: AtomicBool = AtomicBool::new(false);
+
+/// `main` says so. `APP_ENV=testing` doesn't: a server may have it too.
+pub fn started() {
+    STARTED.store(true, Ordering::Relaxed);
+}
+
+pub(crate) fn runs() -> bool {
+    STARTED.load(Ordering::Relaxed)
+}
+
 /// Stops the start where a table of this app's own that it would use isn't there, and a `cache:clear`
 /// that would take PHP's keys.
 pub async fn ready() -> laravel::Result<()> {
@@ -179,7 +276,7 @@ pub async fn ready() -> laravel::Result<()> {
         return named.iter().try_for_each(|name| clears(name));
     }
     // A test makes the tables it needs.
-    if config.app.env.as_str() == "testing" {
+    if !runs() {
         return Ok(());
     }
     let signals = matches!(
@@ -276,3 +373,5 @@ const JOBS: bool = true;
 const REDIS: bool = true;
 /// The key of the user model is text.
 const TEXT_USERS: bool = false;
+/// The PHP app's session cookie (`config('session.cookie')`), where php-facts has it.
+pub(crate) const PHP_SESSION_COOKIE: Option<&str> = Some("laravel-session");

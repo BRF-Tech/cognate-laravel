@@ -1206,6 +1206,58 @@ impl hyper::body::Body for Pieces {
     }
 }
 
+/// A connection that breaks once PHP has the forward: PHP may have run it, so it isn't sent again. (hyper
+/// repeats only a request it hasn't begun to write.)
+#[tokio::test]
+async fn a_forward_php_has_read_isnt_sent_again() {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    // The connection each request came on.
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let requests = Arc::clone(&seen);
+    tokio::spawn(async move {
+        let mut connections = 0;
+        loop {
+            let connection = connections;
+            connections += 1;
+            let (stream, _) = listener.accept().await.unwrap();
+            let requests = Arc::clone(&requests);
+            tokio::spawn(async move {
+                let mut stream = BufReader::new(stream);
+                loop {
+                    let mut line = String::new();
+                    while line != "\r\n" {
+                        line.clear();
+                        if stream.read_line(&mut line).await.unwrap_or(0) == 0 {
+                            return;
+                        }
+                    }
+                    let count = {
+                        let mut requests = requests.lock().unwrap();
+                        requests.push(connection);
+                        requests.len()
+                    };
+                    if count > 1 {
+                        return;
+                    }
+                    let answer = b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n";
+                    stream.write_all(answer).await.unwrap();
+                }
+            });
+        }
+    });
+    let bridge = bridge(&url);
+    // The first answer isn't signed, which is an error too, but its connection is kept.
+    for _ in 0..2 {
+        let get = send(request("GET", "/panel"), body(b""));
+        assert!(bridge.forward(get).await.is_err());
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(*seen.lock().unwrap(), [0, 0]);
+}
+
 /// Chunks of 100 bytes, and how many were read.
 struct Counted {
     chunks: usize,

@@ -28,7 +28,7 @@ use crate::error::BridgeError;
 /// | `COGNATE_BRIDGE_GUARD` | PHP's first allowed guard | the guard `PhpUser` asks about |
 /// | `COGNATE_BRIDGE_BOOT_CHECK` | `true` | check `/health` when the app boots |
 /// | `COGNATE_BRIDGE_POOL` | `true` | keep connections to PHP open between calls |
-/// | `COGNATE_BRIDGE_POOL_IDLE_TIMEOUT` | `20` | seconds an idle connection stays open |
+/// | `COGNATE_BRIDGE_POOL_IDLE_TIMEOUT` | `4` | seconds an idle connection stays open |
 /// | `COGNATE_BRIDGE_FORWARD` | none | comma-separated path prefixes forwarded to PHP, such as `/admin,/livewire` |
 /// | `COGNATE_BRIDGE_FORWARD_MAX_BODY` | `67108864` | bytes of a forwarded request's body |
 /// | `COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY` | `32` | forwarded requests in flight at once |
@@ -100,7 +100,7 @@ impl Default for BridgeConfig {
             guard: None,
             boot_check: true,
             pool: true,
-            pool_idle_timeout: Duration::from_secs(20),
+            pool_idle_timeout: Duration::from_secs(4),
             forward: Vec::new(),
             forward_routes: Vec::new(),
             forward_guard: crate::forward_guard::ForwardGuard::default(),

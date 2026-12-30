@@ -200,21 +200,36 @@ final class SessionLogin
     /**
      * Logs `remembered()`'s user in, as the first `auth()->user()` of a request does
      * (`SessionGuard::updateSession()`, `fireLoginEvent()`): the session gets the user, another ID and
-     * another token, the old one is gone, and Login fires. AuthenticateSession, where the `web` group has
-     * it, then keeps the password hash, if the user has one. `$token` is the one `keep()` told.
+     * another token, the old one is gone, and Login fires. Laravel's guard keeps the password hash of a user
+     * who has one in a session without any (`loginKeepsHash()`), and AuthenticateSession, where the `web`
+     * group has it, does so afterwards. `$token` is the one `keep()` told.
      */
     public function enter(Store $store, string $name, SessionGuard $guard, Authenticatable $user, ?string $token = null): void
     {
         $store->put($guard->getName(), $user->getAuthIdentifier());
         $store->regenerate(true);
+        $password = (string) $user->getAuthPassword();
+        if ($password && ! $store->has('password_hash_'.$name) && self::loginKeepsHash($this->app->make('app')->version())) {
+            $store->put('password_hash_'.$name, self::hashOf($guard, $password));
+        }
         $guard->getDispatcher()?->dispatch(new Login($name, $user, true));
         if ($token !== null) {
             $store->put('_token', $token);
         }
-        $password = (string) $user->getAuthPassword();
         if ($password && $this->checksPassword() === true) {
             $store->put('password_hash_'.$name, self::hashOf($guard, $password));
         }
+    }
+
+    /**
+     * Whether this Laravel's guard keeps the password hash when a remember-me cookie logs its user in:
+     * 13.50.0 and later, and 12.79.0 and later of Laravel 12. It is the Laravel that runs here, not the one
+     * the facts were collected with: PHP writes this session.
+     */
+    public static function loginKeepsHash(string $laravel): bool
+    {
+        return version_compare($laravel, '13.50.0', '>=')
+            || (version_compare($laravel, '12.79.0', '>=') && version_compare($laravel, '13.0.0-dev', '<'));
     }
 
     /**

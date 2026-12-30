@@ -395,14 +395,21 @@ pub fn first_refusal(app: &App, rules: &str) -> String {
         .replace("            // cognate: refused\n", &told(true))
 }
 
-/// `cognate/cognate-diff.toml`'s `[[ignore]]` of the app's own session cookie, when the app sends
-/// PHP's session cookie too.
+/// `cognate/cognate-diff.toml` about the app's own session cookie: an `[[ignore]]` when the app sends PHP's
+/// session cookie too, else the name it is compared under.
 pub fn diff_ignore(app: &App) -> String {
+    let cookie = app.own_session_cookie(RUST_SESSION_COOKIE);
     if !php_session_used(app) {
-        return String::new();
+        return if app.routes.web.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "# The app's own session cookie, compared as PHP's (SESSION_COOKIE in .env.example).\ncandidate_session_cookie = \"{cookie}\"\n"
+            )
+        };
     }
     format!(
-        "\n# The generated app's own framework session (laravel-rust's StartSession, SESSION_COOKIE in\n# .env.example) is kept apart from PHP's by design, and PHP never sends its cookie. PHP's\n# session cookie and XSRF-TOKEN, which src/php_session.rs sends on every web response, are\n# compared, through the three named cookie rules only (cookie-attr-case, cookie-attr-order,\n# cookie-clock: docs/diff.md). If you change SESSION_COOKIE, change the path below with it.\n[[ignore]]\npaths = [\"cookie/{RUST_SESSION_COOKIE}\"]\nreason = \"the generated app's own framework session, kept apart from PHP's by design (cognate/report.json known_differences)\"\n"
+        "\n# The generated app's own framework session (laravel-rust's StartSession, SESSION_COOKIE in\n# .env.example) is kept apart from PHP's by design, and PHP never sends its cookie. PHP's\n# session cookie and XSRF-TOKEN, which src/php_session.rs sends on every web response, are\n# compared, through the three named cookie rules only (cookie-attr-case, cookie-attr-order,\n# cookie-clock: docs/diff.md). If you change SESSION_COOKIE, change the path below with it.\n[[ignore]]\npaths = [\"cookie/{cookie}\"]\nreason = \"the generated app's own framework session, kept apart from PHP's by design (cognate/report.json known_differences)\"\n"
     )
 }
 
@@ -411,10 +418,11 @@ pub fn known_differences(app: &App) -> Vec<KnownDifference> {
     if !php_session_used(app) {
         return Vec::new();
     }
+    let cookie = app.own_session_cookie(RUST_SESSION_COOKIE);
     vec![
         KnownDifference {
-            what: format!("an extra Set-Cookie {RUST_SESSION_COOKIE} that PHP doesn't send"),
-            path: format!("cookie/{RUST_SESSION_COOKIE}"),
+            what: format!("an extra Set-Cookie {cookie} that PHP doesn't send"),
+            path: format!("cookie/{cookie}"),
             diff: "ignored".to_owned(),
             why: "the target's own framework session (laravel-rust's StartSession), kept apart from PHP's session by design; PHP's session cookie and XSRF-TOKEN are sent (src/php_session.rs) and compared, through the named cookie rules only".to_owned(),
         },

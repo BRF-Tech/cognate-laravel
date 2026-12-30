@@ -99,6 +99,8 @@ pub struct App {
     /// The app's Laravel major, when the facts name it: PHP's `isJson()` differs between majors
     /// (`src/http/php_input.rs`).
     pub laravel_major: Option<u64>,
+    /// What the app's Laravel answers in another way since a release of its major.
+    pub laravel_rules: crate::laravel_rules::LaravelRules,
     /// How the app's PHP versions round a float; `None` when they don't settle it and nothing
     /// rounds (`src/php_round.rs`).
     pub rounding: Option<crate::php_range::Rounding>,
@@ -137,16 +139,6 @@ pub struct App {
 }
 
 impl App {
-    /// The name the generated app's own session cookie has without `SESSION_COOKIE`: PHP's, so that a
-    /// client sees no other name once PHP answers nothing. `None` beside the bridge, where PHP's
-    /// session stays PHP's and a second cookie of its name would end it.
-    pub fn own_session_cookie(&self) -> Option<&str> {
-        if self.bridge.is_used() {
-            return None;
-        }
-        self.http.session_cookie.as_deref()
-    }
-
     /// The app as the Laravel Rust target registers its routes: [`App::rust_order`]'s route lists
     /// and dispatchers in place of the plain ones.
     pub fn in_php_order(&self) -> App {
@@ -160,6 +152,21 @@ impl App {
         app.session_stops = self.rust_order.session_stops.clone();
         app.validates_first = self.rust_order.validates_first.clone();
         app
+    }
+
+    /// The generated app's name for its own session cookie, `default` unless PHP's is like it. The templates
+    /// decide the same (`own_stores.rs` `session_cookie`, `php/stores.go` `OwnSessionCookie`).
+    pub fn own_session_cookie(&self, default: &str) -> String {
+        let letters = |name: &str| {
+            name.chars()
+                .filter(char::is_ascii_alphanumeric)
+                .collect::<String>()
+                .to_ascii_lowercase()
+        };
+        match &self.http.session_cookie {
+            Some(name) if letters(name) == letters(default) => format!("{default}_cognate"),
+            _ => default.to_owned(),
+        }
     }
 }
 
@@ -176,6 +183,8 @@ pub struct HttpSettings {
     pub home: String,
     /// `config('session.cookie')`: the name of the PHP app's session cookie, where php-facts has it.
     pub session_cookie: Option<String>,
+    /// The paths `php artisan down` leaves open; empty where php-facts doesn't have them.
+    pub down_except: Vec<String>,
     /// The input the app leaves out of `TrimStrings` ([`TRIM_EXCEPT`] aside), as `Str::is()` takes it.
     pub trim_except: Vec<String>,
     /// The input the app keeps out of the session ([`DONT_FLASH`] aside), by name or by dotted path.
@@ -196,6 +205,7 @@ impl Default for HttpSettings {
             login: None,
             home: "/".to_owned(),
             session_cookie: None,
+            down_except: Vec::new(),
             trim_except: Vec::new(),
             dont_flash: Vec::new(),
         }
@@ -618,6 +628,8 @@ pub struct ServedDisk {
     /// The app's Laravel refuses an `expires` that isn't a string, where earlier releases compare
     /// it to the time.
     pub expires_must_be_text: bool,
+    /// The app's Laravel takes one `expires` of digits alone, and refuses any other.
+    pub expires_once: bool,
 }
 
 /// A `Route::redirect('/from', '/to', $status)` route: its handler answers as PHP's

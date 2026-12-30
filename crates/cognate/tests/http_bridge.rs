@@ -639,3 +639,38 @@ async fn the_user_is_found_from_the_php_session_cookie_only() {
         "no PHP session cookie, no call"
     );
 }
+
+/// An app asks from its `main`, before it has a runtime.
+#[cfg(feature = "laravel")]
+#[tokio::test(flavor = "multi_thread")]
+async fn the_name_of_phps_session_cookie_is_asked_before_the_app_starts() {
+    let (_server, url) = tcp_server().await;
+    let closed = "http://127.0.0.1:1".to_owned();
+    for (url, more, name) in [
+        (Some(&url), None, Some("php_session")),
+        (
+            Some(&url),
+            Some(("COGNATE_BRIDGE_SESSION_COOKIE", "named")),
+            Some("named"),
+        ),
+        (
+            Some(&url),
+            Some(("COGNATE_BRIDGE_BOOT_CHECK", "false")),
+            None,
+        ),
+        (Some(&closed), None, None),
+        (None, None, None),
+    ] {
+        let env: laravel::config::Env = [("APP_KEY", APP_KEY)]
+            .into_iter()
+            .chain(url.map(|url| ("COGNATE_BRIDGE_URL", url.as_str())))
+            .chain(more)
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect();
+        let asked = std::thread::spawn(move || cognate::php_session_cookie(&env));
+        let asked = tokio::task::spawn_blocking(move || asked.join().unwrap())
+            .await
+            .unwrap();
+        assert_eq!(asked.as_deref(), name, "{url:?} {more:?}");
+    }
+}

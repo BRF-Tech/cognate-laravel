@@ -7,6 +7,8 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"slices"
+	"sync/atomic"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 	"go.laravel.com/config"
@@ -63,21 +65,26 @@ var SessionKeys, FlashedKeys []string
 // after PhpSession returns. Never suppress an existing session's refresh.
 type quietKey struct{}
 
+// sameName is whether the log has it that PHP's session cookie has this app's name.
+var sameName atomic.Bool
+
 func quietSession(s *session.Session, before, token string) bool {
 	return before != "" && before == s.ID() && token == s.Token() && len(s.All()) == 0 && len(s.ErrorBags()) == 0
 }
 
 var QuietSessionCookie = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 	name := config.From(r).Session.Cookie
-	if _, err := r.Cookie(name); err != http.ErrNoCookie {
-		return next(r)
-	}
+	_, err := r.Cookie(name)
 	var quiet bool
 	res := next(r.WithContext(context.WithValue(r.Context(), quietKey{}, &quiet)))
-	if quiet {
-		attached := res.Cookies()
+	quiet = quiet && err == http.ErrNoCookie
+	attached := res.Cookies()
+	// StartSession's has no path yet, and PHP's always has one. PHP may have changed the name since this request's
+	// touch: what this answer has of PHP's decides first.
+	phps := slices.ContainsFunc(attached, func(c *http.Cookie) bool { return c.Name == name && c.Path != "" })
+	if quiet || phps || !php.CookieApart(name) {
 		for i, c := range attached {
-			if c.Name == name && c.MaxAge >= 0 {
+			if c.Name == name && c.MaxAge >= 0 && c.Path == "" {
 				// As in php.SendCookies, net/http omits a cookie without a name.
 				attached[i] = &http.Cookie{}
 			}
@@ -151,6 +158,14 @@ func (PhpSession) Handle(r *web.Request, next web.Next) *web.Response {
 	touched, err := Client.SessionTouchUser(r, r.Cookies(), previous, peek, bridge.VisitorOf(r), ask)
 	if err != nil {
 		return web.Fail(err)
+	}
+	// The app chooses the name of its own cookie when it starts, and PHP may not have answered then. PHP's is the one
+	// the browser gets: this app's own session lasts one request beside it.
+	if touched.Config != nil {
+		php.PHPsCookie.Store(&touched.Config.Cookie)
+		if touched.Config.Cookie == config.From(r).Session.Cookie && !sameName.Swap(true) {
+			log.Printf("cognate-go: PHP's session cookie is `%s`, which is this app's name too, so this app sends none of its own. Started while PHP runs it takes another name, unless COGNATE_SESSION_COOKIE names it", touched.Config.Cookie)
+		}
 	}
 	// PHP found nothing to hold the session for, and has saved it. An older bridge package never does.
 	left.held = writes || stops && !touched.Released

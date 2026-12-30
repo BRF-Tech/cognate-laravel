@@ -152,6 +152,7 @@ pub fn analyze(facts: &Facts) -> Served {
                     expires_fallback: rules.expires_fallback,
                     signature_must_be_text: rules.signature_must_be_text,
                     expires_must_be_text: rules.expires_must_be_text,
+                    expires_once: rules.expires_once,
                 });
             }
             Err((file, why)) => {
@@ -313,6 +314,8 @@ struct Rules {
     signature_must_be_text: bool,
     /// `signatureHasNotExpired()` refuses an `expires` that isn't a string.
     expires_must_be_text: bool,
+    /// `signatureHasNotExpired()` takes one `expires` of digits alone.
+    expires_once: bool,
     evidence: String,
 }
 
@@ -321,11 +324,13 @@ impl Rules {
     fn of(serve: &str, url: &str) -> Self {
         let upload_from_input = serve.contains("$request->boolean('upload')");
         let expires_fallback = url.contains("HeaderUtils::parseQuery");
+        let expires_once = url.contains("ctype_digit($expirations[0])");
         Self {
             upload_from_input,
             expires_fallback,
             signature_must_be_text: url.contains("! is_string($signature)"),
             expires_must_be_text: url.contains("! is_string($expires)"),
+            expires_once,
             evidence: format!(
                 "the app's vendor/laravel/framework reads `upload` from {} and {} `expires` in the raw query string",
                 if upload_from_input {
@@ -333,7 +338,9 @@ impl Rules {
                 } else {
                     "the query string"
                 },
-                if expires_fallback {
+                if expires_once {
+                    "takes only one"
+                } else if expires_fallback {
                     "falls back to"
                 } else {
                     "doesn't fall back to"
@@ -353,6 +360,7 @@ impl Rules {
                 expires_fallback: true,
                 signature_must_be_text: true,
                 expires_must_be_text: true,
+                expires_once: crate::laravel_rules::read(facts.laravel_version.as_deref()).0.expires_once,
                 evidence: "no vendor/laravel/framework to read: Laravel 13.45's rules (`upload` from the query string, `expires` falling back to the raw query string)".to_owned(),
             },
         }
@@ -362,6 +370,25 @@ impl Rules {
 #[cfg(test)]
 mod tests {
     use super::Rules;
+
+    #[test]
+    fn expires_is_read_as_the_apps_laravel_reads_it() {
+        // Laravel 13.49 and 13.50.
+        for (url, once) in [
+            (
+                "HeaderUtils::parseQuery($parameter); if ($expires !== null && ! is_string($expires)) {",
+                false,
+            ),
+            (
+                "if (count($expirations) > 1 || ! is_string($expirations[0]) || ! ctype_digit($expirations[0])) {",
+                true,
+            ),
+        ] {
+            let rules = Rules::of("", url);
+            assert_eq!((rules.expires_once, rules.expires_fallback), (once, !once));
+            assert_eq!(rules.evidence.contains("takes only one"), once);
+        }
+    }
 
     #[test]
     fn an_array_in_a_signed_url_is_read_as_the_apps_laravel_reads_it() {

@@ -73,7 +73,7 @@ async fn cors_answers_as_the_apps_config_says(app: laravel::Application) {
     }
 }
 
-/// PHP adds neither security header, and the session's cookie has the PHP app's name.
+/// PHP adds neither security header. The app's session isn't PHP's, and neither is its cookie's name.
 #[laravel::test(app = production)]
 async fn a_page_has_phps_headers_and_session_cookie(app: laravel::Application) {
     let response = app.request(Method::GET, "/flash/input").await;
@@ -86,5 +86,54 @@ async fn a_page_has_phps_headers_and_session_cookie(app: laravel::Application) {
         .iter()
         .map(|v| v.to_str().unwrap().split('=').next().unwrap())
         .collect();
-    assert!(cookies.contains(&"harbour-session"), "{cookies:?}");
+    assert!(
+        cookies.contains(&"app_rust_session") && !cookies.contains(&"harbour-session"),
+        "{cookies:?}"
+    );
+}
+
+/// The file `php artisan down` writes, which the test below names.
+fn down_file() -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("cognate-down-{}", std::process::id()))
+}
+
+fn may_close() -> laravel::Application {
+    crate::routes_app(&[("COGNATE_DOWN_FILE", down_file().to_str().unwrap())])
+}
+
+/// `php artisan down` closes this app too, until `php artisan up`.
+#[laravel::test(app = may_close)]
+async fn artisan_down_closes_the_app(app: laravel::Application) {
+    let ask = async |path: &str| {
+        app.request(Method::GET, path)
+            .header("accept", "application/json")
+            .await
+    };
+    let _ = std::fs::remove_file(down_file());
+    // Open, the page redirects back.
+    assert_eq!(ask("/flash/input").await.status().as_u16(), 302);
+    let down = r#"{"except":["elsewhere","flash/*"],"redirect":null,"retry":60,"refresh":15,"secret":null,"status":503,"template":null}"#;
+    std::fs::write(down_file(), down).unwrap();
+    let closed = ask("/flash/input").await;
+    assert_eq!(closed.status().as_u16(), 503);
+    assert_eq!(closed.header("retry-after"), Some("60"));
+    assert_eq!(closed.header("refresh"), Some("15"));
+    assert!(closed.text().contains("Service Unavailable"), "{}", closed.text());
+    // A path PHP leaves open too, which no route has. The file alone opens none.
+    assert_eq!(ask("/elsewhere").await.status().as_u16(), 404);
+    std::fs::write(down_file(), r#"{"status":500,"template":"<p>Back soon</p>"}"#).unwrap();
+    let page = app
+        .request(Method::GET, "/flash/input")
+        .header("accept", "text/html")
+        .await;
+    assert_eq!((page.status().as_u16(), page.text().as_str()), (500, "<p>Back soon</p>"));
+    // PHP has no page for a request that expects JSON.
+    let json = ask("/flash/input").await;
+    assert_eq!(json.status().as_u16(), 500);
+    assert!(!json.text().contains("Back soon"), "{}", json.text());
+    // One that can't be read closes the app as well.
+    std::fs::write(down_file(), "{").unwrap();
+    assert_eq!(ask("/flash/input").await.status().as_u16(), 503);
+    std::fs::remove_file(down_file()).unwrap();
+    assert_eq!(ask("/flash/input").await.status().as_u16(), 302);
 }

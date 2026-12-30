@@ -15,6 +15,7 @@ pub mod php_round;
 pub mod php_rt;
 pub mod app_code;
 pub mod clock;
+pub mod down;
 pub mod route_check;
 pub mod errors;
 pub mod own_stores;

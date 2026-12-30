@@ -37,6 +37,25 @@ namespace Illuminate\Foundation\Http\Middleware {
         }
     }
 
+    class PreventRequestsDuringMaintenance
+    {
+        protected $except = [];
+
+        protected static $neverPrevent = [];
+
+        public function handle($request, $next) {}
+
+        public function getExcludedPaths()
+        {
+            return array_merge($this->except, static::$neverPrevent);
+        }
+
+        public static function except($uris): void
+        {
+            static::$neverPrevent = array_merge(static::$neverPrevent, (array) $uris);
+        }
+    }
+
     class ConvertEmptyStringsToNull
     {
         protected static $skipCallbacks = [];

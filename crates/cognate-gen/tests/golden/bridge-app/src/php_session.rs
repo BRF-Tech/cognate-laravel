@@ -385,6 +385,33 @@ struct XsrfDue;
 #[derive(Clone, Copy)]
 struct PhpOnly;
 
+/// How many of a response's cookies [`php_session`] sent under the name of this app's own.
+#[derive(Clone, Copy)]
+struct OfPhp(usize);
+
+/// The name of PHP's session cookie, as the last touch gave it.
+static PHP_NAME: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
+
+/// Whether this app may send a session cookie of its own: never before PHP has said how its own is called.
+/// It would replace PHP's in the browser if that is the name.
+fn apart(name: &str) -> bool {
+    let touched = PHP_NAME.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let php = touched.as_deref().or_else(|| crate::own_stores::php_now());
+    php.is_some_and(|php| php != name)
+}
+
+/// Keeps PHP's name, and tells whether it is another one than before.
+fn php_named(name: &str) -> bool {
+    let known = |now: &Option<String>| now.as_deref() == Some(name);
+    if known(&PHP_NAME.read().unwrap_or_else(std::sync::PoisonError::into_inner)) {
+        return false;
+    }
+    let mut now = PHP_NAME.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let new = !known(&now);
+    *now = Some(name.to_owned());
+    new
+}
+
 /// Run outside StartSession: it adds the local cookie on the way out, after php_session.
 #[middleware]
 pub async fn quiet_session_cookie(request: Request, next: Next) -> laravel::Result<Response> {
@@ -397,6 +424,12 @@ pub async fn quiet_session_cookie(request: Request, next: Next) -> laravel::Resu
         && session.get::<Vec<String>>("_flash.old").is_none_or(|keys| keys.is_empty())
     {
         take_cookie(&mut response, &name);
+    }
+    let of_php = response.extensions_mut().remove::<OfPhp>().map_or(0, |of| of.0);
+    // PHP may have changed the name since this request's touch: what this answer has of PHP's decides first.
+    if (of_php > 0 || !apart(&name)) && named(&response, &name) > of_php {
+        // StartSession adds it after PHP's.
+        take_last_cookie(&mut response, &name);
     }
     Ok(response)
 }
@@ -443,6 +476,17 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
     let touched = bridge
         .session_touch_user(&cookies, previous.clone(), peek, visitor.clone(), ask)
         .await?;
+    // The app chooses the name of its own cookie when it starts, and PHP may not have answered then. PHP's is the
+    // one the browser gets: this app's own session lasts one request beside it.
+    let own_name = laravel::config().session.cookie.clone();
+    if let Some(settings) = &touched.config
+        && php_named(&settings.cookie)
+        && settings.cookie == own_name
+    {
+        eprintln!(
+            "cognate: PHP's session cookie is `{own_name}`, which is this app's name too, so this app sends none of its own. Started while PHP runs it takes another name, unless COGNATE_SESSION_COOKIE names it or COGNATE_BRIDGE_BOOT_CHECK=false."
+        );
+    }
     // PHP found nothing to hold the session for, and has saved it. An older bridge package never does.
     let held = writes || (held && !touched.released);
     let mut unread = None;
@@ -676,8 +720,10 @@ pub async fn php_session(mut request: Request, next: Next) -> laravel::Result<Re
         settings.http_only,
     );
     append(&mut response, &session)?;
+    let of_php = OfPhp(named(&response, &own_name));
+    response.extensions_mut().insert(of_php);
     if let Some((before, store)) = local
-        && settings.cookie != laravel::config().session.cookie
+        && settings.cookie != own_name
         && store.id() == before
         && php_only(&store.all(), mirrored.as_deref().unwrap_or(&token))
     {
@@ -1469,13 +1515,32 @@ fn name_session(request: &mut Request, name: &str, id: &str) -> laravel::Result<
     Ok(())
 }
 
-/// Takes the response's `Set-Cookie` of `name` out, and gives its value.
-fn take_cookie(response: &mut Response, name: &str) -> Option<String> {
+/// Where the response's `Set-Cookie`s of `name` are among all of them.
+fn cookies_named(response: &Response, name: &str) -> Vec<usize> {
     let prefix = format!("{name}=");
+    let all = response.headers().get_all(SET_COOKIE).iter().enumerate();
+    all.filter(|(_, v)| v.to_str().is_ok_and(|v| v.starts_with(&prefix)))
+        .map(|(at, _)| at)
+        .collect()
+}
+
+fn named(response: &Response, name: &str) -> usize {
+    cookies_named(response, name).len()
+}
+
+/// Takes the response's first `Set-Cookie` of `name` out, and gives its value.
+fn take_cookie(response: &mut Response, name: &str) -> Option<String> {
+    let at = *cookies_named(response, name).first()?;
+    take_cookie_at(response, name, at)
+}
+
+fn take_last_cookie(response: &mut Response, name: &str) -> Option<String> {
+    let at = *cookies_named(response, name).last()?;
+    take_cookie_at(response, name, at)
+}
+
+fn take_cookie_at(response: &mut Response, name: &str, at: usize) -> Option<String> {
     let all: Vec<HeaderValue> = response.headers().get_all(SET_COOKIE).iter().cloned().collect();
-    let at = all
-        .iter()
-        .position(|v| v.to_str().is_ok_and(|v| v.starts_with(&prefix)))?;
     let headers = response.headers_mut();
     headers.remove(SET_COOKIE);
     let mut value = None;
@@ -1484,7 +1549,7 @@ fn take_cookie(response: &mut Response, name: &str) -> Option<String> {
             value = v
                 .to_str()
                 .ok()
-                .and_then(|v| v[prefix.len()..].split(';').next())
+                .and_then(|v| v[name.len() + 1..].split(';').next())
                 .map(str::to_owned);
         } else {
             headers.append(SET_COOKIE, v);

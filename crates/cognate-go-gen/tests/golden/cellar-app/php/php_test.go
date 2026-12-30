@@ -496,6 +496,19 @@ func TestSignatureExpiryLikePHP(t *testing.T) {
 			}
 		}
 	}
+	// Laravel 13.50 takes one, of digits alone.
+	for query, want := range map[string]bool{
+		"": true, "a=1&&b": true, "expires=1700000000": true, "expires=1700000000&signature=x": true, "expires=1699999999": false,
+		"expires=99999999999999999999": true, "expires=1700000001&expires=1700000001": false,
+		"expires=1700000001&%65xpires=1700000001": false, "expires[]=1700000001": false, "expires[a]=1700000001&expires=1700000001": false,
+		"expires=": false, "expires": false, "expires=0": false, "expires=%201700000001": false, "expires=1700000001.5": false,
+		"expires=%2B1700000001": false, "expires=never": false,
+	} {
+		disk := ServedDisk{URI: "/storage", ExpiresOnce: true}
+		if got := signatureNotExpired(ctx, disk, query); got != want {
+			t.Errorf("not expired(%q), once = %v; want %v", query, got, want)
+		}
+	}
 	// `upload` as an array is false to FILTER_VALIDATE_BOOLEAN.
 	for query, want := range map[string]bool{"upload[]=1": false, "upload[a]=true": false, "upload=1": true, "upload=no": false} {
 		r := web.NewRequest(httptest.NewRequest(http.MethodGet, "/storage/a.txt?"+query, nil))
@@ -3058,6 +3071,27 @@ func TestTheGeneratedCodesErrorsAnswerPHPsJSON(t *testing.T) {
 	}
 }
 
+// Laravel 13.50 hides a missing model's class and key where APP_DEBUG is off; earlier ones don't.
+func TestAMissingModelIsHiddenSinceLaravel1350(t *testing.T) {
+	hidden, debug := MissingModelHidden, AppDebug
+	t.Cleanup(func() { MissingModelHidden, AppDebug = hidden, debug })
+	r := web.NewRequest(httptest.NewRequest("GET", "/packets/9", nil))
+	const named = `No query results for model [App\Models\Packet] 9`
+	for _, c := range []struct {
+		hidden, debug bool
+		want          string
+	}{{false, false, named}, {false, true, named}, {true, false, "Not Found"}, {true, true, named}} {
+		MissingModelHidden, AppDebug = c.hidden, c.debug
+		missing := ModelNotFound(`App\Models\Packet`, int64(9))
+		if e := Of(r, missing); e.Message != c.want || e.Status != 404 {
+			t.Errorf("hidden %v, debug %v: %d %q, want %q", c.hidden, c.debug, e.Status, e.Message, c.want)
+		}
+		if e := Caught(missing); e.Message != named {
+			t.Errorf("a catch sees %q", e.Message)
+		}
+	}
+}
+
 // php/tests/fixtures/model-not-found.json, which PHP wrote (the example app's ModelNotFoundTest):
 // what Eloquent throws when findOrFail($key), firstOrFail() or refresh() finds no row, as (call,
 // model class, the key's PHP type, the key, message).
@@ -5168,5 +5202,112 @@ func TestIntegersStopAtTheirEnd(t *testing.T) {
 			}()
 			fn()
 		}()
+	}
+}
+
+// TestTheSessionCookieIsTheAppsOwn: PHP's name in PHP's `.env` isn't taken.
+func TestTheSessionCookieIsTheAppsOwn(t *testing.T) {
+	for _, c := range []struct{ name, phps, set, own, want string }{
+		{"Harbour", "harbour-session", "", "", "app_go_session"},
+		{"Harbour", "harbour-session", "harbour-session", "", "app_go_session"},
+		{"Harbour", "harbour-session", "boats", "", "boats"},
+		{"Harbour", "harbour-session", "boats", "harbour-session", "harbour-session"},
+		{"AppGo", "", "", "", "app_go_session_cognate"},
+		{"Harbour", "app_go_session", "app_go_session", "", "app_go_session_cognate"},
+		{"App Go", "app-go-session", "", "", "app_go_session_cognate"},
+	} {
+		t.Setenv("APP_NAME", c.name)
+		t.Setenv("SESSION_COOKIE", c.set)
+		t.Setenv("COGNATE_SESSION_COOKIE", c.own)
+		if got := OwnSessionCookie(config.ReadEnv(t.TempDir()), c.phps, ""); got != c.want {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+}
+
+// TestTheSessionCookieIsntPHPsNow: PHP's name now isn't the one php-facts read.
+func TestTheSessionCookieIsntPHPsNow(t *testing.T) {
+	t.Setenv("APP_NAME", "Harbour")
+	for _, c := range []struct{ set, own, now, want string }{
+		{"", "", "boats-session", "app_go_session"},
+		{"boats-session", "", "boats-session", "app_go_session"},
+		{"", "", "app_go_session", "app_go_session_cognate"},
+		{"harbour-session", "", "app_go_session", "app_go_session_cognate"},
+		{"", "", "app_go_session_cognate", "app_go_session"},
+	} {
+		t.Setenv("SESSION_COOKIE", c.set)
+		t.Setenv("COGNATE_SESSION_COOKIE", c.own)
+		if got := OwnSessionCookie(config.ReadEnv(t.TempDir()), "harbour-session", c.now); got != c.want {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+	// Neither the one php-facts read nor the one PHP has now.
+	t.Setenv("SESSION_COOKIE", "")
+	for _, c := range []struct{ phps, now, want string }{
+		{"app_go_session", "app_go_session_cognate", "app_go_session_cognate_cognate"},
+		{"app_go_session_cognate", "app-go-session", "app_go_session_cognate_cognate"},
+	} {
+		if got := OwnSessionCookie(config.ReadEnv(t.TempDir()), c.phps, c.now); got != c.want {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+}
+
+// TestForeignTablesAreTheWriters: a replica may not have PHP's rows yet, and migrate:fresh would drop its tables.
+func TestForeignTablesAreTheWriters(t *testing.T) {
+	dir := t.TempDir()
+	writer, replica := "sqlite://"+filepath.Join(dir, "writer.sqlite"), "sqlite://"+filepath.Join(dir, "replica.sqlite")
+	for url, php := range map[string]bool{writer: true, replica: false} {
+		conn, err := db.Open(db.Config{URL: url, MaxConnections: 1}, sqlite.Driver)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := conn.Context(t.Context())
+		statements := []string{"create table migrations (id integer primary key, migration text)", "insert into migrations (migration) values ('base')"}
+		if php {
+			statements = append(statements, "insert into migrations (migration) values ('create_boats')")
+		}
+		for _, sql := range statements {
+			if _, err := db.Exec(ctx, sql); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := conn.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conn, err := db.Open(db.Config{URL: writer, ReadHosts: []string{replica}, Sticky: config.NeverSticky}, sqlite.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	if err := foreignTables(conn.Context(t.Context()), []db.Migration{{Name: "base"}}, nil); err == nil || !strings.Contains(err.Error(), "create_boats") {
+		t.Errorf("a row only the writer has: %v", err)
+	}
+}
+
+func TestAWaitForAConnectionEnds(t *testing.T) {
+	wrong := errors.New("no such server")
+	if err := inTime(time.Minute, func() error { return wrong }); err != wrong {
+		t.Errorf("an error at once: %v", err)
+	}
+	answer := make(chan error)
+	defer close(answer)
+	if err := inTime(time.Millisecond, func() error { return <-answer }); err == nil || !strings.Contains(err.Error(), "no connection within 1ms") {
+		t.Errorf("a server that never answers: %v", err)
+	}
+}
+
+// TestSessionsStayOnARedisConnectionTheAppHas: SESSION_CONNECTION may name one of config/database.php's, and
+// Laravel Go has two of its own.
+func TestSessionsStayOnARedisConnectionTheAppHas(t *testing.T) {
+	for named, want := range map[string]string{"": "", "default": "default", "cache": "cache", "visitors": ""} {
+		t.Setenv("SESSION_DRIVER", "redis")
+		t.Setenv("SESSION_CONNECTION", named)
+		cfg := config.FromEnv(config.ReadEnv(t.TempDir()))
+		StoresConfigured(cfg, true, Stores{Sessions: true})
+		if cfg.Session.Driver != "redis" || cfg.Session.Connection != want {
+			t.Errorf("SESSION_CONNECTION=%s: %s on %q", named, cfg.Session.Driver, cfg.Session.Connection)
+		}
 	}
 }

@@ -23,7 +23,7 @@ func StartQueue(app interface {
 	serves := Command(args) == "serve"
 	// `go test` runs its own program, whose flags start so.
 	tested := len(args) > 0 && strings.HasPrefix(args[0], "-test.")
-	if !serves || tested || app.Config().App.Env == config.Testing {
+	if !serves || tested {
 		return
 	}
 	ctx := app.Context(context.Background())

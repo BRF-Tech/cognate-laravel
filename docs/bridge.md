@@ -171,7 +171,7 @@ COGNATE_BRIDGE_URL=unix:///run/php/app.sock  # or http://127.0.0.1:8000
 | `COGNATE_BRIDGE_GUARD` | PHP's first guard | the guard `PhpUser` asks about |
 | `COGNATE_BRIDGE_BOOT_CHECK` | `true` | check `/health` when the app boots |
 | `COGNATE_BRIDGE_POOL` | `true` | keep connections to PHP open and reuse them (HTTP/1.1 keep-alive) |
-| `COGNATE_BRIDGE_POOL_IDLE_TIMEOUT` | `20` | seconds an idle connection stays open; keep it under the PHP server's keep-alive timeout |
+| `COGNATE_BRIDGE_POOL_IDLE_TIMEOUT` | `4` | seconds an idle connection stays open; keep it under the PHP server's keep-alive timeout (Apache's default is 5, nginx's 75) |
 | `COGNATE_BRIDGE_FORWARD` | none | comma-separated path prefixes forwarded to PHP (`http_forward`) |
 | `COGNATE_BRIDGE_FORWARD_MAX_BODY` | `67108864` | bytes of a forwarded request's body, and of one an app behind the connector reads without using it |
 | `COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY` | `32` | forwarded requests in flight, bodies included |
@@ -181,7 +181,8 @@ COGNATE_BRIDGE_URL=unix:///run/php/app.sock  # or http://127.0.0.1:8000
 When the app boots, `PhpBridgeServiceProvider` reads `GET /_cognate-bridge/health`. It stops the app
 when the PHP side speaks another protocol, its schema digest isn't the generated
 `SCHEMA_DIGEST`, `COGNATE_BRIDGE_TIMEOUT` isn't shorter than PHP's `max_execution_time`, or both
-apps use the same session cookie name. When PHP can't be reached yet, the app boots with a
+apps use the same session cookie name. A generated app asks for the name before that and
+[takes another one](generate.md#session-cookie-name). When PHP can't be reached yet, the app boots with a
 warning. Calls then fail with `502` until PHP is up, and PHP still refuses calls from clients of
 another schema (`409 schema_mismatch`), because every generated call sends its digest.
 
@@ -1235,6 +1236,9 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
     compares it, and ends the session. The bridge does the same: the touch logs nobody in and answers an empty
     hash in `password`, which is no user's, and the app asks with `"end": true`; a close logs nobody in.
     Where such a version runs without `AuthenticateSession`, the cookie outlives the password, in PHP and here.
+  - From Laravel 13.50 on (and the 12.x release after 12.78) the guard itself keeps the password hash in the
+    session it logs the user in to, unless the session has one. The bridge does so where that Laravel runs;
+    on an older one only `AuthenticateSession` keeps it.
   - A user without a password is logged in without a password hash in the session, as `AuthenticateSession`
     leaves such a user alone.
   - When the cookie stops being good between the two calls (a changed password, a logout elsewhere), the
@@ -1284,7 +1288,7 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
   (the caller names it when the browser sent no `Referer`; the session has it to lose when `previous` in the body is
   another page). Where the session has one of them it is held as above. Otherwise the touch saves it, as without
   `hold`, and answers `"released": true`: no close follows, so the page is one call. A new session is
-  saved at once too. A visitor whose remember-me cookie logs a user in, or may, stays held. An older bridge package doesn't know the field and holds
+  saved at once too, but not one that has expired: the browser still names it, so PHP would find this page as the one before. A visitor whose remember-me cookie logs a user in, or may, stays held. An older bridge package doesn't know the field and holds
   the session every time, and the caller closes it unless the answer says `released`.
 - **Another request ended the session meanwhile**, while this one runs. The answer has the same status and the
   same redirect as PHP's, and nobody is logged in by it. What is left in the session differs, on purpose: PHP

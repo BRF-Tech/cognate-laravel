@@ -201,9 +201,10 @@ final class SessionToucher
         if ($fresh) {
             $store->regenerateToken();
         }
-        // `session()->flush()` leaves a session without a token that still has the page before this one and
-        // what the redirect flashed.
-        $bare = $fresh && (array) $store->get('_flash', []) === [] && $store->previousUrl() === null;
+        // A session under an ID no browser has yet: what is saved now, a request PHP answers instead never sees.
+        // Not one whose data has expired: its ID stays the browser's. `session()->flush()` leaves a session
+        // without a token that still has the page before this one and what the redirect flashed.
+        $bare = $fresh && $store->getId() !== $id && (array) $store->get('_flash', []) === [] && $store->previousUrl() === null;
         // What the previous request flashed for this one (`_flash.old`): the save below ages it
         // as PHP's StartSession does (Store::save, Store.php:181-185), so this request consumes
         // it. The Rust page can't show it (no session value leaves PHP): `flash_consumed` tells

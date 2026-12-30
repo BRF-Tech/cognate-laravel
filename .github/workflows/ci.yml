@@ -259,20 +259,25 @@ jobs:
   # What an update leaves alone in a row, beside Laravel PHP on SQLite and PostgreSQL
   # (.github/scripts/test-kept-columns.sh).
   kept-columns:
-    name: Columns an update keeps (${{ matrix.target }})
+    name: Columns an update keeps (${{ matrix.target }}${{ matrix.laravel && format(', Laravel {0}', matrix.laravel) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         target: [rust, go]
+        include:
+          # The release before 13.50, which answers a few requests in another way.
+          - target: rust go
+            laravel: 13.49.0
+            rounds: sqlite
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master 2026-11-15
         with:
           toolchain: stable
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: matrix.target == 'go'
+        if: matrix.target != 'rust'
         with:
           go-version: '1.27.4'
           cache-dependency-path: |
@@ -296,6 +301,8 @@ jobs:
           CARGO_INCREMENTAL: '0'
           CARGO_PROFILE_DEV_DEBUG: '0'
           KEPT_TEST_TARGETS: ${{ matrix.target }}
+          KEPT_LARAVEL: ${{ matrix.laravel }}
+          KEPT_ROUNDS: ${{ matrix.rounds }}
         run: bash .github/scripts/test-kept-columns.sh
       - name: What the applications logged
         if: failure()

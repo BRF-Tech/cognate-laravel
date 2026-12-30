@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/brf-tech/cognate-laravel/go/internal/once"
 	"go.laravel.com/config"
 )
 
@@ -30,7 +31,7 @@ import (
 //	| COGNATE_BRIDGE_SESSION_COOKIE          | /health's  | the PHP app's session cookie
 //	| COGNATE_BRIDGE_GUARD                   | PHP's      | the guard AuthUser asks about
 //	| COGNATE_BRIDGE_POOL                    | true       | keep connections open (keep-alive)
-//	| COGNATE_BRIDGE_POOL_IDLE_TIMEOUT       | 20         | seconds an idle connection stays open
+//	| COGNATE_BRIDGE_POOL_IDLE_TIMEOUT       | 4          | seconds an idle connection stays open
 //	| COGNATE_BRIDGE_FORWARD                 | none       | comma-separated forwarded prefixes
 //	| COGNATE_BRIDGE_FORWARD_MAX_BODY        | 67108864   | bytes of a forwarded request's body
 //	| COGNATE_BRIDGE_FORWARD_MAX_CONCURRENCY | 32         | forwarded requests in flight
@@ -93,7 +94,7 @@ func DefaultConfig(url string) Config {
 		Retries:               2,
 		MaxResponse:           16 << 20,
 		Pool:                  true,
-		PoolIdleTimeout:       20 * time.Second,
+		PoolIdleTimeout:       once.IdleTimeout,
 		ForwardMaxBody:        64 << 20,
 		ForwardMaxConcurrency: 32,
 	}

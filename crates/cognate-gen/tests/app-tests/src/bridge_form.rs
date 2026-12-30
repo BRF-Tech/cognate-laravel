@@ -6,7 +6,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use bridge_app::configure;
-use cognate::protocol::{HEADER_COGNATE_DIRECTIVE, HEADER_COGNATE_NONCE, HEADER_COGNATE_REPLAYABLE};
+use cognate::protocol::{
+    HEADER_COGNATE_DIRECTIVE, HEADER_COGNATE_NONCE, HEADER_COGNATE_REPLAYABLE,
+};
 use cognate::{
     BridgeError, BridgeFuture, CallOptions, PhpBridge, PreviousUrl, SessionAsk, SessionSettings,
     SessionTouched, SessionVisitor, SessionWritten,
@@ -28,6 +30,22 @@ const BEFORE: &str = "http://localhost/panel/before";
 /// The browser whose touch PHP answers with a pending flash nobody asked it to look for.
 const PENDING: &str = "pending";
 
+/// The browser whose pages take a while.
+const SLOW: &str = "slow";
+
+/// The browser whose touch finds PHP's cookie with a new name.
+const RENAMED: &str = "renamed";
+
+/// The browser whose touch finds no PHP.
+const AWAY: &str = "away";
+
+/// The browser of the other test, which runs beside the first one: `ASKED` leaves it out.
+const OTHER_TEST: &str = "another test";
+
+fn in_the_other_test(agent: &str) -> bool {
+    [OTHER_TEST, SLOW, RENAMED].contains(&agent)
+}
+
 /// What each request asked of PHP's session: whether a touch held it, and what a close wrote.
 #[derive(Debug, Clone, PartialEq)]
 enum Asked {
@@ -47,7 +65,13 @@ static RAN: AtomicUsize = AtomicUsize::new(0);
 /// The last of the `web` group's middleware.
 #[middleware]
 async fn before_the_handler(request: Request, next: Next) -> laravel::Result<Response> {
-    RAN.fetch_add(1, Ordering::SeqCst);
+    let agent = request.header("user-agent").unwrap_or_default();
+    if !in_the_other_test(agent) {
+        RAN.fetch_add(1, Ordering::SeqCst);
+    }
+    if agent == SLOW {
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    }
     Ok(next.run(request).await)
 }
 
@@ -99,14 +123,24 @@ impl PhpBridge for Php {
                 })
             });
         }
-        ASKED.lock().unwrap().push(Asked::Touch(ask.hold));
+        if visitor.user_agent == AWAY {
+            return Box::pin(async { Err(BridgeError::Transport("no PHP".to_owned())) });
+        }
+        if !in_the_other_test(&visitor.user_agent) {
+            ASKED.lock().unwrap().push(Asked::Touch(ask.hold));
+        }
         let previous_url = ask.read_previous.then(|| BEFORE.to_owned());
-        Box::pin(async {
+        let cookie = if visitor.user_agent == RENAMED {
+            "new_session"
+        } else {
+            "php_session"
+        };
+        Box::pin(async move {
             Ok(SessionTouched {
                 id: Some("i".repeat(40)),
                 token: Some(TOKEN.to_owned()),
                 config: Some(SessionSettings {
-                    cookie: "php_session".to_owned(),
+                    cookie: cookie.to_owned(),
                     lifetime: 120,
                     expire_on_close: false,
                     path: Some("/".to_owned()),
@@ -126,23 +160,29 @@ impl PhpBridge for Php {
 }
 
 fn app() -> laravel::Application {
+    app_with("own_session")
+}
+
+/// PHP answers after the app has started, with the name the app has taken.
+fn same_name_app() -> laravel::Application {
+    app_with("php_session")
+}
+
+fn app_with(cookie: &str) -> laravel::Application {
     configure()
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
                 web.append(before_the_handler);
             });
         })
-        .for_testing(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../golden/bridge-app"
-        ))
+        .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/../golden/bridge-app"))
         .with_envs([
             ("APP_KEY", APP_KEY),
             ("APP_DEBUG", "false"),
             ("QUEUE_CONNECTION", "sync"),
             ("CACHE_STORE", "memory"),
             ("SESSION_DRIVER", "memory"),
-            ("SESSION_COOKIE", "own_session"),
+            ("COGNATE_SESSION_COOKIE", cookie),
             ("COGNATE_BRIDGE_URL", "http://127.0.0.1:9"),
         ])
         .with_services(|app| {
@@ -209,7 +249,13 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         ("/notes/stages", "title=x", Some(OTHER), Sent::Held, 302),
         ("/notes/stages", "title=x", Some(OWN), Sent::Held, 302),
         // Into the error bag the form names.
-        ("/notes?_error_bag=note", "title=too+long", Some(OWN), Sent::Bare, 302),
+        (
+            "/notes?_error_bag=note",
+            "title=too+long",
+            Some(OWN),
+            Sent::Bare,
+            302,
+        ),
     ] {
         let case = format!("{path} {body} {referer:?}");
         let mut request = app
@@ -239,12 +285,25 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         let asked = asked();
         if want != 302 {
             // Saved once.
-            assert_eq!(asked, [Asked::Touch(true), Asked::Close(Vec::new())], "{case}");
+            assert_eq!(
+                asked,
+                [Asked::Touch(true), Asked::Close(Vec::new())],
+                "{case}"
+            );
             continue;
         }
         assert_eq!(header("location"), referer.or(Some(BEFORE)), "{case}");
-        assert!(response.text().contains(&format!("url='{}'", referer.unwrap_or(BEFORE))), "{case}");
-        let bag = if path.contains("_error_bag") { "note" } else { "default" };
+        assert!(
+            response
+                .text()
+                .contains(&format!("url='{}'", referer.unwrap_or(BEFORE))),
+            "{case}"
+        );
+        let bag = if path.contains("_error_bag") {
+            "note"
+        } else {
+            "default"
+        };
         let mut input = json!({"title": body.split_once('=').unwrap().1.replace('+', " ")});
         if bag == "note" {
             input["_error_bag"] = json!(bag);
@@ -252,7 +311,10 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         let (field, message) = if path.starts_with("/notes/stages") {
             ("body", "The body field is required.")
         } else {
-            ("title", "The title field must not be greater than 5 characters.")
+            (
+                "title",
+                "The title field must not be greater than 5 characters.",
+            )
         };
         let [Asked::Touch(true), Asked::Close(mut ops)] = <[Asked; 2]>::try_from(asked).unwrap()
         else {
@@ -284,6 +346,34 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         json!({"title": ["The title field is required."]})
     );
 
+    // Every page renews `XSRF-TOKEN`, as in PHP: otherwise the cookie ends before the session does.
+    let mut kept = None;
+    for (agent, has) in [("quick", false), ("quick", true)] {
+        asked();
+        let mut request = app
+            .request(Method::GET, "/notes/list")
+            .header("host", "localhost")
+            .header("accept", "text/html")
+            .header("user-agent", agent);
+        if has {
+            request = request.header("cookie", kept.clone().expect("the first page sends it"));
+        }
+        let page = request.await;
+        assert_eq!(page.status().as_u16(), 200);
+        assert_eq!(asked(), [Asked::Touch(false)]);
+        let token = page.cookie("XSRF-TOKEN");
+        assert_eq!(token.as_deref(), Some(TOKEN), "{agent}, has it: {has}");
+        // As the browser keeps it, encrypted.
+        kept = kept.or_else(|| {
+            let cookies = page.headers().get_all("set-cookie");
+            cookies
+                .iter()
+                .filter_map(|cookie| cookie.to_str().ok()?.split(';').next())
+                .find(|cookie| cookie.starts_with("XSRF-TOKEN="))
+                .map(str::to_owned)
+        });
+    }
+
     // The page doesn't run without its flash. The status alone doesn't say so: without a session the CSRF
     // middleware fails too, after the handler.
     RAN.store(0, Ordering::SeqCst);
@@ -294,5 +384,48 @@ async fn a_refused_form_leaves_its_messages_in_php_s_session(app: laravel::Appli
         .header("user-agent", PENDING)
         .await;
     assert_eq!(pending.status().as_u16(), 500);
-    assert_eq!(RAN.load(Ordering::SeqCst), 0, "the page ran without its flash");
+    assert_eq!(
+        RAN.load(Ordering::SeqCst),
+        0,
+        "the page ran without its flash"
+    );
+}
+
+/// Never two cookies of one name, whose form would answer 419, and none before PHP has said how its own is called.
+#[laravel::test(app = same_name_app)]
+async fn only_php_s_cookie_has_its_name(app: laravel::Application) {
+    for (agent, status, phps) in [
+        (AWAY, 502, None),
+        (OTHER_TEST, 200, Some("i".repeat(40))),
+        (AWAY, 502, None),
+    ] {
+        let page = app
+            .request(Method::GET, "/notes/new")
+            .header("host", "localhost")
+            .header("accept", "text/html")
+            .header("user-agent", agent)
+            .await;
+        assert_eq!(page.status().as_u16(), status, "{agent}");
+        let cookies = page.headers().get_all("set-cookie").iter();
+        let sessions = cookies.filter(|c| c.to_str().is_ok_and(|c| c.starts_with("php_session=")));
+        assert_eq!(sessions.count(), usize::from(phps.is_some()), "{agent}");
+        assert_eq!(page.cookie("php_session"), phps, "{agent}");
+    }
+    // Another request finds a new name while this one runs.
+    let page = |agent: &'static str| {
+        app.request(Method::GET, "/notes/new")
+            .header("host", "localhost")
+            .header("accept", "text/html")
+            .header("user-agent", agent)
+    };
+    let (slow, _) = tokio::join!(async { page(SLOW).await }, async {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        page(RENAMED).await
+    });
+    let cookies = slow.headers().get_all("set-cookie").iter();
+    let sessions: Vec<_> = cookies
+        .filter(|c| c.to_str().is_ok_and(|c| c.starts_with("php_session=")))
+        .collect();
+    assert_eq!(sessions.len(), 1, "{sessions:?}");
+    assert_eq!(slow.cookie("php_session"), Some("i".repeat(40)));
 }

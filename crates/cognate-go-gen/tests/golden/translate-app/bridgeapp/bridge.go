@@ -11,6 +11,8 @@ package bridgeapp
 
 import (
 	"context"
+	"os"
+	"time"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
 	"go.laravel.com/config"
@@ -41,6 +43,22 @@ func Setup(env *config.Env) {
 		panic("bridge: " + err.Error())
 	}
 	Client = client
+}
+
+// PHPSessionCookie is the name PHP's session cookie has now: COGNATE_BRIDGE_SESSION_COOKIE, or what PHP's health
+// answer says. "" in a command that doesn't serve, and where PHP doesn't answer within 3 seconds.
+func PHPSessionCookie() string {
+	if Client == nil || php.Command(os.Args[1:]) != "serve" {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	name, err := Client.SessionCookieName(ctx)
+	if err != nil {
+		return ""
+	}
+
+	return name
 }
 
 // Forward registers the forwarded prefixes (forward, COGNATE_BRIDGE_FORWARD) on the bare router.

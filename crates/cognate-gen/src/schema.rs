@@ -101,6 +101,84 @@ pub struct View {
     pub materialized: bool,
 }
 
+/// What a column of the generated apps' own tables is, beside its name and whether it can be null.
+#[derive(Clone, Copy)]
+enum Own {
+    Text(u32),
+    LongText(&'static str),
+    /// The user's key: a number, or text where the user model has a text key.
+    User,
+    Time,
+}
+
+/// Name, type, and whether it can be null.
+type OwnColumn = (&'static str, Own, bool);
+
+const OWN_SESSIONS: &[OwnColumn] = &[
+    ("id", Own::Text(255), false),
+    ("user_id", Own::User, true),
+    ("ip_address", Own::Text(45), true),
+    ("user_agent", Own::LongText("text"), true),
+    ("payload", Own::LongText("longtext"), false),
+    ("last_activity", Own::Time, false),
+];
+const OWN_CACHE: &[OwnColumn] = &[
+    ("key", Own::Text(255), false),
+    ("value", Own::LongText("mediumtext"), false),
+    ("expiration", Own::Time, false),
+];
+const OWN_LOCKS: &[OwnColumn] = &[
+    ("key", Own::Text(255), false),
+    ("owner", Own::Text(255), false),
+    ("expiration", Own::Time, false),
+];
+
+/// The generated apps' own sessions and cache.
+const OWN_STORES: [(&str, &[OwnColumn]); 6] = [
+    ("cognate_sessions", OWN_SESSIONS),
+    ("cognate_cache", OWN_CACHE),
+    ("cognate_cache_locks", OWN_LOCKS),
+    ("cognate_go_sessions", OWN_SESSIONS),
+    ("cognate_go_cache", OWN_CACHE),
+    ("cognate_go_cache_locks", OWN_LOCKS),
+];
+
+impl Own {
+    /// `ty` is the database's name of the type. A time's precision is the app's setting.
+    fn is(self, driver: &str, ty: &str) -> bool {
+        match (self, driver) {
+            (Self::Text(_), "sqlite") => ty == "varchar",
+            (Self::Text(n), "pgsql") => ty == format!("character varying({n})"),
+            (Self::Text(n), _) => ty == format!("varchar({n})"),
+            (Self::LongText(name), "mysql") => ty == name,
+            (Self::LongText(_), _) => ty == "text",
+            (Self::User, "sqlite") => ty == "integer" || ty == "varchar",
+            (Self::User, "pgsql") => ty == "bigint" || Self::Text(255).is(driver, ty),
+            (Self::User, _) => {
+                ty == "bigint unsigned" || ty == "bigint" || Self::Text(255).is(driver, ty)
+            }
+            (Self::Time, "sqlite") => ty == "datetime",
+            (Self::Time, "pgsql") => {
+                ty.starts_with("timestamp") && ty.ends_with(" without time zone")
+            }
+            (Self::Time, _) => ty == "datetime" || ty.starts_with("datetime("),
+        }
+    }
+}
+
+/// Whether a generated app made this table: its columns are those `migrate` makes, and nothing else. Laravel
+/// PHP's own have integers for the times.
+fn is_own_store(driver: &str, table: &Table, columns: &[OwnColumn]) -> bool {
+    table.columns.len() == columns.len()
+        && table
+            .columns
+            .iter()
+            .zip(columns)
+            .all(|(c, (name, own, nullable))| {
+                c.name == *name && c.nullable == *nullable && own.is(driver, &c.ty)
+            })
+}
+
 impl DbSchema {
     /// The database the generated code is written for. A schema of any other one is an error.
     pub fn database(&self) -> Result<crate::ir::Driver> {
@@ -137,10 +215,34 @@ impl DbSchema {
                 ["jobs", "failed_jobs", "job_batches", "job_batch_jobs"]
                     .map(|table| format!("{prefix}{table}"))
             })
-            .chain(["cognate_", "cognate_go_"].into_iter().flat_map(|prefix| {
-                ["sessions", "cache", "cache_locks"].map(|table| format!("{prefix}{table}"))
-            }))
+            .chain(
+                self.tables
+                    .iter()
+                    .filter(|t| {
+                        OWN_STORES.iter().any(|(name, columns)| {
+                            t.name == *name && is_own_store(&self.driver, t, columns)
+                        })
+                    })
+                    .map(|t| t.name.clone()),
+            )
             .collect()
+    }
+
+    /// A table of PHP's with the name of one the generated app makes for itself is an error: `migrate` could
+    /// make neither the app's own nor, on a new database, PHP's.
+    pub(crate) fn own_names_are_free(&self) -> Result<()> {
+        let taken = self.tables.iter().find(|t| {
+            OWN_STORES
+                .iter()
+                .any(|(name, columns)| t.name == *name && !is_own_store(&self.driver, t, columns))
+        });
+        match taken {
+            None => Ok(()),
+            Some(table) => Err(Error::new(format!(
+                "the database has a table `{}`, the name of one the generated app makes for its own sessions or cache, and its columns aren't those the app makes. If it is PHP's, give it another name (SESSION_TABLE, DB_CACHE_TABLE or DB_CACHE_LOCK_TABLE, and the table itself). If a generated app made it and it was changed since, drop it and run that app's `migrate`. Then generate again",
+                table.name
+            ))),
+        }
     }
 
     /// Adds the tables and views of a tenant's MySQL database.

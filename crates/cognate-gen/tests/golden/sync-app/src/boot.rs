@@ -105,6 +105,66 @@ async fn phps_stores_start_the_app(app: laravel::Application) {
             "LOG_CHANNEL={named}"
         );
     }
+    let php = crate::own_stores::PHP_SESSION_COOKIE;
+    for (app_name, set, own, name) in [
+        ("Harbour", None, None, "app_rust_session"),
+        ("Harbour", php, None, "app_rust_session"),
+        ("Harbour", Some("boats"), None, "boats"),
+        ("Harbour", php, Some("harbour-session"), "harbour-session"),
+        ("AppRust", None, None, "app_rust_session_cognate"),
+        ("App Rust", php, None, "app_rust_session_cognate"),
+        ("App Rust", Some("boats"), None, "boats"),
+    ] {
+        let cookie = crate::own_stores::session_cookie(
+            |setting| {
+                let value = match setting {
+                    "SESSION_COOKIE" => set,
+                    "APP_NAME" => Some(app_name),
+                    _ => own,
+                };
+                value.map(str::to_owned)
+            },
+            None,
+        );
+        assert_eq!(cookie, name, "APP_NAME={app_name} SESSION_COOKIE={set:?}");
+    }
+    // The name PHP has now isn't the one php-facts read.
+    for (set, own, now, name) in [
+        (None, None, "boats-session", "app_rust_session"),
+        (
+            Some("boats-session"),
+            None,
+            "boats-session",
+            "app_rust_session",
+        ),
+        (None, None, "app_rust_session", "app_rust_session_cognate"),
+        // The boot check stops this one.
+        (
+            None,
+            Some("boats-session"),
+            "boats-session",
+            "boats-session",
+        ),
+    ] {
+        let cookie = crate::own_stores::session_cookie(
+            |setting| {
+                let value = match setting {
+                    "SESSION_COOKIE" => set,
+                    "COGNATE_SESSION_COOKIE" => own,
+                    _ => None,
+                };
+                value.map(str::to_owned)
+            },
+            Some(now),
+        );
+        assert_eq!(cookie, name, "PHP has {now}, SESSION_COOKIE={set:?}");
+    }
+    // Neither of the two that are taken.
+    let cookie = crate::own_stores::session_cookie(
+        |setting| (setting == "APP_NAME").then(|| "AppRust".to_owned()),
+        Some("app-rust-session-cognate"),
+    );
+    assert_eq!(cookie, "app_rust_session_cognate_cognate");
     let central = app.config().database.default.clone();
     let mut wrong = Vec::new();
     for (setting, values) in [
@@ -184,6 +244,12 @@ async fn phps_stores_start_the_app(app: laravel::Application) {
                 wrong.push(format!(
                     "{setting}={value}: sessions in {}",
                     config.session.table
+                ));
+            }
+            if config.session.files != std::path::Path::new("storage/framework/cognate_sessions") {
+                wrong.push(format!(
+                    "{setting}={value}: session files in {}",
+                    config.session.files.display()
                 ));
             }
             let Some(laravel::config::cache::StoreConfig::Database(cache)) =
