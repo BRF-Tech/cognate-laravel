@@ -53,7 +53,8 @@ package and the Go module share one version.
 - **Laravel 13.50** answers a few requests in another way, and the apps now answer as the release your facts were collected with. With `APP_DEBUG`
   off, a model that isn't found is `Not Found`, no longer the name of its class and its key. The errors of a rule for a list's items
   (`tags.*`) come in the order they were sent, and a signed file URL takes one `expires`. After you upgrade Laravel, collect the facts and generate
-  again. [What follows the release](docs/generate.md#what-follows-the-laravel-release).
+  again. [What follows the release](docs/generate.md#what-follows-the-laravel-release). A remember-me cookie's login through the
+  bridge keeps the user's password hash in PHP's session, as this release's own guard does; the bridge asks the Laravel that runs.
 - **A table of PHP's called `cognate_cache`** (or another name the apps use) was taken for the app's own and left out
   without a word. The generator now stops and names any whose columns aren't exactly the app's.
 

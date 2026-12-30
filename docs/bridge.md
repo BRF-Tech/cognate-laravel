@@ -1236,6 +1236,9 @@ let touched = bridge.session_touch(&cookie_header, previous_url).await?;
     compares it, and ends the session. The bridge does the same: the touch logs nobody in and answers an empty
     hash in `password`, which is no user's, and the app asks with `"end": true`; a close logs nobody in.
     Where such a version runs without `AuthenticateSession`, the cookie outlives the password, in PHP and here.
+  - From Laravel 13.50 on (and the 12.x release after 12.78) the guard itself keeps the password hash in the
+    session it logs the user in to, unless the session has one. The bridge does so where that Laravel runs;
+    on an older one only `AuthenticateSession` keeps it.
   - A user without a password is logged in without a password hash in the session, as `AuthenticateSession`
     leaves such a user alone.
   - When the cookie stops being good between the two calls (a changed password, a logout elsewhere), the
