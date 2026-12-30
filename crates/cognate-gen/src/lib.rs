@@ -46,6 +46,7 @@ pub mod inputs;
 mod int_range;
 pub mod ir;
 pub mod lang;
+pub mod laravel_rules;
 pub mod late;
 pub mod macros;
 pub mod middleware_calls;
@@ -422,6 +423,7 @@ fn analyze_with_models(
     let driver = db.database()?;
     facts.mysql = driver == ir::Driver::MySql;
     facts.php_answers = options.untranslated == Untranslated::Php;
+    db.own_names_are_free()?;
     let generated_tables = db.generated_tables();
     let mysql = if driver == ir::Driver::MySql {
         let mut own = db.clone();
@@ -436,6 +438,8 @@ fn analyze_with_models(
     };
     let mut units: Vec<Unit> = Vec::new();
     let mut warnings = facts.warnings.clone();
+    let (laravel_rules, unknown) = laravel_rules::read(facts.laravel_version.as_deref());
+    warnings.extend(unknown);
     warnings.extend(route_conditions::notes(&facts));
 
     let mut m = match rules {
@@ -962,6 +966,7 @@ fn analyze_with_models(
         filament_notifications,
         inertia_redirects,
         laravel_major: csrf::laravel_major(&facts),
+        laravel_rules,
         rounding: facts.php_range.rounding().ok(),
         php_versions: facts.php_range.versions(),
         guards: guards::Guards::default(),

@@ -383,14 +383,23 @@ func ExceptionMessage(e *Exception) (string, error) {
 	return e.Message, nil
 }
 
+// MissingModelHidden: the app's Laravel (php-facts) answers a model that isn't found with
+// "Not Found" where APP_DEBUG is off (Handler::prepareException since 13.50). Before, and in 12,
+// the answer names the model's class and key.
+var MissingModelHidden bool
+
 // Of is the PHP view of the error a request ended with, after Laravel's
 // Handler::prepareException: the generated code's own exceptions as they are, a model that
-// wasn't found as a NotFoundHttpException, and Laravel Go's own errors as PHP would have
+// wasn't found as a NotFoundHttpException (a catch in the app sees the model's own message), and Laravel Go's own errors as PHP would have
 // raised them (the router's 404 and 405, the CSRF check's 419, an unauthenticated guest).
 func Of(r *web.Request, err error) *Exception {
 	if e, ok := errors.AsType[*Exception](err); ok {
 		if e.InstanceOf(ModelNotFoundClasses[0]) {
-			return &Exception{Classes: NotFoundHTTPExceptionClasses, Message: e.Message, Status: http.StatusNotFound}
+			message := e.Message
+			if MissingModelHidden && !AppDebug {
+				message = "Not Found"
+			}
+			return &Exception{Classes: NotFoundHTTPExceptionClasses, Message: message, Status: http.StatusNotFound}
 		}
 		return e
 	}

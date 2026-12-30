@@ -53,6 +53,10 @@ jobs:
         include:
           - laravel: ''
             modes: ''
+          # The fixture's lock has an older 13. From 13.50 on the guard keeps the password hash in a session
+          # it logs a remembered user in to, without AuthenticateSession too.
+          - laravel: '13.50.0'
+            modes: 'database file database-auth'
           # Older ones, whose guard doesn't compare the password hash in a remember cookie: only
           # AuthenticateSession ends such a login there.
           - laravel: '13.20.0'

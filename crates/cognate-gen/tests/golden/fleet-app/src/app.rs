@@ -35,8 +35,12 @@ pub fn configure() -> ApplicationBuilder {
         })
         // The connections the queue and PHP's cache store name (src/php.rs).
         .booted(|_| async { crate::php::known_connections(true, None) })
+        // One `migrate` at a time.
+        .booted(|_| crate::php_tables::alone())
         // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).
         .booted(|_| crate::php_tables::keep())
+        // The names of the queue's tables (src/queue_tables.rs).
+        .booted(|_| crate::queue_tables::keep())
         // The session PHP's connection opens (config/database.php).
         .with_config(|config, env| {
             let database = &mut config.database;
@@ -61,6 +65,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_config(|config, env| {
             let redis = env.get::<String>("REDIS_URL").is_some_and(|url| !url.is_empty());
             crate::own_stores::configure(config, redis);
+            config.session.cookie = crate::own_stores::session_cookie(|name| env.get::<String>(name), crate::own_stores::php_now());
         })
         .booted(|_| crate::own_stores::ready())
         // The SQLite file keeps the journal mode PHP gives it (src/sqlite.rs).
@@ -71,6 +76,11 @@ pub fn configure() -> ApplicationBuilder {
                 &config.app.base_path,
                 mode.as_deref(),
             );
+        })
+        // `php artisan down` closes this app too (src/down.rs).
+        .with_config(|config, env| crate::down::configure(config, env.get("COGNATE_DOWN_FILE")))
+        .with_middleware(|middleware, _| {
+            middleware.prepend(crate::down::closed);
         })
         // PHP's CORS headers (src/cors.rs).
         .with_middleware(|middleware, _| {
@@ -84,12 +94,6 @@ pub fn configure() -> ApplicationBuilder {
         // PHP sends no X-Frame-Options or X-Content-Type-Options of its own.
         .with_middleware(|middleware, _| {
             middleware.remove::<laravel::http::middleware::SecurityHeaders>();
-        })
-        // PHP's session cookie (`config('session.cookie')`), unless SESSION_COOKIE names another.
-        .with_config(|config, env| {
-            if env.get::<String>("SESSION_COOKIE").is_none() {
-                config.session.cookie = "laravel-session".to_owned();
-            }
         })
         // PHP's `input()`: the query added to the body's input when it is read, from the
         // request's real method and Content-Type, before any middleware reads it

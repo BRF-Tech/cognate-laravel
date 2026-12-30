@@ -87,10 +87,7 @@ impl Target for LaravelRust {
         if app.bridge.leaves_routes {
             add("src/php_touched.rs", super::marks::touched_rs());
         }
-        add(
-            "src/main.rs",
-            include_str!("../../templates/laravel-rust/main.rs").to_owned(),
-        );
+        add("src/main.rs", main_rs(app));
         add(
             "src/php_tables.rs",
             format!(
@@ -197,6 +194,19 @@ impl Target for LaravelRust {
         if let Some(cors) = cors_module(&app.http.cors) {
             add("src/cors.rs", cors);
         }
+        add(
+            "src/down.rs",
+            format!(
+                "{HEADER}\n{}\n/// The paths PHP's own middleware leaves open, as php-facts read them.\nconst DOWN_EXCEPT: &[&str] = &[{}];\n",
+                include_str!("../../templates/laravel-rust/down.rs"),
+                app.http
+                    .down_except
+                    .iter()
+                    .map(|path| lit(path))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        );
         if app.request_context {
             add(
                 "src/request_context.rs",
@@ -623,6 +633,14 @@ fn own_stores(app: &App) -> String {
     ] {
         let _ = writeln!(s, "/// {doc}\nconst {name}: bool = {value};");
     }
+    let _ = writeln!(
+        s,
+        "/// The PHP app's session cookie (`config('session.cookie')`), where php-facts has it.\npub(crate) const PHP_SESSION_COOKIE: Option<&str> = {};",
+        match &app.http.session_cookie {
+            Some(name) => format!("Some({})", lit(name)),
+            None => "None".to_owned(),
+        }
+    );
     s
 }
 
@@ -1062,7 +1080,7 @@ fn lib_rs(app: &App) -> String {
         s.push_str("pub mod app_code;\n");
     }
     s.push_str(
-        "pub mod clock;\npub mod route_check;\npub mod errors;\npub mod own_stores;\npub mod php;\npub mod php_case;\npub mod php_tables;\npub mod php_version;\n",
+        "pub mod clock;\npub mod down;\npub mod route_check;\npub mod errors;\npub mod own_stores;\npub mod php;\npub mod php_case;\npub mod php_tables;\npub mod php_version;\n",
     );
     if app.filament_notifications {
         s.push_str("pub mod filament_notifications;\n");
@@ -1111,6 +1129,20 @@ mod tests {
     }
 }
 "#;
+
+/// `src/main.rs`. An app with the bridge asks PHP for the name of its session cookie before it chooses its own.
+fn main_rs(app: &App) -> String {
+    let code = include_str!("../../templates/laravel-rust/main.rs");
+    if !app.bridge.is_used() {
+        return code.to_owned();
+    }
+    let at = "    app::own_stores::started();\n";
+    assert_eq!(code.matches(at).count(), 1, "main.rs: {at}");
+    code.replace(
+        at,
+        &format!("{at}    app::own_stores::ask_php(cognate::php_session_cookie);\n"),
+    )
+}
 
 /// `src/php_version.rs`: the rules PHP changed, for the app's PHP versions.
 fn php_version(app: &App) -> String {
@@ -1883,7 +1915,7 @@ fn start_queue(app: &App) -> String {
         return String::new();
     }
     format!(
-        "\n        // The jobs of the routes: no request finds out that the app can't send one.\n        .booted(|_| async {{\n            if crate::php_tables::command() == \"serve\" && laravel::config().app.env.as_str() != \"testing\" {{\n                crate::queueing::ready({}).await.map_err(|e| {{\n                    laravel::Error::msg(format!(\n                        \"the app can't send its jobs, so it doesn't start (QUEUE_CONNECTION, config/queue.php): {{e}}\"\n                    ))\n                }})?;\n            }}\n            Ok(())\n        }})",
+        "\n        // The jobs of the routes: no request finds out that the app can't send one.\n        .booted(|_| async {{\n            if crate::php_tables::command() == \"serve\" && crate::own_stores::runs() {{\n                crate::queueing::ready({}).await.map_err(|e| {{\n                    laravel::Error::msg(format!(\n                        \"the app can't send its jobs, so it doesn't start (QUEUE_CONNECTION, config/queue.php): {{e}}\"\n                    ))\n                }})?;\n            }}\n            Ok(())\n        }})",
         queue_site_list(&sites)
     )
 }
@@ -1954,7 +1986,11 @@ fn replaced(s: &str, old: &str, new: &str) -> String {
 
 fn errors_rs(app: &App) -> String {
     let mut s = format!("{HEADER}\n");
-    s.push_str(include_str!("../../templates/laravel-rust/errors.rs"));
+    s.push_str(&laravel_rule(
+        include_str!("../../templates/laravel-rust/errors.rs"),
+        "MISSING_MODEL_HIDDEN",
+        app.laravel_rules.missing_model_hidden,
+    ));
     if !app.services.is_empty() {
         s.push_str(ERRORS_PHP_RT);
         s.push_str(&php_classes_fn());
@@ -2401,8 +2437,13 @@ fn app_rs(app: &App) -> String {
         }
     );
     s.push_str(
-        "\n        // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).\n        .booted(|_| crate::php_tables::keep())",
+        "\n        // One `migrate` at a time.\n        .booted(|_| crate::php_tables::alone())\n        // `migrate:fresh` isn't for a database with PHP's tables (src/php_tables.rs).\n        .booted(|_| crate::php_tables::keep())",
     );
+    if own_queue(app) {
+        s.push_str(
+            "\n        // The names of the queue's tables (src/queue_tables.rs).\n        .booted(|_| crate::queue_tables::keep())",
+        );
+    }
     s.push_str(&start_connections(app));
     if app.bridge.leaves_routes {
         s.push_str("\n        // Whether a request did something PHP would do again (src/php_touched.rs).\n        .booted(|_| async {\n            crate::php_touched::watch(&laravel::db::manager());\n            Ok(())\n        })");
@@ -2426,7 +2467,7 @@ fn app_rs(app: &App) -> String {
         );
     }
     s.push_str(
-        "\n        // This app's own log, sessions and cache, whatever PHP's .env says (src/own_stores.rs).\n        .with_envs(crate::own_stores::log_channel())\n        .with_config(|config, env| {\n            let redis = env.get::<String>(\"REDIS_URL\").is_some_and(|url| !url.is_empty());\n            crate::own_stores::configure(config, redis);\n        })\n        .booted(|_| crate::own_stores::ready())",
+        "\n        // This app's own log, sessions and cache, whatever PHP's .env says (src/own_stores.rs).\n        .with_envs(crate::own_stores::log_channel())\n        .with_config(|config, env| {\n            let redis = env.get::<String>(\"REDIS_URL\").is_some_and(|url| !url.is_empty());\n            crate::own_stores::configure(config, redis);\n            config.session.cookie = crate::own_stores::session_cookie(|name| env.get::<String>(name), crate::own_stores::php_now());\n        })\n        .booted(|_| crate::own_stores::ready())",
     );
     s.push_str(&start_queue(app));
     if app.driver == Driver::Sqlite {
@@ -2452,6 +2493,9 @@ fn app_rs(app: &App) -> String {
             "\n        // The SQLite file keeps the journal mode PHP gives it (src/sqlite.rs).\n        .with_config(|config, {env}| {{\n            let mode: Option<String> = {mode};\n            crate::sqlite::keep_journal_mode(\n                &mut config.database,\n                &config.app.base_path,\n                mode.as_deref(),\n            );\n        }})"
         );
     }
+    s.push_str(
+        "\n        // `php artisan down` closes this app too (src/down.rs).\n        .with_config(|config, env| crate::down::configure(config, env.get(\"COGNATE_DOWN_FILE\")))\n        .with_middleware(|middleware, _| {\n            middleware.prepend(crate::down::closed);\n        })",
+    );
     s.push_str(&cors(&app.http.cors));
     // Laravel Rust refuses a `Host` that isn't the application's in production. PHP's
     // `TrustHosts` runs only where the app asks for it, and then the routes answer 501
@@ -2464,13 +2508,6 @@ fn app_rs(app: &App) -> String {
     s.push_str(
         "\n        // PHP sends no X-Frame-Options or X-Content-Type-Options of its own.\n        .with_middleware(|middleware, _| {\n            middleware.remove::<laravel::http::middleware::SecurityHeaders>();\n        })",
     );
-    if let Some(name) = app.own_session_cookie() {
-        let _ = write!(
-            s,
-            "\n        // PHP's session cookie (`config('session.cookie')`), unless SESSION_COOKIE names another.\n        .with_config(|config, env| {{\n            if env.get::<String>(\"SESSION_COOKIE\").is_none() {{\n                config.session.cookie = {}.to_owned();\n            }}\n        }})",
-            lit(name)
-        );
-    }
     let php_input = carries_php_input(app);
     if php_input {
         // Prepended before the replay shim and the route claim are, so it runs after them and
@@ -4325,6 +4362,12 @@ fn rules_rs(app: &App) -> String {
         .cloned()
         .collect();
     let mut rules = include_str!("../../templates/laravel-rust/rules.rs").to_owned();
+    for (name, holds) in [
+        ("WILDCARDS_IN_ORDER", app.laravel_rules.wildcards_in_order),
+        ("DATE_EQUALS_DEPENDS", app.laravel_rules.date_equals_depends),
+    ] {
+        rules = laravel_rule(&rules, name, holds);
+    }
     if mysql {
         rules = rules.replace(ROWS, MYSQL_ROWS);
     }
@@ -4354,6 +4397,13 @@ fn rules_rs(app: &App) -> String {
         include_str!("../../templates/laravel-rust/rules_data.rs"),
         include_str!("../../templates/laravel-rust/rules_tests.rs"),
     )
+}
+
+/// `text` with its constant `name`, which says how the app's Laravel answers.
+fn laravel_rule(text: &str, name: &str, holds: bool) -> String {
+    let from = format!("const {name}: bool = false;");
+    assert_eq!(text.matches(&from).count(), 1, "{name}");
+    text.replace(&from, &format!("const {name}: bool = {holds};"))
 }
 
 fn input_module(m: &InputModule, lines: Option<&str>) -> String {

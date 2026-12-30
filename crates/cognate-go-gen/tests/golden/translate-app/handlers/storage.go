@@ -12,7 +12,7 @@ import (
 )
 
 // storageExports is the `exports` disk (visibility public): `GET|HEAD exports/{path}`, `PUT exports/{path}`.
-var storageExports = php.ServedDisk{Name: "exports", URI: "/exports", Root: "storage/app/exports", Public: true, UploadFromInput: false, ExpiresFallback: true, SignatureMustBeText: true, ExpiresMustBeText: true}
+var storageExports = php.ServedDisk{Name: "exports", URI: "/exports", Root: "storage/app/exports", Public: true, UploadFromInput: false, ExpiresFallback: true, SignatureMustBeText: true, ExpiresMustBeText: true, ExpiresOnce: false}
 
 // StorageServeExports is ServeFile for the `exports` disk.
 func StorageServeExports(r *web.Request, _ []string) *web.Response {
@@ -25,7 +25,7 @@ func StorageReceiveExports(r *web.Request, _ []string) *web.Response {
 }
 
 // storageLocal is the `local` disk: `GET|HEAD storage/{path}`, `PUT storage/{path}`.
-var storageLocal = php.ServedDisk{Name: "local", URI: "/storage", Root: "storage/app/private", Public: false, UploadFromInput: false, ExpiresFallback: true, SignatureMustBeText: true, ExpiresMustBeText: true}
+var storageLocal = php.ServedDisk{Name: "local", URI: "/storage", Root: "storage/app/private", Public: false, UploadFromInput: false, ExpiresFallback: true, SignatureMustBeText: true, ExpiresMustBeText: true, ExpiresOnce: false}
 
 // StorageServeLocal is ServeFile for the `local` disk.
 func StorageServeLocal(r *web.Request, _ []string) *web.Response {

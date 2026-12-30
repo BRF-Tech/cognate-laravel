@@ -7,11 +7,61 @@ package and the Go module share one version.
 
 ### Upgrading from 0.1.0-beta.2
 
-- **`generate` and `connector-table` now stop when the PHP app has changed since its php-facts were collected,** and
-  name the files. 0.1.0-beta.2 took old facts without a word: a route that got `->middleware('auth')` since was still
-  answered without a login. Until you upgrade, run `cognate-facts` before every generation. After it, collect the facts
-  once with the new version: older ones have no hashes, and only give a warning.
-  [What counts as a change](docs/php-facts.md#sources).
+- **Collect the facts again before you generate**, and generate the apps again. `generate` and `connector-table` now
+  stop when the PHP app has changed since its php-facts were collected, and name the files. 0.1.0-beta.2 took old
+  facts without a word: a route that got `->middleware('auth')` since was still answered without a login. Until you
+  upgrade, run `cognate-facts` before every generation. Facts of an older version have no hashes, and only give a
+  warning. [What counts as a change](docs/php-facts.md#sources).
+- **Visitors of an app without the bridge get a new session once.** Its session cookie is now `app_rust_session` or
+  `app_go_session`, also where PHP's `.env` names PHP's cookie. With `COGNATE_SESSION_COOKIE` it keeps the name
+  you give it. Sessions in files move to a directory of their own, so those start again with any name.
+- **Queues with names that start with `go:` or `rust:`:** in Redis the Rust app puts `rust:` before them now. Stop both
+  apps and their workers and empty such a queue with the old version first, its delayed and failed jobs too. If both apps sent to it, let no
+  worker have it: [the steps, in their order](docs/generate.md#queues-named-go-or-rust).
+- **A Go app with a `database` queue and a character in `COGNATE_QUEUE_PREFIX` that isn't a letter, a digit or `_`:** its four tables
+  have other names now, `acme_go_jobs` for `acme:go_jobs`. Stop the app and its workers and rename them, before you start the new version:
+  `…jobs`, `…failed_jobs`, `…job_batches` and `…job_batch_jobs`. The jobs in them stay. Until then `migrate` stops and names them, and
+  the app doesn't start. The Rust app took `app.` for a schema's name: its `app.jobs` is `app_jobs` now.
+- **A Rust app doesn't start with a `COGNATE_QUEUE_PREFIX` that ends in `go_`, `go:` or the like.** Its tables would have the names of a Go
+  app's. [Names](docs/generate.md#the-database-queue).
+
+### Fixed
+
+- **A `GET` could run twice.** When an app's connection broke after the connector had sent it a request, before the answer
+  began, the connector sent a `GET`, `HEAD` or `OPTIONS`, or a request without a body that had an `Idempotency-Key`, a second
+  time. A route that writes did so twice. It is a `502` now. The Go app's forwards to PHP did the same, where
+  PHP refused the second one. The Rust app never did. Idle connections close after 4 seconds instead of 20, before the
+  server behind closes them. The connector answers `TRACE` with `405`. [Failure modes](docs/connector.md#failure-modes).
+- **Session cookies and files.** With PHP's `.env` unchanged, Rust, Go and PHP had one cookie name, and each answer
+  replaced the last one's session. With `SESSION_DRIVER=file` they shared a directory too.
+  [Names](docs/generate.md#the-apps-own-sessions-and-cache).
+- **Two `migrate`s at once** ran a migration twice in the Rust app, or stopped at a table the other had just made. They wait for
+  each other now, the Go app's too, on PostgreSQL and MySQL. A Go app's `migrate` needs 3 connections to the database at once.
+  [Connections, SQLite, and what has no lock](docs/generate.md#the-apps-own-sessions-and-cache).
+- **PHP's session cookie with another name than php-facts read.** When it had the generated app's name, every form answered `419` in the Go
+  app, and the Rust app didn't start. An app with the bridge asks PHP for the name when it starts, and takes another one. Until it knows it,
+  it sends no session cookie of its own.
+  [What it does when PHP is away](docs/generate.md#session-cookie-name).
+- **`COGNATE_QUEUE_PREFIX=acme:`** with the `database` queue stopped the Rust app's start. A table's name has `_` for such a
+  character now, in the Go app too.
+- **Redis queues.** With one `COGNATE_QUEUE_PREFIX` for both apps, a queue named `go:default` in the Rust app was the Go
+  app's `default`.
+- **An expired session on a page that goes to PHP.** `url()->previous()` gave that page itself. This is in the PHP
+  package.
+- **`SESSION_CONNECTION`** with the name of a Redis connection only PHP has stopped the Go app's start.
+- **`APP_ENV=testing`** turned off the check for the app's own tables, so the first page failed instead of the start.
+- **Laravel 13.50** answers a few requests in another way, and the apps now answer as the release your facts were collected with. With `APP_DEBUG`
+  off, a model that isn't found is `Not Found`, no longer the name of its class and its key. The errors of a rule for a list's items
+  (`tags.*`) come in the order they were sent, and a signed file URL takes one `expires`. After you upgrade Laravel, collect the facts and generate
+  again. [What follows the release](docs/generate.md#what-follows-the-laravel-release). A remember-me cookie's login through the
+  bridge keeps the user's password hash in PHP's session, as this release's own guard does; the bridge asks the Laravel that runs.
+- **A table of PHP's called `cognate_cache`** (or another name the apps use) was taken for the app's own and left out
+  without a word. The generator now stops and names any whose columns aren't exactly the app's.
+
+### Changed
+
+- **`php artisan down` closes the generated apps too,** where they can see its file.
+  [Maintenance](docs/getting-started.md#maintenance).
 
 ## 0.1.0-beta.2 (2026-12-29)
 

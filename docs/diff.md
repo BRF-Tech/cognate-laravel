@@ -425,7 +425,7 @@ Everything else is compared as written: the name, the masked value, the values o
 `partitioned`. Lax and Strict differ.
 
 A candidate that keeps its own sessions under another cookie name names it in
-`candidate_session_cookie`. An app `cargo cognate generate` writes with the bridge and `web`
+`candidate_session_cookie`, as the generated `cognate/cognate-diff.toml` of an app without the bridge does. An app `cargo cognate generate` writes with the bridge and `web`
 routes sends PHP's own session cookie and `XSRF-TOKEN` on every `web` response (php-session-csrf,
 [generate.md](generate.md#phps-session-and-csrf-check-on-the-web-routes)): its
 `cognate/cognate-diff.toml` leaves its framework's own session cookie (`app_rust_session`) out with

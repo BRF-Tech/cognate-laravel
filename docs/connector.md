@@ -116,8 +116,8 @@ back, and the connector gives it to PHP. A multipart form, and a body the connec
 asking the app. The table marks these routes (`"input": true`); compile it again after you generate the apps.
 
 Each generated app needs `TRUSTED_PROXIES` set to the connector's address, the PHP app's `APP_KEY`
-and `COGNATE_BRIDGE_URL`. When both run, give each a `SESSION_COOKIE` of its own (by default the
-names differ): the cookie carries the app's own framework session, not the visitor's login.
+and `COGNATE_BRIDGE_URL`. The session cookies of the two apps have different names (`app_rust_session`, `app_go_session`), also with PHP's
+`SESSION_COOKIE` in `.env`: the cookie carries the app's own framework session, not the visitor's login.
 
 `php/tests/session/run.sh` runs the three layouts in CI (mode `connector`): one app with its login,
 forms and flash behind the real connector, with the routes shared out in six ways.
@@ -522,6 +522,8 @@ receiver, the PHP user, contexts, PHP's session and CSRF middleware, package cal
 |---|---|
 | Connector down | Everything is down: it is the entry. It is stateless (the table is a file, nonces are in flight), so run two behind the web server; a restart loses nothing |
 | App down | `502` for its routes, at once after the failed probes; no failover |
+| A connection that breaks after the request | `502`, and the request isn't sent again: the app may have run it. Only a request without a body of which not one byte was written takes another connection. The connector closes a connection after 4 idle seconds, before the servers behind it do: Apache's `KeepAliveTimeout` is 5 by default, nginx's 75. Give a server with a shorter one more time |
+| A `TRACE` request | `405`: it isn't forwarded |
 | PHP down | every route of every app that needs PHP's session fails too: `502` |
 | Table missing or badly signed | the connector doesn't start; an app refuses every forward that names it |
 | Mixed versions while deploying | an app that doesn't know the table answers a signed `409 table_unknown`; the connector answers `502` and logs it |

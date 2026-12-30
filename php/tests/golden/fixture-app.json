@@ -3156,6 +3156,9 @@
                 "signature": {
                     "except": []
                 },
+                "down": {
+                    "except": []
+                },
                 "guests": "default",
                 "users": "default"
             }

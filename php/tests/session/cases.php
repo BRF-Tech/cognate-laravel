@@ -865,6 +865,15 @@ foreach ((array) ($options['left'] ?? []) as $program) {
         $forget($email);
     }
     $check($got['left'] === $got['php'] && str_contains($got['php']['body'], '界界界'), "a page that stops in its view, $name: {$short($got['left'])}, PHP {$short($got['php'])}");
+    // The session has expired, and its ID stays the browser's: there is no page before this one, for PHP neither.
+    $got = [];
+    foreach (['php' => $php, 'left' => (int) $port] as $who => $at) {
+        [$browser, $email, $id] = $visitor($states[7]);
+        $db->prepare('update users set name = ? where email = ?')->execute(['界界界', $email]);
+        $got[$who] = $plain($browser->ask($at, '/desk', keep: true), $email, $id);
+        $forget($email);
+    }
+    $check($got['left'] === $got['php'] && str_contains($got['php']['body'], 'From http://localhost</p>'), "an expired session, on a page that stops, $name: {$short($got['left'])}, PHP {$short($got['php'])}");
     // That page holds the session only for what PHP would miss: a flash, and without a Referer the page before
     // it. Otherwise it is one call, as any other page.
     $wide = fn (string $email) => $db->prepare('update users set name = ? where email = ?')->execute(['界界界', $email]);

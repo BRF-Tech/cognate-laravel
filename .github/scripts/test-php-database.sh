@@ -3,7 +3,8 @@
 # The application of .github/php-database has a route that sends a job on the `database` queue. After each
 # step PHP's tables hold what they held: their columns, their rows and PHP's rows of `migrations`.
 #   - without its own tables the app doesn't start, and says which command makes them;
-#   - `migrate --force` adds those tables, and only them; a second one has nothing to do;
+#   - `migrate --force` adds those tables, and only them; a second one has nothing to do, and ends at once;
+#   - a `migrate` that can't take its lock doesn't run, and one that loses it stops;
 #   - the app starts, and a job a request sends runs once;
 #   - `migrate:fresh --force` refuses, before and after `migrate`, and still works on a database of the app's own;
 #   - with some of PHP's tables gone `migrate` names them and writes nothing;
@@ -134,6 +135,98 @@ refuses_fresh() {
     if app migrate:fresh --force; then wrong "migrate:fresh ran ($1)"; fi
     same "migrate:fresh, $1"
     said "migrate:fresh" "$1"
+}
+
+# holds <seconds>: keeps `migrations` from everyone else, so that a `migrate` waits with its lock taken.
+holds() {
+    case $on in
+    pgsql) "$pgbin/psql" -qd "$DB_DATABASE" -c "begin; lock table migrations; select pg_sleep($1)" ;;
+    mysql) root "$DB_DATABASE" -e "lock tables migrations write; select sleep($1)" ;;
+    esac > /dev/null 2>&1
+}
+# locker: the server's number of the connection that has the generated apps' lock.
+locker() {
+    case $on in
+    pgsql) "$pgbin/psql" -Atd "$DB_DATABASE" -c "select pid from pg_locks where locktype = 'advisory' and granted and database = (select oid from pg_database where datname = current_database()) and (classid::bigint << 32) + objid::bigint = 27988512718550117" ;;
+    mysql) root -N -e "select is_used_lock(left('cognate_migrate:$DB_DATABASE', 64))" | grep -v NULL ;;
+    esac
+}
+loses_its_lock() {
+    local holder pid lock="" status=0 began
+    holds 25 &
+    holder=$!
+    sleep 1
+    app migrate --force &
+    pid=$!
+    for _ in {1..50}; do
+        lock=$(locker) && [[ -n $lock ]] && break
+        sleep 0.2
+    done
+    if [[ -z $lock ]]; then
+        wrong "migrate takes no lock"
+    else
+        case $on in
+        pgsql) "$pgbin/psql" -Atd "$DB_DATABASE" -c "select pg_terminate_backend($lock)" > /dev/null ;;
+        mysql) root -e "kill $lock" ;;
+        esac
+    fi
+    began=$SECONDS
+    wait "$pid" || status=$?
+    [[ $status == 1 && $((SECONDS - began)) -lt 10 ]] || wrong "migrate went on without its lock (exit $status after $((SECONDS - began))s)"
+    said "lost its lock" "a lost lock"
+    wait "$holder" || :
+    same "a lost lock"
+    # A server that doesn't answer isn't a database that isn't there.
+    if (export DB_PORT=1 DATABASE_URL="${DATABASE_URL:+${DATABASE_URL/port=$PGPORT/port=1}}"; [[ -n $DATABASE_URL ]] || unset DATABASE_URL; app migrate --force); then wrong "migrate ran without a server"; fi
+    said "can't take its lock" "no server"
+}
+
+# fresh_loses_its_lock: the lock's connection breaks while migrate:fresh looks for PHP's tables. Another app may
+# have the lock by then, so nothing is dropped.
+fresh_loses_its_lock() {
+    local breaker
+    ask "insert into parcels (status) values ('kept')"
+    case $on in
+    pgsql)
+        "$pgbin/psql" -qd "$DB_DATABASE" > "$out/breaker.log" 2>&1 <<'SQL' &
+begin;
+lock table migrations;
+do $$
+declare holder int;
+begin
+    for i in 1..200 loop
+        select pid into holder from pg_locks where locktype = 'advisory' and granted
+            and database = (select oid from pg_database where datname = current_database())
+            and (classid::bigint << 32) + objid::bigint = 27988512718550117;
+        if holder is not null and exists (select 1 from pg_locks where relation = 'migrations'::regclass and not granted) then
+            perform pg_terminate_backend(holder, 5000);
+            return;
+        end if;
+        perform pg_sleep(0.05);
+    end loop;
+    raise exception 'no migrate:fresh waits for its rows';
+end $$;
+commit;
+SQL
+        ;;
+    mysql)
+        root "$DB_DATABASE" > "$out/breaker.log" 2>&1 <<SQL &
+lock tables migrations write;
+select sleep(4);
+set @holder = is_used_lock(left('cognate_migrate:$DB_DATABASE', 64));
+kill @holder;
+select sleep(0.1);
+unlock tables;
+SQL
+        ;;
+    esac
+    breaker=$!
+    sleep 1
+    if app migrate:fresh --force; then wrong "migrate:fresh ran without its lock"; fi
+    said "lost its lock" "migrate:fresh without its lock"
+    wait "$breaker" || { cat "$out/breaker.log"; wrong "the lock of migrate:fresh can't be taken away"; }
+    count parcels 1 "migrate:fresh without its lock"
+    queue_there 4 "migrate:fresh without its lock"
 }
 
 # build <target>: the application for the database in use, into $made, and its $program.
@@ -278,6 +371,10 @@ phps_env() {
         grep -v '^APP_KEY=' "$laravel/.env.example" > "$out/made-$who/.env"
         if side "$who" serve; then wrong "$who starts without its own tables"; fi
         said "\`${prefix[$who]}sessions\`, which isn't there" "$who's start"
+        as+=(APP_ENV=testing)
+        if side "$who" serve; then wrong "$who starts without its own tables with APP_ENV=testing"; fi
+        said "\`${prefix[$who]}sessions\`, which isn't there" "$who's start with APP_ENV=testing"
+        unset 'as[-1]'
         same "$who's start with PHP's .env"
         side "$who" migrate --force || wrong "$who can't migrate with PHP's .env"
         same "$who's migrate with PHP's .env"
@@ -290,6 +387,9 @@ phps_env() {
             [[ $answer == '{"parcel":1} 200' ]] || { cp "$out/$who-serve.log" "$out/said"; wrong "$who's page $i answers $(cut -c1-200 <<< "$answer")"; }
             same "$who's page $i"
         done
+        # A session cookie of its own name: the browser sends each app, and PHP, every cookie of the host.
+        i=$(awk '$6 ~ /[_-]session$/ { print $6 }' "$out/$who.jar" | sort | tr '\n' ' ')
+        [[ $i == "app_${who}_session " ]] || { : > "$out/said"; wrong "$who's session cookie is $i"; }
         [[ $(ask "select count(*) from ${prefix[$who]}sessions" 2> /dev/null) == 1 ]] || { : > "$out/said"; wrong "$who has no session of its own"; }
         sends "$who" 1 "$who-env-1,$who-env-2,$who-env-3"
         marks "$who-env-_" 3 "$who's worker with PHP's .env"
@@ -348,6 +448,27 @@ both_sides() {
         same "both apps' migrate:fresh ($i)"
     done
 
+    # Two of each app at once, as when several containers of a deployment start, on an empty database and on PHP's.
+    for i in empty php; do
+        for n in 1 2 3; do
+            create many
+            [[ $i == empty ]] || { full; keep; }
+            for who in rust go; do for late in a b; do open "$who" "migrate-$late" migrate --force; done; done
+            for who in rust go; do
+                for late in a b; do
+                    pid=${side_pids[$who-migrate-$late]}
+                    unset "side_pids[$who-migrate-$late]"
+                    wait "$pid" || { cp "$out/$who-migrate-$late.log" "$out/said"; wrong "one of four migrates at once failed, $who's ($i database, $n)"; }
+                done
+                own=${prefix[$who]}
+                queue_there 4 "four migrates at once ($i database)"
+            done
+            : > "$out/said"
+            [[ $(ask "select count(*) from migrations") == $(ask "select count(distinct migration) from migrations") ]] || wrong "a migration ran twice ($i database, $n)"
+            [[ $i == empty ]] || same "four migrates at once"
+        done
+    done
+
     # One .env for both, with a prefix of its own.
     create prefix
     full
@@ -356,6 +477,45 @@ both_sides() {
     queue_there 4 "a prefix"
     own=shop_go_
     queue_there 4 "a prefix"
+
+    # One as Redis keys have it, in a database of its own: the migrations count as run in the last one. A table's
+    # name takes no `:`.
+    create acme
+    full
+    for who in rust go; do COGNATE_QUEUE_PREFIX=acme: side "$who" migrate --force || wrong "$who can't migrate with the prefix acme:"; done
+    own=acme_
+    queue_there 4 "the prefix acme:"
+    own=acme_go_
+    queue_there 4 "the prefix acme:"
+    # The Go app of 0.1.0-beta.2 took it as it is.
+    if [[ $on == mysql ]]; then q='`'; else q='"'; fi
+    for i in jobs failed_jobs job_batches job_batch_jobs; do ask "alter table acme_go_$i rename to ${q}acme:go_$i$q"; done
+    if COGNATE_QUEUE_PREFIX=acme: side go migrate --force; then wrong "go's migrate leaves the queue without its tables"; fi
+    said '`acme:go_jobs` to `acme_go_jobs`' "the tables of 0.1.0-beta.2"
+    if COGNATE_QUEUE_PREFIX=acme: QUEUE_CONNECTION=database side go serve; then wrong "go starts without its queue's tables"; fi
+    said "\`acme_go_jobs\` isn't there" "the start without the queue's tables"
+    for i in jobs failed_jobs job_batches job_batch_jobs; do ask "alter table ${q}acme:go_$i$q rename to acme_go_$i"; done
+    COGNATE_QUEUE_PREFIX=acme: side go migrate --force || wrong "go can't migrate after the renames"
+    # The names of the Go app with `acme:`.
+    for i in migrate serve; do
+        if COGNATE_QUEUE_PREFIX=acme.go: side rust $i; then wrong "rust takes the Go app's tables ($i)"; fi
+        said '`acme_go_jobs`' "the prefix acme.go: ($i)"
+    done
+    if [[ $on == pgsql ]]; then
+        # 0.1.0-beta.2 of the Rust app took `old.` for a schema.
+        ask 'create schema old'
+        for i in jobs failed_jobs job_batches job_batch_jobs; do
+            ask "alter table acme_$i set schema old"
+            ask "alter table old.acme_$i rename to $i"
+        done
+        if COGNATE_QUEUE_PREFIX=old. side rust migrate --force; then wrong "rust's migrate leaves the queue without its tables"; fi
+        said '`old.jobs` to `old_jobs`' "a schema's tables"
+        # One of the four has its new name.
+        ask 'alter table old.job_batch_jobs rename to old_job_batch_jobs'
+        ask 'alter table old.old_job_batch_jobs set schema public'
+        if COGNATE_QUEUE_PREFIX=old. side rust migrate --force; then wrong "rust's migrate leaves the queue without three tables"; fi
+        said '`old.jobs` to `old_jobs`' "a schema's tables, one renamed"
+    fi
     phps_env
     use php
 
@@ -510,8 +670,16 @@ for on in sqlite pgsql mysql; do
         said "already" "migrate"
         same "migrate"
         queue_there 4 "migrate"
-        app migrate --force || wrong "the second migrate failed"
-        same "the second migrate"
+        for i in second third; do
+            began=$SECONDS
+            app migrate --force || wrong "the $i migrate failed"
+            took=$((SECONDS - began))
+            echo "the $i migrate on $on-$target: ${took}s"
+            [[ $took -lt 5 ]] || wrong "the $i migrate took $took seconds"
+            if grep -q "still checked out" "$out/said"; then wrong "the $i migrate left a connection behind"; fi
+            same "the $i migrate"
+        done
+        [[ $on == sqlite ]] || loses_its_lock
         app migrate:status || wrong "migrate:status failed"
         if grep -q pending "$out/said"; then wrong "a migration is pending after migrate"; fi
 
@@ -586,6 +754,14 @@ for on in sqlite pgsql mysql; do
         app migrate:fresh --force || wrong "migrate:fresh failed on a database of its own"
         count parcels 0 "migrate:fresh on its own database"
         queue_there 4 "migrate:fresh on its own database"
+        [[ $on == sqlite ]] || fresh_loses_its_lock
+        if [[ $on-$target == mysql-go ]]; then
+            # One connection for its lock, one for Laravel Go's and one for the migration.
+            root <<< "ALTER USER 'kept'@'%' WITH MAX_USER_CONNECTIONS 2"
+            if app migrate --force; then wrong "migrate ran with 2 connections"; fi
+            root <<< "ALTER USER 'kept'@'%' WITH MAX_USER_CONNECTIONS 0"
+            said "needs 3 connections" "2 connections"
+        fi
         echo "ROUND $on-$target done, failed=$failed"
     done
 done

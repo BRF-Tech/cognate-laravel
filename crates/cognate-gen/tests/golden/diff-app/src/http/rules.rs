@@ -246,7 +246,7 @@ pub async fn check(
     // PHP opens the keys with `*` in the data and puts what it finds after the others.
     let explicit = fields.len();
     for (star, read) in opened {
-        for key in open(star, data)? {
+        for key in open(star, data, WILDCARDS_IN_ORDER)? {
             match fields.iter().position(|f| f.key == key) {
                 None => fields.push(Field { key, star: Some(star), rules: read.clone() }),
                 Some(at) if at >= explicit => fields[at].rules.extend(read.iter().cloned()),
@@ -349,8 +349,16 @@ fn items(v: &Value) -> Vec<(String, &Value)> {
     }
 }
 
-/// `explodeWildcardRules`: the keys of the data a rule key with `*` stands for, in PHP's order.
-fn open(star: &str, data: &Map<String, Value>) -> laravel::Result<Vec<String>> {
+/// Whether the app's Laravel (php-facts) keeps the data's order for a rule key that ends in `*`
+/// (since 13.50, and on Laravel's 12.x branch after 12.78). Before, the items that hold keys come after the others.
+const WILDCARDS_IN_ORDER: bool = false;
+
+/// Whether `date_equals` is one of the app's Laravel's `$dependentRules` (since 13.50).
+const DATE_EQUALS_DEPENDS: bool = false;
+
+/// `explodeWildcardRules`: the keys of the data a rule key with `*` stands for, in PHP's order
+/// (`in_order`: [`WILDCARDS_IN_ORDER`]).
+fn open(star: &str, data: &Map<String, Value>, in_order: bool) -> laravel::Result<Vec<String>> {
     let gap = || not_translated(format!("the validation key {star}"));
     let mut parts = star.split('.');
     let top = parts.next().unwrap_or_default();
@@ -376,8 +384,8 @@ fn open(star: &str, data: &Map<String, Value>) -> laravel::Result<Vec<String>> {
             .collect();
     }
     let tail: String = parts[last + 1..].iter().flat_map(|p| [".", *p]).collect();
-    // Under a last `*` PHP finds the items that hold keys after those that don't.
-    let holds = |v: &Value| tail.is_empty() && !items(v).is_empty();
+    // Under a last `*` earlier releases find the items that hold keys after those that don't.
+    let holds = |v: &Value| !in_order && tail.is_empty() && !items(v).is_empty();
     let (after, first): (Vec<_>, Vec<_>) = found.into_iter().partition(|(_, v)| holds(v));
     Ok(first.into_iter().chain(after).map(|(key, _)| key + &tail).collect())
 }
@@ -401,6 +409,7 @@ fn put(out: &mut Value, key: &str, value: Value) {
 /// `$dependentRules`: their arguments name other fields.
 fn depends(name: &str) -> bool {
     name.starts_with("required_")
+        || (DATE_EQUALS_DEPENDS && name == "date_equals")
         || matches!(name, "after" | "after_or_equal" | "before" | "before_or_equal" | "confirmed" | "different" | "gt" | "gte" | "lt" | "lte" | "same" | "unique")
 }
 
@@ -997,7 +1006,7 @@ impl Checker<'_> {
     /// other.
     fn distinct(&self, key: &str, value: &Value, strict: bool) -> laravel::Result<bool> {
         let Some(star) = self.star(key) else { return Ok(true) };
-        for other in open(star, self.data)? {
+        for other in open(star, self.data, WILDCARDS_IN_ORDER)? {
             // `Arr::dot` leaves out an array that holds something.
             let Some(sent) = self.get(&other).filter(|v| other != key && items(v).is_empty()) else {
                 continue;
@@ -2425,6 +2434,16 @@ mod tests {
     use super::*;
     use laravel::axum::http::Method;
     use laravel::http::Response;
+
+    /// `tags.*` over a list with a list in it: Laravel 13.50 keeps the input's order, earlier ones
+    /// put the items that hold keys last.
+    #[test]
+    fn a_star_opens_in_the_order_of_the_apps_laravel() {
+        let data = serde_json::json!({ "tags": ["a", ["b"], "c", []] });
+        let Value::Object(data) = data else { unreachable!() };
+        assert_eq!(open("tags.*", &data, true).unwrap(), ["tags.0", "tags.1", "tags.2", "tags.3"]);
+        assert_eq!(open("tags.*", &data, false).unwrap(), ["tags.0", "tags.2", "tags.3", "tags.1"]);
+    }
 
     // PHP counterparts: an authorized request validates name as required|string|in:A,B,
     // or display-name as nullable|string. Return only the submitted value.

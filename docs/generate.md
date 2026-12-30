@@ -1134,11 +1134,12 @@ differ. The generator writes the handlers itself instead (`src/http/handlers/sto
   later the query string only, and later releases also read `expires` from the raw query string
   when the cleaned one has none. The generator reads the app's
   `vendor/laravel/framework` and writes the rules it finds (the report's handler unit says
-  which); without `vendor/` it writes Laravel 13.45's;
+  which); without `vendor/` it writes Laravel 13.45's, and reads `expires` as php-facts' release does;
 - an array where the URL has text (`signature[]=x`, `expires[a]=1`) isn't a valid URL since Laravel
   13.7, so it answers 404 or 403 as below. Earlier releases cast the signature, which answers 500
   (the last 12.x releases don't), and take an array `expires` for a time to come. The generated
-  code does what the app's `vendor/` does. An array `upload` is false in every release. The `signed`
+  code does what the app's `vendor/` does. Since 13.50 `expires` is there once and digits alone,
+  or the URL isn't valid. An array `upload` is false in every release. The `signed`
   middleware is Laravel Rust's: it answers 403 to such a URL whatever the release;
 - a bad, expired or missing signature answers 404 when `APP_ENV` is `production` and 403
   otherwise (`abort_unless(..., $isProduction ? 404 : 403)`);
@@ -1723,10 +1724,23 @@ token), so `cargo cognate diff` never sees a `419` from it. `generate --diff` ma
 The note explains that a replay skips CSRF checks and points to the review site. The check
 itself is measured against the PHP app served outside a replay copy (below).
 
-**The session cookie's name** is `config('session.cookie')` of the PHP app as php-facts read it,
-in an app without the bridge and without `SESSION_COOKIE`. The generated `.env.example` sets
-`SESSION_COOKIE` to another name: while the PHP app still answers some routes of the domain, two
-sessions under one name would end each other. Take the line out once PHP answers none.
+<a id="session-cookie-name"></a>
+**The session cookie's name** is the app's own: `app_rust_session`, or `app_go_session` in the Go app. Two sessions
+under one name would end each other, and a browser sends the PHP app and both generated apps the same cookies.
+`SESSION_COOKIE` names another, unless it is the name PHP's `config('session.cookie')` had when php-facts read it, as in
+PHP's own `.env`. PHP makes its name of `APP_NAME`: where that gives the app's own, as with `App Go`, the app's is
+`app_go_session_cognate` (`app_rust_session_cognate`). `COGNATE_SESSION_COOKIE` is taken as it is: once PHP answers no route, set it to PHP's name if
+your clients look for that. Neither app can see another's settings: give the Rust and the Go app different names if you
+name them, and run php-facts again when PHP's own name changes.
+
+An app with the bridge also asks PHP for the name when it starts to serve. If that is the name it would have, it takes its own default instead,
+with `_cognate` at the end until the name is free, and says so in its log. When PHP doesn't answer within 3 seconds, the app goes by php-facts.
+On the `web` routes that keep PHP's session it then sends no session cookie of its own, on an error page neither, until PHP has said its name. If
+that is the app's name, it goes on without one and says so in its log: the browser gets PHP's cookie alone, and logins and forms work. The framework's own
+session then ends with each request: what code you add keeps there is gone, and a refused form may answer `501` where the app would have known its own page.
+Restart the app while PHP runs, and it takes another name. The start stops if `COGNATE_SESSION_COOKIE` itself is PHP's name. `COGNATE_BRIDGE_BOOT_CHECK=false` turns the question off in the Rust app.
+
+Sessions without the bridge aren't shared, so a login in one app isn't one in the other.
 
 **The app's own session cookie beside the bridge** (`SESSION_COOKIE`, `app_rust_session`) is laravel-rust's
 framework session, kept apart from PHP's by design; PHP never sends it. The generated
@@ -3933,7 +3947,15 @@ command, Laravel Rust's the job's fields as JSON. `src/queue_tables.rs` names th
 
 - **A Rust and a Go app in front of the same PHP app** each have their own tables, so they can share the
   database and the `.env`. Laravel Rust and Laravel Go can't run each other's jobs either: run a worker for each.
-- `COGNATE_QUEUE_PREFIX` replaces `cognate_` (the Go app still adds `go_`); an empty value keeps it. `DB_QUEUE_TABLE` and
+- `COGNATE_QUEUE_PREFIX` replaces `cognate_` (the Go app still adds `go_`); an empty value keeps it. In a table's name
+  each character other than an ASCII letter, a digit or `_` becomes `_`: `acme:` gives `acme_jobs` (`acme_go_jobs`), and so
+  does `acme_`. **The names of the tables must differ** between all apps on one database: two PHP apps need prefixes that
+  differ after that, and so do a Rust and a Go app with prefixes of their own. With `acme.go:` a Rust app would have the
+  `acme_go_jobs` of a Go app with `acme:`, so it doesn't start with a prefix that ends in `go_`, `go:` or the like. Nothing
+  stops the others: `acme_go_failed_` gives a Rust app the Go app's `acme_go_failed_jobs`, and `acme_go_job_batch_` its
+  `acme_go_job_batch_jobs`. Start a prefix with a letter
+  or `_`: the Rust app takes no table whose name starts with a digit. Redis keys keep the prefix as it is.
+  `DB_QUEUE_TABLE` and
   `DB_QUEUE_FAILED_TABLE` aren't read: a shared `.env` has PHP's names in them.
 - The migration `0001_01_01_000001_cognate_queue_tables.rs` (Go: `0001_01_01_000001_cognate_go_queue_tables`) makes the four tables and touches no
   other. `<app> migrate --force` runs it, on [PHP's database](#the-base-migration) too. The Go app then says, that one
@@ -3986,10 +4008,38 @@ the generated app never uses PHP's `sessions`, `cache` and `cache_locks` for its
 - `<app> migrate --force` makes them (`…_000002_cognate_cache_tables` and `…_000003_cognate_sessions_table`; Go:
   `cognate_go_…`). With `SESSION_DRIVER=database` an app without its sessions' table doesn't start, and with
   `CACHE_STORE=database` its `queue:work` doesn't; both name that command. They are on the default database connection:
-  `SESSION_TABLE`, `SESSION_CONNECTION` and the `DB_CACHE_*` settings are PHP's.
+  `SESSION_TABLE`, `SESSION_CONNECTION` and the `DB_CACHE_*` settings are PHP's. With `SESSION_DRIVER=redis` a
+  `SESSION_CONNECTION` of `default` or `cache` counts, as both frameworks have these two; for any other it is `default`.
+- PHP can't have a table of one of these names. The generator takes one for the app's own only when its columns are
+  those `migrate` makes, by name, type and order, and stops and names it otherwise.
+- With `SESSION_DRIVER=file` they are in `storage/framework/cognate_sessions` and `cognate_go_sessions`, not in PHP's
+  `sessions`.
 - **With [PHP's session on the `web` routes](#phps-session-and-csrf-check-on-the-web-routes)** the framework's own
   session lasts one request. It is never written to a store, whatever `SESSION_DRIVER` says.
-- **Run `migrate` in one app at a time.** Two at once can both try to record or create the same thing, and one stops.
+- **One `migrations` table for PHP and both apps.** Both frameworks have its name built in, and an app of an earlier
+  version has its rows there. So the last batch may be a generated app's: `php artisan migrate:rollback` then finds
+  nothing of PHP's to undo. Name PHP's own batch, as in `php artisan migrate:rollback --batch=3`;
+  `php artisan migrate:status` shows the numbers.
+- **Two `migrate`s at once wait for each other,** of one app or of both, on PostgreSQL and MySQL: `migrate` and
+  `migrate:fresh` hold a lock on the server until they end, on one connection more than the app's own. `migrate:fresh`
+  looks for PHP's tables with the lock held. A `migrate` that can't take the lock doesn't run. One whose connection for
+  the lock breaks stops with an error once it notices: it looks every second, and `migrate:fresh` once more before it drops
+  anything. **When the network breaks there is no guarantee:** the server gives the lock to the next `migrate`, and the
+  first one may go on until it notices, up to half a minute. Then look at `migrate:status` before you run one again.
+- **Connections.** A Go app's `migrate` needs 3 at once: for this lock, for Laravel Go's own and for the migration. A Rust
+  app's needs 2. One that waits for another `migrate` has one of its own meanwhile. Count that where the server or a pool
+  such as PgBouncer limits them. A Go `migrate` asks for its 3 before it begins, and stops and says so when it doesn't get
+  them within 30 seconds. That is a check beforehand: when others take the connections after it, `migrate` waits. Laravel Go
+  needs `DB_MAX_CONNECTIONS` of 2 or more.
+- Without a lock run:
+  - PHP's `artisan migrate`: run it before theirs.
+  - The first `migrate` on a server without the database, which it makes: make it yourself before you start several.
+  - `db:seed`.
+- **On SQLite run one `migrate` at a time where you can.** The Rust app locks a file beside the database
+  (`….cognate-migrate`, which stays there), so two of its own wait for each other on one machine. On NFS and other network
+  file systems, or from containers that don't share the file system's locks, that isn't certain. The Go app takes no
+  lock: Laravel Go looks at `migrations` again in each migration's transaction, so none runs twice, but a
+  `migrate:fresh` beside another `migrate` isn't kept apart.
 - **The framework's queue commands** (`queue:clear`, `queue:flush`, `queue:work`) never reach PHP's jobs. An app
   that sends no jobs has only the `sync` and `discard` connections, and one that does has its own tables and keys
   for `database` and `redis`. PHP's `sqs` and `beanstalkd` aren't there.
@@ -4018,10 +4068,26 @@ digits of its SHA-256, keeps apart the apps PHP keeps apart. With `REDIS_PREFIX=
 name itself is hashed, not its slug: every process of the app needs the same `APP_NAME`. A blank
 `REDIS_PREFIX` is no prefix, as in PHP.
 
-- `COGNATE_QUEUE_PREFIX` takes the place of all that, as it is (the Go app adds `go:`): end it with a `:`, and give each app on the
-  Redis database its own. With a character other than ASCII letters, digits and `-_.:` a job of the `redis`
+- `COGNATE_QUEUE_PREFIX` takes the place of all that, as it is: end it with a `:`, and give each PHP app on the
+  Redis database its own. The Go app's names have `go:` after it, so the Rust and the Go app of one PHP app can have
+  the same. A queue that PHP itself names `go:…` or `rust:…` has `rust:` before that name in the Rust app
+  ([upgrading](#queues-named-go-or-rust)). With a character other than ASCII letters, digits and `-_.:` a job of the `redis`
   queue is a 501.
 
+<a id="queues-named-go-or-rust"></a>
+- **Upgrading a Rust app of 0.1.0-beta.2 whose queue starts with `go:` or `rust:`.** Its jobs are under the name without
+  the added `rust:`, where the new version's workers don't look, and `queue:retry` puts a failed job back under the name
+  it had. With the same `COGNATE_QUEUE_PREFIX` in both apps `…go:default` is also the Go app's `default`. In this order:
+  1. Stop everything that sends jobs, in both apps: the apps themselves, their schedules and their workers, as a job can
+     send another.
+  2. If both apps have sent to one such queue and you can't tell their jobs apart, **stop here: start no worker on it,** of
+     either app or version, the new ones too, and keep its data as it is. A worker would take the other app's jobs.
+  3. Otherwise empty the queues with the old versions, each with a worker of the app that sent the jobs, the delayed and
+     the reserved ones too: `redis-cli LLEN 'queues:{<full name>}'`, `ZCARD 'queues:{<full name>}:delayed'` and
+     `ZCARD 'queues:{<full name>}:reserved'` must all say 0.
+  4. Look at `queue:failed`, still with the old versions: retry each job of those queues and empty them again, or settle
+     it by hand.
+  5. Start the new versions, with `rust:` before the name in every `--queue` list of the Rust app.
 - **Run `queue:work redis` of the generated app** beside PHP's workers and Horizon, which never see its
   jobs. Other queues than the connection's own take their full name, as in
   `queue:work redis --queue=cognate_parcels_5bcbe221d9c1:high,cognate_parcels_5bcbe221d9c1:default`; the
@@ -4135,11 +4201,29 @@ so the generated code binds it once before the query takes it in its column's fo
 as given (`crate::php::model_ids`: route text `09` stays `09`, `true` is `1`, `false` and `""`
 leave a trailing space); `null` (`findOrFail(null)`, a null filter value on a NOT NULL column)
 and `firstOrFail()` have no ids. A `catch` sees that exception and its message, and uncaught it is
-Laravel's 404 with the same text, the body PHP answers. A list of keys answers 501 before the
+Laravel's 404 with the same text, or with `Not Found` ([the release](#what-follows-the-laravel-release)
+says which), the body PHP answers. A list of keys answers 501 before the
 query. The Go target raises the same (`php.ModelNotFound`, `php.QueryFindOrFail` with the key as
 given). Both runtimes' tests carry the messages PHP wrote
 ([`php/tests/fixtures/model-not-found.json`](../php/tests/fixtures/model-not-found.json), the
 example app's `ModelNotFoundTest`).
+
+#### What follows the Laravel release
+
+Some answers changed within a major. The generated app has the ones of the release php-facts recorded
+(`generator.laravel`), which is the installed one:
+
+| | since | before |
+|---|---|---|
+| a model that isn't found, with `APP_DEBUG` off: the 404's JSON, and what the app's `render` callbacks and error views read. A `catch` in the app sees the model's own message in every release | 13.50: `Not Found` | `No query results for model [App\Models\Packet] 9` |
+| the items of a rule key that ends in `*` (`tags.*`), in the errors and in `validated()` | 13.50, and merged for the 12.x release after 12.78: in the order they were sent | the ones that are lists with something in them come last |
+| `date_equals` with a `*` in its argument (`date_equals:days.*.from`) | 13.50: the item's own field, which isn't translated (501) | a field of that name, so no date |
+| `expires` in a signed URL of a served disk, read from `vendor/` where it is there | 13.50, and merged for the 12.x release after 12.78: once, and digits alone, or the URL isn't valid | [served disks](#served-disks) |
+
+Facts that name no release give the older answers and a warning. When `composer update` changes the
+PHP app's Laravel, collect the facts and generate the app again: a running generated app doesn't notice.
+Until the facts are collected again the generators stop, because `composer.lock` has changed
+([Sources](php-facts.md#sources)).
 
 **Model events and observers.** A write runs the observers PHP runs, in PHP's order (Laravel 13
 `Model::save`, `performInsert`, `performUpdate`, `incrementOrDecrement`): `create()` fires

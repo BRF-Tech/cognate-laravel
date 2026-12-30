@@ -111,6 +111,21 @@ pub const MODEL_NOT_FOUND: &[&str] = &[
     "Throwable",
 ];
 
+/// Whether the app's Laravel (php-facts) answers a model that isn't found with `Not Found` where
+/// `APP_DEBUG` is off: `Handler::prepareException` since 13.50. Before, and in 12, the answer names
+/// the model's class and key.
+const MISSING_MODEL_HIDDEN: bool = false;
+
+/// The message of the `NotFoundHttpException` `prepareException` makes of a model that isn't found.
+/// A `catch` in the app sees the model's own ([`Exception::caught`]).
+fn prepared_message(message: String, hidden: bool, debug: bool) -> String {
+    if hidden && !debug {
+        "Not Found".to_owned()
+    } else {
+        message
+    }
+}
+
 /// `ModelNotFoundException::setModel($model, $ids)`'s message (Laravel 13.45
 /// `Database/Eloquent/ModelNotFoundException.php:36-51`): `No query results for model [X]`,
 /// then a space and the ids joined with `, ` (`implode`), or `.` when there are none.
@@ -384,14 +399,14 @@ impl Exception {
 
     /// The PHP view of the error a request ended with, as the app's render callbacks get it:
     /// after `Handler::prepareException`, which turns a `ModelNotFoundException` into a
-    /// `NotFoundHttpException` with its message.
+    /// `NotFoundHttpException` ([`prepared_message`]).
     pub fn of(error: &laravel::Error) -> Self {
         if let Some(e) = error.downcast_ref::<Exception>() {
             // A caught `ModelNotFoundException` thrown again: `prepareException` makes it a 404.
             if e.is(MODEL_NOT_FOUND[0]) {
                 return Self {
                     classes: NOT_FOUND_HTTP_EXCEPTION,
-                    message: e.message.clone(),
+                    message: prepared_message(e.message.clone(), MISSING_MODEL_HIDDEN, app_debug()),
                     status: Some(404),
                     props: Vec::new(),
                     errors: serde_json::Value::Null,
@@ -410,7 +425,7 @@ impl Exception {
         if error.is::<laravel::model::ModelNotFound>() {
             return Self {
                 classes: NOT_FOUND_HTTP_EXCEPTION,
-                message,
+                message: prepared_message(message, MISSING_MODEL_HIDDEN, app_debug()),
                 status: Some(404),
                 props: Vec::new(),
                 errors: serde_json::Value::Null,
@@ -1195,7 +1210,22 @@ mod model_not_found_tests {
             assert_eq!(caught.message, message, "{case}");
             let seen = Exception::of(&error);
             assert_eq!(seen.classes, NOT_FOUND_HTTP_EXCEPTION, "{case}");
-            assert_eq!((seen.message.as_str(), seen.status), (message, Some(404)), "{case}");
+            let answered = prepared_message(message.to_owned(), MISSING_MODEL_HIDDEN, app_debug());
+            assert_eq!((seen.message, seen.status), (answered, Some(404)), "{case}");
+        }
+    }
+
+    /// Laravel 13.50 hides the model's class and key where `APP_DEBUG` is off; earlier ones don't.
+    #[test]
+    fn a_missing_model_is_hidden_since_laravel_13_50() {
+        let named = "No query results for model [App\\Models\\Packet] 9";
+        for (hidden, debug, answer) in [
+            (false, false, named),
+            (false, true, named),
+            (true, false, "Not Found"),
+            (true, true, named),
+        ] {
+            assert_eq!(prepared_message(named.to_owned(), hidden, debug), answer, "{hidden} {debug}");
         }
     }
 
@@ -1294,7 +1324,11 @@ mod error_json_tests {
             ("the production 500", laravel::Error::msg("gizli/ş")),
         ];
         for (name, error) in raised {
-            let (status, body) = case(name);
+            let (status, mut body) = case(name);
+            // The table is Laravel 13.49's.
+            if name == "a model that is not found" && MISSING_MODEL_HIDDEN {
+                body = "{\n    \"message\": \"Not Found\"\n}";
+            }
             assert_eq!(error_json_body(&Exception::of(&error)), (status, body.to_owned()), "{name}");
         }
         assert_eq!(ERROR_JSON_FLAGS, 128 | 64);

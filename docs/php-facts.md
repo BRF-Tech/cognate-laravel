@@ -373,7 +373,8 @@ laravel
                 the order PHP runs it, parameters kept (`throttle:api`), a closure as `Closure`.
                 `settings` is how the app configures Laravel's own: {cors: {config, skip}, proxies:
                 {at, headers, config}, trim: {except, skip}, empty_to_null: {skip}, cookies:
-                {clear, serialize}, signature: {except}, guests, users}. `config` is the booted
+                {clear, serialize}, signature: {except}, down: {except}, guests,
+                users}. `config` is the booted
                 configuration (`cors`, `trustedproxy.proxies`), `skip` the number of callbacks
                 that decide for each request (Livewire's for its own requests, known by its code,
                 isn't one of them), `clear` which of the session cookie and

@@ -385,6 +385,10 @@ var dependent = []string{
 	"RequiredWithoutAll", "Same", "Unique",
 }
 
+// DateEqualsDepends: date_equals is one of the dependent rules of the app's Laravel (php-facts;
+// since 13.50).
+var DateEqualsDepends bool
+
 // notImplicit are Laravel's rules that run only for a field the request has.
 var notImplicit = []string{
 	"", "Bail", "Nullable", "Sometimes",
@@ -431,7 +435,7 @@ func (v *validator) field(key string) {
 		if !always && (!present || blank || value == nil && nullable) {
 			continue
 		}
-		if call.object || slices.Contains(dependent, call.name) && slices.ContainsFunc(call.params, func(param string) bool {
+		if call.object || (slices.Contains(dependent, call.name) || DateEqualsDepends && call.name == "DateEquals") && slices.ContainsFunc(call.params, func(param string) bool {
 			return strings.Contains(param, "*") || strings.Contains(param, `\.`)
 		}) {
 			untranslatedRule(call)

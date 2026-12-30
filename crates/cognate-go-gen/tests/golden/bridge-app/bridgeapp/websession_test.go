@@ -4,11 +4,17 @@ package bridgeapp
 
 import (
 	"context"
+	"io"
 	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/brf-tech/cognate-laravel/go/bridge"
 	"go.laravel.com/session"
+	"go.laravel.com/web"
 
 	"app/php"
 )
@@ -41,6 +47,66 @@ func TestQuietSessionNeedsUnchangedLocalState(t *testing.T) {
 		change(s)
 		if quietSession(s, before, token) {
 			t.Errorf("lost local %s", name)
+		}
+	}
+}
+
+// TestEveryPageRenewsTheToken: as in PHP, also after a slow page and where the browser has the token already.
+// Otherwise the cookie ends before the session does. No page asks PHP twice for it.
+func TestEveryPageRenewsTheToken(t *testing.T) {
+	const appKey = "base64:ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="
+	key, err := bridge.DeriveKey(appKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var asked []string
+	id := strings.Repeat("i", 40)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, strings.TrimPrefix(r.URL.Path, "/_cognate-bridge/"))
+		body := `{"ok":true,"result":{"id":"` + id + `","token":"first","xsrf":true,"config":{"cookie":"php_session","lifetime":120,"path":"/","http_only":true}}}`
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set(bridge.HeaderSignature, key.Sign(bridge.ResponsePayload(r.Header.Get(bridge.HeaderNonce), http.StatusOK, []byte(body))))
+		_, _ = io.WriteString(w, body)
+	}))
+	defer server.Close()
+	cfg := bridge.DefaultConfig(server.URL)
+	cfg.SessionCookie = "php_session"
+	client, err := bridge.New(cfg, appKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := Client
+	Client = client
+	defer func() { Client = before }()
+	const late = 300 * time.Millisecond
+	for _, c := range []struct {
+		takes  time.Duration
+		cookie string
+	}{
+		{0, "first"},
+		{late, "first"},
+		{late, ""},
+	} {
+		asked = nil
+		req := httptest.NewRequest("GET", "/", nil)
+		if c.cookie != "" {
+			req.AddCookie(&http.Cookie{Name: "XSRF-TOKEN", Value: c.cookie})
+		}
+		res := PhpSession{}.Handle(web.NewRequest(req), func(r *web.Request) *web.Response {
+			return PreventRequestForgery{}.Handle(r, func(*web.Request) *web.Response {
+				time.Sleep(c.takes)
+
+				return web.Text("ok")
+			})
+		})
+		token := ""
+		for _, cookie := range res.Cookies() {
+			if cookie.Name == "XSRF-TOKEN" {
+				token = cookie.Value
+			}
+		}
+		if token != "first" || !slices.Equal(asked, []string{"session/touch"}) {
+			t.Errorf("a page of %s for a browser with %q sends the token %q after %v", c.takes, c.cookie, token, asked)
 		}
 	}
 }

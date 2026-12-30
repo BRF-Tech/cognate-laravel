@@ -783,3 +783,94 @@ func TestConfigFromEnvRefusesWhatDoesntParse(t *testing.T) {
 		t.Fatalf("%+v %v", cfg, err)
 	}
 }
+
+// A connection that breaks once the app has the request: the app may have done its work, so nothing sends the
+// request again, whatever its method. net/http does, for a GET or an Idempotency-Key on a connection it has
+// used before.
+func TestARequestAnAppHasReadIsntSentAgain(t *testing.T) {
+	h := newHarness(t, nil)
+	var mu sync.Mutex
+	var from []string
+	h.rust.answer = func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		from = append(from, r.RemoteAddr)
+		first := len(from) == 1
+		mu.Unlock()
+		if first {
+			return
+		}
+		conn, _, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Error(err)
+
+			return
+		}
+		conn.Close()
+	}
+	for _, c := range []struct {
+		method string
+		header http.Header
+	}{
+		{"GET", nil},
+		{"HEAD", nil},
+		{"PUT", http.Header{"Idempotency-Key": {"k"}}},
+	} {
+		mu.Lock()
+		from = nil
+		mu.Unlock()
+		if first, _ := h.do("GET", "/things/1", nil, nil); first.StatusCode != http.StatusOK {
+			t.Fatalf("%s: the first request answers %d", c.method, first.StatusCode)
+		}
+		res, _ := h.do(c.method, "/things/2", nil, c.header)
+		mu.Lock()
+		if res.StatusCode != http.StatusBadGateway || len(from) != 2 {
+			t.Errorf("%s: %d, and the app had %d requests", c.method, res.StatusCode, len(from))
+		}
+		if len(from) > 1 && from[0] != from[1] {
+			t.Errorf("%s: the connection wasn't used again, so this tests nothing", c.method)
+		}
+		mu.Unlock()
+	}
+}
+
+// The pool still holds: requests one after the other share a connection, to the app and to PHP.
+func TestRequestsShareAConnection(t *testing.T) {
+	h := newHarness(t, nil)
+	var mu sync.Mutex
+	from := map[string]map[string]bool{"app": {}, "php": {}}
+	note := func(name string, server *httptest.Server) {
+		inner := server.Config.Handler
+		server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			from[name][r.RemoteAddr] = true
+			mu.Unlock()
+			inner.ServeHTTP(w, r)
+		})
+	}
+	note("app", h.rust.server)
+	note("php", h.php.server)
+	for range 25 {
+		for _, target := range []string{"/things/1", "/elsewhere"} {
+			for _, method := range []string{"GET", "HEAD"} {
+				if res, _ := h.do(method, target, nil, nil); res.StatusCode != http.StatusOK {
+					t.Fatalf("%s %s: %d", method, target, res.StatusCode)
+				}
+			}
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(from["app"]) != 1 || len(from["php"]) != 1 {
+		t.Errorf("50 requests each came from %v", from)
+	}
+}
+
+func TestTraceIsRefused(t *testing.T) {
+	h := newHarness(t, nil)
+	asked := 0
+	h.rust.answer = func(http.ResponseWriter, *http.Request) { asked++ }
+	res, _ := h.do("TRACE", "/things/1", nil, nil)
+	if res.StatusCode != http.StatusMethodNotAllowed || asked > 0 {
+		t.Errorf("%d, and the app had %d requests", res.StatusCode, asked)
+	}
+}

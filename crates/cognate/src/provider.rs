@@ -171,6 +171,37 @@ impl ServiceProvider for PhpBridgeServiceProvider {
     }
 }
 
+/// How long [`php_session_cookie`] waits for PHP.
+const ASK: Duration = Duration::from_secs(3);
+
+/// The name PHP's session cookie has now, for an app that chooses its own before it starts:
+/// `COGNATE_BRIDGE_SESSION_COOKIE`, or what `/health` says. `None` where PHP doesn't answer within 3 seconds, without
+/// `COGNATE_BRIDGE_URL`, and with `COGNATE_BRIDGE_BOOT_CHECK=false`.
+///
+/// Call it from `main`, outside a Tokio runtime: it blocks.
+#[must_use]
+pub fn php_session_cookie(env: &Env) -> Option<String> {
+    let config = BridgeConfig::from_env(env);
+    if config.session_cookie.is_some() {
+        return config.session_cookie;
+    }
+    if config.url.is_none() || !config.boot_check {
+        return None;
+    }
+    let key = env.get::<String>("APP_KEY").unwrap_or_default();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .ok()?;
+    let health = runtime.block_on(async {
+        // What is wrong with the settings, the app's own bridge says.
+        let bridge = HttpBridge::new(config, &key).ok()?;
+        tokio::time::timeout(ASK, bridge.health()).await.ok()?.ok()
+    })?;
+
+    Some(health.session_cookie).filter(|name| !name.is_empty())
+}
+
 /// What the boot check refuses.
 pub(crate) fn check(
     health: &Health,
@@ -204,7 +235,7 @@ pub(crate) fn check(
     }
     if !health.session_cookie.is_empty() && health.session_cookie == rust_session_cookie {
         return Err(BridgeError::config(format!(
-            "both apps use the session cookie `{rust_session_cookie}`; give the Rust app its own SESSION_COOKIE, \
+            "both apps use the session cookie `{rust_session_cookie}`; give the Rust app its own (COGNATE_SESSION_COOKIE in a generated app, SESSION_COOKIE in another), \
              because the two apps' session stores aren't shared"
         )));
     }

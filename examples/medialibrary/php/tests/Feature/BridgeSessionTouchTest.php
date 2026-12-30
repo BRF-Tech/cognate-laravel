@@ -616,6 +616,24 @@ class BridgeSessionTouchTest extends TestCase
     }
 
     /**
+     * The password hash Laravel's own guard leaves in a session without one when this cookie logs its user
+     * in, and null where it leaves none: only a newer Laravel's does.
+     */
+    private function hashLaravelKeeps(array $cookies): ?string
+    {
+        $web = auth()->guard('web');
+        $name = $web->getRecallerName();
+        $store = new \Illuminate\Session\Store('own', new \Illuminate\Session\NullSessionHandler);
+        $request = new \Illuminate\Http\Request(cookies: [$name => $this->decryptCookie($cookies[$name])]);
+        $key = method_exists($web, 'hashPasswordForCookie') ? ['hashKey' => config('app.key')] : [];
+        $own = new \Illuminate\Auth\SessionGuard('web', $web->getProvider(), $store, $request, ...$key);
+        $this->assertSame(User::query()->value('id'), $own->user()?->getAuthIdentifier());
+        $this->assertTrue($own->viaRemember());
+
+        return $store->get('password_hash_web');
+    }
+
+    /**
      * The close of a request that asked who is logged in, after its touch.
      *
      * @return array<string, mixed>
@@ -772,6 +790,8 @@ class BridgeSessionTouchTest extends TestCase
         $old = file_get_contents(config('session.files').'/'.$id);
         $logins_in = fn (array $data): array => array_values(array_filter(array_keys(\Illuminate\Support\Arr::dot($data)), fn ($key) => preg_match('/^login_|^password_hash_|password_confirmed_at$/', (string) $key) === 1));
         $this->assertCount(3, $logins_in($this->sessionData($id)));
+        $hash = $this->hashLaravelKeeps($cookies);
+        $own = [$guard->getName(), ...($hash === null ? [] : ['password_hash_web'])];
 
         foreach ([true, false] as $asked) {
             // Moved by a login: the data comes back, no other login does.
@@ -781,7 +801,8 @@ class BridgeSessionTouchTest extends TestCase
             unlink(config('session.files').'/'.$id);
             $done = $this->bridge('POST', 'session/write', $close)->assertOk()->json('result');
             $data = $this->sessionData($done['id']);
-            $this->assertSame(['kept', 'yes', $asked ? [$guard->getName()] : []], [$data['cart'], $data['auth']['kept'], $logins_in($data)]);
+            $this->assertSame(['kept', 'yes', $asked ? $own : []], [$data['cart'], $data['auth']['kept'], $logins_in($data)]);
+            $this->assertSame($asked ? $hash : null, $data['password_hash_web'] ?? null);
         }
         $this->assertSame(1, $logins);
 
@@ -1008,10 +1029,13 @@ class BridgeSessionTouchTest extends TestCase
         $logins = 0;
         [$cookies, $id] = $this->remembered($logins);
         $before = $this->sessionData($id);
+        $this->assertArrayNotHasKey('password_hash_web', $before);
+        $hash = $this->hashLaravelKeeps($cookies);
 
         $held = $this->touchRaw(['cookies' => $cookies, 'login' => 'later'] + self::REMEMBERING)->assertOk()->json('result');
         $this->assertSame([true, $id, User::query()->value('id'), false], [$held['held'], $held['id'], $held['user']['id'], $held['user']['ask']]);
         $this->assertSame([$before, 0], [$this->sessionData($id), $logins]);
+        $this->assertArrayNotHasKey('password_hash_web', app('encrypter')->decrypt($held['kept'])['data']);
         $this->assertNotSame($held['token'], $held['next_token']);
 
         // The page never asked: nobody is logged in.
@@ -1019,14 +1043,16 @@ class BridgeSessionTouchTest extends TestCase
         $plain = $this->bridge('POST', 'session/write', $close + ['ops' => [['op' => 'remembered', 'kept' => $held['kept'], 'login' => false]]])->assertOk()->json('result');
         $this->assertSame([$id, $held['token'], 0], [$plain['id'], $plain['token'], $logins]);
         $this->assertArrayNotHasKey(auth()->guard('web')->getName(), $this->sessionData($id));
+        $this->assertArrayNotHasKey('password_hash_web', $this->sessionData($id));
 
+        // It asked: now the login is written, with the password hash where Laravel's own guard keeps it.
         $done = $this->bridge('POST', 'session/write', $close + ['ops' => [['op' => 'remembered', 'kept' => $held['kept'], 'login' => true]]])->assertOk()->json('result');
         $this->assertSame([$held['next_token'], 1], [$done['token'], $logins]);
         $this->assertNotSame($id, $done['id']);
         $this->assertFileDoesNotExist(config('session.files').'/'.$id);
         $data = $this->sessionData($done['id']);
         $this->assertSame([$held['user']['id'], 'kept', $held['next_token']], [$data[auth()->guard('web')->getName()], $data['cart'], $data['_token']]);
-        $this->assertArrayNotHasKey('password_hash_web', $data);
+        $this->assertSame($hash, $data['password_hash_web'] ?? null);
     }
 
     public function test_the_close_logs_nobody_in_whom_the_cookie_no_longer_names(): void

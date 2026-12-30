@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cognate\Audit\Facts;
 
 use Closure;
+use ReflectionClass;
 use ReflectionException;
 use ReflectionFunction;
 use ReflectionFunctionAbstract;
@@ -42,6 +43,11 @@ final class MiddlewareSettings
 
     private const LIVEWIRE = 'Livewire\Mechanisms\HandleRequests\HandleRequests';
 
+    private const DOWN = 'Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance';
+
+    /** The application skeleton's own one, up to Laravel 10. */
+    private const APP_DOWN = 'App\Http\Middleware\PreventRequestsDuringMaintenance';
+
     /**
      * @param  object  $config  the config repository (`get(string $key): mixed`)
      * @return array<string, mixed>
@@ -76,6 +82,7 @@ final class MiddlewareSettings
             'signature' => self::known([
                 'except' => self::property(self::SIGNATURE, 'neverValidate', 'except', []),
             ]),
+            'down' => self::known(['except' => self::openWhenDown(is_a(self::APP_DOWN, self::DOWN, true) ? self::APP_DOWN : self::DOWN)]),
             'guests' => self::redirect(self::property(self::GUESTS, 'redirectToCallback', 'redirectUsing')),
             'users' => self::redirect(self::property(self::USERS, 'redirectToCallback', 'redirectUsing')),
         ]);
@@ -92,6 +99,30 @@ final class MiddlewareSettings
         } catch (ReflectionException) {
             return $setter !== null && class_exists($class) && ! method_exists($class, $setter) ? $without : self::UNKNOWN;
         }
+    }
+
+    /**
+     * The paths the middleware of `php artisan down` leaves open: its `$except`, and what
+     * `PreventRequestsDuringMaintenance::except()` was given (Laravel gives it the health route). UNKNOWN
+     * where the class decides otherwise.
+     */
+    public static function openWhenDown(string $class): mixed
+    {
+        try {
+            $middleware = new ReflectionClass($class);
+            foreach (['handle', 'inExceptArray', 'getExcludedPaths'] as $method) {
+                if ($middleware->hasMethod($method) && str_starts_with($middleware->getMethod($method)->getDeclaringClass()->getName(), 'App\\')) {
+                    return self::UNKNOWN;
+                }
+            }
+            $own = $middleware->getDefaultProperties()['except'] ?? null;
+            $given = $middleware->hasProperty('neverPrevent') ? $middleware->getStaticPropertyValue('neverPrevent') : [];
+        } catch (ReflectionException) {
+            return self::UNKNOWN;
+        }
+        $paths = is_array($own) && is_array($given) ? array_values(array_unique([...$own, ...$given])) : [null];
+
+        return array_filter($paths, 'is_string') === $paths ? $paths : self::UNKNOWN;
     }
 
     /**

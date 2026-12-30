@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -117,5 +118,21 @@ func TestQueuedJobsHaveRedisNamesOfTheirOwn(t *testing.T) {
 		if plain && (name != own+"go:" || unread != "") || !plain && (name != "" || !strings.HasPrefix(unread, "COGNATE_QUEUE_PREFIX")) {
 			t.Errorf("%q: %q, %q", own, name, unread)
 		}
+	}
+}
+
+// TestQueuedJobsHaveTablesOfAnyPrefix: the prefix as the Redis keys have it, with a character a table's name can't.
+func TestQueuedJobsHaveTablesOfAnyPrefix(t *testing.T) {
+	t.Setenv("COGNATE_QUEUE_PREFIX", "acme.shop:")
+	env := config.ReadEnv(t.TempDir())
+	cfg := config.FromEnv(env)
+	QueueConfigured(cfg, env, "sqlite")
+	got := []string{cfg.Queue.Connections["database"].Table, cfg.Queue.Failed.Table, cfg.Queue.Batches.Table, cfg.Queue.Batches.JobsTable}
+	want := []string{"acme_shop_go_jobs", "acme_shop_go_failed_jobs", "acme_shop_go_job_batches", "acme_shop_go_job_batch_jobs"}
+	if !slices.Equal(got, want) {
+		t.Errorf("the tables are %q", got)
+	}
+	if name, unread := redisNames(env); name != "acme.shop:go:" || unread != "" {
+		t.Errorf("the Redis keys start with %q, %q", name, unread)
 	}
 }

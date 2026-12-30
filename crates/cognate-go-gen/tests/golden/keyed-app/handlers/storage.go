@@ -12,7 +12,7 @@ import (
 )
 
 // storageLocal is the `local` disk: `GET|HEAD storage/{path}`, `PUT storage/{path}`.
-var storageLocal = php.ServedDisk{Name: "local", URI: "/storage", Root: "storage/app/private", Public: false, UploadFromInput: false, ExpiresFallback: true, SignatureMustBeText: true, ExpiresMustBeText: true}
+var storageLocal = php.ServedDisk{Name: "local", URI: "/storage", Root: "storage/app/private", Public: false, UploadFromInput: false, ExpiresFallback: true, SignatureMustBeText: true, ExpiresMustBeText: true, ExpiresOnce: false}
 
 // StorageServeLocal is ServeFile for the `local` disk.
 func StorageServeLocal(r *web.Request, _ []string) *web.Response {

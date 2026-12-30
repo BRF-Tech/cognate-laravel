@@ -9357,6 +9357,11 @@
         "signature": {
           "except": []
         },
+        "down": {
+          "except": [
+            "/elsewhere"
+          ]
+        },
         "guests": "default",
         "users": "default"
       }

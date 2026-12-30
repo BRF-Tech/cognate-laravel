@@ -293,9 +293,18 @@ $check($old === [
     'empty_to_null' => ['skip' => 0],
     'cookies' => ['clear' => [], 'serialize' => false, 'session' => 'app-session'],
     'signature' => ['except' => []],
+    'down' => ['except' => []],
     'guests' => 'default',
     'users' => 'default',
 ], 'middleware settings: a Laravel without a setting behaves as without it');
+Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance::except('/up');
+$check(MiddlewareSettings::read($config)['down'] === ['except' => ['/up']], 'middleware settings: the health route stays open during artisan down');
+$check(MiddlewareSettings::openWhenDown(get_class(new class extends Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance
+{
+    protected $except = ['hooks/*'];
+})) === ['hooks/*', '/up'], 'middleware settings: the paths the class names stay open too');
+$check(MiddlewareSettings::openWhenDown('Acme\\Gone') === MiddlewareSettings::UNKNOWN, 'middleware settings: a class that is not there opens nothing');
+$old = array_replace($old, ['down' => ['except' => ['/up']]]);
 require __DIR__.'/livewire-callbacks.php';
 $livewire = new Livewire\Mechanisms\HandleRequests\HandleRequests;
 $livewire->skipRequestPayloadTamperingMiddleware();

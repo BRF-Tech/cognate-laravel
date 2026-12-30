@@ -9,6 +9,7 @@ mod postgres;
 pub mod http;
 pub mod models;
 pub mod clock;
+pub mod down;
 pub mod route_check;
 pub mod errors;
 pub mod own_stores;

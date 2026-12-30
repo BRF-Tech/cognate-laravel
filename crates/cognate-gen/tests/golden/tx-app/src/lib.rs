@@ -17,6 +17,7 @@ pub mod queue_redis;
 pub mod queue_tables;
 pub mod app_code;
 pub mod clock;
+pub mod down;
 pub mod route_check;
 pub mod errors;
 pub mod own_stores;

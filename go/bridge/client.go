@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/brf-tech/cognate-laravel/go/internal/once"
 )
 
 // UserAgent is the User-Agent of the client's own requests (calls, not forwards).
@@ -109,7 +111,7 @@ func (c *Client) CloseIdleConnections() {
 // newTransport is the client's connection pool: one per PHP app, HTTP/1.1 only, no proxy from
 // the environment, no transparent compression (a forwarded request carries the browser's own
 // Accept-Encoding, and its answer goes back as PHP encoded it).
-func newTransport(ep endpoint, cfg Config) *http.Transport {
+func newTransport(ep endpoint, cfg Config) *once.Transport {
 	dialer := &net.Dialer{Timeout: cfg.Timeout, KeepAlive: 30 * time.Second}
 	dial := dialer.DialContext
 	if ep.socket != "" {
@@ -120,7 +122,7 @@ func newTransport(ep endpoint, cfg Config) *http.Transport {
 	}
 	slots := cfg.MaxConcurrency + cfg.ForwardMaxConcurrency
 
-	return &http.Transport{
+	return once.New(&http.Transport{
 		Proxy:               nil,
 		DialContext:         dial,
 		DisableKeepAlives:   !cfg.Pool,
@@ -129,7 +131,7 @@ func newTransport(ep endpoint, cfg Config) *http.Transport {
 		MaxIdleConnsPerHost: slots,
 		IdleConnTimeout:     cfg.PoolIdleTimeout,
 		ForceAttemptHTTP2:   false,
-	}
+	})
 }
 
 // noRedirects keeps PHP's redirects as answers: a forwarded redirect goes to the browser, and
@@ -237,11 +239,7 @@ func (c *Client) once(parent context.Context, out outgoing, timeout time.Duratio
 	if len(out.body) == 0 {
 		request.Body, request.ContentLength = http.NoBody, 0
 	}
-	// net/http resends a replayable request by itself when a reused connection fails after it
-	// was written (transport.go, shouldRetryRequest), with the same nonce, which PHP refuses as
-	// nonce_reused: without GetBody a request with a body is never replayable there, and the
-	// client's own retries sign each attempt anew.
-	request.GetBody = nil
+	// The client's own retries sign each attempt anew: PHP refuses a nonce it has had.
 	request.Host = c.endpoint.host
 	for name, values := range out.headers {
 		request.Header[name] = values

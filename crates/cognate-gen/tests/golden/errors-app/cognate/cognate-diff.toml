@@ -5,3 +5,5 @@
 # Every request runs at the time the test ran it: PHP freezes Carbon, the generated code its
 # own clock (src/clock.rs). laravel-rust's own clock (sessions, signed URLs) stays real.
 clock = "recorded"
+# The app's own session cookie, compared as PHP's (SESSION_COOKIE in .env.example).
+candidate_session_cookie = "app_rust_session"

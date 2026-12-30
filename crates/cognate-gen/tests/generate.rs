@@ -13166,7 +13166,7 @@ fn a_database_queue_has_its_own_tables() {
         "cognate_go_cache",
         "cognate_cache_locks",
     ] {
-        tables.push(table(name, &["id"]));
+        tables.push(own_store(name));
     }
     let saved = tempfile::tempdir().unwrap();
     let path = saved.path().join("schema.json");
@@ -13207,6 +13207,90 @@ fn a_database_queue_has_its_own_tables() {
     // An app that has no job has none of it.
     let got = cognate_gen::generate(&options("routes-app")).unwrap();
     assert!(!got.files.iter().any(|f| f.path.contains("queue")));
+}
+
+/// A table the generated apps make for their sessions or cache, as SQLite describes it.
+fn own_store(name: &str) -> serde_json::Value {
+    let columns: &[(&str, &str, bool)] = if name.ends_with("sessions") {
+        &[
+            ("id", "varchar", false),
+            ("user_id", "integer", true),
+            ("ip_address", "varchar", true),
+            ("user_agent", "text", true),
+            ("payload", "text", false),
+            ("last_activity", "datetime", false),
+        ]
+    } else if name.ends_with("locks") {
+        &[
+            ("key", "varchar", false),
+            ("owner", "varchar", false),
+            ("expiration", "datetime", false),
+        ]
+    } else {
+        &[
+            ("key", "varchar", false),
+            ("value", "text", false),
+            ("expiration", "datetime", false),
+        ]
+    };
+    let columns: Vec<_> = columns
+        .iter()
+        .map(|(name, ty, nullable)| serde_json::json!({"name": name, "type": ty, "nullable": nullable}))
+        .collect();
+    serde_json::json!({
+        "name": name, "columns": columns, "primary_key": [], "indexes": [], "foreign_keys": [],
+    })
+}
+
+/// `DB_CACHE_TABLE=cognate_cache` in PHP: its times are integers, the generated app's aren't. Left out of the
+/// base schema it would be missing on a new database, and `migrate` can't make the app's own beside it.
+#[test]
+fn a_table_of_phps_with_the_name_of_the_apps_own_stops_the_generator() {
+    let mut opts = options("tx-app");
+    let cognate_gen::SchemaSource::File(path) = &opts.schema else {
+        panic!("the fixture's schema is a file");
+    };
+    let schema = std::fs::read_to_string(path).unwrap();
+    let saved = tempfile::tempdir().unwrap();
+    let column =
+        |name: &str, ty: &str| serde_json::json!({"name": name, "type": ty, "nullable": false});
+    let edited = |name: &str, edit: &dyn Fn(&mut Vec<serde_json::Value>)| {
+        let mut table = own_store(name);
+        edit(table["columns"].as_array_mut().unwrap());
+        table
+    };
+    let tables = [
+        // Laravel PHP's own shape.
+        edited("cognate_cache", &|c| c[2] = column("expiration", "integer")),
+        edited("cognate_go_cache_locks", &|c| {
+            c[2] = column("expiration", "integer");
+        }),
+        edited("cognate_go_sessions", &|c| {
+            c[5] = column("last_activity", "integer");
+        }),
+        // No integer, and not the app's either.
+        edited("cognate_cache", &|c| {
+            *c = vec![column("expiration", "text"), column("payload", "text")];
+        }),
+        edited("cognate_cache", &|c| c[2] = column("expiration", "text")),
+        edited("cognate_go_cache", &|c| c.push(column("tag", "varchar"))),
+        edited("cognate_cache_locks", &|c| {
+            c.pop();
+        }),
+        edited("cognate_sessions", &|c| c[1]["nullable"] = false.into()),
+    ];
+    for (at, table) in tables.into_iter().enumerate() {
+        let name = table["name"].as_str().unwrap().to_owned();
+        let mut schema: serde_json::Value = serde_json::from_str(&schema).unwrap();
+        schema["tables"].as_array_mut().unwrap().push(table);
+        let path = saved.path().join(format!("{at}.json"));
+        std::fs::write(&path, schema.to_string()).unwrap();
+        opts.schema = cognate_gen::SchemaSource::File(path);
+        let Err(error) = cognate_gen::generate(&opts) else {
+            panic!("{at}: {name} is no table of the app's");
+        };
+        assert!(error.to_string().contains(&format!("`{name}`")), "{error}");
+    }
 }
 
 /// The environment chooses the connection when `config/queue.php` reads it from there: the

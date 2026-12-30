@@ -27,6 +27,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/brf-tech/cognate-laravel/go/bridge"
+	"github.com/brf-tech/cognate-laravel/go/internal/once"
 )
 
 // HealthPath is the connector's own health endpoint, answered only to a direct local peer.
@@ -171,7 +172,7 @@ type upstream struct {
 	network   string
 	address   string
 	urlHost   string
-	transport *http.Transport
+	transport *once.Transport
 	keys      []bridge.SigningKey
 	// healthRoute is the table's route for the health path, which the probe names in
 	// X-Cognate-Route as every request to the app does; "" when the table has none.
@@ -286,7 +287,7 @@ func newUpstream(name string, app App, cfg Config) (*upstream, error) {
 	}
 	dialer := &net.Dialer{Timeout: cfg.Timeout, KeepAlive: 30 * time.Second}
 	network, address := up.network, up.address
-	up.transport = &http.Transport{
+	up.transport = once.New(&http.Transport{
 		Proxy: nil,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return dialer.DialContext(ctx, network, address)
@@ -294,10 +295,10 @@ func newUpstream(name string, app App, cfg Config) (*upstream, error) {
 		DisableCompression:    true,
 		MaxIdleConns:          256,
 		MaxIdleConnsPerHost:   256,
-		IdleConnTimeout:       20 * time.Second,
+		IdleConnTimeout:       once.IdleTimeout,
 		ResponseHeaderTimeout: cfg.Timeout,
 		ForceAttemptHTTP2:     false,
-	}
+	})
 	var err error
 	for i, value := range append([]string{cfg.AppKey}, cfg.PreviousKeys...) {
 		key, keyErr := bridge.PeerKey(value, app.Audience)
@@ -336,6 +337,12 @@ func (c *Connector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	client, err := c.trust.clientOf(r)
 	if err != nil {
 		c.fail(w, http.StatusBadRequest, err)
+
+		return
+	}
+	if r.Method == http.MethodTrace {
+		// Neither Laravel nor the generated apps answer it.
+		c.fail(w, http.StatusMethodNotAllowed, errors.New("TRACE isn't forwarded"))
 
 		return
 	}
