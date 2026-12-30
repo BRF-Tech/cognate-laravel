@@ -112,6 +112,16 @@ for round in ${KEPT_ROUNDS:-sqlite pgsql sqlite-handler pgsql-handler sqlite-ber
     # A connection PHP can't open either would compare nothing: SQLite's needs a host that isn't null.
     [[ $round == *handler ]] || jq -e '[.[] | select(.case | test("^(GET tides |POST tides/(change|both|together) )")) | .code]
         | length == 10 and all(. == 200)' "$out/php.json" > /dev/null || { echo "WRONG $round: PHP on the second connection"; failed=1; }
+    # Laravel 13.50 opens a rule's `*` in the order the items were sent, an older one the lists last. PHP
+    # answers so in this very case, or the comparison below says nothing of it.
+    order='["words.0","words.1","words.2"]' kept='[["0","long"],["1",["x"]],["2","longer"]]'
+    (cd "$laravel" && php -r 'require "vendor/autoload.php"; exit(version_compare(Illuminate\Foundation\Application::VERSION, "13.50.0", ">=") ? 0 : 1);') \
+        || order='["words.0","words.2","words.1"]' kept='[["0","long"],["2","longer"],["1",["x"]]]'
+    [[ $round == *handler ]] || jq -e --argjson order "$order" --argjson kept "$kept" '
+        def sent($path): .[] | select(.case == "POST releases/\($path) {\"words\":[\"long\",[\"x\"],\"longer\"]}") | .body | split("\n")[0] | fromjson;
+        (sent("words") | .errors | keys_unsorted) == $order
+            and (sent("lists") | .words | to_entries | map([(.key | tostring), .value])) == $kept' "$out/php.json" > /dev/null \
+        || { echo "WRONG $round: PHP's order of a list's items"; failed=1; }
     for target in "${targets[@]}"; do
         use php
         made=$work/made/$target
@@ -146,7 +156,7 @@ for round in ${KEPT_ROUNDS:-sqlite pgsql sqlite-handler pgsql-handler sqlite-ber
         grep '^SCORE' "$out/$target.txt" || failed=1
         # Each of these is answered, whatever the release says.
         [[ $round == *handler ]] || jq -e '[.[] | select(.case | test("^(GET (releases|told)/|POST releases/(words|lists) )")) | .code]
-            | length == 17 and all(. != 501)' "$out/$target.json" > /dev/null || { echo "WRONG $round-$target: a missing model or a list's rules"; failed=1; }
+            | length == 19 and all(. != 501)' "$out/$target.json" > /dev/null || { echo "WRONG $round-$target: a missing model or a list's rules"; failed=1; }
         # What fails in PHP too is an error, not a 501, with or without the handler.
         jq -e '[.[] | select(.case | startswith("GET lanterns/3/iso ")) | .code] == [500]' "$out/$target.json" > /dev/null \
             || { echo "WRONG $round-$target: an error of the action isn't a 500"; failed=1; }

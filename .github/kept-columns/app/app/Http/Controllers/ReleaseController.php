@@ -28,24 +28,32 @@ class ReleaseController extends Controller
     public function caught(string $id): JsonResponse
     {
         try {
-            return response()->json(['name' => Lantern::findOrFail($id)->name]);
+            $lantern = Lantern::findOrFail($id);
         } catch (ModelNotFoundException $e) {
             return response()->json(['caught' => $e->getMessage()]);
         }
+
+        return response()->json(['name' => $lantern->name]);
     }
 
     public function words(Request $request): JsonResponse
     {
-        return response()->json($request->validate(['words' => 'required|array', 'words.*' => 'string|max:3']));
+        $data = $request->validate(['words' => 'required|array', 'words.*' => 'string|max:3']);
+
+        return response()->json($data);
     }
 
     public function lists(Request $request): JsonResponse
     {
-        return response()->json($request->validate(['words.*' => 'required']));
+        $data = $request->validate(['words.*' => 'required']);
+
+        return response()->json($data);
     }
 
     public function days(Request $request): JsonResponse
     {
-        return response()->json($request->validate(['days.*.from' => 'required|date', 'days.*.to' => 'date_equals:days.*.from']));
+        $data = $request->validate(['days.*.from' => 'required|date', 'days.*.to' => 'date_equals:days.*.from']);
+
+        return response()->json($data);
     }
 }
