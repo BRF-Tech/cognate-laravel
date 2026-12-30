@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"go.laravel.com/db"
@@ -407,15 +408,37 @@ type Reads struct {
 	JSONFirst []string
 }
 
-// json checks v, what the column of the model type ty holds, when it is one of JSONFirst.
-func (r Reads) json(ty reflect.Type, column string, v any) error {
+// tableNames is the table of each model type JSONFirst was asked about, "" for a type that has none.
+var tableNames sync.Map
+
+// table is the table of the model type ty, "" when no column of it can be one of JSONFirst.
+func (r Reads) table(ty reflect.Type) string {
 	if len(r.JSONFirst) == 0 {
-		return nil
+		return ""
 	}
-	m, ok := reflect.Zero(ty).Interface().(interface{ TableName() string })
-	if !ok || !slices.Contains(r.JSONFirst, m.TableName()+"."+column) {
-		return nil
+	if name, ok := tableNames.Load(ty); ok {
+		return name.(string)
 	}
+	name := ""
+	if m, ok := reflect.Zero(ty).Interface().(interface{ TableName() string }); ok {
+		name = m.TableName()
+	}
+	tableNames.Store(ty, name)
+
+	return name
+}
+
+// jsonFirst is whether the column of table (Reads.table) is one of JSONFirst.
+func (r Reads) jsonFirst(table, column string) bool {
+	return table != "" && slices.ContainsFunc(r.JSONFirst, func(first string) bool {
+		rest, ok := strings.CutPrefix(first, table)
+
+		return ok && len(rest) == len(column)+1 && rest[0] == '.' && rest[1:] == column
+	})
+}
+
+// storedJSON checks v, what a column of JSONFirst holds.
+func storedJSON(v any) error {
 	switch text := v.(type) {
 	case string:
 		return usableJSON(text)
@@ -587,6 +610,7 @@ func fromDB(v reflect.Value, fresh bool, reads Reads) error {
 			return first
 		}
 		ty := v.Type()
+		table := reads.table(ty)
 		for i := range ty.NumField() {
 			f := ty.Field(i)
 			if !f.IsExported() {
@@ -611,10 +635,12 @@ func fromDB(v reflect.Value, fresh bool, reads Reads) error {
 			}
 			relation := f.Tag.Get("model") != ""
 			name, column := f.Tag.Lookup("db")
-			if column {
+			if column && table != "" {
 				// `payload,default` is the column payload.
 				name, _, _ = strings.Cut(name, ",")
-				keep(reads.json(ty, name, v.Field(i).Interface()))
+				if reads.jsonFirst(table, name) {
+					keep(storedJSON(v.Field(i).Interface()))
+				}
 			}
 			if column || relation {
 				keep(fromDB(v.Field(i), fresh || relation, reads))
@@ -628,23 +654,35 @@ func fromDB(v reflect.Value, fresh bool, reads Reads) error {
 // usableJSON refuses a JSON column's text with a number past a float's range, which PHP reads as INF,
 // or arrays so deep that an answer may nest them deeper than PHP writes.
 func usableJSON(raw string) error {
-	var check jsonCheck
-	check.walk(JSONColumn(raw), 0)
-	if check.infNaN {
-		return NotTranslatedHere(floatJSONGap)
+	deepest, large := jsonShape(raw)
+	// Only a text that may hold such a number is decoded.
+	if large {
+		var check jsonCheck
+		check.walk(JSONColumn(raw), 0)
+		if check.infNaN {
+			return NotTranslatedHere(floatJSONGap)
+		}
 	}
-	if jsonDepth(raw) > 256 {
+	if deepest > 256 {
 		return NotTranslatedHere("a stored JSON text this deep")
 	}
 
 	return nil
 }
 
-// jsonDepth is how deep a JSON text nests its arrays and objects.
-func jsonDepth(raw string) int {
-	depth, most, quoted := 0, 0, false
+// jsonShape is how deep a JSON text nests its arrays and objects, and whether a number of it may be
+// past a float's range: one with an exponent, or with more digits in a row than the largest float's
+// 309 less one.
+func jsonShape(raw string) (deepest int, large bool) {
+	depth, digits, quoted := 0, 0, false
 	for i := 0; i < len(raw); i++ {
-		switch c := raw[i]; {
+		c := raw[i]
+		if !quoted && '0' <= c && c <= '9' {
+			digits++
+			large = large || digits > 308
+			continue
+		}
+		switch {
 		case c == '"':
 			quoted = !quoted
 		case quoted && c == '\\':
@@ -652,13 +690,16 @@ func jsonDepth(raw string) int {
 		case quoted:
 		case c == '[' || c == '{':
 			depth++
-			most = max(most, depth)
+			deepest = max(deepest, depth)
 		case c == ']' || c == '}':
 			depth--
+		case c == 'e' || c == 'E':
+			large = large || digits > 0
 		}
+		digits = 0
 	}
 
-	return most
+	return deepest, large
 }
 
 // Get is a query's get(): its rows, their times in the app's zone (ReadDB).
@@ -723,8 +764,11 @@ func Pluck[T any](ctx context.Context, q *model.Builder[T], column string) ([]an
 // pluckedJSON is Reads.JSONFirst of the values of one column of the model T.
 func pluckedJSON[T, V any](ctx context.Context, column string, values []V) error {
 	reads := readsOf(ctx)
+	if !reads.jsonFirst(reads.table(reflect.TypeFor[T]()), column) {
+		return nil
+	}
 	for _, v := range values {
-		if err := reads.json(reflect.TypeFor[T](), column, v); err != nil {
+		if err := storedJSON(v); err != nil {
 			return err
 		}
 	}

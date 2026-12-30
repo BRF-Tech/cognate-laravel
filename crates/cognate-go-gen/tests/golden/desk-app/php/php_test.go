@@ -4023,6 +4023,180 @@ func TestJSONColumnLikeFromJSON(t *testing.T) {
 	}
 }
 
+// usableJSONDecoding is usableJSON of a text that is always decoded.
+func usableJSONDecoding(raw string) string {
+	var check jsonCheck
+	check.walk(JSONColumn(raw), 0)
+	if check.infNaN {
+		return floatJSONGap
+	}
+	depth, most, quoted := 0, 0, false
+	for i := 0; i < len(raw); i++ {
+		switch c := raw[i]; {
+		case c == '"':
+			quoted = !quoted
+		case quoted && c == '\\':
+			i++
+		case quoted:
+		case c == '[' || c == '{':
+			depth++
+			most = max(most, depth)
+		case c == ']' || c == '}':
+			depth--
+		}
+	}
+	if most > 256 {
+		return "a stored JSON text this deep"
+	}
+
+	return ""
+}
+
+// usableJSON decodes only a text that may hold a number past a float's range. What it answers is
+// what decoding every text answers.
+func TestUsableJSONAnswersAsDecodingDoes(t *testing.T) {
+	const deep = "a stored JSON text this deep"
+	answer := func(raw string) string {
+		err := usableJSON(raw)
+		if err == nil {
+			return ""
+		}
+		var e *Exception
+		if !errors.As(err, &e) {
+			t.Fatalf("usableJSON(%.40q): %v", raw, err)
+		}
+
+		return e.Message
+	}
+	nested := func(n int, inside string) string {
+		return strings.Repeat("[", n) + inside + strings.Repeat("]", n)
+	}
+	nines := func(n int) string { return strings.Repeat("9", n) }
+	for _, c := range []struct {
+		raw, want string
+		// Whether the text is decoded.
+		decoded bool
+	}{
+		{"1e999", floatJSONGap, true},
+		{"-1E400", floatJSONGap, true},
+		{`{"a":[1,-1.5E+400]}`, floatJSONGap, true},
+		{"1e5", "", true},
+		{"1e-999", "", true},
+		{"1.7976931348623157e308", "", true},
+		{"1.7976931348623159e308", floatJSONGap, true},
+		{nines(309), floatJSONGap, true},
+		{"[-" + nines(309) + "]", floatJSONGap, true},
+		{nines(309) + ".5", floatJSONGap, true},
+		{"1" + strings.Repeat("0", 308), "", true},
+		{nines(308), "", false},
+		{"[" + nines(308) + "," + nines(308) + "]", "", false},
+		{nines(308) + "." + nines(308), "", false},
+		{"0." + nines(400), "", true},
+		{"3.14159265358979323846264338327950288", "", false},
+		{`"1e999"`, "", false},
+		{`{"1e999":"` + nines(400) + `"}`, "", false},
+		{`["\"1e999"]`, "", false},
+		{`["\\",1e999]`, floatJSONGap, true},
+		{`["\\\"",1e999]`, floatJSONGap, true},
+		{`["\\\",1e999"]`, "", false},
+		{`["1",2,"e999"]`, "", false},
+		{"true", "", false},
+		{"[true,false,null]", "", false},
+		{nested(256, ""), "", false},
+		{nested(257, ""), deep, false},
+		{strings.Repeat(`{"a":`, 257) + "1" + strings.Repeat("}", 257), deep, false},
+		{nested(257, "1e999"), floatJSONGap, true},
+		{nested(257, "1e5"), deep, true},
+		{nested(511, "1e999"), floatJSONGap, true},
+		// PHP reads null for it.
+		{nested(512, "1e999"), deep, true},
+		{`["` + strings.Repeat("[", 400) + `"]`, "", false},
+		{"", "", false},
+		{" ", "", false},
+		{"[", "", false},
+		{"[1e999", "", true},
+		{"[1e999]]", "", true},
+		{"[1.e999]", "", false},
+		{"01e999", "", true},
+		{"1e", "", true},
+		{`["1e999`, "", false},
+		{`["\`, "", false},
+		{`"\ud800" 1e999`, "", true},
+		{"[\"\xff\",1e999]", "", true},
+		{strings.Repeat("[", 257), deep, false},
+		{strings.Repeat("]", 257) + "1e999", "", true},
+	} {
+		if got := answer(c.raw); got != c.want {
+			t.Errorf("usableJSON(%.40q): %q; want %q", c.raw, got, c.want)
+		}
+		if got := usableJSONDecoding(c.raw); got != c.want {
+			t.Errorf("decoded, %.40q: %q; want %q", c.raw, got, c.want)
+		}
+		if _, large := jsonShape(c.raw); large != c.decoded {
+			t.Errorf("%.40q is decoded: %t; want %t", c.raw, large, c.decoded)
+		}
+	}
+	// Every text of up to four of these parts, most of them no JSON.
+	parts := []string{"[", "]", `{"a":`, "}", `"`, `\`, "1", "0", ".", "-", "e", "E999", "1e999", nines(309), ",", " ", "null"}
+	var each func(text string, left int)
+	each = func(text string, left int) {
+		if got, want := answer(text), usableJSONDecoding(text); got != want {
+			t.Errorf("usableJSON(%.40q): %q; decoded: %q", text, got, want)
+		}
+		if left == 0 {
+			return
+		}
+		for _, part := range parts {
+			each(text+part, left-1)
+		}
+	}
+	each("", 4)
+}
+
+type shelfRow struct {
+	ID    int64   `db:"id"`
+	Notes string  `db:"notes,default"`
+	Extra *string `db:"extra"`
+}
+
+func (shelfRow) TableName() string { return "shelf_rows" }
+
+// Only the columns a request may use are checked, each of its own table.
+func TestOnlyAColumnOfJSONFirstIsChecked(t *testing.T) {
+	large := "[1e999]"
+	for _, c := range []struct {
+		first []string
+		row   shelfRow
+		stops bool
+	}{
+		{nil, shelfRow{Notes: large, Extra: &large}, false},
+		{[]string{"shelf_rows.notes"}, shelfRow{Notes: large}, true},
+		{[]string{"shelf_rows.extra", "shelf_rows.notes"}, shelfRow{Notes: large}, true},
+		{[]string{"shelf_rows.extra"}, shelfRow{Notes: large}, false},
+		{[]string{"shelf_rows.extra"}, shelfRow{Extra: &large}, true},
+		// NULL.
+		{[]string{"shelf_rows.extra"}, shelfRow{}, false},
+		{[]string{"shelf_rows.notes"}, shelfRow{Notes: "[1e5]"}, false},
+		{[]string{"shelf_rows_old.notes", "old_shelf_rows.notes", "shelf_rows.note", "shelf_rows", "notes", ""}, shelfRow{Notes: large}, false},
+	} {
+		// The second read finds the table the first one asked for.
+		for range 2 {
+			rows := []shelfRow{{}, c.row}
+			err := fromDB(reflect.ValueOf(&rows).Elem(), true, Reads{JSONFirst: c.first})
+			if (err != nil) != c.stops {
+				t.Errorf("%v: %v; want an error: %t", c.first, err, c.stops)
+			}
+		}
+	}
+	// A type without a table has no such column.
+	other := struct {
+		Notes string `db:"notes"`
+	}{large}
+	if err := fromDB(reflect.ValueOf(&other).Elem(), true, Reads{JSONFirst: []string{".notes", "shelf_rows.notes"}}); err != nil {
+		t.Errorf("no table: %v", err)
+	}
+}
+
 // save()'s change check of an `array`-cast attribute (originalIsEquivalent(): the same text,
 // else castAttribute() of both, fromJson()'s values compared with `===`: keys in order, types
 // as decoded; a null original is null, so text that reads as null is the same). Recorded with
