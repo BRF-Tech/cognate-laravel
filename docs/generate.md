@@ -509,7 +509,9 @@ One `#[model]` struct per PHP model:
   `#[DateFormat]`, `#[UsePolicy]`, `#[UseFactory]`, `#[UseResource]`,
   `#[Boot]` / `#[Initialize]` methods, an attribute of the app's own or a package's, any other
   attribute on a method, a property or a parameter, and `#[Table]` unless it names only the
-  table model:show reports. Exact support comes per attribute. A `#[Table]` naming that table
+  table model:show reports. `#[Refreshes]` is one of them, and so is a `$refreshes` that isn't
+  empty (Laravel 13.33), on the model, a parent or a trait: Eloquent reads those columns again
+  after every save. Exact support comes per attribute. A `#[Table]` naming that table
   still makes the cast set not provable, as a hooked property and a method named
   `initialize..` do. The set is then
   Laravel's: the incrementing key's `$keyType`, `datetime` for the timestamps and for

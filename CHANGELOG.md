@@ -46,6 +46,8 @@ Generate again for what is below.
 - **A lost `400` in Rust.** When the check before PHP refuses a request with a body, a `GET` with one say, a client still
   sending could see its connection break and never get the answer. The rest of the body is read first now, up to
   the size an accepted body may have and for two seconds at most. In Go this didn't happen.
+- **A model with `$refreshes` stays in PHP.** Since Laravel 13.33 Eloquent reads the columns it names again after every save.
+  The generated code didn't, so an answer could show their old values. `#[Refreshes]` already kept a model in PHP.
 
 ## 0.1.0-beta.2 (2026-12-29)
 
