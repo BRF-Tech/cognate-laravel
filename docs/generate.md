@@ -6,7 +6,7 @@ involved. Next to the crate it writes a report that says, for every unit, what w
 what was left as a stub and why, and which decisions are left to a human.
 
 A `v0.6` or `v0.12` on this page, said of the generators, is a step of the work before the first
-release. 0.1.0-beta.2 has all of them.
+release. Every release has all of them.
 
 ```sh
 cargo cognate generate path/to/app \
