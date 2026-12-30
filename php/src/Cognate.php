@@ -14,5 +14,5 @@ namespace Cognate;
  */
 final class Cognate
 {
-    public const VERSION = '0.1.0-beta.3';
+    public const VERSION = '0.1.0-beta.4';
 }

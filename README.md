@@ -2,9 +2,9 @@
 
 **Run one Laravel app across PHP, Rust and Go.** Cognate connects a Laravel PHP app to [Laravel Rust](https://github.com/laravel/rust-framework) and [Laravel Go](https://laravel.com/go/docs), and translates PHP code to either of them by rules. No LLM is involved.
 
-[Website](https://cognate.brf.sh) · [Documentation](https://cognate.brf.sh/docs/) · [Release notes](https://github.com/BRF-Tech/cognate-laravel/releases/tag/v0.1.0-beta.3) · [crates.io](https://crates.io/crates/cargo-cognate/0.1.0-beta.3) · [Packagist](https://packagist.org/packages/brf-tech/cognate-laravel) · [Go module](https://pkg.go.dev/github.com/brf-tech/cognate-laravel/go@v0.1.0-beta.3/bridge)
+[Website](https://cognate.brf.sh) · [Documentation](https://cognate.brf.sh/docs/) · [Release notes](https://github.com/BRF-Tech/cognate-laravel/releases/tag/v0.1.0-beta.4) · [crates.io](https://crates.io/crates/cargo-cognate/0.1.0-beta.4) · [Packagist](https://packagist.org/packages/brf-tech/cognate-laravel) · [Go module](https://pkg.go.dev/github.com/brf-tech/cognate-laravel/go@v0.1.0-beta.4/bridge)
 
-> **Status: beta (0.1.0-beta.3).** It doesn't move a whole app yet: in two real applications the app generated for PHP 8.4 answers 19 of 140 routes itself and forwards the rest to PHP. Run generated code against test data, and compare every route with PHP before you rely on it.
+> **Status: beta (0.1.0-beta.4).** It doesn't move a whole app yet: in two real applications the app generated for PHP 8.4 answers 19 of 140 routes itself and forwards the rest to PHP. Run generated code against test data, and compare every route with PHP before you rely on it.
 
 It is for teams with a Laravel PHP app who want to move parts of it, and not rewrite it. The PHP app keeps running. There are two ways to use Cognate, and the first doesn't need the second:
 
@@ -19,26 +19,26 @@ It is for teams with a Laravel PHP app who want to move parts of it, and not rew
 **The commands** need Rust 1.99 or newer:
 
 ```sh
-cargo install --locked cargo-cognate --version 0.1.0-beta.3      # cargo cognate
-cargo install --locked cargo-cognate-go --version 0.1.0-beta.3   # cargo cognate-go, for Laravel Go
+cargo install --locked cargo-cognate --version 0.1.0-beta.4      # cargo cognate
+cargo install --locked cargo-cognate-go --version 0.1.0-beta.4   # cargo cognate-go, for Laravel Go
 ```
 
 **The PHP package** needs PHP 8.3 or newer. It has the bridge's PHP side and the tools that read your app. Add `--dev` if you only want the tools:
 
 ```sh
-composer require brf-tech/cognate-laravel:0.1.0-beta.3
+composer require brf-tech/cognate-laravel:0.1.0-beta.4
 ```
 
-**The bridge's client for a Go service** needs Go 1.27 or newer. In a Rust service, the crate is `cognate = "=0.1.0-beta.3"`:
+**The bridge's client for a Go service** needs Go 1.27 or newer. In a Rust service, the crate is `cognate = "=0.1.0-beta.4"`:
 
 ```sh
-go get github.com/brf-tech/cognate-laravel/go/bridge@v0.1.0-beta.3
+go get github.com/brf-tech/cognate-laravel/go/bridge@v0.1.0-beta.4
 ```
 
 **The connector**, which shares the routes out between PHP and the generated apps, needs Go 1.27 or newer:
 
 ```sh
-go install github.com/brf-tech/cognate-laravel/go/cmd/cognate-connector@v0.1.0-beta.3
+go install github.com/brf-tech/cognate-laravel/go/cmd/cognate-connector@v0.1.0-beta.4
 ```
 
 Name the version each time: neither Cargo nor Composer picks a beta by itself. [Getting started](https://cognate.brf.sh/docs/getting-started) translates a small sample app, with no PHP needed, and then your own.

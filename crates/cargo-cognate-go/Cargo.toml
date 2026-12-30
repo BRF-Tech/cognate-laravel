@@ -17,5 +17,5 @@ name = "cargo-cognate-go"
 path = "src/main.rs"
 
 [dependencies]
-cognate-go-gen = { path = "../cognate-go-gen", version = "=0.1.0-beta.3" }
+cognate-go-gen = { path = "../cognate-go-gen", version = "=0.1.0-beta.4" }
 cognate-gen.workspace = true

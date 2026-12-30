@@ -2,7 +2,7 @@
 
 > **Status: preview.** The protocol (`cognate.bridge/1`), the PHP package's `Cognate\Bridge`
 > namespace and the `cognate` crate's API can still change before 1.0. The Rust crate is on
-> crates.io and the PHP package on Packagist, both as 0.1.0-beta.3. A `v0.3`, `v0.7`
+> crates.io and the PHP package on Packagist, both as 0.1.0-beta.4. A `v0.3`, `v0.7`
 > or `v0.11` below is a step of the work before the first release. Every release has all of them.
 
 The bridge lets a Laravel Rust app use native PHP Composer packages, such as
@@ -64,7 +64,7 @@ with medialibrary and a Laravel Rust app that attaches files through it.
 1. Require the package. Name the version, because Composer doesn't pick a beta by itself:
 
    ```sh
-   composer require brf-tech/cognate-laravel:0.1.0-beta.3
+   composer require brf-tech/cognate-laravel:0.1.0-beta.4
    ```
 
    Laravel discovers `Cognate\Bridge\BridgeServiceProvider`.
@@ -126,7 +126,7 @@ forwarding headers, so the proxy in front must not add `X-Forwarded-For` to them
 
 ```toml
 [dependencies]
-cognate = { version = "=0.1.0-beta.3" }
+cognate = { version = "=0.1.0-beta.4" }
 ```
 
 ```rust
