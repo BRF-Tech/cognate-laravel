@@ -3,6 +3,17 @@
 Cognate for Laravel is in beta: until 1.0, any release can change what the last one did. The crates, the PHP
 package and the Go module share one version.
 
+## Unreleased
+
+The fixes are in the generated code: after the upgrade, generate the apps again.
+
+### Fixed
+
+- **`php artisan down` behind the connector.** The Rust and Go apps' routes answered `502` instead of the `503` with its
+  `Retry-After` and `--render` page: the connector took the apps' answer for a refusal. The site was closed all the same.
+  The `503` has PHP's `Cache-Control: no-cache, private` now too, also when an app is asked directly.
+- **A CORS preflight request behind the connector,** for a Rust or Go route that takes `OPTIONS` itself, answered `502`.
+
 ## 0.1.0-beta.3 (2026-12-30)
 
 Fixes for running Rust, Go and PHP side by side on one app: requests that ran twice, sessions and queues with the

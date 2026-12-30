@@ -50,11 +50,16 @@ func (d Down) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	// A file that can't be read closes the app as well.
 	if err != nil || json.Unmarshal(text, &down) != nil {
+		AnsweredEarly(r)
+
 		return Abort(http.StatusServiceUnavailable, "Service Unavailable")
 	}
 	if len(down.Except) > 0 && len(d.Except) > 0 && r.Is(down.Except...) && r.Is(d.Except...) {
 		return next(r)
 	}
+	// The route the connector named isn't checked: a request with a wrong name gets this answer too,
+	// which has nothing of any route's.
+	AnsweredEarly(r)
 	status := down.Status
 	if status < 100 || status > 999 {
 		status = http.StatusServiceUnavailable

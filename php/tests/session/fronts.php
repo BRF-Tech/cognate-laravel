@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 // One visitor through the connector, with the routes shared out between PHP and the generated programs: the
 // same user on every page whoever answers it, a flash and a CSRF token of one shown and taken by another, out
-// everywhere after the logout, and no answer from PHP for a program that is down. run.sh starts the servers.
+// everywhere after the logout, PHP's 503 from every program while `php artisan down` holds, and no answer from PHP
+// for a program that is down. run.sh starts the servers.
 //
 //   php fronts.php --layout=<name> --table=<routes.json> --owners=<the owners there must be, sorted>
 //     --connector=<port> --php=<port> --log=<the connector's log> --php-log=<the PHP server's log>
@@ -55,8 +56,10 @@ $browser = function (): CurlHandle {
 
     return $curl;
 };
+// The headers of the last answer.
+$head = '';
 /** @return array{status: int, location: string, body: string} */
-$ask = function (CurlHandle $curl, int $port, string $page, array|string|null $form = null, bool $json = false, array $headers = []): array {
+$ask = function (CurlHandle $curl, int $port, string $page, array|string|null $form = null, bool $json = false, array $headers = []) use (&$head): array {
     curl_setopt_array($curl, [
         CURLOPT_URL => "http://localhost$page",
         CURLOPT_CONNECT_TO => ["localhost:80:127.0.0.1:$port"],
@@ -72,6 +75,7 @@ $ask = function (CurlHandle $curl, int $port, string $page, array|string|null $f
         exit(2);
     }
     $size = curl_getinfo($curl, CURLINFO_HEADER_SIZE);
+    $head = substr($answer, 0, $size);
     preg_match('/^location: (.*?)\r$/im', substr($answer, 0, $size), $location);
 
     return ['status' => curl_getinfo($curl, CURLINFO_RESPONSE_CODE), 'location' => $location[1] ?? '', 'body' => substr($answer, $size)];
@@ -279,6 +283,61 @@ $check(str_contains($hall['body'], 'Welcome, guest.'), "/ after the logout: {$sh
 $answered = array_keys($seen);
 sort($answered);
 $check(implode(',', $answered) === $options['owners'], 'answered by '.implode(',', $answered).", not {$options['owners']}");
+
+// `php artisan down`: every program answers as PHP does, through the connector too, whose probes go on finding
+// the program there after they find PHP closed.
+$artisan = function (string ...$command) use ($options, $check): void {
+    $run = proc_open([PHP_BINARY, 'artisan', ...$command], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, $options['app']);
+    $said = stream_get_contents($pipes[1]);
+    $check(proc_close($run) === 0, 'php artisan '.implode(' ', $command).": $said");
+};
+// Whether the connector finds PHP there, at the latest after 30 seconds.
+$finds = function (bool $up) use ($browser, $ask, $connector, $check): void {
+    for ($i = 0; $i < 150; $i++) {
+        $health = json_decode($ask($browser(), $connector, '/_cognate/health')['body'], true);
+        if (($health['apps']['php']['up'] ?? null) === $up) {
+            return;
+        }
+        usleep(200_000);
+    }
+    $check(false, 'the connector says of PHP: '.json_encode($health));
+};
+$sent = function () use (&$head): array {
+    $found = [];
+    foreach (['retry-after', 'refresh', 'cache-control', 'x-cognate-directive'] as $name) {
+        $found[$name] = preg_match("/^$name: (.*?)\r$/im", $head, $value) ? $value[1] : null;
+    }
+
+    return $found;
+};
+$artisan('down', '--retry=60', '--refresh=15', '--render=errors::503');
+foreach ([false, true] as $noticed) {
+    if ($noticed) {
+        $finds(false);
+    }
+    foreach ($programs as $name => [$port]) {
+        $pages = array_filter(['/desk', '/me', '/board'], fn (string $page) => $owners["GET $page"] === $name);
+        $check($pages !== [], "$name has no page to ask while the app is closed");
+        foreach ($pages as $page) {
+            foreach ([false, true] as $json) {
+                $what = "$name's $page".($json ? ' as JSON' : '').' while the app is closed'.($noticed ? ', PHP found closed' : '');
+                $want = $ask($visitor, $php, $page, null, $json);
+                $wanted = $sent();
+                $got = $through($visitor, $page, null, $json);
+                $check($want['status'] === 503 && $wanted['retry-after'] === '60' && $got === $want && $sent() === $wanted, "$what: {$short($got)} ".json_encode($sent()).", PHP {$short($want)} ".json_encode($wanted));
+            }
+            $past = $ask($visitor, $port, $page);
+            $check($past['status'] === 409, "$name's $page past the connector while the app is closed: {$short($past)}");
+        }
+    }
+}
+$artisan('up');
+$finds(true);
+foreach ($programs as $name => $_) {
+    $page = $owners['GET /desk'] === $name ? '/desk' : '/board';
+    $open = $through($visitor, $page);
+    $check($open['status'] === 302, "$page after php artisan up: {$short($open)}");
+}
 
 // A program that is down: its routes are 502, PHP isn't asked in its place (a form could run twice), and the
 // others' routes go on.

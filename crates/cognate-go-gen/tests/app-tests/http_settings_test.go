@@ -65,6 +65,13 @@ func TestCORSAnswersAsTheAppsConfigSays(t *testing.T) {
 			if res.Code != 204 {
 				t.Errorf("preflight %s returned %d, want 204", c.path, res.Code)
 			}
+			// PHP answers it before its router: behind the connector too, whatever route takes OPTIONS.
+			req.Header.Set("X-Cognate-Route", "OPTIONS harbour/{berth}")
+			named := httptest.NewRecorder()
+			app.ServeHTTP(named, req)
+			if named.Code != 204 || named.Header().Get("Cache-Control") != "no-cache, private" {
+				t.Errorf("preflight %s with a route's name returned %d %v, want 204", c.path, named.Code, named.Header())
+			}
 			for name, value := range map[string]string{
 				"Access-Control-Allow-Methods":     "GET, POST",
 				"Access-Control-Allow-Headers":     "x-berth",
@@ -119,14 +126,25 @@ func TestSessionFilesAreTheAppsOwn(t *testing.T) {
 	}
 }
 
-// `php artisan down` closes this app too, until `php artisan up`.
+// `php artisan down` closes this app too, until `php artisan up`: asked by a visitor, and by the connector
+// with the route it chose.
 func TestArtisanDownClosesTheApp(t *testing.T) {
-	app := routesApp(t)
+	t.Run("a visitor", func(t *testing.T) { closes(t, routesApp(t), "") })
+	t.Run("the connector", func(t *testing.T) {
+		t.Setenv("TRUSTED_PROXIES", "127.0.0.1")
+		closes(t, routesApp(t), "GET|HEAD flash/input")
+	})
+	// The next app of the tests has no connector.
+	routesApp(t)
+}
+
+func closes(t *testing.T, app *laravel.App, route string) {
+	t.Helper()
 	file := app.Config().App.StoragePath("framework", "down")
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	accept := "application/json"
+	accept, named := "application/json", route
 	ask := func(down, path string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		if err := os.WriteFile(file, []byte(down), 0o600); err != nil {
@@ -139,6 +157,9 @@ func TestArtisanDownClosesTheApp(t *testing.T) {
 		}
 		req := httptest.NewRequest("GET", path, nil)
 		req.Header.Set("Accept", accept)
+		if named != "" {
+			req.Header.Set("X-Cognate-Route", named)
+		}
 		res := httptest.NewRecorder()
 		app.ServeHTTP(res, req)
 		if res.Code != status {
@@ -154,17 +175,33 @@ func TestArtisanDownClosesTheApp(t *testing.T) {
 	if closed.Header().Get("Retry-After") != "60" || closed.Header().Get("Refresh") != "15" || !strings.Contains(closed.Body.String(), "Service Unavailable") {
 		t.Errorf("%v %s", closed.Header(), closed.Body)
 	}
-	// A path PHP leaves open too, which no route has. The file alone opens none.
-	ask(down, "/elsewhere", 404)
+	if got := closed.Header().Get("Cache-Control"); got != "no-cache, private" {
+		t.Errorf("Cache-Control is %q", got)
+	}
+	if route != "" {
+		// One with the name of another route gets the same, and one without a name didn't come through
+		// the connector.
+		named = "GET|HEAD other"
+		ask(down, "/flash/input", 503)
+		ask("", "/flash/input", 409)
+		named = ""
+		ask(down, "/flash/input", 409)
+		ask("{", "/flash/input", 409)
+		named = route
+	} else {
+		// A path PHP leaves open too, which no route has. The file alone opens none.
+		ask(down, "/elsewhere", 404)
+	}
 	page := `{"status":500,"template":"<p>Back soon</p>"}`
 	// PHP has no page for a request that expects JSON.
 	if json := ask(page, "/flash/input", 500); strings.Contains(json.Body.String(), "Back soon") {
 		t.Errorf("%s", json.Body)
 	}
 	accept = "text/html"
-	if html := ask(page, "/flash/input", 500); html.Body.String() != "<p>Back soon</p>" {
-		t.Errorf("%s", html.Body)
+	if html := ask(page, "/flash/input", 500); html.Body.String() != "<p>Back soon</p>" || html.Header().Get("Cache-Control") != "no-cache, private" {
+		t.Errorf("%v %s", html.Header(), html.Body)
 	}
+	ask(down, "/flash/input", 503)
 	// One that can't be read closes the app as well.
 	ask("{", "/flash/input", 503)
 	ask("", "/flash/input", 302)

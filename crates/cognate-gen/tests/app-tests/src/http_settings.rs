@@ -52,6 +52,15 @@ async fn cors_answers_as_the_apps_config_says(app: laravel::Application) {
         );
         if allowed {
             assert_eq!(preflight.status().as_u16(), 204);
+            // PHP answers it before its router: behind the connector too, whatever route takes `OPTIONS`.
+            let named = app
+                .request(Method::OPTIONS, path)
+                .header("origin", origin)
+                .header("access-control-request-method", "POST")
+                .header("x-cognate-route", "OPTIONS harbour/{berth}")
+                .await;
+            assert_eq!(named.status().as_u16(), 204);
+            assert_eq!(named.header("cache-control"), Some("no-cache, private"));
             assert_eq!(header("access-control-allow-methods"), Some("GET, POST"));
             assert_eq!(header("access-control-allow-headers"), Some("x-berth"));
             assert_eq!(header("access-control-allow-credentials"), Some("true"));
@@ -98,7 +107,13 @@ fn down_file() -> std::path::PathBuf {
 }
 
 fn may_close() -> laravel::Application {
-    crate::routes_app(&[("COGNATE_DOWN_FILE", down_file().to_str().unwrap())])
+    crate::routes_app(&[
+        ("COGNATE_DOWN_FILE", down_file().to_str().unwrap()),
+        (
+            "APP_KEY",
+            "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        ),
+    ])
 }
 
 /// `php artisan down` closes this app too, until `php artisan up`.
@@ -109,9 +124,19 @@ async fn artisan_down_closes_the_app(app: laravel::Application) {
             .header("accept", "application/json")
             .await
     };
+    // As the connector sends it, with the route it chose.
+    let named = async |route: &str, accept: &str| {
+        app.request(Method::GET, "/flash/input")
+            .header("accept", accept)
+            .header("x-cognate-route", route)
+            .await
+    };
+    const ROUTE: &str = "GET|HEAD flash/input";
     let _ = std::fs::remove_file(down_file());
     // Open, the page redirects back.
     assert_eq!(ask("/flash/input").await.status().as_u16(), 302);
+    assert_eq!(named(ROUTE, "text/html").await.status().as_u16(), 302);
+    assert_eq!(named("GET|HEAD other", "text/html").await.status().as_u16(), 409);
     let down = r#"{"except":["elsewhere","flash/*"],"redirect":null,"retry":60,"refresh":15,"secret":null,"status":503,"template":null}"#;
     std::fs::write(down_file(), down).unwrap();
     let closed = ask("/flash/input").await;
@@ -119,6 +144,17 @@ async fn artisan_down_closes_the_app(app: laravel::Application) {
     assert_eq!(closed.header("retry-after"), Some("60"));
     assert_eq!(closed.header("refresh"), Some("15"));
     assert!(closed.text().contains("Service Unavailable"), "{}", closed.text());
+    // The connector's request gets the same, and so does one with the name of another route.
+    for route in [ROUTE, "GET|HEAD other"] {
+        for accept in ["application/json", "text/html"] {
+            let closed = named(route, accept).await;
+            assert_eq!(closed.status().as_u16(), 503, "{route} {accept}");
+            assert_eq!(closed.header("retry-after"), Some("60"));
+            assert_eq!(closed.header("refresh"), Some("15"));
+            assert_eq!(closed.header("cache-control"), Some("no-cache, private"));
+            assert_eq!(closed.header("x-cognate-directive"), None);
+        }
+    }
     // A path PHP leaves open too, which no route has. The file alone opens none.
     assert_eq!(ask("/elsewhere").await.status().as_u16(), 404);
     std::fs::write(down_file(), r#"{"status":500,"template":"<p>Back soon</p>"}"#).unwrap();
@@ -127,6 +163,9 @@ async fn artisan_down_closes_the_app(app: laravel::Application) {
         .header("accept", "text/html")
         .await;
     assert_eq!((page.status().as_u16(), page.text().as_str()), (500, "<p>Back soon</p>"));
+    let page = named(ROUTE, "text/html").await;
+    assert_eq!((page.status().as_u16(), page.text().as_str()), (500, "<p>Back soon</p>"));
+    assert_eq!(page.header("cache-control"), Some("no-cache, private"));
     // PHP has no page for a request that expects JSON.
     let json = ask("/flash/input").await;
     assert_eq!(json.status().as_u16(), 500);
@@ -134,6 +173,7 @@ async fn artisan_down_closes_the_app(app: laravel::Application) {
     // One that can't be read closes the app as well.
     std::fs::write(down_file(), "{").unwrap();
     assert_eq!(ask("/flash/input").await.status().as_u16(), 503);
+    assert_eq!(named(ROUTE, "text/html").await.status().as_u16(), 503);
     std::fs::remove_file(down_file()).unwrap();
     assert_eq!(ask("/flash/input").await.status().as_u16(), 302);
 }

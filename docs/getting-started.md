@@ -72,7 +72,7 @@ cargo cognate-go generate php/tests/fixtures/diff-app \
   --schema crates/cognate-gen/tests/fixtures/diff-app/schema.json \
   --out ../notes-go
 
-(cd ../notes-go && go build ./...)
+(cd ../notes-go && go mod download github.com/brf-tech/cognate-laravel/go && go build ./...)
 ```
 
 Both commands warn that these facts are from a version that didn't write down which files it read. That is so for the

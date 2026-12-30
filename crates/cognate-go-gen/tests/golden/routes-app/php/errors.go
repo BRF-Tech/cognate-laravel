@@ -576,10 +576,11 @@ func renderException(r *web.Request, err error) *web.Response {
 // computed Cache-Control its own), or else, for a router miss, a response nothing prepares: PHP's
 // router throws it before any route runs (Router::dispatchToRoute calls findRoute before
 // runRoute, whose prepareResponse prepares a route's response), so the JSON prepareJsonResponse
-// sends and a render callback's response go out without HTTP/1.0's Pragma and Expires.
+// sends and a render callback's response go out without HTTP/1.0's Pragma and Expires. So do those
+// of an error a global middleware raises (AnsweredEarly).
 func renderedAs(r *web.Request, err error, page bool) {
 	if h, ok := r.Context().Value(cognateCheckedKey{}).(*cognateChecked); ok {
-		h.page, h.unprepared = page, routerMiss(err) && !page
+		h.page, h.unprepared = page, (h.early || routerMiss(err)) && !page
 	}
 }
 

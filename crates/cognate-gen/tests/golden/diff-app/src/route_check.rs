@@ -55,9 +55,18 @@ pub enum Owner {
     Dispatched(fn(&str, &dyn Fn(&str) -> String) -> Option<&'static str>),
 }
 
-/// A response the route check let through or refused itself.
+/// A response the route check let through or refused itself, or one that needs none ([`answered`]).
 #[derive(Debug, Clone, Copy)]
 struct Checked;
+
+/// An answer that stands in the place of every route's, whichever the connector named: a global
+/// middleware's, which PHP gives before its router too, or PHP's own. The route claim sends it as it
+/// is, with the cache headers it has.
+pub(crate) fn answered(mut response: Response) -> Response {
+    response.extensions_mut().insert(Checked);
+    response.extensions_mut().insert(CacheHeadersDone);
+    response
+}
 
 /// Whether [`route_claim`] refuses a request before routing: behind the connector, every request
 /// that names no route. No route is known yet, so the answer's `matched` is `""`.
@@ -295,8 +304,8 @@ fn methods_elsewhere_for(
     Err(miss(php_order(&others), facts.cloned()))
 }
 
-/// The error handler's response to a router miss, which has PHP's cache headers already
-/// ([`miss_cache_headers`]): the route claim leaves them.
+/// A response that has PHP's cache headers already, the error handler's to a router miss
+/// ([`miss_cache_headers`]) or one of [`answered`]: the route claim leaves them.
 #[derive(Debug, Clone, Copy)]
 pub struct CacheHeadersDone;
 
