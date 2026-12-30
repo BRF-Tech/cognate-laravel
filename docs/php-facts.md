@@ -61,7 +61,7 @@ Install the package in the app as a development dependency. Name the version, be
 pick a beta by itself:
 
 ```sh
-composer require --dev brf-tech/cognate-laravel:0.1.0-beta.2
+composer require --dev brf-tech/cognate-laravel:0.1.0-beta.3
 php vendor/bin/cognate-facts . --out php-facts.json
 ```
 
