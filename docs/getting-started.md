@@ -669,7 +669,8 @@ handle @down {
 After `php artisan up` the connector may answer `502` for PHP's routes a few seconds longer, until its next health check.
 
 Both close the site for everybody, also for a visitor with the `--secret` of `php artisan down`; only PHP itself follows
-`--secret` and `--redirect`. Jobs aren't requests: stop the generated apps' `queue:work` too
+`--secret` and `--redirect`. Their `503` has no `Retry-After` and not the page of `--render`: nginx sends a page of its own, Caddy an empty body.
+Jobs aren't requests: stop the generated apps' `queue:work` too
 while you change the database.
 
 ### Settings
