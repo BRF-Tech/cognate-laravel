@@ -552,7 +552,7 @@ terminal.
 {
   "schema": "cognate.diff/1",
   "generated_at": "2026-12-02T10:00:00Z",
-  "generator": {"name": "cognate-diff", "version": "0.1.0-beta.2"},
+  "generator": {"name": "cognate-diff", "version": "0.1.0-beta.3"},
   "recording": {"dir": "...", "app": "notes", "requests": 13, "tests": 12, "invalid_lines": 0, "db_driver": "sqlite"},
   "targets": [{"name": "primary", "kind": "php", "base_url": "http://127.0.0.1:41231", "app": "...", "database": "...", "log": ".../server.log"}],
   "settings": {"reset": "request", "clock": "recorded", "timestamps": "canonical", "noise": "route",

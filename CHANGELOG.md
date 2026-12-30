@@ -3,7 +3,7 @@
 Cognate for Laravel is in beta: until 1.0, any release can change what the last one did. The crates, the PHP
 package and the Go module share one version.
 
-## Unreleased
+## 0.1.0-beta.3 (2026-12-30)
 
 Fixes for running Rust, Go and PHP side by side on one app: requests that ran twice, sessions and queues with the
 same names, and facts that were older than the app.

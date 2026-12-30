@@ -2,9 +2,9 @@
 
 **Run one Laravel app across PHP, Rust and Go.** Cognate connects a Laravel PHP app to [Laravel Rust](https://github.com/laravel/rust-framework) and [Laravel Go](https://laravel.com/go/docs), and translates PHP code to either of them by rules. No LLM is involved.
 
-[Website](https://cognate.brf.sh) · [Documentation](https://cognate.brf.sh/docs/) · [Release notes](https://github.com/BRF-Tech/cognate-laravel/releases/tag/v0.1.0-beta.2) · [crates.io](https://crates.io/crates/cargo-cognate/0.1.0-beta.2) · [Packagist](https://packagist.org/packages/brf-tech/cognate-laravel) · [Go module](https://pkg.go.dev/github.com/brf-tech/cognate-laravel/go@v0.1.0-beta.2/bridge)
+[Website](https://cognate.brf.sh) · [Documentation](https://cognate.brf.sh/docs/) · [Release notes](https://github.com/BRF-Tech/cognate-laravel/releases/tag/v0.1.0-beta.3) · [crates.io](https://crates.io/crates/cargo-cognate/0.1.0-beta.3) · [Packagist](https://packagist.org/packages/brf-tech/cognate-laravel) · [Go module](https://pkg.go.dev/github.com/brf-tech/cognate-laravel/go@v0.1.0-beta.3/bridge)
 
-> **Status: beta (0.1.0-beta.2).** It doesn't move a whole app yet: in two real applications the app generated for PHP 8.4 answers 18 of 140 routes itself and forwards the rest to PHP. Run generated code against test data, and compare every route with PHP before you rely on it.
+> **Status: beta (0.1.0-beta.3).** It doesn't move a whole app yet: in two real applications the app generated for PHP 8.4 answers 19 of 140 routes itself and forwards the rest to PHP. Run generated code against test data, and compare every route with PHP before you rely on it.
 
 It is for teams with a Laravel PHP app who want to move parts of it, and not rewrite it. The PHP app keeps running. There are two ways to use Cognate, and the first doesn't need the second:
 
@@ -19,26 +19,26 @@ It is for teams with a Laravel PHP app who want to move parts of it, and not rew
 **The commands** need Rust 1.99 or newer:
 
 ```sh
-cargo install --locked cargo-cognate --version 0.1.0-beta.2      # cargo cognate
-cargo install --locked cargo-cognate-go --version 0.1.0-beta.2   # cargo cognate-go, for Laravel Go
+cargo install --locked cargo-cognate --version 0.1.0-beta.3      # cargo cognate
+cargo install --locked cargo-cognate-go --version 0.1.0-beta.3   # cargo cognate-go, for Laravel Go
 ```
 
 **The PHP package** needs PHP 8.3 or newer. It has the bridge's PHP side and the tools that read your app. Add `--dev` if you only want the tools:
 
 ```sh
-composer require brf-tech/cognate-laravel:0.1.0-beta.2
+composer require brf-tech/cognate-laravel:0.1.0-beta.3
 ```
 
-**The bridge's client for a Go service** needs Go 1.27 or newer. In a Rust service, the crate is `cognate = "=0.1.0-beta.2"`:
+**The bridge's client for a Go service** needs Go 1.27 or newer. In a Rust service, the crate is `cognate = "=0.1.0-beta.3"`:
 
 ```sh
-go get github.com/brf-tech/cognate-laravel/go/bridge@v0.1.0-beta.2
+go get github.com/brf-tech/cognate-laravel/go/bridge@v0.1.0-beta.3
 ```
 
 **The connector**, which shares the routes out between PHP and the generated apps, needs Go 1.27 or newer:
 
 ```sh
-go install github.com/brf-tech/cognate-laravel/go/cmd/cognate-connector@v0.1.0-beta.2
+go install github.com/brf-tech/cognate-laravel/go/cmd/cognate-connector@v0.1.0-beta.3
 ```
 
 Name the version each time: neither Cargo nor Composer picks a beta by itself. [Getting started](https://cognate.brf.sh/docs/getting-started) translates a small sample app, with no PHP needed, and then your own.
@@ -58,7 +58,7 @@ The PHP app runs as its own process. A Rust or Go app sends it signed requests o
 
 ## 2. Convert
 
-> **Don't expect a whole app to move today.** We tested two real applications with 140 routes together, on PostgreSQL, generated for PHP 8.4 (`--php=8.4`). The generated app answers 18 of them, and in the cases we asked, all 18 gave PHP's answer on Laravel Rust and on Laravel Go. PHP answers the other 122, so it has to keep running: 110 are package pages such as Filament, Horizon and Livewire, 11 are translated but could stop after they have written something, and 1 is translated only in part. In one of the two apps, only Laravel's own three routes are translated. On MySQL 8.4 we ran a copy of the larger one, adapted for it: the same 15 routes gave PHP's answer. The other one wasn't tried there. 0.1.0-beta.1 said 30 of 141: a route that could stop after a write is now PHP's from the start. In a sample blog app with 56 routes, on SQLite, PostgreSQL and MySQL 8.4 alike, the generated app answers 51 itself, with PHP's answer in the cases we asked. PHP answers the other 5: login, registration, logout, deleting the account, and creating a post with an image. [Connect](#1-connect) doesn't depend on any of this.
+> **Don't expect a whole app to move today.** We tested two real applications with 140 routes together, on PostgreSQL, generated for PHP 8.4 (`--php=8.4`). The generated app answers 19 of them, and in the cases we asked, all 19 gave PHP's answer on Laravel Rust and on Laravel Go. PHP answers the other 121, so it has to keep running: 110 are package pages such as Filament, Horizon and Livewire, 10 are translated but could stop after they have written something, and 1 is translated only in part. In one of the two apps, only Laravel's own three routes are translated. On MySQL 8.4 we ran a copy of the larger one, adapted for it, with 0.1.0-beta.2: the 15 routes its app answered gave PHP's answer. The other one wasn't tried there. 0.1.0-beta.2 answered 18. In a sample blog app with 56 routes, on SQLite, PostgreSQL and MySQL 8.4 alike, the generated app answers 50 itself, with PHP's answer in the cases we asked. PHP answers the other 6: login, registration, logout, deleting the account, creating a post with an image, and setting a post's tags, which could stop after the tags are written. [Connect](#1-connect) doesn't depend on any of this.
 
 1. **Collect facts.** `cognate-facts` reads types, routes and models from a copy of the PHP app. Run it again before
    every generation: `generate` stops when the app has changed since, and names the files.
