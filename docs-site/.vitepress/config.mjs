@@ -5,7 +5,7 @@ import { readme, site } from './readme.mjs'
 
 const { links, version } = readme()
 const description =
-  'Run one Laravel app across PHP, Rust and Go: a signed bridge between them, and a rule-based translator from Laravel PHP to Laravel Rust and Laravel Go.'
+  'Put Laravel Rust, Laravel Go or both in front of your Laravel PHP app, and run them as one site: one login, requests checked before they reach PHP, and PHP behind for the rest.'
 
 export default defineConfig({
   srcDir: 'src',

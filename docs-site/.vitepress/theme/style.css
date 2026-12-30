@@ -248,8 +248,73 @@ code {
   border-color: var(--vp-c-text-2);
 }
 
-.cognates {
+.flow {
   align-self: center;
+}
+.flow figcaption {
+  color: var(--vp-c-text-2);
+  font-size: 14px;
+}
+.flow ol {
+  margin-top: 12px;
+}
+.flow li {
+  padding: 16px 18px;
+  border: 1px solid var(--vp-c-border);
+  border-radius: 5px;
+  background: var(--vp-c-bg-elv);
+}
+.flow li + li {
+  position: relative;
+  margin-top: 28px;
+}
+/* The line from one step to the next. */
+.flow li + li::before {
+  position: absolute;
+  bottom: 100%;
+  left: 28px;
+  height: 28px;
+  border-left: 2px solid var(--vp-c-border);
+  content: '';
+}
+.flow .front {
+  border: 2px solid var(--vp-c-brand-1);
+}
+.flow strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 650;
+}
+.flow span {
+  color: var(--vp-c-text-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.front .table {
+  margin: 20px 0 36px;
+  overflow-x: auto;
+}
+.front .points {
+  display: grid;
+  gap: 28px 48px;
+  margin-bottom: 28px;
+}
+.front .points p {
+  max-width: 62ch;
+  margin-top: 8px;
+  color: var(--vp-c-text-2);
+}
+.front .points a {
+  color: var(--vp-c-brand-1);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cognates {
+  max-width: 640px;
+  margin: 24px 0 36px;
 }
 .cognates figcaption {
   font-family: var(--font-word);
@@ -489,6 +554,9 @@ code {
   }
   .ways {
     grid-template-columns: 1fr 1fr;
+  }
+  .front .points {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .ways h2 {
     grid-column: 1 / -1;
