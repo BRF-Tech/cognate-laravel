@@ -2821,10 +2821,58 @@ func TestACookieIsWrittenAsSymfonyWritesIt(t *testing.T) {
 	}
 }
 
+// The case that answers another Cache-Control where the app's symfony/http-foundation is one of
+// AttachmentStaysPrivate's (the table's cache_control_since).
+var cacheControlSince = [2]string{"an attachment for MSIE 8 over HTTPS", "private"}
+
+// Symfony's locales and queries, before and since the releases of NumericRegions and
+// SameNamesInOrder.
+func TestLocalesAndQueriesAreSymfonys(t *testing.T) {
+	regions, inOrder := NumericRegions, SameNamesInOrder
+	t.Cleanup(func() { NumericRegions, SameNamesInOrder = regions, inOrder })
+	for _, c := range [][3]string{
+		{"es-419", "es", "es_419"},
+		{"es-41", "es", "es"},
+		{"zh-hans-tw", "zh_Hans_TW", "zh_Hans_TW"},
+	} {
+		for i, since := range []bool{false, true} {
+			NumericRegions = since
+			if got := formatLocale(c[0]); got != c[i+1] {
+				t.Errorf("%s, %v: %s, not %s", c[0], since, got, c[i+1])
+			}
+		}
+	}
+	for _, c := range [][3]string{
+		{"a_b=1&a.b=2", "a.b=2&a_b=1", "a_b=1&a.b=2"},
+		{"z=0&&a%20b=+1&a.b[]=2&=3", "a%20b=%201&a.b%5B0%5D=2&z=0", "z=0&a%20b=%201&a.b%5B%5D=2&=3"},
+		{"b=2&a=1&a=3", "a=3&b=2", "a=3&b=2"},
+	} {
+		for i, since := range []bool{false, true} {
+			SameNamesInOrder = since
+			if got := normalizeQuery(c[0]); got != c[i+1] {
+				t.Errorf("%s, %v: %s, not %s", c[0], since, got, c[i+1])
+			}
+		}
+	}
+}
+
 // Each case's response through the route claim and the route check, as the generated bootstrap
 // runs them, from what the app set: PHP's Cache-Control, Pragma and Expires.
 func TestTheCacheHeadersArePHPs(t *testing.T) {
+	own := AttachmentStaysPrivate
+	t.Cleanup(func() { AttachmentStaysPrivate = own })
+	for _, stays := range []bool{false, true} {
+		AttachmentStaysPrivate = stays
+		theCacheHeadersArePHPs(t)
+	}
+}
+
+func theCacheHeadersArePHPs(t *testing.T) {
+	t.Helper()
 	for _, c := range cacheControlCases {
+		if AttachmentStaysPrivate && c.name == cacheControlSince[0] {
+			c.cache = cacheControlSince[1]
+		}
 		hr := httptest.NewRequest("GET", "/cache-control", nil)
 		if c.protocol == "HTTP/1.0" {
 			hr.Proto, hr.ProtoMajor, hr.ProtoMinor = "HTTP/1.0", 1, 0

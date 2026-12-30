@@ -714,6 +714,10 @@ func containsString(list []string, s string) bool {
 	return false
 }
 
+// NumericRegions: the app's symfony/http-foundation reads a region of three digits, as in es-419
+// (7.4.28, 8.1.16, 8.2.3 and later in those branches).
+var NumericRegions bool
+
 // languageComponents is Symfony's getLanguageComponents: language, Script and REGION.
 func languageComponents(locale string) (string, string, string) {
 	l := strings.ReplaceAll(strings.ToLower(locale), "_", "-")
@@ -745,7 +749,10 @@ func languageComponents(locale string) (string, string, string) {
 		script = strings.ToUpper(parts[i][:1]) + parts[i][1:]
 		i++
 	}
-	if i < len(parts) && alpha(parts[i], 2, 2) {
+	digits := func(s string) bool {
+		return NumericRegions && len(s) == 3 && strings.Trim(s, "0123456789") == ""
+	}
+	if i < len(parts) && (alpha(parts[i], 2, 2) || digits(parts[i])) {
 		region = strings.ToUpper(parts[i])
 		i++
 	}

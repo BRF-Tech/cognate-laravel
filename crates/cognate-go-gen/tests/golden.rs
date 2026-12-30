@@ -1339,6 +1339,22 @@ fn the_go_runtimes_cache_control_table_is_the_shared_one() {
     let table: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let text = |v: &serde_json::Value| go_literal(v.as_str().unwrap_or(""));
+    // The one case with another answer since Symfony's releases of `AttachmentStaysPrivate`.
+    let since: Vec<String> = table["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| !c["cache_control_since"].is_null())
+        .map(|c| {
+            format!(
+                "var cacheControlSince = [2]string{{{}, {}}}\n",
+                text(&c["name"]),
+                text(&c["cache_control_since"])
+            )
+        })
+        .collect();
+    assert_eq!(since.len(), 1);
+    assert!(template.contains(&since[0]), "{}", since[0]);
     let shared: Vec<String> = table["cases"]
         .as_array()
         .unwrap()

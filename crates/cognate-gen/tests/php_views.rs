@@ -74,15 +74,25 @@ fn a_view_compares_every_pair_as_php() {
 fn symfonys_error_page_is_phps_for_every_status() {
     use sha2::Digest as _;
     let table = table("symfony-error-page.json");
+    // The template's own, which the generator sets from the app's symfony/error-handler.
     assert_eq!(symfony_page::symfony_page(405), table["page_405"]);
-    let pages = table["pages"].as_object().unwrap();
-    assert!(pages.len() > 180);
-    for (status, php) in pages {
-        let page = symfony_page::symfony_page(status.parse().unwrap());
-        let sha: String = sha2::Sha256::digest(page.as_bytes())
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        assert_eq!(sha, php.as_str().unwrap(), "{status}:\n{page}");
+    for (viewport, page_405, pages) in [
+        (false, "page_405", "pages"),
+        (true, "page_405_viewport", "pages_viewport"),
+    ] {
+        assert_eq!(
+            symfony_page::symfony_page_of(405, viewport),
+            table[page_405]
+        );
+        let pages = table[pages].as_object().unwrap();
+        assert!(pages.len() > 180);
+        for (status, php) in pages {
+            let page = symfony_page::symfony_page_of(status.parse().unwrap(), viewport);
+            let sha: String = sha2::Sha256::digest(page.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            assert_eq!(sha, php.as_str().unwrap(), "{status}:\n{page}");
+        }
     }
 }

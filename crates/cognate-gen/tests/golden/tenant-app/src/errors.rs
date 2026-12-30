@@ -1844,8 +1844,8 @@ fn page_response(page: String, status: u16, response: &Response) -> Option<Respo
 
 /// The page of Symfony's `HtmlErrorRenderer` for `status` with `APP_DEBUG` off, which PHP
 /// answers where no `errors::` view takes the status: `Resources/views/error.html.php` and
-/// `Resources/assets/css/error.css` of symfony/error-handler, the same bytes from 7.2 to 8.1, with
-/// the status's text (`Response::$statusTexts`, `FlattenException`'s own text for another one).
+/// `Resources/assets/css/error.css` of symfony/error-handler, the same bytes from 7.2 to 8.1 but for
+/// one line ([`ERROR_PAGE_VIEWPORT`]), with the status's text (`Response::$statusTexts`, `FlattenException`'s own text for another one).
 /// php/tests/fixtures/symfony-error-page.json has PHP's page for every status.
 ///
 /// The page is symfony/error-handler's:
@@ -1870,6 +1870,15 @@ fn page_response(page: String, status: u16, response: &Response) -> Option<Respo
 /// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 /// THE SOFTWARE.
 pub fn symfony_page(status: u16) -> String {
+    symfony_page_of(status, ERROR_PAGE_VIEWPORT)
+}
+
+/// The app's symfony/error-handler has the page's `viewport` line (7.4.28, 8.1.16 and later in
+/// those branches).
+const ERROR_PAGE_VIEWPORT: bool = false;
+
+/// [`symfony_page`] with the `viewport` line or without it.
+pub(crate) fn symfony_page_of(status: u16, viewport: bool) -> String {
     let text = match status {
         400 => "Bad Request",
         401 => "Unauthorized",
@@ -1913,13 +1922,18 @@ pub fn symfony_page(status: u16) -> String {
         511 => "Network Authentication Required",
         _ => "Whoops, looks like something went wrong.",
     };
+    let viewport = if viewport {
+        "\n    <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />"
+    } else {
+        ""
+    };
     format!(
         r##"<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
     <meta name="robots" content="noindex,nofollow,noarchive" />
-    <title>An Error Occurred: {text}</title>
+    <title>An Error Occurred: {text}</title>{viewport}
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>❌</text></svg>" />
     <style>body {{ background-color: #fff; color: #222; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; }}
 .container {{ margin: 30px; max-width: 600px; }}

@@ -119,6 +119,7 @@ pub mod sifted;
 pub mod sources;
 #[cfg(test)]
 mod stop_sites;
+pub mod symfony_rules;
 pub mod target;
 mod tenancy;
 pub mod unparsed;
@@ -967,6 +968,7 @@ fn analyze_with_models(
         inertia_redirects,
         laravel_major: csrf::laravel_major(&facts),
         laravel_rules,
+        symfony_rules: symfony_rules::read(&facts),
         rounding: facts.php_range.rounding().ok(),
         php_versions: facts.php_range.versions(),
         guards: guards::Guards::default(),

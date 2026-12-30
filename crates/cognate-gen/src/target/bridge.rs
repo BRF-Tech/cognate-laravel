@@ -24,10 +24,10 @@ pub fn php_session_used(app: &App) -> bool {
 
 /// What decides a request's CSRF check before its token, for `src/php_session.rs` and for the
 /// native check in `src/http/php_input.rs`.
-pub(super) fn csrf_rules() -> String {
+pub(super) fn csrf_rules(app: &App) -> String {
     include_str!("../../templates/laravel-rust/csrf_rules.rs").replace(
         "// cognate: query_string.rs\n",
-        include_str!("../../templates/laravel-rust/query_string.rs"),
+        &super::laravel_rust::query_string(app),
     )
 }
 
@@ -159,7 +159,7 @@ pub fn php_session_module(app: &App) -> String {
     let mut s = format!(
         "{HEADER}\n{}",
         include_str!("../../templates/laravel-rust/php_session.rs")
-            .replace("// cognate: csrf_rules.rs\n", &csrf_rules())
+            .replace("// cognate: csrf_rules.rs\n", &csrf_rules(app))
     );
     s.push_str(include_str!("../../templates/laravel-rust/csrf_input.rs"));
     s.push_str(if super::laravel_rust::carries_php_input(app) {

@@ -283,7 +283,8 @@ func phpCookie(cookie string, now time.Time) string {
 // computeCacheControlValue: CacheControlValue), and Response::prepare adds "Pragma: no-cache" and
 // "Expires: -1" to an HTTP/1.0 request's response whose Cache-Control has no-cache (setting
 // Expires computes Cache-Control again), and drops Cache-Control from an attachment for Internet
-// Explorer before 9 over HTTPS (ensureIEOverSSLCompatibility). A cookie changes nothing. Call it
+// Explorer before 9 over HTTPS, or makes it "private" (ensureIEOverSSLCompatibility,
+// AttachmentStaysPrivate). A cookie changes nothing. Call it
 // once per response: a computed value read back as the app's own isn't always the same value.
 func PrepareCacheHeaders(h http.Header, http10, secure bool, userAgent string) {
 	own := strings.Join(h.Values("Cache-Control"), ", ")
@@ -296,9 +297,18 @@ func PrepareCacheHeaders(h http.Header, http10, secure bool, userAgent string) {
 	}
 	h.Set("Cache-Control", value)
 	if secure && strings.Contains(strings.ToLower(h.Get("Content-Disposition")), "attachment") && msieBefore9(userAgent) {
-		h.Del("Cache-Control")
+		if AttachmentStaysPrivate {
+			h.Set("Cache-Control", "private")
+		} else {
+			h.Del("Cache-Control")
+		}
 	}
 }
+
+// AttachmentStaysPrivate: the app's symfony/http-foundation gives an attachment for Internet Explorer
+// before 9 over HTTPS "Cache-Control: private" (7.4.28, 8.1.16, 8.2.3 and later in those branches);
+// before, none.
+var AttachmentStaysPrivate bool
 
 // CacheControlValue is computeCacheControlValue for the app's own Cache-Control ("" when it set
 // none) and whether Last-Modified or Expires is set: without a directive "no-cache, private", or

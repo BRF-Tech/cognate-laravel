@@ -679,10 +679,26 @@ func phpURL(url string) string {
 func normalizeQuery(query string) string {
 	top := queryParams{}
 	for _, part := range strings.Split(query, "&") {
-		key, value, _ := strings.Cut(part, "=")
-		key, _, _ = strings.Cut(urlDecode(key), "\x00")
-		if base, path, ok := queryPath(strings.TrimLeft(key, " ")); ok {
-			top.set(base, path, urlDecode(value))
+		name, value := queryPair(part)
+		if base, path, ok := queryPath(name); ok {
+			top.set(base, path, value)
+		}
+	}
+	if SameNamesInOrder {
+		names := map[string]bool{}
+		for _, p := range top.pairs {
+			names[strings.NewReplacer(".", "_", " ", "_", "[", "_").Replace(p.key)] = true
+		}
+		if len(names) < len(top.pairs) {
+			var pairs []string
+			for _, part := range strings.Split(query, "&") {
+				if part != "" {
+					name, value := queryPair(part)
+					pairs = append(pairs, rawURLEncode(name)+"="+rawURLEncode(value))
+				}
+			}
+
+			return strings.Join(pairs, "&")
 		}
 	}
 	slices.SortStableFunc(top.pairs, func(a, b queryParam) int {
@@ -696,6 +712,20 @@ func normalizeQuery(query string) string {
 	}
 
 	return strings.Join(parts, "&")
+}
+
+// SameNamesInOrder: the app's symfony/http-foundation keeps the pairs of a query as they are, in their
+// order, where PHP reads two of its names as one (a.b and a_b): 7.4.28, 8.1.16, 8.2.3 and later in
+// those branches.
+var SameNamesInOrder bool
+
+// queryPair is a pair of a query, decoded: its name as HeaderUtils::parseQuery() reads it (up to a
+// NUL, without the blanks before it) and its value.
+func queryPair(part string) (name, value string) {
+	key, value, _ := strings.Cut(part, "=")
+	key, _, _ = strings.Cut(urlDecode(key), "\x00")
+
+	return strings.TrimLeft(key, " "), urlDecode(value)
 }
 
 // queryPath is a parameter's name as php_register_variable_ex() (main/php_variables.c) reads it: the

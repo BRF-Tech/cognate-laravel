@@ -1,6 +1,6 @@
 {
     "format": "cognate.cache-control/1",
-    "about": "The Cache-Control, Pragma and Expires headers Laravel sends, with APP_DEBUG off, for responses whose app set (sets) or didn't set cache headers. Symfony's ResponseHeaderBag (__construct, set, computeCacheControlValue): with no directive of the app's, \"no-cache, private\", or \"private, must-revalidate\" when Last-Modified or Expires is set; with the app's directives, them parsed (HeaderUtils::split and combine: names in lower case, the last value of a repeated name), sorted by name and joined by \", \" (getCacheControlHeader, HeaderUtils::quote), plus \", private\" unless public, private or s-maxage is one of them. Response::prepare: an HTTP/1.0 request's response whose Cache-Control has no-cache also gets \"Pragma: no-cache\" and \"Expires: -1\"; an attachment (Content-Disposition) for Internet Explorer before 9 over HTTPS loses its Cache-Control. An error page the exception handler renders (error_page: prepareResponse) goes through toIlluminateResponse, which copies its headers, the computed Cache-Control among them, into a new response as its own, so on HTTP/1.0 it stays no-cache, private. A cookie changes nothing. Written and checked by examples/medialibrary/php/tests/Feature/CacheControlTest.php; the Rust runtime (php.rs) and the Go runtime (php/php_test.go) carry the same table.",
+    "about": "The Cache-Control, Pragma and Expires headers Laravel sends, with APP_DEBUG off, for responses whose app set (sets) or didn't set cache headers. Symfony's ResponseHeaderBag (__construct, set, computeCacheControlValue): with no directive of the app's, \"no-cache, private\", or \"private, must-revalidate\" when Last-Modified or Expires is set; with the app's directives, them parsed (HeaderUtils::split and combine: names in lower case, the last value of a repeated name), sorted by name and joined by \", \" (getCacheControlHeader, HeaderUtils::quote), plus \", private\" unless public, private or s-maxage is one of them. Response::prepare: an HTTP/1.0 request's response whose Cache-Control has no-cache also gets \"Pragma: no-cache\" and \"Expires: -1\"; an attachment (Content-Disposition) for Internet Explorer before 9 over HTTPS loses its Cache-Control, or has \"private\" where symfony/http-foundation is 7.4.28, 8.1.16, 8.2.3 or later in those branches (cache_control_since). An error page the exception handler renders (error_page: prepareResponse) goes through toIlluminateResponse, which copies its headers, the computed Cache-Control among them, into a new response as its own, so on HTTP/1.0 it stays no-cache, private. A cookie changes nothing. Written and checked by examples/medialibrary/php/tests/Feature/CacheControlTest.php; the Rust runtime (php.rs) and the Go runtime (php/php_test.go) carry the same table.",
     "produced": {
         "laravel": "13.45.0"
     },
@@ -543,7 +543,8 @@
             "cache_control": null,
             "pragma": null,
             "expires": null,
-            "sets_cookie": false
+            "sets_cookie": false,
+            "cache_control_since": "private"
         },
         {
             "name": "an attachment for MSIE 9 over HTTPS",

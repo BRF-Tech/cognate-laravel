@@ -4527,11 +4527,15 @@ fn bootstrap(
     if let Some(major) = app.laravel_major {
         let _ = writeln!(s, "\tphp.LaravelMajor = {major}");
     }
-    let rules = &app.laravel_rules;
+    let (rules, symfony) = (&app.laravel_rules, &app.symfony_rules);
     for (name, holds) in [
         ("MissingModelHidden", rules.missing_model_hidden),
         ("WildcardsInOrder", rules.wildcards_in_order),
         ("DateEqualsDepends", rules.date_equals_depends),
+        ("ErrorPageViewport", symfony.error_page_viewport),
+        ("AttachmentStaysPrivate", symfony.attachment_stays_private),
+        ("NumericRegions", symfony.numeric_regions),
+        ("SameNamesInOrder", symfony.same_names_in_order),
     ] {
         if holds {
             let _ = writeln!(s, "\tphp.{name} = true");

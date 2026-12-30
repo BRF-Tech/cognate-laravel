@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
+use Tests\SymfonyReleases;
 use Tests\TestCase;
 
 /**
@@ -16,13 +17,16 @@ use Tests\TestCase;
  * the app's directives, them sorted and joined by ", " (`getCacheControlHeader`), plus ", private"
  * unless one is public, private or s-maxage. `Response::prepare` adds Pragma and Expires to a
  * no-cache response for an HTTP/1.0 request, and drops Cache-Control from an attachment for an
- * old Internet Explorer over HTTPS. An error page the exception handler renders
+ * old Internet Explorer over HTTPS, or makes it "private": the table has both answers
+ * (`cache_control`, `cache_control_since`), and the installed symfony/http-foundation decides which
+ * one is compared. An error page the exception handler renders
  * (`prepareResponse`) goes through `toIlluminateResponse`, which copies its headers into a new
  * response, the computed Cache-Control among them, as that response's own (`error_page`). Both
  * runtimes' tests carry the same table (Rust: php.rs; Go:
  * php/php_test.go), so this test keeps it PHP's on each major the bridge workflow runs.
  *
- * COGNATE_CACHE_CONTROL_WRITE=1 writes the table instead of comparing.
+ * COGNATE_CACHE_CONTROL_WRITE=1 writes the table instead of comparing, keeping the other releases'
+ * answer.
  */
 class CacheControlTest extends TestCase
 {
@@ -130,6 +134,7 @@ class CacheControlTest extends TestCase
     public function test_the_installed_laravel_sends_each_cache_header_as_the_table_says(): void
     {
         $write = getenv('COGNATE_CACHE_CONTROL_WRITE') === '1';
+        $since = SymfonyReleases::attachmentStaysPrivate();
         $cases = [];
         foreach (self::requests() as $request) {
             [$name, $method, $path, $sets, $server, $accept] = $request;
@@ -153,9 +158,20 @@ class CacheControlTest extends TestCase
         }
 
         if ($write) {
+            $old = is_file(self::TABLE) ? json_decode((string) file_get_contents(self::TABLE), true) : null;
+            $kept = array_column($old['cases'] ?? [], null, 'name');
+            foreach ($cases as $i => $case) {
+                $was = $kept[$case['name']] ?? null;
+                if ($since && $was !== null && $was['cache_control'] !== $case['cache_control']) {
+                    $cases[$i]['cache_control'] = $was['cache_control'];
+                    $cases[$i]['cache_control_since'] = $case['cache_control'];
+                } elseif (! $since && isset($was['cache_control_since'])) {
+                    $cases[$i]['cache_control_since'] = $was['cache_control_since'];
+                }
+            }
             $table = [
                 'format' => 'cognate.cache-control/1',
-                'about' => 'The Cache-Control, Pragma and Expires headers Laravel sends, with APP_DEBUG off, for responses whose app set (sets) or didn\'t set cache headers. Symfony\'s ResponseHeaderBag (__construct, set, computeCacheControlValue): with no directive of the app\'s, "no-cache, private", or "private, must-revalidate" when Last-Modified or Expires is set; with the app\'s directives, them parsed (HeaderUtils::split and combine: names in lower case, the last value of a repeated name), sorted by name and joined by ", " (getCacheControlHeader, HeaderUtils::quote), plus ", private" unless public, private or s-maxage is one of them. Response::prepare: an HTTP/1.0 request\'s response whose Cache-Control has no-cache also gets "Pragma: no-cache" and "Expires: -1"; an attachment (Content-Disposition) for Internet Explorer before 9 over HTTPS loses its Cache-Control. An error page the exception handler renders (error_page: prepareResponse) goes through toIlluminateResponse, which copies its headers, the computed Cache-Control among them, into a new response as its own, so on HTTP/1.0 it stays no-cache, private. A cookie changes nothing. Written and checked by examples/medialibrary/php/tests/Feature/CacheControlTest.php; the Rust runtime (php.rs) and the Go runtime (php/php_test.go) carry the same table.',
+                'about' => 'The Cache-Control, Pragma and Expires headers Laravel sends, with APP_DEBUG off, for responses whose app set (sets) or didn\'t set cache headers. Symfony\'s ResponseHeaderBag (__construct, set, computeCacheControlValue): with no directive of the app\'s, "no-cache, private", or "private, must-revalidate" when Last-Modified or Expires is set; with the app\'s directives, them parsed (HeaderUtils::split and combine: names in lower case, the last value of a repeated name), sorted by name and joined by ", " (getCacheControlHeader, HeaderUtils::quote), plus ", private" unless public, private or s-maxage is one of them. Response::prepare: an HTTP/1.0 request\'s response whose Cache-Control has no-cache also gets "Pragma: no-cache" and "Expires: -1"; an attachment (Content-Disposition) for Internet Explorer before 9 over HTTPS loses its Cache-Control, or has "private" where symfony/http-foundation is 7.4.28, 8.1.16, 8.2.3 or later in those branches (cache_control_since). An error page the exception handler renders (error_page: prepareResponse) goes through toIlluminateResponse, which copies its headers, the computed Cache-Control among them, into a new response as its own, so on HTTP/1.0 it stays no-cache, private. A cookie changes nothing. Written and checked by examples/medialibrary/php/tests/Feature/CacheControlTest.php; the Rust runtime (php.rs) and the Go runtime (php/php_test.go) carry the same table.',
                 'produced' => ['laravel' => app()->version()],
                 'cases' => $cases,
             ];
@@ -166,6 +182,10 @@ class CacheControlTest extends TestCase
         $table = json_decode((string) file_get_contents(self::TABLE), true);
         $this->assertCount(count($table['cases']), $cases);
         foreach ($table['cases'] as $i => $case) {
+            if (isset($case['cache_control_since'])) {
+                $case['cache_control'] = $since ? $case['cache_control_since'] : $case['cache_control'];
+                unset($case['cache_control_since']);
+            }
             $this->assertSame($case, json_decode(json_encode($cases[$i]), true), json_encode($case));
         }
     }

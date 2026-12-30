@@ -89,19 +89,19 @@ func TestAViewComparesEveryPairAsPHP(t *testing.T) {
 }
 
 type symfonyTable struct {
-	Page405 string `json:"page_405"`
-	Pages   map[string]string
+	Page405         string `json:"page_405"`
+	Pages           map[string]string
+	Page405Viewport string            `json:"page_405_viewport"`
+	PagesViewport   map[string]string `json:"pages_viewport"`
 }
 
-// A status without an errors:: view: Symfony's page, byte for byte, and only where PHP renders it.
-func TestSymfonysErrorPageIsPHPsForEveryStatus(t *testing.T) {
-	app := routesApp(t)
-	var table symfonyTable
-	readTable(t, "symfony-error-page.json", &table)
-	if len(table.Pages) <= 180 {
-		t.Fatalf("%d pages", len(table.Pages))
+// symfonysPages renders each status's page and compares it with the table's sha256.
+func symfonysPages(t *testing.T, pages map[string]string) {
+	t.Helper()
+	if len(pages) <= 180 {
+		t.Fatalf("%d pages", len(pages))
 	}
-	for name, want := range table.Pages {
+	for name, want := range pages {
 		status, err := strconv.Atoi(name)
 		if err != nil {
 			t.Fatal(err)
@@ -118,6 +118,19 @@ func TestSymfonysErrorPageIsPHPsForEveryStatus(t *testing.T) {
 			t.Errorf("%d: %d\n%s", status, res.Status, res.Body)
 		}
 	}
+}
+
+// A status without an errors:: view: Symfony's page, byte for byte, and only where PHP renders it.
+func TestSymfonysErrorPageIsPHPsForEveryStatus(t *testing.T) {
+	app := routesApp(t)
+	var table symfonyTable
+	readTable(t, "symfony-error-page.json", &table)
+	own := php.ErrorPageViewport
+	t.Cleanup(func() { php.ErrorPageViewport = own })
+	php.ErrorPageViewport = true
+	symfonysPages(t, table.PagesViewport)
+	php.ErrorPageViewport = false
+	symfonysPages(t, table.Pages)
 
 	send := func(method, path, accept string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, nil)
